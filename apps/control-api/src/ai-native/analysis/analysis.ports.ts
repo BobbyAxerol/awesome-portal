@@ -19,6 +19,7 @@
 
 import type { PortalUser } from "../../domain";
 import type { MarketCandlesEnvelope, MarketCandlesQuery } from "../../execution/market-candles.service";
+import type { AiNativePreviewJob } from "../authoring/authoring.contract";
 import type { AiNativeAnalysisJob } from "./analysis.contract";
 
 export const AI_NATIVE_VENUE_CANDLES = Symbol("AI_NATIVE_VENUE_CANDLES");
@@ -54,12 +55,35 @@ export interface AiNativeDatasetMetadataPort {
 }
 
 export const AI_NATIVE_ANALYSIS_SUBJECT = "ai_native.analysis.v1" as const;
+/** S4-B2 (DX-119): the preview sandbox subject; same outbox, transport, governor and ingress as the analysis subject. */
+export const AI_NATIVE_PREVIEW_SUBJECT = "ai_native.preview.v1" as const;
+export type AiNativeJobSubject = typeof AI_NATIVE_ANALYSIS_SUBJECT | typeof AI_NATIVE_PREVIEW_SUBJECT;
+/** S4-B2: the internal analysis kind of a preview job; never a public analysis kind (DX-119). */
+export const AI_NATIVE_PREVIEW_ANALYSIS_KIND = "ALPHA_PREVIEW" as const;
+
+/** S4-B2: true for the internal preview rows the public analysis API, allowance and receipts never show. */
+export function isPreviewAnalysis(row: { kind: string }): boolean {
+  return row.kind === AI_NATIVE_PREVIEW_ANALYSIS_KIND;
+}
 
 /** Sibling transport port (DX-95). `available()` false means nothing would run a job: creation refuses typed. */
 export interface AiNativeAnalysisTransport {
   readonly name: "LOCAL_SUBPROCESS" | "UNAVAILABLE" | "TEST";
   available(): boolean;
-  publish(subject: typeof AI_NATIVE_ANALYSIS_SUBJECT, job: AiNativeAnalysisJob): Promise<void>;
+  /* S4-B2: a preview job travels on its own subject (the runner picks the preview launcher by subject). */
+  publish(subject: AiNativeJobSubject, job: AiNativeAnalysisJob | AiNativePreviewJob): Promise<void>;
+}
+
+/**
+ * S4-B2 (DX-119): builds the preview job document of an ALPHA_PREVIEW
+ * analysis at dispatch (source bytes, bars read now and digested, pins,
+ * loader strategy). Bound by the authoring module; when nothing is bound a
+ * preview attempt ends FAILED `PREVIEW_JOB_BUILDER_UNAVAILABLE`.
+ */
+export const AI_NATIVE_PREVIEW_JOB_BUILDER = Symbol("AI_NATIVE_PREVIEW_JOB_BUILDER");
+
+export interface AiNativePreviewJobBuilder {
+  build(analysisId: string, attemptId: string, ordinal: number, fencing: number): Promise<AiNativePreviewJob>;
 }
 
 /** Bound when neither a deployment adapter (BR) nor the local runner exists: every publish refuses. */

@@ -29,6 +29,7 @@ import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AiNativeClock } from "../clock";
 import { newAiNativeId } from "../ids";
+import { isPreviewAnalysis } from "./analysis.ports";
 import type { AiNativeAnalysisEstimate, AiNativeComputeAxis } from "../session.contract";
 import {
   AI_NATIVE_ANALYSIS_STORE,
@@ -121,7 +122,8 @@ export class AiNativeAnalysisGovernor {
 
   /** Session allowance usage (DX-97); provisional estimate for attempts not finished yet. */
   async allowanceUsage(tx: AiNativeAnalysisTx, sessionId: string): Promise<AllowanceUsage> {
-    const analyses = await tx.allowanceAnalyses(sessionId, 1_000);
+    // S4-B2 (DX-119): previews have their own allowance (AI_NATIVE_PREVIEW_ALLOWANCE); their internal rows never count here.
+    const analyses = (await tx.allowanceAnalyses(sessionId, 1_000)).filter((row) => !isPreviewAnalysis(row));
     const states = latestStates(await tx.attemptStates(analyses.map((item) => item.analysis_id)));
     let attempts = 0;
     let cpu = 0;

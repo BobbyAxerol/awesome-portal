@@ -15,12 +15,13 @@
  * the runner's observed spawn does), retry a publish in a tight loop (a
  * failed publish releases the reservation and leaves the claim to expire),
  * hold a transaction across a bar read or a publish, or run while
- * `FEATURE_AI_NATIVE` or `FEATURE_AI_NATIVE_ANALYSIS` is off.
+ * `FEATURE_AI_NATIVE` is off or both `FEATURE_AI_NATIVE_ANALYSIS` and
+ * (S4-B2) `FEATURE_AI_NATIVE_PREVIEW` are off.
  */
 
 import { randomBytes } from "node:crypto";
 
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
@@ -29,7 +30,16 @@ import { AiNativeClock } from "../clock";
 import { AI_NATIVE_ANALYSIS_LIMITS } from "../session.contract";
 import { AiNativeAnalysisJobSchema, type AiNativeAnalysisJob } from "./analysis.contract";
 import { AiNativeAnalysisIngestService, AiNativeAnalysisWakeup } from "./analysis.ingest";
-import { AI_NATIVE_ANALYSIS_SUBJECT, AI_NATIVE_ANALYSIS_TRANSPORT, type AiNativeAnalysisTransport } from "./analysis.ports";
+import type { AiNativePreviewJob } from "../authoring/authoring.contract";
+import {
+  AI_NATIVE_ANALYSIS_SUBJECT,
+  AI_NATIVE_ANALYSIS_TRANSPORT,
+  AI_NATIVE_PREVIEW_JOB_BUILDER,
+  AI_NATIVE_PREVIEW_SUBJECT,
+  isPreviewAnalysis,
+  type AiNativeAnalysisTransport,
+  type AiNativePreviewJobBuilder,
+} from "./analysis.ports";
 import { renderCode } from "./analysis.service";
 import { AI_NATIVE_ANALYSIS_STORE, TERMINAL_ANALYSIS_STATUSES, type AiNativeAnalysisStore, type AnalysisRow, type JobOutboxRow } from "./analysis.store";
 import { firstInvalidBar } from "./episodes.engine";
@@ -39,7 +49,7 @@ import { AiNativeMarketContextService } from "./market-context.service";
 export const AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_ANALYSIS_SWEEP_MS = 5_000;
 
-export type DispatchConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS">;
+export type DispatchConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_PREVIEW">>;
 
 @Injectable()
 export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -58,12 +68,16 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: DispatchConfig,
     @Inject(AiNativeAnalysisWakeup) wakeup: AiNativeAnalysisWakeup,
+    /* S4-B2 (DX-119): the preview job builder; absent → a preview attempt ends FAILED typed. */
+    @Optional() @Inject(AI_NATIVE_PREVIEW_JOB_BUILDER) private readonly previewJobs: AiNativePreviewJobBuilder | null = null,
   ) {
     wakeup.on(() => this.kick());
   }
 
+  /* S4-B2: the dispatcher also runs when only previews are on (FEATURE_AI_NATIVE_PREVIEW); the analysis API keeps its own gate. */
   private enabled(): boolean {
-    return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_ANALYSIS === "true";
+    return this.config.FEATURE_AI_NATIVE === "true"
+      && (this.config.FEATURE_AI_NATIVE_ANALYSIS === "true" || this.config.FEATURE_AI_NATIVE_PREVIEW === "true");
   }
 
   onApplicationBootstrap(): void {
@@ -130,18 +144,30 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     });
     if (admitted.kind === "SKIP") return "SKIPPED";
     if (admitted.kind === "WAIT") return "NO_CAPACITY";
-    let job: AiNativeAnalysisJob;
+    let job: AiNativeAnalysisJob | AiNativePreviewJob;
+    // S4-B2 (DX-119): an internal ALPHA_PREVIEW analysis gets the preview job document on its own subject.
+    const preview = isPreviewAnalysis(admitted.analysis);
     try {
-      job = await this.buildJob(admitted.analysis, row.attempt_id, admitted.ordinal, admitted.fencing);
+      if (preview && !this.previewJobs) {
+        await this.ingest.failByControl(row.attempt_id, "FAILED", "PREVIEW_JOB_BUILDER_UNAVAILABLE", "No preview job builder is bound in this deployment; nothing was run.", "DISPATCH_FAILED");
+        return "FAILED";
+      }
+      job = preview
+        ? await this.previewJobs!.build(admitted.analysis.analysis_id, row.attempt_id, admitted.ordinal, admitted.fencing)
+        : await this.buildJob(admitted.analysis, row.attempt_id, admitted.ordinal, admitted.fencing);
     } catch (error) {
-      const reason = error instanceof AiNativeError && error.code === "ANALYSIS_INPUT_BARS_INVALID" ? "INPUT_BARS_INVALID" : "INPUT_BARS_UNAVAILABLE";
+      const declared = (error as { terminalReason?: unknown }).terminalReason;
+      const reason = error instanceof AiNativeError && error.code === "ANALYSIS_INPUT_BARS_INVALID" ? "INPUT_BARS_INVALID"
+        : typeof declared === "string" && /^[A-Z][A-Z0-9_]{2,159}$/.test(declared) ? declared : "INPUT_BARS_UNAVAILABLE";
       await this.ingest.failByControl(row.attempt_id, "FAILED", reason,
-        reason === "INPUT_BARS_INVALID" ? "The source published an inconsistent bar; nothing was run." : "The bars this analysis reads could not be read; nothing was run.",
+        reason === "INPUT_BARS_INVALID" ? "The source published an inconsistent bar; nothing was run."
+          : reason === "INPUT_BARS_UNAVAILABLE" ? "The bars this analysis reads could not be read; nothing was run."
+            : (error instanceof Error ? error.message : "The preview job could not be built; nothing was run."),
         "DISPATCH_FAILED");
       return "FAILED";
     }
     try {
-      await this.transport.publish(AI_NATIVE_ANALYSIS_SUBJECT, job);
+      await this.transport.publish(preview ? AI_NATIVE_PREVIEW_SUBJECT : AI_NATIVE_ANALYSIS_SUBJECT, job);
     } catch {
       // No ack: the claim expires and a later flush retries; the slot is given back now.
       await this.store.withSystem((tx) => this.governor.release(tx, row.attempt_id, "DISPATCH_FAILED", this.clock.now()));

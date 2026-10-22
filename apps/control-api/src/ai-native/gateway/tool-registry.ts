@@ -28,6 +28,8 @@ import type { AiNativeContextRef } from "../session.contract";
 import { READ_TOOLS_1 } from "./read-tools-1";
 import { READ_TOOLS_2 } from "./read-tools-2";
 import { ANALYSIS_TOOLS } from "../analysis/analysis.tools";
+import { DRAFT_TOOLS } from "../drafts/drafts.tools";
+import { AUTHORING_TOOLS } from "../authoring/authoring.tools";
 import type { ToolExecutionContext, ToolExecutionOutput } from "./tools";
 
 /** Inline output bound shared with `tools.ts` (same value, kept here to avoid a load-order cycle). */
@@ -35,12 +37,16 @@ export const REGISTRY_MAXIMUM_INLINE_CHARS = 8_192;
 
 export const TOOL_RUN_NOT_PINNED_MESSAGE = "Pin the run in Context before reading it.";
 export const TOOL_ALPHA_NOT_PINNED_MESSAGE = "Pin the alpha in Context before reading it.";
+/* S4-B1 (DX-126): draft tools read or propose only on a pinned DRAFT ref. */
+export const TOOL_DRAFT_NOT_PINNED_MESSAGE = "Pin the draft in Context before reading or proposing a change to it.";
 
 /** Which pinned ref, if any, a tool needs before it may read (DX-62 extended). */
 export type ToolPinScope =
   | { kind: "WORKSPACE" }
   | { kind: "RUN"; argument: "run_id" }
-  | { kind: "ALPHA"; argument: "alpha_id" };
+  | { kind: "ALPHA"; argument: "alpha_id" }
+  /* S4-B1 (DX-126): a workspace draft `dft_…` pinned as a DRAFT ref. */
+  | { kind: "DRAFT"; argument: "draft_id" };
 
 /** Per-call reader lookup by DI token; null when nothing is bound for that token. */
 export interface ToolReaderResolver {
@@ -72,7 +78,9 @@ export function assertToolPinned(entry: ToolRegistryEntry, args: Record<string, 
   const value = args[entry.pin.argument];
   const refKind = entry.pin.kind;
   const pinned = typeof value === "string" && pinnedRefs.some((ref) => ref.ref_kind === refKind && ref.ref === value);
-  if (!pinned) throw new ToolPinRefusal(refKind === "RUN" ? TOOL_RUN_NOT_PINNED_MESSAGE : TOOL_ALPHA_NOT_PINNED_MESSAGE);
+  if (!pinned) {
+    throw new ToolPinRefusal(refKind === "RUN" ? TOOL_RUN_NOT_PINNED_MESSAGE : refKind === "DRAFT" ? TOOL_DRAFT_NOT_PINNED_MESSAGE : TOOL_ALPHA_NOT_PINNED_MESSAGE);
+  }
 }
 
 /**
@@ -147,6 +155,10 @@ export function aiNativeToolRegistry(): Readonly<Record<string, ToolRegistryEntr
     ...READ_TOOLS_2,
     // S3-B1 analysis tools (market.*, analysis.execute).
     ...ANALYSIS_TOOLS,
+    // S4-B1 draft tools (draft.read, draft.propose_change); S4-B2 entries below this line.
+    ...DRAFT_TOOLS,
+    // S4-B2 authoring tools (preview.request, authoring.read_validation).
+    ...AUTHORING_TOOLS,
   });
   return registry;
 }

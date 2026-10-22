@@ -100,10 +100,42 @@ import { AiNativeAnalysisGovernor } from "./analysis/governor.service";
 import { LocalSubprocessRunner } from "./analysis/local-runner";
 import { AiNativeMarketContextService } from "./analysis/market-context.service";
 import { AiNativeAnalysisOutboxService } from "./analysis/outbox.service";
+// S4-B1: workspace drafts, revisions, proposals and restore (migration 149).
+import { AiNativeDraftsController, AiNativeDraftsEnabledGuard } from "./drafts/drafts.controller";
+import { AI_NATIVE_DRAFT_AXIS } from "./drafts/drafts.ports";
+import { AiNativeDraftsRepository } from "./drafts/drafts.repository";
+import { AiNativeDraftsService } from "./drafts/drafts.service";
+import { AI_NATIVE_DRAFTS_STORE } from "./drafts/drafts.store";
+import { AI_NATIVE_DRAFT_TOOL_SERVICES, type AiNativeDraftToolServices } from "./drafts/drafts.tools";
+import { AiNativeProposalsService } from "./drafts/proposals.service";
+import { AiNativeDraftTemplates } from "./drafts/templates";
+// S4-B2: previews, Check candidate, Register as draft and sources (migration 150).
+import { AI_NATIVE_PREVIEW_JOB_BUILDER } from "./analysis/analysis.ports";
+import { AI_NATIVE_DRAFT_PREVIEW_AXIS, AI_NATIVE_DRAFT_REGISTRATION_LOOKUP, AI_NATIVE_DRAFT_VALIDATION_LOOKUP } from "./drafts/drafts.ports";
+import { AiNativeAuthoringAxis } from "./authoring/authoring.axis";
+import {
+  AiNativeAuthoringController,
+  AiNativeAuthoringEnabledGuard,
+  AiNativePreviewController,
+  AiNativePreviewEnabledGuard,
+} from "./authoring/authoring.controller";
+import { AiNativeAuthoringInvalidation } from "./authoring/authoring.invalidation";
+import { AiNativeAuthoringRepository } from "./authoring/authoring.repository";
+import { AI_NATIVE_AUTHORING_STORE } from "./authoring/authoring.store";
+import { AI_NATIVE_AUTHORING_TOOL_SERVICES, type AiNativeAuthoringToolServices } from "./authoring/authoring.tools";
+import { AiNativePreviewJobs } from "./authoring/preview.jobs";
+import { AiNativePreviewService } from "./authoring/preview.service";
+import { AiNativeRegistrationService } from "./authoring/registration.service";
+import { AiNativeSourcesService } from "./authoring/sources.service";
+import { AiNativeValidationService } from "./authoring/validation.service";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
-  AiNativeAnalysisController, AiNativeAnalysisIngressController];
+  AiNativeAnalysisController, AiNativeAnalysisIngressController,
+  // S4-B1 controllers below this line (S4-B2 appends after it).
+  AiNativeDraftsController,
+  // S4-B2 controllers (routes 12–19).
+  AiNativePreviewController, AiNativeAuthoringController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -185,7 +217,9 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   {
     provide: AI_NATIVE_ANALYSIS_TRANSPORT,
     useFactory: (config: ControlApiConfig, ingest: AiNativeAnalysisIngestService): AiNativeAnalysisTransport =>
-      config.FEATURE_AI_NATIVE === "true" && config.FEATURE_AI_NATIVE_ANALYSIS === "true" && config.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER === "true"
+      // S4-B2 (DX-119): previews ride the same runner, so it is bound when analysis OR preview is on.
+      config.FEATURE_AI_NATIVE === "true" && (config.FEATURE_AI_NATIVE_ANALYSIS === "true" || config.FEATURE_AI_NATIVE_PREVIEW === "true")
+        && config.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER === "true"
         ? new LocalSubprocessRunner(config, ingest)
         : new UnavailableAnalysisTransport(),
     inject: [CONTROL_API_CONFIG, AiNativeAnalysisIngestService],
@@ -198,6 +232,46 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
     provide: AI_NATIVE_ANALYSIS_TOOL_SERVICES,
     useFactory: (market: AiNativeMarketContextService, analyses: AiNativeAnalysisService): AiNativeAnalysisToolServices => ({ market, analyses }),
     inject: [AiNativeMarketContextService, AiNativeAnalysisService],
+  },
+  /* S4-B1 (DX-111…DX-118, DX-126): drafts store over migration 149; the registration / validation / preview lookups are
+     S4-B2 ports (AI_NATIVE_DRAFT_REGISTRATION_LOOKUP, AI_NATIVE_DRAFT_VALIDATION_LOOKUP, AI_NATIVE_DRAFT_PREVIEW_AXIS),
+     unbound here: "not registered", NOT_CHECKED, no preview axis until S4-B2 binds them. */
+  AiNativeDraftsEnabledGuard,
+  AiNativeDraftsRepository,
+  { provide: AI_NATIVE_DRAFTS_STORE, useExisting: AiNativeDraftsRepository },
+  AiNativeDraftTemplates,
+  AiNativeDraftsService,
+  AiNativeProposalsService,
+  { provide: AI_NATIVE_DRAFT_AXIS, useExisting: AiNativeDraftsService },
+  {
+    provide: AI_NATIVE_DRAFT_TOOL_SERVICES,
+    useFactory: (drafts: AiNativeDraftsService, proposals: AiNativeProposalsService): AiNativeDraftToolServices => ({ drafts, proposals }),
+    inject: [AiNativeDraftsService, AiNativeProposalsService],
+  },
+  // S4-B2 providers below this line.
+  /* S4-B2 (DX-119…DX-129): authoring store over migration 150 (reusing the analysis / drafts statement builders in one
+     transaction); the preview job builder for the shared dispatcher; the three S4-B1 lookup ports; and the draft axis
+     re-bound to the authoring wrapper (a later provider of the same token wins in the flat AppModule, DX-S4-B2-1). */
+  AiNativePreviewEnabledGuard,
+  AiNativeAuthoringEnabledGuard,
+  AiNativeAuthoringRepository,
+  { provide: AI_NATIVE_AUTHORING_STORE, useExisting: AiNativeAuthoringRepository },
+  AiNativeAuthoringInvalidation,
+  AiNativePreviewService,
+  AiNativePreviewJobs,
+  { provide: AI_NATIVE_PREVIEW_JOB_BUILDER, useExisting: AiNativePreviewJobs },
+  AiNativeValidationService,
+  AiNativeRegistrationService,
+  AiNativeSourcesService,
+  { provide: AI_NATIVE_DRAFT_REGISTRATION_LOOKUP, useExisting: AiNativeRegistrationService },
+  { provide: AI_NATIVE_DRAFT_VALIDATION_LOOKUP, useExisting: AiNativeValidationService },
+  { provide: AI_NATIVE_DRAFT_PREVIEW_AXIS, useExisting: AiNativePreviewService },
+  AiNativeAuthoringAxis,
+  { provide: AI_NATIVE_DRAFT_AXIS, useExisting: AiNativeAuthoringAxis },
+  {
+    provide: AI_NATIVE_AUTHORING_TOOL_SERVICES,
+    useFactory: (previews: AiNativePreviewService, validations: AiNativeValidationService): AiNativeAuthoringToolServices => ({ previews, validations }),
+    inject: [AiNativePreviewService, AiNativeValidationService],
   },
 ];
 

@@ -20,7 +20,13 @@ export type AiNativeOperationId =
   | "aiNativeMessageSendV1"
   | "aiNativeTurnRetryV1"
   | "aiNativeTaskControlV1"
-  | "aiNativeInteractionReplyV1";
+  | "aiNativeInteractionReplyV1"
+  /* S4-B1 (DX-116): the five keyed writes of the drafts API (routes 1, 6, 7, 10, 11). */
+  | "aiNativeDraftCreateV1"
+  | "aiNativeDraftRevisionCreateV1"
+  | "aiNativeDraftRestoreV1"
+  | "aiNativeProposalApplyV1"
+  | "aiNativeProposalRejectV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });

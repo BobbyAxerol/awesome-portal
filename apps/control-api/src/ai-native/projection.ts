@@ -9,6 +9,8 @@
  */
 
 import type {
+  AiNativeActionAffordance,
+  AiNativeProposalAxisState,
   AiNativeEvent,
   AiNativeInteraction,
   AiNativeSession,
@@ -251,4 +253,68 @@ function retryableTurn(facts: SnapshotFacts): string | null {
   const turn = facts.latestAgentTurn;
   if (!attempt || !turn || attempt.turn_id !== turn.turn_id) return null;
   return attempt.status === "FAILED" || attempt.status === "CANCELLED" ? turn.turn_id : null;
+}
+
+// ---------------------------------------------------------- S4-B1 · draft axes
+
+/**
+ * S4-B1 (DX-127): what the session snapshot needs to know about the session's
+ * draft to offer the authoring affordances. `owned` is whether the actor may
+ * write (V1: the draft owner only, DX-112); `locked` is a registered head
+ * (DX-118); `proposal` is the latest proposal with its axis state.
+ */
+export interface DraftAffordanceInput {
+  contextRevision: number;
+  draft: { draft_id: string; head_seq: number; owned: boolean; locked: boolean } | null;
+  proposal: { proposal_id: string; state: AiNativeProposalAxisState } | null;
+}
+
+/**
+ * The five S4-B1 affordances (S4-B2 adds preview.request, authoring.validate
+ * and alpha.register_draft). Every reason is a closed `AI_NATIVE_REASON_*`
+ * value; `NONE` exactly when enabled. An affordance is a hint, never a
+ * licence: each write is re-checked by its service (owner, CAS, lock, state).
+ */
+export function draftAffordances(input: DraftAffordanceInput): AiNativeActionAffordance[] {
+  const base = {
+    context_revision: input.contextRevision,
+    approval_requirement: "NONE" as const,
+    cost_summary: null,
+    navigation_target: null,
+    effect_class: "APPLY_WORKSPACE" as const,
+  };
+  const none = { enabled: true, reason_code: "AI_NATIVE_REASON_NONE" as const };
+  const off = (reason_code: AiNativeActionAffordance["reason_code"], reason_detail?: string) =>
+    ({ enabled: false, reason_code, ...(reason_detail ? { reason_detail } : {}) });
+  const draft = input.draft;
+  const writable = (): ReturnType<typeof off> | typeof none => {
+    if (draft === null) return off("AI_NATIVE_REASON_NO_DRAFT");
+    if (!draft.owned) return off("AI_NATIVE_REASON_PERMISSION", "only the draft owner writes in V1");
+    if (draft.locked) return off("AI_NATIVE_REASON_HEAD_REGISTERED", "the head is registered · start a child draft");
+    return none;
+  };
+  const proposal = input.proposal;
+  const decide = (forReject: boolean): ReturnType<typeof off> | typeof none => {
+    const gate = writable();
+    if (!gate.enabled) return gate;
+    if (proposal === null || proposal.state === "REJECTED" || proposal.state === "SUPERSEDED") return off("AI_NATIVE_REASON_NO_PROPOSAL");
+    if (proposal.state === "ACCEPTED") return off("AI_NATIVE_REASON_ALREADY_APPLIED");
+    if (proposal.state === "STALE" && !forReject) return off("AI_NATIVE_REASON_PROPOSAL_STALE", "the draft moved since this proposal");
+    return none;
+  };
+  const restore = (): ReturnType<typeof off> | typeof none => {
+    const gate = writable();
+    if (!gate.enabled) return gate;
+    return draft !== null && draft.head_seq > 1 ? none : off("AI_NATIVE_REASON_NOT_IN_PHASE", "no earlier checkpoint to restore");
+  };
+  return [
+    { ...base, action_id: "drafts.create", target_ref: null, ...none, required_inputs: ["origin", "idempotency_key"] },
+    { ...base, action_id: "drafts.save_revision", target_ref: draft?.draft_id ?? null, ...writable(),
+      required_inputs: ["expected_head_revision_id", "source_text", "idempotency_key"] },
+    { ...base, action_id: "draft.restore", target_ref: draft?.draft_id ?? null, ...restore(),
+      required_inputs: ["restore_revision_id", "expected_head_revision_id", "idempotency_key"] },
+    { ...base, action_id: "proposal.apply", target_ref: proposal?.proposal_id ?? null, ...decide(false),
+      required_inputs: ["expected_head_revision_id", "payload_digest", "idempotency_key"] },
+    { ...base, action_id: "proposal.reject", target_ref: proposal?.proposal_id ?? null, ...decide(true), required_inputs: ["idempotency_key"] },
+  ];
 }

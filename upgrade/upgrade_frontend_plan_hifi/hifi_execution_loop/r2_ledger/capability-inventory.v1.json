@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 280,
+ "route_count": 299,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2554,6 +2554,196 @@
    "consumer": "WORKER",
    "unused_capability": false,
    "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): worker infrastructure route, never a browser surface: the analysis worker posts its ai_native.analysis_result.v1 document; x-portal-principal signed with INTERNAL_PRINCIPAL_SECRET (principal ai-native-analysis-worker, authn ai_native_analysis_writer), other principals forbidden (403), 503 without the secret; path ids must equal body ids; fencing token checked.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/drafts",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): creates a workspace draft from BLANK, TEMPLATE (index.json bytes, digest pinned), PARENT_REVISION or REGISTERED_VERSION (only through an AI Native registration with the same digest, else 422; built-in refused); revision 1 CREATE; idempotency key; origin + CSRF; audit row; never registers. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): drafts of the workspace newest first, at most 50 per page, optional session_id / alpha_id; membership first; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/:draftId",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): one draft with its head revision header and the registration state of the head bytes; neutral 404; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/:draftId/revisions",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): immutable revision headers newest first, at most 100 per page; nothing is deleted; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/drafts/:draftId/revisions",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): saves a revision with compare-and-set on expected_head_revision_id (409 DRAFT_HEAD_CONFLICT with the current head, no server retry; 409 DRAFT_HEAD_REGISTERED; 413 above 262 144 bytes); owner only; origin + CSRF; idempotency key; audit row. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/:draftId/revisions/:revisionId",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): the exact source and plot binding of one immutable revision; members only; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/drafts/:draftId/restore",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): Undo: inserts a RESTORE revision with an earlier revision's bytes and binding under the same CAS; nothing is deleted; owner only; origin + CSRF; idempotency key. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/:draftId/proposals",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): proposals of a draft newest first with the derived STALE; optional state filter; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/proposals/:proposalId",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): one proposal with its exact base refs, edits, digests and candidate source; neutral 404; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/proposals/:proposalId/apply",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): applies a proposal in one transaction (payload digest equal, base = head = expected head) as an APPLY revision; an ACCEPTED proposal answers its original receipt (replayed); never registers; owner only; origin + CSRF; idempotency key. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/proposals/:proposalId/reject",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): appends REJECTED to an open proposal; the head is untouched; owner only; origin + CSRF; idempotency key. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/previews",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_PREVIEW off by default): queues one bounded preview of a revision or open proposal on a pinned VENUE / FIXTURE market context as an internal ALPHA_PREVIEW job on the shared runner (never in the public analysis list, allowance or receipts); identical inputs reuse a succeeded preview; latest request per (draft, mode) wins; own preview allowance; ai_native.preview_runtime.v1 sources only; origin + CSRF; idempotency key. Labelled, never a metric. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/previews/:previewId",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_PREVIEW off by default): one preview: derived status (SUPERSEDED when a newer request came first), loader, contract, E2 receipt and one page of points per series; neutral 404; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/:draftId/previews",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_PREVIEW off by default): previews of a draft newest first with the current and running TARGET preview ids; neutral 404; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/authoring/validations",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): Check candidate: upstream Import parse then gates on the exact revision bytes as the Portal user (response verbatim, SKIPPED kept); registered bytes answer REGISTERED_BYTES with no gates call; expected digest compare; optional E2 previews; origin + CSRF; idempotency key. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/authoring/validations/:validationId",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): one append-only Check candidate record with derived expiry; neutral 404; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/authoring/registrations",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): Register as draft through the upstream Import as the Portal user after a PASS, unexpired check of the current head and an acknowledged digest; under the draft advisory lock (BR-55); REUSED_EXISTING / crash recovery by digest claim; one per workspace and digest; never activates; owner only; origin + CSRF; idempotency key. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/authoring/registrations/:registrationId",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): one immutable registration receipt (upstream response verbatim for NEW); neutral 404; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/authoring/sources",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): registered upstream versions (as the Portal user; UNAVAILABLE with a typed absence on refusal) and workspace drafts, never merged; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
    "owner": "claude",
    "test_owner": "claude"
   }

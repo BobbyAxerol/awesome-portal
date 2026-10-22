@@ -19,6 +19,12 @@
  * PATH / locale / hash seed: no proxy, no credential. It is killed (process
  * group, SIGTERM then SIGKILL 2 s later) at `budget.wall_ms + 10 s`.
  *
+ * S4-B2 (DX-119): a job published on `ai_native.preview.v1` runs the
+ * preview launcher `<AI_NATIVE_ANALYSIS_WORKER_DIR>/preview.py` (package
+ * `ai_native_preview`) with `AI_NATIVE_PREVIEW_PYTHON` when set (the portal
+ * backend runtime, RESEARCH_CHILD loader), else `AI_NATIVE_ANALYSIS_PYTHON`;
+ * the argv, environment, kill and ingest rules are the same.
+ *
  * The runner reports RUNNING only after the OS confirms the spawn, then
  * ingests the result file through the same state machine as the ingress
  * route. Exit codes of the worker: 0 result written; 2 command-line error;
@@ -41,21 +47,25 @@ import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AI_NATIVE_ANALYSIS_LIMITS } from "../session.contract";
 import { AiNativeAnalysisResultIngestSchema, type AiNativeAnalysisJob } from "./analysis.contract";
+import type { AiNativePreviewJob } from "../authoring/authoring.contract";
 import { AiNativeAnalysisIngestService, resolveFromRepository, stagingDirectory } from "./analysis.ingest";
-import type { AI_NATIVE_ANALYSIS_SUBJECT, AiNativeAnalysisTransport } from "./analysis.ports";
+import { AI_NATIVE_PREVIEW_SUBJECT, type AiNativeAnalysisTransport, type AiNativeJobSubject } from "./analysis.ports";
 
 export const LOCAL_RUNNER_KILL_GRACE_MS = 10_000;
 const SIGKILL_AFTER_MS = 2_000;
 
-export type LocalRunnerConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_WORKER_DIR" | "AI_NATIVE_ANALYSIS_PYTHON" | "AI_NATIVE_ARTIFACT_ROOT">;
+export type LocalRunnerConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_WORKER_DIR" | "AI_NATIVE_ANALYSIS_PYTHON" | "AI_NATIVE_ARTIFACT_ROOT">
+  & Partial<Pick<ControlApiConfig, "AI_NATIVE_PREVIEW_PYTHON">>;
 
-/** The exact argv the runner uses (exported for tests and the report). */
-export function localRunnerCommand(config: LocalRunnerConfig, files: { job: string; out: string; artifactDir: string }): { command: string; args: string[]; cwd: string } {
+/** The exact argv the runner uses (exported for tests and the report); S4-B2: the preview subject picks `preview.py`. */
+export function localRunnerCommand(config: LocalRunnerConfig, files: { job: string; out: string; artifactDir: string },
+  subject: AiNativeJobSubject = "ai_native.analysis.v1"): { command: string; args: string[]; cwd: string } {
   const workerDir = resolveFromRepository(config.AI_NATIVE_ANALYSIS_WORKER_DIR);
+  const preview = subject === AI_NATIVE_PREVIEW_SUBJECT;
   return {
-    command: config.AI_NATIVE_ANALYSIS_PYTHON,
+    command: preview && config.AI_NATIVE_PREVIEW_PYTHON ? config.AI_NATIVE_PREVIEW_PYTHON : config.AI_NATIVE_ANALYSIS_PYTHON,
     // -B: no bytecode written into the worker tree (-I ignores PYTHONDONTWRITEBYTECODE).
-    args: ["-I", "-B", join(workerDir, "worker.py"), "--job", files.job, "--out", files.out, "--artifact-dir", files.artifactDir],
+    args: ["-I", "-B", join(workerDir, preview ? "preview.py" : "worker.py"), "--job", files.job, "--out", files.out, "--artifact-dir", files.artifactDir],
     cwd: workerDir,
   };
 }
@@ -80,18 +90,18 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
     while (this.inflight.size > 0) await Promise.allSettled([...this.inflight]);
   }
 
-  async publish(_subject: typeof AI_NATIVE_ANALYSIS_SUBJECT, job: AiNativeAnalysisJob): Promise<void> {
+  async publish(subject: AiNativeJobSubject, job: AiNativeAnalysisJob | AiNativePreviewJob): Promise<void> {
     const root = this.config.AI_NATIVE_ARTIFACT_ROOT ? resolveFromRepository(this.config.AI_NATIVE_ARTIFACT_ROOT) : join(tmpdir(), "ai-native-analysis");
     const { attemptDir, artifactDir } = stagingDirectory(root, job.analysis_id, job.attempt_id);
     mkdirSync(artifactDir, { recursive: true });
     const files = { job: join(attemptDir, "job.json"), out: join(attemptDir, "result.json"), artifactDir };
     writeFileSync(files.job, JSON.stringify(job));
-    const run = this.run(job, files).finally(() => this.inflight.delete(run));
+    const run = this.run(job, files, subject).finally(() => this.inflight.delete(run));
     this.inflight.add(run);
   }
 
-  private run(job: AiNativeAnalysisJob, files: { job: string; out: string; artifactDir: string }): Promise<void> {
-    const { command, args, cwd } = localRunnerCommand(this.config, files);
+  private run(job: AiNativeAnalysisJob | AiNativePreviewJob, files: { job: string; out: string; artifactDir: string }, subject: AiNativeJobSubject): Promise<void> {
+    const { command, args, cwd } = localRunnerCommand(this.config, files, subject);
     return new Promise<void>((resolveRun) => {
       let stderr = "";
       let killed = false;

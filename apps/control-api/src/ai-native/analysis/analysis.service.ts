@@ -59,6 +59,7 @@ import type { AiNativeStore, EventDraft, InteractionRow, TaskKind } from "../ses
 import { AiNativeAnalysisWakeup, resolveFromRepository } from "./analysis.ingest";
 import {
   AI_NATIVE_ANALYSIS_TRANSPORT,
+  isPreviewAnalysis,
   type AiNativeAnalysisTransport,
   type AiNativeApprovalHandler,
   type AiNativeComputeAxisReader,
@@ -432,7 +433,16 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     }
     return this.store.withActor(actor, "read", async (tx) => {
       await this.ownedSession(tx, actor, sessionId);
-      const rows = await tx.listAnalyses(sessionId, before, ANALYSIS_LIST_PAGE + 1);
+      // S4-B2 (DX-119): internal ALPHA_PREVIEW rows share the table but never this list; skip them and keep paging honest.
+      const rows: AnalysisRow[] = [];
+      let boundary = before;
+      for (let round = 0; round < 20 && rows.length <= ANALYSIS_LIST_PAGE; round += 1) {
+        const batch = await tx.listAnalyses(sessionId, boundary, ANALYSIS_LIST_PAGE + 1);
+        rows.push(...batch.filter((row) => !isPreviewAnalysis(row)));
+        const last = batch.at(-1);
+        if (batch.length <= ANALYSIS_LIST_PAGE || !last) break;
+        boundary = { createdAtUtcMs: last.created_at_utc_ms, analysisId: last.analysis_id };
+      }
       const page = rows.slice(0, ANALYSIS_LIST_PAGE);
       const latest = latestStates(await tx.attemptStates(page.map((row) => row.analysis_id)));
       const items = page.map((row) => {
@@ -626,7 +636,8 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
   /** The analysis when its session is the actor's in this workspace; one neutral 404 otherwise. */
   private async readable(tx: AiNativeAnalysisTx, actor: AnalysisActor, analysisId: string): Promise<AnalysisRow> {
     const analysis = await tx.getAnalysis(analysisId);
-    if (!analysis || analysis.workspace_id !== actor.workspaceId) throw analysisNotReadable();
+    // S4-B2 (DX-119): a preview's internal analysis row is read only through the preview API, never here (get, rerun, rows, receipts).
+    if (!analysis || analysis.workspace_id !== actor.workspaceId || isPreviewAnalysis(analysis)) throw analysisNotReadable();
     await this.ownedSession(tx, actor, analysis.session_id);
     return analysis;
   }

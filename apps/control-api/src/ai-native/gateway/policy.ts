@@ -46,6 +46,8 @@ import {
   MarketReadBarsArgumentsSchema,
   MarketResolveContextArgumentsSchema,
 } from "../analysis/analysis.tools.args";
+import { DraftProposeChangeArgumentsSchema, DraftReadArgumentsSchema } from "../drafts/drafts.tools.args";
+import { AuthoringReadValidationArgumentsSchema, PreviewRequestArgumentsSchema } from "../authoring/authoring.tools.args";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -100,7 +102,14 @@ export function modelMayInvoke(effect: PolicyEffectClass, mode: AiNativeSessionM
 export interface ToolDefinition<A extends z.ZodTypeAny = z.ZodTypeAny> {
   name: string;
   /* S3-B1: ANALYZE_BOUNDED added for analysis.execute and market.find_episodes (DX-91). */
-  effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED" | "ANALYZE_BOUNDED">;
+  /* S4-B1 (DX-126): PREVIEW_CANDIDATE (preview.request, S4-B2) and PROPOSE_CHANGE (draft.propose_change). */
+  effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED" | "ANALYZE_BOUNDED" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE">;
+  /**
+   * S4-B1 (DX-126, Q-07): modes this tool is offered and dispatched in, on top
+   * of the effect-class matrix (absent = every mode the matrix allows). A tool
+   * outside its modes is refused `BUILD_MODE_REQUIRED` before anything runs.
+   */
+  modes?: readonly AiNativeSessionMode[];
   arguments: A;
   arguments_schema_ref: string;
   /** The `tool.call.requested` summary the reader sees; never echoes arguments. */
@@ -287,6 +296,39 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments_schema_ref: "ai_native.tool.analysis_execute.args.v1",
     request_summary: "Run one declared bounded analysis; counts toward the analysis allowance; never arbitrary code",
   },
+  // S4-B1 (ANX-04, DX-126): workspace drafts; executors in drafts/drafts.tools.ts. S4-B2 rows below the B1 block.
+  {
+    name: "draft.read",
+    effect_class: "READ_AUTHORIZED",
+    arguments: DraftReadArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.draft_read.args.v1",
+    request_summary: "Read numbered lines of one revision of a pinned draft; one page is not the whole file",
+  },
+  {
+    name: "draft.propose_change",
+    effect_class: "PROPOSE_CHANGE",
+    modes: ["BUILD"],
+    arguments: DraftProposeChangeArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.draft_propose_change.args.v1",
+    request_summary: "Propose line edits on the exact base revision of a pinned draft (Build only); nothing is applied until the user applies it",
+  },
+  // S4-B2 rows below this line.
+  // S4-B2 (ANX-04, DX-122, DX-124, DX-126): preview and Check candidate reads; executors in authoring/authoring.tools.ts.
+  {
+    name: "preview.request",
+    effect_class: "PREVIEW_CANDIDATE",
+    modes: ["BUILD"],
+    arguments: PreviewRequestArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.preview_request.args.v1",
+    request_summary: "Preview indicator values of a pinned draft on a pinned market window (Build only); a preview is not a QuantBT result",
+  },
+  {
+    name: "authoring.read_validation",
+    effect_class: "READ_AUTHORIZED",
+    arguments: AuthoringReadValidationArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.authoring_read_validation.args.v1",
+    request_summary: "Read the Check candidate record of a pinned draft's bytes; nothing is checked or registered",
+  },
 ]);
 
 export type ToolCheck =
@@ -313,6 +355,10 @@ export function checkToolCall(
   if (!verdict.allowed) {
     return { ok: false, outcome: "DENIED", failure_code: verdict.reason_code, message_safe: "This tool is not allowed in the current mode; nothing was dispatched." };
   }
+  // S4-B1 (Q-07): a tool-level mode restriction on top of the matrix (`draft.propose_change` is Build only: Ask never edits).
+  if (tool.modes !== undefined && !tool.modes.includes(mode)) {
+    return { ok: false, outcome: "DENIED", failure_code: "BUILD_MODE_REQUIRED", message_safe: "This tool works in Build mode only; nothing was dispatched." };
+  }
   const parsed = tool.arguments.safeParse(call.arguments);
   if (!parsed.success) {
     return { ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID", message_safe: "Tool arguments failed validation; nothing was dispatched." };
@@ -322,7 +368,7 @@ export function checkToolCall(
 
 /** The tool subset offered to the model for a mode (stable order for the context plan). */
 export function toolsForMode(mode: AiNativeSessionMode): ToolDefinition[] {
-  return AI_NATIVE_TOOL_CATALOG.filter((tool) => modelMayInvoke(tool.effect_class, mode).allowed);
+  return AI_NATIVE_TOOL_CATALOG.filter((tool) => modelMayInvoke(tool.effect_class, mode).allowed && (tool.modes === undefined || tool.modes.includes(mode)));
 }
 
 // -------------------------------------------------------------- affordances

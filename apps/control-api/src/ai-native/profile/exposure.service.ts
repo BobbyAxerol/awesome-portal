@@ -53,11 +53,20 @@ export function exposurePolicy(facts: ExposureFacts): AiNativeExposurePolicy {
   return facts.complete && !facts.truncated && !facts.hasAbsence ? "EXPOSED" : "EXPOSURE_REQUIRES_REVIEW";
 }
 
+/**
+ * S4-B1: the cards that describe a read delivered to the model. A `PROPOSAL`
+ * or `PREVIEW_RECEIPT` card is a write the model asked for (a proposal, a
+ * preview job), not a read, so it is not an exposure (V11 §17.6).
+ */
+export type ExposedToolCard = Exclude<AiNativeToolCard, { kind: "PROPOSAL" | "PREVIEW_RECEIPT" }>;
+
 /** The ledger fields one card yields; `truncated` also counts the event's own truncation flag. */
 export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boolean): Pick<
   ExposureRow,
   "operation_id" | "group" | "source_kind" | "ref" | "complete" | "truncated" | "lane_state" | "policy"
 > {
+  // S4-B1: callers skip these kinds first (`exposureRowsFor`); reaching here is a programming error, never a ledger row.
+  if (card.kind === "PROPOSAL" || card.kind === "PREVIEW_RECEIPT") throw new Error(`a ${card.kind} card is not an exposure`);
   if (card.kind === "READ_RECEIPT") {
     const truncated = card.truncated || eventTruncated;
     const ref: AiNativeProfileRefTarget = { ...card.ref };
@@ -126,6 +135,9 @@ export function exposureRowsFor(
     if (event.type !== "tool.call.completed" || event.payload.card === undefined) continue;
     const card = AiNativeToolCardSchema.safeParse(event.payload.card);
     if (!card.success) continue;
+    // S4-B1: a proposal or preview card is not a read delivered to the model; it is never ledgered.
+    if (card.data.kind === "PROPOSAL" || card.data.kind === "PREVIEW_RECEIPT") continue;
+    const exposed: ExposedToolCard = card.data;
     const toolCallId = typeof event.payload.tool_call_id === "string" ? event.payload.tool_call_id : null;
     rows.push({
       exposure_id: newAiNativeId("exp"),
@@ -135,7 +147,7 @@ export function exposureRowsFor(
       turn_id: event.turn_id,
       tool_call_id: toolCallId,
       channel: "TOOL",
-      ...exposureFieldsOfCard(card.data, event.payload.truncated === true),
+      ...exposureFieldsOfCard(exposed, event.payload.truncated === true),
       delivered_at_utc_ms: deliveredAtUtcMs,
     });
   }

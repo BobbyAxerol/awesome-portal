@@ -11,7 +11,9 @@ import { AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE, type AiNativeErrorCode } from "./s
 
 export type AiNativeErrorStatus = 400 | 403 | 404 | 409 | 503
   /* S2-B3: typed record guards (unsourced value, insufficient evidence, unresolvable ref). */
-  | 422;
+  | 422
+  /* S4-B1 (DX-112): a draft source above 262 144 UTF-8 bytes (`DRAFT_SOURCE_TOO_LARGE`). */
+  | 413;
 
 export class AiNativeError extends Error {
   constructor(

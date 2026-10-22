@@ -16,7 +16,9 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S2-B3: observation, assessment, decision, profile revision, exposure (DX-80, DX-81). */
   | "obs" | "asm" | "dcn" | "prv" | "exp"
   /* S3-B1: market binding, analysis (two letters), analysis attempt (four letters), artifact, reservation (frozen in S3_COMMON). */
-  | "mkt" | "an" | "ana" | "art" | "rsv";
+  | "mkt" | "an" | "ana" | "art" | "rsv"
+  /* S4-B1 (DX-111): draft, draft revision (two letters), proposal, target / test preview (two letters), validation, registration. */
+  | "dft" | "dr" | "pp" | "pv" | "vt" | "val" | "reg";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

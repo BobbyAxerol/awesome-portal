@@ -234,6 +234,30 @@ const EnvSchema = z.object({
   AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
   // DX-96 analysis_v1 profile: active attempts per cell (V11 §19.2 default 1).
   AI_NATIVE_ANALYSIS_MAX_ACTIVE: z.coerce.number().int().min(1).max(8).default(1),
+  // S4-B1 (ANX-04, DX-128): workspace drafts, immutable revisions, proposals
+  // and restore, plus the draft.read / draft.propose_change tools. Needs
+  // FEATURE_AI_NATIVE. Off: every drafts route answers 404
+  // AI_NATIVE_DRAFTS_NOT_ENABLED and both tools refuse typed. It never
+  // registers, activates or previews anything and never reads research bytes.
+  FEATURE_AI_NATIVE_DRAFTS: z.enum(["true", "false"]).default("false"),
+  // S4-B2 (ANX-04, DX-119…DX-123, DX-128): previews of a draft revision or
+  // proposal through the S3 job machinery and the preview sandbox, plus the
+  // preview.request tool. Needs FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS.
+  // Off: routes 12-14 answer 404 AI_NATIVE_PREVIEW_NOT_ENABLED and the tool
+  // refuses typed; editor and history keep working. Never a QuantBT result.
+  FEATURE_AI_NATIVE_PREVIEW: z.enum(["true", "false"]).default("false"),
+  // S4-B2 (DX-124, DX-125, DX-129): Check candidate (upstream parse + gates),
+  // Register DRAFT (upstream register, never activate) and the sources picker,
+  // plus authoring.read_validation. Needs FEATURE_AI_NATIVE and
+  // FEATURE_AI_NATIVE_DRAFTS. Off: routes 15-19 answer 404
+  // AI_NATIVE_AUTHORING_NOT_ENABLED and the tool refuses typed.
+  FEATURE_AI_NATIVE_AUTHORING: z.enum(["true", "false"]).default("false"),
+  // S4-B2 (DX-120, Q-01): interpreter of the preview launcher. Empty (default)
+  // = AI_NATIVE_ANALYSIS_PYTHON and the DEFINITION_FILE loader only; set it to
+  // the portal backend runtime to let the job prefer RESEARCH_CHILD (BR-50).
+  AI_NATIVE_PREVIEW_PYTHON: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9_./-]{1,256}$/)]).default(""),
+  // S4-B2 (DX-119, Q-05 [SUY RA]): preview jobs per session (a reused preview runs no job and is not counted).
+  AI_NATIVE_PREVIEW_ALLOWANCE: z.coerce.number().int().min(0).max(1_000).default(30),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
