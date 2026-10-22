@@ -2,7 +2,7 @@
  * Test-only payloads shaped by the generated contract types. Never imported by
  * product code (the boundary test checks that).
  */
-import type { ActionAffordance, AiNativeEvent, Session, SessionListPage, SessionSnapshot } from "../api/types";
+import type { ActionAffordance, AiNativeEvent, AiNativeEvidenceCard, EvidenceSourceKind, Session, SessionListPage, SessionSnapshot } from "../api/types";
 
 export const SID = "ses_aaaaaaaaaaaaaaaaaaaa";
 export const TID = "tsk_aaaaaaaaaaaaaaaaaaaa";
@@ -138,4 +138,55 @@ export function json(status: number, body: unknown, headers: Record<string, stri
     status,
     headers: { "content-type": "application/json", ...headers },
   });
+}
+
+/* ------------------------------------------------------------ NA-05 slice */
+
+export const RUN_A = "rrun_0123456789abcdef0123456789abcdef";
+export const RUN_B = "rrun_fedcba9876543210fedcba9876543210";
+
+/** An evidence card as the gateway persists it on `tool.call.completed` (S1B_COMMON DX-64). */
+export function evidenceCard(patch: Partial<AiNativeEvidenceCard> = {}): AiNativeEvidenceCard {
+  return {
+    kind: "EVIDENCE",
+    source_kind: "REAL",
+    run_id: RUN_A,
+    workspace_id: "ws1",
+    revision: "p13h1_0001",
+    etag: "\"ev-1\"",
+    readiness: "COMPLETE",
+    availability: { state: "AVAILABLE", reason_code: null },
+    as_of_utc_ms: 1760000000000,
+    read_at_utc_ms: 1760000001000,
+    data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h", oos_observation_count: 0 },
+    claims: "NOT_READ",
+    open_path: `/research/quantbt/runs/${RUN_A}/evidence`,
+    ...patch,
+  };
+}
+
+/** One `tool.call.completed` of `research.read_evidence` carrying a card, on the AGENT turn. */
+export function toolCompletedWithCard(sequence: number, card: AiNativeEvidenceCard = evidenceCard()): AiNativeEvent {
+  return {
+    ...ev(
+      "tool.call.completed",
+      {
+        tool_call_id: "tc_read_evidence_1",
+        name: "research.read_evidence",
+        outcome: "SUCCEEDED",
+        operation_receipt_ref: null,
+        truncated: false,
+        failure_code: null,
+        summary: `evidence of ${card.run_id} read`,
+        card,
+      },
+      sequence,
+    ),
+    turn_id: AGENT_TRN,
+  } as AiNativeEvent;
+}
+
+/** A snapshot that says where the session's evidence comes from. */
+export function snapshotWithEvidence(source: EvidenceSourceKind, patch: Partial<SessionSnapshot> = {}): SessionSnapshot {
+  return snapshot({ evidence_source: source, ...patch });
 }

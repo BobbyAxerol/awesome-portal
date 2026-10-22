@@ -205,7 +205,7 @@ describe("conversation projection", () => {
     expect(last.kind === "turn" && [last.turn.status, last.turn.continuation, last.separated, last.turn.text]).toEqual(["STREAMING", true, true, null]);
     state = fold([agent(ev("text.delta", { step_index: 1, block_index: 0, text: "Se doc evidence." }, 8))], state);
     entries = conversationEntries(state);
-    const texts = entries.map((entry) => (entry.kind === "turn" ? entry.turn.text : entry.kind === "interaction" ? `card ${entry.interaction.status}` : entry.recover));
+    const texts = entries.map((entry) => (entry.kind === "turn" ? entry.turn.text : entry.kind === "interaction" ? `card ${entry.interaction.status}` : entry.kind === "evidence" ? `evidence ${entry.evidence.toolCallId}` : entry.recover));
     /* B2: never glued to the pre-question text; B1: the card keeps its place and its ANSWERED state. */
     expect(texts).toEqual(["Why does the gate fire late?", "Can chon dieu can kiem truoc.", "card ANSWERED", "Se doc evidence."]);
     const segments = state.turns.filter((turn) => turn.role === "AGENT");
