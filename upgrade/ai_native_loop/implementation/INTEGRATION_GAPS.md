@@ -54,6 +54,15 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-47 | Backend wheel packaging of `portal_api/ai_native` for a worker image: the directory has no `__init__.py` and the wheel was never built with it | before a worker image | worker deployment | **OPEN · T drafts, Q builds**: run from the source tree with `python3 -I worker.py` (F6-09) |
 | BR-48 | The pytest lane for the worker in backend CI never ran: pytest is installed neither on the Mac nor on the server | before the backend CI lane is claimed | worker CI evidence | **OPEN · T_IN_SCOPE**: stdlib `unittest` lane ran on Mac 3.13 / 3.12 / 3.9.6 and server 3.10.12 (F6-11) |
 | BR-49 | Screen 02 cold entry (no session) cannot offer `Import source`: the navigation affordance reaches the frontend only through a session snapshot, so before a session exists the button is disabled with `navigation.resolve is not offered yet`; spec 02 §9 asks cold entry to offer create/pick | before screen 02 cold entry is accepted | cold-entry import affordance | **OPEN · B_CONTRACT**: disabled with the reason (PV7 VISUAL_DECISION, DX-110) |
+| BR-50 | Stdlib-only public loader: move `_load_imported_entrypoint` and its bounds out of `portal_api/workers/research_child.py` into a dependency-free module that does not import the `portal_api.services` package `__init__` (pydantic v2 + jsonschema today), so the preview sandbox can call the exact loader | before ANX-04 is accepted | S4 authoring | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): DEFINITION_FILE only for multi-definition sources; single-function sources answer PREVIEW_LOADER_UNAVAILABLE unless `AI_NATIVE_PREVIEW_PYTHON` names the backend runtime (DX-120, Q-01, DX-S4-C1-3) |
+| BR-51 | Helper binding API: call a bound helper with declared arguments/slice (`G:1105` Study from alpha); the loader returns only the entrypoint | before ANX-04 is accepted | S4 authoring | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): helper layers NOT_COMPUTED with `BINDING_HELPER_NOT_SUPPORTED` (D-3) |
+| BR-52 | Scope-only parse/gates entry plus public scope-only reads for the digest claim and version list, so the agent path can run Check candidate without a PortalUser | before ANX-04 is accepted | S4 authoring | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): Check candidate and Register are user actions; the agent reads `val_` and offers the action (D-6, Q-09) |
+| BR-53 | Preview sandbox container enforcement and preview SSE: extend BR-38 and BR-40 to subject `ai_native.preview.v1` | before ANX-04 is accepted | S4 authoring | **OPEN · T_IN_SCOPE** (thanhvuong): rlimits as S3 (RLIMIT_AS not enforced on darwin), every preview result carries `enforcement`; the frontend polls with ETag |
+| BR-54 | The control-api image does not copy `packages/contracts/ai-native/templates`, so the TEMPLATE draft origin answers 503 in a container | before ANX-04 is accepted | S4 authoring | **OPEN · B_DEPLOY** (Bobby): override with `AI_NATIVE_DRAFT_TEMPLATE_DIR`; BLANK and PARENT_REVISION origins unaffected |
+| BR-55 | A registration could land between the drafts headGate and a draft insert | before ANX-04 is accepted | S4 authoring | **CLOSED in code · T_IN_SCOPE** (thanhvuong): registration takes the draft advisory lock `hashtextextended('ai_native.draft:<id>',149)` (S4-B2); closed with BR-56 |
+| BR-56 | Drafts headGate read the registration outside its locked transaction | before ANX-04 is accepted | S4 authoring | **CLOSED in code · T_IN_SCOPE** (thanhvuong): draft writes re-check the registered head inside the same advisory lock (B1-F1) |
+| BR-57 | Scope-only read of the registered version's analysis digest, for the long Q-08 sentence `structural validation passed; registry already contains these bytes` | before ANX-04 is accepted | S4 authoring | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the short form `registry already contains these bytes` always (DX-S4-B2-3) |
+| BR-58 | `AiNativeErrorStatus` has no 502, so an upstream bad gateway is mapped to 503 | before ANX-04 is accepted | S4 authoring | **OPEN · T_IN_SCOPE** (thanhvuong): 503 with `details.native_status` carrying the real code (DX-S4-B2-8) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -615,4 +624,139 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: [import_source]
   safety_behavior_until_resolved: disabled with the reason; enabled once a session exists
   acceptance_test_ref: PV7 r02_cold
+- gap_id: BR-50
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "Stdlib-only public loader: move `_load_imported_entrypoint` and its bounds out of `portal_api/workers/research_child.py` into a dependency-free module that does not import the `portal_api.services` package `__init__` (pydantic v2 + jsonschema today), so the preview sandbox can call the exact loader"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "DEFINITION_FILE only for multi-definition sources; single-function sources answer PREVIEW_LOADER_UNAVAILABLE unless `AI_NATIVE_PREVIEW_PYTHON` names the backend runtime (DX-120, Q-01, DX-S4-C1-3)"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-51
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "Helper binding API: call a bound helper with declared arguments/slice (`G:1105` Study from alpha); the loader returns only the entrypoint"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "helper layers NOT_COMPUTED with `BINDING_HELPER_NOT_SUPPORTED` (D-3)"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-52
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "Scope-only parse/gates entry plus public scope-only reads for the digest claim and version list, so the agent path can run Check candidate without a PortalUser"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "Check candidate and Register are user actions; the agent reads `val_` and offers the action (D-6, Q-09)"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-53
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "Preview sandbox container enforcement and preview SSE: extend BR-38 and BR-40 to subject `ai_native.preview.v1`"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "rlimits as S3 (RLIMIT_AS not enforced on darwin), every preview result carries `enforcement`; the frontend polls with ETag"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-54
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: B_DEPLOY
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "The control-api image does not copy `packages/contracts/ai-native/templates`, so the TEMPLATE draft origin answers 503 in a container"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "override with `AI_NATIVE_DRAFT_TEMPLATE_DIR`; BLANK and PARENT_REVISION origins unaffected"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-55
+  status: CLOSED
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "A registration could land between the drafts headGate and a draft insert"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "registration takes the draft advisory lock `hashtextextended('ai_native.draft:<id>',149)` (S4-B2); closed with BR-56"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-56
+  status: CLOSED
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "Drafts headGate read the registration outside its locked transaction"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "draft writes re-check the registered head inside the same advisory lock (B1-F1)"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-57
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "Scope-only read of the registered version's analysis digest, for the long Q-08 sentence `structural validation passed; registry already contains these bytes`"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "the short form `registry already contains these bytes` always (DX-S4-B2-3)"
+  acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-58
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S4W1: see phase-reports/ANX-04.md
+  consumer_operation: S4 drafts / previews / authoring
+  expected_capability: "`AiNativeErrorStatus` has no 502, so an upstream bad gateway is mapped to 503"
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "503 with `details.native_status` carrying the real code (DX-S4-B2-8)"
+  acceptance_test_ref: S4 wave 1 specs
 ```

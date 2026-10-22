@@ -81,3 +81,16 @@ Decisions: `ANX-00_DECISIONS.md` DX-01…DX-103 plus the package rows. Gaps: `IN
 | `phase-reports/ANX-03.md` wave 2, `ANX-00_DECISIONS.md` DX-104…DX-110, `INTEGRATION_GAPS.md` BR-49, `F6_TODO.md` F6-17/18 DONE + F6-20/21, `COMMIT_PLAN.md` "S3 wave 2", `commit_plan_s3w2.py`, `ACTION_TRACEABILITY.md` §10 | lead | wave 2 documentation | PV7 rounds 1–3 |
 
 Decisions: DX-01…DX-110 plus the package rows. Gaps: BR-00…BR-49.
+
+## ANX-04 S4 wave 1 · added 2026-10-23 · drafts, previews, authoring, preview sandbox, ChartAdapter
+
+| File | Package | What it is | Checks run |
+|---|---|---|---|
+| `patches/s4w1-over-5342fed6.patch` | Opus 5.5 (S4-B1 + B1-F1, S4-B2, S4-C1, S4-A3, lead DX-133) | 109 files over `5342fed6`, +57 207 −117; sha256-16 `8fbee17e953dd5c5` | scope guard 109 rows PASS |
+| control-api `drafts/**`, `authoring/**`, migrations 149/150, additive shared files | S4-B1, S4-B2 | drafts/CAS/proposals/Undo; previews, Check candidate, Register DRAFT, sources | server DB lane 358 passed |
+| backend `portal_api/ai_native/{preview.py, ai_native_preview/**}`, `tests/ai_native/preview_worker/**` | S4-C1 | preview sandbox, exact upstream loader, E2 modes | Ran 52 on python3 / 3.10 |
+| frontend `chart/**`, MarketPane geometry, S4 refusal/axes vocabularies | S4-A3, S4-B1 | ChartAdapter + SVG renderer | 257 passed |
+| `phase-reports/ANX-04.md`, `ANX-00_DECISIONS.md` DX-111…DX-134, `INTEGRATION_GAPS.md` BR-50…BR-58, `F7_TODO.md`, `COMMIT_PLAN.md` "S4 wave 1", `commit_plan_s4w1.py` | lead | wave 1 documentation | — |
+
+Decisions: DX-01…DX-134 plus the package rows. Gaps: BR-00…BR-58 (BR-55/56 closed in code).
+

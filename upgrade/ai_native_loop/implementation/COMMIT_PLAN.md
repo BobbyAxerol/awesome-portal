@@ -98,3 +98,17 @@ Input: `patches/s3w2-over-4010ed90.patch`, sha256-16 `aba61486453d1530`, 33 `dif
 Glob check (lead, the script's own `match()` over the 33 paths): 9 + 1 + 19 + 4 = 33, every path in exactly one commit. S3W2-5's subject names DX-104..108; the docs also carry DX-109/110 and BR-49 (same subject-wording rule as F6-19).
 
 Ran on the server 2026-10-23: 5 commits `17dc85a7..c2f91cf5` over `4010ed90`, scope guard over the range 41 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
+
+## S4 wave 1 (ANX-04 drafts, previews, authoring, preview sandbox, ChartAdapter, 2026-10-23)
+
+Input: `patches/s4w1-over-5342fed6.patch`, sha256-16 `8fbee17e953dd5c5`, 109 `diff` headers (77 new, 32 modified; +57 207 −117) over `5342fed6`, plus the one-line DB spec fix of DX-134 made on the server tree. On the server: apply with `-p1`, copy the docs, scope guard, `commit_plan_s4w1.py --dry-run`, then without the flag. Same discipline as every wave; trailer Opus 5.5 (DX-102).
+
+| # | Commit subject (from `commit_plan_s4w1.py`) | SHA |
+|---|---|---|
+| S4W1-1 | `feat(ai-native): drafts, revisions, proposals and preview/authoring contracts (ANX-04)` | pending |
+| S4W1-2 | `feat(ai-native): workspace drafts with CAS, proposals Apply/Reject, Undo checkpoints and draft tools (ANX-04)` | pending |
+| S4W1-3 | `feat(ai-native): previews on the analysis machinery, Check candidate, Register DRAFT and sources (ANX-04)` | pending |
+| S4W1-4 | `feat(ai-native): stdlib preview sandbox calling the exact upstream loader (ANX-04)` | pending |
+| S4W1-5 | `feat(ai-native): ChartAdapter with an SVG renderer, refusal and axis vocabulary for S4 (ANX-04)` | pending |
+| S4W1-6 | `test(ai-native): ANX-04 wave 1 lanes (drafts, authoring, DB specs, preview worker, chart adapter)` | pending |
+| S4W1-7 | `docs(ai-native): ANX-04 wave 1 report, decisions DX-111..134, gaps BR-50..58` | pending |

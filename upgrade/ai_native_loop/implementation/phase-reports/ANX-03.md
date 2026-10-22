@@ -268,7 +268,7 @@ ANX-03 · wave 2 · analysis read model completed (attempt enforcement, rendered
 | frontend ai-native + `r2Ledger.test.ts` | both | 15 files, 240 passed (server: 2 consecutive runs after DX-108) |
 | frontend `tsc` | Mac | 22 errors, repo baseline; 0 in ai-native |
 | static scan `features/ai-native` | Mac | 0 raw hex, 0 tabindex/scrollIntoView, 0 FE number formatting, 0 chart product names |
-| worker unittest | server | OK on python3 and python3.10; no `__pycache__` left after the DB lane (DX-104) |
+| worker unittest | server | (corrected 2026-10-23, DX-133) the command used discovered **0 tests** and printed OK, so this row was unsupported; run correctly at `5342fed6` it gave 83 tests, **1 failure** (`test_repo_contract_is_used_and_bundled_copy_matches`: the bundled `result.schema.json` lacked B1-F1's `PlotSpecRow`), 1 skipped; fixed in S4 wave 1 |
 | vite build | server | `AiNativeModule` chunk built; copied to the Mac for PV7 |
 
 **Browser evidence (PV7, stub API on 127.0.0.1:4418, headless Chrome):**
