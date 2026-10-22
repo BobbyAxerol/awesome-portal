@@ -474,7 +474,17 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeTaskControlV1",
       "aiNativeTurnRetryV1",
       "aiNativeUsageGetV1",
-    ]);
+      // S3-B1 (S3_COMMON): market context and analysis jobs add nine operations.
+      "aiNativeAnalysisCreateV1",
+      "aiNativeAnalysisGetV1",
+      "aiNativeAnalysisListV1",
+      "aiNativeAnalysisRerunV1",
+      "aiNativeAnalysisRowsV1",
+      "aiNativeMarketContextBarsV1",
+      "aiNativeMarketContextEpisodesV1",
+      "aiNativeMarketContextGetV1",
+      "aiNativeMarketContextResolveV1",
+    ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {

@@ -181,7 +181,8 @@ describe("S2-B2 catalog rows and argument schemas", () => {
       expect(checkToolCall({ name, arguments: { workspace_id: "ws_b" }, arguments_complete: true }, "ASK")).toMatchObject({ ok: false, failure_code: "TOOL_ARGUMENTS_INVALID" });
     }
     const first = AI_NATIVE_TOOL_CATALOG.findIndex((tool) => tool.name === "research.read_search");
-    expect(AI_NATIVE_TOOL_CATALOG.slice(first).map((tool) => tool.name)).toEqual(names);
+    // S3-B1 appends its analysis tools after this block, so the nine are compared as one contiguous run.
+    expect(AI_NATIVE_TOOL_CATALOG.slice(first, first + names.length).map((tool) => tool.name)).toEqual(names);
   });
 
   it("validates lanes, kinds, views and positioning before anything is dispatched", () => {

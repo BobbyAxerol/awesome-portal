@@ -120,9 +120,10 @@ describe.skipIf(!baseUrl)("AI Native S2-B3 · profile and exposure ledger on dis
     }
     const guards = await database.query<{ tgname: string }>(
       "SELECT tgname FROM pg_trigger WHERE tgname LIKE 'ai_native_%_target_guard' ORDER BY tgname");
-    expect(guards.rows.map((row) => row.tgname)).toEqual([
+    // Later ai-native migrations add their own target guards; this spec owns only the three of migration 147.
+    expect(guards.rows.map((row) => row.tgname)).toEqual(expect.arrayContaining([
       "ai_native_decision_states_target_guard", "ai_native_exposure_events_target_guard", "ai_native_profile_revisions_target_guard",
-    ]);
+    ]));
   });
 
   it("round-trips records through the runtime role, projects newest first, and refuses UPDATE / DELETE", async () => {
