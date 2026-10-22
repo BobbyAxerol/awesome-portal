@@ -297,7 +297,7 @@ describe("01 Start research", () => {
     const receipt = {
       schema_version: "ai_native.turn_receipt.v1",
       replayed: false,
-      turn: { turn_id: TRN, task_id: TID, session_id: SID, role: "USER", client_message_id: "x", text: "hello agent", context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", status: "COMPLETED", created_at_utc_ms: 1760000000000, completed_at_utc_ms: 1760000000000 },
+      turn: { turn_id: TRN, task_id: TID, session_id: SID, role: "USER", client_message_id: "cm-hello-0001", text: "hello agent", context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", status: "COMPLETED", created_at_utc_ms: 1760000000000, completed_at_utc_ms: 1760000000000 },
       task: { task_id: TID, session_id: SID, kind: "CHAT", state: "RUNNING", state_reason: null, binding: { context_revision: 1, context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", mode: "ASK", pinned_refs: [] }, created_at_utc_ms: 1, updated_at_utc_ms: 1, stopped_at_utc_ms: null },
       attempt: { attempt_id: ATT, turn_id: TRN, ordinal: 1, bridge_version: null, status: "PENDING", terminal_reason: null, prefix_fingerprint: null, started_at_utc_ms: null, ended_at_utc_ms: null },
     };

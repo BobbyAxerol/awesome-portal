@@ -10,7 +10,17 @@ import { AI_NATIVE_CODES, AI_NATIVE_COPY, toAiNativeRefusal } from "../api/aiNat
 
 describe("AI Native refusals", () => {
   it("classifies every contract code", () => {
-    expect(AI_NATIVE_CODES).toHaveLength(23);
+    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger). */
+    expect(AI_NATIVE_CODES).toHaveLength(30);
+  });
+
+  it("reads the wave-2 refusals in their own words, 403/404 still one neutral sentence", () => {
+    const unsourced = toAiNativeRefusal(new PortalApiError("value cites no receipt", 422, "OBSERVATION_VALUE_UNSOURCED", null));
+    expect(unsourced).toMatchObject({ state: "terminal", message: AI_NATIVE_COPY.valueUnsourced, conflict: null });
+    const hidden = toAiNativeRefusal(new PortalApiError("x", 404, "AI_NATIVE_NOT_READABLE", null));
+    expect(hidden).toMatchObject({ state: "denied", notFound: true, message: REFUSAL_COPY.denied });
+    const moved = toAiNativeRefusal(new PortalApiError("rev", 409, "PROFILE_REVISION_CONFLICT", null));
+    expect(moved).toMatchObject({ state: "stale", conflict: null, message: AI_NATIVE_COPY.profileConflict });
   });
 
   it("does not tell a 403 from a 404", () => {

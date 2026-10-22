@@ -457,8 +457,15 @@ describe("AI Native session contract · OpenAPI agreement", () => {
   it("publishes the eleven operationIds of API_AND_TOOL §3", () => {
     expect(operations.sort()).toEqual([
       "aiNativeActivityListV1",
+      // S2-B3 (S2_W2_COMMON): profile records, decisions and the exposure ledger add six operations.
+      "aiNativeAssessmentCreateV1",
+      "aiNativeDecisionAcceptV1",
+      "aiNativeDecisionCreateV1",
+      "aiNativeExposureListV1",
       "aiNativeInteractionReplyV1",
       "aiNativeMessageSendV1",
+      "aiNativeObservationCreateV1",
+      "aiNativeProfileGetV1",
       "aiNativeSessionContextPatchV1",
       "aiNativeSessionCreateV1",
       "aiNativeSessionEventsStreamV1",

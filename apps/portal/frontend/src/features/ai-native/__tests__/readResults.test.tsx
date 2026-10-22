@@ -1,0 +1,644 @@
+/**
+ * S2-A1 · screen 05 Read results: the five fixture views of spec 05 §8.3 as
+ * server payloads (DX-84), the lane switch as a `context.update`, `Save
+ * lesson` blocked and sent (DX-83), the disabled reasons of spec 05 §5 /
+ * DX-86, the Evidence Hub / replay navigation, the Details drawer and the
+ * accessibility facts of spec 05 §8.5.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AiNativeModule } from "../AiNativeModule";
+import type { AiNativeEvent } from "../api/types";
+import {
+  CTA_LABEL,
+  COMPARE_REASON,
+  EVIDENCE_PENDING_REASON,
+  NEXT_LINE,
+  NO_RUN_REASON,
+  PREPARE_REASON,
+  RETRY_REVIEW_REASON,
+} from "../screens/ReadResults";
+import { applyActivityItem, EMPTY_PROJECTION } from "../state/conversation";
+import {
+  buildLesson,
+  evidenceView,
+  lanePatch,
+  LESSON_NO_ALPHA,
+  LESSON_NO_RECEIPT,
+  mergeReadiness,
+  NOT_IN_SESSION_REFUSED,
+  pinnedLane,
+  UNSOURCED_BLOCKED,
+} from "../state/readResults";
+import {
+  AGENT_TRN,
+  ALPHA,
+  ASM_ID,
+  ATT,
+  CURRENT_OP,
+  DCN_ID,
+  EXP_CURRENT_ID,
+  EXP_ID,
+  FIXED_WINDOWS,
+  OBS_ID,
+  OBS_SAVED_ID,
+  TID,
+  TRN,
+  json,
+  listPage,
+  observation,
+  readFixture,
+  readReceipt,
+  RUN_A,
+  REVISION,
+  session,
+  SID,
+  toolCompletedWithReceipt,
+  type ReadFixture,
+  type ReadView,
+} from "./fixtures";
+
+type Call = { url: string; method: string; body: unknown };
+let calls: Call[] = [];
+
+const RUN_PAGE = {
+  schema_version: "research.run-library.v1",
+  read_authority: "PORTAL_PERSISTED_RESEARCH",
+  items: [
+    { run_id: RUN_A, display_label: "R-WFO-1", status: "COMPLETED", status_basis: { kind: "DURABLE_LIFECYCLE", availability: { state: "AVAILABLE", reason_code: null } }, created_at_utc_ms: 1760000000000 },
+  ],
+  page: { limit: 50, total_rows: 1, filtered_rows: 1, next_cursor: null, prev_cursor: null, has_more: false, has_previous: false, order: "CREATED_AT_DESC_RUN_ID_DESC" },
+};
+
+function activityPage(items: AiNativeEvent[]) {
+  const last = items.length > 0 ? items[items.length - 1].sequence : 0;
+  return { schema_version: "ai_native.activity_page.v1", session_id: SID, items, next_after_seq: null, has_more: false, event_cursor: last, as_of_utc_ms: 1 };
+}
+
+type Override = (url: string, method: string, body: unknown) => Response | undefined;
+
+function serve(fixture: ReadFixture, extra?: Override) {
+  calls = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ url, method, body });
+      const answer = extra?.(url, method, body);
+      if (answer) return answer;
+      /* F-01: the browser's own Research reads of the pinned run. */
+      if (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/current-source/evidence`)) return json(fixture.currentSource.status, fixture.currentSource.body);
+      if (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/evidence`)) return json(fixture.hub.status, fixture.hub.body);
+      if (url.startsWith(`/api/v1/research/runs/${RUN_A}/requested-spec`)) return json(fixture.requestedSpec.status, fixture.requestedSpec.body);
+      if (url.startsWith("/api/v1/quantbt/runs")) return json(200, RUN_PAGE);
+      if (url.includes("/exposures")) return json(200, fixture.exposures);
+      if (url.includes("/profiles/")) return json(200, fixture.profile);
+      if (url.includes("/snapshot")) return json(200, fixture.snapshot);
+      if (url.includes("/activity")) return json(200, activityPage(fixture.activity));
+      if (url.includes("/context") && method === "PATCH") {
+        return json(200, { schema_version: "ai_native.context_patch.v1", session_id: SID, context_revision: 2, manifest: fixture.snapshot.context.manifest, pinned_refs: [] });
+      }
+      return json(200, listPage([session()]));
+    }),
+  );
+}
+
+function RunMarker({ screen: name }: { screen: string }) {
+  const { runId } = useParams();
+  return <div data-testid="run-screen">{`${name} ${runId}`}</div>;
+}
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/research/quantbt/ai-native/*" element={<AiNativeModule />} />
+          <Route path="/research/quantbt/runs/:runId/evidence" element={<RunMarker screen="hub" />} />
+          <Route path="/research/quantbt/runs/:runId/execute" element={<RunMarker screen="execute" />} />
+          <Route path="/research/quantbt/runs/new" element={<div data-testid="new-run">new run</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const READ = `/research/quantbt/ai-native/read-results/${SID}`;
+
+async function openView(view: ReadView, extra?: Override) {
+  serve(readFixture(view), extra);
+  const utils = renderAt(READ);
+  /* The readout appears once the snapshot pins a run; the receipts arrive with the Activity read. */
+  await waitFor(() => expect(document.querySelector("[data-receipt-card]")).not.toBeNull());
+  await waitFor(() => expect(document.querySelector("[data-readout-card]")).not.toBeNull());
+  return utils;
+}
+
+function row(key: string): HTMLElement {
+  const element = document.querySelector(`[data-result-row="${key}"] .v`);
+  if (!element) throw new Error(`no result row ${key}`);
+  return element as HTMLElement;
+}
+
+function ref(key: string): string | null {
+  return document.querySelector(`[data-result-row="${key}"] [data-result-ref]`)?.textContent ?? null;
+}
+
+function readout(): HTMLElement {
+  return document.querySelector("[data-readout-card]") as HTMLElement;
+}
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/* ------------------------------------------------------------ pure parts */
+
+describe("05 selectors", () => {
+  it("keeps receipts once per tool call, on SUCCEEDED and FAILED outcomes alike", () => {
+    const failed = toolCompletedWithReceipt(3, readReceipt({ operation_id: CURRENT_OP, ref: { run_id: RUN_A, lane: "CURRENT_SOURCE" }, absence: { code: "RESEARCH_CURRENT_SOURCE_CONFLICT", detail: "x", lane_state: "PENDING_RETENTION" } }), { outcome: "FAILED" });
+    const state = [toolCompletedWithReceipt(2, readReceipt(), { toolCallId: "tc_a" }), failed, toolCompletedWithReceipt(4, readReceipt(), { toolCallId: "tc_a" })].reduce(applyActivityItem, EMPTY_PROJECTION);
+    expect(state.receipts.map((entry) => [entry.toolCallId, entry.outcome])).toEqual([
+      ["tc_a", "SUCCEEDED"],
+      ["tc_receipt_3", "FAILED"],
+    ]);
+    expect(state.evidence).toEqual([]);
+  });
+
+  it("reads readiness per run and lane and never lets one lane answer for the other", () => {
+    const fold = (events: AiNativeEvent[]) => events.reduce(applyActivityItem, EMPTY_PROJECTION);
+    expect(evidenceView(EMPTY_PROJECTION, null, "HISTORICAL").readiness).toBe("UNBOUND");
+    expect(evidenceView(EMPTY_PROJECTION, RUN_A, "HISTORICAL").readiness).toBe("NOT_READ");
+    const historicalOnly = fold([toolCompletedWithReceipt(2, readReceipt())]);
+    expect(evidenceView(historicalOnly, RUN_A, "HISTORICAL")).toMatchObject({ readiness: "AVAILABLE", revision: REVISION });
+    expect(evidenceView(historicalOnly, RUN_A, "CURRENT_SOURCE").readiness).toBe("NOT_READ");
+    const pending = fold([toolCompletedWithReceipt(2, readReceipt({ absence: { code: "PENDING_RUN_EVIDENCE", detail: "x" } }))]);
+    expect(evidenceView(pending, RUN_A, "HISTORICAL")).toMatchObject({ readiness: "PENDING", code: "PENDING_RUN_EVIDENCE" });
+    const cut = fold([toolCompletedWithReceipt(2, readReceipt({ complete: false, continuation: "c1" }))]);
+    expect(evidenceView(cut, RUN_A, "HISTORICAL").readiness).toBe("PARTIAL");
+    const notPublished = fold([toolCompletedWithReceipt(2, readReceipt({ absence: { code: "NOT_PUBLISHED", detail: "x" } }))]);
+    expect(evidenceView(notPublished, RUN_A, "HISTORICAL")).toMatchObject({ readiness: "ABSENT", code: "NOT_PUBLISHED" });
+  });
+
+  it("records the lane as one UI_SELECTION pin, historical by default", () => {
+    expect(pinnedLane([])).toBe("HISTORICAL");
+    expect(pinnedLane([{ ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" }])).toBe("CURRENT_SOURCE");
+    expect(pinnedLane([{ ref_kind: "UI_SELECTION", ref: "lane:SOMETHING" }])).toBe("HISTORICAL");
+    expect(lanePatch([], "CURRENT_SOURCE")).toEqual({ pin: [{ ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" }], unpin: [] });
+    expect(lanePatch([{ ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" }], "HISTORICAL")).toEqual({ pin: [], unpin: [{ ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" }] });
+    expect(lanePatch([], "HISTORICAL")).toBeNull();
+  });
+
+  it("cites a read C06 cell verbatim and blocks a cell that was not read", () => {
+    const receipts = [toolCompletedWithReceipt(2, readReceipt())].reduce(applyActivityItem, EMPTY_PROJECTION).receipts;
+    const present = { state: "PRESENT" as const, metric_id: "TRADE_COUNT", value_decimal: "0", unit: "COUNT", evidence_ref: `${RUN_A}@${REVISION}#HISTORICAL/metrics/TRADE_COUNT` };
+    const base = { alphaId: ALPHA, runId: RUN_A, sessionId: SID, lane: "HISTORICAL" as const, assertion: "gate opened", method: "" };
+    /* A cell that was not read cannot be cited, receipts or not. */
+    expect(buildLesson({ ...base, cell: { label: "sharpe", c06: null }, receipts })).toEqual({ kind: "blocked", reason: UNSOURCED_BLOCKED });
+    /* A read value still needs a receipt among the refs. */
+    expect(buildLesson({ ...base, cell: { label: "TRADE_COUNT", c06: present }, receipts: [] })).toEqual({ kind: "blocked", reason: UNSOURCED_BLOCKED });
+    expect(buildLesson({ ...base, cell: null, receipts: [] })).toEqual({ kind: "blocked", reason: LESSON_NO_RECEIPT });
+    expect(buildLesson({ ...base, alphaId: null, cell: null, receipts })).toEqual({ kind: "blocked", reason: LESSON_NO_ALPHA });
+    /* A published zero is a value; it stays the string the read published. */
+    const built = buildLesson({ ...base, cell: { label: "TRADE_COUNT", c06: present }, receipts });
+    expect(built.kind === "ok" && built.body.value).toEqual(present);
+  });
+
+  it("lets the browser's read upgrade readiness or name a 409 for its lane, never downgrade", () => {
+    const pendingView = evidenceView([toolCompletedWithReceipt(2, readReceipt({ absence: { code: "PENDING_RUN_EVIDENCE", detail: "x" } }))].reduce(applyActivityItem, EMPTY_PROJECTION), RUN_A, "HISTORICAL");
+    const rows = { state: "rows" as const, rows: [], revision: REVISION, code: null };
+    expect(mergeReadiness(pendingView, { ...rows, readiness: "AVAILABLE" }).readiness).toBe("AVAILABLE");
+    const availableView = evidenceView([toolCompletedWithReceipt(2, readReceipt())].reduce(applyActivityItem, EMPTY_PROJECTION), RUN_A, "HISTORICAL");
+    expect(mergeReadiness(availableView, { ...rows, readiness: "PENDING", code: "PENDING_RUN_EVIDENCE" }).readiness).toBe("AVAILABLE");
+    const notRead = evidenceView(EMPTY_PROJECTION, RUN_A, "CURRENT_SOURCE");
+    expect(mergeReadiness(notRead, { state: "conflict", code: "RESEARCH_CURRENT_SOURCE_CONFLICT", laneState: "PENDING_RETENTION" })).toMatchObject({
+      readiness: "UNAVAILABLE_IN_LANE",
+      laneState: "PENDING_RETENTION",
+    });
+    expect(mergeReadiness(availableView, { state: "conflict", code: "X", laneState: "PENDING_RETENTION" }).readiness).toBe("AVAILABLE");
+  });
+});
+
+/* ------------------------------------------------------- the five views */
+
+describe("05 fixture views", () => {
+  it("historical · sealed run, evidence pending: typed absences, CTA blocked with its reason", async () => {
+    await openView("historical");
+    expect(document.querySelector('[data-screen="05 Read Results"]')).not.toBeNull();
+    for (const key of ["sharpe", "max_drawdown_fraction", "TRADE_COUNT"]) {
+      expect(row(key).textContent).toBe("PENDING_RUN_EVIDENCE");
+      expect(row(key).className).toContain("absent");
+    }
+    expect(within(readout()).getByText("PENDING · PENDING_RUN_EVIDENCE")).toBeTruthy();
+    const cta = document.querySelector("[data-header-cta]") as HTMLElement;
+    expect(within(cta).getByRole("button", { name: CTA_LABEL }).hasAttribute("disabled")).toBe(true);
+    expect(within(cta).getByText(`${CTA_LABEL} · ${EVIDENCE_PENDING_REASON}`)).toBeTruthy();
+    expect(screen.getByText("READY · read-only · evidence pending")).toBeTruthy();
+    /* Window and protocol from the admitted requested spec (progressApi.requestedSpec + walkForwardOf). */
+    expect(document.querySelector("[data-window-chip]")?.textContent).toBe("window: fixed · 2024-02-01T00:00:00Z → 2024-04-01T00:00:00Z exclusive");
+    expect(row("protocol").textContent).toBe("fixed_windows");
+    expect(document.querySelector("[data-receipt-card]")).not.toBeNull();
+    const grid = document.querySelector("[data-results-grid]") as HTMLElement;
+    for (const bad of ["0", "-", "N/A"]) expect(within(grid).queryByText(bad)).toBeNull();
+    expect(screen.getByText(NEXT_LINE)).toBeTruthy();
+    /* Context: the exposure ledger rows, read from GET sessions/{id}/exposures, never written here. */
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    const ledger = await waitFor(() => {
+      const element = document.querySelector("[data-exposure-rows]");
+      if (!element) throw new Error("no ledger yet");
+      return element as HTMLElement;
+    });
+    expect(within(ledger).getByText("EXPOSURE_REQUIRES_REVIEW")).toBeTruthy();
+    expect(screen.getByText("1 delivered · 1 EXPOSURE_REQUIRES_REVIEW")).toBeTruthy();
+    expect(calls.filter((call) => call.method !== "GET").map((call) => call.url)).toEqual([]);
+  });
+
+  it("available · C06 PRESENT verbatim with its evidence ref, the rest by ref, assessment beside its review status", async () => {
+    await openView("available");
+    /* C06 cells from the Evidence Hub read: value string, unit and evidence ref verbatim. */
+    expect(row("TRADE_COUNT").textContent).toBe("PRESENT · 7 COUNT");
+    expect(ref("TRADE_COUNT")).toBe(`${RUN_A}@${REVISION}#HISTORICAL/metrics/TRADE_COUNT`);
+    expect(row("max_drawdown_fraction").textContent).toBe("PRESENT · 0.081 FRACTION");
+    expect(ref("max_drawdown_fraction")).toBe(`${RUN_A}@${REVISION}#HISTORICAL/metrics/MAX_DRAWDOWN_FRACTION`);
+    /* BUG-1: the value reads on one line; the ref sits on its own full-width line, whole in its title. */
+    expect(row("sharpe").textContent).toBe("PRESENT · 1.23 RATIO");
+    expect(ref("sharpe")).toBe(`${RUN_A}@${REVISION}#HISTORICAL/oos_performance/OOS_SHARPE`);
+    expect(document.querySelector('[data-result-row="sharpe"] [data-result-ref]')?.getAttribute("title")).toBe(`${RUN_A}@${REVISION}#HISTORICAL/oos_performance/OOS_SHARPE`);
+    expect((document.querySelector('[data-result-row="sharpe"] .k') as HTMLElement).getAttribute("style")).toBeNull();
+    expect(row("TRADE_COUNT").getAttribute("title")).toContain("POSITION_REGIMES_INCLUDING_INITIAL_STATE_NOT_EXECUTIONS");
+    expect(row("decay").textContent).toBe("NOT_PUBLISHED");
+    expect(row("wfo_equity").textContent).toBe("series EQUITY_OOS · ≤ 192 · sampled · opens in Evidence Hub");
+    expect(row("claim_family").textContent).toBe("NOT_ISSUED");
+    expect(row("certification").textContent).toBe("NOT_ISSUED · P13_CERTIFICATE_NOT_ISSUED");
+    expect(row("revision").textContent).toBe(REVISION);
+    expect(screen.getByText("READY · read-only · evidence available")).toBeTruthy();
+    expect(within(readout()).getByText(/TRADE_COUNT · regimes · PRESENT · 7 COUNT/)).toBeTruthy();
+    const cta = document.querySelector("[data-header-cta]") as HTMLElement;
+    expect(within(cta).getByRole("button", { name: CTA_LABEL }).hasAttribute("disabled")).toBe(false);
+    const assessmentCard = document.querySelector('[data-record-kind="ASSESSMENT"]') as HTMLElement;
+    expect(within(assessmentCard).getByText("INCONCLUSIVE")).toBeTruthy();
+    expect(within(assessmentCard).getByText("review · PROPOSED")).toBeTruthy();
+    expect(within(readout()).getByText("INSUFFICIENT_BINDING · one run bound")).toBeTruthy();
+  });
+
+  it("current-source · 409 with lane_state, QuantBT layer hidden, historical lane offered explicitly", async () => {
+    await openView("current-source");
+    const select = screen.getByRole("combobox", { name: "Evidence lane" }) as HTMLSelectElement;
+    expect(select.value).toBe("CURRENT_SOURCE");
+    expect(select.className).toContain("conflict");
+    expect(within(select).getByText("lane: current-source · 409 conflict")).toBeTruthy();
+    expect(row("status").textContent).toBe("409 RESEARCH_CURRENT_SOURCE_CONFLICT");
+    expect(row("lane_state").textContent).toBe("PENDING_RETENTION");
+    expect(row("hidden").textContent).toBe("not shown for this lane");
+    expect(row("historical").textContent).toBe("readable");
+    expect(document.querySelector('[data-result-row="sharpe"]')).toBeNull();
+    expect(screen.getByText("QuantBT hidden · 409")).toBeTruthy();
+    expect(screen.getByText("READY · lane not readable")).toBeTruthy();
+    expect(within(readout()).getByRole("button", { name: "Read historical lane" })).toBeTruthy();
+  });
+
+  it("current-source · the reader's own 409 names the lane state even before any agent read of that lane", async () => {
+    const fixture = readFixture("current-source");
+    fixture.activity = fixture.activity.slice(0, 2);
+    serve(fixture);
+    renderAt(READ);
+    await waitFor(() => expect(document.querySelector('[data-result-row="status"]')).not.toBeNull());
+    expect(row("status").textContent).toBe("409 RESEARCH_CURRENT_SOURCE_CONFLICT");
+    expect(row("lane_state").textContent).toBe("PENDING_RETENTION");
+    expect(calls.some((call) => call.url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/current-source/evidence`))).toBe(true);
+  });
+
+  it("keeps NOT_IN_SESSION only while the evidence read is refused, typed with its reason", async () => {
+    const fixture = readFixture("available");
+    fixture.hub = { status: 503, body: { error: { code: "RESEARCH_EVIDENCE_UNAVAILABLE", message: "down" } } };
+    serve(fixture);
+    renderAt(READ);
+    await waitFor(() => expect(row("sharpe").textContent).toBe(NOT_IN_SESSION_REFUSED));
+    expect(row("sharpe").className).toContain("absent");
+  });
+
+  it("agent · live task: Stop offered, the agent's observation stays proposed, a cut ledger says so", async () => {
+    await openView("agent");
+    const observationCard = document.querySelector('[data-record-kind="OBSERVATION"]') as HTMLElement;
+    expect(within(observationCard).getByText("proposed")).toBeTruthy();
+    expect(within(observationCard).getByText("no value · assertion only").className).toContain("absent");
+    /* D2 (spec 05 §8.3): the agent view reads evidence PENDING, from the receipts and the Hub alike. */
+    expect(row("TRADE_COUNT").textContent).toBe("PENDING_RUN_EVIDENCE");
+    expect(within(readout()).getByText("PENDING · PENDING_RUN_EVIDENCE")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    expect(screen.getByRole("button", { name: "Stop agent" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByText(/Pause · Steer · Branch · no experiment on this branch yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    expect(await screen.findByText(/older rows not loaded/)).toBeTruthy();
+  });
+
+  it("recover · provider failed at review: evidence readable, Retry review disabled with its reason, decision proposed only", async () => {
+    await openView("recover");
+    /* The upgrade path: the receipt says pending, the reader's own Hub read publishes values; readiness goes up, never down. */
+    expect(row("TRADE_COUNT").textContent).toBe("PRESENT · 7 COUNT");
+    expect(within(readout()).getByText(`AVAILABLE · revision ${REVISION}`)).toBeTruthy();
+    expect(row("decay").textContent).toBe(`NOT_APPLICABLE · ${FIXED_WINDOWS}`);
+    expect(row("wfo_equity").textContent).toBe(`NOT_APPLICABLE · ${FIXED_WINDOWS}`);
+    expect(within(readout()).getByText("NOT_REQUESTED · provider unavailable")).toBeTruthy();
+    const retry = within(readout()).getByRole("button", { name: "Retry review" });
+    expect(retry.hasAttribute("disabled")).toBe(true);
+    expect(within(readout()).getByText(`Retry review · ${RETRY_REVIEW_REASON}`)).toBeTruthy();
+    const decisionCard = document.querySelector('[data-record-kind="DECISION"]') as HTMLElement;
+    expect(within(decisionCard).getByText("PROPOSED")).toBeTruthy();
+    expect(within(decisionCard).getByText(/acceptance happens on 06 Next/)).toBeTruthy();
+    expect(within(decisionCard).queryByRole("button")).toBeNull();
+    expect(document.querySelector('[data-recover="failed"]')).not.toBeNull();
+  });
+});
+
+/* --------------------------------------------------------------- actions */
+
+describe("05 actions", () => {
+  it("switches the lane with one context.update (UI_SELECTION pin), and back with the unpin", async () => {
+    await openView("historical");
+    fireEvent.change(screen.getByRole("combobox", { name: "Evidence lane" }), { target: { value: "CURRENT_SOURCE" } });
+    await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
+    const patch = calls.find((call) => call.method === "PATCH") as Call;
+    expect(patch.url).toBe(`/api/v1/quantbt/ai-native/sessions/${SID}/context`);
+    expect(patch.body).toEqual({ expected_revision: 1, pin: [{ ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" }] });
+    cleanup();
+    vi.unstubAllGlobals();
+
+    await openView("current-source");
+    fireEvent.click(within(readout()).getByRole("button", { name: "Read historical lane" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
+    expect((calls.find((call) => call.method === "PATCH") as Call).body).toEqual({
+      expected_revision: 1,
+      unpin: [{ ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" }],
+    });
+  });
+
+  it("blocks Save lesson inline when the cited cell was not read, and sends nothing", async () => {
+    const fixture = readFixture("available");
+    fixture.hub = { status: 503, body: { error: { code: "RESEARCH_EVIDENCE_UNAVAILABLE", message: "down" } } };
+    serve(fixture);
+    renderAt(READ);
+    await waitFor(() => expect(row("sharpe").textContent).toBe(NOT_IN_SESSION_REFUSED));
+    fireEvent.click(within(readout()).getByRole("button", { name: "Save lesson" }));
+    const form = screen.getByRole("form", { name: "Save lesson" });
+    fireEvent.change(within(form).getByLabelText("lesson"), { target: { value: "sharpe looked fine" } });
+    fireEvent.change(within(form).getByLabelText("value"), { target: { value: "sharpe" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Record observation" }));
+    expect(await within(form).findByText(UNSOURCED_BLOCKED)).toBeTruthy();
+    expect(calls.some((call) => call.url.endsWith("/observations"))).toBe(false);
+  });
+
+  it("sends Save lesson as POST observations: the cited cell's C06 value as read, the card's receipts as refs", async () => {
+    await openView("available", (url, method) =>
+      url.endsWith("/observations") && method === "POST" ? json(201, observation({ record_id: OBS_SAVED_ID })) : undefined,
+    );
+    await waitFor(() => expect(row("TRADE_COUNT").textContent).toMatch(/^PRESENT/));
+    fireEvent.click(within(readout()).getByRole("button", { name: "Save lesson" }));
+    const form = screen.getByRole("form", { name: "Save lesson" });
+    fireEvent.change(within(form).getByLabelText("lesson"), { target: { value: "  gate opened a regime  " } });
+    fireEvent.change(within(form).getByLabelText("value"), { target: { value: "TRADE_COUNT" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Record observation" }));
+    expect(await screen.findByText(`Lesson saved as ${OBS_SAVED_ID} · nothing on this screen is a verdict`)).toBeTruthy();
+    const post = calls.find((call) => call.url.endsWith("/observations")) as Call;
+    expect(post.method).toBe("POST");
+    expect(post.body).toEqual({
+      alpha_id: ALPHA,
+      run_id: RUN_A,
+      session_id: SID,
+      assertion: "gate opened a regime",
+      value: { state: "PRESENT", metric_id: "TRADE_COUNT", value_decimal: "7", unit: "COUNT", evidence_ref: `${RUN_A}@${REVISION}#HISTORICAL/metrics/TRADE_COUNT` },
+      method: null,
+      scope: { lane: "HISTORICAL", window: null, fold: null },
+      refs: [{ operation_id: "researchEvidenceHubGetV1", ref: { run_id: RUN_A, lane: "HISTORICAL", revision: REVISION, etag: "\"ev-1\"" }, receipt_read_at_utc_ms: 1760000002000 }],
+      idempotency_key: expect.any(String),
+    });
+  });
+
+  it("opens the Evidence Hub and replay through the allowlisted resolver, header and card alike", async () => {
+    await openView("available");
+    const cta = document.querySelector("[data-header-cta]") as HTMLElement;
+    fireEvent.click(within(cta).getByRole("button", { name: CTA_LABEL }));
+    expect((await screen.findByTestId("run-screen")).textContent).toBe(`hub ${RUN_A}`);
+    cleanup();
+    vi.unstubAllGlobals();
+
+    await openView("available");
+    fireEvent.click(within(readout()).getByRole("button", { name: CTA_LABEL }));
+    expect((await screen.findByTestId("run-screen")).textContent).toBe(`hub ${RUN_A}`);
+    cleanup();
+    vi.unstubAllGlobals();
+
+    await openView("available");
+    fireEvent.click(within(readout()).getByRole("button", { name: "Open replay" }));
+    expect((await screen.findByTestId("run-screen")).textContent).toBe(`execute ${RUN_A}`);
+  });
+
+  it("draws every action of this wave that cannot run, disabled with its reason in text", async () => {
+    await openView("historical");
+    expect(screen.getByText(`Open in Compare · ${COMPARE_REASON}`)).toBeTruthy();
+    expect(screen.getByText("Run with QuantBT · runs go through 04 Verify")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    const pop = document.querySelector("[data-actions-popover]") as HTMLElement;
+    expect(within(pop).getByText(`Test this claim · ${PREPARE_REASON}`)).toBeTruthy();
+    expect(within(pop).getByText("Send to full verification · evidence pending · the run has not published results")).toBeTruthy();
+    expect(within(pop).getByRole("button", { name: "Save lesson" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("refuses Save lesson without an alpha pin, with the reason on the card", async () => {
+    const fixture = readFixture("historical");
+    fixture.snapshot = { ...fixture.snapshot, context: { ...fixture.snapshot.context, pinned_refs: [{ ref_kind: "RUN", ref: RUN_A }] } };
+    serve(fixture);
+    renderAt(READ);
+    await waitFor(() => expect(document.querySelector("[data-readout-card]")).not.toBeNull());
+    expect(within(readout()).getByText(`Save lesson · ${LESSON_NO_ALPHA}`)).toBeTruthy();
+    expect(calls.some((call) => call.url.includes("/profiles/"))).toBe(false);
+  });
+
+  it("opens cold with a session picker and evidence UNBOUND, never the latest run", async () => {
+    serve(readFixture("historical"));
+    renderAt("/research/quantbt/ai-native/read-results");
+    const picker = await waitFor(() => {
+      const element = document.querySelector("[data-session-picker]");
+      if (!element) throw new Error("no picker yet");
+      return element as HTMLElement;
+    });
+    const link = await within(picker).findByRole("link", { name: SID });
+    expect(link.getAttribute("href")).toBe(READ);
+    expect(row("run").textContent).toBe(NO_RUN_REASON);
+    expect(within(document.querySelector("[data-header-cta]") as HTMLElement).getByText(`${CTA_LABEL} · ${NO_RUN_REASON}`)).toBeTruthy();
+    expect(calls.some((call) => call.url.includes("/snapshot"))).toBe(false);
+  });
+});
+
+/* --------------------------------------------------------- accessibility */
+
+describe("05 accessibility", () => {
+  it("opens Details as a modal dialog, focuses Close, closes on Esc and returns focus to the opener", async () => {
+    await openView("available");
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    const opener = screen.getByRole("button", { name: "Details ›" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Details" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Close" }));
+    expect(within(dialog).getAllByText(/researchEvidenceHubGetV1 · /).length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole("button", { name: "open ›" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(dialog, { key: "Escape" });
+    });
+    expect(screen.queryByRole("dialog", { name: "Details" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Details ›" }));
+  });
+
+  it("keeps Activity live, names its landmarks and the lane select", async () => {
+    await openView("historical");
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "AI Native focus" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Agent" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Chart and dock" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Evidence lane" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    expect(document.querySelector('[data-activity-list][aria-live="polite"]')).not.toBeNull();
+    const unnamed = screen.getAllByRole("button").filter((button) => (button.textContent ?? "").trim() === "" && !button.getAttribute("aria-label"));
+    expect(unnamed).toEqual([]);
+  });
+
+  it("uses no tab order, no scrolling focus and no raw colour in the 05 sources", () => {
+    const root = join(process.cwd(), "src", "features", "ai-native");
+    for (const file of ["screens/ReadResults.tsx", "screens/ReceiptCard.tsx", "screens/ProfileRecords.tsx", "shell/Drawer.tsx", "state/readResults.ts"]) {
+      const text = readFileSync(join(root, file), "utf8");
+      expect(text).not.toMatch(/tabindex|tabIndex|scrollIntoView|toFixed\(|\bIntl\.|toLocaleString|#[0-9a-fA-F]{3,8}\b/);
+    }
+  });
+});
+
+/* ---------------------------------------------------------- fixture ids */
+
+/*
+ * Copied from apps/control-api/src/ai-native/session.contract.ts:
+ *  - `aiNativeId(prefix)` (line 23-25): `z.string().length(24).regex(^<prefix>_[a-z2-7]{20}$)`,
+ *    used by the session/task/turn/attempt/event ids (lines 31-39) and by
+ *    `AiNativeObservationIdSchema` … `AiNativeExposureIdSchema` (lines 1058-1062);
+ *  - `AiNativeClientMessageIdSchema` / `AiNativeIdempotencyKeySchema` (lines 44-45).
+ * If the contract changes, this copy must change with it.
+ */
+const ID = (prefix: string) => new RegExp(`^${prefix}_[a-z2-7]{20}$`);
+const CLIENT_KEY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}$/;
+
+describe("05 fixture ids follow the contract grammar", () => {
+  it("every id and key the five fixture sets carry is contract-valid", () => {
+    const check = (prefix: string, value: string | null | undefined) => {
+      if (value === null || value === undefined) return;
+      expect(value, `${prefix} id`).toHaveLength(24);
+      expect(value, `${prefix} id`).toMatch(ID(prefix));
+    };
+    for (const [prefix, value] of [["ses", SID], ["tsk", TID], ["trn", TRN], ["trn", AGENT_TRN], ["att", ATT], ["obs", OBS_ID], ["obs", OBS_SAVED_ID], ["asm", ASM_ID], ["dcn", DCN_ID], ["exp", EXP_ID], ["exp", EXP_CURRENT_ID]] as const) {
+      check(prefix, value);
+    }
+    for (const view of ["historical", "available", "current-source", "agent", "recover"] as const) {
+      const fixture = readFixture(view);
+      check("ses", fixture.snapshot.session_id);
+      for (const event of fixture.activity) {
+        check("evt", event.event_id);
+        check("ses", event.session_id);
+        check("tsk", event.task_id);
+        check("trn", event.turn_id);
+        check("att", event.attempt_id);
+        const payload = event.payload as { client_message_id?: string; turn_id?: string; task_id?: string };
+        if (payload.client_message_id !== undefined) expect(payload.client_message_id).toMatch(CLIENT_KEY);
+        check("trn", payload.turn_id);
+        check("tsk", payload.task_id);
+      }
+      for (const record of fixture.profile.observations) {
+        check("obs", record.record_id);
+        check("ses", record.session_id);
+      }
+      for (const record of fixture.profile.assessments) {
+        check("asm", record.record_id);
+        record.observation_ids.forEach((id) => check("obs", id));
+      }
+      for (const record of fixture.profile.decisions) {
+        check("dcn", record.record_id);
+        record.assessment_ids.forEach((id) => check("asm", id));
+        check("prv", record.profile_revision);
+      }
+      check("prv", fixture.profile.profile_revision);
+      for (const row of fixture.exposures.items) {
+        check("exp", row.exposure_id);
+        check("ses", row.session_id);
+        check("tsk", row.task_id);
+        check("trn", row.turn_id);
+      }
+    }
+  });
+});
+
+/* -------------------------------------------------------------- F-03 */
+
+describe("05 browser-round fixes", () => {
+  it("announces the new lane and its readiness in a status line once context.update resolved (409 included)", async () => {
+    let patched = false;
+    const after = readFixture("current-source");
+    await openView("historical", (url, method) => {
+      if (url.includes("/context") && method === "PATCH") patched = true;
+      if (patched && url.includes("/snapshot")) return json(200, after.snapshot);
+      if (patched && url.includes("/activity")) return json(200, activityPage(after.activity));
+      if (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/current-source/evidence`)) return json(after.currentSource.status, after.currentSource.body);
+      return undefined;
+    });
+    const status = document.querySelector("[data-lane-status]") as HTMLElement;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.textContent).toBe("");
+    fireEvent.change(screen.getByRole("combobox", { name: "Evidence lane" }), { target: { value: "CURRENT_SOURCE" } });
+    await waitFor(() => expect(status.textContent).toBe("lane: current-source · UNAVAILABLE_IN_LANE · 409"));
+  });
+
+  it("draws 05's own dock tabs, with no Alpha Editor label in front of QuantBT Results", async () => {
+    await openView("available");
+    const dock = screen.getByRole("tablist", { name: "Dock" });
+    expect(within(dock).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["QuantBT Results", "Source", "Plots", "Console"]);
+    expect(screen.queryByText("Alpha Editor — Python")).toBeNull();
+  });
+
+  it("renders the composer chips as buttons that add the mention to the draft", async () => {
+    await openView("available");
+    const chip = screen.getByRole("button", { name: "@run" });
+    expect(chip.getAttribute("type")).toBe("button");
+    fireEvent.click(chip);
+    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("@run ");
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
+  it("lists binding and audit in Details from the session's own facts, verbatim or typed absence", async () => {
+    await openView("recover");
+    await waitFor(() => expect(row("TRADE_COUNT").textContent).toBe("PRESENT · 7 COUNT"));
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    await screen.findByText(/1 delivered/);
+    fireEvent.click(screen.getByRole("button", { name: "Details ›" }));
+    const dialog = screen.getByRole("dialog", { name: "Details" });
+    const binding = within(dialog).getByRole("region", { name: "binding" });
+    expect(within(binding).getByText(`ALPHA ${ALPHA}`)).toBeTruthy();
+    expect(within(binding).getByText("crypto-binance-1m · BTCUSDT · 1h")).toBeTruthy();
+    expect(within(binding).getByText("2024-02-01T00:00:00Z → 2024-04-01T00:00:00Z exclusive · declared")).toBeTruthy();
+    expect(within(binding).getByText("1 delivered · 0 EXPOSURE_REQUIRES_REVIEW")).toBeTruthy();
+    const audit = within(dialog).getByRole("region", { name: "audit" });
+    expect(within(audit).getByText("2 · tool research.read_evidence · SUCCEEDED · researchEvidenceHubGetV1")).toBeTruthy();
+    expect(within(audit).getByText("no question or approval in this session").className).toContain("absent");
+    expect(within(audit).getByText("no task state change in this session").className).toContain("absent");
+    expect(within(audit).getByText(/^3 · .*turn not produced/)).toBeTruthy();
+    expect(within(audit).getByText("model usage")).toBeTruthy();
+  });
+});

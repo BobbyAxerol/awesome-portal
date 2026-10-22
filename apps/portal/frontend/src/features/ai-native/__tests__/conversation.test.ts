@@ -242,7 +242,7 @@ describe("conversation projection", () => {
     expect(state.activity.at(-1)?.detail).toContain("stopped by you");
     /* A newer message: the old task's stop arriving late offers nothing. */
     const newer = {
-      ...ev("turn.accepted", { turn_id: "trn_cccccccccccccccccccc", task_id: "tsk_cccccccccccccccccccc", client_message_id: "cm-2", text: "next", mode: "ASK", created_at_utc_ms: 1 }, 1),
+      ...ev("turn.accepted", { turn_id: "trn_cccccccccccccccccccc", task_id: "tsk_cccccccccccccccccccc", client_message_id: "cm-second-0002", text: "next", mode: "ASK", created_at_utc_ms: 1 }, 1),
       turn_id: "trn_cccccccccccccccccccc",
       task_id: "tsk_cccccccccccccccccccc",
       attempt_id: null,
