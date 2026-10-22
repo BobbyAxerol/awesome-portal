@@ -23,6 +23,20 @@ export type TaskState = S["TaskState"];
 export type ContextManifest = S["ContextManifest"];
 export type ContextComponent = S["ContextComponent"];
 export type ContextComponentKey = S["ContextComponentKey"];
+
+/** The ten ContextManifest components, in the order 01_IA §16.4 names them. */
+export const CONTEXT_COMPONENT_KEYS: readonly ContextComponentKey[] = [
+  "actor",
+  "intent",
+  "source",
+  "data",
+  "runtime",
+  "parameter",
+  "evaluation",
+  "evidence",
+  "ui",
+  "instruction",
+] as const;
 export type ContextRef = S["ContextRef"];
 export type ContextPatchRequest = S["ContextPatchRequest"];
 export type ContextPatchResult = S["ContextPatchResult"];
@@ -57,17 +71,9 @@ export type AiNativeErrorBody = S["AiNativeError"];
 export type AiNativeErrorCode = S["AiNativeErrorCode"];
 export type RuntimeLabel = S["RuntimeLabel"];
 export type TurnFailedPayload = S["TurnFailedPayload"];
+export type ToolCallCompletedPayload = S["ToolCallCompletedPayload"];
 
-/** The ten ContextManifest components, in the order 01_IA §16.4 names them. */
-export const CONTEXT_COMPONENT_KEYS: readonly ContextComponentKey[] = [
-  "actor",
-  "intent",
-  "source",
-  "data",
-  "runtime",
-  "parameter",
-  "evaluation",
-  "evidence",
-  "ui",
-  "instruction",
-] as const;
+/** Where the evidence of a whole session comes from: a QuantBT run read (REAL) or a labelled fixture (DX-63). */
+export type EvidenceSourceKind = S["EvidenceSourceKind"];
+/** One evidence read the agent's `research.read_evidence` tool returned, as the gateway persisted it in `tool.call.completed` (DX-64). */
+export type AiNativeEvidenceCard = S["AiNativeEvidenceCard"];

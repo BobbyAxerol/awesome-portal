@@ -1,0 +1,207 @@
+/**
+ * AI Native Loop — Choose run card (NA-05 slice), next to Choose data.
+ *
+ * Lists the first page of the workspace's QuantBT runs through the existing
+ * Research run library read (`useRunLibrary`, imported as it is) and lets the
+ * reader pin one run to the session's context, so the agent's evidence tool
+ * may read it: the tool reads only a run pinned as a `RUN` ref. One run is
+ * pinned at a time; pinning another unpins the previous one in the same
+ * `context.update` (the same rule as the range presets).
+ *
+ * Values are the run library's own: run id in mono, the status it publishes,
+ * the creation time as an exact ISO string. Loading, empty, denied,
+ * unavailable and stale are drawn exactly as the Choose data card draws them.
+ *
+ * What the card never does: start, cancel or open a run, read its evidence,
+ * poll, or create a session. Without a session there is nothing to pin to and
+ * the buttons say so; the pin itself is the screen's dispatch, and the card
+ * shows a run as pinned only once the session snapshot holds the ref.
+ */
+
+import { useId } from "react";
+
+import type { RunLibraryItem } from "../../../research/runLibraryClient";
+import type { ResearchState } from "../../../research/state";
+import { useRunLibrary } from "../../../research/useRunLibrary";
+import type { ContextRef } from "../api/types";
+import { StateNotice } from "../shell/StateNotice";
+import type { ChipTone } from "../state/axes";
+
+/** At most this many runs are listed: the card is a picker, the Run Library is the list. */
+export const RUN_PICK_LIMIT = 20;
+/** The reason every `Pin run` carries before a session exists. */
+export const RUN_PIN_NO_SESSION = "send a first message · a run is pinned to a session";
+
+/** The RUN ref a session pins now, if any. */
+export function pinnedRunOf(pins: readonly ContextRef[] | null | undefined): string | null {
+  return pins?.find((ref) => ref.ref_kind === "RUN")?.ref ?? null;
+}
+
+/**
+ * The `context.update` refs that pin `runId` and unpin every other RUN ref the
+ * session holds. Null when `runId` is already the only pinned run.
+ */
+export function runPinPatch(pins: readonly ContextRef[], runId: string): { pin: ContextRef[]; unpin: ContextRef[] } | null {
+  const runs = pins.filter((ref) => ref.ref_kind === "RUN");
+  const unpin = runs.filter((ref) => ref.ref !== runId).map((ref) => ({ ref_kind: ref.ref_kind, ref: ref.ref }));
+  const already = runs.some((ref) => ref.ref === runId);
+  if (already && unpin.length === 0) return null;
+  return { pin: already ? [] : [{ ref_kind: "RUN", ref: runId }], unpin };
+}
+
+const STATUS_TONE: Partial<Record<RunLibraryItem["status"], ChipTone>> = {
+  COMPLETED: "green",
+  RUNNING: "teal",
+  FAILED: "red",
+  RECOVERY_REQUIRED: "red",
+};
+
+/** The page answered in the run library's own shape (a stray body is not a list of runs). */
+function isRunLibraryPage(response: unknown): boolean {
+  return (
+    typeof response === "object" &&
+    response !== null &&
+    (response as { schema_version?: unknown }).schema_version === "research.run-library.v1" &&
+    Array.isArray((response as { items?: unknown }).items)
+  );
+}
+
+const UNKNOWN_SHAPE: ResearchState = {
+  state: "unavailable",
+  reason: "The run list did not answer in its published shape.",
+  mayRetry: true,
+  retainsContent: false,
+};
+
+export function ChooseRunCard({
+  workspaceId,
+  pinnedRunId,
+  pinBlockedReason,
+  pending,
+  onPin,
+}: {
+  /** The session's workspace (snapshot); null before a session: the server's session default. */
+  workspaceId: string | null;
+  /** The RUN ref the session snapshot holds now. */
+  pinnedRunId: string | null;
+  /** Why `Pin run` cannot be pressed right now (no session, no `context.update` offered), or null. */
+  pinBlockedReason: string | null;
+  /** A pin is in flight: the buttons wait for its answer. */
+  pending: boolean;
+  onPin: (runId: string) => void;
+}) {
+  const library = useRunLibrary(workspaceId ?? undefined);
+  const reasonId = useId();
+  const shaped = library.response === null || isRunLibraryPage(library.response);
+  const state = shaped ? library.state : UNKNOWN_SHAPE;
+  const rows = shaped ? library.items.slice(0, RUN_PICK_LIMIT) : [];
+  const more = shaped && (library.items.length > RUN_PICK_LIMIT || library.response?.page.has_more === true);
+
+  const list = (
+    <div role="list" aria-label="Runs">
+      {rows.map((item) => (
+        <RunRow
+          key={item.run_id}
+          item={item}
+          pinned={item.run_id === pinnedRunId}
+          blockedReason={pinBlockedReason}
+          reasonId={reasonId}
+          pending={pending}
+          onPin={onPin}
+        />
+      ))}
+      {more ? <span className="mono an-note an-run-more">first {RUN_PICK_LIMIT} runs · the Run Library lists the rest</span> : null}
+    </div>
+  );
+
+  return (
+    <div className="an-card an-run-card" style={{ overflow: "hidden" }} data-choose-run>
+      <div className="an-card-head" style={{ alignItems: "center" }}>
+        <span className="an-lbl">Choose run</span>
+        <span style={{ flex: 1 }} />
+        <span className="mono an-note">{pinnedRunId ? `pinned: ${pinnedRunId}` : "no run pinned"}</span>
+      </div>
+      {pinBlockedReason ? (
+        <div id={reasonId} className="an-reason mono an-run-reason" data-reason>
+          Pin run · {pinBlockedReason}
+        </div>
+      ) : null}
+      {state.state === "available" ? (
+        list
+      ) : state.state === "empty" ? (
+        <div className="an-empty-row">
+          <span className="an-chip grey">empty · not a failure</span>
+          <span style={{ fontSize: 12 }}>The run library lists no run in this workspace.</span>
+        </div>
+      ) : (
+        <div style={{ padding: 10 }}>
+          <StateNotice
+            title="Run library"
+            state={state}
+            recovery={
+              <button type="button" className="an-btn" onClick={library.reload}>
+                Read again
+              </button>
+            }
+          >
+            {state.retainsContent ? list : null}
+          </StateNotice>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RunRow({
+  item,
+  pinned,
+  blockedReason,
+  reasonId,
+  pending,
+  onPin,
+}: {
+  item: RunLibraryItem;
+  pinned: boolean;
+  blockedReason: string | null;
+  reasonId: string;
+  pending: boolean;
+  onPin: (runId: string) => void;
+}) {
+  const tone = STATUS_TONE[item.status] ?? "grey";
+  return (
+    <div className={`an-dataset ${pinned ? "on" : ""}`.trim()} role="listitem" data-run-row={item.run_id}>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+          <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, overflowWrap: "anywhere" }}>
+            {item.run_id}
+          </span>
+          {item.display_label ? <span className="mono an-note">{item.display_label}</span> : null}
+        </div>
+        <span className="mono an-note">created {new Date(item.created_at_utc_ms).toISOString()}</span>
+      </div>
+      <span style={{ flex: "none", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+        <span className={`an-chip ${tone}`} title={`run status · ${item.status_basis.kind} · as the run library publishes it`}>
+          {item.status}
+        </span>
+        <button
+          type="button"
+          className={`an-btn quiet ${pinned ? "on" : ""}`.trim()}
+          style={{ padding: "1px 6px", fontSize: 10.5 }}
+          aria-label={pinned ? `Run ${item.run_id} pinned` : `Pin run ${item.run_id}`}
+          aria-pressed={pinned}
+          aria-describedby={!pinned && blockedReason ? reasonId : undefined}
+          /* `disabled` only for a real block: a pending pin keeps the button focusable (Chrome drops focus from a disabled element, PV5 BUG-4). */
+          disabled={!pinned && blockedReason !== null}
+          aria-disabled={!pinned && pending ? true : undefined}
+          aria-busy={!pinned && pending ? true : undefined}
+          title={pinned
+            ? "the session context holds this run · the evidence tool may read it · pin another run to replace it"
+            : "pins this run to the context the next turn reads · unpins the previous run"}
+          onClick={pinned || pending ? undefined : () => onPin(item.run_id)}
+        >
+          {pinned ? "Pinned" : "Pin run"}
+        </button>
+      </span>
+    </div>
+  );
+}

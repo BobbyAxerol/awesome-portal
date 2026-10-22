@@ -563,6 +563,22 @@ a.an-btn:hover {
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
 }
+/* NA-05: Choose run sits under Choose data in the same scroll column. */
+.an-run-card {
+  margin-top: 12px;
+}
+.an-run-reason {
+  display: block;
+  padding: 6px 12px 0;
+}
+.an-run-more {
+  display: block;
+  padding: 8px 12px;
+}
+/* NA-05: the session-level evidence source notice, at the top of the conversation. */
+.an-evidence-notice {
+  padding: 8px 12px 0;
+}
 .an-dataset {
   display: flex;
   align-items: flex-start;
@@ -720,6 +736,14 @@ a.an-btn:hover {
   color: var(--ink);
   flex: 1;
   min-width: 0;
+}
+/* Evidence card header (NA-05): the run id takes its own line, chips wrap (PV5 BUG-2). */
+.an-evidence .ah {
+  flex-wrap: wrap;
+}
+.an-evidence .ah .t {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
 }
 .an-acard .ab {
   padding: 7px 9px;

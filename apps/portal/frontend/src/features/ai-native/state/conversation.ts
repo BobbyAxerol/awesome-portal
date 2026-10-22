@@ -29,17 +29,24 @@
  *  - `interaction.requested` / `interaction.answered` update the card at once
  *    (F3 N3): a snapshot read before the question was asked cannot speak
  *    about it, so until its cursor reaches that event the open card is
- *    answerable on the event's word — the server re-checks every reply.
+ *    answerable on the event's word — the server re-checks every reply;
+ *  - an evidence card (NA-05) is a `tool.call.completed` event whose payload
+ *    carries `card`: it sits at that event's sequence like a question card,
+ *    its values are the persisted payload's, verbatim, and a reload rebuilds
+ *    it from the Activity read — no card is cached on this side. A tool call
+ *    without a card (failed, denied) stays an Activity row only.
  */
 
 import { KNOWN_EVENT_TYPES } from "../api/eventStream";
 import type {
   ActionAffordance,
   AiNativeEvent,
+  AiNativeEvidenceCard,
   Interaction,
   RuntimeLabel,
   TurnAcceptedPayload,
   TurnFailedPayload,
+  ToolCallCompletedPayload,
   TurnReceipt,
 } from "../api/types";
 import { activityRow, unknownActivityRow, type ActivityRow } from "./axes";
@@ -80,6 +87,16 @@ export interface ConversationTurn {
   order: number;
 }
 
+/** One evidence card of the conversation, at the sequence of the `tool.call.completed` that carried it. */
+export interface EvidenceEntry {
+  /** `evidence:<tool_call_id>`. */
+  key: string;
+  toolCallId: string;
+  card: AiNativeEvidenceCard;
+  sequence: number;
+  atUtcMs: number;
+}
+
 /** The last stopped or failed attempt, while no later attempt started. `turnId` is the AGENT turn a retry targets. */
 export interface RecoverPoint {
   turnId: string | null;
@@ -97,6 +114,8 @@ export interface ConversationProjection {
   interactionOrder: string[];
   /** The sequence each interaction was asked at (its render position). */
   interactionAt: Record<string, number>;
+  /** Evidence cards in the order their tool calls completed (NA-05). */
+  evidence: EvidenceEntry[];
   activity: ActivityRow[];
   /** The most recent failed attempt, while no later turn superseded it. */
   lastFailure: (RecoverPoint & { payload: TurnFailedPayload }) | null;
@@ -112,6 +131,7 @@ export const EMPTY_PROJECTION: ConversationProjection = {
   interactions: {},
   interactionOrder: [],
   interactionAt: {},
+  evidence: [],
   activity: [],
   lastFailure: null,
   lastCancelled: null,
@@ -132,7 +152,11 @@ function patchTurn(turns: ConversationTurn[], key: string, patch: (turn: Convers
 
 /** Is anything (another turn, a question card) placed after this entry? */
 function hasLaterEntry(state: ConversationProjection, order: number): boolean {
-  return state.turns.some((turn) => turn.order > order) || Object.values(state.interactionAt).some((at) => at > order);
+  return (
+    state.turns.some((turn) => turn.order > order) ||
+    Object.values(state.interactionAt).some((at) => at > order) ||
+    state.evidence.some((entry) => entry.sequence > order)
+  );
 }
 
 /** The first segment of an attempt (with the user-turn placeholder when the message is out of view). */
@@ -273,6 +297,12 @@ function latestUserTask(turns: readonly ConversationTurn[]): string | null {
   return latest?.taskId ?? null;
 }
 
+/** The evidence card a `tool.call.completed` payload carries, when it carries one of the known kind. */
+export function evidenceCardOf(payload: ToolCallCompletedPayload): AiNativeEvidenceCard | null {
+  const card = payload.card;
+  return card !== undefined && card !== null && card.kind === "EVIDENCE" ? card : null;
+}
+
 /** Applies one typed event. Idempotent by sequence. */
 export function applyEvent(state: ConversationProjection, event: AiNativeEvent): ConversationProjection {
   if (event.sequence <= state.lastSeq) return state;
@@ -350,6 +380,21 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
           interactions: { ...next.interactions, [interaction.interaction_id]: interaction },
           interactionOrder: fresh ? [...next.interactionOrder, interaction.interaction_id] : next.interactionOrder,
           interactionAt: fresh ? { ...next.interactionAt, [interaction.interaction_id]: event.sequence } : next.interactionAt,
+        };
+      }
+      break;
+    }
+    case "tool.call.completed": {
+      const payload = event.payload as ToolCallCompletedPayload;
+      const card = evidenceCardOf(payload);
+      /* One card per tool call: a second event naming the same call never draws it twice. */
+      if (card !== null && !next.evidence.some((entry) => entry.toolCallId === payload.tool_call_id)) {
+        next = {
+          ...next,
+          evidence: [
+            ...next.evidence,
+            { key: `evidence:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, card, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
+          ],
         };
       }
       break;
@@ -479,18 +524,20 @@ export function adoptReceipt(state: ConversationProjection, clientMessageId: str
 export type ConversationEntry =
   | { kind: "turn"; order: number; turn: ConversationTurn; separated: boolean }
   | { kind: "interaction"; order: number; interaction: Interaction }
+  | { kind: "evidence"; order: number; evidence: EvidenceEntry }
   | { kind: "recover"; order: number; recover: "FAILED" | "STOPPED" };
 
 /**
  * The conversation as it is drawn: user messages, agent segments, question
- * cards and the one live recover card, sorted by the sequence that introduced
- * each. An empty, finished segment of an attempt that continued later is not
- * drawn (nothing to read in it). A continuation segment is `separated`.
+ * cards, evidence cards and the one live recover card, sorted by the sequence that introduced
+ * each. An empty segment of an attempt that continued later is not drawn
+ * (nothing to read in it). A continuation segment is `separated`.
  */
 export function conversationEntries(state: ConversationProjection): ConversationEntry[] {
   const entries: ConversationEntry[] = [];
   for (const turn of state.turns) {
-    if (turn.role === "AGENT" && turn.status === "COMPLETED" && (turn.text === null || turn.text.length === 0)) {
+    /* A later step began, so this empty step is over even when no turn.completed closed it (a tool round before a card). */
+    if (turn.role === "AGENT" && (turn.status === "COMPLETED" || turn.status === "STREAMING") && (turn.text === null || turn.text.length === 0)) {
       const base = turn.key.split("#")[0];
       const later = segmentsOf(state.turns, base).some((other) => other.stepIndex > turn.stepIndex);
       if (later) continue;
@@ -501,6 +548,7 @@ export function conversationEntries(state: ConversationProjection): Conversation
     const interaction = state.interactions[id];
     if (interaction) entries.push({ kind: "interaction", order: state.interactionAt[id] ?? state.lastSeq, interaction });
   }
+  for (const entry of state.evidence) entries.push({ kind: "evidence", order: entry.sequence, evidence: entry });
   if (state.lastFailure) entries.push({ kind: "recover", order: state.lastFailure.sequence + 0.25, recover: "FAILED" });
   else if (state.lastCancelled) entries.push({ kind: "recover", order: state.lastCancelled.sequence + 0.25, recover: "STOPPED" });
   return entries

@@ -28,6 +28,12 @@
  * Context tab shows the hi-fi's curated rows, a usage drill-down on `model`
  * (F2-08) and the full manifest behind a disclosure (DX-46).
  *
+ * NA-05 slice: a Choose run card under Choose data pins one QuantBT run as a
+ * `RUN` ref (the agent's evidence tool reads only a pinned run); the
+ * evidence card a tool result carries is drawn in sequence order; a session
+ * whose evidence comes from fixtures says so in one persistent notice at the
+ * top of the conversation.
+ *
  * What this screen never does: build an action from model text, show a
  * performance value, call a run, or mark anything approved or registered.
  */
@@ -66,6 +72,8 @@ import { useConversation } from "../state/ConversationStore";
 import { conversationEntries, type ConversationTurn } from "../state/conversation";
 import { selectionRefsOf, useWorkspace } from "../state/WorkspaceStore";
 import { ChooseDataCard } from "./ChooseDataCard";
+import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
+import { EvidenceCard, EvidenceSourceNotice } from "./EvidenceCard";
 import { InteractionCard } from "./InteractionCard";
 
 /** The typed reason every ANX-04 draft action carries on 01. */
@@ -94,6 +102,7 @@ export function StartResearch() {
   const { snapshot, sessionId, selection } = workspace;
   const { projection } = conversation;
   const rangeReasonId = useId();
+  const [runPinPending, setRunPinPending] = useState(false);
 
   const catalogQuery = useQuery({
     queryKey: aiNativeKeys.capability(workspace.actor, workspace.workspaceKey, "datasets"),
@@ -126,6 +135,29 @@ export function StartResearch() {
       });
       if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
       if (outcome.kind === "ok") void workspace.refetchSnapshot();
+    },
+    [sessionId, snapshot, workspace],
+  );
+
+  /* One pinned run at a time: the new RUN ref is pinned and the previous one unpinned in one context revision. */
+  const pinRun = useCallback(
+    async (runId: string) => {
+      if (sessionId === null || snapshot === null) return;
+      const patch = runPinPatch(snapshot.context.pinned_refs, runId);
+      if (patch === null) return;
+      setRunPinPending(true);
+      try {
+        const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+          action_id: "context.update",
+          sessionId,
+          ...(patch.pin.length > 0 ? { pin: patch.pin } : {}),
+          ...(patch.unpin.length > 0 ? { unpin: patch.unpin } : {}),
+        });
+        if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+        if (outcome.kind === "ok") void workspace.refetchSnapshot();
+      } finally {
+        setRunPinPending(false);
+      }
     },
     [sessionId, snapshot, workspace],
   );
@@ -224,6 +256,13 @@ export function StartResearch() {
   );
   /* B5: the card stays — the pick is drawn inside it and its pickers stay usable. */
   const datasetBound = selection !== null;
+  const contextAffordance = snapshot ? findAffordance(snapshot.available_actions, "context.update") : null;
+  const runPinReason =
+    sessionId === null || snapshot === null
+      ? RUN_PIN_NO_SESSION
+      : contextAffordance !== null && !contextAffordance.enabled
+        ? reasonText(contextAffordance.reason_code)
+        : null;
   const centre = (
     <>
       {/* N2: the typed chart chip sits on its own strip under the toolbar, so the toolbar keeps Indicators · Alphas · Focus. */}
@@ -242,6 +281,16 @@ export function StartResearch() {
           onSelect={(next) => void select(next)}
           onRetry={() => void catalogQuery.refetch()}
         />
+        {/* With a session the run list waits for the snapshot, so it is read once, in the session's workspace. */}
+        {sessionId === null || snapshot !== null ? (
+          <ChooseRunCard
+            workspaceId={snapshot?.workspace_id ?? null}
+            pinnedRunId={pinnedRunOf(snapshot?.context.pinned_refs)}
+            pinBlockedReason={runPinReason}
+            pending={runPinPending}
+            onPin={(runId) => void pinRun(runId)}
+          />
+        ) : null}
       </div>
       <div className="an-range" data-range-bar>
         {RANGES.map((range) => (
@@ -326,6 +375,7 @@ export function StartResearch() {
 
   const conversationPanel = (
     <>
+      <EvidenceSourceNotice source={conversation.evidenceSource} />
       {workspace.conflict ? <ReloadNotice refusal={workspace.conflict} onReload={workspace.reloadAfterConflict} /> : null}
       {sessionId !== null && (conversation.transport === "reconnecting" || conversation.transport === "closed") ? (
         <div className="an-banner" role="status" data-reconnect>
@@ -366,6 +416,18 @@ export function StartResearch() {
       {entries.map((entry) => {
         if (entry.kind === "turn") {
           return <TurnMessage key={entry.turn.key} turn={entry.turn} runtimeLabel={projection.runtimeLabel} />;
+        }
+        if (entry.kind === "evidence") {
+          return (
+            <div key={entry.evidence.key} className="an-msg" data-entry="evidence">
+              <div className="who">
+                <span className="agent">agent · tool</span>
+                <span>{time(entry.evidence.atUtcMs)}</span>
+                <span className="mono an-note">research.read_evidence</span>
+              </div>
+              <EvidenceCard card={entry.evidence.card} />
+            </div>
+          );
         }
         if (entry.kind === "interaction") {
           const interaction = entry.interaction;

@@ -25,6 +25,13 @@
  * read: `interaction.requested` / `interaction.answered` update it at once and
  * its reply affordance follows the event until the snapshot catches up (F3 N3).
  *
+ * Evidence cards (NA-05) come from the same fold: a `tool.call.completed`
+ * event that carries a `card` becomes a conversation entry, so the Activity
+ * read after a reload draws the same cards in the same places. This store
+ * keeps no copy of a card anywhere else (no storage, no cache). Whether the
+ * session's evidence is a QuantBT read or a fixture is the snapshot's
+ * `evidence_source`, passed through as it is, never inferred from the cards.
+ *
  * What this store never owns: dispatch permission (the snapshot's affordances
  * and the server decide), approval validity, or a turn status the server did
  * not send. The reader's own message is shown as `SENDING` until its receipt.
@@ -38,7 +45,16 @@ import { findAffordance, type DispatchOutcome } from "../api/actionDispatcher";
 import { ACTIVITY_PAGE_LIMIT, aiNativeApi, newClientKey, NOT_MODIFIED } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { useEventStream, type TransportState } from "../api/eventStream";
-import type { ActionAffordance, AiNativeEvent, EventType, Interaction, InteractionAnswer, SessionMode, TaskControl } from "../api/types";
+import type {
+  ActionAffordance,
+  AiNativeEvent,
+  EventType,
+  EvidenceSourceKind,
+  Interaction,
+  InteractionAnswer,
+  SessionMode,
+  TaskControl,
+} from "../api/types";
 import { sessionPath } from "../routes";
 import {
   adoptInteraction,
@@ -141,6 +157,8 @@ export interface ConversationValue {
   actionRefusal: AiNativeRefusal | null;
   /** A control the server answered but did not apply, with its typed reason. */
   controlNote: string | null;
+  /** The snapshot's `evidence_source` (NA-05): REAL, FIXTURE, or null when the snapshot does not say. */
+  evidenceSource: EvidenceSourceKind | null;
 }
 
 const ConversationContext = createContext<ConversationValue | null>(null);
@@ -471,6 +489,7 @@ export function ConversationProvider({
     replyAffordance,
     actionRefusal,
     controlNote,
+    evidenceSource: snapshot?.evidence_source ?? null,
   };
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;
 }
