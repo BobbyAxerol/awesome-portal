@@ -15,21 +15,17 @@
  * decimal string. The `#index` alias is display only; the range the reader
  * picks is two UTC times `[start inclusive, end exclusive)`.
  *
+ * Geometry (slot axis, price scale, candle, gap and range bands) lives in
+ * `chart/geometry.ts`, shared with the S4 `SvgChartRenderer` (S4-A3).
+ *
  * Picking a range (rail `Rectangle`): with the tool on, the first click
  * anchors a bar and the second closes the range; the screen pins it through
  * `context.update`. Hover sets the inspector bar. Nothing here writes.
  */
 
 import type { AiNativeBar, AiNativeBarsPage, AiNativeUtcRange } from "../api/types";
+import { barsExtent, candle, gapWidth, MARKET_HEIGHT as HEIGHT, rangeBand, SLOT, slotAxis, valueScale } from "../chart/geometry";
 import { rangeText } from "../state/writeIndicator";
-
-const SLOT = 6;
-const HEIGHT = 240;
-const PAD = 8;
-
-function num(value: string): number {
-  return Number(value);
-}
 
 export function MarketPane({
   page,
@@ -56,19 +52,13 @@ export function MarketPane({
       </div>
     );
   }
-  const first = bars[0].t_open_utc_ms;
   const interval = page.interval_ms;
-  const slots = Math.floor((bars[bars.length - 1].t_open_utc_ms - first) / interval) + 1;
-  const x = (at: number) => PAD + Math.floor((at - first) / interval) * SLOT;
-  let low = Infinity;
-  let high = -Infinity;
-  for (const bar of bars) {
-    low = Math.min(low, num(bar.low));
-    high = Math.max(high, num(bar.high));
-  }
-  const span = high > low ? high - low : 1;
-  const y = (price: number) => PAD + ((high - price) / span) * (HEIGHT - 2 * PAD);
-  const width = PAD * 2 + slots * SLOT;
+  const axis = slotAxis(bars[0].t_open_utc_ms, bars[bars.length - 1].t_open_utc_ms, interval);
+  const x = axis.x;
+  const { low, high } = barsExtent(bars);
+  const y = valueScale(low, high, HEIGHT);
+  const width = axis.width;
+  const band = range ? rangeBand(range, axis) : null;
   const alt = `${page.symbol} ${page.timeframe} · ${bars.length} bars · ${rangeText(page.range)} · ${page.gaps.length} gaps listed · ${page.source_kind} · coverage ${page.coverage}`;
 
   return (
@@ -88,30 +78,26 @@ export function MarketPane({
           className="an-market-gap"
           x={x(gap.start_inclusive_utc_ms)}
           y={0}
-          width={Math.max(SLOT, Math.floor((gap.end_exclusive_utc_ms - gap.start_inclusive_utc_ms) / interval) * SLOT)}
+          width={gapWidth(gap, interval)}
           height={HEIGHT}
           data-gap={gap.start_inclusive_utc_ms}
         >
           <title>{`gap · ${rangeText(gap)} · ${gap.missing_bars} missing bars · never filled`}</title>
         </rect>
       ))}
-      {range ? (
+      {band ? (
         <rect
           className="an-market-range"
-          x={x(Math.max(range.start_inclusive_utc_ms, first))}
+          x={band.x}
           y={0}
-          width={Math.max(SLOT, Math.ceil((range.end_exclusive_utc_ms - Math.max(range.start_inclusive_utc_ms, first)) / interval) * SLOT)}
+          width={band.width}
           height={HEIGHT}
           data-range-overlay
         />
       ) : null}
       {bars.map((bar, index) => {
-        const open = num(bar.open);
-        const close = num(bar.close);
-        const up = close >= open;
         const left = x(bar.t_open_utc_ms);
-        const top = y(Math.max(open, close));
-        const body = Math.max(1, y(Math.min(open, close)) - top);
+        const { up, top, body, wickX, wickTop, wickBottom } = candle(bar, left, y);
         return (
           <g
             key={bar.t_open_utc_ms}
@@ -121,7 +107,7 @@ export function MarketPane({
             onClick={() => onBar(bar)}
           >
             <rect className="hit" x={left} y={0} width={SLOT} height={HEIGHT} />
-            <line className="wick" x1={left + SLOT / 2} x2={left + SLOT / 2} y1={y(num(bar.high))} y2={y(num(bar.low))} />
+            <line className="wick" x1={wickX} x2={wickX} y1={wickTop} y2={wickBottom} />
             <rect className="body" x={left + 1} y={top} width={SLOT - 2} height={body} />
           </g>
         );

@@ -151,6 +151,16 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_PROVIDER_UNAVAILABLE: "no AI provider is connected",
   AI_NATIVE_REASON_BUDGET: "the model budget for this session is used up",
   AI_NATIVE_REASON_NONE: "available",
+  /* S4-B1 (DX-127): authoring affordances; the S4 screen packages refine the copy. */
+  AI_NATIVE_REASON_NO_DRAFT: "no draft yet · create one or pick a source",
+  AI_NATIVE_REASON_NO_PROPOSAL: "no open proposal",
+  AI_NATIVE_REASON_ALREADY_APPLIED: "already applied · it is a checkpoint now",
+  AI_NATIVE_REASON_PROPOSAL_STALE: "the draft moved since this proposal · ask for a new one",
+  AI_NATIVE_REASON_HEAD_REGISTERED: "these bytes are registered · start a child draft",
+  AI_NATIVE_REASON_SOURCE_EMPTY: "the draft is empty",
+  AI_NATIVE_REASON_NO_MARKET_BINDING: "pin a market context first",
+  AI_NATIVE_REASON_VALIDATION_REQUIRED: "check the candidate first",
+  AI_NATIVE_REASON_VALIDATION_STALE: "the source changed since the last check · check again",
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */
