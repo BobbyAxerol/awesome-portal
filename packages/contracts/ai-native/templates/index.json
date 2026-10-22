@@ -1,0 +1,13 @@
+{
+  "schema_version": "ai_native.template_index.v1",
+  "templates": [
+    {
+      "template_id": "sma-regime-example@1.0.0",
+      "title": "SMA crossover with a volatility gate (illustrative template)",
+      "file": "sma_regime_example.py",
+      "source_digest": "sha256:03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+      "byte_length": 1739,
+      "origin_path": "upgrade/ai_native_loop/examples/sma_regime_example.py"
+    }
+  ]
+}

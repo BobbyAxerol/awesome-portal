@@ -1,0 +1,493 @@
+/**
+ * S4-B1 · workspace drafts, immutable revisions, head CAS, structured
+ * proposals and Undo (S4_COMMON DX-111…DX-118, frozen contract; guide v1.1
+ * `G:208-220`, `G:750-759`; status PROPOSED, baseline 7818d563).
+ *
+ * The zod schemas mirror the `ai-native-session` OpenAPI components of the
+ * same names (routes 1–11 of S4_COMMON) one to one; the shared ids, cards and
+ * axes live in `session.contract.ts` (this file imports it, never the
+ * reverse). `test/ai-native-drafts.spec.ts` checks both agree.
+ *
+ * What these shapes never do: let the browser choose an id, a seq, an author,
+ * a digest or a proposal state; carry a registered version's bytes that were
+ * not authored in AI Native (BR-11); call a draft an alpha version (`dr_*` is
+ * never shown as `av_*`); carry a metric, a link or a QuantBT result
+ * (HF-V1-21); or describe STALE as a stored state (it is derived at read).
+ */
+
+import { z } from "zod";
+
+import {
+  AiNativeAlphaIdSchema,
+  AiNativeDigestSchema,
+  AiNativeDraftIdSchema,
+  AiNativeDraftRevisionIdSchema,
+  AiNativeIdempotencyKeySchema,
+  AiNativeProposalAxisStateSchema,
+  AiNativeProposalIdSchema,
+  AiNativeProposalStateSchema,
+  AiNativeSessionIdSchema,
+  AiNativeTaskIdSchema,
+  AiNativeTurnIdSchema,
+  AiNativeWorkspaceIdSchema,
+} from "../session.contract";
+
+const MAX_SAFE = Number.MAX_SAFE_INTEGER;
+const INT32 = 2_147_483_647;
+const UtcMsSchema = z.number().int().nonnegative().max(MAX_SAFE);
+const SeqSchema = z.number().int().min(1).max(INT32);
+const PageCursorSchema = z.string().min(1).max(512);
+const EtagSchema = z.string().min(1).max(160);
+
+/** DX-112 / DX-114 bounds, shared by the services, the migration and the tests. */
+export const AI_NATIVE_DRAFT_LIMITS = Object.freeze({
+  sourceBytesMax: 262_144,
+  proposalHunksMax: 64,
+  proposalReplacementBytesMax: 65_536,
+  plotLayersMax: 8,
+  authorNoteMax: 500,
+  rejectReasonMax: 500,
+  draftPageMax: 50,
+  revisionPageMax: 100,
+  proposalPageMax: 50,
+});
+
+/** Upstream alpha id grammar (`alpha-import.contract.ts:30`); a draft's optional `alpha_id`. */
+export const AiNativeDraftAlphaIdSchema = z.string().regex(/^[a-z][a-z0-9-]{2,63}$/);
+/** An upstream alpha version id, carried verbatim (`av_<alpha_id>_<semver>`, built-in `av_delta_rsi_polynomial_alpha_1_0_0`). */
+export const AiNativeAlphaVersionIdSchema = z.string().regex(/^av_[A-Za-z0-9][A-Za-z0-9_.-]{0,190}$/);
+/** `packages/contracts/ai-native/templates/index.json` key: `<name>@<semver>`. */
+export const AiNativeTemplateIdSchema = z.string().regex(/^[a-z][a-z0-9-]{1,63}@[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/);
+export const AiNativeRegistrationRefSchema = z.string().regex(/^reg_[a-z2-7]{20}$/);
+
+// ------------------------------------------------------------- source ref
+
+/** Guide `G:11.5 SourceRef`: a workspace revision or a registered upstream version, never both. */
+export const AiNativeSourceRefSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("WORKSPACE_REVISION"),
+    draft_id: AiNativeDraftIdSchema,
+    revision_id: AiNativeDraftRevisionIdSchema,
+    digest: AiNativeDigestSchema,
+  }).strict(),
+  z.object({
+    kind: z.literal("REGISTERED_ALPHA_VERSION"),
+    alpha_id: AiNativeAlphaIdSchema,
+    alpha_version_id: AiNativeAlphaVersionIdSchema,
+    digest: AiNativeDigestSchema,
+  }).strict(),
+]);
+
+// ------------------------------------------------------------ plot binding
+
+const LayerIdSchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
+/** A presentation token name (`series-1`), never a colour value: colours live in the browser's tokens. */
+const StrokeTokenSchema = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
+const PresentationSchema = z.object({
+  stroke: StrokeTokenSchema,
+  label: z.string().min(1).max(80),
+}).strict();
+
+/**
+ * DX-117 Plot Binding V1 layer (`ai_native.plot_binding.v1`, outside source
+ * v1, `G:1274`): only the entrypoint's `signal_notional` at bar close on the
+ * same bar. `binding_digest` covers every field except `presentation`, so a
+ * colour or label change never changes it (02-A20).
+ */
+export const AiNativePlotBindingLayerSchema = z.object({
+  layer_id: LayerIdSchema,
+  kind: z.literal("TARGET_PREVIEW"),
+  call_site: z.literal("entrypoint"),
+  output_field: z.literal("signal_notional"),
+  pane: z.number().int().min(0).max(7),
+  unit: z.literal("notional"),
+  timestamp_rule: z.literal("BAR_CLOSE"),
+  alignment: z.literal("SAME_BAR"),
+  presentation: PresentationSchema,
+}).strict();
+
+const uniqueLayerIds = (layers: readonly { layer_id: string }[]) => new Set(layers.map((layer) => layer.layer_id)).size === layers.length;
+
+export const AiNativePlotBindingSchema = z.object({
+  schema_version: z.literal("ai_native.plot_binding.v1"),
+  layers: z.array(AiNativePlotBindingLayerSchema).min(1).max(8).refine(uniqueLayerIds, "layer ids must not repeat"),
+}).strict();
+
+/**
+ * What a request may name as a layer. A helper call site or another output is
+ * parsed so the refusal is typed (422 `BINDING_HELPER_NOT_SUPPORTED`, BR-51),
+ * never a silent drop; the stored binding is always `AiNativePlotBinding`.
+ */
+export const AiNativePlotBindingLayerInputSchema = z.object({
+  layer_id: LayerIdSchema,
+  kind: z.enum(["TARGET_PREVIEW", "HELPER"]),
+  call_site: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.]{0,127}$/),
+  output_field: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
+  pane: z.number().int().min(0).max(7),
+  unit: z.literal("notional"),
+  timestamp_rule: z.literal("BAR_CLOSE"),
+  alignment: z.literal("SAME_BAR"),
+  presentation: PresentationSchema,
+}).strict();
+
+export const AiNativePlotBindingInputSchema = z.object({
+  schema_version: z.literal("ai_native.plot_binding.v1"),
+  layers: z.array(AiNativePlotBindingLayerInputSchema).min(1).max(8).refine(uniqueLayerIds, "layer ids must not repeat"),
+}).strict();
+
+// ---------------------------------------------------------------- revision
+
+export const AiNativeDraftRevisionKindSchema = z.enum(["CREATE", "SAVE", "APPLY", "RESTORE"]);
+export const AiNativeDraftRevisionAuthorSchema = z.enum(["USER", "AGENT_PROPOSAL"]);
+
+/**
+ * One immutable checkpoint (DX-112). The head of a draft is its highest
+ * `seq`; `parent_revision_id` is the previous head (or, for CREATE from a
+ * parent revision, that revision); APPLY names its proposal, RESTORE the
+ * revision whose bytes and binding it copied.
+ */
+export const AiNativeDraftRevisionHeaderSchema = z.object({
+  revision_id: AiNativeDraftRevisionIdSchema,
+  seq: SeqSchema,
+  kind: AiNativeDraftRevisionKindSchema,
+  source_digest: AiNativeDigestSchema,
+  byte_length: z.number().int().min(0).max(262_144),
+  line_count: z.number().int().min(0).max(262_145),
+  binding_digest: AiNativeDigestSchema,
+  parent_revision_id: AiNativeDraftRevisionIdSchema.nullable(),
+  proposal_id: AiNativeProposalIdSchema.nullable(),
+  restored_from_revision_id: AiNativeDraftRevisionIdSchema.nullable(),
+  author: AiNativeDraftRevisionAuthorSchema,
+  author_note: z.string().min(1).max(500).nullable(),
+  created_at_utc_ms: UtcMsSchema,
+}).strict();
+
+export const AiNativeDraftRevisionSchema = AiNativeDraftRevisionHeaderSchema.extend({
+  /** The exact UTF-8 source (≤ 262 144 bytes); the digest is sha256 of these bytes. */
+  source_text: z.string().max(262_144),
+  plot_binding: AiNativePlotBindingSchema,
+}).strict();
+
+// ------------------------------------------------------------------- draft
+
+export const AiNativeDraftOriginKindSchema = z.enum(["BLANK", "TEMPLATE", "PARENT_REVISION", "REGISTERED_VERSION"]);
+
+/** DX-118 origin as requested. */
+export const AiNativeDraftOriginRequestSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("BLANK") }).strict(),
+  z.object({ kind: z.literal("TEMPLATE"), template_id: AiNativeTemplateIdSchema }).strict(),
+  z.object({ kind: z.literal("PARENT_REVISION"), parent_revision_id: AiNativeDraftRevisionIdSchema }).strict(),
+  z.object({ kind: z.literal("REGISTERED_VERSION"), alpha_version_id: AiNativeAlphaVersionIdSchema }).strict(),
+]);
+
+/** DX-118 origin as stored: a template carries the digest of the bytes it copied. */
+export const AiNativeDraftOriginSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("BLANK") }).strict(),
+  z.object({ kind: z.literal("TEMPLATE"), template_id: AiNativeTemplateIdSchema, template_digest: AiNativeDigestSchema }).strict(),
+  z.object({ kind: z.literal("PARENT_REVISION"), parent_revision_id: AiNativeDraftRevisionIdSchema }).strict(),
+  z.object({ kind: z.literal("REGISTERED_VERSION"), alpha_version_id: AiNativeAlphaVersionIdSchema }).strict(),
+]);
+
+/**
+ * Registration of the head bytes, read through the S4-B2 registration port
+ * (NOT_REGISTERED until that port is bound). A registered head locks the draft
+ * (DX-118): the next version is a child draft.
+ */
+export const AiNativeDraftRegistrationStateSchema = z.object({
+  state: z.enum(["NOT_REGISTERED", "DRAFT"]),
+  alpha_version_id: AiNativeAlphaVersionIdSchema.nullable(),
+  registration_id: AiNativeRegistrationRefSchema.nullable(),
+}).strict().superRefine((value, context) => {
+  const registered = value.state === "DRAFT";
+  if (registered !== (value.alpha_version_id !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["alpha_version_id"], message: "a DRAFT registration names its version and only it does" });
+  }
+  if (!registered && value.registration_id !== null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["registration_id"], message: "an unregistered head has no registration" });
+  }
+});
+
+export const AiNativeDraftSchema = z.object({
+  schema_version: z.literal("ai_native.draft.v1"),
+  draft_id: AiNativeDraftIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  owner_actor_user_id: z.string().min(1).max(256),
+  alpha_id: AiNativeDraftAlphaIdSchema.nullable(),
+  origin: AiNativeDraftOriginSchema,
+  session_id: AiNativeSessionIdSchema.nullable(),
+  head: AiNativeDraftRevisionHeaderSchema,
+  registration: AiNativeDraftRegistrationStateSchema,
+  created_at_utc_ms: UtcMsSchema,
+  etag: EtagSchema,
+}).strict();
+
+// ---------------------------------------------------------------- proposal
+
+/**
+ * DX-114 line edit on the exact base bytes: lines are 1-based and inclusive.
+ * `end_line = start_line - 1` inserts before `start_line` (`start_line` may be
+ * `line_count + 1` to append). `replacement` is a block of whole lines (one
+ * trailing newline is ignored; an empty string deletes the range).
+ */
+export const AiNativeProposalEditSchema = z.object({
+  start_line: z.number().int().min(1).max(262_145),
+  end_line: z.number().int().min(0).max(262_145),
+  replacement: z.string().max(65_536),
+}).strict().superRefine((value, context) => {
+  if (value.end_line < value.start_line - 1) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["end_line"], message: "end_line is at least start_line - 1" });
+  }
+});
+
+export const AiNativeProposalSummarySchema = z.object({
+  title: z.string().min(1).max(200),
+  adds: z.array(z.string().min(1).max(200)).max(16),
+  keeps: z.array(z.string().min(1).max(200)).max(16),
+}).strict();
+
+export const AiNativeProposalCreatedBySchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("AGENT"), task_id: AiNativeTaskIdSchema.nullable(), turn_id: AiNativeTurnIdSchema.nullable() }).strict(),
+  z.object({ kind: z.literal("USER") }).strict(),
+]);
+
+const ProposalShape = {
+  schema_version: z.literal("ai_native.proposal.v1"),
+  proposal_id: AiNativeProposalIdSchema,
+  draft_id: AiNativeDraftIdSchema,
+  base_revision_id: AiNativeDraftRevisionIdSchema,
+  base_digest: AiNativeDigestSchema,
+  edits: z.array(AiNativeProposalEditSchema).min(1).max(64),
+  candidate_digest: AiNativeDigestSchema,
+  /** sha256 of canonical { base_revision_id, base_digest, edits, candidate_digest, plot_binding_patch } (DX-114). */
+  payload_digest: AiNativeDigestSchema,
+  /** The whole binding the applied revision carries; null keeps the base revision's binding. */
+  plot_binding_patch: AiNativePlotBindingSchema.nullable(),
+  summary: AiNativeProposalSummarySchema,
+  supersedes_proposal_id: AiNativeProposalIdSchema.nullable(),
+  state: AiNativeProposalStateSchema,
+  /** Derived at read: a PROPOSED proposal whose base is no longer the draft head. Never stored. */
+  derived_stale: z.boolean(),
+  resulting_revision_id: AiNativeDraftRevisionIdSchema.nullable(),
+  created_by: AiNativeProposalCreatedBySchema,
+  created_at_utc_ms: UtcMsSchema,
+};
+
+function proposalRules(value: { state: string; derived_stale: boolean; resulting_revision_id: string | null }, context: z.RefinementCtx): void {
+  if ((value.state === "ACCEPTED") !== (value.resulting_revision_id !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["resulting_revision_id"], message: "an ACCEPTED proposal names the revision it created and only it does" });
+  }
+  if (value.derived_stale && value.state !== "PROPOSED") {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["derived_stale"], message: "only a PROPOSED proposal can be stale" });
+  }
+}
+
+export const AiNativeProposalSchema = z.object(ProposalShape).strict().superRefine(proposalRules);
+
+/** `GET proposals/{id}`: the proposal plus the candidate source it would apply. */
+export const AiNativeProposalDetailSchema = z.object({
+  ...ProposalShape,
+  candidate_text: z.string().max(262_144),
+}).strict().superRefine(proposalRules);
+
+// --------------------------------------------------------------- requests
+
+export const AiNativeDraftCreateRequestSchema = z.object({
+  origin: AiNativeDraftOriginRequestSchema,
+  alpha_id: AiNativeDraftAlphaIdSchema.optional(),
+  session_id: AiNativeSessionIdSchema.optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+/** `source_text` ≤ 262 144 UTF-8 bytes (checked in bytes by the service: 413 `DRAFT_SOURCE_TOO_LARGE`). */
+export const AiNativeDraftRevisionCreateRequestSchema = z.object({
+  expected_head_revision_id: AiNativeDraftRevisionIdSchema,
+  source_text: z.string().max(262_144),
+  plot_binding: AiNativePlotBindingInputSchema.optional(),
+  author_note: z.string().min(1).max(500).optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+export const AiNativeDraftRestoreRequestSchema = z.object({
+  restore_revision_id: AiNativeDraftRevisionIdSchema,
+  expected_head_revision_id: AiNativeDraftRevisionIdSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+export const AiNativeProposalApplyRequestSchema = z.object({
+  expected_head_revision_id: AiNativeDraftRevisionIdSchema,
+  payload_digest: AiNativeDigestSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+export const AiNativeProposalRejectRequestSchema = z.object({
+  reason: z.string().min(1).max(500).optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+/** The receipt of every write that moves a head (create, save, restore, apply). */
+export const AiNativeDraftWriteReceiptSchema = z.object({
+  draft_id: AiNativeDraftIdSchema,
+  revision: AiNativeDraftRevisionHeaderSchema,
+  proposal_id: AiNativeProposalIdSchema.optional(),
+  replayed: z.boolean(),
+  /** The session snapshot revision the write's `snapshot.invalidated` produced; absent when the draft names no session. */
+  snapshot_revision: z.number().int().nonnegative().max(MAX_SAFE).optional(),
+}).strict();
+
+// ------------------------------------------------------------------ pages
+
+function pageRules(value: { complete: boolean; continuation: string | null }, context: z.RefinementCtx): void {
+  if (value.complete && value.continuation !== null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
+  }
+}
+
+export const AiNativeDraftListPageSchema = z.object({
+  schema_version: z.literal("ai_native.draft_list.v1"),
+  workspace_id: AiNativeWorkspaceIdSchema,
+  items: z.array(AiNativeDraftSchema).max(50),
+  as_of_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: PageCursorSchema.nullable(),
+  etag: EtagSchema,
+}).strict().superRefine(pageRules);
+
+export const AiNativeDraftRevisionListPageSchema = z.object({
+  schema_version: z.literal("ai_native.draft_revision_list.v1"),
+  draft_id: AiNativeDraftIdSchema,
+  head_revision_id: AiNativeDraftRevisionIdSchema,
+  items: z.array(AiNativeDraftRevisionHeaderSchema).max(100),
+  as_of_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: PageCursorSchema.nullable(),
+  etag: EtagSchema,
+}).strict().superRefine(pageRules);
+
+export const AiNativeProposalListPageSchema = z.object({
+  schema_version: z.literal("ai_native.proposal_list.v1"),
+  draft_id: AiNativeDraftIdSchema,
+  head_revision_id: AiNativeDraftRevisionIdSchema,
+  items: z.array(AiNativeProposalSchema).max(50),
+  as_of_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: PageCursorSchema.nullable(),
+  etag: EtagSchema,
+}).strict().superRefine(pageRules);
+
+// ------------------------------------------------------------------ errors
+
+/**
+ * The module envelope plus the typed `details` of a drafts refusal: the
+ * current head on 409 `DRAFT_HEAD_CONFLICT`; the current head and the
+ * proposal's base on 409 `PROPOSAL_BASE_STALE`; the registered version on 409
+ * `DRAFT_HEAD_REGISTERED`. Never a database text, a path or source bytes.
+ */
+export const AiNativeDraftsErrorSchema = z.object({
+  error: z.object({ code: z.string().min(1).max(160), message: z.string().min(1).max(1_024) }).strict(),
+  request_id: z.string().min(1).max(128),
+  details: z.object({
+    current_head_revision_id: AiNativeDraftRevisionIdSchema.optional(),
+    current_head_seq: SeqSchema.optional(),
+    current_head_digest: AiNativeDigestSchema.optional(),
+    proposal_base_revision_id: AiNativeDraftRevisionIdSchema.optional(),
+    proposal_base_digest: AiNativeDigestSchema.optional(),
+    registered_alpha_version_id: AiNativeAlphaVersionIdSchema.nullable().optional(),
+  }).strict().optional(),
+}).strict().superRefine((value, context) => {
+  const details = value.details ?? {};
+  const head = details.current_head_revision_id !== undefined && details.current_head_seq !== undefined && details.current_head_digest !== undefined;
+  const base = details.proposal_base_revision_id !== undefined && details.proposal_base_digest !== undefined;
+  const code = value.error.code;
+  if ((code === "DRAFT_HEAD_CONFLICT" || code === "PROPOSAL_BASE_STALE") && !head) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["details"], message: "a head conflict names the current head" });
+  }
+  if ((code === "PROPOSAL_BASE_STALE") !== base) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["details"], message: "the proposal base rides on PROPOSAL_BASE_STALE only" });
+  }
+});
+
+// ------------------------------------------- per-operation request / response
+
+/** `POST /drafts`. */
+export const AiNativeDraftCreateV1RequestSchema = AiNativeDraftCreateRequestSchema;
+export const AiNativeDraftCreateV1ResponseSchema = AiNativeDraftSchema;
+/** `GET /drafts?session_id&alpha_id&cursor`. */
+export const AiNativeDraftListV1RequestSchema = z.object({
+  session_id: AiNativeSessionIdSchema.optional(),
+  alpha_id: AiNativeDraftAlphaIdSchema.optional(),
+  cursor: PageCursorSchema.optional(),
+}).strict();
+export const AiNativeDraftListV1ResponseSchema = AiNativeDraftListPageSchema;
+/** `GET /drafts/{draftId}` takes no query. */
+export const AiNativeDraftGetV1RequestSchema = z.object({}).strict();
+export const AiNativeDraftGetV1ResponseSchema = AiNativeDraftSchema;
+/** `GET /drafts/{draftId}/revisions?cursor`. */
+export const AiNativeDraftRevisionListV1RequestSchema = z.object({ cursor: PageCursorSchema.optional() }).strict();
+export const AiNativeDraftRevisionListV1ResponseSchema = AiNativeDraftRevisionListPageSchema;
+/** `GET /drafts/{draftId}/revisions/{revisionId}` takes no query. */
+export const AiNativeDraftRevisionGetV1RequestSchema = z.object({}).strict();
+export const AiNativeDraftRevisionGetV1ResponseSchema = AiNativeDraftRevisionSchema;
+/** `POST /drafts/{draftId}/revisions`. */
+export const AiNativeDraftRevisionCreateV1RequestSchema = AiNativeDraftRevisionCreateRequestSchema;
+export const AiNativeDraftRevisionCreateV1ResponseSchema = AiNativeDraftWriteReceiptSchema;
+/** `POST /drafts/{draftId}/restore`. */
+export const AiNativeDraftRestoreV1RequestSchema = AiNativeDraftRestoreRequestSchema;
+export const AiNativeDraftRestoreV1ResponseSchema = AiNativeDraftWriteReceiptSchema;
+/** `GET /drafts/{draftId}/proposals?state&cursor`; `state` PROPOSED means open and not stale. */
+export const AiNativeProposalListV1RequestSchema = z.object({
+  state: AiNativeProposalAxisStateSchema.optional(),
+  cursor: PageCursorSchema.optional(),
+}).strict();
+export const AiNativeProposalListV1ResponseSchema = AiNativeProposalListPageSchema;
+/** `GET /proposals/{proposalId}` takes no query. */
+export const AiNativeProposalGetV1RequestSchema = z.object({}).strict();
+export const AiNativeProposalGetV1ResponseSchema = AiNativeProposalDetailSchema;
+/** `POST /proposals/{proposalId}/apply`. */
+export const AiNativeProposalApplyV1RequestSchema = AiNativeProposalApplyRequestSchema;
+export const AiNativeProposalApplyV1ResponseSchema = AiNativeDraftWriteReceiptSchema;
+/** `POST /proposals/{proposalId}/reject`. */
+export const AiNativeProposalRejectV1RequestSchema = AiNativeProposalRejectRequestSchema;
+export const AiNativeProposalRejectV1ResponseSchema = AiNativeProposalSchema;
+
+// --------------------------------------------------------------- templates
+
+/** `packages/contracts/ai-native/templates/index.json` (DX-118): each entry names its bytes file and their digest. */
+export const AiNativeTemplateIndexSchema = z.object({
+  schema_version: z.literal("ai_native.template_index.v1"),
+  templates: z.array(z.object({
+    template_id: AiNativeTemplateIdSchema,
+    title: z.string().min(1).max(200),
+    file: z.string().regex(/^[a-z][a-z0-9_]{0,63}\.py$/),
+    source_digest: AiNativeDigestSchema,
+    byte_length: z.number().int().min(1).max(262_144),
+    origin_path: z.string().min(1).max(256),
+  }).strict()).min(1).max(32),
+}).strict();
+
+// ------------------------------------------------------------------- types
+
+export type AiNativeSourceRef = z.infer<typeof AiNativeSourceRefSchema>;
+export type AiNativePlotBinding = z.infer<typeof AiNativePlotBindingSchema>;
+export type AiNativePlotBindingInput = z.infer<typeof AiNativePlotBindingInputSchema>;
+export type AiNativeDraftRevisionKind = z.infer<typeof AiNativeDraftRevisionKindSchema>;
+export type AiNativeDraftRevisionHeader = z.infer<typeof AiNativeDraftRevisionHeaderSchema>;
+export type AiNativeDraftRevision = z.infer<typeof AiNativeDraftRevisionSchema>;
+export type AiNativeDraftOrigin = z.infer<typeof AiNativeDraftOriginSchema>;
+export type AiNativeDraftOriginRequest = z.infer<typeof AiNativeDraftOriginRequestSchema>;
+export type AiNativeDraftRegistrationState = z.infer<typeof AiNativeDraftRegistrationStateSchema>;
+export type AiNativeDraft = z.infer<typeof AiNativeDraftSchema>;
+export type AiNativeProposalEdit = z.infer<typeof AiNativeProposalEditSchema>;
+export type AiNativeProposalSummary = z.infer<typeof AiNativeProposalSummarySchema>;
+export type AiNativeProposal = z.infer<typeof AiNativeProposalSchema>;
+export type AiNativeProposalDetail = z.infer<typeof AiNativeProposalDetailSchema>;
+export type AiNativeDraftCreateRequest = z.infer<typeof AiNativeDraftCreateRequestSchema>;
+export type AiNativeDraftRevisionCreateRequest = z.infer<typeof AiNativeDraftRevisionCreateRequestSchema>;
+export type AiNativeDraftRestoreRequest = z.infer<typeof AiNativeDraftRestoreRequestSchema>;
+export type AiNativeProposalApplyRequest = z.infer<typeof AiNativeProposalApplyRequestSchema>;
+export type AiNativeProposalRejectRequest = z.infer<typeof AiNativeProposalRejectRequestSchema>;
+export type AiNativeDraftWriteReceipt = z.infer<typeof AiNativeDraftWriteReceiptSchema>;
+export type AiNativeDraftListPage = z.infer<typeof AiNativeDraftListPageSchema>;
+export type AiNativeDraftRevisionListPage = z.infer<typeof AiNativeDraftRevisionListPageSchema>;
+export type AiNativeProposalListPage = z.infer<typeof AiNativeProposalListPageSchema>;
+export type AiNativeDraftsErrorBody = z.infer<typeof AiNativeDraftsErrorSchema>;
+export type AiNativeTemplateIndex = z.infer<typeof AiNativeTemplateIndexSchema>;

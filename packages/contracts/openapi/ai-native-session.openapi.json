@@ -1628,6 +1628,1272 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/drafts": {
+      "post": {
+        "operationId": "aiNativeDraftCreateV1",
+        "summary": "Create a workspace draft",
+        "description": "DX-118: origin BLANK (0 bytes), TEMPLATE (index.json bytes, digest pinned), PARENT_REVISION (a readable dr_ of this workspace) or REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest, else 422 DRAFT_ORIGIN_NOT_READABLE, BR-11). The built-in alpha is refused 422 DRAFT_ORIGIN_BUILT_IN. Creates revision 1 (kind CREATE). Never registers. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeDraftCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraft"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "413": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "aiNativeDraftListV1",
+        "summary": "List the drafts of the workspace",
+        "description": "Newest first, at most 50 per page; optional session_id and alpha_id filters. Readable by workspace members. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DraftAlphaIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DraftsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Draft list page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}": {
+      "get": {
+        "operationId": "aiNativeDraftGetV1",
+        "summary": "Read a draft",
+        "description": "The draft with its head revision header and the registration state of the head bytes. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraft"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/revisions": {
+      "get": {
+        "operationId": "aiNativeDraftRevisionListV1",
+        "summary": "List the revisions of a draft",
+        "description": "Headers newest first (seq descending), at most 100 per page; nothing is deleted. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/DraftsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revision headers page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftRevisionListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "aiNativeDraftRevisionCreateV1",
+        "summary": "Save a revision",
+        "description": "DX-113: compare-and-set on expected_head_revision_id inside one transaction; a moved head is 409 DRAFT_HEAD_CONFLICT with the current head (no server retry). A registered head is 409 DRAFT_HEAD_REGISTERED (the next version is a child draft). Owner only. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftWriteReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftWriteReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "413": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/revisions/{revisionId}": {
+      "get": {
+        "operationId": "aiNativeDraftRevisionGetV1",
+        "summary": "Read a revision",
+        "description": "The exact source and plot binding of one immutable revision. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/DraftRevisionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftRevision"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/restore": {
+      "post": {
+        "operationId": "aiNativeDraftRestoreV1",
+        "summary": "Restore an earlier revision (Undo)",
+        "description": "DX-115: inserts a RESTORE revision with the bytes and binding of an earlier revision of the same draft; nothing is deleted. Same CAS as a save; a revision of another draft is 422 RESTORE_REVISION_NOT_IN_DRAFT. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeDraftRestoreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Restored revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftWriteReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftWriteReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/proposals": {
+      "get": {
+        "operationId": "aiNativeProposalListV1",
+        "summary": "List the proposals of a draft",
+        "description": "Newest first, at most 50 per page; STALE is derived at read (base no longer the head). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/ProposalStateQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DraftsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposal list page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeProposalListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/proposals/{proposalId}": {
+      "get": {
+        "operationId": "aiNativeProposalGetV1",
+        "summary": "Read a proposal",
+        "description": "The proposal with its candidate source. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProposalId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeProposalDetail"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/proposals/{proposalId}/apply": {
+      "post": {
+        "operationId": "aiNativeProposalApplyV1",
+        "summary": "Apply a proposal",
+        "description": "DX-114: one transaction: the proposal is PROPOSED, payload_digest equals the request, base = head = expected_head_revision_id; inserts an APPLY revision with the candidate bytes and binding and the ACCEPTED state. Applying an ACCEPTED proposal again returns the original receipt with replayed true (DX-116). Never registers (I06). Owner only. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProposalId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeProposalApplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Applied proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftWriteReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay (same key) or the original receipt of an already applied proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftWriteReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/proposals/{proposalId}/reject": {
+      "post": {
+        "operationId": "aiNativeProposalRejectV1",
+        "summary": "Reject a proposal",
+        "description": "Appends the REJECTED state; the accepted source is untouched. A proposal that is not PROPOSED is 409 PROPOSAL_NOT_OPEN. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProposalId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeProposalRejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rejected proposal (or the replay of the same key)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeProposal"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/previews": {
+      "post": {
+        "operationId": "aiNativePreviewCreateV1",
+        "summary": "Request a preview of draft bytes",
+        "description": "DX-119\u2026DX-123: one bounded preview of a revision or an open proposal on a pinned MARKET context (VENUE or FIXTURE; DATASET is 422 PREVIEW_BINDING_REQUIRED). Identical inputs reuse a succeeded preview (200, nothing runs). The latest request of a (draft, mode) scope wins: an older result is never current, a queued older job is cancelled PREVIEW_SUPERSEDED. A separate preview allowance per session (409 PREVIEW_ALLOWANCE_EXHAUSTED, no approval). Only `ai_native.preview_runtime.v1` sources (422 PREVIEW_RUNTIME_UNSUPPORTED). Not a QuantBT result; never a metric. Effect PREVIEW_CANDIDATE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_PREVIEW or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_PREVIEW_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativePreviewCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePreview"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key, or a reuse of a succeeded identical preview (nothing new runs)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/previews/{previewId}": {
+      "get": {
+        "operationId": "aiNativePreviewGetV1",
+        "summary": "Read a preview",
+        "description": "Status (derived per scope: SUPERSEDED when a newer request came first), loader, contract, E2 receipt and one page of points per series (points_cursor, at most 2 000). Labelled, no metric, no evidence link (HF-V1-21). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_PREVIEW or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_PREVIEW_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PreviewId"
+          },
+          {
+            "$ref": "#/components/parameters/PreviewPointsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePreview"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/previews": {
+      "get": {
+        "operationId": "aiNativePreviewListV1",
+        "summary": "List the previews of a draft",
+        "description": "Newest first (request_seq descending), at most 50 per page, with the current and running TARGET preview ids. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_PREVIEW or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_PREVIEW_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/PreviewModeQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DraftsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preview page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePreviewListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/authoring/validations": {
+      "post": {
+        "operationId": "aiNativeAuthoringValidationCreateV1",
+        "summary": "Check candidate",
+        "description": "DX-124: the upstream Import parse then gates on the exact bytes of revision_id, as the Portal user (upstream response kept verbatim, SKIPPED gates included). Bytes the registry already holds answer REGISTERED_BYTES without a gates call. expected_source_digest must equal the bytes (409 VALIDATION_DIGEST_MISMATCH). Upstream refusals keep native_code / native_status in details; upstream 5xx is 503 VALIDATION_UNAVAILABLE. Effect PREVIEW_CANDIDATE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeValidationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Check record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeValidation"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeValidation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/authoring/validations/{validationId}": {
+      "get": {
+        "operationId": "aiNativeAuthoringValidationGetV1",
+        "summary": "Read a Check candidate record",
+        "description": "Append-only record; expired is derived at read from the upstream source TTL. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ValidationId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeValidation"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/authoring/registrations": {
+      "post": {
+        "operationId": "aiNativeAuthoringRegistrationCreateV1",
+        "summary": "Register as draft",
+        "description": "DX-125: registers the validated bytes as a DRAFT version through the upstream Import, as the Portal user; never activates (activation NOT_REQUESTED). Requires a PASS, unexpired check of the current head (409 REGISTRATION_VALIDATION_STALE / _EXPIRED / _GATES_REQUIRED) and acknowledged_source_digest equal to the validated digest (409 REGISTRATION_ACK_MISMATCH). Owner only. Bytes already registered answer REUSED_EXISTING; a retry after an upstream commit is recovered by the digest claim. One registration per workspace and digest. Effect REGISTER_DRAFT. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeRegistrationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registration receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRegistrationReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRegistrationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/authoring/registrations/{registrationId}": {
+      "get": {
+        "operationId": "aiNativeAuthoringRegistrationGetV1",
+        "summary": "Read a registration receipt",
+        "description": "Immutable receipt; the upstream response verbatim for NEW. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RegistrationId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registration receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRegistrationReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/authoring/sources": {
+      "get": {
+        "operationId": "aiNativeAuthoringSourcesListV1",
+        "summary": "List authoring sources",
+        "description": "DX-129: registered upstream versions (as the Portal user; UNAVAILABLE with a typed absence when the Import service refuses) and the workspace drafts, never merged. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SourcesRegisteredCursor"
+          },
+          {
+            "$ref": "#/components/parameters/SourcesDraftsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/DraftAlphaIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAuthoringSources"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1856,6 +3122,131 @@
           "minLength": 1,
           "maxLength": 512
         }
+      },
+      "DraftId": {
+        "name": "draftId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeDraftId"
+        }
+      },
+      "DraftRevisionId": {
+        "name": "revisionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+        }
+      },
+      "ProposalId": {
+        "name": "proposalId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeProposalId"
+        }
+      },
+      "DraftSessionIdQuery": {
+        "name": "session_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/SessionId"
+        }
+      },
+      "DraftAlphaIdQuery": {
+        "name": "alpha_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+        }
+      },
+      "DraftsCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque keyset cursor bound to the list it came from.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "ProposalStateQuery": {
+        "name": "state",
+        "in": "query",
+        "required": false,
+        "description": "PROPOSED = open and not stale; STALE = open with a base that is no longer the head.",
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeProposalAxisState"
+        }
+      },
+      "PreviewId": {
+        "name": "previewId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+        }
+      },
+      "ValidationId": {
+        "name": "validationId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeValidationId"
+        }
+      },
+      "RegistrationId": {
+        "name": "registrationId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeRegistrationId"
+        }
+      },
+      "PreviewPointsCursor": {
+        "name": "points_cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque cursor of the next points page of one series.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "PreviewModeQuery": {
+        "name": "mode",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativePreviewMode"
+        }
+      },
+      "SourcesRegisteredCursor": {
+        "name": "registered_cursor",
+        "in": "query",
+        "required": false,
+        "description": "Upstream registry cursor, passed through verbatim.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "SourcesDraftsCursor": {
+        "name": "drafts_cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque drafts cursor.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
       }
     },
     "responses": {
@@ -1875,6 +3266,26 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/AiNativeAnalysisError"
+            }
+          }
+        }
+      },
+      "AiNativeDraftsError": {
+        "description": "Typed drafts refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_DRAFTS_NOT_ENABLED when the drafts flag is off), 409 head conflict / head registered / base stale / not open / payload mismatch / idempotency conflict, 413 source too large, 422 origin, template, utf-8, restore target, binding helper, 503 unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AiNativeDraftsError"
+            }
+          }
+        }
+      },
+      "AiNativeAuthoringError": {
+        "description": "Typed preview / authoring refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_PREVIEW_NOT_ENABLED / AI_NATIVE_AUTHORING_NOT_ENABLED when the area flag is off), 409 allowance / digest / ack / stale / expired / gates required / idempotency / upstream refusal, 422 binding / runtime / pins / window / alpha id, 503 unavailable (retry-after).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AiNativeAuthoringError"
             }
           }
         }
@@ -2085,14 +3496,17 @@
         ]
       },
       "EffectClass": {
-        "description": "ANX-01 subset of the effect classes (01_IA \u00a718.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes).",
+        "description": "ANX-01 subset of the effect classes (01_IA \u00a718.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes). S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE and REGISTER_DRAFT (user action only).",
         "enum": [
           "CHAT",
           "READ_AUTHORIZED",
           "CONTEXT_ONLY",
           "TASK_CONTROL",
           "APPLY_WORKSPACE",
-          "ANALYZE_BOUNDED"
+          "ANALYZE_BOUNDED",
+          "PREVIEW_CANDIDATE",
+          "PROPOSE_CHANGE",
+          "REGISTER_DRAFT"
         ]
       },
       "UsageAvailability": {
@@ -2511,14 +3925,22 @@
         }
       },
       "ActionId": {
-        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt.",
+        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool).",
         "enum": [
           "conversation.send",
           "context.update",
           "tasks.control",
           "interactions.reply",
           "navigation.resolve",
-          "turns.retry"
+          "turns.retry",
+          "drafts.create",
+          "drafts.save_revision",
+          "proposal.apply",
+          "proposal.reject",
+          "draft.restore",
+          "preview.request",
+          "authoring.validate",
+          "alpha.register_draft"
         ]
       },
       "NavigationTarget": {
@@ -2559,7 +3981,16 @@
           "AI_NATIVE_REASON_PERMISSION",
           "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE",
           "AI_NATIVE_REASON_BUDGET",
-          "AI_NATIVE_REASON_NONE"
+          "AI_NATIVE_REASON_NONE",
+          "AI_NATIVE_REASON_NO_DRAFT",
+          "AI_NATIVE_REASON_NO_PROPOSAL",
+          "AI_NATIVE_REASON_ALREADY_APPLIED",
+          "AI_NATIVE_REASON_PROPOSAL_STALE",
+          "AI_NATIVE_REASON_HEAD_REGISTERED",
+          "AI_NATIVE_REASON_SOURCE_EMPTY",
+          "AI_NATIVE_REASON_NO_MARKET_BINDING",
+          "AI_NATIVE_REASON_VALIDATION_REQUIRED",
+          "AI_NATIVE_REASON_VALIDATION_STALE"
         ]
       },
       "ActionAffordance": {
@@ -2717,7 +4148,7 @@
       },
       "SnapshotAxes": {
         "type": "object",
-        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance).",
+        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes.",
         "additionalProperties": false,
         "required": [
           "task",
@@ -2753,13 +4184,26 @@
             "const": "NOT_REQUESTED"
           },
           "proposal": {
-            "type": "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProposalAxis"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "draft_validation": {
-            "const": "NOT_CHECKED"
+            "$ref": "#/components/schemas/AiNativeDraftValidationAxis"
           },
           "compute": {
             "$ref": "#/components/schemas/AiNativeComputeAxis"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/AiNativeDraftAxis"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/AiNativePreviewAxis"
           }
         }
       },
@@ -2963,7 +4407,7 @@
         }
       },
       "ReadGroup": {
-        "description": "S2 (ANX-02): the V11 \u00a712 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results.",
+        "description": "S2 (ANX-02): the V11 \u00a712 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results. S4-B1 appends workspace_draft (draft.read; S4-B2 authoring.read_validation).",
         "enum": [
           "alpha_source_version",
           "runtime_capabilities",
@@ -2979,7 +4423,8 @@
           "reports_artifacts_metadata",
           "lexical_discovery",
           "market_context",
-          "analysis_results"
+          "analysis_results",
+          "workspace_draft"
         ]
       },
       "ReadLane": {
@@ -3056,6 +4501,9 @@
               },
               "analysis_id": {
                 "$ref": "#/components/schemas/Ref"
+              },
+              "draft_id": {
+                "$ref": "#/components/schemas/Ref"
               }
             }
           },
@@ -3129,7 +4577,7 @@
         }
       },
       "AiNativeToolCard": {
-        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool.",
+        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request).",
         "oneOf": [
           {
             "$ref": "#/components/schemas/AiNativeEvidenceCard"
@@ -3139,6 +4587,12 @@
           },
           {
             "$ref": "#/components/schemas/AiNativeAnalysisReceipt"
+          },
+          {
+            "$ref": "#/components/schemas/AiNativeProposalCard"
+          },
+          {
+            "$ref": "#/components/schemas/AiNativePreviewReceiptCard"
           }
         ]
       },
@@ -4241,7 +5695,43 @@
           "ANALYSIS_RESULT_CONFLICT",
           "ANALYSIS_INGRESS_FORBIDDEN",
           "ANALYSIS_INGRESS_UNAVAILABLE",
-          "ANALYSIS_INPUT_BARS_INVALID"
+          "ANALYSIS_INPUT_BARS_INVALID",
+          "AI_NATIVE_DRAFTS_NOT_ENABLED",
+          "AI_NATIVE_PREVIEW_NOT_ENABLED",
+          "AI_NATIVE_AUTHORING_NOT_ENABLED",
+          "AI_NATIVE_DRAFTS_INVALID",
+          "AI_NATIVE_PREVIEW_INVALID",
+          "AI_NATIVE_AUTHORING_INVALID",
+          "DRAFT_NOT_READABLE",
+          "PROPOSAL_NOT_READABLE",
+          "PREVIEW_NOT_READABLE",
+          "DRAFT_HEAD_CONFLICT",
+          "DRAFT_HEAD_REGISTERED",
+          "PROPOSAL_BASE_STALE",
+          "PROPOSAL_NOT_OPEN",
+          "PROPOSAL_PAYLOAD_DIGEST_MISMATCH",
+          "PREVIEW_ALLOWANCE_EXHAUSTED",
+          "VALIDATION_DIGEST_MISMATCH",
+          "REGISTRATION_VALIDATION_STALE",
+          "REGISTRATION_VALIDATION_EXPIRED",
+          "REGISTRATION_GATES_REQUIRED",
+          "REGISTRATION_ACK_MISMATCH",
+          "DRAFT_SOURCE_TOO_LARGE",
+          "DRAFT_SOURCE_NOT_UTF8",
+          "DRAFT_ORIGIN_NOT_READABLE",
+          "DRAFT_ORIGIN_BUILT_IN",
+          "DRAFT_TEMPLATE_UNKNOWN",
+          "RESTORE_REVISION_NOT_IN_DRAFT",
+          "PROPOSAL_EDIT_INVALID",
+          "BINDING_HELPER_NOT_SUPPORTED",
+          "PREVIEW_BINDING_REQUIRED",
+          "PREVIEW_RUNTIME_UNSUPPORTED",
+          "PREVIEW_PINS_INVALID",
+          "VALIDATION_SOURCE_EMPTY",
+          "REGISTRATION_ALPHA_ID_INVALID",
+          "VALIDATION_UPSTREAM_REFUSED",
+          "REGISTRATION_UPSTREAM_REFUSED",
+          "VALIDATION_UNAVAILABLE"
         ]
       },
       "AiNativeError": {
@@ -4856,12 +6346,13 @@
         }
       },
       "InvalidationReason": {
-        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append.",
+        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session.",
         "enum": [
           "CONTEXT_UPDATED",
           "INTERACTION_CHANGED",
           "TASK_STATE_CHANGED",
-          "ATTEMPT_ENDED"
+          "ATTEMPT_ENDED",
+          "AUTHORING_CHANGED"
         ]
       },
       "SnapshotInvalidatedPayload": {
@@ -5389,6 +6880,9 @@
             "$ref": "#/components/schemas/Ref"
           },
           "analysis_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "draft_id": {
             "$ref": "#/components/schemas/Ref"
           }
         }
@@ -9366,6 +10860,3605 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          }
+        }
+      },
+      "AiNativeDraftId": {
+        "type": "string",
+        "description": "S4-B1 (DX-111): server-generated draft id `dft_` + 20 lowercase base32 characters.",
+        "pattern": "^dft_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "AiNativeDraftRevisionId": {
+        "type": "string",
+        "description": "S4-B1 (DX-111): draft revision (the user-visible checkpoint) `dr_` + 20 base32; a two-letter prefix, never an `av_` id.",
+        "pattern": "^dr_[a-z2-7]{20}$",
+        "minLength": 23,
+        "maxLength": 23
+      },
+      "AiNativeProposalId": {
+        "type": "string",
+        "pattern": "^pp_[a-z2-7]{20}$",
+        "minLength": 23,
+        "maxLength": 23
+      },
+      "AiNativePreviewId": {
+        "type": "string",
+        "description": "A TARGET preview.",
+        "pattern": "^pv_[a-z2-7]{20}$",
+        "minLength": 23,
+        "maxLength": 23
+      },
+      "AiNativeTestPreviewId": {
+        "type": "string",
+        "description": "An E2 test preview (OVERLAP, PREFIX_INVARIANCE, REFACTOR_PARITY).",
+        "pattern": "^vt_[a-z2-7]{20}$",
+        "minLength": 23,
+        "maxLength": 23
+      },
+      "AiNativeAnyPreviewId": {
+        "type": "string",
+        "pattern": "^(pv|vt)_[a-z2-7]{20}$",
+        "minLength": 23,
+        "maxLength": 23
+      },
+      "AiNativeValidationId": {
+        "type": "string",
+        "pattern": "^val_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "AiNativeRegistrationId": {
+        "type": "string",
+        "pattern": "^reg_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "AiNativeDraftAlphaId": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{2,63}$"
+      },
+      "AiNativeAlphaVersionId": {
+        "type": "string",
+        "description": "An upstream alpha version id carried verbatim; never minted by AI Native.",
+        "pattern": "^av_[A-Za-z0-9][A-Za-z0-9_.-]{0,190}$"
+      },
+      "AiNativeTemplateId": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{1,63}@[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"
+      },
+      "AiNativeProposalState": {
+        "description": "Stored proposal state (append-only state log, DX-114).",
+        "enum": [
+          "PROPOSED",
+          "ACCEPTED",
+          "REJECTED",
+          "SUPERSEDED"
+        ]
+      },
+      "AiNativeProposalAxisState": {
+        "description": "Proposal state plus the derived STALE (a PROPOSED proposal whose base is no longer the head; never stored).",
+        "enum": [
+          "PROPOSED",
+          "STALE",
+          "ACCEPTED",
+          "REJECTED",
+          "SUPERSEDED"
+        ]
+      },
+      "AiNativeProposalAxis": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "proposal_id",
+          "state"
+        ],
+        "properties": {
+          "proposal_id": {
+            "$ref": "#/components/schemas/AiNativeProposalId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeProposalAxisState"
+          }
+        }
+      },
+      "AiNativeDraftValidationAxis": {
+        "description": "DX-124 derived validation state of the draft head; CHECKING is browser-only (never emitted by the server).",
+        "enum": [
+          "NOT_CHECKED",
+          "CHECKING",
+          "PASS",
+          "FAIL",
+          "STALE",
+          "EXPIRED"
+        ]
+      },
+      "AiNativeDraftAxis": {
+        "type": "object",
+        "description": "S4-B1 (DX-127): the session's draft (the pinned DRAFT ref, else the newest draft created in the session) and its head.",
+        "additionalProperties": false,
+        "required": [
+          "draft_id",
+          "head_revision_id",
+          "head_seq",
+          "head_digest",
+          "registration"
+        ],
+        "properties": {
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "head_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "head_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "head_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "registration": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "alpha_version_id"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "NOT_REGISTERED",
+                  "DRAFT"
+                ]
+              },
+              "alpha_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativePreviewAxis": {
+        "type": "object",
+        "description": "S4-B1 (DX-122; semantics owned by S4-B2): the TARGET preview of the session's draft.",
+        "additionalProperties": false,
+        "required": [
+          "current_preview_id",
+          "running_preview_id",
+          "state"
+        ],
+        "properties": {
+          "current_preview_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running_preview_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "NONE",
+              "QUEUED",
+              "RUNNING",
+              "SUCCEEDED",
+              "PARTIAL",
+              "FAILED",
+              "TIMED_OUT",
+              "CANCELLED"
+            ]
+          }
+        }
+      },
+      "AiNativePreviewMode": {
+        "enum": [
+          "TARGET",
+          "OVERLAP",
+          "PREFIX_INVARIANCE",
+          "REFACTOR_PARITY"
+        ]
+      },
+      "AiNativePreviewStatus": {
+        "description": "Attempt status of the preview's analysis (S3 vocabulary) or SUPERSEDED.",
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "SUCCEEDED",
+          "PARTIAL",
+          "FAILED",
+          "TIMED_OUT",
+          "CANCELLED",
+          "SUPERSEDED"
+        ]
+      },
+      "AiNativeProposalCard": {
+        "type": "object",
+        "description": "S4-B1 (DX-126): the card draft.propose_change persists; never source bytes, a metric or a link (HF-V1-21). Not an exposure.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "proposal_id",
+          "draft_id",
+          "base_revision_id",
+          "payload_digest",
+          "title",
+          "adds",
+          "keeps",
+          "state"
+        ],
+        "properties": {
+          "kind": {
+            "const": "PROPOSAL"
+          },
+          "proposal_id": {
+            "$ref": "#/components/schemas/AiNativeProposalId"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "base_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "payload_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "adds": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "keeps": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeProposalState"
+          }
+        }
+      },
+      "AiNativePreviewReceiptCard": {
+        "type": "object",
+        "description": "S4-B1 (DX-127; preview semantics owned by S4-B2): the card preview.request persists. A TARGET preview is pv_, an E2 test preview vt_. No metric field (HF-V1-21).",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "preview_id",
+          "draft_id",
+          "mode",
+          "status",
+          "current",
+          "source_digest",
+          "label"
+        ],
+        "properties": {
+          "kind": {
+            "const": "PREVIEW_RECEIPT"
+          },
+          "preview_id": {
+            "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativePreviewMode"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativePreviewStatus"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "label": {
+            "const": "Preview \u2014 not a QuantBT result"
+          }
+        }
+      },
+      "AiNativeSourceRef": {
+        "description": "Guide G:11.5 SourceRef: a workspace revision or a registered upstream version.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "draft_id",
+              "revision_id",
+              "digest"
+            ],
+            "properties": {
+              "kind": {
+                "const": "WORKSPACE_REVISION"
+              },
+              "draft_id": {
+                "$ref": "#/components/schemas/AiNativeDraftId"
+              },
+              "revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "alpha_id",
+              "alpha_version_id",
+              "digest"
+            ],
+            "properties": {
+              "kind": {
+                "const": "REGISTERED_ALPHA_VERSION"
+              },
+              "alpha_id": {
+                "$ref": "#/components/schemas/AlphaId"
+              },
+              "alpha_version_id": {
+                "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativePlotBindingLayer": {
+        "type": "object",
+        "description": "DX-117 Plot Binding V1 layer: the entrypoint's signal_notional at bar close, same bar. binding_digest covers every field except presentation.",
+        "additionalProperties": false,
+        "required": [
+          "layer_id",
+          "kind",
+          "call_site",
+          "output_field",
+          "pane",
+          "unit",
+          "timestamp_rule",
+          "alignment",
+          "presentation"
+        ],
+        "properties": {
+          "layer_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "kind": {
+            "const": "TARGET_PREVIEW"
+          },
+          "call_site": {
+            "const": "entrypoint"
+          },
+          "output_field": {
+            "const": "signal_notional"
+          },
+          "pane": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "unit": {
+            "const": "notional"
+          },
+          "timestamp_rule": {
+            "const": "BAR_CLOSE"
+          },
+          "alignment": {
+            "const": "SAME_BAR"
+          },
+          "presentation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stroke",
+              "label"
+            ],
+            "properties": {
+              "stroke": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,47}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      },
+      "AiNativePlotBinding": {
+        "type": "object",
+        "description": "DX-117 (G:1274): outside source v1; layer ids are unique.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "layers"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.plot_binding.v1"
+          },
+          "layers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlotBindingLayer"
+            }
+          }
+        }
+      },
+      "AiNativePlotBindingLayerInput": {
+        "type": "object",
+        "description": "A requested layer: a HELPER kind, another call site or another output is refused 422 BINDING_HELPER_NOT_SUPPORTED (BR-51), never dropped.",
+        "additionalProperties": false,
+        "required": [
+          "layer_id",
+          "kind",
+          "call_site",
+          "output_field",
+          "pane",
+          "unit",
+          "timestamp_rule",
+          "alignment",
+          "presentation"
+        ],
+        "properties": {
+          "layer_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "kind": {
+            "enum": [
+              "TARGET_PREVIEW",
+              "HELPER"
+            ]
+          },
+          "call_site": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,127}$"
+          },
+          "output_field": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+          },
+          "pane": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "unit": {
+            "const": "notional"
+          },
+          "timestamp_rule": {
+            "const": "BAR_CLOSE"
+          },
+          "alignment": {
+            "const": "SAME_BAR"
+          },
+          "presentation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stroke",
+              "label"
+            ],
+            "properties": {
+              "stroke": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,47}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
+        }
+      },
+      "AiNativePlotBindingInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "layers"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.plot_binding.v1"
+          },
+          "layers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlotBindingLayerInput"
+            }
+          }
+        }
+      },
+      "AiNativeDraftRevisionKind": {
+        "enum": [
+          "CREATE",
+          "SAVE",
+          "APPLY",
+          "RESTORE"
+        ]
+      },
+      "AiNativeDraftRevisionHeader": {
+        "type": "object",
+        "description": "DX-112: one immutable checkpoint; the head is the highest seq. APPLY names its proposal, RESTORE the revision it copied.",
+        "additionalProperties": false,
+        "required": [
+          "revision_id",
+          "seq",
+          "kind",
+          "source_digest",
+          "byte_length",
+          "line_count",
+          "binding_digest",
+          "parent_revision_id",
+          "proposal_id",
+          "restored_from_revision_id",
+          "author",
+          "author_note",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionKind"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "byte_length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 262144
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 262145
+          },
+          "binding_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "parent_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProposalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restored_from_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "enum": [
+              "USER",
+              "AGENT_PROPOSAL"
+            ]
+          },
+          "author_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeDraftRevision": {
+        "type": "object",
+        "description": "A revision header plus its exact UTF-8 source (source_digest = sha256 of these bytes) and plot binding.",
+        "additionalProperties": false,
+        "required": [
+          "revision_id",
+          "seq",
+          "kind",
+          "source_digest",
+          "byte_length",
+          "line_count",
+          "binding_digest",
+          "parent_revision_id",
+          "proposal_id",
+          "restored_from_revision_id",
+          "author",
+          "author_note",
+          "created_at_utc_ms",
+          "source_text",
+          "plot_binding"
+        ],
+        "properties": {
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionKind"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "byte_length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 262144
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 262145
+          },
+          "binding_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "parent_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProposalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restored_from_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "enum": [
+              "USER",
+              "AGENT_PROPOSAL"
+            ]
+          },
+          "author_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 262144
+          },
+          "plot_binding": {
+            "$ref": "#/components/schemas/AiNativePlotBinding"
+          }
+        }
+      },
+      "AiNativeDraftOriginRequest": {
+        "description": "DX-118: BLANK, TEMPLATE (index.json), PARENT_REVISION (a readable dr_), REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest; built-in refused).",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "BLANK"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "template_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "TEMPLATE"
+              },
+              "template_id": {
+                "$ref": "#/components/schemas/AiNativeTemplateId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "parent_revision_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "PARENT_REVISION"
+              },
+              "parent_revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "alpha_version_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "REGISTERED_VERSION"
+              },
+              "alpha_version_id": {
+                "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeDraftOrigin": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "BLANK"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "template_id",
+              "template_digest"
+            ],
+            "properties": {
+              "kind": {
+                "const": "TEMPLATE"
+              },
+              "template_id": {
+                "$ref": "#/components/schemas/AiNativeTemplateId"
+              },
+              "template_digest": {
+                "$ref": "#/components/schemas/Digest"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "parent_revision_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "PARENT_REVISION"
+              },
+              "parent_revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "alpha_version_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "REGISTERED_VERSION"
+              },
+              "alpha_version_id": {
+                "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeDraftRegistrationState": {
+        "type": "object",
+        "description": "Registration of the head bytes (S4-B2 port; NOT_REGISTERED until bound). A registered head locks the draft (DX-118).",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "alpha_version_id",
+          "registration_id"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "NOT_REGISTERED",
+              "DRAFT"
+            ]
+          },
+          "alpha_version_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registration_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRegistrationId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeDraft": {
+        "type": "object",
+        "description": "DX-112: a workspace draft (container) with its head revision; readable by workspace members, writable by its owner (V1).",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "draft_id",
+          "workspace_id",
+          "owner_actor_user_id",
+          "alpha_id",
+          "origin",
+          "session_id",
+          "head",
+          "registration",
+          "created_at_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.draft.v1"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "owner_actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "alpha_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/AiNativeDraftOrigin"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "head": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionHeader"
+          },
+          "registration": {
+            "$ref": "#/components/schemas/AiNativeDraftRegistrationState"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeProposalEdit": {
+        "type": "object",
+        "description": "DX-114: 1-based inclusive line range on the exact base bytes; end_line = start_line - 1 inserts. replacement is whole lines (one trailing newline ignored; empty deletes).",
+        "additionalProperties": false,
+        "required": [
+          "start_line",
+          "end_line",
+          "replacement"
+        ],
+        "properties": {
+          "start_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262145
+          },
+          "end_line": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 262145
+          },
+          "replacement": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        }
+      },
+      "AiNativeProposalSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "adds",
+          "keeps"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "adds": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "keeps": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        }
+      },
+      "AiNativeProposal": {
+        "type": "object",
+        "description": "DX-114: base refs + payload digest (sha256 of canonical base_revision_id, base_digest, edits, candidate_digest, plot_binding_patch). STALE is derived (derived_stale), never stored. Apply never registers (I06).",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "proposal_id",
+          "draft_id",
+          "base_revision_id",
+          "base_digest",
+          "edits",
+          "candidate_digest",
+          "payload_digest",
+          "plot_binding_patch",
+          "summary",
+          "supersedes_proposal_id",
+          "state",
+          "derived_stale",
+          "resulting_revision_id",
+          "created_by",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.proposal.v1"
+          },
+          "proposal_id": {
+            "$ref": "#/components/schemas/AiNativeProposalId"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "base_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "base_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "edits": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProposalEdit"
+            }
+          },
+          "candidate_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "payload_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "plot_binding_patch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlotBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AiNativeProposalSummary"
+          },
+          "supersedes_proposal_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProposalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeProposalState"
+          },
+          "derived_stale": {
+            "type": "boolean"
+          },
+          "resulting_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "task_id",
+                  "turn_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "AGENT"
+                  },
+                  "task_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/TaskId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "turn_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/TurnId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "USER"
+                  }
+                }
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeProposalDetail": {
+        "type": "object",
+        "description": "GET proposals/{proposalId}: the proposal plus the candidate source it would apply.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "proposal_id",
+          "draft_id",
+          "base_revision_id",
+          "base_digest",
+          "edits",
+          "candidate_digest",
+          "payload_digest",
+          "plot_binding_patch",
+          "summary",
+          "supersedes_proposal_id",
+          "state",
+          "derived_stale",
+          "resulting_revision_id",
+          "created_by",
+          "created_at_utc_ms",
+          "candidate_text"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.proposal.v1"
+          },
+          "proposal_id": {
+            "$ref": "#/components/schemas/AiNativeProposalId"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "base_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "base_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "edits": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProposalEdit"
+            }
+          },
+          "candidate_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "payload_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "plot_binding_patch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlotBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AiNativeProposalSummary"
+          },
+          "supersedes_proposal_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProposalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeProposalState"
+          },
+          "derived_stale": {
+            "type": "boolean"
+          },
+          "resulting_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "task_id",
+                  "turn_id"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "AGENT"
+                  },
+                  "task_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/TaskId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "turn_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/TurnId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "USER"
+                  }
+                }
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "candidate_text": {
+            "type": "string",
+            "maxLength": 262144
+          }
+        }
+      },
+      "AiNativeDraftCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "origin",
+          "idempotency_key"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/AiNativeDraftOriginRequest"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDraftRevisionCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_head_revision_id",
+          "source_text",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_head_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 262144,
+            "description": "At most 262 144 UTF-8 bytes (413 DRAFT_SOURCE_TOO_LARGE)."
+          },
+          "plot_binding": {
+            "$ref": "#/components/schemas/AiNativePlotBindingInput"
+          },
+          "author_note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDraftRestoreRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "restore_revision_id",
+          "expected_head_revision_id",
+          "idempotency_key"
+        ],
+        "properties": {
+          "restore_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "expected_head_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeProposalApplyRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_head_revision_id",
+          "payload_digest",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_head_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "payload_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeProposalRejectRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDraftWriteReceipt": {
+        "type": "object",
+        "description": "The receipt of a write that moved a head; replayed true for a stored receipt or a natural duplicate (an apply of an ACCEPTED proposal).",
+        "additionalProperties": false,
+        "required": [
+          "draft_id",
+          "revision",
+          "replayed"
+        ],
+        "properties": {
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionHeader"
+          },
+          "proposal_id": {
+            "$ref": "#/components/schemas/AiNativeProposalId"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "snapshot_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeDraftListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "items",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.draft_list.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeDraft"
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeDraftRevisionListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "draft_id",
+          "head_revision_id",
+          "items",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.draft_revision_list.v1"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "head_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeDraftRevisionHeader"
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeProposalListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "draft_id",
+          "head_revision_id",
+          "items",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.proposal_list.v1"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "head_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProposal"
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeDraftsError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "current_head_revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              "current_head_seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "current_head_digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "proposal_base_revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              "proposal_base_digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "registered_alpha_version_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "The module refusal plus typed details: the current head on 409 DRAFT_HEAD_CONFLICT; the current head and the proposal base on 409 PROPOSAL_BASE_STALE; the registered version on 409 DRAFT_HEAD_REGISTERED. Never database text, a path or source bytes."
+      },
+      "AiNativePreviewPinValue": {
+        "description": "DX-S4-B2-5: an integer, a string, or a real number carried as {decimal} (no float on the wire); the worker receives {decimal} as the JSON number it spells.",
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "string",
+            "maxLength": 256
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decimal"
+            ],
+            "properties": {
+              "decimal": {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativePreviewPins": {
+        "type": "object",
+        "description": "S4-B2 (DX-120): entrypoint parameters as stored and sent to the worker; at most 12 keys (research_child.py:1110), values verbatim.",
+        "propertyNames": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/AiNativePreviewPinValue"
+        },
+        "maxProperties": 12
+      },
+      "AiNativePreviewPinsInput": {
+        "type": "object",
+        "description": "Request form of the pins; more than 12 keys is refused 422 PREVIEW_PINS_INVALID by the service (not a schema 400).",
+        "propertyNames": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        },
+        "additionalProperties": {
+          "$ref": "#/components/schemas/AiNativePreviewPinValue"
+        },
+        "maxProperties": 64
+      },
+      "AiNativePreviewWindow": {
+        "type": "object",
+        "description": "DX-121: evaluated bars from cursor_from (the binding start when null) plus up to lead_in_bars bars before it for warmup; gaps are carried, never filled.",
+        "additionalProperties": false,
+        "required": [
+          "cursor_from",
+          "max_bars",
+          "lead_in_bars"
+        ],
+        "properties": {
+          "cursor_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBarsCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2048
+          },
+          "lead_in_bars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          }
+        }
+      },
+      "AiNativePreviewPerturbation": {
+        "type": "object",
+        "description": "PREFIX_INVARIANCE (T077): bars at or after cutoff_index (an index into the evaluated window, DX-S4-B2-2) are perturbed with seed.",
+        "additionalProperties": false,
+        "required": [
+          "cutoff_index",
+          "seed"
+        ],
+        "properties": {
+          "cutoff_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2047
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "AiNativePreviewTargetRequest": {
+        "description": "What a request names as the source; the server resolves the digest from the exact bytes.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "revision_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "WORKSPACE_REVISION"
+              },
+              "revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "proposal_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "PROPOSAL"
+              },
+              "proposal_id": {
+                "$ref": "#/components/schemas/AiNativeProposalId"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativePreviewTargetRef": {
+        "description": "The resolved source of a preview: a revision of the draft, or the open proposal's candidate bytes.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "draft_id",
+              "revision_id",
+              "digest"
+            ],
+            "properties": {
+              "kind": {
+                "const": "WORKSPACE_REVISION"
+              },
+              "draft_id": {
+                "$ref": "#/components/schemas/AiNativeDraftId"
+              },
+              "revision_id": {
+                "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "proposal_id",
+              "candidate_digest"
+            ],
+            "properties": {
+              "kind": {
+                "const": "PROPOSAL"
+              },
+              "proposal_id": {
+                "$ref": "#/components/schemas/AiNativeProposalId"
+              },
+              "candidate_digest": {
+                "$ref": "#/components/schemas/Digest"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativePreviewBaselineRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "draft_id",
+          "revision_id",
+          "digest"
+        ],
+        "properties": {
+          "kind": {
+            "const": "WORKSPACE_REVISION"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        }
+      },
+      "AiNativePreviewSpec": {
+        "type": "object",
+        "description": "The spec as the server resolved and stored it (immutable).",
+        "additionalProperties": false,
+        "required": [
+          "target",
+          "mode",
+          "baseline",
+          "pins",
+          "baseline_pins",
+          "binding_ref",
+          "window",
+          "second_window",
+          "perturbation",
+          "seed",
+          "plot_binding_digest"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/AiNativePreviewTargetRef"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativePreviewMode"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewBaselineRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativePreviewPins"
+          },
+          "baseline_pins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewPins"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AiNativePreviewWindow"
+          },
+          "second_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "perturbation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewPerturbation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plot_binding_digest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        }
+      },
+      "AiNativePreviewCreateRequest": {
+        "type": "object",
+        "description": "Route 12. Mode rules (DX-123): OVERLAP takes second_window, PREFIX_INVARIANCE takes perturbation, REFACTOR_PARITY takes baseline_revision_id. A MARKET binding of kind VENUE or FIXTURE is required; DATASET is refused 422.",
+        "additionalProperties": false,
+        "required": [
+          "draft_id",
+          "target",
+          "mode",
+          "pins",
+          "binding_ref",
+          "window",
+          "idempotency_key"
+        ],
+        "properties": {
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "target": {
+            "$ref": "#/components/schemas/AiNativePreviewTargetRequest"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativePreviewMode"
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativePreviewPinsInput"
+          },
+          "baseline_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "baseline_pins": {
+            "$ref": "#/components/schemas/AiNativePreviewPinsInput"
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AiNativePreviewWindow"
+          },
+          "second_window": {
+            "$ref": "#/components/schemas/AiNativePreviewWindow"
+          },
+          "perturbation": {
+            "$ref": "#/components/schemas/AiNativePreviewPerturbation"
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativePreviewPoint": {
+        "type": "object",
+        "description": "One series row; value is repr(float) verbatim or null during warmup (never 0).",
+        "additionalProperties": false,
+        "required": [
+          "t_open_utc_ms",
+          "index",
+          "value",
+          "state",
+          "history_spans_gap"
+        ],
+        "properties": {
+          "t_open_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6143
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "VALUE",
+              "WARMUP"
+            ]
+          },
+          "history_spans_gap": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativePreviewSeriesRole": {
+        "type": "string",
+        "enum": [
+          "CANDIDATE",
+          "BASELINE",
+          "SECOND_WINDOW",
+          "PERTURBED"
+        ]
+      },
+      "AiNativePreviewSeries": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "state",
+          "points_page"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/AiNativePreviewSeriesRole"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "NOT_PERSISTED",
+              "NOT_COMPUTED"
+            ]
+          },
+          "points_page": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "points",
+              "offset",
+              "rows_count",
+              "next_cursor",
+              "coverage"
+            ],
+            "properties": {
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativePreviewPoint"
+                },
+                "maxItems": 2000
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6144
+              },
+              "rows_count": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6144
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "coverage": {
+                "type": "string",
+                "enum": [
+                  "COMPLETE",
+                  "PARTIAL"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativePreviewE2": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "scope",
+          "compared_bars",
+          "differing_bars",
+          "warmup_excluded",
+          "first_difference",
+          "tolerance",
+          "inputs_identical",
+          "changed_after_cutoff",
+          "property",
+          "not_covered"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "OVERLAP",
+              "PREFIX_INVARIANCE",
+              "REFACTOR_PARITY"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "compared_bars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6144
+          },
+          "differing_bars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6144
+          },
+          "warmup_excluded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6144
+          },
+          "first_difference": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "index",
+                  "t_open_utc_ms",
+                  "a",
+                  "b"
+                ],
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6143
+                  },
+                  "t_open_utc_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "a": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "b": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tolerance": {
+            "const": "exact"
+          },
+          "inputs_identical": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_after_cutoff": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6144
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "property": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_covered": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "maxItems": 16
+          }
+        }
+      },
+      "AiNativePreviewLoader": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "strategy",
+          "files",
+          "python"
+        ],
+        "properties": {
+          "strategy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "RESEARCH_CHILD",
+                  "DEFINITION_FILE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "sha256": {
+                  "$ref": "#/components/schemas/Digest"
+                }
+              }
+            },
+            "maxItems": 8
+          },
+          "python": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativePreview": {
+        "type": "object",
+        "description": "S4-B2 (DX-119\u2026DX-122): one preview. Labelled 'Preview \u2014 not a QuantBT result'; carries no metric and no evidence link (HF-V1-21). current is the newest SUCCEEDED, not superseded preview of the scope whose target is the head or the open proposal; a late older result is never current.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "preview_id",
+          "draft_id",
+          "session_id",
+          "origin",
+          "request_seq",
+          "mode",
+          "spec",
+          "source_digest",
+          "baseline_digest",
+          "pins_digest",
+          "analysis_id",
+          "attempt_id",
+          "reused_from_preview_id",
+          "status",
+          "terminal_reason",
+          "current",
+          "queue_position",
+          "contract",
+          "loader",
+          "series",
+          "e2",
+          "failure",
+          "usage",
+          "enforcement",
+          "label",
+          "created_at_utc_ms",
+          "updated_at_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.preview.v1"
+          },
+          "preview_id": {
+            "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "AGENT",
+              "VALIDATION"
+            ]
+          },
+          "request_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativePreviewMode"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/AiNativePreviewSpec"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "baseline_digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pins_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisAttemptId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reused_from_preview_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativePreviewStatus"
+          },
+          "terminal_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "loader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewLoader"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePreviewSeries"
+            },
+            "maxItems": 4
+          },
+          "e2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewE2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "message"
+                ],
+                "properties": {
+                  "code": {
+                    "$ref": "#/components/schemas/ReasonCode"
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enforcement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisEnforcement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "const": "Preview \u2014 not a QuantBT result"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updated_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativePreviewSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "preview_id",
+          "mode",
+          "request_seq",
+          "status",
+          "current",
+          "target",
+          "source_digest",
+          "reused_from_preview_id",
+          "label",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "preview_id": {
+            "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativePreviewMode"
+          },
+          "request_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativePreviewStatus"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "target": {
+            "$ref": "#/components/schemas/AiNativePreviewTargetRef"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "reused_from_preview_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "const": "Preview \u2014 not a QuantBT result"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativePreviewListPage": {
+        "type": "object",
+        "description": "Previews of a draft newest first (request_seq descending), with the current and running TARGET preview ids.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "draft_id",
+          "mode",
+          "items",
+          "current_preview_id",
+          "running_preview_id",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.preview_list.v1"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePreviewSummary"
+            },
+            "maxItems": 50
+          },
+          "current_preview_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running_preview_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreviewId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeValidationE2Request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "pins",
+          "binding_ref",
+          "window"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "OVERLAP",
+              "PREFIX_INVARIANCE",
+              "REFACTOR_PARITY"
+            ]
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativePreviewPinsInput"
+          },
+          "baseline_revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "baseline_pins": {
+            "$ref": "#/components/schemas/AiNativePreviewPinsInput"
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AiNativePreviewWindow"
+          },
+          "second_window": {
+            "$ref": "#/components/schemas/AiNativePreviewWindow"
+          },
+          "perturbation": {
+            "$ref": "#/components/schemas/AiNativePreviewPerturbation"
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "AiNativeValidationCreateRequest": {
+        "type": "object",
+        "description": "Route 15 (DX-124): Check candidate on the exact bytes of revision_id; expected_source_digest must equal them (409 otherwise). Optional E2 tests are queued as previews first.",
+        "additionalProperties": false,
+        "required": [
+          "draft_id",
+          "revision_id",
+          "expected_source_digest",
+          "idempotency_key"
+        ],
+        "properties": {
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "expected_source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "e2": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeValidationE2Request"
+            },
+            "maxItems": 3
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeUpstreamParse": {
+        "type": "object",
+        "description": "research.alpha-source.v1 as upstream answered; unknown fields kept verbatim.",
+        "additionalProperties": true,
+        "required": [
+          "schema_version",
+          "source_file_ref",
+          "source_digest",
+          "analysis_digest",
+          "parse_ok",
+          "expires_at_utc_ms",
+          "mirror"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "research.alpha-source.v1"
+          },
+          "source_file_ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
+          },
+          "source_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "analysis_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "parse_ok": {
+            "type": "boolean"
+          },
+          "expires_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mirror": {
+            "type": "array",
+            "items": {},
+            "maxItems": 16
+          }
+        }
+      },
+      "AiNativeUpstreamGate": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "n",
+          "name",
+          "state",
+          "message"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "FAIL",
+              "SKIPPED"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "AiNativeUpstreamGates": {
+        "type": "object",
+        "description": "research.alpha-import-gates.v1 as upstream answered; ordered gates verbatim, SKIPPED kept.",
+        "additionalProperties": true,
+        "required": [
+          "schema_version",
+          "gate_receipt_id",
+          "source_file_ref",
+          "source_digest",
+          "analysis_digest",
+          "gates",
+          "all_pass",
+          "expires_at_utc_ms",
+          "static_scan_disclosure"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "research.alpha-import-gates.v1"
+          },
+          "gate_receipt_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
+          },
+          "source_file_ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
+          },
+          "source_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "analysis_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeUpstreamGate"
+            },
+            "maxItems": 7
+          },
+          "all_pass": {
+            "type": "boolean"
+          },
+          "expires_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "static_scan_disclosure": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "AiNativeValidationOutcome": {
+        "type": "string",
+        "enum": [
+          "PASS",
+          "FAIL",
+          "PARSE_FAILED",
+          "REGISTERED_BYTES"
+        ]
+      },
+      "AiNativeValidation": {
+        "type": "object",
+        "description": "One Check candidate record (append-only). REGISTERED_BYTES: the registry already holds these bytes; no gates were called (Q-08 short statement).",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "validation_id",
+          "draft_id",
+          "revision_id",
+          "source_digest",
+          "outcome",
+          "statement",
+          "upstream_parse",
+          "upstream_gates",
+          "registry_match",
+          "e2_preview_ids",
+          "expires_at_utc_ms",
+          "expired",
+          "created_at_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.validation.v1"
+          },
+          "validation_id": {
+            "$ref": "#/components/schemas/AiNativeValidationId"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AiNativeValidationOutcome"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "upstream_parse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeUpstreamParse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upstream_gates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeUpstreamGates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registry_match": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "alpha_version_id"
+                ],
+                "properties": {
+                  "alpha_version_id": {
+                    "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "e2_preview_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+            },
+            "maxItems": 3
+          },
+          "expires_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeRegistrationCreateRequest": {
+        "type": "object",
+        "description": "Route 17 (DX-125): Register as draft. acknowledged_source_digest must equal the validated digest (409). Owner only. Never activates.",
+        "additionalProperties": false,
+        "required": [
+          "validation_id",
+          "acknowledged_source_digest",
+          "idempotency_key"
+        ],
+        "properties": {
+          "validation_id": {
+            "$ref": "#/components/schemas/AiNativeValidationId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+          },
+          "acknowledged_source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeUpstreamRegistration": {
+        "type": "object",
+        "description": "research.alpha-registration.v1 as upstream answered; stored verbatim.",
+        "additionalProperties": true,
+        "required": [
+          "schema_version",
+          "alpha_id",
+          "alpha_version_id",
+          "version_label",
+          "source_digest",
+          "lifecycle_state",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "research.alpha-registration.v1"
+          },
+          "alpha_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "alpha_version_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "version_label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "source_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "lifecycle_state": {
+            "const": "DRAFT"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeRegistrationReceipt": {
+        "type": "object",
+        "description": "Append-only registration receipt; NEW carries the upstream response, REUSED_EXISTING carries none; activation is always NOT_REQUESTED.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "registration_id",
+          "mode",
+          "alpha_id",
+          "alpha_version_id",
+          "version_label",
+          "lifecycle_state",
+          "activation",
+          "source_digest",
+          "validation_id",
+          "gate_receipt_id",
+          "draft_id",
+          "revision_id",
+          "replayed",
+          "recovered",
+          "upstream",
+          "registered_at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.registration.v1"
+          },
+          "registration_id": {
+            "$ref": "#/components/schemas/AiNativeRegistrationId"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "REUSED_EXISTING"
+            ]
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+          },
+          "alpha_version_id": {
+            "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycle_state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "SUPERSEDED",
+              "ABANDONED"
+            ]
+          },
+          "activation": {
+            "const": "NOT_REQUESTED"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "validation_id": {
+            "$ref": "#/components/schemas/AiNativeValidationId"
+          },
+          "gate_receipt_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "recovered": {
+            "type": "boolean"
+          },
+          "upstream": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeUpstreamRegistration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registered_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeAuthoringSources": {
+        "type": "object",
+        "description": "Route 19 (DX-129): two sections never merged \u2014 registered upstream versions (verbatim, or UNAVAILABLE with a typed absence) and workspace drafts.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "registered",
+          "drafts",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.authoring_sources.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "registered": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "availability",
+              "entries",
+              "total",
+              "next_cursor",
+              "absence"
+            ],
+            "properties": {
+              "availability": {
+                "type": "string",
+                "enum": [
+                  "AVAILABLE",
+                  "UNAVAILABLE"
+                ]
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "maxItems": 200
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "absence": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "code",
+                      "native_code",
+                      "message"
+                    ],
+                    "properties": {
+                      "code": {
+                        "$ref": "#/components/schemas/ReasonCode"
+                      },
+                      "native_code": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/ReasonCode"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "message": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "drafts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entries",
+              "next_cursor"
+            ],
+            "properties": {
+              "entries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeDraft"
+                },
+                "maxItems": 50
+              },
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeAuthoringError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "description": "The module refusal plus typed details: native_code / native_status of an upstream Import refusal; retry_after_ms (and queue_position) on 503; available_range on MARKET_RANGE_UNAVAILABLE. Never database text, a path or source bytes.",
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "native_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "native_status": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              "retry_after_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "queue_position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "available_range": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeUtcRange"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
           }
         }
       }

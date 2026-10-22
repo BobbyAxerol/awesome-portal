@@ -37,6 +37,22 @@ export const AiNativeInteractionIdSchema = aiNativeId("int");
 export const AiNativeContextManifestIdSchema = aiNativeId("ctx");
 export const AiNativeCheckpointIdSchema = aiNativeId("chk");
 export const AiNativeUsageIdSchema = aiNativeId("usg");
+/*
+ * S4-B1 (DX-111): workspace drafts and authoring ids. `dft`, `val` and `reg`
+ * keep the generic three-letter grammar; `dr` (the user-visible checkpoint),
+ * `pp`, `pv` and `vt` are two-letter prefixes with their own regex (length 23),
+ * so they never match `AiNativeIdPattern`. Upstream ids (`rasrc…`, `rgate…`,
+ * `av_…`) are carried verbatim, never minted here.
+ */
+export const AiNativeDraftIdSchema = aiNativeId("dft");
+export const AiNativeDraftRevisionIdSchema = z.string().length(23).regex(/^dr_[a-z2-7]{20}$/);
+export const AiNativeProposalIdSchema = z.string().length(23).regex(/^pp_[a-z2-7]{20}$/);
+export const AiNativePreviewIdSchema = z.string().length(23).regex(/^pv_[a-z2-7]{20}$/);
+export const AiNativeTestPreviewIdSchema = z.string().length(23).regex(/^vt_[a-z2-7]{20}$/);
+/** A target preview `pv_` or an E2 test preview `vt_` (one table, DX-119). */
+export const AiNativeAnyPreviewIdSchema = z.string().length(23).regex(/^(pv|vt)_[a-z2-7]{20}$/);
+export const AiNativeValidationIdSchema = aiNativeId("val");
+export const AiNativeRegistrationIdSchema = aiNativeId("reg");
 
 /** Opaque server-resolved reference (bridge `ref` grammar). Never a URL or path. */
 export const AiNativeRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
@@ -86,7 +102,9 @@ export const AiNativeTaskControlSchema = z.enum(["STOP", "PAUSE", "RESUME", "BRA
 /** ANX-01 subset of 01_IA §18.1; later phases append. */
 export const AiNativeEffectClassSchema = z.enum(["CHAT", "READ_AUTHORIZED", "CONTEXT_ONLY", "TASK_CONTROL", "APPLY_WORKSPACE",
   /* S3-B1 (DX-91, DX-97): a bounded analysis job or episode scan inside the session allowance. */
-  "ANALYZE_BOUNDED"]);
+  "ANALYZE_BOUNDED",
+  /* S4-B1 (DX-127): a preview of a candidate, a structured source proposal, a DRAFT registration (user action only). */
+  "PREVIEW_CANDIDATE", "PROPOSE_CHANGE", "REGISTER_DRAFT"]);
 export const AiNativeUsageAvailabilitySchema = z.enum(["REPORTED", "PARTIAL", "NOT_REPORTED", "UNKNOWN"]);
 export const AiNativeRuntimeLabelSchema = z.enum(["TEST_ADAPTER", "REAL_PROVIDER", "NOT_ENABLED"]);
 export const AI_NATIVE_CONTEXT_COMPONENT_KEYS = [
@@ -135,6 +153,16 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE",
   "AI_NATIVE_REASON_BUDGET",
   "AI_NATIVE_REASON_NONE",
+  /* S4-B1 (DX-127): draft, proposal, preview, validation and registration affordances. */
+  "AI_NATIVE_REASON_NO_DRAFT",
+  "AI_NATIVE_REASON_NO_PROPOSAL",
+  "AI_NATIVE_REASON_ALREADY_APPLIED",
+  "AI_NATIVE_REASON_PROPOSAL_STALE",
+  "AI_NATIVE_REASON_HEAD_REGISTERED",
+  "AI_NATIVE_REASON_SOURCE_EMPTY",
+  "AI_NATIVE_REASON_NO_MARKET_BINDING",
+  "AI_NATIVE_REASON_VALIDATION_REQUIRED",
+  "AI_NATIVE_REASON_VALIDATION_STALE",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -151,6 +179,15 @@ export const AiNativeActionIdSchema = z.enum([
   "interactions.reply",
   "navigation.resolve",
   "turns.retry",
+  /* S4-B1 (DX-127): Portal actions of a person; none of them is a model tool. */
+  "drafts.create",
+  "drafts.save_revision",
+  "proposal.apply",
+  "proposal.reject",
+  "draft.restore",
+  "preview.request",
+  "authoring.validate",
+  "alpha.register_draft",
 ]);
 
 export const AI_NATIVE_EVENT_TYPES = [
@@ -219,6 +256,43 @@ export const AI_NATIVE_ERROR_CODES = [
   "ANALYSIS_INGRESS_FORBIDDEN",
   "ANALYSIS_INGRESS_UNAVAILABLE",
   "ANALYSIS_INPUT_BARS_INVALID",
+  /* S4-B1 (S4_COMMON frozen contract, DX-127): drafts, proposals, previews, validations, registrations. */
+  "AI_NATIVE_DRAFTS_NOT_ENABLED",
+  "AI_NATIVE_PREVIEW_NOT_ENABLED",
+  "AI_NATIVE_AUTHORING_NOT_ENABLED",
+  "AI_NATIVE_DRAFTS_INVALID",
+  "AI_NATIVE_PREVIEW_INVALID",
+  "AI_NATIVE_AUTHORING_INVALID",
+  "DRAFT_NOT_READABLE",
+  "PROPOSAL_NOT_READABLE",
+  "PREVIEW_NOT_READABLE",
+  "DRAFT_HEAD_CONFLICT",
+  "DRAFT_HEAD_REGISTERED",
+  "PROPOSAL_BASE_STALE",
+  "PROPOSAL_NOT_OPEN",
+  "PROPOSAL_PAYLOAD_DIGEST_MISMATCH",
+  "PREVIEW_ALLOWANCE_EXHAUSTED",
+  "VALIDATION_DIGEST_MISMATCH",
+  "REGISTRATION_VALIDATION_STALE",
+  "REGISTRATION_VALIDATION_EXPIRED",
+  "REGISTRATION_GATES_REQUIRED",
+  "REGISTRATION_ACK_MISMATCH",
+  "DRAFT_SOURCE_TOO_LARGE",
+  "DRAFT_SOURCE_NOT_UTF8",
+  "DRAFT_ORIGIN_NOT_READABLE",
+  "DRAFT_ORIGIN_BUILT_IN",
+  "DRAFT_TEMPLATE_UNKNOWN",
+  "RESTORE_REVISION_NOT_IN_DRAFT",
+  "PROPOSAL_EDIT_INVALID",
+  "BINDING_HELPER_NOT_SUPPORTED",
+  "PREVIEW_BINDING_REQUIRED",
+  "PREVIEW_RUNTIME_UNSUPPORTED",
+  "PREVIEW_PINS_INVALID",
+  "VALIDATION_SOURCE_EMPTY",
+  "REGISTRATION_ALPHA_ID_INVALID",
+  "VALIDATION_UPSTREAM_REFUSED",
+  "REGISTRATION_UPSTREAM_REFUSED",
+  "VALIDATION_UNAVAILABLE",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -362,6 +436,48 @@ export const AiNativeComputeAxisSchema = z.object({
   }).strict(),
 }).strict();
 
+/**
+ * S4-B1 (DX-114, DX-127): the stored state of a proposal (append-only state
+ * log) and the axis state, which adds the derived `STALE` (a PROPOSED
+ * proposal whose base is no longer the draft head; never written).
+ */
+export const AiNativeProposalStateSchema = z.enum(["PROPOSED", "ACCEPTED", "REJECTED", "SUPERSEDED"]);
+export const AiNativeProposalAxisStateSchema = z.enum(["PROPOSED", "STALE", "ACCEPTED", "REJECTED", "SUPERSEDED"]);
+/** The latest proposal of the session's draft; null when there is none. */
+export const AiNativeProposalAxisSchema = z.object({
+  proposal_id: AiNativeProposalIdSchema,
+  state: AiNativeProposalAxisStateSchema,
+}).strict();
+/**
+ * S4-B1 (DX-124): derived validation state of the draft head. `CHECKING` is a
+ * browser state while a Check request is in flight; the server never emits it.
+ * `STALE` = the head digest differs from the validated digest; `EXPIRED` = the
+ * upstream source TTL passed (re-check re-parses the same bytes).
+ */
+export const AiNativeDraftValidationAxisSchema = z.enum(["NOT_CHECKED", "CHECKING", "PASS", "FAIL", "STALE", "EXPIRED"]);
+/** S4-B1 (DX-127): the draft the session works on (the pinned DRAFT ref, else the newest draft created in the session). */
+export const AiNativeDraftAxisSchema = z.object({
+  draft_id: AiNativeDraftIdSchema,
+  head_revision_id: AiNativeDraftRevisionIdSchema,
+  head_seq: z.number().int().min(1).max(INT32),
+  head_digest: AiNativeDigestSchema,
+  registration: z.object({
+    state: z.enum(["NOT_REGISTERED", "DRAFT"]),
+    alpha_version_id: z.string().regex(/^av_[A-Za-z0-9][A-Za-z0-9_.-]{0,190}$/).nullable(),
+  }).strict(),
+}).strict();
+/**
+ * S4-B1 (DX-122, owner of the semantics: S4-B2): the TARGET preview of the
+ * session's draft. `state` is the attempt status of the newest request (S3
+ * vocabulary) or NONE; while a newer request runs, `current_preview_id` keeps
+ * naming the preview that is shown.
+ */
+export const AiNativePreviewAxisSchema = z.object({
+  current_preview_id: AiNativePreviewIdSchema.nullable(),
+  running_preview_id: AiNativePreviewIdSchema.nullable(),
+  state: z.enum(["NONE", "QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT", "CANCELLED"]),
+}).strict();
+
 /** Nine axes, never one enum. ANX-01 pins every axis except task. */
 export const AiNativeSnapshotAxesSchema = z.object({
   task: AiNativeTaskStateSchema,
@@ -371,10 +487,16 @@ export const AiNativeSnapshotAxesSchema = z.object({
   run: z.null(),
   evidence: z.literal("UNBOUND"),
   review: z.literal("NOT_REQUESTED"),
-  proposal: z.null(),
-  draft_validation: z.literal("NOT_CHECKED"),
+  /* S4-B1 (DX-127): the latest proposal of the session's draft (was the ANX-01 placeholder null). */
+  proposal: AiNativeProposalAxisSchema.nullable(),
+  /* S4-B1 (DX-124): NOT_CHECKED until a validation of the head exists (was the ANX-01 placeholder literal). */
+  draft_validation: AiNativeDraftValidationAxisSchema,
   /** S3-B1 (DX-96): the analysis governor and this session's allowance; absent when the analysis flag is off. */
   compute: AiNativeComputeAxisSchema.optional(),
+  /** S4-B1 (DX-127): the session's draft and head; absent when the drafts flag is off or the session has no draft. */
+  draft: AiNativeDraftAxisSchema.optional(),
+  /** S4-B1 (DX-122): the target preview of that draft; absent when the preview flag is off or no draft. */
+  preview: AiNativePreviewAxisSchema.optional(),
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
@@ -444,6 +566,8 @@ export const AI_NATIVE_READ_GROUPS = [
   /* S3-B1: bars of a market context binding (VENUE / DATASET / FIXTURE) and the receipts of analysis jobs. */
   "market_context",
   "analysis_results",
+  /* S4-B1 (DX-126): a revision of a workspace draft (`draft.read`) and the authoring receipts of a revision (S4-B2 `authoring.read_validation`). */
+  "workspace_draft",
 ] as const;
 export const AiNativeReadGroupSchema = z.enum(AI_NATIVE_READ_GROUPS);
 /** A historical read and a current-source read are different operations and never merge (HF-V11-05). */
@@ -473,6 +597,8 @@ export const AiNativeReadReceiptSchema = z.object({
     /* S3-B1: the market context binding a bars read or an analysis used. */
     binding_ref: AiNativeRefSchema.optional(),
     analysis_id: AiNativeRefSchema.optional(),
+    /* S4-B1: the workspace draft a `workspace_draft` read used (the revision id rides in `revision`). */
+    draft_id: AiNativeRefSchema.optional(),
   }).strict(),
   read_at_utc_ms: UtcMsSchema,
   complete: z.boolean(),
@@ -572,8 +698,58 @@ export const AiNativeAnalysisReceiptSchema = z.object({
   }
 });
 
-/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`). */
-export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema, AiNativeAnalysisReceiptSchema]);
+// ------------------------------------------------- S4-B1 shared authoring vocabulary
+
+/** S4-B1 (DX-123): the four preview modes; TARGET draws the entrypoint, the three others are E2 tests (`vt_`). */
+export const AiNativePreviewModeSchema = z.enum(["TARGET", "OVERLAP", "PREFIX_INVARIANCE", "REFACTOR_PARITY"]);
+/** S4-B1 (DX-119): a preview's status is its attempt status (S3 vocabulary) or SUPERSEDED (a newer request of the scope won, DX-122). */
+export const AiNativePreviewStatusSchema = z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT", "CANCELLED", "SUPERSEDED"]);
+/** HF-V1-21: every preview read and card carries this label and no metric. */
+export const AI_NATIVE_PREVIEW_LABEL = "Preview \u2014 not a QuantBT result" as const;
+const ProposalSummaryLineSchema = z.string().min(1).max(200);
+
+/**
+ * S4-B1 (DX-126): the card `draft.propose_change` persists on
+ * `tool.call.completed`. It names the proposal and the exact base it was
+ * computed on; it never carries source bytes, a metric or a link (HF-V1-21).
+ * `state` is the state when the card was written (PROPOSED for a new one, or
+ * the stored state of a deduplicated identical proposal).
+ */
+export const AiNativeProposalCardSchema = z.object({
+  kind: z.literal("PROPOSAL"),
+  proposal_id: AiNativeProposalIdSchema,
+  draft_id: AiNativeDraftIdSchema,
+  base_revision_id: AiNativeDraftRevisionIdSchema,
+  payload_digest: AiNativeDigestSchema,
+  title: ProposalSummaryLineSchema,
+  adds: z.array(ProposalSummaryLineSchema).max(16),
+  keeps: z.array(ProposalSummaryLineSchema).max(16),
+  state: AiNativeProposalStateSchema,
+}).strict();
+
+/**
+ * S4-B1 (DX-127; S4-B2 owns preview semantics and may re-export it): the card
+ * `preview.request` persists. A preview is never a QuantBT result and carries
+ * no metric field (HF-V1-21).
+ */
+export const AiNativePreviewReceiptCardSchema = z.object({
+  kind: z.literal("PREVIEW_RECEIPT"),
+  preview_id: AiNativeAnyPreviewIdSchema,
+  draft_id: AiNativeDraftIdSchema,
+  mode: AiNativePreviewModeSchema,
+  status: AiNativePreviewStatusSchema,
+  current: z.boolean(),
+  source_digest: AiNativeDigestSchema,
+  label: z.literal(AI_NATIVE_PREVIEW_LABEL),
+}).strict().superRefine((value, context) => {
+  if ((value.mode === "TARGET") !== value.preview_id.startsWith("pv_")) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["preview_id"], message: "a TARGET preview is pv_, an E2 test preview is vt_" });
+  }
+});
+
+/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`, S4-B1 `PROPOSAL` and `PREVIEW_RECEIPT`). */
+export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema, AiNativeAnalysisReceiptSchema,
+  AiNativeProposalCardSchema, AiNativePreviewReceiptCardSchema]);
 
 export const AiNativeUsageSummaryLineSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
@@ -983,6 +1159,8 @@ export const AI_NATIVE_INVALIDATION_REASONS = [
   "INTERACTION_CHANGED",
   "TASK_STATE_CHANGED",
   "ATTEMPT_ENDED",
+  /* S4-B1 (DX-127): a draft, proposal, preview, validation or registration write that names the session; never a new event type. */
+  "AUTHORING_CHANGED",
 ] as const;
 export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_REASONS);
 
@@ -1229,6 +1407,8 @@ export const AiNativeProfileRefTargetSchema = z.object({
   /* S3-B1: the receipt ref keys of a market read or an analysis (same keys as `AiNativeReadReceipt.ref`). */
   binding_ref: AiNativeRefSchema.optional(),
   analysis_id: AiNativeRefSchema.optional(),
+  /* S4-B1: the receipt ref key of a `workspace_draft` read (same keys as `AiNativeReadReceipt.ref`). */
+  draft_id: AiNativeRefSchema.optional(),
 }).strict();
 
 /** A ref a record cites; `receipt_read_at_utc_ms` is the `read_at_utc_ms` of the receipt it was copied from, null when it was not. */
@@ -2189,3 +2369,25 @@ export type AiNativeInteractionApproval = z.infer<typeof AiNativeInteractionAppr
 export type AiNativeAnalysisEnforcement = z.infer<typeof AiNativeAnalysisEnforcementSchema>;
 export type AiNativePlotSpecRow = z.infer<typeof AiNativePlotSpecRowSchema>;
 export type AiNativeAnalysisErrorBody = z.infer<typeof AiNativeAnalysisErrorSchema>;
+
+// ------------------------------------------- S4-B1 · authoring vocabulary types (ANX-04)
+
+/*
+ * S4 frozen contract (S4_COMMON DX-111…DX-132): the ids, effect classes,
+ * action ids, affordance reasons, error codes, cards, snapshot axes and the
+ * `AUTHORING_CHANGED` invalidation reason above are shared by the drafts API
+ * (`drafts/drafts.contract.ts`, S4-B1) and the preview / validation /
+ * registration API (`authoring/authoring.contract.ts`, S4-B2).
+ */
+export type AiNativeProposalState = z.infer<typeof AiNativeProposalStateSchema>;
+export type AiNativeProposalAxisState = z.infer<typeof AiNativeProposalAxisStateSchema>;
+export type AiNativeProposalAxis = z.infer<typeof AiNativeProposalAxisSchema>;
+export type AiNativeDraftValidationAxis = z.infer<typeof AiNativeDraftValidationAxisSchema>;
+export type AiNativeDraftAxis = z.infer<typeof AiNativeDraftAxisSchema>;
+export type AiNativePreviewAxis = z.infer<typeof AiNativePreviewAxisSchema>;
+export type AiNativeSnapshotAxes = z.infer<typeof AiNativeSnapshotAxesSchema>;
+export type AiNativePreviewMode = z.infer<typeof AiNativePreviewModeSchema>;
+export type AiNativePreviewStatus = z.infer<typeof AiNativePreviewStatusSchema>;
+export type AiNativeProposalCard = z.infer<typeof AiNativeProposalCardSchema>;
+export type AiNativePreviewReceiptCard = z.infer<typeof AiNativePreviewReceiptCardSchema>;
+export type AiNativeActionId = z.infer<typeof AiNativeActionIdSchema>;

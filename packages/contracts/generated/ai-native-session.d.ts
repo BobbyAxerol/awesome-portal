@@ -492,6 +492,354 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the drafts of the workspace
+         * @description Newest first, at most 50 per page; optional session_id and alpha_id filters. Readable by workspace members. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeDraftListV1"];
+        put?: never;
+        /**
+         * Create a workspace draft
+         * @description DX-118: origin BLANK (0 bytes), TEMPLATE (index.json bytes, digest pinned), PARENT_REVISION (a readable dr_ of this workspace) or REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest, else 422 DRAFT_ORIGIN_NOT_READABLE, BR-11). The built-in alpha is refused 422 DRAFT_ORIGIN_BUILT_IN. Creates revision 1 (kind CREATE). Never registers. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeDraftCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/drafts/{draftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a draft
+         * @description The draft with its head revision header and the registration state of the head bytes. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeDraftGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the revisions of a draft
+         * @description Headers newest first (seq descending), at most 100 per page; nothing is deleted. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeDraftRevisionListV1"];
+        put?: never;
+        /**
+         * Save a revision
+         * @description DX-113: compare-and-set on expected_head_revision_id inside one transaction; a moved head is 409 DRAFT_HEAD_CONFLICT with the current head (no server retry). A registered head is 409 DRAFT_HEAD_REGISTERED (the next version is a child draft). Owner only. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeDraftRevisionCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/revisions/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a revision
+         * @description The exact source and plot binding of one immutable revision. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeDraftRevisionGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an earlier revision (Undo)
+         * @description DX-115: inserts a RESTORE revision with the bytes and binding of an earlier revision of the same draft; nothing is deleted. Same CAS as a save; a revision of another draft is 422 RESTORE_REVISION_NOT_IN_DRAFT. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeDraftRestoreV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the proposals of a draft
+         * @description Newest first, at most 50 per page; STALE is derived at read (base no longer the head). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeProposalListV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/proposals/{proposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a proposal
+         * @description The proposal with its candidate source. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeProposalGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/proposals/{proposalId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a proposal
+         * @description DX-114: one transaction: the proposal is PROPOSED, payload_digest equals the request, base = head = expected_head_revision_id; inserts an APPLY revision with the candidate bytes and binding and the ACCEPTED state. Applying an ACCEPTED proposal again returns the original receipt with replayed true (DX-116). Never registers (I06). Owner only. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeProposalApplyV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a proposal
+         * @description Appends the REJECTED state; the accepted source is untouched. A proposal that is not PROPOSED is 409 PROPOSAL_NOT_OPEN. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeProposalRejectV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a preview of draft bytes
+         * @description DX-119…DX-123: one bounded preview of a revision or an open proposal on a pinned MARKET context (VENUE or FIXTURE; DATASET is 422 PREVIEW_BINDING_REQUIRED). Identical inputs reuse a succeeded preview (200, nothing runs). The latest request of a (draft, mode) scope wins: an older result is never current, a queued older job is cancelled PREVIEW_SUPERSEDED. A separate preview allowance per session (409 PREVIEW_ALLOWANCE_EXHAUSTED, no approval). Only `ai_native.preview_runtime.v1` sources (422 PREVIEW_RUNTIME_UNSUPPORTED). Not a QuantBT result; never a metric. Effect PREVIEW_CANDIDATE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_PREVIEW or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_PREVIEW_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativePreviewCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a preview
+         * @description Status (derived per scope: SUPERSEDED when a newer request came first), loader, contract, E2 receipt and one page of points per series (points_cursor, at most 2 000). Labelled, no metric, no evidence link (HF-V1-21). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_PREVIEW or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_PREVIEW_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativePreviewGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the previews of a draft
+         * @description Newest first (request_seq descending), at most 50 per page, with the current and running TARGET preview ids. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_PREVIEW or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_PREVIEW_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativePreviewListV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/authoring/validations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check candidate
+         * @description DX-124: the upstream Import parse then gates on the exact bytes of revision_id, as the Portal user (upstream response kept verbatim, SKIPPED gates included). Bytes the registry already holds answer REGISTERED_BYTES without a gates call. expected_source_digest must equal the bytes (409 VALIDATION_DIGEST_MISMATCH). Upstream refusals keep native_code / native_status in details; upstream 5xx is 503 VALIDATION_UNAVAILABLE. Effect PREVIEW_CANDIDATE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeAuthoringValidationCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/authoring/validations/{validationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a Check candidate record
+         * @description Append-only record; expired is derived at read from the upstream source TTL. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeAuthoringValidationGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/authoring/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register as draft
+         * @description DX-125: registers the validated bytes as a DRAFT version through the upstream Import, as the Portal user; never activates (activation NOT_REQUESTED). Requires a PASS, unexpired check of the current head (409 REGISTRATION_VALIDATION_STALE / _EXPIRED / _GATES_REQUIRED) and acknowledged_source_digest equal to the validated digest (409 REGISTRATION_ACK_MISMATCH). Owner only. Bytes already registered answer REUSED_EXISTING; a retry after an upstream commit is recovered by the digest claim. One registration per workspace and digest. Effect REGISTER_DRAFT. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeAuthoringRegistrationCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/authoring/registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a registration receipt
+         * @description Immutable receipt; the upstream response verbatim for NEW. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeAuthoringRegistrationGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/authoring/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List authoring sources
+         * @description DX-129: registered upstream versions (as the Portal user; UNAVAILABLE with a typed absence when the Import service refuses) and the workspace drafts, never merged. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeAuthoringSourcesListV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -551,10 +899,10 @@ export interface components {
         /** @enum {unknown} */
         TaskControl: "STOP" | "PAUSE" | "RESUME" | "BRANCH" | "STEER";
         /**
-         * @description ANX-01 subset of the effect classes (01_IA §18.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes).
+         * @description ANX-01 subset of the effect classes (01_IA §18.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes). S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE and REGISTER_DRAFT (user action only).
          * @enum {unknown}
          */
-        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED";
+        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE" | "REGISTER_DRAFT";
         /**
          * @description REPORTED = every counter came from the provider. PARTIAL = some buckets missing (totals null). NOT_REPORTED = the provider reported nothing. UNKNOWN = no receipt yet.
          * @enum {unknown}
@@ -658,10 +1006,10 @@ export interface components {
             replayed: boolean;
         };
         /**
-         * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt.
+         * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool).
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -670,7 +1018,7 @@ export interface components {
          * @description Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change.
          * @enum {unknown}
          */
-        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE";
+        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE";
         /** @description 01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check. */
         ActionAffordance: {
             action_id: components["schemas"]["ActionId"];
@@ -694,7 +1042,7 @@ export interface components {
             lane: string | null;
             revision: string | null;
         };
-        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). */
+        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. */
         SnapshotAxes: {
             task: components["schemas"]["TaskState"];
             /** @constant */
@@ -706,10 +1054,11 @@ export interface components {
             evidence: "UNBOUND";
             /** @constant */
             review: "NOT_REQUESTED";
-            proposal: null;
-            /** @constant */
-            draft_validation: "NOT_CHECKED";
+            proposal: components["schemas"]["AiNativeProposalAxis"] | null;
+            draft_validation: components["schemas"]["AiNativeDraftValidationAxis"];
             compute?: components["schemas"]["AiNativeComputeAxis"];
+            draft?: components["schemas"]["AiNativeDraftAxis"];
+            preview?: components["schemas"]["AiNativePreviewAxis"];
         };
         PendingAttention: {
             /** @enum {unknown} */
@@ -752,10 +1101,10 @@ export interface components {
             open_path: string;
         };
         /**
-         * @description S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results.
+         * @description S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results. S4-B1 appends workspace_draft (draft.read; S4-B2 authoring.read_validation).
          * @enum {unknown}
          */
-        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery" | "market_context" | "analysis_results";
+        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery" | "market_context" | "analysis_results" | "workspace_draft";
         /**
          * @description A historical read and a current-source read are different operations with different receipts and are never merged.
          * @enum {unknown}
@@ -782,6 +1131,7 @@ export interface components {
                 etag?: string;
                 binding_ref?: components["schemas"]["Ref"];
                 analysis_id?: components["schemas"]["Ref"];
+                draft_id?: components["schemas"]["Ref"];
             };
             read_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             complete: boolean;
@@ -794,8 +1144,8 @@ export interface components {
                 lane_state?: components["schemas"]["ReadLaneState"];
             };
         };
-        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. */
-        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"] | components["schemas"]["AiNativeAnalysisReceipt"];
+        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request). */
+        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"] | components["schemas"]["AiNativeAnalysisReceipt"] | components["schemas"]["AiNativeProposalCard"] | components["schemas"]["AiNativePreviewReceiptCard"];
         /** @description Missing counters are null with availability, never 0. */
         UsageSummaryLine: {
             availability: components["schemas"]["UsageAvailability"];
@@ -1027,7 +1377,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -1158,10 +1508,10 @@ export interface components {
             changed_components: components["schemas"]["ContextComponentKey"][];
         };
         /**
-         * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append.
+         * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session.
          * @enum {unknown}
          */
-        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED";
+        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED";
         SnapshotInvalidatedPayload: {
             snapshot_revision: components["schemas"]["SnapshotRevision"];
             reason_code: components["schemas"]["InvalidationReason"];
@@ -1365,6 +1715,7 @@ export interface components {
             etag?: string;
             binding_ref?: components["schemas"]["Ref"];
             analysis_id?: components["schemas"]["Ref"];
+            draft_id?: components["schemas"]["Ref"];
         };
         /** @description A ref a record cites; receipt_read_at_utc_ms is the read_at_utc_ms of the READ_RECEIPT it was copied from, null when it was not copied from a receipt. */
         AiNativeProfileRef: {
@@ -2097,6 +2448,773 @@ export interface components {
             null_policy: "gap";
             title: string;
         };
+        /** @description S4-B1 (DX-111): server-generated draft id `dft_` + 20 lowercase base32 characters. */
+        AiNativeDraftId: string;
+        /** @description S4-B1 (DX-111): draft revision (the user-visible checkpoint) `dr_` + 20 base32; a two-letter prefix, never an `av_` id. */
+        AiNativeDraftRevisionId: string;
+        AiNativeProposalId: string;
+        /** @description A TARGET preview. */
+        AiNativePreviewId: string;
+        /** @description An E2 test preview (OVERLAP, PREFIX_INVARIANCE, REFACTOR_PARITY). */
+        AiNativeTestPreviewId: string;
+        AiNativeAnyPreviewId: string;
+        AiNativeValidationId: string;
+        AiNativeRegistrationId: string;
+        AiNativeDraftAlphaId: string;
+        /** @description An upstream alpha version id carried verbatim; never minted by AI Native. */
+        AiNativeAlphaVersionId: string;
+        AiNativeTemplateId: string;
+        /**
+         * @description Stored proposal state (append-only state log, DX-114).
+         * @enum {unknown}
+         */
+        AiNativeProposalState: "PROPOSED" | "ACCEPTED" | "REJECTED" | "SUPERSEDED";
+        /**
+         * @description Proposal state plus the derived STALE (a PROPOSED proposal whose base is no longer the head; never stored).
+         * @enum {unknown}
+         */
+        AiNativeProposalAxisState: "PROPOSED" | "STALE" | "ACCEPTED" | "REJECTED" | "SUPERSEDED";
+        AiNativeProposalAxis: {
+            proposal_id: components["schemas"]["AiNativeProposalId"];
+            state: components["schemas"]["AiNativeProposalAxisState"];
+        };
+        /**
+         * @description DX-124 derived validation state of the draft head; CHECKING is browser-only (never emitted by the server).
+         * @enum {unknown}
+         */
+        AiNativeDraftValidationAxis: "NOT_CHECKED" | "CHECKING" | "PASS" | "FAIL" | "STALE" | "EXPIRED";
+        /** @description S4-B1 (DX-127): the session's draft (the pinned DRAFT ref, else the newest draft created in the session) and its head. */
+        AiNativeDraftAxis: {
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            head_seq: number;
+            head_digest: components["schemas"]["Digest"];
+            registration: {
+                /** @enum {unknown} */
+                state: "NOT_REGISTERED" | "DRAFT";
+                alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"] | null;
+            };
+        };
+        /** @description S4-B1 (DX-122; semantics owned by S4-B2): the TARGET preview of the session's draft. */
+        AiNativePreviewAxis: {
+            current_preview_id: components["schemas"]["AiNativePreviewId"] | null;
+            running_preview_id: components["schemas"]["AiNativePreviewId"] | null;
+            /** @enum {unknown} */
+            state: "NONE" | "QUEUED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "TIMED_OUT" | "CANCELLED";
+        };
+        /** @enum {unknown} */
+        AiNativePreviewMode: "TARGET" | "OVERLAP" | "PREFIX_INVARIANCE" | "REFACTOR_PARITY";
+        /**
+         * @description Attempt status of the preview's analysis (S3 vocabulary) or SUPERSEDED.
+         * @enum {unknown}
+         */
+        AiNativePreviewStatus: "QUEUED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "TIMED_OUT" | "CANCELLED" | "SUPERSEDED";
+        /** @description S4-B1 (DX-126): the card draft.propose_change persists; never source bytes, a metric or a link (HF-V1-21). Not an exposure. */
+        AiNativeProposalCard: {
+            /** @constant */
+            kind: "PROPOSAL";
+            proposal_id: components["schemas"]["AiNativeProposalId"];
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            base_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            payload_digest: components["schemas"]["Digest"];
+            title: string;
+            adds: string[];
+            keeps: string[];
+            state: components["schemas"]["AiNativeProposalState"];
+        };
+        /** @description S4-B1 (DX-127; preview semantics owned by S4-B2): the card preview.request persists. A TARGET preview is pv_, an E2 test preview vt_. No metric field (HF-V1-21). */
+        AiNativePreviewReceiptCard: {
+            /** @constant */
+            kind: "PREVIEW_RECEIPT";
+            preview_id: components["schemas"]["AiNativeAnyPreviewId"];
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            mode: components["schemas"]["AiNativePreviewMode"];
+            status: components["schemas"]["AiNativePreviewStatus"];
+            current: boolean;
+            source_digest: components["schemas"]["Digest"];
+            /** @constant */
+            label: "Preview — not a QuantBT result";
+        };
+        /** @description Guide G:11.5 SourceRef: a workspace revision or a registered upstream version. */
+        AiNativeSourceRef: {
+            /** @constant */
+            kind: "WORKSPACE_REVISION";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            digest: components["schemas"]["Digest"];
+        } | {
+            /** @constant */
+            kind: "REGISTERED_ALPHA_VERSION";
+            alpha_id: components["schemas"]["AlphaId"];
+            alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"];
+            digest: components["schemas"]["Digest"];
+        };
+        /** @description DX-117 Plot Binding V1 layer: the entrypoint's signal_notional at bar close, same bar. binding_digest covers every field except presentation. */
+        AiNativePlotBindingLayer: {
+            layer_id: string;
+            /** @constant */
+            kind: "TARGET_PREVIEW";
+            /** @constant */
+            call_site: "entrypoint";
+            /** @constant */
+            output_field: "signal_notional";
+            pane: number;
+            /** @constant */
+            unit: "notional";
+            /** @constant */
+            timestamp_rule: "BAR_CLOSE";
+            /** @constant */
+            alignment: "SAME_BAR";
+            presentation: {
+                stroke: string;
+                label: string;
+            };
+        };
+        /** @description DX-117 (G:1274): outside source v1; layer ids are unique. */
+        AiNativePlotBinding: {
+            /** @constant */
+            schema_version: "ai_native.plot_binding.v1";
+            layers: components["schemas"]["AiNativePlotBindingLayer"][];
+        };
+        /** @description A requested layer: a HELPER kind, another call site or another output is refused 422 BINDING_HELPER_NOT_SUPPORTED (BR-51), never dropped. */
+        AiNativePlotBindingLayerInput: {
+            layer_id: string;
+            /** @enum {unknown} */
+            kind: "TARGET_PREVIEW" | "HELPER";
+            call_site: string;
+            output_field: string;
+            pane: number;
+            /** @constant */
+            unit: "notional";
+            /** @constant */
+            timestamp_rule: "BAR_CLOSE";
+            /** @constant */
+            alignment: "SAME_BAR";
+            presentation: {
+                stroke: string;
+                label: string;
+            };
+        };
+        AiNativePlotBindingInput: {
+            /** @constant */
+            schema_version: "ai_native.plot_binding.v1";
+            layers: components["schemas"]["AiNativePlotBindingLayerInput"][];
+        };
+        /** @enum {unknown} */
+        AiNativeDraftRevisionKind: "CREATE" | "SAVE" | "APPLY" | "RESTORE";
+        /** @description DX-112: one immutable checkpoint; the head is the highest seq. APPLY names its proposal, RESTORE the revision it copied. */
+        AiNativeDraftRevisionHeader: {
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            seq: number;
+            kind: components["schemas"]["AiNativeDraftRevisionKind"];
+            source_digest: components["schemas"]["Digest"];
+            byte_length: number;
+            line_count: number;
+            binding_digest: components["schemas"]["Digest"];
+            parent_revision_id: components["schemas"]["AiNativeDraftRevisionId"] | null;
+            proposal_id: components["schemas"]["AiNativeProposalId"] | null;
+            restored_from_revision_id: components["schemas"]["AiNativeDraftRevisionId"] | null;
+            /** @enum {unknown} */
+            author: "USER" | "AGENT_PROPOSAL";
+            author_note: string | null;
+            created_at_utc_ms: number;
+        };
+        /** @description A revision header plus its exact UTF-8 source (source_digest = sha256 of these bytes) and plot binding. */
+        AiNativeDraftRevision: {
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            seq: number;
+            kind: components["schemas"]["AiNativeDraftRevisionKind"];
+            source_digest: components["schemas"]["Digest"];
+            byte_length: number;
+            line_count: number;
+            binding_digest: components["schemas"]["Digest"];
+            parent_revision_id: components["schemas"]["AiNativeDraftRevisionId"] | null;
+            proposal_id: components["schemas"]["AiNativeProposalId"] | null;
+            restored_from_revision_id: components["schemas"]["AiNativeDraftRevisionId"] | null;
+            /** @enum {unknown} */
+            author: "USER" | "AGENT_PROPOSAL";
+            author_note: string | null;
+            created_at_utc_ms: number;
+            source_text: string;
+            plot_binding: components["schemas"]["AiNativePlotBinding"];
+        };
+        /** @description DX-118: BLANK, TEMPLATE (index.json), PARENT_REVISION (a readable dr_), REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest; built-in refused). */
+        AiNativeDraftOriginRequest: {
+            /** @constant */
+            kind: "BLANK";
+        } | {
+            /** @constant */
+            kind: "TEMPLATE";
+            template_id: components["schemas"]["AiNativeTemplateId"];
+        } | {
+            /** @constant */
+            kind: "PARENT_REVISION";
+            parent_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+        } | {
+            /** @constant */
+            kind: "REGISTERED_VERSION";
+            alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"];
+        };
+        AiNativeDraftOrigin: {
+            /** @constant */
+            kind: "BLANK";
+        } | {
+            /** @constant */
+            kind: "TEMPLATE";
+            template_id: components["schemas"]["AiNativeTemplateId"];
+            template_digest: components["schemas"]["Digest"];
+        } | {
+            /** @constant */
+            kind: "PARENT_REVISION";
+            parent_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+        } | {
+            /** @constant */
+            kind: "REGISTERED_VERSION";
+            alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"];
+        };
+        /** @description Registration of the head bytes (S4-B2 port; NOT_REGISTERED until bound). A registered head locks the draft (DX-118). */
+        AiNativeDraftRegistrationState: {
+            /** @enum {unknown} */
+            state: "NOT_REGISTERED" | "DRAFT";
+            alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"] | null;
+            registration_id: components["schemas"]["AiNativeRegistrationId"] | null;
+        };
+        /** @description DX-112: a workspace draft (container) with its head revision; readable by workspace members, writable by its owner (V1). */
+        AiNativeDraft: {
+            /** @constant */
+            schema_version: "ai_native.draft.v1";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            owner_actor_user_id: string;
+            alpha_id: components["schemas"]["AiNativeDraftAlphaId"] | null;
+            origin: components["schemas"]["AiNativeDraftOrigin"];
+            session_id: components["schemas"]["SessionId"] | null;
+            head: components["schemas"]["AiNativeDraftRevisionHeader"];
+            registration: components["schemas"]["AiNativeDraftRegistrationState"];
+            created_at_utc_ms: number;
+            etag: string;
+        };
+        /** @description DX-114: 1-based inclusive line range on the exact base bytes; end_line = start_line - 1 inserts. replacement is whole lines (one trailing newline ignored; empty deletes). */
+        AiNativeProposalEdit: {
+            start_line: number;
+            end_line: number;
+            replacement: string;
+        };
+        AiNativeProposalSummary: {
+            title: string;
+            adds: string[];
+            keeps: string[];
+        };
+        /** @description DX-114: base refs + payload digest (sha256 of canonical base_revision_id, base_digest, edits, candidate_digest, plot_binding_patch). STALE is derived (derived_stale), never stored. Apply never registers (I06). */
+        AiNativeProposal: {
+            /** @constant */
+            schema_version: "ai_native.proposal.v1";
+            proposal_id: components["schemas"]["AiNativeProposalId"];
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            base_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            base_digest: components["schemas"]["Digest"];
+            edits: components["schemas"]["AiNativeProposalEdit"][];
+            candidate_digest: components["schemas"]["Digest"];
+            payload_digest: components["schemas"]["Digest"];
+            plot_binding_patch: components["schemas"]["AiNativePlotBinding"] | null;
+            summary: components["schemas"]["AiNativeProposalSummary"];
+            supersedes_proposal_id: components["schemas"]["AiNativeProposalId"] | null;
+            state: components["schemas"]["AiNativeProposalState"];
+            derived_stale: boolean;
+            resulting_revision_id: components["schemas"]["AiNativeDraftRevisionId"] | null;
+            created_by: {
+                /** @constant */
+                kind: "AGENT";
+                task_id: components["schemas"]["TaskId"] | null;
+                turn_id: components["schemas"]["TurnId"] | null;
+            } | {
+                /** @constant */
+                kind: "USER";
+            };
+            created_at_utc_ms: number;
+        };
+        /** @description GET proposals/{proposalId}: the proposal plus the candidate source it would apply. */
+        AiNativeProposalDetail: {
+            /** @constant */
+            schema_version: "ai_native.proposal.v1";
+            proposal_id: components["schemas"]["AiNativeProposalId"];
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            base_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            base_digest: components["schemas"]["Digest"];
+            edits: components["schemas"]["AiNativeProposalEdit"][];
+            candidate_digest: components["schemas"]["Digest"];
+            payload_digest: components["schemas"]["Digest"];
+            plot_binding_patch: components["schemas"]["AiNativePlotBinding"] | null;
+            summary: components["schemas"]["AiNativeProposalSummary"];
+            supersedes_proposal_id: components["schemas"]["AiNativeProposalId"] | null;
+            state: components["schemas"]["AiNativeProposalState"];
+            derived_stale: boolean;
+            resulting_revision_id: components["schemas"]["AiNativeDraftRevisionId"] | null;
+            created_by: {
+                /** @constant */
+                kind: "AGENT";
+                task_id: components["schemas"]["TaskId"] | null;
+                turn_id: components["schemas"]["TurnId"] | null;
+            } | {
+                /** @constant */
+                kind: "USER";
+            };
+            created_at_utc_ms: number;
+            candidate_text: string;
+        };
+        AiNativeDraftCreateRequest: {
+            origin: components["schemas"]["AiNativeDraftOriginRequest"];
+            alpha_id?: components["schemas"]["AiNativeDraftAlphaId"];
+            session_id?: components["schemas"]["SessionId"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeDraftRevisionCreateRequest: {
+            expected_head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            /** @description At most 262 144 UTF-8 bytes (413 DRAFT_SOURCE_TOO_LARGE). */
+            source_text: string;
+            plot_binding?: components["schemas"]["AiNativePlotBindingInput"];
+            author_note?: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeDraftRestoreRequest: {
+            restore_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            expected_head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeProposalApplyRequest: {
+            expected_head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            payload_digest: components["schemas"]["Digest"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeProposalRejectRequest: {
+            reason?: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description The receipt of a write that moved a head; replayed true for a stored receipt or a natural duplicate (an apply of an ACCEPTED proposal). */
+        AiNativeDraftWriteReceipt: {
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision: components["schemas"]["AiNativeDraftRevisionHeader"];
+            proposal_id?: components["schemas"]["AiNativeProposalId"];
+            replayed: boolean;
+            snapshot_revision?: number;
+        };
+        AiNativeDraftListPage: {
+            /** @constant */
+            schema_version: "ai_native.draft_list.v1";
+            workspace_id: components["schemas"]["WorkspaceId"];
+            items: components["schemas"]["AiNativeDraft"][];
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        AiNativeDraftRevisionListPage: {
+            /** @constant */
+            schema_version: "ai_native.draft_revision_list.v1";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            items: components["schemas"]["AiNativeDraftRevisionHeader"][];
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        AiNativeProposalListPage: {
+            /** @constant */
+            schema_version: "ai_native.proposal_list.v1";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            items: components["schemas"]["AiNativeProposal"][];
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        /** @description The module refusal plus typed details: the current head on 409 DRAFT_HEAD_CONFLICT; the current head and the proposal base on 409 PROPOSAL_BASE_STALE; the registered version on 409 DRAFT_HEAD_REGISTERED. Never database text, a path or source bytes. */
+        AiNativeDraftsError: {
+            error: {
+                code: string;
+                message: string;
+            };
+            request_id: string;
+            details?: {
+                current_head_revision_id?: components["schemas"]["AiNativeDraftRevisionId"];
+                current_head_seq?: number;
+                current_head_digest?: components["schemas"]["Digest"];
+                proposal_base_revision_id?: components["schemas"]["AiNativeDraftRevisionId"];
+                proposal_base_digest?: components["schemas"]["Digest"];
+                registered_alpha_version_id?: components["schemas"]["AiNativeAlphaVersionId"] | null;
+            };
+        };
+        /** @description DX-S4-B2-5: an integer, a string, or a real number carried as {decimal} (no float on the wire); the worker receives {decimal} as the JSON number it spells. */
+        AiNativePreviewPinValue: number | string | {
+            decimal: components["schemas"]["AiNativeDecimalString"];
+        };
+        /** @description S4-B2 (DX-120): entrypoint parameters as stored and sent to the worker; at most 12 keys (research_child.py:1110), values verbatim. */
+        AiNativePreviewPins: {
+            [key: string]: components["schemas"]["AiNativePreviewPinValue"];
+        };
+        /** @description Request form of the pins; more than 12 keys is refused 422 PREVIEW_PINS_INVALID by the service (not a schema 400). */
+        AiNativePreviewPinsInput: {
+            [key: string]: components["schemas"]["AiNativePreviewPinValue"];
+        };
+        /** @description DX-121: evaluated bars from cursor_from (the binding start when null) plus up to lead_in_bars bars before it for warmup; gaps are carried, never filled. */
+        AiNativePreviewWindow: {
+            cursor_from: components["schemas"]["AiNativeBarsCursor"] | null;
+            max_bars: number;
+            lead_in_bars: number;
+        };
+        /** @description PREFIX_INVARIANCE (T077): bars at or after cutoff_index (an index into the evaluated window, DX-S4-B2-2) are perturbed with seed. */
+        AiNativePreviewPerturbation: {
+            cutoff_index: number;
+            seed: number;
+        };
+        /** @description What a request names as the source; the server resolves the digest from the exact bytes. */
+        AiNativePreviewTargetRequest: {
+            /** @constant */
+            kind: "WORKSPACE_REVISION";
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+        } | {
+            /** @constant */
+            kind: "PROPOSAL";
+            proposal_id: components["schemas"]["AiNativeProposalId"];
+        };
+        /** @description The resolved source of a preview: a revision of the draft, or the open proposal's candidate bytes. */
+        AiNativePreviewTargetRef: {
+            /** @constant */
+            kind: "WORKSPACE_REVISION";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            digest: components["schemas"]["Digest"];
+        } | {
+            /** @constant */
+            kind: "PROPOSAL";
+            proposal_id: components["schemas"]["AiNativeProposalId"];
+            candidate_digest: components["schemas"]["Digest"];
+        };
+        AiNativePreviewBaselineRef: {
+            /** @constant */
+            kind: "WORKSPACE_REVISION";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            digest: components["schemas"]["Digest"];
+        };
+        /** @description The spec as the server resolved and stored it (immutable). */
+        AiNativePreviewSpec: {
+            target: components["schemas"]["AiNativePreviewTargetRef"];
+            mode: components["schemas"]["AiNativePreviewMode"];
+            baseline: components["schemas"]["AiNativePreviewBaselineRef"] | null;
+            pins: components["schemas"]["AiNativePreviewPins"];
+            baseline_pins: components["schemas"]["AiNativePreviewPins"] | null;
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+            window: components["schemas"]["AiNativePreviewWindow"];
+            second_window: components["schemas"]["AiNativePreviewWindow"] | null;
+            perturbation: components["schemas"]["AiNativePreviewPerturbation"] | null;
+            seed: number | null;
+            plot_binding_digest: components["schemas"]["Digest"];
+        };
+        /** @description Route 12. Mode rules (DX-123): OVERLAP takes second_window, PREFIX_INVARIANCE takes perturbation, REFACTOR_PARITY takes baseline_revision_id. A MARKET binding of kind VENUE or FIXTURE is required; DATASET is refused 422. */
+        AiNativePreviewCreateRequest: {
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            session_id?: components["schemas"]["SessionId"];
+            target: components["schemas"]["AiNativePreviewTargetRequest"];
+            mode: components["schemas"]["AiNativePreviewMode"];
+            pins: components["schemas"]["AiNativePreviewPinsInput"];
+            baseline_revision_id?: components["schemas"]["AiNativeDraftRevisionId"];
+            baseline_pins?: components["schemas"]["AiNativePreviewPinsInput"];
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+            window: components["schemas"]["AiNativePreviewWindow"];
+            second_window?: components["schemas"]["AiNativePreviewWindow"];
+            perturbation?: components["schemas"]["AiNativePreviewPerturbation"];
+            seed?: number;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description One series row; value is repr(float) verbatim or null during warmup (never 0). */
+        AiNativePreviewPoint: {
+            t_open_utc_ms: number;
+            index: number;
+            value: components["schemas"]["AiNativeDecimalString"] | null;
+            /** @enum {string} */
+            state: "VALUE" | "WARMUP";
+            history_spans_gap: boolean | null;
+        };
+        /** @enum {string} */
+        AiNativePreviewSeriesRole: "CANDIDATE" | "BASELINE" | "SECOND_WINDOW" | "PERTURBED";
+        AiNativePreviewSeries: {
+            role: components["schemas"]["AiNativePreviewSeriesRole"];
+            /** @enum {string} */
+            state: "READY" | "NOT_PERSISTED" | "NOT_COMPUTED";
+            points_page: {
+                points: components["schemas"]["AiNativePreviewPoint"][];
+                offset: number;
+                rows_count: number | null;
+                next_cursor: string | null;
+                /** @enum {string} */
+                coverage: "COMPLETE" | "PARTIAL";
+            };
+        };
+        AiNativePreviewE2: {
+            /** @enum {string} */
+            mode: "OVERLAP" | "PREFIX_INVARIANCE" | "REFACTOR_PARITY";
+            scope: string;
+            compared_bars: number;
+            differing_bars: number;
+            warmup_excluded: number;
+            first_difference: {
+                index: number;
+                t_open_utc_ms: number;
+                a: string | null;
+                b: string | null;
+            } | null;
+            /** @constant */
+            tolerance: "exact";
+            inputs_identical: boolean | null;
+            changed_after_cutoff: number | null;
+            property: string | null;
+            not_covered: string[];
+        };
+        AiNativePreviewLoader: {
+            strategy: ("RESEARCH_CHILD" | "DEFINITION_FILE") | null;
+            files: {
+                path: string;
+                sha256: components["schemas"]["Digest"];
+            }[];
+            python: string | null;
+        };
+        /** @description S4-B2 (DX-119…DX-122): one preview. Labelled 'Preview — not a QuantBT result'; carries no metric and no evidence link (HF-V1-21). current is the newest SUCCEEDED, not superseded preview of the scope whose target is the head or the open proposal; a late older result is never current. */
+        AiNativePreview: {
+            /** @constant */
+            schema_version: "ai_native.preview.v1";
+            preview_id: components["schemas"]["AiNativeAnyPreviewId"];
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            session_id: components["schemas"]["SessionId"] | null;
+            /** @enum {string} */
+            origin: "USER" | "AGENT" | "VALIDATION";
+            request_seq: number;
+            mode: components["schemas"]["AiNativePreviewMode"];
+            spec: components["schemas"]["AiNativePreviewSpec"];
+            source_digest: components["schemas"]["Digest"];
+            baseline_digest: components["schemas"]["Digest"] | null;
+            pins_digest: components["schemas"]["Digest"];
+            analysis_id: components["schemas"]["AiNativeAnalysisId"] | null;
+            attempt_id: components["schemas"]["AiNativeAnalysisAttemptId"] | null;
+            reused_from_preview_id: components["schemas"]["AiNativeAnyPreviewId"] | null;
+            status: components["schemas"]["AiNativePreviewStatus"];
+            terminal_reason: components["schemas"]["ReasonCode"] | null;
+            current: boolean;
+            queue_position: number | null;
+            contract: {
+                [key: string]: unknown;
+            } | null;
+            loader: components["schemas"]["AiNativePreviewLoader"] | null;
+            series: components["schemas"]["AiNativePreviewSeries"][];
+            e2: components["schemas"]["AiNativePreviewE2"] | null;
+            failure: {
+                code: components["schemas"]["ReasonCode"];
+                message: string;
+            } | null;
+            usage: components["schemas"]["AiNativeAnalysisUsage"] | null;
+            enforcement: components["schemas"]["AiNativeAnalysisEnforcement"] | null;
+            /** @constant */
+            label: "Preview — not a QuantBT result";
+            created_at_utc_ms: number;
+            updated_at_utc_ms: number;
+            etag: string;
+        };
+        AiNativePreviewSummary: {
+            preview_id: components["schemas"]["AiNativeAnyPreviewId"];
+            mode: components["schemas"]["AiNativePreviewMode"];
+            request_seq: number;
+            status: components["schemas"]["AiNativePreviewStatus"];
+            current: boolean;
+            target: components["schemas"]["AiNativePreviewTargetRef"];
+            source_digest: components["schemas"]["Digest"];
+            reused_from_preview_id: components["schemas"]["AiNativeAnyPreviewId"] | null;
+            /** @constant */
+            label: "Preview — not a QuantBT result";
+            created_at_utc_ms: number;
+        };
+        /** @description Previews of a draft newest first (request_seq descending), with the current and running TARGET preview ids. */
+        AiNativePreviewListPage: {
+            /** @constant */
+            schema_version: "ai_native.preview_list.v1";
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            mode: components["schemas"]["AiNativePreviewMode"] | null;
+            items: components["schemas"]["AiNativePreviewSummary"][];
+            current_preview_id: components["schemas"]["AiNativePreviewId"] | null;
+            running_preview_id: components["schemas"]["AiNativePreviewId"] | null;
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        AiNativeValidationE2Request: {
+            /** @enum {string} */
+            mode: "OVERLAP" | "PREFIX_INVARIANCE" | "REFACTOR_PARITY";
+            pins: components["schemas"]["AiNativePreviewPinsInput"];
+            baseline_revision_id?: components["schemas"]["AiNativeDraftRevisionId"];
+            baseline_pins?: components["schemas"]["AiNativePreviewPinsInput"];
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+            window: components["schemas"]["AiNativePreviewWindow"];
+            second_window?: components["schemas"]["AiNativePreviewWindow"];
+            perturbation?: components["schemas"]["AiNativePreviewPerturbation"];
+            seed?: number;
+        };
+        /** @description Route 15 (DX-124): Check candidate on the exact bytes of revision_id; expected_source_digest must equal them (409 otherwise). Optional E2 tests are queued as previews first. */
+        AiNativeValidationCreateRequest: {
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            expected_source_digest: components["schemas"]["Digest"];
+            session_id?: components["schemas"]["SessionId"];
+            e2?: components["schemas"]["AiNativeValidationE2Request"][];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description research.alpha-source.v1 as upstream answered; unknown fields kept verbatim. */
+        AiNativeUpstreamParse: {
+            /** @constant */
+            schema_version: "research.alpha-source.v1";
+            source_file_ref: string;
+            source_digest: string;
+            analysis_digest: string;
+            parse_ok: boolean;
+            expires_at_utc_ms: number;
+            mirror: unknown[];
+        } & {
+            [key: string]: unknown;
+        };
+        AiNativeUpstreamGate: {
+            n: number;
+            name: string;
+            /** @enum {string} */
+            state: "PASS" | "FAIL" | "SKIPPED";
+            message: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description research.alpha-import-gates.v1 as upstream answered; ordered gates verbatim, SKIPPED kept. */
+        AiNativeUpstreamGates: {
+            /** @constant */
+            schema_version: "research.alpha-import-gates.v1";
+            gate_receipt_id: string;
+            source_file_ref: string;
+            source_digest: string;
+            analysis_digest: string;
+            gates: components["schemas"]["AiNativeUpstreamGate"][];
+            all_pass: boolean;
+            expires_at_utc_ms: number;
+            static_scan_disclosure: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        AiNativeValidationOutcome: "PASS" | "FAIL" | "PARSE_FAILED" | "REGISTERED_BYTES";
+        /** @description One Check candidate record (append-only). REGISTERED_BYTES: the registry already holds these bytes; no gates were called (Q-08 short statement). */
+        AiNativeValidation: {
+            /** @constant */
+            schema_version: "ai_native.validation.v1";
+            validation_id: components["schemas"]["AiNativeValidationId"];
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            source_digest: components["schemas"]["Digest"];
+            outcome: components["schemas"]["AiNativeValidationOutcome"];
+            statement: string;
+            upstream_parse: components["schemas"]["AiNativeUpstreamParse"] | null;
+            upstream_gates: components["schemas"]["AiNativeUpstreamGates"] | null;
+            registry_match: {
+                alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"];
+            } | null;
+            e2_preview_ids: components["schemas"]["AiNativeAnyPreviewId"][];
+            expires_at_utc_ms: number | null;
+            expired: boolean;
+            created_at_utc_ms: number;
+            etag: string;
+        };
+        /** @description Route 17 (DX-125): Register as draft. acknowledged_source_digest must equal the validated digest (409). Owner only. Never activates. */
+        AiNativeRegistrationCreateRequest: {
+            validation_id: components["schemas"]["AiNativeValidationId"];
+            alpha_id?: components["schemas"]["AiNativeDraftAlphaId"];
+            acknowledged_source_digest: components["schemas"]["Digest"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description research.alpha-registration.v1 as upstream answered; stored verbatim. */
+        AiNativeUpstreamRegistration: {
+            /** @constant */
+            schema_version: "research.alpha-registration.v1";
+            alpha_id: string;
+            alpha_version_id: string;
+            version_label: string;
+            source_digest: string;
+            /** @constant */
+            lifecycle_state: "DRAFT";
+            replayed: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Append-only registration receipt; NEW carries the upstream response, REUSED_EXISTING carries none; activation is always NOT_REQUESTED. */
+        AiNativeRegistrationReceipt: {
+            /** @constant */
+            schema_version: "ai_native.registration.v1";
+            registration_id: components["schemas"]["AiNativeRegistrationId"];
+            /** @enum {string} */
+            mode: "NEW" | "REUSED_EXISTING";
+            alpha_id: components["schemas"]["AiNativeDraftAlphaId"];
+            alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"];
+            version_label: string | null;
+            /** @enum {string} */
+            lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+            /** @constant */
+            activation: "NOT_REQUESTED";
+            source_digest: components["schemas"]["Digest"];
+            validation_id: components["schemas"]["AiNativeValidationId"];
+            gate_receipt_id: string | null;
+            draft_id: components["schemas"]["AiNativeDraftId"];
+            revision_id: components["schemas"]["AiNativeDraftRevisionId"];
+            replayed: boolean;
+            recovered: boolean;
+            upstream: components["schemas"]["AiNativeUpstreamRegistration"] | null;
+            registered_at_utc_ms: number;
+        };
+        /** @description Route 19 (DX-129): two sections never merged — registered upstream versions (verbatim, or UNAVAILABLE with a typed absence) and workspace drafts. */
+        AiNativeAuthoringSources: {
+            /** @constant */
+            schema_version: "ai_native.authoring_sources.v1";
+            workspace_id: components["schemas"]["WorkspaceId"];
+            registered: {
+                /** @enum {string} */
+                availability: "AVAILABLE" | "UNAVAILABLE";
+                entries: {
+                    [key: string]: unknown;
+                }[];
+                total: number | null;
+                next_cursor: string | null;
+                absence: {
+                    code: components["schemas"]["ReasonCode"];
+                    native_code: components["schemas"]["ReasonCode"] | null;
+                    message: string;
+                } | null;
+            };
+            drafts: {
+                entries: components["schemas"]["AiNativeDraft"][];
+                next_cursor: string | null;
+            };
+            as_of_utc_ms: number;
+            etag: string;
+        };
+        /** @description The module refusal plus typed details: native_code / native_status of an upstream Import refusal; retry_after_ms (and queue_position) on 503; available_range on MARKET_RANGE_UNAVAILABLE. Never database text, a path or source bytes. */
+        AiNativeAuthoringError: {
+            error: {
+                code: string;
+                message: string;
+            };
+            request_id: string;
+            details?: {
+                native_code?: string;
+                native_status?: number;
+                retry_after_ms?: number;
+                queue_position?: number;
+                available_range?: components["schemas"]["AiNativeUtcRange"] | null;
+            };
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -2115,6 +3233,24 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AiNativeAnalysisError"];
+            };
+        };
+        /** @description Typed drafts refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_DRAFTS_NOT_ENABLED when the drafts flag is off), 409 head conflict / head registered / base stale / not open / payload mismatch / idempotency conflict, 413 source too large, 422 origin, template, utf-8, restore target, binding helper, 503 unavailable. */
+        AiNativeDraftsError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AiNativeDraftsError"];
+            };
+        };
+        /** @description Typed preview / authoring refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_PREVIEW_NOT_ENABLED / AI_NATIVE_AUTHORING_NOT_ENABLED when the area flag is off), 409 allowance / digest / ack / stale / expired / gates required / idempotency / upstream refusal, 422 binding / runtime / pins / window / alpha id, 503 unavailable (retry-after). */
+        AiNativeAuthoringError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AiNativeAuthoringError"];
             };
         };
     };
@@ -2151,6 +3287,25 @@ export interface components {
         AnalysisListCursor: string;
         /** @description The rows cursor of an artifact manifest (next_cursor) or of the analysis (cursor). */
         AnalysisRowsCursor: string;
+        DraftId: components["schemas"]["AiNativeDraftId"];
+        DraftRevisionId: components["schemas"]["AiNativeDraftRevisionId"];
+        ProposalId: components["schemas"]["AiNativeProposalId"];
+        DraftSessionIdQuery: components["schemas"]["SessionId"];
+        DraftAlphaIdQuery: components["schemas"]["AiNativeDraftAlphaId"];
+        /** @description Opaque keyset cursor bound to the list it came from. */
+        DraftsCursor: string;
+        /** @description PROPOSED = open and not stale; STALE = open with a base that is no longer the head. */
+        ProposalStateQuery: components["schemas"]["AiNativeProposalAxisState"];
+        PreviewId: components["schemas"]["AiNativeAnyPreviewId"];
+        ValidationId: components["schemas"]["AiNativeValidationId"];
+        RegistrationId: components["schemas"]["AiNativeRegistrationId"];
+        /** @description Opaque cursor of the next points page of one series. */
+        PreviewPointsCursor: string;
+        PreviewModeQuery: components["schemas"]["AiNativePreviewMode"];
+        /** @description Upstream registry cursor, passed through verbatim. */
+        SourcesRegisteredCursor: string;
+        /** @description Opaque drafts cursor. */
+        SourcesDraftsCursor: string;
     };
     requestBodies: never;
     headers: never;
@@ -3173,6 +4328,812 @@ export interface operations {
             403: components["responses"]["AiNativeAnalysisError"];
             404: components["responses"]["AiNativeAnalysisError"];
             503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeDraftListV1: {
+        parameters: {
+            query?: {
+                session_id?: components["parameters"]["DraftSessionIdQuery"];
+                alpha_id?: components["parameters"]["DraftAlphaIdQuery"];
+                /** @description Opaque keyset cursor bound to the list it came from. */
+                cursor?: components["parameters"]["DraftsCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft list page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftListPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeDraftCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDraftCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraft"];
+                };
+            };
+            /** @description Created draft */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraft"];
+                };
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            409: components["responses"]["AiNativeDraftsError"];
+            413: components["responses"]["AiNativeDraftsError"];
+            422: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeDraftGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraft"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeDraftRevisionListV1: {
+        parameters: {
+            query?: {
+                /** @description Opaque keyset cursor bound to the list it came from. */
+                cursor?: components["parameters"]["DraftsCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revision headers page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftRevisionListPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeDraftRevisionCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDraftRevisionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftWriteReceipt"];
+                };
+            };
+            /** @description Saved revision */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftWriteReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            409: components["responses"]["AiNativeDraftsError"];
+            413: components["responses"]["AiNativeDraftsError"];
+            422: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeDraftRevisionGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+                revisionId: components["parameters"]["DraftRevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revision */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftRevision"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeDraftRestoreV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDraftRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftWriteReceipt"];
+                };
+            };
+            /** @description Restored revision */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftWriteReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            409: components["responses"]["AiNativeDraftsError"];
+            422: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeProposalListV1: {
+        parameters: {
+            query?: {
+                /** @description PROPOSED = open and not stale; STALE = open with a base that is no longer the head. */
+                state?: components["parameters"]["ProposalStateQuery"];
+                /** @description Opaque keyset cursor bound to the list it came from. */
+                cursor?: components["parameters"]["DraftsCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposal list page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeProposalListPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeProposalGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeProposalDetail"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeProposalApplyV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeProposalApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay (same key) or the original receipt of an already applied proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftWriteReceipt"];
+                };
+            };
+            /** @description Applied proposal */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDraftWriteReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            409: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeProposalRejectV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                proposalId: components["parameters"]["ProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeProposalRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected proposal (or the replay of the same key) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeProposal"];
+                };
+            };
+            400: components["responses"]["AiNativeDraftsError"];
+            401: components["responses"]["AiNativeDraftsError"];
+            403: components["responses"]["AiNativeDraftsError"];
+            404: components["responses"]["AiNativeDraftsError"];
+            409: components["responses"]["AiNativeDraftsError"];
+            503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativePreviewCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativePreviewCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key, or a reuse of a succeeded identical preview (nothing new runs) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePreview"];
+                };
+            };
+            /** @description Queued preview */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePreview"];
+                };
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            409: components["responses"]["AiNativeAuthoringError"];
+            422: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativePreviewGetV1: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor of the next points page of one series. */
+                points_cursor?: components["parameters"]["PreviewPointsCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                previewId: components["parameters"]["PreviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePreview"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativePreviewListV1: {
+        parameters: {
+            query?: {
+                mode?: components["parameters"]["PreviewModeQuery"];
+                /** @description Opaque keyset cursor bound to the list it came from. */
+                cursor?: components["parameters"]["DraftsCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePreviewListPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativeAuthoringValidationCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeValidationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeValidation"];
+                };
+            };
+            /** @description Check record */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeValidation"];
+                };
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            409: components["responses"]["AiNativeAuthoringError"];
+            422: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativeAuthoringValidationGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                validationId: components["parameters"]["ValidationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check record */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeValidation"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativeAuthoringRegistrationCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeRegistrationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRegistrationReceipt"];
+                };
+            };
+            /** @description Registration receipt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRegistrationReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            409: components["responses"]["AiNativeAuthoringError"];
+            422: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativeAuthoringRegistrationGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registration receipt */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRegistrationReceipt"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
+        };
+    };
+    aiNativeAuthoringSourcesListV1: {
+        parameters: {
+            query?: {
+                /** @description Upstream registry cursor, passed through verbatim. */
+                registered_cursor?: components["parameters"]["SourcesRegisteredCursor"];
+                /** @description Opaque drafts cursor. */
+                drafts_cursor?: components["parameters"]["SourcesDraftsCursor"];
+                alpha_id?: components["parameters"]["DraftAlphaIdQuery"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sources */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAuthoringSources"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAuthoringError"];
+            401: components["responses"]["AiNativeAuthoringError"];
+            403: components["responses"]["AiNativeAuthoringError"];
+            404: components["responses"]["AiNativeAuthoringError"];
+            503: components["responses"]["AiNativeAuthoringError"];
         };
     };
 }
