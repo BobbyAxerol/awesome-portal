@@ -8,7 +8,7 @@ ANX-02 · full-surface structured RAG, wave 1 · readers for the twelve V11 §12
 **Base approved SHA / current branch / HEAD SHA:**
 - Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (primus-origin/docs/research-loop-plan; BR-00 ANSWERED).
 - Current branch: `feat/ai-native/anx-00-01-thanhvuong`, pushed head `bb6d3165` before this wave.
-- HEAD SHA after this wave: pending. The patch `patches/s2w1-over-bb6d3165.patch` (sha256-16 `a54b6c232494c0e0`, 37 `diff` headers) applies clean on `bb6d3165` (`git apply --check -p1`); `commit_plan_s2.py` lands it as 5 commits on the server (`IMPL:COMMIT_PLAN.md` "S2 wave 1"); push after the server lanes.
+- HEAD SHA after this wave: `d309ef36` (commits `fa42f8b7`, `2122d938`, `9378d068`, `de2db853`, `d309ef36` over `bb6d3165`; scope guard over the range 52 rows PASS; SHAs recorded by a follow-up docs commit). The patch `patches/s2w1-over-bb6d3165.patch` (sha256-16 `a54b6c232494c0e0`, 37 `diff` headers) applies clean on `bb6d3165` (`git apply --check -p1`); `commit_plan_s2.py` lands it as 5 commits on the server (`IMPL:COMMIT_PLAN.md` "S2 wave 1"); push after the server lanes.
 
 **HiFi/spec version / upstream contract snapshot / bridge version:**
 - Hi-fi v5.0-P4 unchanged; screen 05 Read results is not drawn in wave 1 (DX-74, wave 2 S2-A1).
