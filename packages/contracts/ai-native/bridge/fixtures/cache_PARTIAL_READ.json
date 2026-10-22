@@ -1,0 +1,167 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_cache_partial_read",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_cache_partial_read:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref",
+    "context_delivery_plan": {
+      "schema_version": "ai_native.context_delivery_plan.v1",
+      "context_manifest_ref": "ctx_example_004",
+      "instruction_pack_ref": "instructions_example_r3",
+      "prompt_layout_version": "layout_example_v1",
+      "cache_policy_ref": "cache_policy_approved_ref",
+      "security_scope_ref": "server_resolved_user_workspace_scope",
+      "blocks": [
+        {
+          "ref": "policy_pack_ref",
+          "kind": "TRUSTED_POLICY",
+          "stability": "VERSIONED",
+          "token_estimate": 1800,
+          "sensitivity": "PUBLIC_IN_WORKSPACE"
+        },
+        {
+          "ref": "runtime_pack_ref",
+          "kind": "TRUSTED_RUNTIME_REFERENCE",
+          "stability": "VERSIONED",
+          "token_estimate": 2400,
+          "sensitivity": "PUBLIC_IN_WORKSPACE"
+        },
+        {
+          "ref": "task_skill_ref",
+          "kind": "APPROVED_SKILL",
+          "stability": "VERSIONED",
+          "token_estimate": 900,
+          "sensitivity": "PUBLIC_IN_WORKSPACE"
+        },
+        {
+          "ref": "evidence_bundle_ref",
+          "kind": "UNTRUSTED_REFERENCE_DATA",
+          "stability": "PINNED_REVISION",
+          "token_estimate": 3100,
+          "sensitivity": "WORKSPACE_PRIVATE",
+          "acl_scope_ref": "server_resolved_user_workspace_scope"
+        },
+        {
+          "ref": "working_context_ref",
+          "kind": "CURRENT_TASK_DATA",
+          "stability": "DYNAMIC",
+          "token_estimate": 400,
+          "sensitivity": "USER_PRIVATE",
+          "acl_scope_ref": "server_resolved_user_workspace_scope"
+        }
+      ],
+      "reuse_intent": "NORMAL_WORKFLOW_ONLY",
+      "on_cache_unavailable": "CONTINUE_WITHIN_BUDGET"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cache_partial_read_001",
+    "turn_id": "turn_cache_partial_read",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:01:30Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_cache_partial_read_s0",
+      "continuation_of": "NONE"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cache_partial_read_002",
+    "turn_id": "turn_cache_partial_read",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:01:31Z",
+    "type": "text.delta",
+    "payload": {
+      "block_index": 0,
+      "text": "Tra loi trong budget."
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cache_partial_read_003",
+    "turn_id": "turn_cache_partial_read",
+    "attempt_id": "attempt_01",
+    "sequence": 3,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:01:33Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_cache_partial_read_s0_r1",
+        "turn_id": "turn_cache_partial_read",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_cache_partial_read_s0",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "FINAL",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "PARTIAL_READ",
+        "quantities": {
+          "ordinary_input_tokens": 400,
+          "cache_read_input_tokens": 5100,
+          "cache_write_input_tokens": 3100,
+          "cache_write_buckets": [
+            {
+              "bucket_ref": "write_bucket_short_ttl",
+              "tokens": 3100
+            }
+          ],
+          "input_total_tokens": 8600,
+          "output_tokens": 190,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "REPORTED",
+          "cache_write": "REPORTED",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_cache_partial_read_s0_r1",
+        "recorded_at": "2026-10-19T09:01:32Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cache_partial_read_004",
+    "turn_id": "turn_cache_partial_read",
+    "attempt_id": "attempt_01",
+    "sequence": 4,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:01:34Z",
+    "type": "turn.completed",
+    "payload": {
+      "terminal_reason": "END_TURN",
+      "pending_tool_call_ids": [],
+      "pending_interaction_id": null,
+      "final_usage_receipt_id": "rcpt_cache_partial_read_s0_r1",
+      "notices": []
+    }
+  }
+]

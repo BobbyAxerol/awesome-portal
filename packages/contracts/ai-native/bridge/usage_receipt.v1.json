@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/usage_receipt.v1.json",
+  "title": "ai_native.agent_bridge.usage_receipt.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). Canonical usage receipt (V11 §9.8, §14.9). Bobby maps native fields; thanhvuong aggregates. Upsert key = provider_request_ref + usage_revision; never add every usage.updated. A missing quantity is null, never 0, unless category_basis says CONFIRMED_ABSENT. When all three input buckets are known, input_total_tokens = ordinary_input_tokens + cache_read_input_tokens + cache_write_input_tokens. No prices here: Portal prices from a versioned pricing snapshot (V11 §14.10).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "receipt_id", "turn_id", "attempt_id", "provider_request_ref", "model_profile_ref",
+    "usage_revision", "marker", "mapping_version", "usage_schema_ref", "availability", "cache_outcome",
+    "quantities", "category_basis", "cost", "raw_usage_ref"
+  ],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.usage_receipt.v1"},
+    "receipt_id": {"$ref": "#/$defs/ref"},
+    "turn_id": {"$ref": "#/$defs/ref"},
+    "attempt_id": {"$ref": "#/$defs/ref"},
+    "provider_request_ref": {"$ref": "#/$defs/ref", "description": "One provider request. Iterations or subagents produce separate refs; session totals are only for reconciliation."},
+    "model_profile_ref": {"$ref": "#/$defs/ref"},
+    "usage_revision": {"type": "integer", "minimum": 1},
+    "marker": {"enum": ["CUMULATIVE_SNAPSHOT", "FINAL"]},
+    "mapping_version": {"$ref": "#/$defs/ref", "description": "Version of Bobby's native-to-canonical mapping."},
+    "usage_schema_ref": {"$ref": "#/$defs/ref", "description": "Native usage layout id per model + transport (V11 §14.9)."},
+    "availability": {"enum": ["REPORTED", "PARTIAL", "NOT_REPORTED", "ESTIMATED"]},
+    "cache_outcome": {"enum": ["NO_CACHE_SUPPORT", "USAGE_NOT_REPORTED", "COLD_WRITE", "PARTIAL_READ", "WARM_READ", "CACHE_OPTION_REJECTED", "NO_READ_NO_WRITE", "UNKNOWN"]},
+    "quantities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinary_input_tokens", "cache_read_input_tokens", "cache_write_input_tokens", "cache_write_buckets", "input_total_tokens", "output_tokens", "reasoning_tokens_in_output"],
+      "properties": {
+        "ordinary_input_tokens": {"$ref": "#/$defs/count"},
+        "cache_read_input_tokens": {"$ref": "#/$defs/count"},
+        "cache_write_input_tokens": {"$ref": "#/$defs/count"},
+        "cache_write_buckets": {
+          "description": "Write buckets by TTL or rate when the provider splits them. Their sum equals cache_write_input_tokens. Never add the aggregate on top.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bucket_ref", "tokens"],
+            "properties": {
+              "bucket_ref": {"$ref": "#/$defs/ref"},
+              "tokens": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "input_total_tokens": {"$ref": "#/$defs/count"},
+        "output_tokens": {"$ref": "#/$defs/count"},
+        "reasoning_tokens_in_output": {"description": "Reasoning tokens that are already inside output_tokens per native semantics. Informational; never added again.", "$ref": "#/$defs/count"}
+      }
+    },
+    "category_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinary_input", "cache_read", "cache_write", "output"],
+      "properties": {
+        "ordinary_input": {"$ref": "#/$defs/basis"},
+        "cache_read": {"$ref": "#/$defs/basis"},
+        "cache_write": {"$ref": "#/$defs/basis"},
+        "output": {"$ref": "#/$defs/basis"}
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "pricing_ref"],
+      "properties": {
+        "state": {"enum": ["UNKNOWN", "SUBSCRIPTION_QUOTA_NOT_PRICED", "PRICEABLE_BY_SNAPSHOT"]},
+        "pricing_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"}
+      }
+    },
+    "raw_usage_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$", "description": "Redacted raw native usage kept by the bridge."},
+    "recorded_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+    "count": {"type": ["integer", "null"], "minimum": 0},
+    "basis": {"enum": ["REPORTED", "DERIVED", "CONFIRMED_ABSENT", "UNKNOWN"]}
+  }
+}

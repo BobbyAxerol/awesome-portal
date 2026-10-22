@@ -1,0 +1,3866 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Portal AI Native Session API",
+    "version": "1.0.0-proposed",
+    "description": "ANX-01 same-origin AI Native session, task, turn, event, interaction, context and usage contracts (status PROPOSED, PENDING_BOBBY_BASELINE). The browser receives named operations only: no provider payload, provider continuation, raw tool arguments or output, secret, relation name or SQL. Model turns run through the in-process AgentBridgePort; nothing here starts, cancels or approves a QuantBT run."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "portalSession": []
+    }
+  ],
+  "paths": {
+    "/api/v1/quantbt/ai-native/sessions": {
+      "get": {
+        "operationId": "aiNativeSessionListV1",
+        "summary": "List the viewer's readable AI Native sessions, newest activity first",
+        "description": "Keyset by last_activity_at desc, session_id desc; at most 50 rows. Unreadable sessions are removed, never shown as zero rows. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/SessionListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "aiNativeSessionCreateV1",
+        "summary": "Create a session (the first Send on 01 creates it)",
+        "description": "Effect APPLY_WORKSPACE (session write). workspace_id is optional and defaults to the Portal session's workspace (DX-28). Idempotent by (workspace_id, idempotency_key); a replay returns the same session with replayed=true. Writes one audit row. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Session receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreateResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/snapshot": {
+      "get": {
+        "operationId": "aiNativeSessionSnapshotGetV1",
+        "summary": "Read the session snapshot for one view context",
+        "description": "ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/ViewContextId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSnapshot"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/events": {
+      "get": {
+        "operationId": "aiNativeSessionEventsStreamV1",
+        "summary": "Open one bounded same-origin SSE stream of session events",
+        "description": "Frames `ai_native.event` carry `id: <sequence>` and an AiNativeEvent. Resume with after_seq (or Last-Event-ID when after_seq is absent). Backpressure, a missing range or an expired cursor sends one terminal `ai_native.gap` frame and closes; the client then reads the snapshot and never replays side effects. At most 20 viewers per session (503 AI_NATIVE_EVENTS_CAPACITY). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/AfterSeq"
+          },
+          {
+            "$ref": "#/components/parameters/LastEventId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE frames named ai_native.event, ai_native.heartbeat, ai_native.gap or auth.expired",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-sse-event-schemas": {
+              "ai_native.event": {
+                "$ref": "#/components/schemas/AiNativeEvent"
+              },
+              "ai_native.heartbeat": {
+                "$ref": "#/components/schemas/StreamHeartbeat"
+              },
+              "ai_native.gap": {
+                "$ref": "#/components/schemas/StreamTerminalFrame"
+              },
+              "auth.expired": {
+                "$ref": "#/components/schemas/StreamTerminalFrame"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/context": {
+      "patch": {
+        "operationId": "aiNativeSessionContextPatchV1",
+        "summary": "Pin / unpin context refs or change the mode under compare-and-set",
+        "description": "Effect READ_AUTHORIZED (context revision). expected_revision must equal the current context revision, otherwise 409 AI_NATIVE_REVISION_CONFLICT. A running task keeps its immutable binding. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New context revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextPatchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/messages": {
+      "post": {
+        "operationId": "aiNativeMessageSendV1",
+        "summary": "Send one user message; the agent turn is accepted for asynchronous streaming",
+        "description": "Effect CHAT / READ_AUTHORIZED. Idempotent by idempotency_key and unique per (session_id, client_message_id): a replay returns the same receipt with replayed=true. context_revision must be current (409 AI_NATIVE_REVISION_CONFLICT). A send while a task is RUNNING is 409 AI_NATIVE_TASK_BUSY (DX-37); a send while a question waits supersedes the question. Persists the USER turn as a turn.accepted event (DX-29). The receipt's turn is the USER turn; attempt.turn_id is the AGENT turn (DX-35). Never runs outside the bound scope. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageSendRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Turn receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/turns/{turnId}/retry": {
+      "post": {
+        "operationId": "aiNativeTurnRetryV1",
+        "summary": "Retry a failed or cancelled turn as a new attempt of the same agent turn",
+        "description": "Effect CHAT (DX-30). The same USER turn and the same AGENT turn; a new attempt with the next ordinal is queued. Tool receipts and checkpoints of the earlier attempt are reused, never re-run. The receipt's turn is the USER turn and attempt.turn_id is the AGENT turn (DX-35). Idempotent by idempotency_key (replay returns replayed=true). 409 AI_NATIVE_TURN_NOT_RETRYABLE when the last attempt is not FAILED or CANCELLED or a newer message exists; 409 AI_NATIVE_TASK_BUSY when another task of the session is running. Never starts, cancels or approves a QuantBT run. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TurnId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnRetryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Turn receipt of the new attempt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/tasks/{taskId}/control": {
+      "post": {
+        "operationId": "aiNativeTaskControlV1",
+        "summary": "Stop, pause, resume, branch or steer a task",
+        "description": "Task control (01_IA §18.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TaskId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskControlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Control receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskControlResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/interactions/{interactionId}/reply": {
+      "post": {
+        "operationId": "aiNativeInteractionReplyV1",
+        "summary": "Answer or skip a question card",
+        "description": "Effect CONTEXT_ONLY; never grants compute or approval. A stale revision, or an interaction already answered / skipped / superseded, is 409 AI_NATIVE_INTERACTION_SUPERSEDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InteractionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Interaction receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractionReplyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/usage": {
+      "get": {
+        "operationId": "aiNativeUsageGetV1",
+        "summary": "Read token usage totals per task and attempt",
+        "description": "Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usage summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/activity": {
+      "get": {
+        "operationId": "aiNativeActivityListV1",
+        "summary": "Read one page of typed session events (Activity tab after reload)",
+        "description": "Ordered by sequence ascending after after_seq; at most 200 events. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/AfterSeq"
+          },
+          {
+            "$ref": "#/components/parameters/ActivityLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "portalSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "portal_session"
+      }
+    },
+    "parameters": {
+      "SessionId": {
+        "name": "sessionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/SessionId"
+        }
+      },
+      "TaskId": {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/TaskId"
+        }
+      },
+      "TurnId": {
+        "name": "turnId",
+        "in": "path",
+        "required": true,
+        "description": "The AGENT turn (attempt.turn_id of the send receipt, turn_id of turn.failed / turn.cancelled). A USER turn id resolves to the agent turn of its task.",
+        "schema": {
+          "$ref": "#/components/schemas/TurnId"
+        }
+      },
+      "InteractionId": {
+        "name": "interactionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/InteractionId"
+        }
+      },
+      "WorkspaceIdQuery": {
+        "name": "workspace_id",
+        "in": "query",
+        "required": false,
+        "description": "Defaults to the session's current workspace; membership is checked on every call.",
+        "schema": {
+          "$ref": "#/components/schemas/WorkspaceId"
+        }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque keyset cursor (last_activity_at desc, session_id desc); bound to workspace and limit.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "SessionListLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 20
+        }
+      },
+      "ViewContextId": {
+        "name": "view_context_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/ViewContextId"
+        }
+      },
+      "AfterSeq": {
+        "name": "after_seq",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "default": 0
+        }
+      },
+      "ActivityLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 100
+        }
+      },
+      "LastEventId": {
+        "name": "Last-Event-ID",
+        "in": "header",
+        "required": false,
+        "description": "Numeric sequence; used only when after_seq is absent.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{1,16}$"
+        }
+      },
+      "IfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "PortalCsrf": {
+        "name": "x-portal-csrf",
+        "in": "header",
+        "required": true,
+        "description": "Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "responses": {
+      "AiNativeError": {
+        "description": "Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AiNativeError"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "WorkspaceId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9._-]{1,128}$"
+      },
+      "SessionId": {
+        "type": "string",
+        "description": "Server-generated session id: `ses_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^ses_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "TaskId": {
+        "type": "string",
+        "description": "Server-generated task id: `tsk_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^tsk_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "TurnId": {
+        "type": "string",
+        "description": "Server-generated turn id: `trn_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^trn_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "AttemptId": {
+        "type": "string",
+        "description": "Server-generated turn attempt id: `att_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^att_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "EventId": {
+        "type": "string",
+        "description": "Server-generated event id: `evt_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^evt_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "InteractionId": {
+        "type": "string",
+        "description": "Server-generated interaction id: `int_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^int_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "ContextManifestId": {
+        "type": "string",
+        "description": "Server-generated context manifest id: `ctx_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^ctx_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "CheckpointId": {
+        "type": "string",
+        "description": "Server-generated checkpoint id: `chk_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^chk_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "UsageId": {
+        "type": "string",
+        "description": "Server-generated usage receipt id: `usg_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^usg_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "Ref": {
+        "type": "string",
+        "description": "Opaque server-resolved reference (bridge `ref` grammar). Never a URL or file path.",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"
+      },
+      "ViewContextId": {
+        "type": "string",
+        "description": "Client view context (one tab / pane layout). Scopes the snapshot selection only; carries no authority.",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,127}$"
+      },
+      "IdempotencyKey": {
+        "type": "string",
+        "description": "Client-chosen key, unique per (workspace_id, idempotency_key). A replay with the same body returns the first receipt; a replay with a different body is 409 AI_NATIVE_IDEMPOTENCY_CONFLICT.",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{7,127}$"
+      },
+      "ClientMessageId": {
+        "type": "string",
+        "description": "Client id of one composed message, unique per session.",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{7,127}$"
+      },
+      "ReasonCode": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 160,
+        "pattern": "^[A-Z][A-Z0-9_]{2,159}$"
+      },
+      "Digest": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      },
+      "UtcMilliseconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "Sequence": {
+        "type": "integer",
+        "description": "Monotonic per-session event sequence (1-based). 0 means no event yet.",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "Revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "SnapshotRevision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "TokenCount": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "SessionMode": {
+        "enum": [
+          "ASK",
+          "BUILD"
+        ]
+      },
+      "SessionStatus": {
+        "enum": [
+          "ACTIVE",
+          "ARCHIVED"
+        ]
+      },
+      "TaskKind": {
+        "enum": [
+          "CHAT",
+          "ANALYSIS",
+          "AUTHORING",
+          "EXPERIMENT",
+          "REVIEW"
+        ]
+      },
+      "TaskState": {
+        "description": "Task axis (01_IA §17.1). Never merged with the run, approval or evidence axes.",
+        "enum": [
+          "IDLE",
+          "RUNNING",
+          "WAITING_INPUT",
+          "WAITING_APPROVAL",
+          "WAITING_RESOURCE",
+          "PAUSED",
+          "STOPPED",
+          "COMPLETED",
+          "FAILED"
+        ]
+      },
+      "TurnRole": {
+        "enum": [
+          "USER",
+          "AGENT"
+        ]
+      },
+      "TurnStatus": {
+        "enum": [
+          "PENDING",
+          "STREAMING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED"
+        ]
+      },
+      "AttemptStatus": {
+        "enum": [
+          "PENDING",
+          "STREAMING",
+          "AWAITING_TOOL_RESULTS",
+          "AWAITING_INTERACTION",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED"
+        ]
+      },
+      "TaskControl": {
+        "enum": [
+          "STOP",
+          "PAUSE",
+          "RESUME",
+          "BRANCH",
+          "STEER"
+        ]
+      },
+      "EffectClass": {
+        "description": "ANX-01 subset of the effect classes (01_IA §18.1); later phases append values.",
+        "enum": [
+          "CHAT",
+          "READ_AUTHORIZED",
+          "CONTEXT_ONLY",
+          "TASK_CONTROL",
+          "APPLY_WORKSPACE"
+        ]
+      },
+      "UsageAvailability": {
+        "description": "REPORTED = every counter came from the provider. PARTIAL = some buckets missing (totals null). NOT_REPORTED = the provider reported nothing. UNKNOWN = no receipt yet.",
+        "enum": [
+          "REPORTED",
+          "PARTIAL",
+          "NOT_REPORTED",
+          "UNKNOWN"
+        ]
+      },
+      "RuntimeLabel": {
+        "description": "Shown verbatim; a test adapter is never labelled as a real provider (HF-V1-05).",
+        "enum": [
+          "TEST_ADAPTER",
+          "REAL_PROVIDER",
+          "NOT_ENABLED"
+        ]
+      },
+      "ContextComponentKey": {
+        "enum": [
+          "actor",
+          "intent",
+          "source",
+          "data",
+          "runtime",
+          "parameter",
+          "evaluation",
+          "evidence",
+          "ui",
+          "instruction"
+        ]
+      },
+      "ContextComponentState": {
+        "enum": [
+          "UNBOUND",
+          "BOUND",
+          "STALE",
+          "DENIED"
+        ]
+      },
+      "ContextRefKind": {
+        "description": "Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32).",
+        "enum": [
+          "DATASET",
+          "SYMBOL",
+          "RUN",
+          "EVIDENCE",
+          "ALPHA",
+          "ALPHA_VERSION",
+          "DRAFT",
+          "ARTIFACT",
+          "UI_SELECTION",
+          "CLOCK",
+          "RANGE"
+        ]
+      },
+      "ContextRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref_kind",
+          "ref"
+        ],
+        "properties": {
+          "ref_kind": {
+            "$ref": "#/components/schemas/ContextRefKind"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/Ref"
+          }
+        }
+      },
+      "ContextComponent": {
+        "type": "object",
+        "description": "One ContextManifest component (01_IA §16.4). UNBOUND carries null ref/digest; summary is display text, never an instruction.",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "ref",
+          "digest",
+          "summary"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ContextComponentState"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ContextManifest": {
+        "type": "object",
+        "description": "The ten components, each always typed (01_IA §16.4).",
+        "additionalProperties": false,
+        "required": [
+          "actor",
+          "intent",
+          "source",
+          "data",
+          "runtime",
+          "parameter",
+          "evaluation",
+          "evidence",
+          "ui",
+          "instruction"
+        ],
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "intent": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "parameter": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "ui": {
+            "$ref": "#/components/schemas/ContextComponent"
+          },
+          "instruction": {
+            "$ref": "#/components/schemas/ContextComponent"
+          }
+        }
+      },
+      "SessionContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "mode",
+          "manifest",
+          "pinned_refs"
+        ],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ContextManifest"
+          },
+          "pinned_refs": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ContextRef"
+            }
+          }
+        }
+      },
+      "SessionCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "turns",
+          "tasks_active",
+          "interactions_awaiting"
+        ],
+        "properties": {
+          "turns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tasks_active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "interactions_awaiting": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "description": "Session row, ACL-filtered. Owner identity stays server-side.",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "workspace_id",
+          "title",
+          "mode",
+          "status",
+          "context_revision",
+          "snapshot_revision",
+          "event_cursor",
+          "task_state",
+          "counts",
+          "created_at_utc_ms",
+          "updated_at_utc_ms",
+          "last_activity_at_utc_ms"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "snapshot_revision": {
+            "$ref": "#/components/schemas/SnapshotRevision"
+          },
+          "event_cursor": {
+            "$ref": "#/components/schemas/Sequence"
+          },
+          "task_state": {
+            "description": "State of the newest task; null when the session has no task yet (a row is never padded with a zero state).",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SessionCounts"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "updated_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "last_activity_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "SessionListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "items",
+          "next_cursor",
+          "coverage",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.session_list.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "description": "PARTIAL when the page was cut by the limit (next_cursor is set).",
+            "enum": [
+              "COMPLETE",
+              "PARTIAL"
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        },
+        "description": "One keyset page of the reader's sessions. workspace_id is the workspace this page lists (the query's workspace_id or the session default); the browser names it on the first session create (DX-28)."
+      },
+      "SessionCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "idempotency_key"
+        ],
+        "properties": {
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          },
+          "initial_context": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "refs"
+            ],
+            "properties": {
+              "refs": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "$ref": "#/components/schemas/ContextRef"
+                }
+              }
+            }
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        },
+        "description": "workspace_id is optional (DX-28): when absent the server uses the Portal session's current workspace (portalWorkspaceId), as every research read does; membership is checked either way."
+      },
+      "SessionCreateResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.session_create.v1"
+          },
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ActionId": {
+        "description": "ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt.",
+        "enum": [
+          "conversation.send",
+          "context.update",
+          "tasks.control",
+          "interactions.reply",
+          "navigation.resolve",
+          "turns.retry"
+        ]
+      },
+      "NavigationTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target_key",
+          "ref"
+        ],
+        "properties": {
+          "target_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ActionReasonCode": {
+        "description": "Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change.",
+        "enum": [
+          "AI_NATIVE_REASON_NO_SESSION",
+          "AI_NATIVE_REASON_NO_WORKSPACE",
+          "AI_NATIVE_REASON_NO_TASK",
+          "AI_NATIVE_REASON_TASK_BUSY",
+          "AI_NATIVE_REASON_TASK_NOT_RUNNING",
+          "AI_NATIVE_REASON_INTERACTION_STALE",
+          "AI_NATIVE_REASON_FLAG_OFF",
+          "AI_NATIVE_REASON_NOT_IN_PHASE",
+          "AI_NATIVE_REASON_PERMISSION",
+          "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE",
+          "AI_NATIVE_REASON_BUDGET",
+          "AI_NATIVE_REASON_NONE"
+        ]
+      },
+      "ActionAffordance": {
+        "type": "object",
+        "description": "01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check.",
+        "additionalProperties": false,
+        "required": [
+          "action_id",
+          "target_ref",
+          "context_revision",
+          "enabled",
+          "reason_code",
+          "required_inputs",
+          "approval_requirement",
+          "effect_class",
+          "cost_summary",
+          "navigation_target"
+        ],
+        "properties": {
+          "action_id": {
+            "$ref": "#/components/schemas/ActionId"
+          },
+          "target_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/ActionReasonCode"
+          },
+          "reason_detail": {
+            "description": "Optional server sentence for a details disclosure; never parsed, never the only place the reason lives.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "required_inputs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            }
+          },
+          "approval_requirement": {
+            "enum": [
+              "NONE",
+              "CONFIRMATION",
+              "APPROVAL"
+            ]
+          },
+          "effect_class": {
+            "$ref": "#/components/schemas/EffectClass"
+          },
+          "cost_summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "navigation_target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NavigationTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Selected": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "turn_id",
+          "run_ref",
+          "lane",
+          "revision"
+        ],
+        "properties": {
+          "task_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SnapshotAxes": {
+        "type": "object",
+        "description": "Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively.",
+        "additionalProperties": false,
+        "required": [
+          "task",
+          "approval",
+          "plan",
+          "node",
+          "run",
+          "evidence",
+          "review",
+          "proposal",
+          "draft_validation"
+        ],
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "approval": {
+            "const": "NONE"
+          },
+          "plan": {
+            "type": "null"
+          },
+          "node": {
+            "type": "null"
+          },
+          "run": {
+            "type": "null"
+          },
+          "evidence": {
+            "const": "UNBOUND"
+          },
+          "review": {
+            "const": "NOT_REQUESTED"
+          },
+          "proposal": {
+            "type": "null"
+          },
+          "draft_validation": {
+            "const": "NOT_CHECKED"
+          }
+        }
+      },
+      "PendingAttention": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "ref"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "INTERACTION",
+              "PROVIDER_FAILED",
+              "STOPPED"
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/Ref"
+          }
+        }
+      },
+      "UsageSummaryLine": {
+        "type": "object",
+        "description": "Missing counters are null with availability, never 0.",
+        "additionalProperties": false,
+        "required": [
+          "availability",
+          "input_total_tokens",
+          "output_tokens"
+        ],
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "input_total_tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SessionSnapshot": {
+        "type": "object",
+        "description": "One read model per session + view context (API_AND_TOOL §4, fixture shape C05 trimmed). A projection of the authorities' facts, not a second authority.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "view_context_id",
+          "snapshot_revision",
+          "event_cursor",
+          "server_time_utc_ms",
+          "observed_at_utc_ms",
+          "workspace_id",
+          "context",
+          "selected",
+          "axes",
+          "counts",
+          "available_actions",
+          "pending_attention",
+          "artifact_refs",
+          "usage_summary"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.session_snapshot.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "view_context_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewContextId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot_revision": {
+            "$ref": "#/components/schemas/SnapshotRevision"
+          },
+          "event_cursor": {
+            "$ref": "#/components/schemas/Sequence"
+          },
+          "server_time_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "observed_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "context": {
+            "$ref": "#/components/schemas/SessionContext"
+          },
+          "selected": {
+            "$ref": "#/components/schemas/Selected"
+          },
+          "axes": {
+            "$ref": "#/components/schemas/SnapshotAxes"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SessionCounts"
+          },
+          "available_actions": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/ActionAffordance"
+            }
+          },
+          "pending_attention": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/PendingAttention"
+            }
+          },
+          "artifact_refs": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            }
+          },
+          "usage_summary": {
+            "$ref": "#/components/schemas/UsageSummaryLine"
+          }
+        }
+      },
+      "ContextPatchRequest": {
+        "type": "object",
+        "description": "At least one of pin, unpin, mode. A running task keeps its binding (never retargeted).",
+        "additionalProperties": false,
+        "required": [
+          "expected_revision"
+        ],
+        "properties": {
+          "expected_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "pin": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ContextRef"
+            }
+          },
+          "unpin": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ContextRef"
+            }
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          }
+        }
+      },
+      "ContextPatchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "context_revision",
+          "manifest",
+          "pinned_refs"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.context_patch.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ContextManifest"
+          },
+          "pinned_refs": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ContextRef"
+            }
+          }
+        }
+      },
+      "MessageSendRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "client_message_id",
+          "idempotency_key",
+          "text",
+          "mode",
+          "context_revision"
+        ],
+        "properties": {
+          "client_message_id": {
+            "$ref": "#/components/schemas/ClientMessageId"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          },
+          "attachments": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/ContextRef"
+            }
+          },
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          }
+        }
+      },
+      "TaskBinding": {
+        "type": "object",
+        "description": "Immutable binding captured when the task was created.",
+        "additionalProperties": false,
+        "required": [
+          "context_revision",
+          "context_manifest_id",
+          "mode",
+          "pinned_refs"
+        ],
+        "properties": {
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "context_manifest_id": {
+            "$ref": "#/components/schemas/ContextManifestId"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          },
+          "pinned_refs": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ContextRef"
+            }
+          }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "session_id",
+          "kind",
+          "state",
+          "state_reason",
+          "binding",
+          "created_at_utc_ms",
+          "updated_at_utc_ms",
+          "stopped_at_utc_ms"
+        ],
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding": {
+            "$ref": "#/components/schemas/TaskBinding"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "updated_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "stopped_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Turn": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "turn_id",
+          "task_id",
+          "session_id",
+          "role",
+          "client_message_id",
+          "text",
+          "context_manifest_id",
+          "status",
+          "created_at_utc_ms",
+          "completed_at_utc_ms"
+        ],
+        "properties": {
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "client_message_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientMessageId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "description": "USER text as sent; AGENT text is the persisted projection of text.delta events (null while streaming).",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_manifest_id": {
+            "$ref": "#/components/schemas/ContextManifestId"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TurnStatus"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "completed_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TurnAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt_id",
+          "turn_id",
+          "ordinal",
+          "bridge_version",
+          "status",
+          "terminal_reason",
+          "prefix_fingerprint",
+          "started_at_utc_ms",
+          "ended_at_utc_ms"
+        ],
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/AttemptId"
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "bridge_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          },
+          "terminal_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prefix_fingerprint": {
+            "description": "sha256 of the stable context blocks in order (API_AND_TOOL §7); null before the plan is compiled.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TurnReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "turn",
+          "task",
+          "attempt",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.turn_receipt.v1"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/Turn"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "attempt": {
+            "$ref": "#/components/schemas/TurnAttempt"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "true when the idempotency key or client_message_id was already accepted; the first receipt is returned and nothing is sent twice."
+          }
+        },
+        "description": "One message is two turns (DX-35): turn is the USER turn as sent; attempt hangs on the AGENT turn, so attempt.turn_id is the agent turn and never equals turn.turn_id. Agent events carry the agent turn_id. After a retry (aiNativeTurnRetryV1) attempt is the new attempt with the next ordinal."
+      },
+      "TurnRetryRequest": {
+        "type": "object",
+        "description": "Retry the last attempt of a turn (DX-30). Only an idempotency key: the user turn, its text, the task binding and the context plan are the ones already stored.",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "TaskControlRequest": {
+        "type": "object",
+        "description": "STOP cancels the model attempt only, never a QuantBT run (01_IA §18.3).",
+        "additionalProperties": false,
+        "required": [
+          "control",
+          "idempotency_key"
+        ],
+        "properties": {
+          "control": {
+            "$ref": "#/components/schemas/TaskControl"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "TaskControlResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "task",
+          "applied",
+          "reason_code",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.task_control.v1"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "reason_code": {
+            "description": "Why the control was not applied (for example a control not available in ANX-01); null when applied.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InteractionOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "InteractionQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "options",
+          "allow_free_text",
+          "required"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "type": {
+            "enum": [
+              "single_choice",
+              "multi_choice",
+              "free_text"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/InteractionOption"
+            }
+          },
+          "allow_free_text": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InteractionAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question_id",
+          "option_ids",
+          "free_text"
+        ],
+        "properties": {
+          "question_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "option_ids": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            }
+          },
+          "free_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Interaction": {
+        "type": "object",
+        "description": "Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "interaction_id",
+          "task_id",
+          "turn_id",
+          "revision",
+          "context_revision",
+          "kind",
+          "status",
+          "title",
+          "questions",
+          "effect",
+          "answers",
+          "answered_at_utc_ms",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.user_interaction.v1"
+          },
+          "interaction_id": {
+            "$ref": "#/components/schemas/InteractionId"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "kind": {
+            "enum": [
+              "clarification",
+              "suggestion"
+            ]
+          },
+          "status": {
+            "enum": [
+              "AWAITING_USER",
+              "ANSWERED",
+              "SKIPPED",
+              "SUPERSEDED"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "questions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/InteractionQuestion"
+            }
+          },
+          "effect": {
+            "const": "CONTEXT_ONLY"
+          },
+          "answers": {
+            "description": "Recorded answers once ANSWERED; null otherwise.",
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": {
+                  "$ref": "#/components/schemas/InteractionAnswer"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answered_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "InteractionReplyRequest": {
+        "type": "object",
+        "description": "Either answers (one per question id, no repeats; each with at least one option id or free text) or skipped=true with no answers. A stale revision is 409 AI_NATIVE_INTERACTION_SUPERSEDED.",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "idempotency_key"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "answers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/InteractionAnswer"
+            }
+          },
+          "skipped": {
+            "type": "boolean",
+            "default": false
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "InteractionReplyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "interaction",
+          "turn",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.interaction_reply.v1"
+          },
+          "interaction": {
+            "$ref": "#/components/schemas/Interaction"
+          },
+          "turn": {
+            "description": "The continuation turn when the answer resumed the task; null otherwise.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Turn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UsageCounters": {
+        "type": "object",
+        "description": "Integer token counters; a missing quantity is null, never 0.",
+        "additionalProperties": false,
+        "required": [
+          "ordinary_input_tokens",
+          "cache_read_input_tokens",
+          "cache_write_input_tokens",
+          "input_total_tokens",
+          "output_tokens"
+        ],
+        "properties": {
+          "ordinary_input_tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cache_read_input_tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cache_write_input_tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input_total_tokens": {
+            "description": "ordinary + cache_read + cache_write only when all three are REPORTED; otherwise null.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AttemptUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt_id",
+          "turn_id",
+          "availability",
+          "final",
+          "receipts",
+          "counters"
+        ],
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/AttemptId"
+          },
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "final": {
+            "type": "boolean"
+          },
+          "receipts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct (provider_request_ref, usage_revision) receipts kept after upsert."
+          },
+          "counters": {
+            "$ref": "#/components/schemas/UsageCounters"
+          }
+        }
+      },
+      "TaskUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "availability",
+          "counters",
+          "attempts"
+        ],
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/UsageCounters"
+          },
+          "attempts": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/AttemptUsage"
+            }
+          }
+        }
+      },
+      "UsageSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "availability",
+          "counters",
+          "tasks",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.usage_summary.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/UsageCounters"
+          },
+          "tasks": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/TaskUsage"
+            }
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "ActivityPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "items",
+          "next_after_seq",
+          "has_more",
+          "event_cursor",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.activity_page.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEvent"
+            }
+          },
+          "next_after_seq": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sequence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "event_cursor": {
+            "$ref": "#/components/schemas/Sequence"
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "AiNativeErrorCode": {
+        "description": "Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message.",
+        "enum": [
+          "AI_NATIVE_NOT_ENABLED",
+          "AI_NATIVE_SESSION_INVALID",
+          "AI_NATIVE_SESSION_NOT_FOUND",
+          "AI_NATIVE_SESSION_UNAVAILABLE",
+          "AI_NATIVE_SNAPSHOT_INVALID",
+          "AI_NATIVE_EVENTS_INVALID",
+          "AI_NATIVE_EVENTS_CAPACITY",
+          "AI_NATIVE_CONTEXT_INVALID",
+          "AI_NATIVE_MESSAGE_INVALID",
+          "AI_NATIVE_TASK_INVALID",
+          "AI_NATIVE_TASK_NOT_FOUND",
+          "AI_NATIVE_TASK_BUSY",
+          "AI_NATIVE_TURN_INVALID",
+          "AI_NATIVE_TURN_NOT_FOUND",
+          "AI_NATIVE_TURN_NOT_RETRYABLE",
+          "AI_NATIVE_INTERACTION_INVALID",
+          "AI_NATIVE_INTERACTION_NOT_FOUND",
+          "AI_NATIVE_INTERACTION_SUPERSEDED",
+          "AI_NATIVE_USAGE_INVALID",
+          "AI_NATIVE_ACTIVITY_INVALID",
+          "AI_NATIVE_REVISION_CONFLICT",
+          "AI_NATIVE_IDEMPOTENCY_CONFLICT",
+          "AI_NATIVE_CSRF_REJECTED"
+        ]
+      },
+      "AiNativeError": {
+        "type": "object",
+        "description": "Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data.",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "An AiNativeErrorCode, or a shared guard code (SESSION_REQUIRED on 401, REQUEST_REJECTED) when the request never reached the module."
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "EventType": {
+        "enum": [
+          "turn.accepted",
+          "turn.started",
+          "text.delta",
+          "tool.call.requested",
+          "tool.call.completed",
+          "interaction.requested",
+          "interaction.answered",
+          "usage.updated",
+          "turn.completed",
+          "turn.failed",
+          "turn.cancelled",
+          "task.state_changed",
+          "context.updated",
+          "snapshot.invalidated"
+        ],
+        "description": "turn.accepted (DX-29) is the persisted USER turn; every other type belongs to the AGENT turn's attempts or to the session."
+      },
+      "EventEnvelope": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "event_id",
+          "session_id",
+          "sequence",
+          "task_id",
+          "turn_id",
+          "attempt_id",
+          "type",
+          "created_at_utc_ms",
+          "payload"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.event.v1"
+          },
+          "event_id": {
+            "$ref": "#/components/schemas/EventId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "payload": {
+            "type": "object"
+          }
+        },
+        "description": "Persisted ai_native.events row. sequence is monotonic per session; the SSE `id:` is the sequence."
+      },
+      "TurnAcceptedPayload": {
+        "type": "object",
+        "description": "The USER turn as accepted at send (DX-29): its text comes back after a reload through the Activity read. The envelope turn_id is this user turn; attempt_id is null.",
+        "additionalProperties": false,
+        "required": [
+          "turn_id",
+          "task_id",
+          "client_message_id",
+          "text",
+          "mode",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "client_message_id": {
+            "$ref": "#/components/schemas/ClientMessageId"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "mode": {
+            "$ref": "#/components/schemas/SessionMode"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "TurnStartedPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "step_index",
+          "model_profile_ref",
+          "runtime_label",
+          "capability_revision",
+          "bridge_version",
+          "continuation_of"
+        ],
+        "properties": {
+          "step_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "runtime_label": {
+            "$ref": "#/components/schemas/RuntimeLabel"
+          },
+          "capability_revision": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "bridge_version": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "continuation_of": {
+            "enum": [
+              "NONE",
+              "TOOL_RESULTS",
+              "INTERACTION_RESULT"
+            ]
+          }
+        }
+      },
+      "TextDeltaPayload": {
+        "type": "object",
+        "description": "Batched by the server (>= 150 ms or 400 chars).",
+        "additionalProperties": false,
+        "required": [
+          "step_index",
+          "block_index",
+          "text"
+        ],
+        "properties": {
+          "step_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "block_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          }
+        }
+      },
+      "ToolCallRequestedPayload": {
+        "type": "object",
+        "description": "Projection of the bridge `tool.call.completed` (arguments complete, validated, checkpointed before dispatch). Partial arguments never appear (HF-V1-06); raw arguments stay server-side.",
+        "additionalProperties": false,
+        "required": [
+          "tool_call_id",
+          "name",
+          "effect_class",
+          "arguments_complete",
+          "checkpoint_id",
+          "summary"
+        ],
+        "properties": {
+          "tool_call_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+          },
+          "effect_class": {
+            "$ref": "#/components/schemas/EffectClass"
+          },
+          "arguments_complete": {
+            "const": true
+          },
+          "checkpoint_id": {
+            "$ref": "#/components/schemas/CheckpointId"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ToolCallCompletedPayload": {
+        "type": "object",
+        "description": "The gateway's tool result (bridge tool_result.v1), never the raw untrusted output.",
+        "additionalProperties": false,
+        "required": [
+          "tool_call_id",
+          "name",
+          "outcome",
+          "operation_receipt_ref",
+          "truncated",
+          "failure_code",
+          "summary"
+        ],
+        "properties": {
+          "tool_call_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+          },
+          "outcome": {
+            "enum": [
+              "SUCCEEDED",
+              "FAILED",
+              "DENIED",
+              "CANCELLED",
+              "TIMED_OUT"
+            ]
+          },
+          "operation_receipt_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "InteractionRequestedPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "interaction"
+        ],
+        "properties": {
+          "interaction": {
+            "$ref": "#/components/schemas/Interaction"
+          }
+        }
+      },
+      "InteractionAnsweredPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "interaction_id",
+          "revision",
+          "status",
+          "answered_at_utc_ms"
+        ],
+        "properties": {
+          "interaction_id": {
+            "$ref": "#/components/schemas/InteractionId"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "status": {
+            "enum": [
+              "ANSWERED",
+              "SKIPPED"
+            ]
+          },
+          "answered_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "UsageUpdatedPayload": {
+        "type": "object",
+        "description": "The attempt's counters after the upsert (cumulative snapshots replace, never add).",
+        "additionalProperties": false,
+        "required": [
+          "usage_id",
+          "usage_revision",
+          "final",
+          "availability",
+          "counters"
+        ],
+        "properties": {
+          "usage_id": {
+            "$ref": "#/components/schemas/UsageId"
+          },
+          "usage_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "final": {
+            "type": "boolean"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/UsageCounters"
+          }
+        }
+      },
+      "TurnCompletedPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "terminal_reason",
+          "pending_interaction_id",
+          "notices"
+        ],
+        "properties": {
+          "terminal_reason": {
+            "enum": [
+              "END_TURN",
+              "AWAITING_TOOL_RESULTS",
+              "AWAITING_INTERACTION",
+              "MAX_OUTPUT_TOKENS",
+              "BUDGET_REACHED"
+            ]
+          },
+          "pending_interaction_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InteractionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notices": {
+            "type": "array",
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "CACHE_OPTION_REJECTED",
+                "CACHE_UNAVAILABLE_CONTINUED",
+                "USAGE_NOT_REPORTED"
+              ]
+            }
+          }
+        }
+      },
+      "TurnFailedPayload": {
+        "type": "object",
+        "description": "Projection of bridge error.v1; auto_fallback is always false and is not repeated here.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "retryable",
+          "consumer_action",
+          "side_effect_state",
+          "retry_after_seconds",
+          "message_safe"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "PROVIDER_UNAVAILABLE",
+              "QUOTA_EXCEEDED",
+              "TIMEOUT",
+              "MALFORMED_TOOL_CALL",
+              "CANCELLED",
+              "CONTEXT_TOO_LARGE",
+              "CAPABILITY_UNSUPPORTED",
+              "AUTH_REVOKED"
+            ]
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "consumer_action": {
+            "enum": [
+              "RETRY_SAME_ATTEMPT",
+              "RECONCILE_RECEIPTS_FIRST",
+              "NEW_ATTEMPT",
+              "WAIT_USER",
+              "SHRINK_CONTEXT",
+              "RECONNECT_CONNECTION",
+              "NONE"
+            ]
+          },
+          "side_effect_state": {
+            "enum": [
+              "NONE_DISPATCHED",
+              "TOOL_RESULTS_COMMITTED",
+              "UNKNOWN"
+            ]
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message_safe": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "TurnCancelledPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requested_by",
+          "provider_stop",
+          "quantbt_effect"
+        ],
+        "properties": {
+          "requested_by": {
+            "enum": [
+              "USER",
+              "POLICY",
+              "BUDGET",
+              "SYSTEM"
+            ]
+          },
+          "provider_stop": {
+            "enum": [
+              "CONFIRMED",
+              "BEST_EFFORT",
+              "UNSUPPORTED"
+            ]
+          },
+          "quantbt_effect": {
+            "const": "NONE_MODEL_TURN_ONLY"
+          }
+        }
+      },
+      "TaskStateChangedPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "from",
+          "to",
+          "reason_code"
+        ],
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ContextUpdatedPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "context_revision",
+          "changed_components"
+        ],
+        "properties": {
+          "context_revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "changed_components": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/ContextComponentKey"
+            }
+          }
+        }
+      },
+      "InvalidationReason": {
+        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append.",
+        "enum": [
+          "CONTEXT_UPDATED",
+          "INTERACTION_CHANGED",
+          "TASK_STATE_CHANGED",
+          "ATTEMPT_ENDED"
+        ]
+      },
+      "SnapshotInvalidatedPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "snapshot_revision",
+          "reason_code"
+        ],
+        "properties": {
+          "snapshot_revision": {
+            "$ref": "#/components/schemas/SnapshotRevision"
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/InvalidationReason"
+          },
+          "components": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/ContextComponentKey"
+            }
+          }
+        }
+      },
+      "StreamTerminalFrame": {
+        "type": "object",
+        "description": "Closes the stream. The client fetches a fresh snapshot (and Activity after its cursor); it never replays side effects.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "event_type",
+          "terminal",
+          "reconnect_required",
+          "reason_code",
+          "last_sequence"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.event_stream.v1"
+          },
+          "event_type": {
+            "enum": [
+              "ai_native.gap",
+              "auth.expired"
+            ]
+          },
+          "terminal": {
+            "const": true
+          },
+          "reconnect_required": {
+            "const": false
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          },
+          "last_sequence": {
+            "$ref": "#/components/schemas/Sequence"
+          }
+        }
+      },
+      "StreamHeartbeat": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "event_type",
+          "terminal"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.event_stream.v1"
+          },
+          "event_type": {
+            "const": "ai_native.heartbeat"
+          },
+          "terminal": {
+            "const": false
+          }
+        }
+      },
+      "TurnAcceptedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "turn.accepted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TurnAcceptedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "TurnStartedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "turn.started"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TurnStartedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "TextDeltaEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "text.delta"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TextDeltaPayload"
+              }
+            }
+          }
+        ]
+      },
+      "ToolCallRequestedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "tool.call.requested"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/ToolCallRequestedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "ToolCallCompletedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "tool.call.completed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/ToolCallCompletedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "InteractionRequestedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "interaction.requested"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/InteractionRequestedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "InteractionAnsweredEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "interaction.answered"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/InteractionAnsweredPayload"
+              }
+            }
+          }
+        ]
+      },
+      "UsageUpdatedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "usage.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/UsageUpdatedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "TurnCompletedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "turn.completed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TurnCompletedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "TurnFailedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "turn.failed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TurnFailedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "TurnCancelledEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "turn.cancelled"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TurnCancelledPayload"
+              }
+            }
+          }
+        ]
+      },
+      "TaskStateChangedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "task.state_changed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/TaskStateChangedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "ContextUpdatedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "context.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/ContextUpdatedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "SnapshotInvalidatedEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventEnvelope"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "payload"
+            ],
+            "properties": {
+              "type": {
+                "const": "snapshot.invalidated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/SnapshotInvalidatedPayload"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeEvent": {
+        "description": "Typed event union (API_AND_TOOL §5). The browser narrows by `type`; unknown types are rendered as a typed unknown row, never parsed.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TurnAcceptedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TurnStartedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TextDeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallRequestedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallCompletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/InteractionRequestedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/InteractionAnsweredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/UsageUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TurnCompletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TurnFailedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TurnCancelledEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskStateChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ContextUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SnapshotInvalidatedEvent"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "turn.accepted": "#/components/schemas/TurnAcceptedEvent",
+            "turn.started": "#/components/schemas/TurnStartedEvent",
+            "text.delta": "#/components/schemas/TextDeltaEvent",
+            "tool.call.requested": "#/components/schemas/ToolCallRequestedEvent",
+            "tool.call.completed": "#/components/schemas/ToolCallCompletedEvent",
+            "interaction.requested": "#/components/schemas/InteractionRequestedEvent",
+            "interaction.answered": "#/components/schemas/InteractionAnsweredEvent",
+            "usage.updated": "#/components/schemas/UsageUpdatedEvent",
+            "turn.completed": "#/components/schemas/TurnCompletedEvent",
+            "turn.failed": "#/components/schemas/TurnFailedEvent",
+            "turn.cancelled": "#/components/schemas/TurnCancelledEvent",
+            "task.state_changed": "#/components/schemas/TaskStateChangedEvent",
+            "context.updated": "#/components/schemas/ContextUpdatedEvent",
+            "snapshot.invalidated": "#/components/schemas/SnapshotInvalidatedEvent"
+          }
+        }
+      }
+    }
+  }
+}
