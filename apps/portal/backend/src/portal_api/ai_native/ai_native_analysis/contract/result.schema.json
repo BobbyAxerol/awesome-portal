@@ -1,0 +1,1105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.primusspark.com/portal/ai-native/analysis/result.schema.json",
+  "title": "ai_native.analysis_result.v1",
+  "description": "S3-B1 (ANX-03, DX-94/DX-95/DX-98): the result document the worker writes on --out FILE and the dispatcher posts to POST /internal/ai-native/analysis/{analysis_id}/attempts/{attempt_id}. Mirror of AiNativeAnalysisResultIngestSchema. RUNNING is the start report (no artifacts, usage or failure); SUCCEEDED has no terminal_reason; PARTIAL = output cap (truncated), TIMED_OUT = wall/CPU limit, FAILED and CANCELLED name a reason. Hand-written; status PROPOSED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "attempt_id",
+    "fencing_token",
+    "status",
+    "terminal_reason",
+    "artifacts",
+    "stdout_tail",
+    "stderr_tail",
+    "usage",
+    "reproducibility",
+    "coverage",
+    "episode_set",
+    "failure"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ai_native.analysis_result.v1"
+    },
+    "analysis_id": {
+      "$ref": "#/$defs/AnalysisId"
+    },
+    "attempt_id": {
+      "$ref": "#/$defs/AttemptId"
+    },
+    "fencing_token": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "status": {
+      "enum": [
+        "RUNNING",
+        "SUCCEEDED",
+        "PARTIAL",
+        "FAILED",
+        "TIMED_OUT",
+        "CANCELLED"
+      ]
+    },
+    "terminal_reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReasonCode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/Artifact"
+      }
+    },
+    "stdout_tail": {
+      "type": "string",
+      "maxLength": 8192
+    },
+    "stderr_tail": {
+      "type": "string",
+      "maxLength": 8192
+    },
+    "usage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Usage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reproducibility": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Reproducibility"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "coverage": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bars_scanned",
+            "next_cursor",
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "$ref": "#/$defs/Coverage"
+            },
+            "bars_scanned": {
+              "$ref": "#/$defs/Count"
+            },
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/BarsCursor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "episode_set": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EpisodeSet"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "detail"
+          ],
+          "properties": {
+            "code": {
+              "$ref": "#/$defs/ReasonCode"
+            },
+            "detail": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "enforcement": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      },
+      "additionalProperties": {
+        "enum": [
+          "ENFORCED",
+          "BEST_EFFORT",
+          "NOT_ENFORCED",
+          "NOT_APPLICABLE"
+        ]
+      },
+      "description": "Optional: how each limit was enforced on this host (rlimit_as, rlimit_cpu, wall_alarm, network, ...)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "RUNNING"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "terminal_reason": {
+            "type": "null"
+          },
+          "artifacts": {
+            "maxItems": 0,
+            "type": "array"
+          },
+          "usage": {
+            "type": "null"
+          },
+          "failure": {
+            "type": "null"
+          }
+        },
+        "type": "object"
+      },
+      "else": {
+        "properties": {
+          "usage": {
+            "$ref": "#/$defs/Usage"
+          },
+          "reproducibility": {
+            "$ref": "#/$defs/Reproducibility"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "SUCCEEDED"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "terminal_reason": {
+            "type": "null"
+          },
+          "failure": {
+            "type": "null"
+          },
+          "artifacts": {
+            "items": {
+              "properties": {
+                "truncated": {
+                  "const": false
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "PARTIAL",
+              "FAILED",
+              "TIMED_OUT",
+              "CANCELLED"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "terminal_reason": {
+            "$ref": "#/$defs/ReasonCode"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "$defs": {
+    "UtcMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "ReasonCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,159}$"
+    },
+    "Decimal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+    },
+    "AnalysisId": {
+      "type": "string",
+      "pattern": "^an_[a-z2-7]{20}$"
+    },
+    "AttemptId": {
+      "type": "string",
+      "pattern": "^ana_[a-z2-7]{20}$"
+    },
+    "BindingRef": {
+      "type": "string",
+      "pattern": "^mkt_[a-z2-7]{20}$"
+    },
+    "WorkspaceId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,128}$"
+    },
+    "BarsCursor": {
+      "type": "string",
+      "pattern": "^t:[0-9]{1,16}$",
+      "description": "`t:` + the open time (UTC ms) of the first bar not yet read."
+    },
+    "Coverage": {
+      "enum": [
+        "COMPLETE",
+        "PARTIAL"
+      ]
+    },
+    "MarketSourceKind": {
+      "enum": [
+        "VENUE",
+        "DATASET",
+        "FIXTURE"
+      ]
+    },
+    "Timeframe": {
+      "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "4h",
+        "1d"
+      ]
+    },
+    "Symbol": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "CandleFeature": {
+      "enum": [
+        "body",
+        "range",
+        "body_ratio",
+        "upper_wick_ratio",
+        "lower_wick_ratio",
+        "return",
+        "gap",
+        "gap_pct",
+        "true_range",
+        "rolling_volatility",
+        "rolling_volume_mean",
+        "volume_ratio",
+        "range_ratio"
+      ],
+      "description": "candle_features.v1; exact definitions in apps/control-api/src/ai-native/session.contract.ts (AI_NATIVE_CANDLE_FEATURES doc comment)."
+    },
+    "PredicateOp": {
+      "enum": [
+        ">",
+        "<",
+        ">=",
+        "<=",
+        "=="
+      ]
+    },
+    "OverlapPolicy": {
+      "enum": [
+        "NON_OVERLAPPING_FIRST_WINS",
+        "ALLOW_OVERLAP"
+      ]
+    },
+    "Gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "end_exclusive_utc_ms",
+        "missing_bars",
+        "start_inclusive_utc_ms"
+      ],
+      "properties": {
+        "start_inclusive_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "end_exclusive_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "missing_bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        }
+      }
+    },
+    "Bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "close",
+        "high",
+        "low",
+        "open",
+        "source_kind",
+        "t_open_utc_ms",
+        "volume"
+      ],
+      "properties": {
+        "t_open_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "open": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "high": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "low": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "close": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "volume": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/MarketSourceKind"
+        }
+      }
+    },
+    "Predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature",
+        "op",
+        "value"
+      ],
+      "properties": {
+        "feature": {
+          "$ref": "#/$defs/CandleFeature"
+        },
+        "op": {
+          "$ref": "#/$defs/PredicateOp"
+        },
+        "value": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "window": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,3}$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 512
+                }
+              ]
+            }
+          },
+          "description": "Only `window` (rolling window of the feature, default 20, 2..512)."
+        }
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_ms",
+        "elapsed_ms",
+        "io_read_bytes",
+        "io_write_bytes",
+        "rss_peak_bytes"
+      ],
+      "properties": {
+        "elapsed_ms": {
+          "$ref": "#/$defs/Count"
+        },
+        "cpu_ms": {
+          "$ref": "#/$defs/Count"
+        },
+        "rss_peak_bytes": {
+          "$ref": "#/$defs/Count"
+        },
+        "io_read_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "io_write_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Reproducibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code_digest",
+        "definitions_version",
+        "job_digest",
+        "numpy",
+        "python_version",
+        "seed",
+        "worker_digest",
+        "worker_package",
+        "worker_version"
+      ],
+      "properties": {
+        "worker_package": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "worker_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "worker_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "job_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "code_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "definitions_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "python_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "numpy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Cell": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 4096
+        },
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Row": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Cell"
+      },
+      "description": "One artifact row: strings (every non-integer number is a decimal string), integers, booleans or null."
+    },
+    "Artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_key",
+        "columns",
+        "coverage",
+        "digest",
+        "inline_rows",
+        "kind",
+        "not_persisted_reason",
+        "rows_count",
+        "schema_version",
+        "size_bytes",
+        "staged_ref",
+        "storage",
+        "title",
+        "truncated"
+      ],
+      "properties": {
+        "artifact_key": {
+          "$ref": "#/$defs/Name"
+        },
+        "kind": {
+          "enum": [
+            "TABLE",
+            "SERIES",
+            "PLOT_SPEC",
+            "TEXT",
+            "CODE"
+          ]
+        },
+        "schema_version": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.]{2,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "storage": {
+          "enum": [
+            "INLINE",
+            "STAGED",
+            "NOT_PERSISTED"
+          ]
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rows_count": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inline_rows": {
+          "anyOf": [
+            {
+              "type": "array",
+              "maxItems": 2000,
+              "items": {
+                "$ref": "#/$defs/Row"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "staged_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "not_persisted_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "storage": {
+                "const": "INLINE"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "inline_rows": {
+                "type": "array"
+              },
+              "staged_ref": {
+                "type": "null"
+              },
+              "digest": {
+                "$ref": "#/$defs/Digest"
+              },
+              "size_bytes": {
+                "$ref": "#/$defs/Count"
+              },
+              "not_persisted_reason": {
+                "type": "null"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "storage": {
+                "const": "STAGED"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "staged_ref": {
+                "type": "string"
+              },
+              "digest": {
+                "$ref": "#/$defs/Digest"
+              },
+              "size_bytes": {
+                "$ref": "#/$defs/Count"
+              },
+              "not_persisted_reason": {
+                "type": "null"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "storage": {
+                "const": "NOT_PERSISTED"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "inline_rows": {
+                "type": "null"
+              },
+              "staged_ref": {
+                "type": "null"
+              },
+              "digest": {
+                "type": "null"
+              },
+              "size_bytes": {
+                "type": "null"
+              },
+              "not_persisted_reason": {
+                "$ref": "#/$defs/ReasonCode"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "truncated": {
+                "const": true
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "coverage": {
+                "const": "PARTIAL"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ],
+      "description": "INLINE: rows in the document, digest = sha256 of canonical JSON of inline_rows. STAGED: JSON Lines file (one row per line) named staged_ref in --artifact-dir, digest = sha256 of the file bytes. NOT_PERSISTED: declared, not written, with a reason."
+    },
+    "Forward": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "horizon_bars",
+        "label_available",
+        "price_definition",
+        "return"
+      ],
+      "properties": {
+        "horizon_bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "price_definition": {
+          "const": "CLOSE_TO_CLOSE"
+        },
+        "return": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Decimal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label_available": {
+          "type": "boolean"
+        }
+      },
+      "description": "label_available only when labels are allowed and the forward bar has closed by the cutoff (t_open + interval_ms <= cutoff_utc_ms).",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "label_available": {
+                "const": true
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "return": {
+                "$ref": "#/$defs/Decimal"
+              }
+            },
+            "type": "object"
+          },
+          "else": {
+            "properties": {
+              "return": {
+                "type": "null"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "EpisodeSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_id",
+        "as_of_utc_ms",
+        "binding_ref",
+        "counts",
+        "coverage",
+        "definition_version",
+        "events",
+        "excluded_gaps",
+        "horizon_bars",
+        "labels_allowed",
+        "next_cursor",
+        "overlap_policy",
+        "predicate",
+        "scanned_range",
+        "schema_version"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "ai_native.episode_set.v1"
+        },
+        "binding_ref": {
+          "$ref": "#/$defs/BindingRef"
+        },
+        "definition_version": {
+          "const": "episodes.v1"
+        },
+        "predicate": {
+          "$ref": "#/$defs/Predicate"
+        },
+        "overlap_policy": {
+          "$ref": "#/$defs/OverlapPolicy"
+        },
+        "horizon_bars": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "labels_allowed": {
+          "type": "boolean"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "candidate",
+            "censored",
+            "eligible",
+            "labeled",
+            "matched",
+            "overlap_dropped"
+          ],
+          "properties": {
+            "candidate": {
+              "$ref": "#/$defs/Count"
+            },
+            "matched": {
+              "$ref": "#/$defs/Count"
+            },
+            "eligible": {
+              "$ref": "#/$defs/Count"
+            },
+            "labeled": {
+              "$ref": "#/$defs/Count"
+            },
+            "censored": {
+              "$ref": "#/$defs/Count"
+            },
+            "overlap_dropped": {
+              "$ref": "#/$defs/Count"
+            }
+          },
+          "description": "matched <= candidate; eligible = matched - overlap_dropped; censored <= eligible; labeled <= eligible - censored."
+        },
+        "scanned_range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bars_scanned",
+            "end_exclusive_utc_ms",
+            "start_inclusive_utc_ms"
+          ],
+          "properties": {
+            "start_inclusive_utc_ms": {
+              "$ref": "#/$defs/UtcMs"
+            },
+            "end_exclusive_utc_ms": {
+              "$ref": "#/$defs/UtcMs"
+            },
+            "bars_scanned": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8192
+            }
+          }
+        },
+        "excluded_gaps": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/Gap"
+          }
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 2048,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "t_utc_ms",
+              "index",
+              "feature_value"
+            ],
+            "properties": {
+              "t_utc_ms": {
+                "$ref": "#/$defs/UtcMs"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000
+              },
+              "feature_value": {
+                "$ref": "#/$defs/Decimal"
+              },
+              "forward": {
+                "$ref": "#/$defs/Forward"
+              }
+            }
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BarsCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "analysis_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "as_of_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        }
+      },
+      "description": "episodes.v1 return set (V11 §15.4). Every eligible event is listed (events.length = counts.eligible); censored events carry forward.return null."
+    }
+  }
+}
