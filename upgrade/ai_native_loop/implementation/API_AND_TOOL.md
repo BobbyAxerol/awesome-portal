@@ -1,0 +1,163 @@
+# API_AND_TOOL — AI Native Loop, ANX-01 slice (session · task · turn · events · interaction · context · usage)
+
+status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19 · authority for the ANX-01 code packages. Sources: V11 §8.2–§8.4, §9, §10.2, §12.11, §14.9; PACK 01_IA §16.4, §17, §18, §19; spec 00 §5, spec 01 §5; SNAP patterns (`run-library.controller.ts`, `progress.controller.ts` SSE, `etag.ts`, `bounded-read.ts`, `scheduler-outbox.service.ts`, migration 045 style, `test/harness.ts`).
+
+## 1. Placement and conventions
+
+| Item | Decision |
+|---|---|
+| Backend module | `apps/control-api/src/ai-native/**`, NestJS, registered in `app.module.ts` (controllers + providers, additive hunk), guarded by `SessionGuard`; feature flag `FEATURE_AI_NATIVE` (`config.ts` zod enum, default `"false"`); when off every route answers `404` with code `AI_NATIVE_NOT_ENABLED` and the frontend hides the entry |
+| Route prefix | `/api/v1/quantbt/ai-native/*` (same-origin, session-scoped like research); CSRF header `x-portal-csrf` on every write (reuse `CSRF_HEADER` from `auth/cookies.ts`) |
+| Contracts | zod in `src/ai-native/*.contract.ts`; openapi `packages/contracts/openapi/ai-native-session.openapi.json` (operationIds below); generated `generated/ai-native-session.d.ts` via `generate:ai-native-session`; frontend alias `@portal/contracts-ai-native-session` |
+| Errors | `AiNativeError(code, message, status)` like `ResearchRunLibraryError`; codes `AI_NATIVE_<SURFACE>_<KIND>`; 403 and 404 share one neutral message (F-04 rule); 401 → session expired |
+| DB | schema `ai_native`, tables prefixed `ai_native_` inside it is not needed: schema name is the prefix; migration `1723680000100_ai-native-session-v1.sql`; runtime role grants identical to research pattern; no FK into `research.*` in ANX-01 (refs stored as text + `ref_kind`) |
+| Reads | ETag + `private, no-cache` through `sendRevalidatable`; read admission through a new `BoundedResearchReadAdmission` instance owned by the module (not the research one) |
+| Writes | short transaction + `ai_native.outbox` row; idempotency by `(workspace_id, idempotency_key)` unique; CAS by `expected_revision` → `409 AI_NATIVE_REVISION_CONFLICT` |
+| Ids | `ses_`, `tsk_`, `trn_`, `att_`, `evt_`, `int_`, `ctx_`, `chk_`, `usg_` + 20 base32 chars, server-generated; never parsed by the browser |
+| Time | UTC ms integers in JSON (`*_utc_ms`); DB `timestamptz` |
+| Numbers | token counters integers; any money is a decimal string; missing = `null` + `availability` enum, never 0 |
+
+## 2. Tables (migration v1, as implemented — DX-36)
+
+Migration `1723680000100_ai-native-session-v1.sql`. Columns below are the implemented v1 (DX-36 wrote back the extra table `command_receipts` and the extra columns the code needed); every `*_at` is `timestamptz`, every id is `xxx_` + 20 base32 characters checked by a `CHECK`.
+
+```
+ai_native.sessions         (session_id pk, workspace_id → workspaces, owner_user_id → portal_users, title, mode ASK|BUILD, status ACTIVE|ARCHIVED,
+                            context_revision int, snapshot_revision bigint, created_at, updated_at, last_activity_at)
+ai_native.session_context  (session_id → sessions, context_revision int ≥ 1, context_manifest_ref ctx_… unique, mode ASK|BUILD,
+                            manifest jsonb  -- ContextManifest ten components, each {state: UNBOUND|BOUND|STALE|DENIED, ref, digest, summary}
+                            , pinned_refs jsonb, created_by, created_at; pk (session_id, context_revision))
+ai_native.tasks            (task_id pk, session_id → sessions, kind CHAT|ANALYSIS|AUTHORING|EXPERIMENT|REVIEW, state  -- axis Task (01_IA §17.1)
+                            , state_reason, binding jsonb  -- immutable task binding {context_revision, context_manifest_id, mode, pinned_refs}
+                            , created_by, created_at, updated_at, stopped_at)
+ai_native.turns            (turn_id pk, task_id → tasks, session_id → sessions, role USER|AGENT, client_message_id, text, context_manifest_ref,
+                            status PENDING|STREAMING|COMPLETED|FAILED|CANCELLED, created_at, completed_at;
+                            unique (session_id, client_message_id); check role = USER ⇔ client_message_id not null)
+ai_native.turn_attempts    (attempt_id pk, turn_id → turns (the AGENT turn), ordinal 1…1000, bridge_version, request_key unique,
+                            status PENDING|STREAMING|AWAITING_TOOL_RESULTS|AWAITING_INTERACTION|COMPLETED|FAILED|CANCELLED, terminal_reason,
+                            bridge_last_sequence bigint  -- last bridge sequence persisted; a replay at or below it is a no-op
+                            , started_at, ended_at, prefix_fingerprint, context_plan jsonb; unique (turn_id, ordinal))
+ai_native.events           (event_id pk, session_id → sessions, sequence bigint ≥ 1, task_id, turn_id, attempt_id, type (§5, incl. turn.accepted),
+                            payload jsonb ≤ 128 KiB, schema_version 'ai_native.event.v1', created_at; unique (session_id, sequence))
+                            -- monotonic and gapless per session (max+1 under the session row lock); the SSE stream and the Activity read use it
+ai_native.interactions     (interaction_id pk, session_id → sessions, task_id → tasks, turn_id → turns, attempt_id → turn_attempts,
+                            bridge_interaction_ref  -- the bridge's own card id, sent back by the gateway only
+                            , revision int ≥ 1, context_revision int, kind CLARIFICATION|SUGGESTION, status AWAITING_USER|ANSWERED|SKIPPED|SUPERSEDED,
+                            card jsonb  -- ai_native.user_interaction.v1
+                            , answer jsonb, answered_by, answered_at, created_at)
+ai_native.checkpoints      (checkpoint_id pk, task_id → tasks, turn_id → turns, attempt_id → turn_attempts, kind TOOL_REQUEST|TOOL_RESULT|INTERACTION|STOP|COMPACTION,
+                            tool_call_id, payload jsonb, created_at; unique (attempt_id, kind, tool_call_id) where tool_call_id is not null)
+                            -- a retry (DX-30) reuses an earlier attempt's TOOL_RESULT of the same turn and writes its own row {dispatched:false, reused_checkpoint_id}
+ai_native.usage_receipts   (usage_id pk, attempt_id → turn_attempts, provider_request_ref, receipt_ref, usage_revision int ≥ 1, cumulative bool, final bool,
+                            ordinary_input_tokens, cache_read_input_tokens, cache_write_input_tokens, output_tokens  -- bigint, NULL = not reported
+                            , availability REPORTED|PARTIAL|NOT_REPORTED|UNKNOWN, pricing_ref, raw_ref, created_at;
+                            unique (attempt_id, provider_request_ref, usage_revision))
+ai_native.outbox           (outbox_id pk, session_id → sessions, kind TURN_START|TURN_CONTINUE_INTERACTION, payload jsonb ≤ 4 KiB, created_at, claimed_at, acked_at)
+                            -- send and retry write TURN_START {attempt_id}; an interaction reply writes TURN_CONTINUE_INTERACTION
+ai_native.audit_log        (audit_id pk, workspace_id → workspaces, actor_user_id, operation_id aiNative…V1, effect_class, target_ref,
+                            outcome APPLIED|REPLAYED|NOT_APPLIED, reason_code, created_at)
+ai_native.command_receipts (workspace_id → workspaces, idempotency_key, operation_id, actor_user_id, request_digest sha256:…, response jsonb ≤ 256 KiB,
+                            created_at; pk (workspace_id, idempotency_key))   -- §1 idempotency; a replay returns `response` with replayed=true
+```
+Indexes: `(workspace_id, last_activity_at desc, session_id desc)` and `(workspace_id, owner_user_id, last_activity_at desc, session_id desc)` on sessions; `(session_id, created_at desc, task_id desc)` on tasks; `(session_id, created_at desc, turn_id desc)` on turns; `(session_id, status, created_at desc)` on interactions; `(task_id, created_at)` and `(turn_id, kind, tool_call_id) where tool_call_id is not null` on checkpoints; `(created_at, outbox_id) where acked_at is null` on outbox; `(workspace_id, created_at desc)` on audit_log. Guard trigger: `events` and `usage_receipts` are append-only (UPDATE/DELETE raise `55000`), as research migration 042 does for the descriptor registry. Runtime role `portal_research_runtime` (DX-20): SELECT + INSERT on every table, UPDATE only on the mutable workflow columns (sessions title/mode/status/revisions/times; tasks state/state_reason/updated_at/stopped_at; turns text/status/completed_at; turn_attempts bridge_version/status/terminal_reason/bridge_last_sequence/started_at/ended_at; interactions status/answer/answered_by/answered_at; outbox claimed_at/acked_at), never DELETE.
+
+## 3. Operations (openapi `ai-native-session`, eleven operations)
+
+| operationId | Method path | Effect class | Body / query | Response | Notes |
+|---|---|---|---|---|---|
+| `aiNativeSessionListV1` | `GET /api/v1/quantbt/ai-native/sessions?workspace_id&cursor&limit` | READ_AUTHORIZED | keyset by `last_activity_at desc, session_id desc`, limit ≤ 50; `workspace_id` defaults to the Portal session's workspace | `{ workspace_id, items[], next_cursor, coverage, etag, as_of_utc_ms }` | 00 Resume rows; `workspace_id` is always published (DX-28), also on an empty page |
+| `aiNativeSessionCreateV1` | `POST …/sessions` | APPLY_WORKSPACE (session write) | `{ workspace_id?, title?, mode, initial_context?: { refs[] }, idempotency_key }` | `201 { session, replayed }` | first `Send` on 01 creates it; `workspace_id` absent → `portalWorkspaceId` of the Portal session, membership checked either way (DX-28) |
+| `aiNativeSessionSnapshotGetV1` | `GET …/sessions/{sid}/snapshot?view_context_id` | READ_AUTHORIZED | | `SessionSnapshot` (§4) with ETag | one read model per session + view context |
+| `aiNativeSessionEventsStreamV1` | `GET …/sessions/{sid}/events?after_seq` (+ `Last-Event-ID`) | READ_AUTHORIZED | SSE | events `ai_native.event` with `id: <sequence>`; `ai_native.gap` terminal on backpressure | same shape rules as research progress stream; ≤ 20 viewers per session |
+| `aiNativeSessionContextPatchV1` | `PATCH …/sessions/{sid}/context` | READ_AUTHORIZED (context revision) | `{ expected_revision, pin?: ref[], unpin?: ref[], mode? }` | `{ context_revision, manifest, pinned_refs }` | `409 AI_NATIVE_REVISION_CONFLICT` on CAS miss; running task not retargeted; ref kinds include `CLOCK` and `RANGE` (DX-32): DATASET, SYMBOL, CLOCK and RANGE bind the `data` component |
+| `aiNativeMessageSendV1` | `POST …/sessions/{sid}/messages` | CHAT / READ_AUTHORIZED | `{ client_message_id, idempotency_key, text, mode, attachments?: ref[], context_revision }` | `202 { turn, task, attempt, replayed }` | replay returns the same receipt (`replayed: true`); persists the USER turn as a `turn.accepted` event (DX-29); a send while a task is RUNNING / WAITING_APPROVAL / WAITING_RESOURCE / PAUSED is `409 AI_NATIVE_TASK_BUSY` (DX-37); a send while WAITING_INPUT supersedes the open question |
+| `aiNativeTurnRetryV1` | `POST …/turns/{turnId}/retry` | CHAT | `{ idempotency_key }` | `202 { turn, task, attempt, replayed }` | DX-30: a new attempt (next ordinal) of the same AGENT turn after a FAILED or CANCELLED last attempt; same user turn, task binding and context plan; tool receipts and checkpoints of the earlier attempt are reused, never re-run; `turnId` is the agent turn (`attempt.turn_id`), a user turn id resolves to the agent turn of its task; `409 AI_NATIVE_TURN_NOT_RETRYABLE` when the last attempt is not FAILED/CANCELLED or a newer message exists, `409 AI_NATIVE_TASK_BUSY` when another task runs, `404 AI_NATIVE_TURN_NOT_FOUND` (neutral) otherwise; offered in the snapshot as action `turns.retry` with `target_ref` = the agent turn (DX-52) |
+| `aiNativeTaskControlV1` | `POST …/tasks/{tid}/control` | task control (§7.3) | `{ control: STOP|PAUSE|RESUME|BRANCH|STEER, idempotency_key, note? }` | `{ task, applied: bool, reason_code, replayed }` | `STOP` cancels the model attempt only; never a run |
+| `aiNativeInteractionReplyV1` | `POST …/interactions/{interactionId}/reply` | CONTEXT_ONLY | `{ revision, answers: { question_id, option_ids[], free_text }[], skipped?: bool, idempotency_key }` (DX-23: `free_text` is `string \| null`, `skipped` at the top level, same as the bridge `interaction_result.v1`) | `{ interaction, turn, replayed }` | `409 AI_NATIVE_INTERACTION_SUPERSEDED` for stale revision; never grants compute |
+| `aiNativeUsageGetV1` | `GET …/sessions/{sid}/usage` | READ_AUTHORIZED | | totals per task / attempt with `availability` | Details / Context `model` row |
+| `aiNativeActivityListV1` | `GET …/sessions/{sid}/activity?after_seq&limit` | READ_AUTHORIZED | page of typed events | `{ items[], next_after_seq, has_more, event_cursor }` | Activity tab after reload; `turn.accepted` gives the user turn text back (DX-29) |
+
+Every write: `SessionGuard`, CSRF, zod `safeParse` → `400 AI_NATIVE_<X>_INVALID`, workspace membership check, audit row.
+
+- **One message = two turns (DX-35).** The receipt's `turn` is the USER turn as sent; `attempt` hangs on the AGENT turn, so `attempt.turn_id` is the agent turn id and never equals `turn.turn_id`. Every agent event (`turn.started`, `text.delta`, tool, usage, `turn.completed|failed|cancelled`) carries the agent `turn_id`; only `turn.accepted` carries the user `turn_id` (with `attempt_id: null`). A retry receipt returns the same user `turn` and the new `attempt`.
+- **Affordance reasons (DX-31).** `ActionAffordance.reason_code` is the closed enum `ActionReasonCode`: `AI_NATIVE_REASON_{NO_SESSION, NO_WORKSPACE, NO_TASK, TASK_BUSY, TASK_NOT_RUNNING, INTERACTION_STALE, FLAG_OFF, NOT_IN_PHASE, PERMISSION, PROVIDER_UNAVAILABLE, BUDGET, NONE}`; `NONE` exactly when `enabled` (zod refines it), any other value names why not; optional `reason_detail` (1…240 chars) is a server sentence for a details disclosure. ANX-01 emits `NONE`, `TASK_BUSY` (Send while a task is busy, Stop stays offered — DX-37), `NO_TASK`, `TASK_NOT_RUNNING` and `INTERACTION_STALE`; the browser uses `NO_SESSION` for its own pre-session controls. `TaskControlResult.reason_code`, `task.state_reason` and event reason codes stay open `ReasonCode` strings.
+- **Error codes.** `AI_NATIVE_NOT_ENABLED`, `…_SESSION_{INVALID,NOT_FOUND,UNAVAILABLE}`, `…_SNAPSHOT_INVALID`, `…_EVENTS_{INVALID,CAPACITY}`, `…_CONTEXT_INVALID`, `…_MESSAGE_INVALID`, `…_TASK_{INVALID,NOT_FOUND,BUSY}`, `…_TURN_{INVALID,NOT_FOUND,NOT_RETRYABLE}`, `…_INTERACTION_{INVALID,NOT_FOUND,SUPERSEDED}`, `…_USAGE_INVALID`, `…_ACTIVITY_INVALID`, `…_REVISION_CONFLICT`, `…_IDEMPOTENCY_CONFLICT`, `…_CSRF_REJECTED` (23). The busy case moved from `AI_NATIVE_REVISION_CONFLICT` to `AI_NATIVE_TASK_BUSY` (DX-37); a stale context revision and an archived session stay `AI_NATIVE_REVISION_CONFLICT`.
+
+## 4. SessionSnapshot (fixture shape C05 of the pack, trimmed to ANX-01)
+
+```
+{ schema_version: "ai_native.session_snapshot.v1", session_id, view_context_id, snapshot_revision, event_cursor,
+  server_time_utc_ms, observed_at_utc_ms, workspace_id,
+  context: { revision, manifest: { actor, intent, source, data, runtime, parameter, evaluation, evidence, ui, instruction }  // each {state, ref?, digest?, summary?}
+            , pinned_refs[] },
+  selected: { task_id?, turn_id?, run_ref?, lane?, revision? },
+  axes: { task: TaskState, approval: "NONE", plan: null, node: null, run: null, evidence: "UNBOUND", review: "NOT_REQUESTED", proposal: null, draft_validation: "NOT_CHECKED" },
+  counts: { turns, tasks_active, interactions_awaiting },
+  available_actions: ActionAffordance[],   // action_id, target_ref, context_revision, enabled, reason_code, required_inputs[], approval_requirement, effect_class, cost_summary?, navigation_target?
+  pending_attention: [ { kind: "INTERACTION"|"PROVIDER_FAILED"|"STOPPED", ref } ],
+  artifact_refs: [], usage_summary: { availability, input_total_tokens?, output_tokens? } }
+```
+`available_actions` in ANX-01: `conversation.send`, `context.update`, `tasks.control`, `interactions.reply`, `navigation.resolve`, and `turns.retry` (DX-52, effect CHAT, `required_inputs ["idempotency_key"]`, `target_ref` = the agent turn) only while the latest task's last attempt is FAILED or CANCELLED and the task is `WAITING_INPUT` (recoverable failure) or `STOPPED` (stop, DX-39) — never from a non-recoverable `FAILED` task; `conversation.send.target_ref` is always null; later phases append.
+
+## 5. SSE event types (ai_native.event.v1 payload tagged union)
+
+`turn.accepted` (DX-29: the USER turn at send — payload `turn_id, task_id, client_message_id, text, mode, created_at_utc_ms`; envelope `turn_id` = user turn, `attempt_id` null; first event of every message), `turn.started`, `text.delta` (batched ≥ 150 ms or 400 chars), `tool.call.requested`, `tool.call.completed`, `interaction.requested`, `interaction.answered`, `usage.updated`, `turn.completed`, `turn.failed`, `turn.cancelled`, `task.state_changed`, `context.updated`, `snapshot.invalidated`. Each event row carries `sequence`; the browser resumes with `after_seq`; a missing range → client fetches the snapshot, never replays side effects. A retry (DX-30) appends `task.state_changed` (`FAILED|STOPPED → RUNNING`, `reason_code USER_RETRY`) on the new attempt; the new attempt's events carry its own `attempt_id`, and a reused tool receipt appears as one `tool.call.completed` (no `tool.call.requested`) with the earlier `operation_receipt_ref`.
+
+## 6. Gateway and bridge (in-process)
+
+```ts
+interface AgentBridgePort {               // src/ai-native/bridge/contract.ts; shape = PROVIDER_BRIDGE_CONTRACT_V1 §4 (DX-25)
+  getCapabilities(ctx: { connectionRef; actorContextRef }): Promise<Capabilities>;
+  startTurn(req: BridgeRequest): Promise<TurnHandle>;             // one model exchange step (STEPWISE_CONTINUATION)
+  streamTurn(h: TurnHandle, afterSequence?: number): AsyncIterable<BridgeEvent>;
+  submitToolResults(h: TurnHandle, results: ToolResult[]): Promise<SubmitAck>;   // then streamTurn again
+  submitInteractionResult(h: TurnHandle, r: InteractionResult): Promise<SubmitAck>;
+  cancelModelTurn(h: TurnHandle, reason: "USER"|"POLICY"|"BUDGET"): Promise<CancelOutcome>;
+  getTurnStatus(h: TurnHandle): Promise<TurnStatus>;
+  resumeTurn(h: TurnHandle, lastSequence: number): Promise<ResumeOutcome>;
+}
+```
+`FixtureBridge` replays `bridge/fixtures/transcript_*.json` chosen by a `fixture:` directive in the user text (dev only, behind `FEATURE_AI_NATIVE_FIXTURE_BRIDGE`), default `plain_text`. The gateway (`AgentGateway`) owns: tool allowlist per effect class, `ContextManifest` resolution, policy check before every `startTurn`/continuation, checkpoint before any side effect, interaction persistence, usage upsert, event persistence (every bridge event → `ai_native.events` with sequence), stop handling. ANX-01 tools: `research.read_session_context` (READ) only; later phases register more.
+
+## 7. Context compiler v0
+
+Input: session context manifest, instruction pack ref (`core-policy@0.1.0`, content digest), tool subset, retained turns (last N by budget), current message. Output: `ContextDeliveryPlan` (schema `context_delivery_plan.v1`) with ordered blocks `TRUSTED_POLICY → TRUSTED_RUNTIME_REFERENCE → APPROVED_SKILL → UNTRUSTED_REFERENCE_DATA → CURRENT_TASK_DATA`, token estimate per block (chars/4 estimate, flagged `estimate: true`), `prefix_fingerprint` = sha256 of the stable blocks' digests in order. Never includes `now`, request ids or the user message in stable blocks. Stored on `turn_attempts.context_plan`.
+
+## 8. Usage consumer
+
+Upsert by `(attempt_id, provider_request_ref, usage_revision)`; cumulative snapshots replace, non-cumulative add; `input_total = ordinary + cache_read + cache_write` only when all three `REPORTED`; else `availability: PARTIAL|UNKNOWN` and totals `null`. Reconnect never double counts (fixture `transcript_reconnect` → 2950).
+
+## 9. Frontend (ANX-01 scope)
+
+- Mount: `apps/portal/frontend/src/features/quantbt/QuantBTModule.tsx` additive route `ai-native/*` placed before `:tab`, and (DX-34) `ai-native(/.*)?` added to the `RESEARCH_SCREEN` pattern so AI Native routes drop the module header and the legacy 4 s `runs` / `strategies` reads; `aiNative.css` then gives the 01 frame the full content box (`.portal-content:has(.an-shell) { padding: 0; max-width: none }`, height `calc(100vh - var(--topbar-h))`); module `src/features/ai-native/AiNativeModule.tsx` with routes `/` (00 Loop Map), `/start` (01), `/s/:sessionId` (01 bound to a session), later `/s/:sid/write|refine|verify|read|next`.
+- Stores (React context + react-query, no new dependency): `WorkspaceStore` (snapshot, selected scope), `ConversationStore` (turns, partial text, composer draft in sessionStorage keyed by user+session), `ViewStateStore` (focus, tabs, pane sizes in localStorage), `ActionDispatcher` (allowlisted `action_id` → client call with idempotency keys), `EventStream` (SSE with `after_seq` resume, gap → snapshot).
+- Client `aiNativeClient.ts` with named operations only, ETag/304 via `Fresh` pattern of `evidenceClient.ts`, refusal mapping reusing `researchRefusal.ts` with `AI_NATIVE_*` codes, `ResearchState` vocabulary (`loading/empty/partial/stale/denied/unavailable/failed-retryable/terminal/available`).
+- Layout per hi-fi 01 (`AI Native 01 Start Research.dc.html`): header rows (identity line, route chip, status chip), left rail (Layers / Tools), chart column (ANX-01: typed `UNBOUND` placeholder with the range bar), agent column (Conversation / Activity / Context tabs; composer with Ask / Build / Send / Stop and context chips), dock (Source / Inputs / Problems / Plots / Console tabs; ANX-01 shows typed absence), footer. English copy; numbers mono; tokens from `styles/tokens.css` only (no new hex; `tokens.test.ts` must pass).
+- 00 Loop Map: `landing` (sessions list from `aiNativeSessionListV1`, `Start a conversation`, `Resume →`), `empty` (no history), capability card reads existing Atlas + datasets (`researchFoundationAtlasGetV1`, `researchDatasetCatalogGetV1` names from A1), `errors` typed states.
+- 01 Start research: `empty` (Choose data card reading the dataset catalog; composer), `template` deferred to ANX-04 (needs drafts) → shows the card with `disabled_reason`, `agent` (streaming turn from the fixture bridge, Activity rows, Context rows), `recover` (reconnect with cursor; `provider unavailable` typed; Retry turn).
+- F1 behaviour (DX-28…DX-37): Send is enabled before a session exists, also in an empty workspace — the create names the workspace the snapshot or the list page published and otherwise omits it (DX-28); the user turn and its text come back after a reload from `turn.accepted`, agent bubbles are keyed by attempt and carry the agent turn id (DX-29, DX-35); `Retry turn` dispatches `turns.retry` (DX-52; F1 used `conversation.send`) with the failed agent turn id → `aiNativeTurnRetryV1`, never a new message, and the second attempt renders as `attempt 2` under the failed one (DX-30); disabled reasons read one copy table keyed by `ActionReasonCode`, `reason_detail` sits in a `<details>` disclosure (DX-31); the data selection pins `DATASET`, `SYMBOL`, `CLOCK` and a range-bar `RANGE` preset through `context.update` (DX-32); while a task is busy Send shows the `TASK_BUSY` reason and Stop stays offered, and a `409 AI_NATIVE_TASK_BUSY` reads its own sentence (DX-37).
+- Tests: vitest for state mapping, action affordance rendering, SSE resume (`after_seq`), CAS 409 handling, scope isolation of query keys (user A/B), composer draft persistence; `tokens.test.ts` and `navigation.test.ts` stay green.
+
+## 10. Acceptance ids covered in ANX-01
+
+HF-V1-04 (chat without alpha), HF-V1-06 (partial tool args never dispatched), HF-V1-07 (question option / free text / skip), HF-V1-08 (reply from a stale tab → 409), HF-V1-14 (user A/B isolation), HF-V11-01 (no baseline → docs only), HF-V11-14 (deterministic prefix), HF-V11-23 (usage idempotent on reconnect), UXB rows of 00 and 01 marked MOCKED in `05_ACCEPTANCE.md` §1 move to IMPLEMENTED only with a test locator.
+
+## 11. F2 amendments (2026-10-19, after QA round 1)
+
+| Area | Change | Decision |
+|---|---|---|
+| §4 snapshot | `context.mode` (`ASK`\|`BUILD`) is required in the snapshot; `context.update` carries `mode`; the browser restores it on reload | F2-05 |
+| §4 affordances | `conversation.send.target_ref` names the agent turn to retry while the task is `WAITING_INPUT` after a FAILED/CANCELLED attempt; a separate action `turns.retry` replaces this in F3 | DX-52 |
+| §5 events | `snapshot.invalidated` payload `{ snapshot_revision, reason_code: CONTEXT_UPDATED \| TASK_STATE_CHANGED \| ATTEMPT_ENDED, components?: ContextComponentKey[] }`, emitted in the same write as the cause; the browser refetches the snapshot only on this event | F2-04 |
+| §6 gateway | After a recoverable attempt failure (provider unavailable, quota, timeout, cancel) the task is `WAITING_INPUT` with `state_reason` = the bare provider code; `FAILED` only when the consumer action is `NONE` or a non-retryable `RECONNECT_CONNECTION` | DX-47, DX-51 |
+| §4 context | Component states `STALE` (an invalidation touched the component; cleared by re-pin) and `DENIED` (pin refused by `AI_NATIVE_REF_ACCESS`; the ref is not echoed) are produced by the backend. In ANX-01 the access check admits every ref and no upstream watcher calls `invalidateRefs`: both states exist in the contract, neither is reachable until ANX-02 binds a resolver | F2-07 |
+| §9 frontend | Composer is one row `+ · Ask/Build · note · (Back to layout) · Stop · Send` with a fixed-height reason line below; Activity controls one row with one grouped reason; Context tab curated rows then a `manifest` disclosure; `model` row opens the usage read; header chip and Activity rows use the lowercase Task words of spec 01 §4; Choose data card keeps its selection and defaults the clock to the catalog's first clock; range presets disabled until a dataset is pinned | DX-40…DX-50 |
+
+### F3 amendments (2026-10-19, after QA round 2: N1–N3, DX-52)
+
+| Area | Change | Decision |
+|---|---|---|
+| §4 affordances | Action id `turns.retry` (effect CHAT) appended to `ActionId` (zod, openapi, d.ts); emitted by `policy.ts` with `target_ref` = the agent turn when the latest attempt is FAILED/CANCELLED and the task is `WAITING_INPUT` or `STOPPED`; `conversation.send` carries no retry target any more (supersedes the F2 §4 row above); browser dispatcher allowlist has six ids and `Retry turn` dispatches `turns.retry` | DX-52 |
+| §5 events | `snapshot.invalidated.reason_code` is the closed enum `InvalidationReason` = `CONTEXT_UPDATED \| INTERACTION_CHANGED \| TASK_STATE_CHANGED \| ATTEMPT_ENDED` (first that applies, in this order); `INTERACTION_CHANGED` when the append's transaction created (`interaction.requested`), answered (`interaction.answered`) or superseded (new message, Stop, cancelled attempt) an interaction row — both stores record the row write per transaction, since a supersede has no event of its own | N3 |
+| §9 frontend | `interaction.requested` / `interaction.answered` update the card at once; until the snapshot's `event_cursor` reaches the `interaction.requested` sequence, an `AWAITING_USER` card gets the reply affordance on the event's word (server re-checks, `409 AI_NATIVE_INTERACTION_SUPERSEDED`) | N3 |
+| §9 frontend | Composer reason line: `flex: none`, wraps to two lines at most (`-webkit-line-clamp: 2`, full text in `title`), the `details` disclosure under it with `flex: none`; the typed `chart UNBOUND · no bars read` chip moves from the chart toolbar to a status strip directly under it (`.an-chart-status`, range-bar typography) | N1, N2 |

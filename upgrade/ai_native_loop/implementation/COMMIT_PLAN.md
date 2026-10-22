@@ -1,0 +1,27 @@
+# COMMIT_PLAN — day N and ANX-01 (branch `feat/ai-native/anx-00-01-thanhvuong` on the server workspace)
+
+Rules: one coherent change per commit; `git add <paths>`; `bash .githooks/pre-commit` by hand; `python3 -I upgrade/ai_native_loop/implementation/scope/scope_check.py --manifest … --diff <(git diff --name-status -M -z <BASE>...HEAD)`; commit with `git -c user.name="Vuong" -c user.email="thanhvuong11052003@gmail.com" commit -F <msg>`; trailer `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`; push at end of day only; never `tmp/`.
+
+| # | Commit subject | Paths | Gate |
+|---|---|---|---|
+| 1 | `docs(ai-native): import hi-fi pack v5.0-P4 as immutable input` | `upgrade/ai_native_loop/hifi/**` (24 files from bundle 9f8aef86a269849c) + guide v1.1 md | sha of each file matches the bundle |
+| 2 | `docs(ai-native): ANX-00 start receipt, scope manifest and scope guard` | `upgrade/ai_native_loop/implementation/{START_RECEIPT.md,scope/SCOPE_MANIFEST.yaml,scope/scope_check.py,scope/test_scope_check.py}` | 35 tests PASS; receipt READY with the real SHA |
+| 3 | `docs(ai-native): ANX-00 runtime inventory, integration matrix and gaps` | `RUNTIME_INVENTORY.md`, `INTEGRATION_MATRIX.md`, `INTEGRATION_GAPS.md`, `ANX-00_DECISIONS.md` | inventory re-diffed against the real SHA (descriptor revision, flags) |
+| 4 | `docs(ai-native): ANX-00 RAG field manifest and data coverage` | `quantbt_rag_field_manifest.json`, `QUANTBT_RAG_DATA_COVERAGE.md`, `tools/build_manifest.py`, `tools/denominator.py` | manifest rebuilt from the real SHA's openapi; JSON valid |
+| 5 | `docs(ai-native): ANX-00 ownership remap and action traceability` | `OWNERSHIP_AND_GAPS.md`, `DOCS_UPDATE_PLAN.md`, `ACTION_TRACEABILITY.md`, `tools/gen_own.py` | — |
+| 6 | `docs(ai-native): update P4 hand-off docs to the V1.1 ownership` | pack docs per DOCS_UPDATE_PLAN (06_HANDOFF, 03_BE, 01_IA, 04_PW, 05_ACC, 00_README, specs changelog lines) | scan_md PASS; ids unchanged |
+| 7 | `docs: CLAUDE.md follows handoff V1.1 ownership and scope` | `CLAUDE.md` | pre-commit allows CLAUDE.md |
+| 8 | `feat(ai-native): session contract, openapi and bridge schemas (ANX-01)` | P0 files + `packages/contracts/package.json` script + `packages/contracts/tooling/snapshot.py` TRACKED block (29 entries) + `verify-generated.sh` last line + regenerated `contracts-snapshot.json` (31 ai-native digests added; `package.json` and `tooling/verify-generated.sh` digests replaced because those tracked files carry the hunks) | contracts `npm test` (1 147 on 7818d563); `snapshot.py --check` "matches all 516 tracked files"; `validate_fixtures.py` 19/19 |
+| 9 | `feat(ai-native): migration ai_native v1` | `apps/control-api/migrations/1723680000100_ai-native-session-v1.sql` + harness TEST_TABLES hunk | migration spec on the server Postgres cell |
+| 10+11 | `feat(ai-native): session services, agent gateway, context compiler, usage consumer and fixture bridge` | every `src/ai-native/**` file except `session.controller.ts` and `ai-native.module.ts` (merged on 2026-10-22 so the commit compiles on its own: the services and the gateway import each other; fixtures already landed in commit 8) | `tsc -p tsconfig.build.json`; ai-native specs |
+| 12 | `feat(ai-native): controller, SSE stream and module registration` | `session.controller.ts`, `ai-native.module.ts`, `app.module.ts` hunk (import + `...AI_NATIVE_CONTROLLERS` after `ResearchAlphaVersionPublicationController` + `...AI_NATIVE_PROVIDERS` after `OwnerAccessService`), `config.ts` hunk, and the 11 appended rows in `upgrade/upgrade_frontend_plan_hifi/hifi_execution_loop/r2_ledger/capability-inventory.v1.json` (`route_count` 264; DX-57, BR-19) | build + specs; `src/execution/r2Ledger.test.ts` 22/22 |
+| 13 | `test(ai-native): ANX-01 control-api lane HF-V1-06/07/08/14, HF-V11-14/23` | `test/ai-native-*.spec.ts` | PASS (DB specs on the server cell) |
+| 14+15 | `feat(ai-native): frontend module, client, stores, shell and screens 00/01` | `features/ai-native/**` except `__tests__/**`, `aiNative.css`, tsconfig alias, QuantBTModule route + RESEARCH_SCREEN hunk, QuantBTSubnav link (merged on 2026-10-22: the module's routes import the screens, so the split would not type-check) | `tsc -b`; vitest; browser check 1280/1440/1680 on 4417 |
+| 16 | `test(ai-native): ANX-01 frontend lane` | `features/ai-native/**/*.test.tsx` | PASS; tokens.test offenders unchanged (DX-27) |
+| 17 | `docs(ai-native): ANX-01 phase report and API_AND_TOOL / STATE_AND_CONTEXT` | `phase-reports/ANX-01.md`, `API_AND_TOOL.md`, `STATE_AND_CONTEXT.md` | §18.1 template filled, NOT_RUN rows explicit |
+
+Scope guard baseline (DX-59): the pack import (commit 1) adds files the manifest classes `read_only` (frozen hi-fi html + guide); it is Bobby's input (BR-02), not a contributor edit, so `bootstrap.sh` excludes those paths from the day-N guard run and every later guard run uses `<commit 1>...HEAD` as its range.
+
+Runnable form (2026-10-22): `bootstrap.sh` prepares the working tree on the server (branch, pack, docs, patch, scope guard, verification); `commit_plan.py --dry-run` prints the files per commit, `commit_plan.py` stages and commits them in this order (15 commits after the two merges; commits 6 and 7 are skipped when their overlay inputs `pack_docs_v11/` or `CLAUDE.branch.md` are absent). Commit 9's "harness TEST_TABLES hunk" is not needed: the DB spec creates and drops its own schema.
+
+Daily push: after the last green commit of the day. Phase report ANX-00 is commit 3's INTEGRATION_GAPS + a `phase-reports/ANX-00.md` added in commit 5.
