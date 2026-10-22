@@ -20,6 +20,9 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · opened 2026-10-23
 | F6-14 | Runner wall-clock kill path: a test that lets a job overrun wall + 10 s and asserts SIGTERM, SIGKILL after 2 s and `TIMED_OUT` `WALL_TIME_LIMIT` | NOT_RUN in wave 1, `AN/local-runner.ts:113-115` | OPEN |
 | F6-15 | Live Nest boot with `FEATURE_AI_NATIVE_ANALYSIS=true` and the local runner on the server cell, one real job end to end through the ingress | NOT_RUN in wave 1 | OPEN |
 | F6-16 | Lead confirms the DX-S3-C1-10 join (`--running-out` after validation + exit codes) in `ANX-00_DECISIONS.md` | numbering note S3 wave 1 | OPEN |
-| F6-17 | Wave 2 S3-A1: screen 02 Write Indicator Path B on the S3 operations | BR-45, DX-99 | IN_PROGRESS |
-| F6-18 | Wave 2 PV7 browser round on screen 02, then F fixes; S3-PD2 docs | S3 plan | OPEN |
+| F6-17 | Wave 2 S3-A1: screen 02 Write Indicator Path B on the S3 operations | BR-45, DX-99 | DONE S3 wave 2 |
+| F6-18 | Wave 2 PV7 browser round on screen 02, then F fixes; S3-PD2 docs | S3 plan | DONE: PV7 rounds 1–3, F-04, phase report wave 2 |
 | F6-19 | `commit_plan_s3w1.py` commit 5 subject says `decisions DX-91..99, gaps BR-36..`; the docs carry DX-91…DX-103 and BR-36…BR-48; commit 1 globs name `ai-native.error.ts`, which this wave does not change | `COMMIT_PLAN.md` "S3 wave 1" | OPEN · lead's call |
+| F6-20 | Session-less navigation affordance so screen 02 cold entry can offer Import source | BR-49, DX-110 | OPEN · B |
+| F6-21 | Dataset catalog v2 read: the client falls back to v1 on 404 (seen in every PV7 flow); confirm which catalog the cell serves | PV7 console/network | OPEN · Q |
+| F6-22 | Screen 01 unbound range-bar note `no bars read · pin a dataset first` ellipses at 1280 without a title on the note (the reason is on each 1D…All button); add the title | PV7 round 3 | OPEN · T |

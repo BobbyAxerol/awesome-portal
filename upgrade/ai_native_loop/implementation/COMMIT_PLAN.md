@@ -82,3 +82,17 @@ Notes for the lead:
 - S3-1 files import only `zod` and `session.contract.ts` (`analysis/analysis.contract.ts:23-48`); whether the S2 files compile against the widened card, ref and interaction unions before S3-2 lands was not checked `[SUY RA]`; the worker commit S3-3 is independent of TypeScript. Same rule as F5-06: lanes run on the wave head.
 - The S3-5 subject says `decisions DX-91..99, gaps BR-36..`; the docs carry DX-91…DX-103 and BR-36…BR-48. Subject wording is the lead's call (F6-19); `commit_plan_s3w1.py` is outside this package.
 - After the commits, on the server test cell: `TEST_DATABASE_URL=… npx vitest run test/ai-native-*.spec.ts` (expected 13 files, 288 passed, 0 skipped, migrations 145–148 in order) and the worker `unittest` lane; both ran before the commits on the wave patch (`phase-reports/ANX-03.md` "Tests").
+
+## S3 wave 2 (ANX-03 analysis read model and screen 02 Path B, 2026-10-23)
+
+Input: `patches/s3w2-over-4010ed90.patch`, sha256-16 `aba61486453d1530`, 33 `diff` headers (9 new files, 24 modified, 0 deleted; +6 517 −32 by `git apply --numstat -p1`), `diff -ruN` with `pushed/` and `sandbox2/` prefixes over `4010ed90`. On the server: `git apply -p1 patches/s3w2-over-4010ed90.patch`, copy `tmp/ai-native-impl/*` to `upgrade/ai_native_loop/implementation/`, scope guard, then `python3 upgrade/ai_native_loop/implementation/commit_plan_s3w2.py --dry-run` and without the flag. Same discipline: explicit paths, `git diff --cached --check`, hook by hand, author Vuong, trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (DX-102), never `--no-verify`, nothing pushed by the script.
+
+| # | Commit subject (from `commit_plan_s3w2.py`) | Files from the patch | SHA |
+|---|---|---|---|
+| S3W2-1 | `feat(ai-native): analysis read model carries enforcement, rendered code and a typed PLOT_SPEC (ANX-03)` | 9: 4 contracts + 5 `apps/control-api/src/ai-native/**` | pending |
+| S3W2-2 | `test(ai-native): enforcement, rendered code and PLOT_SPEC lanes, real worker event study (ANX-03)` | 1: `test/ai-native-analysis.spec.ts` | pending |
+| S3W2-3 | `feat(ai-native): screen 02 Write Indicator analysis path (ANX-03)` | 19: FE product files | pending |
+| S3W2-4 | `test(ai-native): screen 02 frontend lane and fixture contract test (ANX-03)` | 4: `fixtures.ts`, `readResults.test.tsx`, `writeIndicator.test.tsx`, `writeContract.test.ts` | pending |
+| S3W2-5 | `docs(ai-native): ANX-03 wave 2 report, PV7 browser round, decisions DX-104..108` | the docs copy only | pending |
+
+Glob check (lead, the script's own `match()` over the 33 paths): 9 + 1 + 19 + 4 = 33, every path in exactly one commit. S3W2-5's subject names DX-104..108; the docs also carry DX-109/110 and BR-49 (same subject-wording rule as F6-19).

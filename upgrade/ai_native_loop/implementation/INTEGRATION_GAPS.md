@@ -53,6 +53,7 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-46 | Worker limits in containers are not enforced by anything in this work; `RLIMIT_AS` is refused or ignored on darwin | ANX-03 exit gate | memory cap | **OPEN · T + Q**: Linux test enforces `RLIMIT_AS`; darwin reports `NOT_ENFORCED`; container `NOT_PROVEN` (F6-10) |
 | BR-47 | Backend wheel packaging of `portal_api/ai_native` for a worker image: the directory has no `__init__.py` and the wheel was never built with it | before a worker image | worker deployment | **OPEN · T drafts, Q builds**: run from the source tree with `python3 -I worker.py` (F6-09) |
 | BR-48 | The pytest lane for the worker in backend CI never ran: pytest is installed neither on the Mac nor on the server | before the backend CI lane is claimed | worker CI evidence | **OPEN · T_IN_SCOPE**: stdlib `unittest` lane ran on Mac 3.13 / 3.12 / 3.9.6 and server 3.10.12 (F6-11) |
+| BR-49 | Screen 02 cold entry (no session) cannot offer `Import source`: the navigation affordance reaches the frontend only through a session snapshot, so before a session exists the button is disabled with `navigation.resolve is not offered yet`; spec 02 §9 asks cold entry to offer create/pick | before screen 02 cold entry is accepted | cold-entry import affordance | **OPEN · B_CONTRACT**: disabled with the reason (PV7 VISUAL_DECISION, DX-110) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -598,4 +599,20 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: unittest 83 tests on Mac 3.13 / 3.12 / 3.9.6 and server 3.10.12
   acceptance_test_ref: none yet
+- gap_id: BR-49
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: codex
+  category: B_CONTRACT
+  upstream_contract_ref:
+    - S3W2:apps/portal/frontend/src/features/ai-native/screens/WriteIndicator.tsx dock action Import source (affordance from the snapshot)
+    - hifi docs/screens/02_write_indicator.md §9 cold entry
+  consumer_operation: screen 02 cold entry, no session
+  expected_capability: a session-less read that says whether navigation.resolve (import source) is offered for the actor
+  observed_response_or_missing_contract: the capability is only carried by GET sessions/{id}/snapshot
+  minimal_reproduction: open /research/quantbt/ai-native/write with no session → Import source disabled, reason "navigation.resolve is not offered yet"
+  requested_upstream_change: "[ĐỀ XUẤT] B: expose the navigation affordance on a session-less capability read (or on the dataset catalog), additive"
+  affected_actions: [import_source]
+  safety_behavior_until_resolved: disabled with the reason; enabled once a session exists
+  acceptance_test_ref: PV7 r02_cold
 ```

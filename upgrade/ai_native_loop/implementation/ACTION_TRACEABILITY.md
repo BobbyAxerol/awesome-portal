@@ -548,3 +548,18 @@ Wave 1 builds the operations and tools behind the screen 02 Path B rows of §2.2
 ### 9.3 Operations added to §4.1
 
 `market_context.resolve` (was `NEW*`) → `aiNativeMarketContextResolveV1`, `aiNativeMarketContextGetV1`, `aiNativeMarketContextBarsV1`; `market.find_episodes` → `aiNativeMarketContextEpisodesV1` and the tool; `analysis.execute` → `aiNativeAnalysisCreateV1`, `aiNativeAnalysisRerunV1` and the tool; `analysis.read` (was `NEW*`) → `aiNativeAnalysisGetV1`, `aiNativeAnalysisListV1`, `aiNativeAnalysisRowsV1`. Worker ingress `POST /internal/ai-native/analysis/{analysisId}/attempts/{attemptId}` has no browser action. D-12 now reads: VENUE candles through the execution module and FIXTURE bars exist; Research DATASET bars are still absent (BR-39).
+
+## 10. ANX-03 S3 wave 2 addendum (2026-10-23, screen 02 Path B drawn)
+
+| Row (§2.2 02 Write indicator) | Product element | Operation / tool | Evidence |
+|---|---|---|---|
+| 02-ask-region · range selection → `Ask this range` | range bar chip + button (`FE/screens/WriteIndicator.tsx` range bar) | `context.update` (PATCH UI_SELECTION) | PV7 r02_ask_region, PATCH body logged |
+| 02-agent · `Analyze this` | Actions popover → analyze form → analysis card | `POST analyses` → polled `GET analyses/{id}` with ETag | PV7 r02_queue polling evidence |
+| 02-agent · Expand code / tables / plot | `AnalysisCard` Expand | `code.rendered`, artifact rows, PLOT_SPEC `data_ref` | PV7 r02_agent, round 2 plot zoom |
+| 02-recover · rerun same binding | `Rerun · same binding` | `POST analyses/{id}/attempts` | PV7 r02_recover |
+| 02-study · Find counterexamples | Actions popover | `POST market-context/{id}/episodes` (operator negated) | PV7 body logged |
+| 02 · approval card | approval interaction | `POST interactions/{id}/reply` | PV7 r02_allowance, r02_agent approve/deny |
+| 02 · Details drawer limits | `EnforcementList` | attempt `enforcement` | PV7 r02_agent / r02_recover |
+| 02 · Test this claim / Save lesson | message with ARTIFACT attachment / observation | `POST messages`, `POST observations` | PV7 bodies logged |
+| 02 · cold entry Import source | dock action, disabled with reason | none until BR-49 | DX-110 |
+

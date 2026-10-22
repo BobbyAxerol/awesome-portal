@@ -230,3 +230,57 @@ DX-91…DX-99 (S3_COMMON as built), DX-100…DX-103 (lead), DX-S3-B1-1…18, DX-
 - PV7: browser round on screen 02 over a stub API, views `study`, `ask-region`, `agent`, `recover`.
 - S3-PD2: wave 2 report, acceptance rows, traceability §9 update.
 - Handoff: `IMPL:API_AND_TOOL.md` §16, `IMPL:INTEGRATION_GAPS.md` BR-36…BR-48, `IMPL:F6_TODO.md`, `CT/samples/*`, `WK/README.md`.
+
+---
+
+# Phase report ANX-03 · V11 §18.1 template · S3 wave 2 · read model and screen 02 Path B
+
+status: PROPOSED · BASELINE_RECEIVED 7818d563 · 2026-10-23 · written by the lead from the S3-B1-F1, S3-A1, A1-F1 and F-04 package reports, the PV7 browser rounds 1–3 and the lead's lane facts. Nothing ran against a real venue, a real dataset or a deployed cell (BR-04).
+
+**Phase / title:**
+ANX-03 · wave 2 · analysis read model completed (attempt enforcement, rendered code, typed PLOT_SPEC) and screen 02 Write Indicator Path B: data resolver, market pane with the fixture gap, range pin, `Analyze this`, analysis card polled with ETag (QUEUED → RUNNING → terminal), Expand (code, tables, line plot), rerun, next rows page, counterexamples, approval card, typed refusals, Details limits rows · spec `hifi/docs/screens/02_write_indicator.md` §3 Path B, §5, §8.3–§8.5, §9, §11.
+
+**Base approved SHA / current branch / HEAD SHA:**
+- Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (BR-00 ANSWERED).
+- Branch `feat/ai-native/anx-00-01-thanhvuong`, pushed head `4010ed90` before this wave.
+- `patches/s3w2-over-4010ed90.patch` (sha256-16 `aba61486453d1530`, 33 `diff` headers, 9 new and 24 modified files, +6 517 −32 by `git apply --numstat -p1`) lands as 5 commits from `commit_plan_s3w2.py`. HEAD after this wave: recorded in `COMMIT_PLAN.md` by the SHA-record commit.
+
+**Scope:**
+
+| Class | Files |
+|---|---|
+| Contracts, additive | `openapi/ai-native-session.openapi.json`, `generated/ai-native-session.d.ts`, `contracts-snapshot.json` (approved additive_wiring), `ai-native/analysis/result.schema.json` (`$defs.PlotSpecRow` only; `job.schema.json` byte-identical) |
+| BE `BE/` | `session.contract.ts`, `analysis/analysis.contract.ts`, `analysis/analysis.ingest.ts`, `analysis/analysis.service.ts`, `analysis/local-runner.ts` |
+| BE spec | `test/ai-native-analysis.spec.ts` |
+| FE new | `screens/WriteIndicator.tsx`, `screens/AnalysisCard.tsx`, `screens/MarketPane.tsx`, `screens/MarketResolver.tsx`, `state/writeIndicator.ts`, `state/useAnalysis.ts`, `api/analysisClient.ts`, `__tests__/writeIndicator.test.tsx`, `__tests__/writeContract.test.ts` |
+| FE changed | `AiNativeModule.tsx`, `routes.ts`, `aiNative.css`, `api/types.ts`, `api/queryKeys.ts`, `api/aiNativeRefusal.ts`, `state/ConversationStore.tsx`, `state/WorkspaceStore.tsx`, `state/conversation.ts`, `shell/AiNativeShell.tsx`, `shell/ActionButton.tsx`, `screens/StartResearch.tsx`, `__tests__/fixtures.ts`, `__tests__/readResults.test.tsx` |
+
+- Scope guard (lead) over the 33 rows PASS; no migration; R2 ledger unchanged; protected files changed = 0; the worker tree is unchanged (`WK/` emits the PLOT_SPEC row the contract now types).
+
+**Lanes (final patch):**
+
+| Lane | Machine | Result |
+|---|---|---|
+| control-api ai-native specs with the test DB | server | 13 files, 292 passed, 0 skipped |
+| control-api ai-native specs, no DB | Mac | 273 passed, 19 skipped (DB) |
+| control-api build | both | passes |
+| contracts `snapshot.py --check` / vitest | both / Mac | 516 tracked files match / 77 files 1 147 passed |
+| frontend ai-native + `r2Ledger.test.ts` | both | 15 files, 240 passed (server: 2 consecutive runs after DX-108) |
+| frontend `tsc` | Mac | 22 errors, repo baseline; 0 in ai-native |
+| static scan `features/ai-native` | Mac | 0 raw hex, 0 tabindex/scrollIntoView, 0 FE number formatting, 0 chart product names |
+| worker unittest | server | OK on python3 and python3.10; no `__pycache__` left after the DB lane (DX-104) |
+| vite build | server | `AiNativeModule` chunk built; copied to the Mac for PV7 |
+
+**Browser evidence (PV7, stub API on 127.0.0.1:4418, headless Chrome):**
+- Round 1 (dist6): 171 steps; 5 BUGs (focus return after Open code, no live region on the Conversation tab, plot title clipped and corner point, mono ligatures, four layout defects) and 1 hi-fi discrepancy (card rows) → F-04. Every served or received body parsed with the control-api zod (972 ok, 0 fail); polling never showed RUNNING before the stub; backoff 1 s / 2 s / 4 s; 0 console errors.
+- Round 2 (dist7): every item PASS except a range bar clip at 1280 with a pinned range; 168 bodies ok; screen 05 regression PASS; screen 01 Actions popover NOT_RUN (disabled by design until ANX-04).
+- Round 3 (dist8): range bar PASS at 1280/1440/1680 with a pinned and a draft range (`Clear range`, `Ask this range`, `UTC` fully visible; the chip ellipses only when needed, full text in its title); shared `.an-range` regression on screens 05 and 01 PASS (screen 01 at 1280 now ellipses its unbound note instead of hiding `UTC`; title on that note is F6-22); 0 console errors.
+- Shots: `tmp/shots/s3/` (191), `round2/`, `round3/` on the Mac, not committed.
+
+**Decisions:** DX-104…DX-110 (`IMPL:ANX-00_DECISIONS.md`). **Gaps:** BR-49 (session-less import affordance). **Accepted divergences from the hi-fi:** line plot of `mean_rel_close` over `k` instead of bars (DX-106), canonical JSON code on one wrapped line, enforcement rows in Details, fixture identity text (DX-109), cold-entry Import source disabled (DX-110).
+
+**Reuse report:** ActionRow unchanged; plot table reuses `an-artifact-table` / `an-table`; chips reuse the `an-chip` tones; drawer rows reuse `an-kv`; `EnforcementList` is one component for Expand and Details; Composer Actions popover change shared by every AI Native screen; no new dependency.
+
+**NOT_RUN:** REAL venue / dataset path (BR-04); keyboard range selection (candles are mouse-only, spec ABSENT); live Nest boot with the analysis flag and the local runner (F6-15); pytest lane (BR-48).
+
+**Next:** S4 = ANX-04 drafts, preview, Register DRAFT (plan v2).

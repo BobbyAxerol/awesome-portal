@@ -69,3 +69,15 @@ Decisions: `ANX-00_DECISIONS.md` DX-01…DX-87 plus the package rows. Gaps: `INT
 | `phase-reports/ANX-03.md`, `API_AND_TOOL.md` §16, `INTEGRATION_GAPS.md` BR-36…BR-48, `ANX-00_DECISIONS.md` DX-91…DX-103 + DX-S3-B1-1…18 + DX-S3-C1-1…11, `F6_TODO.md`, `ACTION_TRACEABILITY.md` §9, `COMMIT_PLAN.md` "S3 wave 1", `commit_plan_s3w1.py` | S3-PD1, Fable | report, contracts, gaps, decisions, follow-ups, traceability, commit order | — |
 
 Decisions: `ANX-00_DECISIONS.md` DX-01…DX-103 plus the package rows. Gaps: `INTEGRATION_GAPS.md` BR-00…BR-48 (BR-36…BR-48 OPEN; BR-42 enforcement part resolved by S3-C1). Follow-ups `F6_TODO.md` F6-01…F6-19. Not run: deployment transport, container, runner kill path, browser.
+
+## ANX-03 S3 wave 2 · added 2026-10-23 · analysis read model, screen 02 Write Indicator Path B
+
+| File | Package | What it is | Checks run |
+|---|---|---|---|
+| `patches/s3w2-over-4010ed90.patch` | Opus 5.5 (merge of S3-B1-F1, S3-A1, A1-F1, F-04, lead fixes DX-107/108 and the round 2 range bar CSS) | 33 files over `4010ed90`: 9 new, 24 modified, +6 517 −32; sha256-16 `aba61486453d1530` | scope guard 33 rows PASS; `git apply --check` clean |
+| control-api `session.contract.ts`, `analysis/{analysis.contract, analysis.ingest, analysis.service, local-runner}.ts`, `test/ai-native-analysis.spec.ts` | S3-B1-F1 | enforcement on the attempt, `code.rendered`, `AiNativePlotSpecRow`, runner `-I -B` | server DB lane 292 passed |
+| openapi, d.ts, snapshot, `result.schema.json` `$defs.PlotSpecRow` | S3-B1-F1 | additive components | 516 files match; contracts 1 147 |
+| frontend `screens/{WriteIndicator, AnalysisCard, MarketPane, MarketResolver}.tsx`, `state/{writeIndicator, useAnalysis}.ts`, `api/analysisClient.ts`, shell/composer changes, tests | S3-A1, A1-F1, F-04 | screen 02 Path B | 15 files 240 passed both machines; tsc 0 ai-native |
+| `phase-reports/ANX-03.md` wave 2, `ANX-00_DECISIONS.md` DX-104…DX-110, `INTEGRATION_GAPS.md` BR-49, `F6_TODO.md` F6-17/18 DONE + F6-20/21, `COMMIT_PLAN.md` "S3 wave 2", `commit_plan_s3w2.py`, `ACTION_TRACEABILITY.md` §10 | lead | wave 2 documentation | PV7 rounds 1–3 |
+
+Decisions: DX-01…DX-110 plus the package rows. Gaps: BR-00…BR-49.
