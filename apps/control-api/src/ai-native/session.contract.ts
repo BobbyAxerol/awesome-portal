@@ -375,6 +375,73 @@ export const AiNativeEvidenceCardSchema = z.object({
   open_path: z.string().regex(/^\/research\/quantbt\/runs\/rrun_[a-f0-9]{32}\/evidence$/),
 }).strict();
 
+// ------------------------------------------------------------- read receipt
+
+/**
+ * S2 (ANX-02, DX-69/DX-70): the V11 §12 retrieval groups a research reader
+ * belongs to. One reader per group; `lexical_discovery` is the bounded
+ * per-workspace identifier index (DX-71).
+ */
+export const AI_NATIVE_READ_GROUPS = [
+  "alpha_source_version",
+  "runtime_capabilities",
+  "data_requested_spec",
+  "run_library_progress",
+  "evidence_claims",
+  "split_folds",
+  "search_trials",
+  "freeze_selection",
+  "execution_replay_native",
+  "series_episodes",
+  "compare_lineage",
+  "reports_artifacts_metadata",
+  "lexical_discovery",
+] as const;
+export const AiNativeReadGroupSchema = z.enum(AI_NATIVE_READ_GROUPS);
+/** A historical read and a current-source read are different operations and never merge (HF-V11-05). */
+export const AiNativeReadLaneSchema = z.enum(["HISTORICAL", "CURRENT_SOURCE"]);
+/** RF-05 CG-P13-09 refusal states of the retained current-source lane, carried verbatim. */
+export const AiNativeReadLaneStateSchema = z.enum(["PENDING_SOURCE", "PENDING_RETENTION", "NOT_RETAINED_LEGACY", "NOT_RETAINED_TERMINAL"]);
+
+/**
+ * The only envelope of a research read (DX-70). `complete` is false whenever
+ * a page, a budget cut or a section drop happened (V11 §12.7): a reader never
+ * cuts and says complete. `absence` carries the upstream typed absence
+ * verbatim (`PENDING_*`, `NOT_PUBLISHED`, `NOT_APPLICABLE`, a lane conflict
+ * with its `lane_state`, or `NOT_AVAILABLE_IN_PROCESS`), never a zero.
+ */
+export const AiNativeReadReceiptSchema = z.object({
+  kind: z.literal("READ_RECEIPT"),
+  /** The upstream openapi operationId that was read (for example `researchEvidenceHubGetV1`). */
+  operation_id: z.string().regex(/^research[A-Za-z0-9]{2,120}$/),
+  group: AiNativeReadGroupSchema,
+  source_kind: AiNativeEvidenceSourceKindSchema,
+  ref: z.object({
+    run_id: AiNativeRefSchema.optional(),
+    alpha_id: AiNativeRefSchema.optional(),
+    lane: AiNativeReadLaneSchema.optional(),
+    revision: z.string().min(1).max(200).optional(),
+    etag: z.string().min(1).max(200).optional(),
+  }).strict(),
+  read_at_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: z.string().min(1).max(2_048).nullable(),
+  truncated: z.boolean(),
+  row_count: z.number().int().nonnegative().max(1_000_000).optional(),
+  absence: z.object({
+    code: AiNativeReasonCodeSchema,
+    detail: z.string().min(1).max(500),
+    lane_state: AiNativeReadLaneStateSchema.optional(),
+  }).strict().optional(),
+}).strict().superRefine((value, context) => {
+  if (value.complete && (value.truncated || value.continuation !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a truncated or continued read is never complete" });
+  }
+});
+
+/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`). */
+export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema]);
+
 export const AiNativeUsageSummaryLineSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
   input_total_tokens: TokenCountSchema.nullable(),
@@ -668,8 +735,8 @@ export const AiNativeToolCallCompletedPayloadSchema = z.object({
   truncated: z.boolean(),
   failure_code: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).nullable(),
   summary: z.string().min(1).max(500).nullable(),
-  /** NA-05: present only on a SUCCEEDED `research.read_evidence`; a reload rebuilds the card from this event. */
-  card: AiNativeEvidenceCardSchema.optional(),
+  /** NA-05: present only on a SUCCEEDED `research.read_evidence`; a reload rebuilds the card from this event. S2: or a `READ_RECEIPT` of a research reader (DX-70). */
+  card: AiNativeToolCardSchema.optional(),
 }).strict();
 
 export const AiNativeInteractionRequestedPayloadSchema = z.object({
@@ -955,6 +1022,11 @@ export type AiNativeUsageSummary = z.infer<typeof AiNativeUsageSummarySchema>;
 export type AiNativeEvent = z.infer<typeof AiNativeEventSchema>;
 export type AiNativeEvidenceSourceKind = z.infer<typeof AiNativeEvidenceSourceKindSchema>;
 export type AiNativeEvidenceCard = z.infer<typeof AiNativeEvidenceCardSchema>;
+export type AiNativeReadGroup = z.infer<typeof AiNativeReadGroupSchema>;
+export type AiNativeReadLane = z.infer<typeof AiNativeReadLaneSchema>;
+export type AiNativeReadLaneState = z.infer<typeof AiNativeReadLaneStateSchema>;
+export type AiNativeReadReceipt = z.infer<typeof AiNativeReadReceiptSchema>;
+export type AiNativeToolCard = z.infer<typeof AiNativeToolCardSchema>;
 export type AiNativeEventType = z.infer<typeof AiNativeEventTypeSchema>;
 export type AiNativeStreamTerminalFrame = z.infer<typeof AiNativeStreamTerminalFrameSchema>;
 export type AiNativeStreamHeartbeat = z.infer<typeof AiNativeStreamHeartbeatSchema>;

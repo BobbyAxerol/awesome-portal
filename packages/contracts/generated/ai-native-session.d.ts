@@ -466,6 +466,49 @@ export interface components {
             claims: "NOT_READ";
             open_path: string;
         };
+        /**
+         * @description S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group.
+         * @enum {unknown}
+         */
+        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery";
+        /**
+         * @description A historical read and a current-source read are different operations with different receipts and are never merged.
+         * @enum {unknown}
+         */
+        ReadLane: "HISTORICAL" | "CURRENT_SOURCE";
+        /**
+         * @description Refusal state of the retained current-source lane, carried verbatim from the upstream 409.
+         * @enum {unknown}
+         */
+        ReadLaneState: "PENDING_SOURCE" | "PENDING_RETENTION" | "NOT_RETAINED_LEGACY" | "NOT_RETAINED_TERMINAL";
+        /** @description S2 (ANX-02): the only envelope of a research read, persisted as the card of its tool.call.completed event. complete is false whenever a page, a budget cut or a section drop happened; absence carries the upstream typed absence verbatim (PENDING_*, NOT_PUBLISHED, NOT_APPLICABLE, a lane conflict with its lane_state, or NOT_AVAILABLE_IN_PROCESS), never a zero. */
+        AiNativeReadReceipt: {
+            /** @constant */
+            kind: "READ_RECEIPT";
+            /** @description The upstream openapi operationId that was read. */
+            operation_id: string;
+            group: components["schemas"]["ReadGroup"];
+            source_kind: components["schemas"]["EvidenceSourceKind"];
+            ref: {
+                run_id?: components["schemas"]["Ref"];
+                alpha_id?: components["schemas"]["Ref"];
+                lane?: components["schemas"]["ReadLane"];
+                revision?: string;
+                etag?: string;
+            };
+            read_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            complete: boolean;
+            continuation: string | null;
+            truncated: boolean;
+            row_count?: number;
+            absence?: {
+                code: components["schemas"]["ReasonCode"];
+                detail: string;
+                lane_state?: components["schemas"]["ReadLaneState"];
+            };
+        };
+        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). */
+        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"];
         /** @description Missing counters are null with availability, never 0. */
         UsageSummaryLine: {
             availability: components["schemas"]["UsageAvailability"];
@@ -766,8 +809,8 @@ export interface components {
             truncated: boolean;
             failure_code: string | null;
             summary: string | null;
-            /** @description NA-05: present only on a SUCCEEDED research.read_evidence (optional, additive). */
-            card?: components["schemas"]["AiNativeEvidenceCard"];
+            /** @description NA-05: present only on a SUCCEEDED research.read_evidence (optional, additive). S2: or the READ_RECEIPT of a research reader, also on a FAILED lane conflict. */
+            card?: components["schemas"]["AiNativeToolCard"];
         };
         InteractionRequestedPayload: {
             interaction: components["schemas"]["Interaction"];

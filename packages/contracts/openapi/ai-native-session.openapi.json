@@ -1900,6 +1900,175 @@
           }
         }
       },
+      "ReadGroup": {
+        "description": "S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group.",
+        "enum": [
+          "alpha_source_version",
+          "runtime_capabilities",
+          "data_requested_spec",
+          "run_library_progress",
+          "evidence_claims",
+          "split_folds",
+          "search_trials",
+          "freeze_selection",
+          "execution_replay_native",
+          "series_episodes",
+          "compare_lineage",
+          "reports_artifacts_metadata",
+          "lexical_discovery"
+        ]
+      },
+      "ReadLane": {
+        "description": "A historical read and a current-source read are different operations with different receipts and are never merged.",
+        "enum": [
+          "HISTORICAL",
+          "CURRENT_SOURCE"
+        ]
+      },
+      "ReadLaneState": {
+        "description": "Refusal state of the retained current-source lane, carried verbatim from the upstream 409.",
+        "enum": [
+          "PENDING_SOURCE",
+          "PENDING_RETENTION",
+          "NOT_RETAINED_LEGACY",
+          "NOT_RETAINED_TERMINAL"
+        ]
+      },
+      "AiNativeReadReceipt": {
+        "type": "object",
+        "description": "S2 (ANX-02): the only envelope of a research read, persisted as the card of its tool.call.completed event. complete is false whenever a page, a budget cut or a section drop happened; absence carries the upstream typed absence verbatim (PENDING_*, NOT_PUBLISHED, NOT_APPLICABLE, a lane conflict with its lane_state, or NOT_AVAILABLE_IN_PROCESS), never a zero.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "operation_id",
+          "group",
+          "source_kind",
+          "ref",
+          "read_at_utc_ms",
+          "complete",
+          "continuation",
+          "truncated"
+        ],
+        "properties": {
+          "kind": {
+            "const": "READ_RECEIPT"
+          },
+          "operation_id": {
+            "type": "string",
+            "description": "The upstream openapi operationId that was read.",
+            "pattern": "^research[A-Za-z0-9]{2,120}$"
+          },
+          "group": {
+            "$ref": "#/components/schemas/ReadGroup"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/EvidenceSourceKind"
+          },
+          "ref": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "run_id": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "alpha_id": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "lane": {
+                "$ref": "#/components/schemas/ReadLane"
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "etag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          },
+          "read_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "row_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "absence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "detail"
+            ],
+            "properties": {
+              "code": {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "lane_state": {
+                "$ref": "#/components/schemas/ReadLaneState"
+              }
+            }
+          }
+        },
+        "if": {
+          "required": [
+            "complete"
+          ],
+          "properties": {
+            "complete": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "truncated": {
+              "const": false
+            },
+            "continuation": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "AiNativeToolCard": {
+        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind).",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AiNativeEvidenceCard"
+          },
+          {
+            "$ref": "#/components/schemas/AiNativeReadReceipt"
+          }
+        ]
+      },
       "UsageSummaryLine": {
         "type": "object",
         "description": "Missing counters are null with availability, never 0.",
@@ -3312,8 +3481,8 @@
             ]
           },
           "card": {
-            "description": "NA-05: present only on a SUCCEEDED research.read_evidence (optional, additive).",
-            "$ref": "#/components/schemas/AiNativeEvidenceCard"
+            "description": "NA-05: present only on a SUCCEEDED research.read_evidence (optional, additive). S2: or the READ_RECEIPT of a research reader, also on a FAILED lane conflict.",
+            "$ref": "#/components/schemas/AiNativeToolCard"
           }
         }
       },
