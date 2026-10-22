@@ -7,8 +7,8 @@ contract_version: 1.0.0-proposed
 owner: P            # Bobby, provider bridge
 author: T           # thanhvuong, consumer proposal for Bobby's review
 category: P_CONTRACT_DEPENDENCY
-baseline_commit_sha: TO_BE_PROVIDED_BY_BOBBY_FULL_SHA
-snap_checked: origin/docs/research-loop-plan@d3d99f26
+baseline_commit_sha: 7818d5631e0da37563bca5715fd46d40b66ef1de   # received 2026-10-22; the contract text was written against d3d99f26 and nothing bridge-related moved upstream (no ai-native file exists there)
+snap_checked: primus-origin/docs/research-loop-plan@7818d563 (first read at d3d99f26)
 runtime_tested: false
 ```
 

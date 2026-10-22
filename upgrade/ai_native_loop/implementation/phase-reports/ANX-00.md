@@ -13,7 +13,7 @@ ANX-00 · Start Receipt, exact scope, runtime and field inventory, action tracea
 
 **HiFi/spec version / upstream contract snapshot / bridge version:**
 - Hi-fi v5.0-P4, bundle sha256/16 `9f8aef86a269849c`; numbered bundle `4a3a1d0f865d9b2d`; guide v1.1 `be754e69b7a53935`; handoff V11 `6697a2bb57e766b5` · `IMPL:START_RECEIPT.md`.
-- Upstream contract snapshot: SNAP `d3d99f26`, 17 `research-*.openapi.json`, 47 operations inventoried · `IMPL:RUNTIME_INVENTORY.md`, `IMPL:INTEGRATION_MATRIX.md`; `upstream_contract_snapshot_ref: TO_BE_RECORDED_AT_ANX_00` until the baseline.
+- Upstream contract snapshot: first read at SNAP `d3d99f26` (17 `research-*.openapi.json`, 47 operations); re-diffed on the baseline `7818d563` on 2026-10-22 (23 files, 63 operations, package R2) · `IMPL:RUNTIME_INVENTORY.md`, `IMPL:INTEGRATION_MATRIX.md`; `upstream_contract_snapshot_ref: TO_BE_RECORDED_AT_ANX_00` until the baseline.
 - Bridge version: consumer draft `1.0.0-proposed`, 8 schemas + 19 fixtures · `IMPL:PROVIDER_BRIDGE_CONTRACT_V1.md`, `IMPL:bridge/`. Bobby has published no bridge contract · BR-03.
 
 **Scope: allowed files, wiring exceptions, protected files changed = 0:**

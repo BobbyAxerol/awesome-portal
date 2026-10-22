@@ -25,7 +25,7 @@ upstream_contract_snapshot_ref: 7818d5631e0da37563bca5715fd46d40b66ef1de   # inv
 pre_baseline_snapshot: d3d99f26e531c0003415797b932cf2377215a478
 mac_baseline_debt: "On a case-insensitive filesystem (macOS) a pristine 7818d563 shows 22 tsc errors and 19 failing frontend test files (research/* import casing dataDeclaration vs DataDeclaration, execution/* realtime); identical with and without the ANX-01 patch; none in ai-native; src/styles/tokens.test.ts passes 26/26 (DX-27 closed, DX-58)."
 scope_manifest_ref: upgrade/ai_native_loop/implementation/scope/SCOPE_MANIFEST.yaml (PROPOSED; placed under scope/ by bootstrap.sh)
-dev_environment_ref: TO_BE_CONFIRMED_FROM_EXISTING_PERMISSION   # cell research-preview, identity test, hostname: not granted yet (grant G1–G7 open since FG-07)
+dev_environment_ref: NOT_GRANTED   # BR-04: server test cell 127.0.0.1:55432 (portal_control) is used for DB specs; no cell with a readable QuantBT run for thanhvuong yet (grant G1–G7 open since FG-07)
 ```
 
 ## Observations recorded before the baseline (facts, not decisions)
