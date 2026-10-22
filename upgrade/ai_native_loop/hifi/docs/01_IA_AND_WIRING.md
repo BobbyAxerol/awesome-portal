@@ -19,6 +19,8 @@
 > v4.3 (PLAN-v43, Fable, docs E, 2026-10-13): the **accessibility pass** from guide v0.4 §26.4 (the base portal UI/UX guide, not upgrade guide V1, which is unchanged). Nothing visible changed: no word, colour or layout. 00–06 chrome gains landmarks (`role="banner"`, `role="navigation"` `aria-label="Portal"`, `role="main"`) and a reduced-motion rule; on 01–06 the Details drawer, `Expand` and Library panels are dialogs with `aria-modal`, focus moves into the top-most one and returns to its opener (§7), icon-only buttons are named, and the Activity list is `aria-live="polite"`. §15 maps every §26.4 bullet to where and how it is drawn; it is not part of the §14 matrix. Decisions VD-V43-* are in `03_BACKEND_DEPENDENCIES.md` §3 and §4.9.
 
 > v5.0 (package E, 2026-10-16): the pack adopts **guide v1.1** (`upgrade/ai_native_loop/AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md`, 2026-10-14, sha256 `be754e69b7a53935`; authority order in `00_README.md` §0). The seven screen specs are rewritten on the twelve-section layout of guide §25.1 and the flow specs F00–F06 are merged into them (sections 1, 2, 3, 5, 10, 11); `docs/flows/` is removed (history at git `839d7da`). New here: §16 loop map and context handoffs (§3), §17 state axes and the shared projection (§5, RV45-01), §18 action catalog (§7), §19 frontend shell contract (§8) and §20 coverage ladder (§25.4), which is now the current coverage view; §13 and §14 stay as history. §1 and the gate reading of §3 / §11 are superseded by the per-action model (guide §6.2: no single gate). The html 00–06 is unchanged in P1 (v4.5 mock); where it shows pre-guide behaviour the specs mark `mock: DIVERGES (P2)`.
+>
+> 2026-10-22 · V1.1 ownership update (thanhvuong) · §16.7 owner pointer, §17 event line, §18.2 and §19.3 owner notes, new §19.6 traceability and §19.7 card rule, §20 columns `Evidence ref` and `Owner V1.1`.
 
 ## 1. The v2 story mapping (one loop, six steps)
 
@@ -864,6 +866,8 @@ Not every component must resolve to chat (I01); each tool declares its minimum c
 
 The authority matrix (data snapshot, artifact service, registry, Research admission, QuantBT evidence, orchestration, research metadata, resolver, Execution Loop) is reproduced per field in every spec §6 (`authority` column) and per capability in `03_BACKEND_DEPENDENCIES.md` §6. The do-not list of guide §1.2 (no standalone chatbot, no second financial kernel, no copied WFO / Run / Evidence screens, no service account impersonating the user, no live execution, no change to the protected Delta kernel, no copied chart product) is the pack's clean-room rule set (`00_README.md` §4, CLAUDE.md rule 6); each item maps to a non-goal in the specs §1.
 
+V1.1 pointer: owner per module is V11 §2.1; the backlog owner per item is `upgrade/ai_native_loop/implementation/OWNERSHIP_AND_GAPS.md`.
+
 ### 16.8 Unknown enum values (guide §26.3)
 
 A read-only client that meets an enum value it does not know keeps the raw value, shows it as `<value> · not supported by this client`, and never maps it to a completed or healthy state. The hi-fi draws no such case; the rule binds the FE shell (04_PORTAL_WIRING §8.4, 05_ACCEPTANCE §7).
@@ -898,6 +902,8 @@ One read model per `session_id + view_context_id` (`[UPGRADE]` `GET /sessions/{s
 - `artifact_refs`, typed counters and `pending_attention[]`.
 
 The snapshot is a projection of the authorities' facts, **not a second authority**. When upstream is late the UI shows `as_of` / sync pending instead of guessing completion. A Results panel may be pinned to another run, but then it says so ("Pinned to run …", guide wording, drawn in 05 `recover` since v5.0 P2 (dock `Pinned to run run_p17_probe_7f2a · A w1`)).
+
+V1.1: each event carries `event_id`, scope, sequence and schema version; V11 §8.3.
 
 ### 17.3 `ActionAffordance` (§5.3)
 
@@ -955,7 +961,7 @@ The mode button describes how the agent works; the API still checks everything. 
 | Register DRAFT | `alpha.register_draft` | canonical Import receipt / version | 03, 04, 06 |
 | Prepare experiment | `experiments.prepare` | draft / ready plan; no preflight by default | 01–06 |
 | Approve & queue | `experiments.approve` | approval + dispatch intent; no fake run | 01, 02, 03 (disabled there), 04 |
-| Review remaining work | `experiments.prepare_remaining` | revision / scope for nodes not admitted | 04 (naming vs `experiments.review_remaining` + `experiments.dispatch_remaining`: VD-V50-04-2, CODEX) |
+| Review remaining work | `experiments.prepare_remaining` | revision / scope for nodes not admitted | 04 (naming vs `experiments.review_remaining` + `experiments.dispatch_remaining`: VD-V50-04-2, CODEX) · **V1.1:** action id chosen by thanhvuong, VD-V50-04-2 T closes |
 | Reconcile submission | `commands.reconcile` | canonical lookup; never a new intent | 04 |
 | Retry review | `reviews.request` | review attempt; zero new QuantBT runs | 05 |
 | Accept decision | `decisions.accept` | profile / decision revision | 06 |
@@ -1013,6 +1019,8 @@ Opening / closing Details creates no manifest and no compute. Autosave is deboun
 
 The resolver input, allowlisted target keys, `return_context_ref`, entry actions and the rule "card AVAILABLE vs action `requires_run`" are in `04_PORTAL_WIRING.md` §8.1–§8.6 (VD-V50-X-11 asks Bobby and codex for the descriptor change). Browser Back never re-dispatches a mutation; a GET never creates a task or job.
 
+V1.1: the resolver is AI Native and built by thanhvuong; entry actions inside QuantBT screens are a Bobby patch, V11 §4.2.
+
 ### 19.4 Error and interaction contract (§8.4)
 
 - Every action error says what persisted and what did not, a short reason and the next valid action; the raw reason code is in Details.
@@ -1027,6 +1035,23 @@ The resolver input, allowlisted target keys, `return_context_ref`, entry actions
 - Meaningful normal text ≥ 4.5:1, large text ≥ 3:1; inactive controls and decoration are exceptions. Colour alone never distinguishes preview / evidence / stale. Charts have a text alternative and a keyboard inspector.
 - In this pack: `ink-mute` is not used for meaningful text (VD-V50-X-10, P2); the token value itself stays VD-V43-X-1 with Bobby. The v4.3 facts (landmarks, dialogs, focus) are in §15; VD-V43-X-2 (tablet) and VD-V43-X-3 (headings) stay open.
 
+### 19.6 Traceability from screen to test, V1.1
+
+Every drawn label is traced along one chain, V11 §6.2. The rows live in `upgrade/ai_native_loop/implementation/ACTION_TRACEABILITY.md`; this table names the source of each link.
+
+| Link | Source of truth |
+|---|---|
+| screen + fixture view + label | the html fixture view and the spec section 8.4 copy inventory |
+| spec action | spec section 5 of the screen |
+| `action_id` | §18.2 of this file and the spec section 5 `action_id` column |
+| FE handler | the `ActionDispatcher` of §19.1, one handler per `action_id` |
+| backend operation | `03_BACKEND_DEPENDENCIES.md` §6 row and the openapi operation at the baseline |
+| test | spec section 11 id, `05_ACCEPTANCE.md` §1 UXB id and §10 runtime row |
+
+### 19.7 Card availability is not action availability, V1.1
+
+A card that is `AVAILABLE` is navigation only; `requires_run` and `requires_alpha` are evaluated per action, never per card. Cold entry is REQUIRED_BY_V11 §16.3. The per-card detail stays in `04_PORTAL_WIRING.md` §8.5.
+
 ## 20. Coverage ladder (guide §25.4)
 
 The current coverage view (v5.0). It replaces "drawn or not" (§13, §14) with the ladder SPECIFIED → CONTRACT_DEFINED → MOCKED → IMPLEMENTED → INTEGRATION_TESTED → QUALIFIED, plus NOT_ENABLED for an optional or switched-off capability. One row per capability, taken from the section 11 rows of the seven specs and from AN-BE-01…10 (guide §9.2). Every reached level names its evidence; an unreached level reads `none`.
@@ -1037,64 +1062,66 @@ Rules (RULES item 3, guide §1.4):
 - **MOCKED** = the html draws the required behaviour (v5.0 P2 html; before P2 the v4.5 html): `yes` when the spec rows are MATCHES, `partial` when some are MATCHES / partial and others DIVERGES / ABSENT; `no` when every row is DIVERGES or ABSENT (the html shows older behaviour or nothing). v5.0 P2 (2026-10-16): the MOCKED cell of 24 rows was recomputed from the P2 spec section 11 mock columns (rows marked `(P2)`; 55 acceptance rows moved to MATCHES / partial, none moved down); the sha table below is the P2 html. Html sha256 (16 hex, v5.0 P2 html; the v4.5 html at `839d7da` was H00 `c4e0448f6ea7626b` · H01 `1c5a6335cc4f5359` · H02 `5c45effa56815e74` · H03 `04310e77002206b5` · H04 `f0983fcf8847d549` · H05 `e9262baf9c366e88` · H06 `2d9069ab8f6a9c39`): H00 `03f6a4f10d3b6934` · H01 `5d626cd4c3c28c97` · H02 `073a75c15c3e62cd` · H03 `bad3e4147de9ffa9` · H04 `9bf972e9129a9e43` · H05 `501a61146d239913` · H06 `cf2df68cb29946d2`. Acceptance ids `NN-A..` are the guide-derived rows of each spec's section 11.
 - **IMPLEMENTED, INTEGRATION_TESTED, QUALIFIED**: none for every row; a mock is never promoted (guide §1.4, §26.5).
 
-| Id | Capability (guide §) | AN-BE | SPECIFIED | CONTRACT_DEFINED | MOCKED | IMPLEMENTED | INTEGRATION_TESTED | QUALIFIED | NOT_ENABLED |
-|---|---|---|---|---|---|---|---|---|---|
-| CL-01 | Open chat without alpha, data or run (I01, §6.2, §11.4) | 05, 09 | §6.2; 01 §5, 02 §2 | C02 | yes · H01 · 01-A02 | none | none | none | no |
-| CL-02 | E1 candle analysis without an alpha (RV45-02, §15.2–15.3, VS-A) | 01, 06, 09 | §6.2, §6.3, §15; 01 §3, 02 §3 | C02 | yes · H01 · H02 · 01-A01, 02-A05, 02-A26 (VD-V50-02-2) (P2) | none | none | none | no |
-| CL-03 | E1 formula analysis without market data (§11.4) | 09 | §11.4; 01-A03, 02-A04 | none | no · ABSENT | none | none | none | no |
-| CL-04 | Bounded sandbox: limits, egress block, timeout, truncation, rerun (§15.1, §19.3) | 09 (01 bounded validation) | §15.1–15.2; 02 §9 | none | yes · H02 · 02-A25 (in copy) | none | none | none | no |
-| CL-05 | Episodes and event study with censored / overlapping counts (§15.4) | 06 | §15.4; 02 §6 | none | yes · H02 · 02-A22 | none | none | none | no |
-| CL-06 | Context pins independent; context revision; running task not retargeted (§6.2) | 09 | §6.2; 01 §5 | none | yes · H01 · 01-A06 (P2) | none | none | none | no |
-| CL-07 | Workspace draft from blank / template with provenance, never shown as registry `DRAFT` (§4.1, §6.2) | 09 | §4.1, §6.2; 01 §5 | C01 (`SourceRef`) | yes · H01 · 01-A07 (P2) | none | none | none | no |
-| CL-08 | Save brief with CAS (§6.2) | 09 (no §11.2 family, VD-V50-01-3) | §6.2; 01 §5 | none | no · 01-A08 ABSENT | none | none | none | no |
-| CL-09 | Focus conversation with composer and context chips (RV45-07, §8.4) | frontend | §8.4; 01–06 §8 | none | yes · H01 · H02 · H05 · H06 · 01-A09, 02-A08, 05-A06, 06-A15 (VD-V50-X-5) (P2) | none | none | none | no |
-| CL-10 | Provider failure keeps the turn; retry is a new attempt; no tool repeated (§16.5, §20, VS-F) | 09 | §20, §22.6; 01 §9, 02 §9 | C08 | partial · H01 · 01-A10 partial (T056 drawn, T057 not; P3) | none | none | none | no |
-| CL-11 | Provider egress policy; no unauthorised fallback (§21.2) | 05 | §21.2; 01 §9 | none | no · 01-A11 ABSENT | none | none | none | no |
-| CL-12 | Late response after a context switch never paints into another alpha (§8.1) | frontend, 05 | §8.1; 01-A12, 02-A09, 03-A05 | none | no · ABSENT | none | none | none | no |
-| CL-13 | Strict command envelope: unknown fields rejected, decimals as strings, large ids exact (§4.4, §11.3) | all `[UPGRADE]` families | §11.3; 01-A13, 02-A19, 03-A18 | C02 | no · ABSENT | none | none | none | no |
-| CL-14 | Proposal → atomic Apply (source + plot binding), Reject, Undo as restore checkpoint, CAS (§6.3) | 07, 09 | §6.3; 02 §5, 03 §5 | none | partial · H02 · 02-A13 partial, 02-A15, 02-A14 ABSENT, 03-A10 ABSENT (VD-V50-02-1, 02-4, 02-5) (P2) | none | none | none | no |
-| CL-15 | Same-loader preview; parity with the engine; `close[:-1]` slice; pan invariance (§6.3, §18.4) | 01, 06 | §6.3; 02 §5, 03 §5 | none | partial · H02 · 02-A01 (fixture JS port); H03 · 03-A21 (in copy); 02-A23 DIVERGES | none | none | none | no |
-| CL-16 | Chart scene / patch: style change keeps digests; marker time kept; threshold drag writes nothing; no executable patch (§18.1–18.3) | 07 | §18.1–18.3; 02 §8.1 | none | no · 02-A20, 02-A24, 04-A11 ABSENT | none | none | none | no |
-| CL-17 | Registered version read-only; editing it opens a branch | Import `[BASELINE]` | §6.3, §6.4; 02 §2, 03 §2, 06 §5 | none | yes · H02 · 02-A16; H03 · 03-A11; H06 · 06-A06 | none | none | none | no |
-| CL-18 | Stale by dependency when source / data / pins change (§5.4) | 01, 09 | §5.4; 02 §4, 03 §4 | none | partial · H03 · 03-A12 (`recover`); 02-A17 ABSENT | none | none | none | no |
-| CL-19 | Check candidate: native gate receipt, gate order from the receipt, local advisory kept apart (§6.4, §14.1) | 01, Import `[BASELINE]` | §6.4; 03 §5 | none | yes · H03 · 03-A09 (VD-V50-03-2, 03-3) (P2) | none | none | none | no |
-| CL-20 | E2 validation, parity and preserved-definition receipts with scope / tolerance (§15.5, VS-B) | 01 | §15.5, §22.2; 03 §5, §6 | none | partial · H03 · 03-A22, 03-A01 ABSENT (VD-V50-03-4) (P2) | none | none | none | no |
-| CL-21 | Register DRAFT before evidence; already-registered bytes resolve to the canonical version; native semver reasons (I12, RV45-04) | Import `[BASELINE]` + facade | §6.4, §6.7, §14.1; 03 §5, 06 §5 | none | partial · H03 · H04 · H06 · 04-A01, 03-A14, 03-A15 partial, 06-A02, 06-A07, 03-A13 ABSENT, 03-A16 ABSENT (P2) | none | none | none | no |
-| CL-22 | Comparability with a difference list; `CONFOUNDED` (§12.4) | 02, 10 | §12.4; 03 §6, 04 §6 | C03 | partial · H03 · 03-A19 (`recover`); 04-A12 ABSENT | none | none | none | no |
-| CL-23 | Experiment compiler: finite plan, `INCOMPLETE` vs `READY_TO_APPROVE`, new revision on scope change (§12.1–12.3) | 02, 09 | §12; 04 §4, §5 | C03 | partial · H04 · 04-A10, 04-A11 ABSENT (P2) | none | none | none | no |
-| CL-24 | One approval bound to the plan digest; approve is not an admitted run (I06, RV45-05, §13.1) | 09 | §13.1; 04 §5 | C04, C08 | yes · H04 · 04-A02 (P2) | none | none | none | no |
-| CL-25 | Command dedupe at the run authority; reconcile an unknown submit; deliberate rerun is a new intent (§13.2–13.4) | 02, 09 | §13.2–13.4, §14.6; 04 §5, §9 | C05, C08 | partial · H04 · 04-A15 partial, 04-A03, 04-A17, 04-A14 ABSENT, 04-A18 ABSENT (P2) | none | none | none | no |
-| CL-26 | Grant expiry beside an admitted run; remaining work re-planned (§13.1, §6.5) | 09 | §6.5, §13.1; 04 §4 | C05 | partial · H04 · 04-A05, 04-A16 partial (P2) | none | none | none | no |
-| CL-27 | Canonical node counts; reused runs never double-counted (§6.5, §12.5) | 02, 10 | §6.5, §12.5; 04 §4, 05 §6 | C03, C05 | partial · H04 · H05 · 04-A13, 05-A04, 05-A17, 06-A11 ABSENT (P2) | none | none | none | no |
-| CL-28 | Shared resource governor: quota, waiting for resource, manual + AI contention (§19.1–19.4) | 09 | §19; 04 §9 | none | partial · H04 `quota` / `recover` labels; 04-A22 ABSENT | none | none | none | no |
-| CL-29 | Session snapshot + SSE: refresh keeps one session; ordered, deduplicated events (§10.5) | 09 | §10.5, §11.2; 00 §4, 04 §7 | C05 | no · 00-A03, 04-A07, 04-A19 ABSENT | none | none | none | no |
-| CL-30 | One projection per selected scope; pinned panel labelled (RV45-01, I10, §5.2) | 09 | §5.2; every spec §4 | C05 | yes · H00 · H02 · H03 · H04 · H05 · H06 · 02-A11, 03-A07, 04-A08, 05-A08, 06-A14, 00-A07 (VD-V50-X-3) (P2) | none | none | none | no |
-| CL-31 | Task controls with backend acknowledgement; Stop agent leaves the run running (I09, §7.3) | 09 | §7.3; 04 §5, 05 §5 | none | partial · H04 · 04-A20; controls drawn without acknowledgement (§18.3) | none | none | none | no |
-| CL-32 | Cancel run (§7.3) | Research authority | §7.3; 04 §5 | none | yes · H04 typed `NOT_AVAILABLE` | none | none | none | yes · no cancellation contract (03_BE §5) |
-| CL-33 | Evidence read: typed value union, lanes never combined, windows ≠ folds, `TRADE_COUNT` not fills, no unsourced numbers (§6.6, §14.4) | 08 | §6.6, §14.4; 05 §6 | C06 | yes · H05 · 05-A02, 05-A12, 05-A14, 05-A01, 05-A13 (P2) | none | none | none | no |
-| CL-34 | Complete readout with available evidence, possibly INCONCLUSIVE (VS-D) | 08, 10 | §22.4; 05 §3 | C06 | yes · H05 · 05-A18 (VD-V50-05-1) (P2) | none | none | none | no |
-| CL-35 | Review attempt / retry with zero new runs; terminal run with pending evidence stays bound (§7.2, §12.2) | 09 | §7.2; 05 §5 | C05, C08 | yes · H05 · 05-A10, 05-A11, 05-A20; H04 · 04-A21 partial | none | none | none | no |
-| CL-36 | Observation ≠ assessment ≠ decision; pending evidence saves no relation; deprioritise ≠ reject (RV45-03, §17.4) | 10 | §17.4; 05 §4, 06 §4 | C07 | partial · H05 · H06 · 05-A03, 05-A15, 06-A03, 06-A08 ABSENT (VD-V50-06-2, 06-3) (P2) | none | none | none | no |
-| CL-37 | Accept decision against the expected profile revision; supersede on accept; concurrent decisions CAS (§17.3, §17.5) | 10 | §17.3–17.5; 06 §5 | C07 | partial · H06 `dc_0003` supersedes `dc_0002` on accept (VD-V44-06-1); 06-A09 ABSENT | none | none | none | no |
-| CL-38 | Retrieval with ACL / cutoff before the model; top-k marked `PARTIAL` (§17.1–17.2) | 10 | §17.1–17.2; 05 §7 | none | no · 05-A16 ABSENT | none | none | none | no |
-| CL-39 | Exposure ledger per evaluation unit, inherited on branch (§17.6, VS-G) | 10 | §17.6, §22.7; 06 §6 | none | yes · H06 · 06-A04, 06-A18 (VD-V50-X-4) (P2) | none | none | none | no |
-| CL-40 | Source-only next draft with provenance; post-register goes straight to 04 (§6.7) | 09, Import | §6.7; 06 §3, 03 §10, 04 §2 | none | partial · H03 · H06 · 06-A05, 03-A04, 06-A01, 04-A06 ABSENT (VD-V50-06-5) (P2) | none | none | none | no |
-| CL-41 | Research parent ≠ registry `supersedes` (§4.2) | 10 | §4.2; 06 §6 | none | partial · H06 · 06-A10 (`derived_from_source`; stems untyped) | none | none | none | no |
-| CL-42 | Capsule export: refs only, ACL / egress / redaction receipt (§17.8) | 10 | §17.8; 06 §5 | none | yes · H06 · 06-A12 (P2) | none | none | none | no |
-| CL-43 | Loop Map Resume / landing read model; empty state; other workspaces hidden (§6.1) | 09 (no §11.2 family, VD-V50-00-1) | §6.1; 00 §3, §6 | none | partial · H00 · 00-A03 ABSENT, 00-A04 ABSENT, 00-A07, 00-A11 (P2) | none | none | none | no |
-| CL-44 | Opening a screen (GET) creates nothing (§8.3) | frontend | §8.3; 00 §5 | none | yes · H00 · 00-A02 (static) | none | none | none | no |
-| CL-45 | Capability scope: a closed capability blocks only its action; E1 read and imported execution shown apart (§4.3, §15.3) | 03, 06 | §4.3, §6.1, §15.3; 00 §3, 01 §6 | none | yes · H00 · H01 · 00-A06, 01-A15 (VD-V50-01-1) (P2) | none | none | none | no |
-| CL-46 | Context-aware navigation resolver: allowlist, return context, Portal entry actions (§8.3, §14.5, VS-E) | 05, 09 | §8.3, §14.5; `04_PORTAL_WIRING.md` §8; every spec §10 | none | partial · H00 · 00-A08, 00-A09 ABSENT, 02-A10 ABSENT, 03-A06 ABSENT, 05-A07 ABSENT, 05-A19 ABSENT (P2) | none | none | none | no |
-| CL-47 | Authorized source read for editor and agent (§11.2 note, §14.6) | 05, 09 | §11.2, §14.6; 01–06 §7 | C01 (`SourceRef`) | partial · H01–H06 Source tab renders an in-file fixture string | none | none | none | no |
-| CL-48 | Authoring baseline guarded: `plots` rejected in output v1; crashed artifact never `READY` (§14.2) | 01, Import `[BASELINE]` | §14.2; 02-A18, 02-A19, 03-A17 | none | no · ABSENT | none | none | none | no |
-| CL-49 | Causal checks: prefix perturbation, higher-timeframe / timezone leakage (§15.5) | 01 | §15.5; 02-A21, 03-A20 | none | no · ABSENT | none | none | none | no |
-| CL-50 | Accessibility: 1280 / 1440 / 1680, keyboard, inline disabled reasons, contrast 4.5:1 (§8.5) | frontend | §8.5; every spec §8.5 | none | partial · H00 · H01 · H06 · 04-A09 partial, 05-A09 partial, 00-A10, 01-A16, 02-A12 partial, 03-A08 partial, 06-A16 (VD-V50-X-2, X-10) (P2) | none | none | none | no |
-| CL-51 | Detailed QuantBT event projection: markers, inspector, pagination (AN-BE-08) | 08 | §9.2, §14.1; 05 §6 | none | partial · H05 QuantBT layer group `proposed`, no markers | none | none | none | no |
-| CL-52 | Route expansion for imported alphas (AN-BE-03 `[OPTIONAL]`, OD-2) | 03 | §1.1, §9.2; 00 §3 | none | yes · H00 `capability` typed `PROFILE_NOT_OPENED` | none | none | none | yes · `[OPTIONAL]` (§1.1, §26.4) |
-| CL-53 | Approved helper library (AN-BE-04 `[OPTIONAL]`, OD-3) | 04 | §1.1, §9.2; 01–06 §8 (Library) | none | yes · H01–H06 `portal library · NOT_AVAILABLE` | none | none | none | yes · `[OPTIONAL]` |
-| CL-54 | Condition trace (AN-BE-07 optional trace) | 07 | §9.2, §18.1; 02 §6 | none | yes · H02 `condition trace · NOT_PUBLISHED` | none | none | none | yes · `[OPTIONAL]` |
-| CL-55 | External MCP, delegated research and its grant (§21.3) | 05 | §1.1, §21.3; 04 §6 (drawer `grant`) | none | yes · H04 drawer `grant` `NOT_GRANTED`, `delegated research` `NOT_ENABLED` | none | none | none | yes · `[OPTIONAL]` |
-| CL-56 | Secondary model providers (§16.5, §26.1 flag) | 09 | §16.5, §26.1; 06 §5 | none | yes · H06 `Switch provider` disabled by policy | none | none | none | yes · feature flag off (§26.1) |
-| CL-57 | TradingView / MCP chart scope (§18.5) | none | §18.5 | none | no · not drawn | none | none | none | yes · `[OPTIONAL]` |
+| Id | Capability (guide §) | AN-BE | SPECIFIED | CONTRACT_DEFINED | MOCKED | IMPLEMENTED | INTEGRATION_TESTED | QUALIFIED | NOT_ENABLED | Evidence ref | Owner V1.1 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| CL-01 | Open chat without alpha, data or run (I01, §6.2, §11.4) | 05, 09 | §6.2; 01 §5, 02 §2 | C02 | yes · H01 · 01-A02 | none | none | none | no | none | T |
+| CL-02 | E1 candle analysis without an alpha (RV45-02, §15.2–15.3, VS-A) | 01, 06, 09 | §6.2, §6.3, §15; 01 §3, 02 §3 | C02 | yes · H01 · H02 · 01-A01, 02-A05, 02-A26 (VD-V50-02-2) (P2) | none | none | none | no | none | T |
+| CL-03 | E1 formula analysis without market data (§11.4) | 09 | §11.4; 01-A03, 02-A04 | none | no · ABSENT | none | none | none | no | none | T |
+| CL-04 | Bounded sandbox: limits, egress block, timeout, truncation, rerun (§15.1, §19.3) | 09 (01 bounded validation) | §15.1–15.2; 02 §9 | none | yes · H02 · 02-A25 (in copy) | none | none | none | no | none | T |
+| CL-05 | Episodes and event study with censored / overlapping counts (§15.4) | 06 | §15.4; 02 §6 | none | yes · H02 · 02-A22 | none | none | none | no | none | T |
+| CL-06 | Context pins independent; context revision; running task not retargeted (§6.2) | 09 | §6.2; 01 §5 | none | yes · H01 · 01-A06 (P2) | none | none | none | no | none | T |
+| CL-07 | Workspace draft from blank / template with provenance, never shown as registry `DRAFT` (§4.1, §6.2) | 09 | §4.1, §6.2; 01 §5 | C01 (`SourceRef`) | yes · H01 · 01-A07 (P2) | none | none | none | no | none | T |
+| CL-08 | Save brief with CAS (§6.2) | 09 (no §11.2 family, VD-V50-01-3) | §6.2; 01 §5 | none | no · 01-A08 ABSENT | none | none | none | no | none | T |
+| CL-09 | Focus conversation with composer and context chips (RV45-07, §8.4) | frontend | §8.4; 01–06 §8 | none | yes · H01 · H02 · H05 · H06 · 01-A09, 02-A08, 05-A06, 06-A15 (VD-V50-X-5) (P2) | none | none | none | no | none | T |
+| CL-10 | Provider failure keeps the turn; retry is a new attempt; no tool repeated (§16.5, §20, VS-F) | 09 | §20, §22.6; 01 §9, 02 §9 | C08 | partial · H01 · 01-A10 partial (T056 drawn, T057 not; P3) | none | none | none | no | none | T (+P) |
+| CL-11 | Provider egress policy; no unauthorised fallback (§21.2) | 05 | §21.2; 01 §9 | none | no · 01-A11 ABSENT | none | none | none | no | none | T (+P) |
+| CL-12 | Late response after a context switch never paints into another alpha (§8.1) | frontend, 05 | §8.1; 01-A12, 02-A09, 03-A05 | none | no · ABSENT | none | none | none | no | none | T |
+| CL-13 | Strict command envelope: unknown fields rejected, decimals as strings, large ids exact (§4.4, §11.3) | all `[UPGRADE]` families | §11.3; 01-A13, 02-A19, 03-A18 | C02 | no · ABSENT | none | none | none | no | none | T |
+| CL-14 | Proposal → atomic Apply (source + plot binding), Reject, Undo as restore checkpoint, CAS (§6.3) | 07, 09 | §6.3; 02 §5, 03 §5 | none | partial · H02 · 02-A13 partial, 02-A15, 02-A14 ABSENT, 03-A10 ABSENT (VD-V50-02-1, 02-4, 02-5) (P2) | none | none | none | no | none | T |
+| CL-15 | Same-loader preview; parity with the engine; `close[:-1]` slice; pan invariance (§6.3, §18.4) | 01, 06 | §6.3; 02 §5, 03 §5 | none | partial · H02 · 02-A01 (fixture JS port); H03 · 03-A21 (in copy); 02-A23 DIVERGES | none | none | none | no | none | T |
+| CL-16 | Chart scene / patch: style change keeps digests; marker time kept; threshold drag writes nothing; no executable patch (§18.1–18.3) | 07 | §18.1–18.3; 02 §8.1 | none | no · 02-A20, 02-A24, 04-A11 ABSENT | none | none | none | no | none | T |
+| CL-17 | Registered version read-only; editing it opens a branch | Import `[BASELINE]` | §6.3, §6.4; 02 §2, 03 §2, 06 §5 | none | yes · H02 · 02-A16; H03 · 03-A11; H06 · 06-A06 | none | none | none | no | none | T (+Q) |
+| CL-18 | Stale by dependency when source / data / pins change (§5.4) | 01, 09 | §5.4; 02 §4, 03 §4 | none | partial · H03 · 03-A12 (`recover`); 02-A17 ABSENT | none | none | none | no | none | T |
+| CL-19 | Check candidate: native gate receipt, gate order from the receipt, local advisory kept apart (§6.4, §14.1) | 01, Import `[BASELINE]` | §6.4; 03 §5 | none | yes · H03 · 03-A09 (VD-V50-03-2, 03-3) (P2) | none | none | none | no | none | T (+Q) |
+| CL-20 | E2 validation, parity and preserved-definition receipts with scope / tolerance (§15.5, VS-B) | 01 | §15.5, §22.2; 03 §5, §6 | none | partial · H03 · 03-A22, 03-A01 ABSENT (VD-V50-03-4) (P2) | none | none | none | no | none | T |
+| CL-21 | Register DRAFT before evidence; already-registered bytes resolve to the canonical version; native semver reasons (I12, RV45-04) | Import `[BASELINE]` + facade | §6.4, §6.7, §14.1; 03 §5, 06 §5 | none | partial · H03 · H04 · H06 · 04-A01, 03-A14, 03-A15 partial, 06-A02, 06-A07, 03-A13 ABSENT, 03-A16 ABSENT (P2) | none | none | none | no | none | T (+Q) |
+| CL-22 | Comparability with a difference list; `CONFOUNDED` (§12.4) | 02, 10 | §12.4; 03 §6, 04 §6 | C03 | partial · H03 · 03-A19 (`recover`); 04-A12 ABSENT | none | none | none | no | none | T |
+| CL-23 | Experiment compiler: finite plan, `INCOMPLETE` vs `READY_TO_APPROVE`, new revision on scope change (§12.1–12.3) | 02, 09 | §12; 04 §4, §5 | C03 | partial · H04 · 04-A10, 04-A11 ABSENT (P2) | none | none | none | no | none | T |
+| CL-24 | One approval bound to the plan digest; approve is not an admitted run (I06, RV45-05, §13.1) | 09 | §13.1; 04 §5 | C04, C08 | yes · H04 · 04-A02 (P2) | none | none | none | no | none | T |
+| CL-25 | Command dedupe at the run authority; reconcile an unknown submit; deliberate rerun is a new intent (§13.2–13.4) | 02, 09 | §13.2–13.4, §14.6; 04 §5, §9 | C05, C08 | partial · H04 · 04-A15 partial, 04-A03, 04-A17, 04-A14 ABSENT, 04-A18 ABSENT (P2) | none | none | none | no | none | T (+Q) |
+| CL-26 | Grant expiry beside an admitted run; remaining work re-planned (§13.1, §6.5) | 09 | §6.5, §13.1; 04 §4 | C05 | partial · H04 · 04-A05, 04-A16 partial (P2) | none | none | none | no | none | T |
+| CL-27 | Canonical node counts; reused runs never double-counted (§6.5, §12.5) | 02, 10 | §6.5, §12.5; 04 §4, 05 §6 | C03, C05 | partial · H04 · H05 · 04-A13, 05-A04, 05-A17, 06-A11 ABSENT (P2) | none | none | none | no | none | T |
+| CL-28 | Shared resource governor: quota, waiting for resource, manual + AI contention (§19.1–19.4) | 09 | §19; 04 §9 | none | partial · H04 `quota` / `recover` labels; 04-A22 ABSENT | none | none | none | no | none | T (+Q) |
+| CL-29 | Session snapshot + SSE: refresh keeps one session; ordered, deduplicated events (§10.5) | 09 | §10.5, §11.2; 00 §4, 04 §7 | C05 | no · 00-A03, 04-A07, 04-A19 ABSENT | none | none | none | no | none | T |
+| CL-30 | One projection per selected scope; pinned panel labelled (RV45-01, I10, §5.2) | 09 | §5.2; every spec §4 | C05 | yes · H00 · H02 · H03 · H04 · H05 · H06 · 02-A11, 03-A07, 04-A08, 05-A08, 06-A14, 00-A07 (VD-V50-X-3) (P2) | none | none | none | no | none | T |
+| CL-31 | Task controls with backend acknowledgement; Stop agent leaves the run running (I09, §7.3) | 09 | §7.3; 04 §5, 05 §5 | none | partial · H04 · 04-A20; controls drawn without acknowledgement (§18.3) | none | none | none | no | none | T |
+| CL-32 | Cancel run (§7.3) | Research authority | §7.3; 04 §5 | none | yes · H04 typed `NOT_AVAILABLE` | none | none | none | yes · no cancellation contract (03_BE §5) | none | Q |
+| CL-33 | Evidence read: typed value union, lanes never combined, windows ≠ folds, `TRADE_COUNT` not fills, no unsourced numbers (§6.6, §14.4) | 08 | §6.6, §14.4; 05 §6 | C06 | yes · H05 · 05-A02, 05-A12, 05-A14, 05-A01, 05-A13 (P2) | none | none | none | no | none | T (+Q) |
+| CL-34 | Complete readout with available evidence, possibly INCONCLUSIVE (VS-D) | 08, 10 | §22.4; 05 §3 | C06 | yes · H05 · 05-A18 (VD-V50-05-1) (P2) | none | none | none | no | none | T (+Q) |
+| CL-35 | Review attempt / retry with zero new runs; terminal run with pending evidence stays bound (§7.2, §12.2) | 09 | §7.2; 05 §5 | C05, C08 | yes · H05 · 05-A10, 05-A11, 05-A20; H04 · 04-A21 partial | none | none | none | no | none | T (+P) |
+| CL-36 | Observation ≠ assessment ≠ decision; pending evidence saves no relation; deprioritise ≠ reject (RV45-03, §17.4) | 10 | §17.4; 05 §4, 06 §4 | C07 | partial · H05 · H06 · 05-A03, 05-A15, 06-A03, 06-A08 ABSENT (VD-V50-06-2, 06-3) (P2) | none | none | none | no | none | T |
+| CL-37 | Accept decision against the expected profile revision; supersede on accept; concurrent decisions CAS (§17.3, §17.5) | 10 | §17.3–17.5; 06 §5 | C07 | partial · H06 `dc_0003` supersedes `dc_0002` on accept (VD-V44-06-1); 06-A09 ABSENT | none | none | none | no | none | T |
+| CL-38 | Retrieval with ACL / cutoff before the model; top-k marked `PARTIAL` (§17.1–17.2) | 10 | §17.1–17.2; 05 §7 | none | no · 05-A16 ABSENT | none | none | none | no | none | T |
+| CL-39 | Exposure ledger per evaluation unit, inherited on branch (§17.6, VS-G) | 10 | §17.6, §22.7; 06 §6 | none | yes · H06 · 06-A04, 06-A18 (VD-V50-X-4) (P2) | none | none | none | no | none | T |
+| CL-40 | Source-only next draft with provenance; post-register goes straight to 04 (§6.7) | 09, Import | §6.7; 06 §3, 03 §10, 04 §2 | none | partial · H03 · H06 · 06-A05, 03-A04, 06-A01, 04-A06 ABSENT (VD-V50-06-5) (P2) | none | none | none | no | none | T (+Q) |
+| CL-41 | Research parent ≠ registry `supersedes` (§4.2) | 10 | §4.2; 06 §6 | none | partial · H06 · 06-A10 (`derived_from_source`; stems untyped) | none | none | none | no | none | T |
+| CL-42 | Capsule export: refs only, ACL / egress / redaction receipt (§17.8) | 10 | §17.8; 06 §5 | none | yes · H06 · 06-A12 (P2) | none | none | none | no | none | T |
+| CL-43 | Loop Map Resume / landing read model; empty state; other workspaces hidden (§6.1) | 09 (no §11.2 family, VD-V50-00-1) | §6.1; 00 §3, §6 | none | partial · H00 · 00-A03 ABSENT, 00-A04 ABSENT, 00-A07, 00-A11 (P2) | none | none | none | no | none | T |
+| CL-44 | Opening a screen (GET) creates nothing (§8.3) | frontend | §8.3; 00 §5 | none | yes · H00 · 00-A02 (static) | none | none | none | no | none | T |
+| CL-45 | Capability scope: a closed capability blocks only its action; E1 read and imported execution shown apart (§4.3, §15.3) | 03, 06 | §4.3, §6.1, §15.3; 00 §3, 01 §6 | none | yes · H00 · H01 · 00-A06, 01-A15 (VD-V50-01-1) (P2) | none | none | none | no | none | T |
+| CL-46 | Context-aware navigation resolver: allowlist, return context, Portal entry actions (§8.3, §14.5, VS-E) | 05, 09 | §8.3, §14.5; `04_PORTAL_WIRING.md` §8; every spec §10 | none | partial · H00 · 00-A08, 00-A09 ABSENT, 02-A10 ABSENT, 03-A06 ABSENT, 05-A07 ABSENT, 05-A19 ABSENT (P2) | none | none | none | no | none | T (+Q) |
+| CL-47 | Authorized source read for editor and agent (§11.2 note, §14.6) | 05, 09 | §11.2, §14.6; 01–06 §7 | C01 (`SourceRef`) | partial · H01–H06 Source tab renders an in-file fixture string | none | none | none | no | none | Q (+T) |
+| CL-48 | Authoring baseline guarded: `plots` rejected in output v1; crashed artifact never `READY` (§14.2) | 01, Import `[BASELINE]` | §14.2; 02-A18, 02-A19, 03-A17 | none | no · ABSENT | none | none | none | no | none | T (+Q) |
+| CL-49 | Causal checks: prefix perturbation, higher-timeframe / timezone leakage (§15.5) | 01 | §15.5; 02-A21, 03-A20 | none | no · ABSENT | none | none | none | no | none | T |
+| CL-50 | Accessibility: 1280 / 1440 / 1680, keyboard, inline disabled reasons, contrast 4.5:1 (§8.5) | frontend | §8.5; every spec §8.5 | none | partial · H00 · H01 · H06 · 04-A09 partial, 05-A09 partial, 00-A10, 01-A16, 02-A12 partial, 03-A08 partial, 06-A16 (VD-V50-X-2, X-10) (P2) | none | none | none | no | none | T |
+| CL-51 | Detailed QuantBT event projection: markers, inspector, pagination (AN-BE-08) | 08 | §9.2, §14.1; 05 §6 | none | partial · H05 QuantBT layer group `proposed`, no markers | none | none | none | no | none | T (+Q) |
+| CL-52 | Route expansion for imported alphas (AN-BE-03 `[OPTIONAL]`, OD-2) | 03 | §1.1, §9.2; 00 §3 | none | yes · H00 `capability` typed `PROFILE_NOT_OPENED` | none | none | none | yes · `[OPTIONAL]` (§1.1, §26.4) | none | Q |
+| CL-53 | Approved helper library (AN-BE-04 `[OPTIONAL]`, OD-3) | 04 | §1.1, §9.2; 01–06 §8 (Library) | none | yes · H01–H06 `portal library · NOT_AVAILABLE` | none | none | none | yes · `[OPTIONAL]` | none | Q |
+| CL-54 | Condition trace (AN-BE-07 optional trace) | 07 | §9.2, §18.1; 02 §6 | none | yes · H02 `condition trace · NOT_PUBLISHED` | none | none | none | yes · `[OPTIONAL]` | none | T |
+| CL-55 | External MCP, delegated research and its grant (§21.3) | 05 | §1.1, §21.3; 04 §6 (drawer `grant`) | none | yes · H04 drawer `grant` `NOT_GRANTED`, `delegated research` `NOT_ENABLED` | none | none | none | yes · `[OPTIONAL]` | none | T (+Q) |
+| CL-56 | Secondary model providers (§16.5, §26.1 flag) | 09 | §16.5, §26.1; 06 §5 | none | yes · H06 `Switch provider` disabled by policy | none | none | none | yes · feature flag off (§26.1) | none | T (+P) |
+| CL-57 | TradingView / MCP chart scope (§18.5) | none | §18.5 | none | no · not drawn | none | none | none | yes · `[OPTIONAL]` | none | T |
 
 Counts (57 rows; python over the cells; v5.0 P3 — P2 was MOCKED 46 = 25 yes · 21 partial, P1 MOCKED 29 = 13 yes · 16 partial): SPECIFIED 57 · CONTRACT_DEFINED 19 · MOCKED 46 (24 yes · 22 partial; P3 re-marked CL-10 partial after 01-A10 and left CL-25 partial after 04-A15; 11 rows not mocked: backend-only behaviour (strict envelope, egress policy, late-response guard, CAS, replay, quota ledger), the optional TradingView / MCP chart scope and the remaining ABSENT rows listed per row) · IMPLEMENTED 0 · INTEGRATION_TESTED 0 · QUALIFIED 0 · NOT_ENABLED 7 (cancel run + six optional capabilities). The capability-level ladder does not replace the per-test rows of each spec's section 11; it is their roll-up.
+
+V1.1 columns: `Evidence ref` stays `none` and IMPLEMENTED / INTEGRATION_TESTED stay `none` until a runtime receipt exists; `Owner V1.1` follows the AN-BE column through `OWNERSHIP_AND_GAPS.md` §2 and items 24–27 of §3, provider rows CL-10, CL-11, CL-35 and CL-56 add `(+P)`: Q 3 · Q (+T) 1 · T 37 · T (+P) 4 · T (+Q) 12.

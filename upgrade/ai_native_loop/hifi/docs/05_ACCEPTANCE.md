@@ -1,10 +1,12 @@
 # AI Native Loop hi-fi — acceptance pass P3 (v5.0, guide v1.1 §22–§26)
 
-Status: hi-fi acceptance at the **MOCKED** level only (guide §25.4). Baseline: commit `e9810b2` (v5.0 P2) on `docs/ai-native-loop-hifi`; guide v1.1 (`AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md`, sha256 `be754e69b7a53935`). Written 2026-10-16 by Fable with two docs-only Opus packages (A: §1–§2; B: §3, §6a, §7; scratchpad `work/p3/{A,B}.md`, not shipped). Vocabulary (guide §24.1): `PASS` / `FAIL` / `NOT_RUN` / `NOT_APPLICABLE`; for the hi-fi: `MOCKED` · `MOCK_PARTIAL` · `MOCK_ABSENT` · `NOT_APPLICABLE_HIFI (owner)`. Nothing here is a test run on a backend; a mock is never promoted (§26.5).
+Status: hi-fi acceptance at the **MOCKED** level only (guide §25.4). Baseline: commit `e9810b2` (v5.0 P2) on `docs/ai-native-loop-hifi`; guide v1.1 (`AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md`, sha256 `be754e69b7a53935`). Written 2026-10-16 by Fable with two docs-only Opus packages (A: §1–§2; B: §3, §6a, §7; scratchpad `work/p3/{A,B}.md`, not shipped). Vocabulary (guide §24.1): `PASS` / `FAIL` / `NOT_RUN` / `NOT_APPLICABLE`; for the hi-fi: `MOCKED` · `MOCK_PARTIAL` · `MOCK_ABSENT` · `NOT_APPLICABLE_HIFI (owner)`. Nothing here is a test run on a backend; a mock is never promoted (§26.5). V1.1, 2026-10-22: runtime results go to §10; the owner of QA and backend tests is thanhvuong within scope; final acceptance is Bobby's.
 
 What P3 changed in the pack (recorded per screen in `docs/screens/NN_*.md` §8.1 and §12): header row 1 wraps below ~1440 instead of clipping (UXB-T015); the chart toolbar scrolls instead of clipping; chart footer labels on `#f4f2ec` use the default ink (gold measured 4.21:1); 05 readout values wrap; 03 `comparability` reads `CONFOUNDED` (guide §12.4 enum); 06 `recover` agrees with 05 on `fd_0004` (`INCONCLUSIVE · w2 pair confounded · rival 1 still open`); the 06 `Prepare next experiment` title says the hi-fi link opens the 1.1.0 fixture; the 01 / 02 legend info button gets an `aria-label`; six specs gained section 11 rows for the nine UXB ids that no spec cited (00-T22, 01-T35, 02-T37, 03-T42, 04-T13, 05-T14); 01-A10 and 04-A15 re-marked `partial`. Chrome blocks, hex sets, tokens and `support.js` are unchanged (`scratchpad/ainl/audit-p2.sh`).
 
 Sections: 1 UXB traceability · 2 RV45 → tests · 3 VS-A…G journeys · 4 responsive 1280 / 1440 / 1680 · 5 contrast · 6 accessibility · 7 Definition of Done · 8 phase report (§24.1) · 9 verdict and open items.
+
+2026-10-22 · V1.1 ownership update (thanhvuong) · L3 status, §1 runtime columns all NOT_RUN, §1.1 owner line, §7 `Owner V1.1` column, §9.3 split line, new §10 runtime acceptance.
 
 ## 1. UXB-T001…T100 traceability (guide §23)
 
@@ -17,108 +19,108 @@ Method (package A):
 - No status here is PASS (guide §24.1): nothing was run; a mock never goes past MOCKED (§25.4, §26.5).
 
 
-| UXB id | Group | Situation | Spec rows (mock) | Screens / fixture views (grep string) | Hi-fi status | Evidence kind needed | Owner |
-|---|---|---|---|---|---|---|---|
-| T001 | §23.2 | Cold general chat, no alpha / data | 00-A01 M · 01-A02 M · 02-A03 A | 00 `landing` `Start a conversation`; 01 `agent` `retrieval skipped · general question`; 02 none (`study` binds data) | MOCK_PARTIAL | fixture + browser + request log | QA |
-| T002 | §23.2 | E1 formula without market data | 01-A03 A · 02-A04 A | 01, 02 — no analysis-profile view | MOCK_ABSENT | fixture + browser | QA (profile: codex) |
-| T003 | §23.2 | E1 candles without alpha | 01-A01 M · 02-A05 M | 01 `Analyze this`; 02 `study` `source UNBOUND` | MOCKED | fixture + Postgres (no registry side effect) | QA + codex |
-| T004 | §23.2 | Target question, source missing | 01-A04 M · 02-A06 A | 01 `recover` `profile not opened`; 02 none | MOCK_PARTIAL | fixture + browser | QA |
-| T005 | §23.2 | Direct entry 02/03 without draft | 02-A07 M · 03-A03 A | 02 `study` cold panel `Blank study` (5 buttons); 03 none | MOCK_PARTIAL | browser | QA |
-| T006 | §23.2 | Next version from never-run source | 06-A01 M | 06 `source` `no evidence yet` | MOCKED | fixture + browser | QA |
-| T007 | §23.2 | Register, continue research | 03-A04 M · 04-A06 A · 06-A05 M | 03 `registered` `Prepare experiment`; 06 `registered` `Prepare next experiment`; 04 arrival not drawn | MOCK_PARTIAL | browser + receipts | QA |
-| T008 | §23.2 | Focus chat, long analysis | 01-A09 M · 02-A08 M · 05-A06 M · 06-A15 M (split) | Expand dialog `Back to layout` on 01, 02, 05, 06 | MOCKED | browser | QA |
-| T009 | §23.2 | Switch alpha, A response late | 01-A12 A · 02-A09 A · 03-A05 A | none; nearest pattern 02 `pv_0002 response dropped` (preview, not alpha switch) | MOCK_ABSENT | fault injection + browser | QA |
-| T010 | §23.2 | Branch while old task running | 01-A06 P | 01 `Pin to session`, tip `a running task is never retargeted`; source / run pins absent | MOCK_PARTIAL | API + browser | QA |
-| T011 | §23.2 | Evidence handoff + Back | 00-A08 P · 02-A10 A · 03-A06 A · 05-A07 A · 06-A15 A (split) | 00 `Pick a run` picker only; Back restore drawn nowhere | MOCK_PARTIAL | browser (resolver return context) | QA |
-| T012 | §23.2 | Refresh while queued | 00-A03 A · 04-A07 A | would show on 00 Resume, 04 header | NOT_APPLICABLE_HIFI (codex) | Postgres unique check + browser | codex |
-| T013 | §23.2 | Snapshot, same selected node | 00-A07 M · 02-A11 M · 03-A07 M · 04-A08 M (split) · 05-A08 M · 06-A14 M | 00 `counts as the session snapshot shows them at this revision · never recomputed here`; 04 `planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0`; chip = last Activity row (VD-V50-X-3) | MOCKED | fixture snapshot + browser | QA |
-| T014 | §23.2 | Results pinned to other node | 04-A08 A (split) · 05-A08 M | 05 `recover` `Pinned to run run_p17_probe_7f2a · A w1`; 04 `Pinned to` 0 hits | MOCK_PARTIAL | fixture + browser | QA |
-| T015 | §23.2 | 1280/1440/1680, keyboard, contrast | 00-A10 M · 01-A16 M · 02-A12 P · 03-A08 P · 04-A09 P · 05-A09 P · 06-A16 M | `aria-live="polite"` 01–06 (1 each); inline `data-reason` 01–06 (4/7/5/6/7/8); widths 1280 / 1440 / 1680 measured (§4) | MOCK_PARTIAL | browser + contrast (P3 §4, §5) | QA (Fable P3) |
-| T016 | §23.3 | Local pass, native gates not run | 03-A09 M | 03 `local syntax · ok · advisory` + `NOT_RUN` chip | MOCKED | fixture + browser | QA |
-| T017 | §23.3 | Apply source + plot binding | 02-A13 P | 02 `proposal` → Apply, `pv_0002` running; preview failure absent | MOCK_PARTIAL | Postgres + browser | codex + QA |
-| T018 | §23.3 | Proposal base conflict | 02-A14 A · 03-A10 A | conflict notice would show on 02 / 03; not drawn | NOT_APPLICABLE_HIFI (codex) | Postgres CAS | codex |
-| T019 | §23.3 | Undo accepted edit | 02-A15 M | 02 `applied` `Undo to dr_0001` → `dr_0005` | MOCKED | fixture | QA |
-| T020 | §23.3 | Edit registered version | 02-A16 M · 03-A11 M · 06-A06 M | 02/03 `opens a child draft`; 03 `read-only · registered bytes · edits open a child draft`; 06 `READ-ONLY`, `Create next draft` | MOCKED | API 409 + browser | QA + codex |
-| T021 | §23.3 | Source changed, receipt old | 02-A17 A · 03-A12 M | 03 `recover` `re-check required`; 02 proposal `STALE` absent | MOCK_PARTIAL | fixture | QA |
-| T022 | §23.3 | Exact source already registered | 03-A13 A · 06-A07 A (split, 06 §9 row ABSENT) | would show on 03 / 06 registration step | MOCK_ABSENT | real QuantBT Import | codex + QA |
-| T023 | §23.3 | Register before evidence | 03-A14 M · 06-A02 M | 03 `none required for a DRAFT`; 06 `Register 1.2.0` | MOCKED | real QuantBT Import | codex + QA |
-| T024 | §23.3 | Semver conflict / duplicate source | 03-A15 P · 06-A07 P (split) | 03 `semver · registry reason` (placeholder); 06 `a failed gate registers nothing and names its reason`; failure state absent | MOCK_PARTIAL | real QuantBT Import | codex + QA |
-| T025 | §23.3 | Parse TTL expired | 03-A16 A | 03 view not drawn (VD-V50-03-9) | MOCK_ABSENT | real QuantBT Import | codex + QA |
-| T026 | §23.3 | `plots` in output v1 | 02-A18 A · 03-A17 A | rejection would show on 02 / 03 Problems | MOCK_ABSENT | real analyzer | codex + QA |
-| T027 | §23.3 | Artifact crash before metadata | 02-A19 A | — | NOT_APPLICABLE_HIFI (codex) | fault injection + Postgres | codex |
-| T028 | §23.3 | Artifact crash after commit | 02-A19 A | — | NOT_APPLICABLE_HIFI (codex) | fault injection + Postgres | codex |
-| T029 | §23.3 | Unknown fields / invalid unions | 01-A13 A · 02-A19 A · 03-A18 A | — | NOT_APPLICABLE_HIFI (codex) | contract test (C02) | codex |
-| T030 | §23.3 | Large ids, decimal metrics | 02-A19 A | 0 vs absence would show in 05 metric cells | NOT_APPLICABLE_HIFI (codex) | contract test + browser render | codex + QA |
-| T031 | §23.4 | Plan with unresolved source/runtime | 04-A10 M (split) | 04 `recover` `INCOMPLETE` rev 1 | MOCKED | fixture | QA |
-| T032 | §23.4 | Complete plan, no worker | 04-A10 M (split) | 04 `agent` `nothing has been submitted`; drawer `RUNNING → WAITING_APPROVAL → WAITING_RESOURCE` | MOCKED | fixture | QA |
-| T033 | §23.4 | Colour / pane change | 02-A20 A · 04-A11 A | digest in Details drawer; no colour-change view | NOT_APPLICABLE_HIFI (codex) | contract / unit | codex |
-| T034 | §23.4 | Source / pins / window / cost change | 04-A11 A | new revision would show on 04 plan card | NOT_APPLICABLE_HIFI (codex) | unit + fixture | codex |
-| T035 | §23.4 | Intended source difference | 04-A12 A | 04 plan comparability not drawn | MOCK_ABSENT | fixture (C03) | QA (comparator: codex) |
-| T036 | §23.4 | Pair differs in fee outside design | 03-A19 M · 04-A12 A | 03 `recover` `comparability` `CONFOUNDED` + `confounded by` row (P3 fix, A-10); 04 plan comparability not drawn | MOCK_PARTIAL | fixture (C03) | QA (comparator: codex) |
-| T037 | §23.4 | Reuse near-match | 04-A12 A | 04 plan reuse rows; near-match not drawn | MOCK_ABSENT | fixture (C03) | QA (matcher: codex) |
-| T038 | §23.4 | Reuse lost ACL / retention | 04-A12 A | 04 manifest `"on_reuse_unavailable": "PAUSE_FOR_REVIEW"` only; state not drawn | MOCK_ABSENT | fixture | QA (policy: codex) |
-| T039 | §23.4 | Batch 6 nodes, 2 reuse | 04-A13 M | 04 `planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0` | MOCKED | fixture (C03, C05) | QA |
-| T040 | §23.4 | Register idempotent, run API not | 04-A14 A | — | NOT_APPLICABLE_HIFI (codex) | Postgres + feature flag | codex |
-| T041 | §23.4 | Double-click approve | 04-A14 A | button lock on 04 (04 §9) not drawn | NOT_APPLICABLE_HIFI (codex) | Postgres + browser | codex |
-| T042 | §23.4 | Same key, different payload | 04-A14 A | — | NOT_APPLICABLE_HIFI (codex) | Postgres | codex |
-| T043 | §23.4 | Concurrent workers, same node | 04-A14 A | — | NOT_APPLICABLE_HIFI (codex) | Postgres | codex |
-| T044 | §23.4 | Timeout after native commit | 04-A15 M | 04 `recover` `submit outcome unknown`, `receipt not persisted · reconcile with the run source before any retry` | MOCKED | fault injection + Postgres | codex + QA |
-| T045 | §23.4 | 404 from eventual lookup | 04-A15 P (P3) | same chip; `404` 0 hits in 04 (A-13: 04-A15 re-marked partial) | MOCK_PARTIAL | fault injection | codex + QA |
-| T046 | §23.4 | Grant expires before admission | 04-A16 P → M (split) | 04 `recover` `approval EXPIRED 14:34Z · the admitted run keeps running · 3 not started are blocked` | MOCKED | fault injection | codex + QA |
-| T047 | §23.4 | Revoke during dispatch race | 04-A16 P → A (split) | `revoke` 0 hits in 04 | NOT_APPLICABLE_HIFI (codex) | Postgres race | codex |
-| T048 | §23.4 | Pause while request in flight | 04-A16 P (split) | 04 Pause title `never freezes a running run`; in-flight receipt not drawn | MOCK_PARTIAL | fault injection + browser | codex + QA |
-| T049 | §23.4 | Re-approve remaining after unknown | 04-A17 M | 04 `Review remaining work` title `reused and admitted nodes keep their keys`; `Run the rest` disabled `APPROVAL_EXPIRED` | MOCKED | fixture (C05) | QA |
-| T050 | §23.4 | Deliberate rerun, same config | 04-A18 A | rerun-as-new-intent not drawn on 04 | MOCK_ABSENT | fixture | QA |
-| T051 | §23.5 | Out-of-order upstream events | 04-A19 A | — | NOT_APPLICABLE_HIFI (codex) | stream test | codex |
-| T052 | §23.5 | Duplicate SSE events | 04-A19 A | — | NOT_APPLICABLE_HIFI (codex) | stream test | codex |
-| T053 | §23.5 | Cursor expired / gap | 04-A19 A | — | NOT_APPLICABLE_HIFI (codex) | stream test | codex |
-| T054 | §23.5 | Commit order ≠ allocated id | 04-T13 (P3) | 04 §11 row 04-T13 (A-1) | NOT_APPLICABLE_HIFI (codex) | Postgres + stream test | codex |
-| T055 | §23.5 | Worker lease expiry, process alive | 04-T13 (P3) | 04 §11 row 04-T13 (A-2) | NOT_APPLICABLE_HIFI (codex) | Postgres + worker fault | codex |
-| T056 | §23.5 | Provider failure before tool | 01-A10 M (split) | 01 `recover` `provider unavailable`, `Retry when you are ready` | MOCKED | fault injection (provider) | QA + codex |
-| T057 | §23.5 | Provider failure after tool | 01-A10 P (P3 split) · 02-A27 A | after-tool case 0 hits in 01 (A-11: cell split) | MOCK_ABSENT | fault injection (provider) | QA + codex |
-| T058 | §23.5 | Review provider fails after engine | 05-A10 M | 05 `recover` `Retry review` | MOCKED | fixture (C08) + fault injection | QA |
-| T059 | §23.5 | Login expiry / re-auth | 04-A20 A (split) | `re-auth`, `access changed` 0 hits in 04 | MOCK_ABSENT | browser + auth fault | QA |
-| T060 | §23.5 | Stop agent while run running | 04-A20 M (split) | 04 `stops the agent · run_p17_probe_7f2a keeps running · cancel run only from Run Progress`; 01/02/05/06 `cancel run · NOT_AVAILABLE` | MOCKED | browser + task ack | QA |
-| T061 | §23.6 | Terminal run, evidence pending | 04-A21 P · 05-A11 M | 05 `PENDING_RUN_EVIDENCE` (9 hits) | MOCK_PARTIAL | fixture (C05) | QA |
-| T062 | §23.6 | Historical Hub + current-source series | 05-A12 M (split) | 05 `Read historical lane`; `409 RESEARCH_CURRENT_SOURCE_CONFLICT · PENDING_RETENTION` | MOCKED | fixture (C06) | QA |
-| T063 | §23.6 | Hub / series revision differ | 05-A12 A (split) | refetch / coherent pin not drawn | MOCK_ABSENT | fixture (C06) | QA |
-| T064 | §23.6 | Fixed p17 experiment | 05-A13 M (split) · 06-A13 M | 05 `NOT_APPLICABLE · fixed windows`; 05 / 06 `@window` | MOCKED | fixture | QA |
-| T065 | §23.6 | WFO per-fold selection | 05-A13 A (split) | no WFO view (fixture is fixed windows) | MOCK_ABSENT | fixture | QA |
-| T066 | §23.6 | Mode 5 / full-sample calibration | 05-A13 A (split) | not drawn | MOCK_ABSENT | fixture | QA |
-| T067 | §23.6 | TRADE_COUNT position regimes | 05-A14 M | 05 `regimes` | MOCKED | fixture (C06) | QA |
-| T068 | §23.6 | Sampled equity series | 05-A14 M | 05 `WFO equity` → `NOT_APPLICABLE · fixed windows` (render only) | MOCKED | fixture | QA |
-| T069 | §23.6 | Pending / no-ref assessment | 05-A15 M (split) · 06-A03 M | 05 `waiting for evidence`; 06 `dc_0002 · ACCEPT_FOR_NEXT_TEST` | MOCKED | schema test + fixture (C07) | QA + codex |
-| T070 | §23.6 | User accepts deprioritize | 05-A15 n.a. (split) · 06-A08 A | 06 `Deprioritize with a reason` offered; accepted state not drawn | MOCK_ABSENT | API + DB assertion | QA + codex |
-| T071 | §23.6 | Concurrent profile decisions | 06-A09 A | reload / diff / merge on 06 not drawn | NOT_APPLICABLE_HIFI (codex) | Postgres race | codex |
-| T072 | §23.6 | `supersedes` ≠ research parent | 06-A10 M | 06 `derived_from_source` | MOCKED | API + browser | QA |
-| T073 | §23.6 | RAG top-k partial history | 05-A16 A | 05 drawer `retrieval · profile + 2 findings · 0.3 s`; `PARTIAL` 0 hits | MOCK_ABSENT | retrieval test + browser | codex + QA |
-| T074 | §23.6 | ACL / cutoff on retrieval / cache | 00-A04 A · 05-A16 A | — | NOT_APPLICABLE_HIFI (codex) | retrieval test, two-workspace fixture | codex |
-| T075 | §23.6 | Future info via summary / note | 06-A04 M | 06 `EXPOSURE_REQUIRES_REVIEW · holdout not read · per evaluation unit` | MOCKED | exposure ledger test | codex + QA |
-| T076 | §23.6 | Branch after holdout read | 06-A04 M | 06 `Branch` title `exposure carried · holdout not reset` | MOCKED | exposure ledger test | codex + QA |
-| T077 | §23.6 | Prefix perturbation | 02-A21 A · 03-A20 A | — | NOT_APPLICABLE_HIFI (codex) | real loader | codex |
-| T078 | §23.6 | HTF / timezone / range boundary | 02-A21 A · 03-A20 A | — | NOT_APPLICABLE_HIFI (codex) | real loader | codex |
-| T079 | §23.6 | Overlapping / censored events | 02-A22 M | 02 event study columns `censored`, `overlapping` | MOCKED | fixture + real data | QA + codex |
-| T080 | §23.6 | Reused run in two experiments | 05-A17 M · 06-A11 A | 05 `2 reused · 3 admitted · 1 skipped`; 06 not drawn | MOCK_PARTIAL | fixture | QA |
-| T081 | §23.7 | Pan / zoom overlap, same anchor | 02-A23 D | 02 Plots lacks timestamp rule / alignment (02 §6) | MOCK_ABSENT | real preview + browser | QA + codex |
-| T082 | §23.7 | `close` vs `close[:-1]` binding | 02-A23 D · 03-A21 Mc | 03 Plots `close[:-1]` (14 hits) | MOCK_PARTIAL | real preview | codex + QA |
-| T083 | §23.7 | Coarse TF event marker | 02-A24 A | not drawn | MOCK_ABSENT | contract + browser | QA |
-| T084 | §23.7 | Annotation / threshold drag | 02-A24 A | not drawn | MOCK_ABSENT | browser + request log | QA |
-| T085 | §23.7 | Executable chart patch from model | 02-A24 A | — | NOT_APPLICABLE_HIFI (codex) | schema / security test | codex |
-| T086 | §23.7 | Sandbox no network / secrets | 02-A25 Mc | 02 `recover` copy `sandbox wall limit`; `egress` 0 hits | NOT_APPLICABLE_HIFI (infra) | sandbox | infra |
-| T087 | §23.7 | CPU / RAM / pids / wall stress | 02-A25 Mc | 02 `analysis timed out`, `output truncated` | NOT_APPLICABLE_HIFI (infra) | sandbox | infra |
-| T088 | §23.7 | Job needs 4 GiB, 2 GiB free | 04-A22 A | 04 `quota` view, `waiting for resource` (9 hits) | NOT_APPLICABLE_HIFI (infra) | resource test | infra |
-| T089 | §23.7 | Manual + AI contention | 04-A22 A | 04 `quota` view | NOT_APPLICABLE_HIFI (infra) | resource test | infra |
-| T090 | §23.7 | 10–20 sessions, queues, reconnect | 04-T13 (P3) | 04 §11 row 04-T13 (A-3) | NOT_APPLICABLE_HIFI (infra) | load test | infra |
-| T091 | §23.7 | Budget release retry / unknown | 04-T13 (P3) | 04 §11 row 04-T13 (A-4) | NOT_APPLICABLE_HIFI (codex) | Postgres ledger | codex |
-| T092 | §23.7 | Heavy slot holder, other ACL | 00-A04 A | 00 Resume / jobs would hide it | NOT_APPLICABLE_HIFI (codex) | two-workspace fixture | codex |
-| T093 | §23.7 | Unauthorised provider fallback | 01-A11 A | 01 egress consent not drawn; 06 `Switch provider` disabled (not cited) | NOT_APPLICABLE_HIFI (codex) | policy test (provider) | codex |
-| T094 | §23.7 | Prompt injection in docs / code / log | 01-T35 A · 02-T37 A (P3) | rows added (A-5); no injected-text fixture drawn | MOCK_ABSENT | security test (provider) | codex |
-| T095 | §23.7 | Capsule refs-only export | 06-A12 Mc | 06 `refs only · ACL, egress and redaction checked`; egress receipt id absent | NOT_APPLICABLE_HIFI (codex) | egress / redaction test | codex |
-| T096 | §23.7 | Deep-link arbitrary URL | 00-A09 A | 00 §9 `stay on 00`; not drawn | NOT_APPLICABLE_HIFI (codex) | resolver contract test | codex |
-| T097 | §23.7 | Markdown / artifact sanitize | 01-T35 A · 02-T37 A (P3) | rows added (A-6); sanitizing not drawn | MOCK_ABSENT | browser XSS test | QA |
-| T098 | §23.7 | Feature-flag rollback | 00-T22 A (P3) | row added (A-7); `capability` cards only | MOCK_ABSENT | flag test + browser | codex + QA |
-| T099 | §23.7 | Imported SMA real E2E | 03-T42 (P3) | row added (A-8); fixture receipts only | NOT_APPLICABLE_HIFI (codex, QA) | real QuantBT + Postgres + browser | QA + codex |
-| T100 | §23.7 | Built-in Delta regression | 05-T14 (P3) | row added (A-9) | NOT_APPLICABLE_HIFI (codex, QA) | real QuantBT + Postgres + browser | QA + codex |
+| UXB id | Group | Situation | Spec rows (mock) | Screens / fixture views (grep string) | Hi-fi status | Evidence kind needed | Owner | Runtime status | Evidence ref | Commit / build | Run by |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| T001 | §23.2 | Cold general chat, no alpha / data | 00-A01 M · 01-A02 M · 02-A03 A | 00 `landing` `Start a conversation`; 01 `agent` `retrieval skipped · general question`; 02 none (`study` binds data) | MOCK_PARTIAL | fixture + browser + request log | QA | NOT_RUN | none | none | none |
+| T002 | §23.2 | E1 formula without market data | 01-A03 A · 02-A04 A | 01, 02 — no analysis-profile view | MOCK_ABSENT | fixture + browser | QA (profile: codex) | NOT_RUN | none | none | none |
+| T003 | §23.2 | E1 candles without alpha | 01-A01 M · 02-A05 M | 01 `Analyze this`; 02 `study` `source UNBOUND` | MOCKED | fixture + Postgres (no registry side effect) | QA + codex | NOT_RUN | none | none | none |
+| T004 | §23.2 | Target question, source missing | 01-A04 M · 02-A06 A | 01 `recover` `profile not opened`; 02 none | MOCK_PARTIAL | fixture + browser | QA | NOT_RUN | none | none | none |
+| T005 | §23.2 | Direct entry 02/03 without draft | 02-A07 M · 03-A03 A | 02 `study` cold panel `Blank study` (5 buttons); 03 none | MOCK_PARTIAL | browser | QA | NOT_RUN | none | none | none |
+| T006 | §23.2 | Next version from never-run source | 06-A01 M | 06 `source` `no evidence yet` | MOCKED | fixture + browser | QA | NOT_RUN | none | none | none |
+| T007 | §23.2 | Register, continue research | 03-A04 M · 04-A06 A · 06-A05 M | 03 `registered` `Prepare experiment`; 06 `registered` `Prepare next experiment`; 04 arrival not drawn | MOCK_PARTIAL | browser + receipts | QA | NOT_RUN | none | none | none |
+| T008 | §23.2 | Focus chat, long analysis | 01-A09 M · 02-A08 M · 05-A06 M · 06-A15 M (split) | Expand dialog `Back to layout` on 01, 02, 05, 06 | MOCKED | browser | QA | NOT_RUN | none | none | none |
+| T009 | §23.2 | Switch alpha, A response late | 01-A12 A · 02-A09 A · 03-A05 A | none; nearest pattern 02 `pv_0002 response dropped` (preview, not alpha switch) | MOCK_ABSENT | fault injection + browser | QA | NOT_RUN | none | none | none |
+| T010 | §23.2 | Branch while old task running | 01-A06 P | 01 `Pin to session`, tip `a running task is never retargeted`; source / run pins absent | MOCK_PARTIAL | API + browser | QA | NOT_RUN | none | none | none |
+| T011 | §23.2 | Evidence handoff + Back | 00-A08 P · 02-A10 A · 03-A06 A · 05-A07 A · 06-A15 A (split) | 00 `Pick a run` picker only; Back restore drawn nowhere | MOCK_PARTIAL | browser (resolver return context) | QA | NOT_RUN | none | none | none |
+| T012 | §23.2 | Refresh while queued | 00-A03 A · 04-A07 A | would show on 00 Resume, 04 header | NOT_APPLICABLE_HIFI (codex) | Postgres unique check + browser | codex | NOT_RUN | none | none | none |
+| T013 | §23.2 | Snapshot, same selected node | 00-A07 M · 02-A11 M · 03-A07 M · 04-A08 M (split) · 05-A08 M · 06-A14 M | 00 `counts as the session snapshot shows them at this revision · never recomputed here`; 04 `planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0`; chip = last Activity row (VD-V50-X-3) | MOCKED | fixture snapshot + browser | QA | NOT_RUN | none | none | none |
+| T014 | §23.2 | Results pinned to other node | 04-A08 A (split) · 05-A08 M | 05 `recover` `Pinned to run run_p17_probe_7f2a · A w1`; 04 `Pinned to` 0 hits | MOCK_PARTIAL | fixture + browser | QA | NOT_RUN | none | none | none |
+| T015 | §23.2 | 1280/1440/1680, keyboard, contrast | 00-A10 M · 01-A16 M · 02-A12 P · 03-A08 P · 04-A09 P · 05-A09 P · 06-A16 M | `aria-live="polite"` 01–06 (1 each); inline `data-reason` 01–06 (4/7/5/6/7/8); widths 1280 / 1440 / 1680 measured (§4) | MOCK_PARTIAL | browser + contrast (P3 §4, §5) | QA (Fable P3) | NOT_RUN | none | none | none |
+| T016 | §23.3 | Local pass, native gates not run | 03-A09 M | 03 `local syntax · ok · advisory` + `NOT_RUN` chip | MOCKED | fixture + browser | QA | NOT_RUN | none | none | none |
+| T017 | §23.3 | Apply source + plot binding | 02-A13 P | 02 `proposal` → Apply, `pv_0002` running; preview failure absent | MOCK_PARTIAL | Postgres + browser | codex + QA | NOT_RUN | none | none | none |
+| T018 | §23.3 | Proposal base conflict | 02-A14 A · 03-A10 A | conflict notice would show on 02 / 03; not drawn | NOT_APPLICABLE_HIFI (codex) | Postgres CAS | codex | NOT_RUN | none | none | none |
+| T019 | §23.3 | Undo accepted edit | 02-A15 M | 02 `applied` `Undo to dr_0001` → `dr_0005` | MOCKED | fixture | QA | NOT_RUN | none | none | none |
+| T020 | §23.3 | Edit registered version | 02-A16 M · 03-A11 M · 06-A06 M | 02/03 `opens a child draft`; 03 `read-only · registered bytes · edits open a child draft`; 06 `READ-ONLY`, `Create next draft` | MOCKED | API 409 + browser | QA + codex | NOT_RUN | none | none | none |
+| T021 | §23.3 | Source changed, receipt old | 02-A17 A · 03-A12 M | 03 `recover` `re-check required`; 02 proposal `STALE` absent | MOCK_PARTIAL | fixture | QA | NOT_RUN | none | none | none |
+| T022 | §23.3 | Exact source already registered | 03-A13 A · 06-A07 A (split, 06 §9 row ABSENT) | would show on 03 / 06 registration step | MOCK_ABSENT | real QuantBT Import | codex + QA | NOT_RUN | none | none | none |
+| T023 | §23.3 | Register before evidence | 03-A14 M · 06-A02 M | 03 `none required for a DRAFT`; 06 `Register 1.2.0` | MOCKED | real QuantBT Import | codex + QA | NOT_RUN | none | none | none |
+| T024 | §23.3 | Semver conflict / duplicate source | 03-A15 P · 06-A07 P (split) | 03 `semver · registry reason` (placeholder); 06 `a failed gate registers nothing and names its reason`; failure state absent | MOCK_PARTIAL | real QuantBT Import | codex + QA | NOT_RUN | none | none | none |
+| T025 | §23.3 | Parse TTL expired | 03-A16 A | 03 view not drawn (VD-V50-03-9) | MOCK_ABSENT | real QuantBT Import | codex + QA | NOT_RUN | none | none | none |
+| T026 | §23.3 | `plots` in output v1 | 02-A18 A · 03-A17 A | rejection would show on 02 / 03 Problems | MOCK_ABSENT | real analyzer | codex + QA | NOT_RUN | none | none | none |
+| T027 | §23.3 | Artifact crash before metadata | 02-A19 A | — | NOT_APPLICABLE_HIFI (codex) | fault injection + Postgres | codex | NOT_RUN | none | none | none |
+| T028 | §23.3 | Artifact crash after commit | 02-A19 A | — | NOT_APPLICABLE_HIFI (codex) | fault injection + Postgres | codex | NOT_RUN | none | none | none |
+| T029 | §23.3 | Unknown fields / invalid unions | 01-A13 A · 02-A19 A · 03-A18 A | — | NOT_APPLICABLE_HIFI (codex) | contract test (C02) | codex | NOT_RUN | none | none | none |
+| T030 | §23.3 | Large ids, decimal metrics | 02-A19 A | 0 vs absence would show in 05 metric cells | NOT_APPLICABLE_HIFI (codex) | contract test + browser render | codex + QA | NOT_RUN | none | none | none |
+| T031 | §23.4 | Plan with unresolved source/runtime | 04-A10 M (split) | 04 `recover` `INCOMPLETE` rev 1 | MOCKED | fixture | QA | NOT_RUN | none | none | none |
+| T032 | §23.4 | Complete plan, no worker | 04-A10 M (split) | 04 `agent` `nothing has been submitted`; drawer `RUNNING → WAITING_APPROVAL → WAITING_RESOURCE` | MOCKED | fixture | QA | NOT_RUN | none | none | none |
+| T033 | §23.4 | Colour / pane change | 02-A20 A · 04-A11 A | digest in Details drawer; no colour-change view | NOT_APPLICABLE_HIFI (codex) | contract / unit | codex | NOT_RUN | none | none | none |
+| T034 | §23.4 | Source / pins / window / cost change | 04-A11 A | new revision would show on 04 plan card | NOT_APPLICABLE_HIFI (codex) | unit + fixture | codex | NOT_RUN | none | none | none |
+| T035 | §23.4 | Intended source difference | 04-A12 A | 04 plan comparability not drawn | MOCK_ABSENT | fixture (C03) | QA (comparator: codex) | NOT_RUN | none | none | none |
+| T036 | §23.4 | Pair differs in fee outside design | 03-A19 M · 04-A12 A | 03 `recover` `comparability` `CONFOUNDED` + `confounded by` row (P3 fix, A-10); 04 plan comparability not drawn | MOCK_PARTIAL | fixture (C03) | QA (comparator: codex) | NOT_RUN | none | none | none |
+| T037 | §23.4 | Reuse near-match | 04-A12 A | 04 plan reuse rows; near-match not drawn | MOCK_ABSENT | fixture (C03) | QA (matcher: codex) | NOT_RUN | none | none | none |
+| T038 | §23.4 | Reuse lost ACL / retention | 04-A12 A | 04 manifest `"on_reuse_unavailable": "PAUSE_FOR_REVIEW"` only; state not drawn | MOCK_ABSENT | fixture | QA (policy: codex) | NOT_RUN | none | none | none |
+| T039 | §23.4 | Batch 6 nodes, 2 reuse | 04-A13 M | 04 `planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0` | MOCKED | fixture (C03, C05) | QA | NOT_RUN | none | none | none |
+| T040 | §23.4 | Register idempotent, run API not | 04-A14 A | — | NOT_APPLICABLE_HIFI (codex) | Postgres + feature flag | codex | NOT_RUN | none | none | none |
+| T041 | §23.4 | Double-click approve | 04-A14 A | button lock on 04 (04 §9) not drawn | NOT_APPLICABLE_HIFI (codex) | Postgres + browser | codex | NOT_RUN | none | none | none |
+| T042 | §23.4 | Same key, different payload | 04-A14 A | — | NOT_APPLICABLE_HIFI (codex) | Postgres | codex | NOT_RUN | none | none | none |
+| T043 | §23.4 | Concurrent workers, same node | 04-A14 A | — | NOT_APPLICABLE_HIFI (codex) | Postgres | codex | NOT_RUN | none | none | none |
+| T044 | §23.4 | Timeout after native commit | 04-A15 M | 04 `recover` `submit outcome unknown`, `receipt not persisted · reconcile with the run source before any retry` | MOCKED | fault injection + Postgres | codex + QA | NOT_RUN | none | none | none |
+| T045 | §23.4 | 404 from eventual lookup | 04-A15 P (P3) | same chip; `404` 0 hits in 04 (A-13: 04-A15 re-marked partial) | MOCK_PARTIAL | fault injection | codex + QA | NOT_RUN | none | none | none |
+| T046 | §23.4 | Grant expires before admission | 04-A16 P → M (split) | 04 `recover` `approval EXPIRED 14:34Z · the admitted run keeps running · 3 not started are blocked` | MOCKED | fault injection | codex + QA | NOT_RUN | none | none | none |
+| T047 | §23.4 | Revoke during dispatch race | 04-A16 P → A (split) | `revoke` 0 hits in 04 | NOT_APPLICABLE_HIFI (codex) | Postgres race | codex | NOT_RUN | none | none | none |
+| T048 | §23.4 | Pause while request in flight | 04-A16 P (split) | 04 Pause title `never freezes a running run`; in-flight receipt not drawn | MOCK_PARTIAL | fault injection + browser | codex + QA | NOT_RUN | none | none | none |
+| T049 | §23.4 | Re-approve remaining after unknown | 04-A17 M | 04 `Review remaining work` title `reused and admitted nodes keep their keys`; `Run the rest` disabled `APPROVAL_EXPIRED` | MOCKED | fixture (C05) | QA | NOT_RUN | none | none | none |
+| T050 | §23.4 | Deliberate rerun, same config | 04-A18 A | rerun-as-new-intent not drawn on 04 | MOCK_ABSENT | fixture | QA | NOT_RUN | none | none | none |
+| T051 | §23.5 | Out-of-order upstream events | 04-A19 A | — | NOT_APPLICABLE_HIFI (codex) | stream test | codex | NOT_RUN | none | none | none |
+| T052 | §23.5 | Duplicate SSE events | 04-A19 A | — | NOT_APPLICABLE_HIFI (codex) | stream test | codex | NOT_RUN | none | none | none |
+| T053 | §23.5 | Cursor expired / gap | 04-A19 A | — | NOT_APPLICABLE_HIFI (codex) | stream test | codex | NOT_RUN | none | none | none |
+| T054 | §23.5 | Commit order ≠ allocated id | 04-T13 (P3) | 04 §11 row 04-T13 (A-1) | NOT_APPLICABLE_HIFI (codex) | Postgres + stream test | codex | NOT_RUN | none | none | none |
+| T055 | §23.5 | Worker lease expiry, process alive | 04-T13 (P3) | 04 §11 row 04-T13 (A-2) | NOT_APPLICABLE_HIFI (codex) | Postgres + worker fault | codex | NOT_RUN | none | none | none |
+| T056 | §23.5 | Provider failure before tool | 01-A10 M (split) | 01 `recover` `provider unavailable`, `Retry when you are ready` | MOCKED | fault injection (provider) | QA + codex | NOT_RUN | none | none | none |
+| T057 | §23.5 | Provider failure after tool | 01-A10 P (P3 split) · 02-A27 A | after-tool case 0 hits in 01 (A-11: cell split) | MOCK_ABSENT | fault injection (provider) | QA + codex | NOT_RUN | none | none | none |
+| T058 | §23.5 | Review provider fails after engine | 05-A10 M | 05 `recover` `Retry review` | MOCKED | fixture (C08) + fault injection | QA | NOT_RUN | none | none | none |
+| T059 | §23.5 | Login expiry / re-auth | 04-A20 A (split) | `re-auth`, `access changed` 0 hits in 04 | MOCK_ABSENT | browser + auth fault | QA | NOT_RUN | none | none | none |
+| T060 | §23.5 | Stop agent while run running | 04-A20 M (split) | 04 `stops the agent · run_p17_probe_7f2a keeps running · cancel run only from Run Progress`; 01/02/05/06 `cancel run · NOT_AVAILABLE` | MOCKED | browser + task ack | QA | NOT_RUN | none | none | none |
+| T061 | §23.6 | Terminal run, evidence pending | 04-A21 P · 05-A11 M | 05 `PENDING_RUN_EVIDENCE` (9 hits) | MOCK_PARTIAL | fixture (C05) | QA | NOT_RUN | none | none | none |
+| T062 | §23.6 | Historical Hub + current-source series | 05-A12 M (split) | 05 `Read historical lane`; `409 RESEARCH_CURRENT_SOURCE_CONFLICT · PENDING_RETENTION` | MOCKED | fixture (C06) | QA | NOT_RUN | none | none | none |
+| T063 | §23.6 | Hub / series revision differ | 05-A12 A (split) | refetch / coherent pin not drawn | MOCK_ABSENT | fixture (C06) | QA | NOT_RUN | none | none | none |
+| T064 | §23.6 | Fixed p17 experiment | 05-A13 M (split) · 06-A13 M | 05 `NOT_APPLICABLE · fixed windows`; 05 / 06 `@window` | MOCKED | fixture | QA | NOT_RUN | none | none | none |
+| T065 | §23.6 | WFO per-fold selection | 05-A13 A (split) | no WFO view (fixture is fixed windows) | MOCK_ABSENT | fixture | QA | NOT_RUN | none | none | none |
+| T066 | §23.6 | Mode 5 / full-sample calibration | 05-A13 A (split) | not drawn | MOCK_ABSENT | fixture | QA | NOT_RUN | none | none | none |
+| T067 | §23.6 | TRADE_COUNT position regimes | 05-A14 M | 05 `regimes` | MOCKED | fixture (C06) | QA | NOT_RUN | none | none | none |
+| T068 | §23.6 | Sampled equity series | 05-A14 M | 05 `WFO equity` → `NOT_APPLICABLE · fixed windows` (render only) | MOCKED | fixture | QA | NOT_RUN | none | none | none |
+| T069 | §23.6 | Pending / no-ref assessment | 05-A15 M (split) · 06-A03 M | 05 `waiting for evidence`; 06 `dc_0002 · ACCEPT_FOR_NEXT_TEST` | MOCKED | schema test + fixture (C07) | QA + codex | NOT_RUN | none | none | none |
+| T070 | §23.6 | User accepts deprioritize | 05-A15 n.a. (split) · 06-A08 A | 06 `Deprioritize with a reason` offered; accepted state not drawn | MOCK_ABSENT | API + DB assertion | QA + codex | NOT_RUN | none | none | none |
+| T071 | §23.6 | Concurrent profile decisions | 06-A09 A | reload / diff / merge on 06 not drawn | NOT_APPLICABLE_HIFI (codex) | Postgres race | codex | NOT_RUN | none | none | none |
+| T072 | §23.6 | `supersedes` ≠ research parent | 06-A10 M | 06 `derived_from_source` | MOCKED | API + browser | QA | NOT_RUN | none | none | none |
+| T073 | §23.6 | RAG top-k partial history | 05-A16 A | 05 drawer `retrieval · profile + 2 findings · 0.3 s`; `PARTIAL` 0 hits | MOCK_ABSENT | retrieval test + browser | codex + QA | NOT_RUN | none | none | none |
+| T074 | §23.6 | ACL / cutoff on retrieval / cache | 00-A04 A · 05-A16 A | — | NOT_APPLICABLE_HIFI (codex) | retrieval test, two-workspace fixture | codex | NOT_RUN | none | none | none |
+| T075 | §23.6 | Future info via summary / note | 06-A04 M | 06 `EXPOSURE_REQUIRES_REVIEW · holdout not read · per evaluation unit` | MOCKED | exposure ledger test | codex + QA | NOT_RUN | none | none | none |
+| T076 | §23.6 | Branch after holdout read | 06-A04 M | 06 `Branch` title `exposure carried · holdout not reset` | MOCKED | exposure ledger test | codex + QA | NOT_RUN | none | none | none |
+| T077 | §23.6 | Prefix perturbation | 02-A21 A · 03-A20 A | — | NOT_APPLICABLE_HIFI (codex) | real loader | codex | NOT_RUN | none | none | none |
+| T078 | §23.6 | HTF / timezone / range boundary | 02-A21 A · 03-A20 A | — | NOT_APPLICABLE_HIFI (codex) | real loader | codex | NOT_RUN | none | none | none |
+| T079 | §23.6 | Overlapping / censored events | 02-A22 M | 02 event study columns `censored`, `overlapping` | MOCKED | fixture + real data | QA + codex | NOT_RUN | none | none | none |
+| T080 | §23.6 | Reused run in two experiments | 05-A17 M · 06-A11 A | 05 `2 reused · 3 admitted · 1 skipped`; 06 not drawn | MOCK_PARTIAL | fixture | QA | NOT_RUN | none | none | none |
+| T081 | §23.7 | Pan / zoom overlap, same anchor | 02-A23 D | 02 Plots lacks timestamp rule / alignment (02 §6) | MOCK_ABSENT | real preview + browser | QA + codex | NOT_RUN | none | none | none |
+| T082 | §23.7 | `close` vs `close[:-1]` binding | 02-A23 D · 03-A21 Mc | 03 Plots `close[:-1]` (14 hits) | MOCK_PARTIAL | real preview | codex + QA | NOT_RUN | none | none | none |
+| T083 | §23.7 | Coarse TF event marker | 02-A24 A | not drawn | MOCK_ABSENT | contract + browser | QA | NOT_RUN | none | none | none |
+| T084 | §23.7 | Annotation / threshold drag | 02-A24 A | not drawn | MOCK_ABSENT | browser + request log | QA | NOT_RUN | none | none | none |
+| T085 | §23.7 | Executable chart patch from model | 02-A24 A | — | NOT_APPLICABLE_HIFI (codex) | schema / security test | codex | NOT_RUN | none | none | none |
+| T086 | §23.7 | Sandbox no network / secrets | 02-A25 Mc | 02 `recover` copy `sandbox wall limit`; `egress` 0 hits | NOT_APPLICABLE_HIFI (infra) | sandbox | infra | NOT_RUN | none | none | none |
+| T087 | §23.7 | CPU / RAM / pids / wall stress | 02-A25 Mc | 02 `analysis timed out`, `output truncated` | NOT_APPLICABLE_HIFI (infra) | sandbox | infra | NOT_RUN | none | none | none |
+| T088 | §23.7 | Job needs 4 GiB, 2 GiB free | 04-A22 A | 04 `quota` view, `waiting for resource` (9 hits) | NOT_APPLICABLE_HIFI (infra) | resource test | infra | NOT_RUN | none | none | none |
+| T089 | §23.7 | Manual + AI contention | 04-A22 A | 04 `quota` view | NOT_APPLICABLE_HIFI (infra) | resource test | infra | NOT_RUN | none | none | none |
+| T090 | §23.7 | 10–20 sessions, queues, reconnect | 04-T13 (P3) | 04 §11 row 04-T13 (A-3) | NOT_APPLICABLE_HIFI (infra) | load test | infra | NOT_RUN | none | none | none |
+| T091 | §23.7 | Budget release retry / unknown | 04-T13 (P3) | 04 §11 row 04-T13 (A-4) | NOT_APPLICABLE_HIFI (codex) | Postgres ledger | codex | NOT_RUN | none | none | none |
+| T092 | §23.7 | Heavy slot holder, other ACL | 00-A04 A | 00 Resume / jobs would hide it | NOT_APPLICABLE_HIFI (codex) | two-workspace fixture | codex | NOT_RUN | none | none | none |
+| T093 | §23.7 | Unauthorised provider fallback | 01-A11 A | 01 egress consent not drawn; 06 `Switch provider` disabled (not cited) | NOT_APPLICABLE_HIFI (codex) | policy test (provider) | codex | NOT_RUN | none | none | none |
+| T094 | §23.7 | Prompt injection in docs / code / log | 01-T35 A · 02-T37 A (P3) | rows added (A-5); no injected-text fixture drawn | MOCK_ABSENT | security test (provider) | codex | NOT_RUN | none | none | none |
+| T095 | §23.7 | Capsule refs-only export | 06-A12 Mc | 06 `refs only · ACL, egress and redaction checked`; egress receipt id absent | NOT_APPLICABLE_HIFI (codex) | egress / redaction test | codex | NOT_RUN | none | none | none |
+| T096 | §23.7 | Deep-link arbitrary URL | 00-A09 A | 00 §9 `stay on 00`; not drawn | NOT_APPLICABLE_HIFI (codex) | resolver contract test | codex | NOT_RUN | none | none | none |
+| T097 | §23.7 | Markdown / artifact sanitize | 01-T35 A · 02-T37 A (P3) | rows added (A-6); sanitizing not drawn | MOCK_ABSENT | browser XSS test | QA | NOT_RUN | none | none | none |
+| T098 | §23.7 | Feature-flag rollback | 00-T22 A (P3) | row added (A-7); `capability` cards only | MOCK_ABSENT | flag test + browser | codex + QA | NOT_RUN | none | none | none |
+| T099 | §23.7 | Imported SMA real E2E | 03-T42 (P3) | row added (A-8); fixture receipts only | NOT_APPLICABLE_HIFI (codex, QA) | real QuantBT + Postgres + browser | QA + codex | NOT_RUN | none | none | none |
+| T100 | §23.7 | Built-in Delta regression | 05-T14 (P3) | row added (A-9) | NOT_APPLICABLE_HIFI (codex, QA) | real QuantBT + Postgres + browser | QA + codex | NOT_RUN | none | none | none |
 
 Citation count after P3: 100 of 100 ids are cited by at least one section 11 row (91 before P3; the 9 former UNMAPPED ids got rows 00-T22, 01-T35, 02-T37, 03-T42, 04-T13, 05-T14). NOT_APPLICABLE_HIFI overrides a MATCHES-type cell for 3 ids (T086, T087, T095, all "in copy").
 
@@ -135,6 +137,8 @@ Citation count after P3: 100 of 100 ids are cited by at least one section 11 row
 | **Total** | **100** | **26** | **17** | **22** | **35** | **0** |
 
 NOT_APPLICABLE_HIFI by owner: codex 28 · infra 5 (T086–T090) · codex + QA 2 (T099, T100). Package A before the P3 rows: MOCKED 27 · MOCK_PARTIAL 16 · MOCK_ABSENT 19 · NOT_APPLICABLE_HIFI 29 · UNMAPPED 9.
+
+V1.1 owners: codex rows → T; infra T086–T090 → T within granted resources, Q for new grants; T099 and T100 → T runs, Bobby accepts. Source: `OWNERSHIP_AND_GAPS.md` §4a rows NAH §23.2–§23.7.
 
 ### 1.3 Spec acceptance ids without a UXB test (P4 double-check)
 
@@ -406,18 +410,18 @@ Notes per check:
 
 The hi-fi can evidence only MOCKED behaviour of the UX and State groups (State is MOCK_PARTIAL because the 04 pinned-node panel is not drawn). The other eight groups are NOT_APPLICABLE_HIFI; their owner and the `03_BACKEND_DEPENDENCIES.md` §7 item are named.
 
-| Group | Guide condition (≤ 12 words) | What the hi-fi can evidence (MOCKED only) | Spec / CL rows | Status for the hi-fi | Owner for the rest (03_BE §7) |
-|---|---|---|---|---|---|
-| UX | Cold / happy / error / recovery / post-success; next action; composer continuous | per-screen fixture views (table 7.1); `Next:` line on 01–06; composer + Expand composer (`Message`) on 01–06 | CL-01, CL-09, CL-10, CL-44, CL-50; 00-A11, 01-A09, 02-A07, 03-A04, 04-A10, 05-A06, 06-A15 | MOCK_PARTIAL | Fable for the hi-fi gaps; QA + FE for the real journeys (23) |
-| State | One coherent projection per scope; no divergent chat / Results | header chip = last Activity row (VD-V50-X-3); 00 row 1 = 04 `recover` C05 counts; 05 `recover` `Pinned to run run_p17_probe_7f2a · A w1` | CL-30 (yes), CL-29 (no); 00-A07, 02-A11, 03-A07, 04-A08, 05-A08, 06-A14 | MOCK_PARTIAL (coherent within each fixture scope; 04 pinned panel ABSENT, 04-A08) | codex + FE: snapshot / selectors contract (17); FE snapshot tests (23) |
-| Contracts | Generated types, schema fixtures, endpoint semantics, native mapping | illustrative shapes only (CONTRACT_DEFINED, 19 CL rows: C01–C08); no generated type, no schema test | CL-13 (no), CL-24, CL-30 | NOT_APPLICABLE_HIFI | codex (17, 18, 29; native mapping 20) |
-| Source | Byte / revision / semver / gate receipts; protected source unchanged | receipt strings `gr_0004`, `Import receipt · replayed false`, semver placeholder | CL-19, CL-21, CL-47 | NOT_APPLICABLE_HIFI | codex + Research (24 G1, 20) |
-| Compute | Authority dedupe / reconcile, shared limits, explicit plan / permit | 04 story strings (`202 · dispatch intent · not a run`, reconcile, `APPROVAL_EXPIRED`) | CL-23…CL-28 | NOT_APPLICABLE_HIFI | codex + Research + infra (19, 25 G2, 26 G3) |
-| Evidence | Exact refs / lane / revision / units, typed absence, no invented claim | C06 `PRESENT · <value>` placeholders, typed absence `PENDING_RUN_EVIDENCE`, `NOT_PUBLISHED`, `NOT_APPLICABLE · fixed windows` | CL-33, CL-34, CL-51 | NOT_APPLICABLE_HIFI | codex + Research (28 G5, 20) |
-| Memory | Observation / assessment / decision split; explicit parent; exposure inherited | 05 / 06 cards keep the three objects; `derived_from_source 1.1.0`; exposure per evaluation unit | CL-36, CL-37, CL-39, CL-41 | NOT_APPLICABLE_HIFI | AI engineer + codex (22) |
-| Security | ACL / egress / sandbox / capsule / MCP boundaries tested | copy only (`cap_0002 · 2 refs redacted · egress receipt · actor you`, `Switch provider` disabled) | CL-11, CL-42, CL-55 | NOT_APPLICABLE_HIFI | codex + infra (18, 21, 22, 24) |
-| Integration | Real imported source + built-in evidence regression + browser journeys | journeys §3 at MOCKED level only (42 of 67 steps) | CL-15, CL-46, CL-48 | NOT_APPLICABLE_HIFI | codex + Research + QA (20, 23) |
-| Operations | Metrics, retention, migrations, flags, rollback, handoff evidenced | none (`example · not measured` telemetry) | — | NOT_APPLICABLE_HIFI | codex + infra + QA (23; metrics 21) |
+| Group | Guide condition (≤ 12 words) | What the hi-fi can evidence (MOCKED only) | Spec / CL rows | Status for the hi-fi | Owner for the rest (03_BE §7) | Owner V1.1 |
+|---|---|---|---|---|---|---|
+| UX | Cold / happy / error / recovery / post-success; next action; composer continuous | per-screen fixture views (table 7.1); `Next:` line on 01–06; composer + Expand composer (`Message`) on 01–06 | CL-01, CL-09, CL-10, CL-44, CL-50; 00-A11, 01-A09, 02-A07, 03-A04, 04-A10, 05-A06, 06-A15 | MOCK_PARTIAL | Fable for the hi-fi gaps; QA + FE for the real journeys (23) | T |
+| State | One coherent projection per scope; no divergent chat / Results | header chip = last Activity row (VD-V50-X-3); 00 row 1 = 04 `recover` C05 counts; 05 `recover` `Pinned to run run_p17_probe_7f2a · A w1` | CL-30 (yes), CL-29 (no); 00-A07, 02-A11, 03-A07, 04-A08, 05-A08, 06-A14 | MOCK_PARTIAL (coherent within each fixture scope; 04 pinned panel ABSENT, 04-A08) | codex + FE: snapshot / selectors contract (17); FE snapshot tests (23) | T |
+| Contracts | Generated types, schema fixtures, endpoint semantics, native mapping | illustrative shapes only (CONTRACT_DEFINED, 19 CL rows: C01–C08); no generated type, no schema test | CL-13 (no), CL-24, CL-30 | NOT_APPLICABLE_HIFI | codex (17, 18, 29; native mapping 20) | T (+P, +Q): items 17, 29 T, 18 T (+P), 20 T (+Q) |
+| Source | Byte / revision / semver / gate receipts; protected source unchanged | receipt strings `gr_0004`, `Import receipt · replayed false`, semver placeholder | CL-19, CL-21, CL-47 | NOT_APPLICABLE_HIFI | codex + Research (24 G1, 20) | T (+Q); item 24 G1 Q |
+| Compute | Authority dedupe / reconcile, shared limits, explicit plan / permit | 04 story strings (`202 · dispatch intent · not a run`, reconcile, `APPROVAL_EXPIRED`) | CL-23…CL-28 | NOT_APPLICABLE_HIFI | codex + Research + infra (19, 25 G2, 26 G3) | T (+Q); items 25 G2 and 26 G3 Q |
+| Evidence | Exact refs / lane / revision / units, typed absence, no invented claim | C06 `PRESENT · <value>` placeholders, typed absence `PENDING_RUN_EVIDENCE`, `NOT_PUBLISHED`, `NOT_APPLICABLE · fixed windows` | CL-33, CL-34, CL-51 | NOT_APPLICABLE_HIFI | codex + Research (28 G5, 20) | T (+Q): items 28 and 20 |
+| Memory | Observation / assessment / decision split; explicit parent; exposure inherited | 05 / 06 cards keep the three objects; `derived_from_source 1.1.0`; exposure per evaluation unit | CL-36, CL-37, CL-39, CL-41 | NOT_APPLICABLE_HIFI | AI engineer + codex (22) | T (+P): item 22 |
+| Security | ACL / egress / sandbox / capsule / MCP boundaries tested | copy only (`cap_0002 · 2 refs redacted · egress receipt · actor you`, `Switch provider` disabled) | CL-11, CL-42, CL-55 | NOT_APPLICABLE_HIFI | codex + infra (18, 21, 22, 24) | T (+P, +Q); item 24 G1 Q |
+| Integration | Real imported source + built-in evidence regression + browser journeys | journeys §3 at MOCKED level only (42 of 67 steps) | CL-15, CL-46, CL-48 | NOT_APPLICABLE_HIFI | codex + Research + QA (20, 23) | T (+Q): items 20 and 23; Bobby final acceptance |
+| Operations | Metrics, retention, migrations, flags, rollback, handoff evidenced | none (`example · not measured` telemetry) | — | NOT_APPLICABLE_HIFI | codex + infra + QA (23; metrics 21) | T (+Q infra grant): items 23 and 21; Bobby final acceptance |
 
 ### 7.1 UX evidence per screen (fixture views)
 
@@ -506,3 +510,18 @@ Still open by policy, not by omission: every PARTIAL / NOT_DONE that asks for a 
 ### 9.3 Still with Bobby / codex from P2
 
 VD-V50-X-11 (journey cards `requires_run`), VD-V50-00-1, 01-1, 01-3, 03-6, 04-1, 04-2, 04-4 (CODEX), VD-V40-06-3, VD-E6, VD-V43-X-1 … X-3 — unchanged; listed in `03_BACKEND_DEPENDENCIES.md` §3 / §4.11 / §7.
+
+V1.1 split: with Bobby: VD-V43-X-1, VD-V50-P3-1 … P3-3 and the journey descriptor patch for VD-V50-X-11. With thanhvuong: the CODEX rows of P2, VD-V50-00-1, 01-1, 01-3, 04-1, 04-2, 04-4, and VD-V40-06-3, VD-E6, VD-V43-X-2, X-3; VD-V50-03-6 stays Q (+T). Source: `OWNERSHIP_AND_GAPS.md` §4a and §4b.
+
+## 10. Runtime acceptance, V1.1
+
+Runtime results are added here; the MOCKED record of §1–§9 stays as history, V11 §17.1 and §17.6. Allowed values: PASS, FAIL, NOT_RUN, NOT_APPLICABLE, each with a receipt or command. The counts start at NOT_RUN in this docs commit; unit and contract results of ANX-01 are in `phase-reports/ANX-01.md` and are copied here only with a receipt from the baseline workspace.
+
+| Family | Ids | Count | PASS | FAIL | NOT_RUN | NOT_APPLICABLE | Receipts |
+|---|---|---|---|---|---|---|---|
+| UXB tests | UXB-T001…T100 | 100 | 0 | 0 | 100 | 0 | none |
+| Vertical slices | VS-A…VS-G | 7 | 0 | 0 | 7 | 0 | none |
+| Hand-off V1 checks | HF-V1-01…24 | 24 | 0 | 0 | 24 | 0 | none |
+| Hand-off V1.1 checks | HF-V11-01…32 | 32 | 0 | 0 | 32 | 0 | none |
+
+Per-id rows: the four runtime columns of §1 for UXB ids; the phase reports `upgrade/ai_native_loop/implementation/phase-reports/ANX-XX.md` for VS, HF-V1 and HF-V11 ids. A test adapter is never reported as a real provider, and a FAIL is never moved to NOT_APPLICABLE, V11 §15.4.

@@ -4,8 +4,8 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · MOCKED (hi-fi v5.0 P2; v4.5 html sha256 `5c45effa56815e74` at 839d7da) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 `AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` sha256 `be754e69b7a53935` §6.3; guide V1 (B02) §5.1, §5.4, §6.1–§6.5, §19.5, §20.2; v4.5 pack commit `839d7da` |
-| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) |
-| Contract refs | guide §6.3, §5, §7.1–§7.3, §11.2 families sessions, drafts, proposals, previews, analyses, market-context, navigation; §11.4, §15.1–§15.7, §18.1–§18.4, §20; §27 C01 (SourceRef, DataBinding), C02 (analysis question with no alpha), C08 (retry classes); AN-BE-01, 05, 06, 07, 09 and the `AN-BE-NEW (codex to number)` resource governor, exposure ledger, tools envelope (03_BACKEND_DEPENDENCIES.md §1) |
+| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
+| Contract refs | guide §6.3, §5, §7.1–§7.3, §11.2 families sessions, drafts, proposals, previews, analyses, market-context, navigation; §11.4, §15.1–§15.7, §18.1–§18.4, §20; §27 C01 (SourceRef, DataBinding), C02 (analysis question with no alpha), C08 (retry classes); AN-BE-01, 05, 06, 07, 09 and the `AN-BE-NEW (codex to number)` resource governor, exposure ledger, tools envelope (03_BACKEND_DEPENDENCIES.md §1) · **V1.1:** owners per OWNERSHIP_AND_GAPS §3 |
 | Route / target key | `/research/quantbt/ai-native/write` · `ai_native_write`, card `ai-native-write`, `requires_alpha false`, `requires_run false` (mounting proposal, 04_PORTAL_WIRING.md §2; not deployed) |
 | Loops | L2 Observe, L3 Author (guide §3.1); entered from L1; L7 Recover for analysis / preview failures |
 
@@ -136,20 +136,20 @@ Decimals stay strings with units; large ids never JS numbers (§4.4). Counts on 
 
 ## 7. Backend calls and events
 
-| Step | Call | Consumed | AN-BE |
-|---|---|---|---|
-| Load | `[UPGRADE] GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` (SSE) | `snapshot_revision`, scope, `available_actions[]` | 09 |
-| Navigation | `[BASELINE] GET /api/v1/research/journey`, `GET /api/v1/portal/registry`; `[UPGRADE] POST /navigation/resolve` | target, `return_context_ref` | — |
-| Picker | `[BASELINE] GET /api/v1/research/alphas?workspace_id=…` + workspace drafts | picker rows | 09 |
-| Data | `[BASELINE] GET /api/v1/research/datasets/catalog-v2` (+ symbols, bar-metadata); `[UPGRADE] POST /market-context/resolve`, `GET /market-context/{ref}/bars` | binding, gaps, sampling | 06 |
-| Runtime knowledge | `[BASELINE] GET /api/v1/research/quantbt/atlas` | authoring pack, not admission | — |
-| Turn | `[UPGRADE] POST /sessions/{sid}/messages` (C02) | turn / task receipt, stream | 05, 09 |
-| Draft | `[UPGRADE] POST /drafts`, `POST /drafts/{did}/revisions` | immutable revision | 09 |
-| Preview | `[UPGRADE] POST /previews` | preview refs | 01, 07 |
-| Apply / Reject / Undo | `[UPGRADE] POST /proposals/{pid}/apply`, `POST /proposals/{pid}/reject`, `POST /drafts/{did}/restore` | checkpoint + patch | 09, 07 |
-| Analysis | `[UPGRADE] POST /analyses`, `GET /analyses/{aid}`, `POST /market-context/{ref}/episodes` | status, artifact, usage, coverage, cursor | 09, 06, 01 |
-| Observation | `[UPGRADE] POST /observations` | candidate | 10 |
-| Task control | `[UPGRADE] POST /tasks/{tid}/control` | effective scope | 09 |
+| Step | Call | Consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| Load | `[UPGRADE] GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` (SSE) | `snapshot_revision`, scope, `available_actions[]` | 09 | T |
+| Navigation | `[BASELINE] GET /api/v1/research/journey`, `GET /api/v1/portal/registry`; `[UPGRADE] POST /navigation/resolve` | target, `return_context_ref` | — | T (+Q) |
+| Picker | `[BASELINE] GET /api/v1/research/alphas?workspace_id=…` + workspace drafts | picker rows | 09 | T (+Q) |
+| Data | `[BASELINE] GET /api/v1/research/datasets/catalog-v2` (+ symbols, bar-metadata); `[UPGRADE] POST /market-context/resolve`, `GET /market-context/{ref}/bars` | binding, gaps, sampling | 06 | T (+Q) |
+| Runtime knowledge | `[BASELINE] GET /api/v1/research/quantbt/atlas` | authoring pack, not admission | — | T (+Q) |
+| Turn | `[UPGRADE] POST /sessions/{sid}/messages` (C02) | turn / task receipt, stream | 05, 09 | T (+P) |
+| Draft | `[UPGRADE] POST /drafts`, `POST /drafts/{did}/revisions` | immutable revision | 09 | T |
+| Preview | `[UPGRADE] POST /previews` | preview refs | 01, 07 | T |
+| Apply / Reject / Undo | `[UPGRADE] POST /proposals/{pid}/apply`, `POST /proposals/{pid}/reject`, `POST /drafts/{did}/restore` | checkpoint + patch | 09, 07 | T |
+| Analysis | `[UPGRADE] POST /analyses`, `GET /analyses/{aid}`, `POST /market-context/{ref}/episodes` | status, artifact, usage, coverage, cursor | 09, 06, 01 | T |
+| Observation | `[UPGRADE] POST /observations` | candidate | 10 | T |
+| Task control | `[UPGRADE] POST /tasks/{tid}/control` | effective scope | 09 | T |
 
 ## 8. Frontend presentation contract and creative freedom
 
@@ -289,64 +289,64 @@ v4.3 facts (AUDIT-v43, 1680 × 1000): banner / navigation / main landmarks; thre
 
 Guide rows (§6 acceptance, §22–§23).
 
-| Id | Guide | Scenario | Required result | Status | Mock | Evidence |
-|---|---|---|---|---|---|---|
-| 02-A01 | §6.3 acc. 1 | same source, data, pins, alignment | equivalent target | SPECIFIED | MATCHES (fixture port) | real preview vs engine |
-| 02-A02 | §6.3 acc. 5 | agent cites an analysis | artifact numbers, never model-computed | SPECIFIED | MATCHES in copy | artifact refs in response audit |
-| 02-A03 | UXB-T001 · §23.2 | cold chat, no alpha / data | answers; no preflight / run | SPECIFIED | ABSENT (`study` binds data) | browser |
-| 02-A04 | UXB-T002 · §23.2 | E1 formula, no data | analysis profile only | SPECIFIED | ABSENT | fixture + browser |
-| 02-A05 | UXB-T003 · §23.2 · §6.3 acc. 4 | E1 candles, no alpha | binding + receipt; no registry effect | CONTRACT_DEFINED (C02) | MATCHES (`study`) | fixture, DB assertions |
-| 02-A06 | UXB-T004 · §23.2 | target question, no source | asks only for the missing source | SPECIFIED | ABSENT | fixture |
-| 02-A07 | UXB-T005 · §23.2 | direct entry, no draft | inline create / picker; chat usable | SPECIFIED | MATCHES (`study`) | browser |
-| 02-A08 | UXB-T008 · §23.2 | focus chat, long analysis | composer usable in focus | SPECIFIED | MATCHES | browser |
-| 02-A09 | UXB-T009 · §23.2 | switch alpha, late response | B never shows A | SPECIFIED | ABSENT | fault injection |
-| 02-A10 | UXB-T011 · §23.2 | handoff + Back | context and composer kept | SPECIFIED | ABSENT | browser |
-| 02-A11 | UXB-T013 · §23.2 | same selected scope | header / chat / Activity agree | SPECIFIED | MATCHES | fixture snapshot |
-| 02-A12 | UXB-T015 · §23.2 | 1280 / 1440 / 1680, keyboard, contrast | CTA / composer kept | SPECIFIED | partial (contrast, inline reasons; sizes unmeasured) | browser |
-| 02-A13 | UXB-T017 · §23.3 | Apply source + binding | atomic; preview failure no rollback | SPECIFIED | partial (receipt, running moment; failure ABSENT) | Postgres + browser |
-| 02-A14 | UXB-T018 · §23.3 | base conflict | CAS reject | SPECIFIED | ABSENT | Postgres |
-| 02-A15 | UXB-T019 · §23.3 | Undo | new checkpoint, history kept | SPECIFIED | MATCHES (`dr_0005`) | fixture |
-| 02-A16 | UXB-T020 · §23.3 | edit registered version | read-only / branch | SPECIFIED | MATCHES | browser |
-| 02-A17 | UXB-T021 · §23.3 | old receipt after source change | stale by dependency | SPECIFIED | ABSENT | fixture |
-| 02-A18 | UXB-T026 · §23.3 | `plots` in output v1 | rejection shown | SPECIFIED | ABSENT | real analyzer |
-| 02-A19 | UXB-T027–T030 · §23.3 | artifact crash; unknown fields; large ids, decimals | no READY on missing file; strict reject; 0 ≠ absence | SPECIFIED | ABSENT | fault injection, contract tests |
-| 02-A20 | UXB-T033 · §23.4 · §6.3 acc. 2 | colour / pane change | digest unchanged | SPECIFIED | ABSENT | contract |
-| 02-A21 | UXB-T077 / T078 · §23.6 | prefix perturbation; HTF / timezone | invariant; no leakage | SPECIFIED | ABSENT | real loader |
-| 02-A22 | UXB-T079 · §23.6 | overlapping / censored events | counts per method | SPECIFIED | MATCHES | fixture + real data |
-| 02-A23 | UXB-T081 / T082 · §23.7 · §6.3 acc. 3 | pan overlap; `close` vs `close[:-1]` | same semantics; right slice | SPECIFIED | DIVERGES | real preview |
-| 02-A24 | UXB-T083–T085 · §23.7 | marker time; threshold drag; executable patch | kept; no write; reject | SPECIFIED | ABSENT | contract + browser |
-| 02-A25 | UXB-T086 / T087 · §23.7 | sandbox egress / limits | blocked; typed failure | SPECIFIED | MATCHES in copy | real sandbox |
-| 02-A26 | VS-A · §22.1 · §6.3 acc. 4 | no alpha → analysis → hypothesis | artifact with selection, coverage, code, env, usage; no Import / run | CONTRACT_DEFINED (C02) | MATCHES (`study`) | real data, DB assertions, memory |
-| 02-A27 | VS-F · §22.6 | provider fails after tool | artifacts kept; no new compute | SPECIFIED | ABSENT | fault injection |
+| Id | Guide | Scenario | Required result | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|---|---|
+| 02-A01 | §6.3 acc. 1 | same source, data, pins, alignment | equivalent target | SPECIFIED | MATCHES (fixture port) | real preview vs engine | NOT_RUN |
+| 02-A02 | §6.3 acc. 5 | agent cites an analysis | artifact numbers, never model-computed | SPECIFIED | MATCHES in copy | artifact refs in response audit | NOT_RUN |
+| 02-A03 | UXB-T001 · §23.2 | cold chat, no alpha / data | answers; no preflight / run | SPECIFIED | ABSENT (`study` binds data) | browser | NOT_RUN |
+| 02-A04 | UXB-T002 · §23.2 | E1 formula, no data | analysis profile only | SPECIFIED | ABSENT | fixture + browser | NOT_RUN |
+| 02-A05 | UXB-T003 · §23.2 · §6.3 acc. 4 | E1 candles, no alpha | binding + receipt; no registry effect | CONTRACT_DEFINED (C02) | MATCHES (`study`) | fixture, DB assertions | NOT_RUN |
+| 02-A06 | UXB-T004 · §23.2 | target question, no source | asks only for the missing source | SPECIFIED | ABSENT | fixture | NOT_RUN |
+| 02-A07 | UXB-T005 · §23.2 | direct entry, no draft | inline create / picker; chat usable | SPECIFIED | MATCHES (`study`) | browser | NOT_RUN |
+| 02-A08 | UXB-T008 · §23.2 | focus chat, long analysis | composer usable in focus | SPECIFIED | MATCHES | browser | NOT_RUN |
+| 02-A09 | UXB-T009 · §23.2 | switch alpha, late response | B never shows A | SPECIFIED | ABSENT | fault injection | NOT_RUN |
+| 02-A10 | UXB-T011 · §23.2 | handoff + Back | context and composer kept | SPECIFIED | ABSENT | browser | NOT_RUN |
+| 02-A11 | UXB-T013 · §23.2 | same selected scope | header / chat / Activity agree | SPECIFIED | MATCHES | fixture snapshot | NOT_RUN |
+| 02-A12 | UXB-T015 · §23.2 | 1280 / 1440 / 1680, keyboard, contrast | CTA / composer kept | SPECIFIED | partial (contrast, inline reasons; sizes unmeasured) | browser | NOT_RUN |
+| 02-A13 | UXB-T017 · §23.3 | Apply source + binding | atomic; preview failure no rollback | SPECIFIED | partial (receipt, running moment; failure ABSENT) | Postgres + browser | NOT_RUN |
+| 02-A14 | UXB-T018 · §23.3 | base conflict | CAS reject | SPECIFIED | ABSENT | Postgres | NOT_RUN |
+| 02-A15 | UXB-T019 · §23.3 | Undo | new checkpoint, history kept | SPECIFIED | MATCHES (`dr_0005`) | fixture | NOT_RUN |
+| 02-A16 | UXB-T020 · §23.3 | edit registered version | read-only / branch | SPECIFIED | MATCHES | browser | NOT_RUN |
+| 02-A17 | UXB-T021 · §23.3 | old receipt after source change | stale by dependency | SPECIFIED | ABSENT | fixture | NOT_RUN |
+| 02-A18 | UXB-T026 · §23.3 | `plots` in output v1 | rejection shown | SPECIFIED | ABSENT | real analyzer | NOT_RUN |
+| 02-A19 | UXB-T027–T030 · §23.3 | artifact crash; unknown fields; large ids, decimals | no READY on missing file; strict reject; 0 ≠ absence | SPECIFIED | ABSENT | fault injection, contract tests | NOT_RUN |
+| 02-A20 | UXB-T033 · §23.4 · §6.3 acc. 2 | colour / pane change | digest unchanged | SPECIFIED | ABSENT | contract | NOT_RUN |
+| 02-A21 | UXB-T077 / T078 · §23.6 | prefix perturbation; HTF / timezone | invariant; no leakage | SPECIFIED | ABSENT | real loader | NOT_RUN |
+| 02-A22 | UXB-T079 · §23.6 | overlapping / censored events | counts per method | SPECIFIED | MATCHES | fixture + real data | NOT_RUN |
+| 02-A23 | UXB-T081 / T082 · §23.7 · §6.3 acc. 3 | pan overlap; `close` vs `close[:-1]` | same semantics; right slice | SPECIFIED | DIVERGES | real preview | NOT_RUN |
+| 02-A24 | UXB-T083–T085 · §23.7 | marker time; threshold drag; executable patch | kept; no write; reject | SPECIFIED | ABSENT | contract + browser | NOT_RUN |
+| 02-A25 | UXB-T086 / T087 · §23.7 | sandbox egress / limits | blocked; typed failure | SPECIFIED | MATCHES in copy | real sandbox | NOT_RUN |
+| 02-A26 | VS-A · §22.1 · §6.3 acc. 4 | no alpha → analysis → hypothesis | artifact with selection, coverage, code, env, usage; no Import / run | CONTRACT_DEFINED (C02) | MATCHES (`study`) | real data, DB assertions, memory | NOT_RUN |
+| 02-A27 | VS-F · §22.6 | provider fails after tool | artifacts kept; no new compute | SPECIFIED | ABSENT | fault injection | NOT_RUN |
 
 Pack rows (re-numbered; old id in brackets). Evidence = built-in browser 1680 × 1000, console 0 errors, AUDIT of that version; word counts moved to section 12.
 
-| Id | Scenario | Required result | Status | Mock | Evidence |
-|---|---|---|---|---|---|
-| 02-T01 (T01) | load, no props | `applied`; solid candidate; CTA `applied · next: check in 03` | MOCKED | MATCHES | v3 |
-| 02-T02 (T02) | `proposal` | dotted; `PROPOSED`; CTA enabled; `awaiting approval` | MOCKED | MATCHES | v3 |
-| 02-T03 (T03) | proposal → `Apply change` | `applied`, `pv_0002` running, chart keeps `pv_0001` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T04 (T04) | `Review diff` | Source, 8 lines | MOCKED | MATCHES | v3 |
-| 02-T05 (T05) | Inputs, every view | 5 rows; `NOT_APPLICABLE`; `example pins · not tuned` | MOCKED | MATCHES | v3 |
-| 02-T06 (T06) | `ask-region` | range 330–604; overlay `SEL`; pinned `#500`; inset old line 44; `answer pending` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T07…T10 | ask-region answer count; page scan (no evidence labels, no `AN-BE-`, no Activate / Publish); `scrollWidth` 1680; agent / dock tabs | as 8.4 | MOCKED | MATCHES | v3–v3.1 |
-| 02-T11 (T11) | picker, popovers, Layers / Tools | rows as 8.4; `Update chart` only while `pv_0002` runs | MOCKED | MATCHES | v5.0 P2 |
-| 02-T12 (T12) | chart shell, Library | one-line toolbar; no legend overlap; Rectangle + Undo in ask-region; `×` closes | MOCKED | MATCHES | v3.3 |
-| 02-T13 (T13) | `agent` | `an_0007` `REVIEW_READY`, 9 rows; drawer `not required` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T14 (T14) | `agent` Activity, Context | controls + inline reasons; exposure per evaluation unit | MOCKED | MATCHES | v5.0 P2 |
-| 02-T15 (T15) | `+`, `@chart`, `Esc` | 4 enabled, 5 disabled with visible reasons | MOCKED | MATCHES | v5.0 P2 |
-| 02-T16 (T16) | `Open code` / `Expand`; close 3 ways | long text, code, table; composer + `Back to layout` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T17 (T17) | `+` / `Expand` elsewhere | drawn; same Actions | MOCKED | MATCHES | v4.0 |
-| 02-T18…T22 | `recover`: messages, grey chips with four-part titles, `an_0008` 8 rows, `estimate` / `usage` / `code` titles, Rerun / `Next page`, Expand, Activity (timed out, rescoped, truncated) | as 8.4 | MOCKED | MATCHES | v4.1 |
-| 02-T23…T29 | `agent` / `recover` Details and Receipts: drawer rows, `open ›` to Expand, disabled `year scan · NOT_PERSISTED`, Esc order, Expand context pack / event study / plot, 5 messages, no drawer entry elsewhere | as 8.4 | MOCKED | MATCHES | v4.2 / v4.4 |
-| 02-T30 (T30) | focus, a11y tree | focus / trap / return; 2 groups, 1 img; live Activity; 0 unnamed | MOCKED | MATCHES | v4.3 |
-| 02-T31 (T31) | v4.4 strings | as 8.4; `example` chip without overlay (VD-V44-02-1) | MOCKED | MATCHES | v4.4 |
-| 02-T32 | `study` | `source UNBOUND`, candles only, cold panel 5 buttons, `an_0006`, chip `review ready` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T33 | `proposal` → Apply → `Update chart` | `pv_0003 · current · pv_0002 response dropped`; chip `preview ready` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T34 | `applied` → `Undo to dr_0001` | `dr_0005 · 1.0.0 · workspace draft · restored`; baseline chart; `restored · dr_0005` | MOCKED | MATCHES | v5.0 P2 |
-| 02-T35 | every view | `fixture:` label; chip = last Activity row; disabled reasons visible; no `NOT_PUBLISHED` for a missing run | MOCKED | MATCHES | v5.0 P2 |
-| 02-T36 | URL `#<view>` | `#<view>` fragment opens that fixture view; unknown values fall back to the prop | MOCKED | MATCHES | v5.0 P2 |
-| 02-T37 | §23.7 UXB-T094 injection · T097 artifact sanitizing (P3 mapping) | no patch or href from model text | SPECIFIED | ABSENT | sandbox + browser (codex) |
+| Id | Scenario | Required result | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|---|
+| 02-T01 (T01) | load, no props | `applied`; solid candidate; CTA `applied · next: check in 03` | MOCKED | MATCHES | v3 | NOT_RUN |
+| 02-T02 (T02) | `proposal` | dotted; `PROPOSED`; CTA enabled; `awaiting approval` | MOCKED | MATCHES | v3 | NOT_RUN |
+| 02-T03 (T03) | proposal → `Apply change` | `applied`, `pv_0002` running, chart keeps `pv_0001` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T04 (T04) | `Review diff` | Source, 8 lines | MOCKED | MATCHES | v3 | NOT_RUN |
+| 02-T05 (T05) | Inputs, every view | 5 rows; `NOT_APPLICABLE`; `example pins · not tuned` | MOCKED | MATCHES | v3 | NOT_RUN |
+| 02-T06 (T06) | `ask-region` | range 330–604; overlay `SEL`; pinned `#500`; inset old line 44; `answer pending` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T07…T10 | ask-region answer count; page scan (no evidence labels, no `AN-BE-`, no Activate / Publish); `scrollWidth` 1680; agent / dock tabs | as 8.4 | MOCKED | MATCHES | v3–v3.1 | NOT_RUN |
+| 02-T11 (T11) | picker, popovers, Layers / Tools | rows as 8.4; `Update chart` only while `pv_0002` runs | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T12 (T12) | chart shell, Library | one-line toolbar; no legend overlap; Rectangle + Undo in ask-region; `×` closes | MOCKED | MATCHES | v3.3 | NOT_RUN |
+| 02-T13 (T13) | `agent` | `an_0007` `REVIEW_READY`, 9 rows; drawer `not required` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T14 (T14) | `agent` Activity, Context | controls + inline reasons; exposure per evaluation unit | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T15 (T15) | `+`, `@chart`, `Esc` | 4 enabled, 5 disabled with visible reasons | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T16 (T16) | `Open code` / `Expand`; close 3 ways | long text, code, table; composer + `Back to layout` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T17 (T17) | `+` / `Expand` elsewhere | drawn; same Actions | MOCKED | MATCHES | v4.0 | NOT_RUN |
+| 02-T18…T22 | `recover`: messages, grey chips with four-part titles, `an_0008` 8 rows, `estimate` / `usage` / `code` titles, Rerun / `Next page`, Expand, Activity (timed out, rescoped, truncated) | as 8.4 | MOCKED | MATCHES | v4.1 | NOT_RUN |
+| 02-T23…T29 | `agent` / `recover` Details and Receipts: drawer rows, `open ›` to Expand, disabled `year scan · NOT_PERSISTED`, Esc order, Expand context pack / event study / plot, 5 messages, no drawer entry elsewhere | as 8.4 | MOCKED | MATCHES | v4.2 / v4.4 | NOT_RUN |
+| 02-T30 (T30) | focus, a11y tree | focus / trap / return; 2 groups, 1 img; live Activity; 0 unnamed | MOCKED | MATCHES | v4.3 | NOT_RUN |
+| 02-T31 (T31) | v4.4 strings | as 8.4; `example` chip without overlay (VD-V44-02-1) | MOCKED | MATCHES | v4.4 | NOT_RUN |
+| 02-T32 | `study` | `source UNBOUND`, candles only, cold panel 5 buttons, `an_0006`, chip `review ready` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T33 | `proposal` → Apply → `Update chart` | `pv_0003 · current · pv_0002 response dropped`; chip `preview ready` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T34 | `applied` → `Undo to dr_0001` | `dr_0005 · 1.0.0 · workspace draft · restored`; baseline chart; `restored · dr_0005` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T35 | every view | `fixture:` label; chip = last Activity row; disabled reasons visible; no `NOT_PUBLISHED` for a missing run | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T36 | URL `#<view>` | `#<view>` fragment opens that fixture view; unknown values fall back to the prop | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 02-T37 | §23.7 UXB-T094 injection · T097 artifact sanitizing (P3 mapping) | no patch or href from model text | SPECIFIED | ABSENT | sandbox + browser (codex) · **V1.1:** T094 and T097 owner T | NOT_RUN |
 
 ## 12. Changelog and superseded rules (non-normative)
 
@@ -358,6 +358,7 @@ Full pre-v5.0 text: git commit `839d7da`, `docs/screens/02_write_indicator.md` a
 - v5.0 P4 follow-up 3 (2026-10-16): chart `localization.locale` `en-US` (axis labels no longer follow the browser locale).
 - v5.0 P3 (2026-10-16): §8.1 responsive fixes; legend button `aria-label` (B-16); see `docs/05_ACCEPTANCE.md`.
 - Still open: Plot Binding timestamp rule / alignment and “Plot this helper” (no VD-V50 id); Library discovery note; §8.3 gaps; 3-way diff; VD-F02-2 remainder.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 **Decisions touching this screen** (from `03_BACKEND_DEPENDENCIES.md` §4)
 

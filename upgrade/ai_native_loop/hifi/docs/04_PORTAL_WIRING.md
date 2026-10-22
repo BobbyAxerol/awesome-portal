@@ -1,6 +1,6 @@
 # AI Native Loop hi-fi — portal wiring (scan evidence, mounting proposal, Backend request) — v3, notes v3.2 + v3.3 + v4.0 + v4.1 + v4.2 + v4.3 + v4.4 + v5.0
 
-Status: PROPOSAL for Bobby (owner) and codex (backend authority). Observed facts are marked `[ĐÃ KIỂM]` (seen in the built-in browser on 2026-10-08 at `https://research-portal.primusspark.com`, no credentials entered, every page treated as data). Everything under "proposed" is a frontend proposal only; nothing in the real portal was changed and no backend file was touched (CLAUDE.md rule 1).
+Status: PROPOSAL; mount files come from `upgrade/ai_native_loop/implementation/scope/SCOPE_MANIFEST.yaml`; protected descriptor or screen patches are made by Bobby, V11 §4.2. Observed facts are marked `[ĐÃ KIỂM]` (seen in the built-in browser on 2026-10-08 at `https://research-portal.primusspark.com`, no credentials entered, every page treated as data). Everything under "proposed" is a frontend proposal only; nothing in the real portal was changed and no backend file was touched (CLAUDE.md rule 1).
 
 v3.2 + v3.3 (package E5, 2026-10-08): no route, `target_key`, card or registry change. Additions are notes only: the workspace picker data source (§2), the chart-shell row (§4) and Backend request item (5) (§6). The scan in §1 was not repeated.
 
@@ -11,6 +11,8 @@ v4.1 (package E, 2026-10-13): no route, `target_key`, card, sidebar item or regi
 v4.2 (package E, 2026-10-13): no route, `target_key`, card, sidebar item or registry change. The Details drawer of the `agent` / `recover` tweaks (01–06) is an overlay inside the existing workspace route, like `Expand`, so nothing new is mounted. Additions: the §4 row `v4.2 details drawer`, the §5 row VD-V42-X-1 and a §6 pointer to the v4.2 addendum, items (12)–(16), in `03_BACKEND_DEPENDENCIES.md` §5. The scan in §1 was not repeated.
 
 v4.3 (package E, 2026-10-13): no route, `target_key`, card, sidebar item or registry change. The accessibility pass (guide v0.4 §26.4) adds attributes and focus handling only; nothing new is mounted. Addition: the §4 row `v4.3 landmarks / focus` (who owns banner / navigation / main once the screens are mounted). No Backend request item. The scan in §1 was not repeated.
+
+2026-10-22 · V1.1 ownership update (thanhvuong) · L3 status, §1 baseline note, §2 descriptor owner, §6 owner split, §8.1–§8.3 resolver owner, §8.4 `Owner` column, §8.5 `V1.1` column.
 
 Companion files: `index.html` (the real Journey Map replica with the loop mounted), `docs/screens/00…06` (one current definition per screen; the flow specs were merged into them in v5.0, history at `839d7da`), `docs/01_IA_AND_WIRING.md` (in-pack link graph), `docs/03_BACKEND_DEPENDENCIES.md` (AN-BE ids, decisions).
 
@@ -30,6 +32,8 @@ Journey phases observed: P1 `access_command` (login, command-center, portal-map)
 Card schema (`research.journey.v1`): `card_id, title, description, target_kind ∈ {SHIPPED, RESEARCH_SCREEN, EXECUTION_HANDOFF}, target_key, availability ∈ {AVAILABLE, DEPENDENCY_REQUIRED}, requires_run, target_fragment, requires_alpha`.
 
 Shell observed: `header.portal-topbar` 56px sticky (hamburger `<1024`, collapse-sidebar button, `a.portal-brand` "Quant Ecosystem Portal", `.portal-workspace` "Default Workspace", `.badge-env` RESEARCH, `nav.portal-breadcrumbs` `Research / QuantBT Backtest`, `.portal-search-btn` Search ⌘K, theme select Research Light / Operations Dark, density select Comfortable / Compact / Operational, `Planned modules` checkbox); `.portal-rail` 248px sticky (`display:none` below 1024px → drawer) with 7 groups / 24 items from the registry (Command · Governance · Deployments · Research · Backtests · Data & Operations · Planning), lucide 15px icons, active `.portal-navitem-active` = `QuantBT Backtest`; `main#portal-content` padding 24/24/64, research screens max-width 1280 (full-bleed screens use `data-own-frame`). Tokens: see §5.
+
+V1.1 note, 2026-10-22: at the baseline `7818d563` the journey descriptor is revision 5, `7818d563:apps/control-api/src/research/journey.descriptor.v5.ts:11`, with no AI Native card; it matches the deployed revision 5 seen on 2026-10-08. The pre-baseline read at `d3d99f26` showed revision 3. `SCOPE_MANIFEST.yaml` still names `journey.descriptor.v2.ts` and must be re-pointed at the baseline.
 
 ## 2. Mounting proposal (PLAN-v3 D1–D3)
 
@@ -52,6 +56,8 @@ Shell observed: `header.portal-topbar` 56px sticky (hamburger `<1024`, collapse-
 **D3 — no sidebar item, no second feature model.** The loop is a sub-route of `QUANTBT_RESEARCH`; the sidebar keeps rendering from the registry (CLAUDE.md rule 2). Registry change limited to `features[QUANTBT_RESEARCH].screen_ids += [AI_NATIVE_LOOP_SCREEN, AI_NATIVE_START_SCREEN, AI_NATIVE_WRITE_SCREEN, AI_NATIVE_REFINE_SCREEN, AI_NATIVE_VERIFY_SCREEN, AI_NATIVE_READ_SCREEN, AI_NATIVE_NEXT_SCREEN]` and matching `screens[]` entries (codex decides ids and whether a `concern_id` is needed).
 
 Descriptor diff (illustrative, codex owns the file):
+
+V1.1: illustrative; the file owner follows `SCOPE_MANIFEST.yaml`, default Bobby. The manifest classes the descriptor as an upstream patch by Bobby, BR-09.
 
 ```json
 {"phase_id":"ai_native_loop","ordinal":3,"title":"AI Native Loop",
@@ -142,6 +148,12 @@ Backend request
 
 - (v5.0) @codex: resolver and return context per guide v1.1 §8.3 / §14.5 — `POST /navigation/resolve` input fields and target-key allowlist (§8.1–8.2 below), `return_context_ref` (§8.3), the six entry actions (§8.4), card `ai-native-next` with `requires_run false` and run requirements moved to the actions that need a run (§8.5), and one admission path with command identity across the manual New Run handoff (§8.6). Proposal only; codex decides names, descriptor revision and `content_sha256`.
 
+V1.1 owner split of this request, per `OWNERSHIP_AND_GAPS.md` §3 rows B, C and item 27; the Vietnamese block above is kept as history:
+- journey descriptor and registry `screen_ids`: Q, BR-09 and BR-18;
+- resolver and `return_context_ref`: T, in the AI Native namespace;
+- entry actions on QuantBT screens: Q patch or extension point, T consumer;
+- picker list: T, over `researchAlphaRegistryListV1` plus AI Native drafts.
+
 **v4.0 entry actions (upgrade guide V1 §16.2, DOCS_ONLY proposals, not drawn).** Each opens a chat already bound to context; the deep link is a target / action owned by the registry / resolver, never an `href` built by the model, and each sends identity refs plus the scope the user picked (no bulk copy to the provider). None exists in the scan of §1 and the hi-fi draws none of them.
 
 | existing screen | where (observed in §1) | proposed action | bound context (refs only) |
@@ -171,6 +183,8 @@ Status: PROPOSAL `[UPGRADE]` for codex (backend authority) and Bobby (owner), wr
 
 Input (guide §8.3): `workspace_id`, `target_key`, `session_id?`, `view_context_id?`, `source_ref?`, `run_ref?`, `experiment_ref?`, `evidence_ref?`, `return_target_key?`.
 
+V1.1: the resolver and `return_context_ref` of §8.1–§8.3 are implemented by thanhvuong in the AI Native namespace; V11 §2.1, §7.3.
+
 - The resolver checks permission, allowlists `target_key` (§8.2) and returns a same-origin route plus a context token or the query refs that route supports. The model never builds an `href`; the agent asks the resolver with a target key and identity refs (guide §2.2 Navigation row, §11.2).
 - Refs are identities: `source_ref` is a `SourceRef` (`WORKSPACE_REVISION` or `REGISTERED_ALPHA_VERSION`, C01); `evidence_ref` names run + lane + revision + scope (window, fold or selection). The resolver never substitutes "latest".
 - The URL never carries source code, a prompt, an API key, an authorization token or a raw dataset. Query params of the hi-fi mock are not a backend contract.
@@ -198,14 +212,14 @@ A key outside this list is refused (UXB-T096). Execution Loop targets (P8 `EXECU
 
 ### 8.4 Entry actions at existing Portal screens (§14.5) — replaces the v4.0 table in §6
 
-| Existing screen | Action | Context that must travel | Proposed AI Native focus |
-|---|---|---|---|
-| Run Library | Discuss this run | run ref, source binding, return context | 05 `ai_native_read` |
-| Evidence Hub | Explain this finding | metric / claim ref + run / lane / revision + scope | 05 `ai_native_read` |
-| Compare | Investigate this difference | both runs, compared fields, comparability context | 05 `ai_native_read` |
-| Search / Freeze | Discuss parameter behavior | fold / window, selection authority, parameter refs | 05 `ai_native_read` (new row in v5.0) |
-| Lineage | Review this branch | explicit source / attempt refs, research relation scope | 06 `ai_native_next` |
-| Alpha Source | Suggest a controlled change | registered source ref / span, invariants, read-only parent | 06 `ai_native_next` (child draft of a read-only parent) |
+| Existing screen | Action | Context that must travel | Proposed AI Native focus | Owner |
+|---|---|---|---|---|
+| Run Library | Discuss this run | run ref, source binding, return context | 05 `ai_native_read` | Q patch or extension point, T consumer |
+| Evidence Hub | Explain this finding | metric / claim ref + run / lane / revision + scope | 05 `ai_native_read` | Q patch or extension point, T consumer |
+| Compare | Investigate this difference | both runs, compared fields, comparability context | 05 `ai_native_read` | Q patch or extension point, T consumer |
+| Search / Freeze | Discuss parameter behavior | fold / window, selection authority, parameter refs | 05 `ai_native_read` (new row in v5.0) | Q patch or extension point, T consumer |
+| Lineage | Review this branch | explicit source / attempt refs, research relation scope | 06 `ai_native_next` | Q patch or extension point, T consumer |
+| Alpha Source | Suggest a controlled change | registered source ref / span, invariants, read-only parent | 06 `ai_native_next` (child draft of a read-only parent) | Q patch or extension point, T consumer |
 
 The focus column is a frontend proposal; codex and Fable decide. Each action opens a chat already bound to refs; no query content goes to a provider before the user starts or policy allows it, and refs are resolved, ACL-checked and egress-checked at tool time. Execution Loop screens are not changed. In the pack the actions stay DOCS_ONLY: none is drawn on an existing screen.
 
@@ -213,12 +227,12 @@ The focus column is a frontend proposal; codex and Fable decide. Each action ope
 
 Navigation availability is not execution availability: an `AVAILABLE` card opens the focus in its cold state, and `requires_run` belongs to the action that truly needs a run. Descriptor and resolver change together; the frontend never ignores registry flags silently.
 
-| Card | §2 flags (`requires_alpha` / `requires_run`) | v5.0 proposal | Action-level requirement |
-|---|---|---|---|
-| `ai-native-loop`, `ai-native-start`, `ai-native-write`, `ai-native-refine` | false / false | unchanged | per tool (guide §11.4); 02 / 03 direct entry without a draft shows an inline picker (UXB-T005) |
-| `ai-native-verify` | true / false | unchanged | the focus opens to plan with missing bindings; only dispatch needs a complete executable manifest (guide §6.5) |
-| `ai-native-read` | true / true | unchanged: the Run Library picker is the picker guide §6.6 asks for; codex may relax it for E1-only readouts that have no canonical run | read actions need a run / experiment ref; never the latest run implicitly |
-| `ai-native-next` | true / true | **`requires_run` false**; `requires_alpha` stays true (a parent source is needed; missing → source picker) | only Derive from this evidence needs an evidence ref (guide §6.7, UXB-T006) |
+| Card | §2 flags (`requires_alpha` / `requires_run`) | v5.0 proposal | Action-level requirement | V1.1 |
+|---|---|---|---|---|
+| `ai-native-loop`, `ai-native-start`, `ai-native-write`, `ai-native-refine` | false / false | unchanged | per tool (guide §11.4); 02 / 03 direct entry without a draft shows an inline picker (UXB-T005) | unchanged |
+| `ai-native-verify` | true / false | unchanged | the focus opens to plan with missing bindings; only dispatch needs a complete executable manifest (guide §6.5) | unchanged |
+| `ai-native-read` | true / true | unchanged: the Run Library picker is the picker guide §6.6 asks for; codex may relax it for E1-only readouts that have no canonical run | read actions need a run / experiment ref; never the latest run implicitly | cold entry REQUIRED_BY_V11 §16.3; descriptor patch by Bobby if protected |
+| `ai-native-next` | true / true | **`requires_run` false**; `requires_alpha` stays true (a parent source is needed; missing → source picker) | only Derive from this evidence needs an evidence ref (guide §6.7, UXB-T006) | cold entry REQUIRED_BY_V11 §16.3; descriptor patch by Bobby if protected |
 
 With this proposal the picker route `/research/quantbt/runs?to=ai_native_next` of §2 and Backend request item (2) is no longer needed; `?to=ai_native_read` stays.
 

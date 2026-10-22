@@ -2,7 +2,7 @@
 
 > What the hi-fi needs from the backend (guide §18 `AN-BE-01…10`; all [ĐỀ XUẤT], none approved or built), which screens and tweaks depend on each item, the open owner decisions of guide §10.4, and every `VISUAL_DECISION_REQUIRED`: the v2 RULES amendments, the v2 package items (A, B, C, D), the E2 findings, and the v1 items with their status after v2.
 >
-> Backend authority belongs to codex. Items here are requests to discuss, not a contract (CLAUDE.md §5).
+> AI Native backend: thanhvuong; provider bridge and QuantBT producer: Bobby, per V11 §2.1; items are T tasks or Bobby requests, typed per V11 §15.4. Owner per item: `upgrade/ai_native_loop/implementation/OWNERSHIP_AND_GAPS.md`.
 >
 > **v3 change (package E3, 2026-10-08):** §4.5 adds the portal-wiring decisions VD-W1…W10 from `04_PORTAL_WIRING.md` §5, every `VD-F0N-k` opened by the flow specs in `docs/flows/` (merged into the screen specs in v5.0; history at `839d7da`), and the pre-v3 screen routes. §5 adds the journey / registry request summary. AN-BE ids in §1 are unchanged; `04_PORTAL_WIRING.md` §4 now cites them as they stand here.
 >
@@ -25,21 +25,23 @@
 > **v5.0 (docs package E, 2026-10-16):** the pack adopts guide v1.1 (`upgrade/ai_native_loop/AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md`, sha256 `be754e69b7a53935`). New §6 is the index EXISTING / EXTEND / NEW / OPTIONAL per capability (guide §9.2, §11.2, §14.1, §14.6), and new §7 the Backend request v5.0: an outline of the seven backend documents of guide §25.3 plus the §14.6 gates and the §27.10 fixtures, for codex to write (no backend text here). §3 adds the OWNER item VD-V50-X-11 and the standing decision VD-V50-X-10, and marks the word-budget OWNER_DECISIONs closed by VD-V50-X-6; new §4.11 lists every VD-V50 id with the status Fable assigned and the closures of older ids (VD-F01-1, VD-F01-2, VD-F02-1, VD-F04-2, VD-F04-5, VD-F05-4 narrowed, V2-R5, VD-V33-01-3, VD-V40-06-2, word budgets); the status cells of those older rows carry the same note. AN-BE ids are not renumbered (guide §9.2). The flow specs cited in §4.5 were merged into the screen specs and removed (history at git `839d7da`).
 >
 > **v2 change:** AN-BE ids are no longer on screens 01–06 (B4 amendment). The mapping below comes from each spec's §7 Source basis. 00's backlog view is the only screen that shows AN-BE ids; its "screens" column is kept by hand (see `00_README.md` §11 and E2-2).
+>
+> 2026-10-22 · V1.1 ownership update (thanhvuong) · L5 owner note, §1 owner columns and AN-BE-11…14 [ĐỀ XUẤT], §2 status at the baseline `7818d563`, §3 V1.1 status column, §4.5 and §4.11 notes, §5 owner tags and notes, §6 V11 status and owner columns, §7 lead and block owners.
 
 ## 1. AN-BE-01…10 → screens / tweaks
 
-| Id | Need (guide §18) | Hi-fi unlocked | Keeps QuantBT authority by | Screens · tweaks that depend on it (v2) |
-|---|---|---|---|---|
-| AN-BE-01 | Preview of source/helpers on the same loader, bounded sandbox, returns target/series | Add / Update to chart; candidate preview | no separate account / PnL | **01** `template` (`Preview — not a QuantBT result`, `market only`; target `not computed`) · **02** all (study + target panes) · **03** `clean` (baseline dotted + candidate dashed), `problems` (last-good `stale · from dr_0002`) · **04** all (1.1.0 preview, Target preview `proposed`) · **05** both (Target preview `proposed`) · **06** both (parent + child) |
-| AN-BE-02 | UX probe through the existing fixed recipe; shortcut only if full binding / receipt is kept | check timing / sizing before search | results still come from a QuantBT run | **04** all (Experiment card `#1 probe p17`) |
-| AN-BE-03 | Open imported routes per §4.7 and qualification | SL/TP, intrabar, orders when admitted | the UI never loosens the contract | **00** `capability` (`route opening · proposed`, `PROFILE_NOT_OPENED`, `Delta built-in only`) · 01–06 route chip shows only today's admitted route · docs only on 01, 04 (capability rows cut) |
-| AN-BE-04 | Approved arithmetic helpers, if needed | richer indicators | same version / semantics in preview and executor | 00 `backlog`; v3.2 / v3.3 **01–06** Tools `Library` and Library dialog nav `Library` render `portal library · NOT_AVAILABLE · helpers come from the alpha source` until this item exists |
-| AN-BE-05 | Agent backend runs under the existing actor / session; delegation / MCP reviewed separately | chat that acts, with approval and clear permissions | no credential in prompt; no impersonation | **01** both · **02** all · **04** all · **06** both (agent panel acts under the user's session) |
-| AN-BE-06 | Bars / viewport data contract + dataset binding + warmup / gaps | candles, pan / zoom, replay cursor | same pipeline / revision as research | **01** `empty` (catalog chooses data, not candles), `template` (fixture bars) · **02** `ask-region` (selection by bar reference `#456 → #551`) · **05** `historical` (declared window band aligned to the run) |
-| AN-BE-07 | Plot Binding + source mapping + chart patches; trace as an advanced part | Plot this, explain bar, undo, overlay / pane | display metadata never changes the v1 output contract | **02** all (study layers bound to helpers; `ask-region` condition trace `NOT_PUBLISHED`) · **03** `clean` (`vol_gate` rebinds to `vol_len`, dashed patch) · **04** all · **05** both (Target preview) · **06** both · docs only on 01 ("helpers need a binding") |
-| AN-BE-08 | Detailed read projection for QuantBT events when the source has data | exact markers / inspector, pagination | never infer fills from target / equity | **05** both (QuantBT layer group `proposed`; `equity / folds` `NOT_PUBLISHED` / `hidden · 409`); marker legend docs only |
-| AN-BE-09 | Task / checkpoint / provider adapter + typed activity | continuous chat, reconnect, diff / approval cards | tool gateway reuses the original APIs; no duplicate submit | **01** both (brief, `Pin to session`, activity) · **02** all (Source / Chart change, Apply, `Undo to dr_0001`) · **03** both (Source change cards, version-reuse warning, `blocked by contract`) · **04** all (Experiment card, activity, `Stop agent`) · **05** both (Evidence finding card, `results available`) · **06** both (child draft, draft history nodes) |
-| AN-BE-10 | Evidence / context retrieval + decision memory; MCP adapter when opened | learn from runs, cite findings, external context | ACL; correct lane / revision / cutoff; never upgrade a claim | **05** `historical` (Evidence finding), `current-source` (refuses to carry the finding across lanes) · docs only on 06 (`learned from run_p17_probe_7f2a · lane historical · revision p13h1_…`) |
+| Id | Need (guide §18) | Hi-fi unlocked | Keeps QuantBT authority by | Screens · tweaks that depend on it (v2) | Owner V1.1 | Category | ANX |
+|---|---|---|---|---|---|---|---|
+| AN-BE-01 | Preview of source/helpers on the same loader, bounded sandbox, returns target/series | Add / Update to chart; candidate preview | no separate account / PnL | **01** `template` (`Preview — not a QuantBT result`, `market only`; target `not computed`) · **02** all (study + target panes) · **03** `clean` (baseline dotted + candidate dashed), `problems` (last-good `stale · from dr_0002`) · **04** all (1.1.0 preview, Target preview `proposed`) · **05** both (Target preview `proposed`) · **06** both (parent + child) | T | T_IN_SCOPE | ANX-03 (E1), ANX-04 (preview) |
+| AN-BE-02 | UX probe through the existing fixed recipe; shortcut only if full binding / receipt is kept | check timing / sizing before search | results still come from a QuantBT run | **04** all (Experiment card `#1 probe p17`) | T | T_IN_SCOPE | ANX-05 |
+| AN-BE-03 | Open imported routes per §4.7 and qualification | SL/TP, intrabar, orders when admitted | the UI never loosens the contract | **00** `capability` (`route opening · proposed`, `PROFILE_NOT_OPENED`, `Delta built-in only`) · 01–06 route chip shows only today's admitted route · docs only on 01, 04 (capability rows cut) | Q | OPTIONAL_DISABLED | none in core; typed capability display ANX-00/01 |
+| AN-BE-04 | Approved arithmetic helpers, if needed | richer indicators | same version / semantics in preview and executor | 00 `backlog`; v3.2 / v3.3 **01–06** Tools `Library` and Library dialog nav `Library` render `portal library · NOT_AVAILABLE · helpers come from the alpha source` until this item exists | Q | OPTIONAL_DISABLED | none in core |
+| AN-BE-05 | Agent backend runs under the existing actor / session; delegation / MCP reviewed separately | chat that acts, with approval and clear permissions | no credential in prompt; no impersonation | **01** both · **02** all · **04** all · **06** both (agent panel acts under the user's session) | T | T_IN_SCOPE | ANX-01 |
+| AN-BE-06 | Bars / viewport data contract + dataset binding + warmup / gaps | candles, pan / zoom, replay cursor | same pipeline / revision as research | **01** `empty` (catalog chooses data, not candles), `template` (fixture bars) · **02** `ask-region` (selection by bar reference `#456 → #551`) · **05** `historical` (declared window band aligned to the run) | T | T_IN_SCOPE | ANX-03 |
+| AN-BE-07 | Plot Binding + source mapping + chart patches; trace as an advanced part | Plot this, explain bar, undo, overlay / pane | display metadata never changes the v1 output contract | **02** all (study layers bound to helpers; `ask-region` condition trace `NOT_PUBLISHED`) · **03** `clean` (`vol_gate` rebinds to `vol_len`, dashed patch) · **04** all · **05** both (Target preview) · **06** both · docs only on 01 ("helpers need a binding") | T | T_IN_SCOPE | ANX-04 |
+| AN-BE-08 | Detailed read projection for QuantBT events when the source has data | exact markers / inspector, pagination | never infer fills from target / equity | **05** both (QuantBT layer group `proposed`; `equity / folds` `NOT_PUBLISHED` / `hidden · 409`); marker legend docs only | T (+Q) | T_IN_SCOPE | ANX-07 |
+| AN-BE-09 | Task / checkpoint / provider adapter + typed activity | continuous chat, reconnect, diff / approval cards | tool gateway reuses the original APIs; no duplicate submit | **01** both (brief, `Pin to session`, activity) · **02** all (Source / Chart change, Apply, `Undo to dr_0001`) · **03** both (Source change cards, version-reuse warning, `blocked by contract`) · **04** all (Experiment card, activity, `Stop agent`) · **05** both (Evidence finding card, `results available`) · **06** both (child draft, draft history nodes) | T (+P) | T_IN_SCOPE | ANX-01 |
+| AN-BE-10 | Evidence / context retrieval + decision memory; MCP adapter when opened | learn from runs, cite findings, external context | ACL; correct lane / revision / cutoff; never upgrade a claim | **05** `historical` (Evidence finding), `current-source` (refuses to carry the finding across lanes) · docs only on 06 (`learned from run_p17_probe_7f2a · lane historical · revision p13h1_…`) | T | T_IN_SCOPE | ANX-02, ANX-07 |
 
 **v3.2 / v3.3 notes (E5; no AN-BE id added or renumbered):**
 - **Workspace picker** (01–06): the list is `GET /research/alphas?workspace_id=` + version options ([ĐỀ XUẤT], docs only). Registered versions are existing alpha data. Drafts `dr_*` are AN-BE-09 workspace drafts, and no existing endpoint returns them. The ask is the Backend request item (5) in `04_PORTAL_WIRING.md` §6; switching rule = VD-V32-X-1.
@@ -55,10 +57,10 @@
 - **AN-BE-02** (UX probe through the fixed recipe) is the E3 probe; inside a batch it is the candidate node (04 `agent` `1 new run · vol_len 24 · probe p17`) and 03's `experiments.prepare`.
 - **AN-BE-05** (agent under the user's session) covers the session for every agent tool call; no credential in prompt.
 - **Upgrade guide V1 §16.4** maps the upgrade onto the existing AN-BE-01…10 as extensions ("do not change the AN-BE ids v3.6 uses to trace coverage"). The four items below are new *capabilities* inside those groups; they stay `AN-BE-NEW (codex to number)` so codex decides whether each becomes its own id or a sub-item of the group named in brackets:
-  - `AN-BE-NEW (codex to number)` **experiment compiler / plan digest approval** (§16.4 group AN-BE-02; approval record AN-BE-09): `ai_native.experiment-plan.proposed.v1`, `READY_TO_APPROVE`, comparability code, `approval_binding = plan digest`, `expires_at`, plan revision on scope growth (guide V1 §7.2, §7.3, §8.2). Screen: 04 `agent`.
-  - `AN-BE-NEW (codex to number)` **resource governor** (§16.4 group AN-BE-09 resource accounting): compute budget (heavy slots, new runs, cpu) and model budget (tokens in / out, tool rounds), fair queue position (guide V1 §14.5). Screens: 01–06 Context, 04 Budget summary.
-  - `AN-BE-NEW (codex to number)` **exposure ledger** (§16.4 group AN-BE-10 memory / exposure): per research branch, what was read (retrospective, one-touch, holdout untouched), carried on Branch (guide V1 §11.3). Screens: 01–06 Context `exposure`.
-  - `AN-BE-NEW (codex to number)` **tools envelope** (no §16.4 group; spans AN-BE-09 / AN-BE-10): business tool catalog (`analysis.execute`, `market.find_episodes`, `experiments.prepare`, `experiments.request_execution`, `research.record_finding`) and the response envelope with `task_id · idempotency_key · budget_ref · exposure_ref` and usage receipts (guide V1 §17.1, §17.2). Screens: 01–06 Actions titles and usage rows.
+  - `AN-BE-NEW (codex to number)` **experiment compiler / plan digest approval** (§16.4 group AN-BE-02; approval record AN-BE-09): `ai_native.experiment-plan.proposed.v1`, `READY_TO_APPROVE`, comparability code, `approval_binding = plan digest`, `expires_at`, plan revision on scope growth (guide V1 §7.2, §7.3, §8.2). Screen: 04 `agent`. V1.1 proposal: AN-BE-11 [ĐỀ XUẤT], owner T, per OWNERSHIP_AND_GAPS §2.
+  - `AN-BE-NEW (codex to number)` **resource governor** (§16.4 group AN-BE-09 resource accounting): compute budget (heavy slots, new runs, cpu) and model budget (tokens in / out, tool rounds), fair queue position (guide V1 §14.5). Screens: 01–06 Context, 04 Budget summary. V1.1 proposal: AN-BE-12 [ĐỀ XUẤT], owner T (+Q), per OWNERSHIP_AND_GAPS §2.
+  - `AN-BE-NEW (codex to number)` **exposure ledger** (§16.4 group AN-BE-10 memory / exposure): per research branch, what was read (retrospective, one-touch, holdout untouched), carried on Branch (guide V1 §11.3). Screens: 01–06 Context `exposure`. V1.1 proposal: AN-BE-13 [ĐỀ XUẤT], owner T, per OWNERSHIP_AND_GAPS §2.
+  - `AN-BE-NEW (codex to number)` **tools envelope** (no §16.4 group; spans AN-BE-09 / AN-BE-10): business tool catalog (`analysis.execute`, `market.find_episodes`, `experiments.prepare`, `experiments.request_execution`, `research.record_finding`) and the response envelope with `task_id · idempotency_key · budget_ref · exposure_ref` and usage receipts (guide V1 §17.1, §17.2). Screens: 01–06 Actions titles and usage rows. V1.1 proposal: AN-BE-14 [ĐỀ XUẤT] or AN-BE-09 sub-item, owner T (+P), per OWNERSHIP_AND_GAPS §2.
 - Every usage figure on screen is example telemetry (`example · not measured`); every count on 02 is fixture arithmetic [SUY RA]. Neither is a backend value.
 
 **v4.1 notes (package E; AN-BE ids not renumbered, no new `AN-BE-NEW`).** The `recover` tweaks need the following; all [ĐỀ XUẤT], none approved or built:
@@ -97,41 +99,43 @@ v2 said "the hi-fi draws each of these". The v3.1 coverage matrix (`01_IA_AND_WI
 
 Details: `02_SOURCE_BASIS.md` K08–K38.
 
-| Area | Endpoints | Screens (v2) |
-|---|---|---|
-| Datasets | `GET /api/v1/research/datasets/catalog-v2` · `…/symbols` · `…/bar-metadata` | 01 |
-| Import | `POST /api/v1/research/alphas/import/parse` · `/import/gates` · `/import/register` | 02 (`gates · not run · Check in 03`), 03 (`Check candidate`), 04 (stage chips), 06 (`Register 1.2.0`) |
-| Run setup | `GET /research/runs/version-options` · `/setup-options` · `POST /research/preflights` · `POST /research/runs` | 04 |
-| Progress | `GET /research/runs/{id}/progress` · `/events` (SSE) · `/console` · `/requested-spec` | 04 (stage chip titles) |
-| Evidence | `GET /quantbt/runs/{id}/evidence` · `…/execute/replay` · `GET /research/alphas/{alphaId}/lineage` | 05, 06 |
-| Compare | `GET /research/alphas/{alphaId}/compare` | docs only in v2 (05 Compare link cut) |
+V1.1: the column `Status at baseline 7818d563` was read from the openapi contracts of that commit, not from a running cell; the pre-baseline read at `d3d99f26` did not show `catalog-v2`, `symbols`, `bar-metadata`, `version-options` or `setup-options`, the baseline does.
+
+| Area | Endpoints | Screens (v2) | Status at baseline 7818d563 |
+|---|---|---|---|
+| Datasets | `GET /api/v1/research/datasets/catalog-v2` · `…/symbols` · `…/bar-metadata` | 01 | EXISTING_CONFIRMED: `7818d563:packages/contracts/openapi/research-dataset-index.openapi.json:11` researchDatasetCatalogGetV2 · `:100` researchDatasetSymbolsGetV1 · `:249` researchDatasetBarMetadataGetV1 |
+| Import | `POST /api/v1/research/alphas/import/parse` · `/import/gates` · `/import/register` | 02 (`gates · not run · Check in 03`), 03 (`Check candidate`), 04 (stage chips), 06 (`Register 1.2.0`) | EXISTING_CONFIRMED: `7818d563:packages/contracts/openapi/research-alpha-import.openapi.json:30` researchAlphaImportParseV1 · `:47` researchAlphaImportGatesV1 · `:65` researchAlphaImportRegisterV1 |
+| Run setup | `GET /research/runs/version-options` · `/setup-options` · `POST /research/preflights` · `POST /research/runs` | 04 | EXISTING_CONFIRMED: `7818d563:packages/contracts/openapi/research-run-setup.openapi.json:11` researchRunVersionOptionsGetV1 · `:133` researchRunSetupOptionsGetV1 · `7818d563:packages/contracts/openapi/research-preflight.openapi.json:21` researchPreflightCreateV1 · `7818d563:packages/contracts/openapi/research-run-create.openapi.json:21` researchRunCreateV1 |
+| Progress | `GET /research/runs/{id}/progress` · `/events` (SSE) · `/console` · `/requested-spec` | 04 (stage chip titles) | EXISTING_CONFIRMED: `7818d563:packages/contracts/openapi/research-progress.openapi.json:13` researchProgressGetV1 · `:26` researchProgressStreamV1 · `:50` researchProgressConsoleGetV1 · `:64` researchRunRequestedSpecGetV1 |
+| Evidence | `GET /quantbt/runs/{id}/evidence` · `…/execute/replay` · `GET /research/alphas/{alphaId}/lineage` | 05, 06 | EXISTING_CONFIRMED: `7818d563:packages/contracts/openapi/research-evidence.openapi.json:13` researchEvidenceHubGetV1 · `7818d563:packages/contracts/openapi/research-replay.openapi.json:13` researchReplayDetailGetV1 · `7818d563:packages/contracts/openapi/research-attempt-lineage.openapi.json:21` researchAttemptLineageGetV1 |
+| Compare | `GET /research/alphas/{alphaId}/compare` | docs only in v2 (05 Compare link cut) | EXISTING_CONFIRMED: `7818d563:packages/contracts/openapi/research-compare.openapi.json:13` researchCompareGetV1 |
 
 ## 3. OWNER_DECISION (guide V1 §10.4; in guide v1.1 the owner items live in §2.2, §9.3, §16.3, §18.2, §24; the OD ids are kept)
 
 v2: the owner decisions are **off screen** (VDR-D1). They live here and in `docs/screens/00_loop_map.md` §3.
 
-| # | OWNER_DECISION | Guide | Linked AN-BE | How the hi-fi renders it today | Screens affected |
-|---|---|---|---|---|---|
-| OD-1 | Agent authentication: user session, narrow delegated token, or MCP | §10.4.1, §9.3 | AN-BE-05 | agent acts in the user's session; every gate is a user click on the header CTA | all agent panels (01–06) |
-| OD-2 | Order of opening routes for imported (bracket / stop-TP first or orders first) and contract v2 | §10.4.2, §4.7 | AN-BE-03 | 00 capability: `PROFILE_NOT_OPENED` / `Delta built-in only`, typed; `route opening · proposed`; intent in `version_note` until v2 | 00 `capability` |
-| OD-3 | Whether an approved arithmetic helper set enters the grammar | §10.4.3 | AN-BE-04 | the grammar stays as §4.3 (no import); 03's fix uses `**`, not a helper (VD-03-4); v3.2 / v3.3 Library shows `portal library · NOT_AVAILABLE · helpers come from the alpha source` | 00 `backlog`; 01–06 Tools `Library`, Library dialog |
-| OD-4 | Preview on the server or in the browser (A vs B, §2.2) | §10.4.4, §2.2 | AN-BE-01 | the hi-fi computes preview series with a JS port over fixture bars **for illustration only**; this is not a decision | 01–06 |
-| OD-5 | Symbol / timeframe scope for the first version | §10.4.5 | AN-BE-06 | only BTCUSDT enabled (receipted); 1h / 4h / 1d; ETHUSDT / SOLUSDT disabled `built-in only`; v3.3 Symbol popover adds `vn-stock-daily` `IMPORTED_SOURCE_PROFILE_UNQUALIFIED`, TF menu enables only `1h 4h 1d` (others `not published for imported alphas`) | 01 `empty`; v3.2 Market chips and v3.3 toolbar 01–06; superseded in v5.0 by VD-V50-01-1: every dataset readable for E1 analysis, imported-execution admission shown apart (01 `E1 read` chip) |
-| OD-6 | Who owns AI Native Loop on the backend (codex?) and frontend | §10.4.6 | all | not on screen; affects handoff | — |
-| VD-V40-X-1 (closed v5.0, measurement only: VD-V50-X-6) | Word caps for the `agent` tweak: accept it as a long-form demo with measured values recorded (upgrade guide V1 §19.1: the v3.6 cap is not a runtime cap), or cut 02 / 04 to the proposed ≤ 480 closed / ≤ 760 Expand / ≤ 35 Actions | upgrade guide V1 §19.1 | — | measured (AUDIT-v40): closed 01 371 · 02 **498** · 03 435 · 04 **522** · 05 476 · 06 432; Expand open 01 519 · 02 **805** · 03 711 · 04 **860** · 05 688 · 06 620; Actions popover 36 words on every screen (mandated copy). Cheapest cuts if refused: 02 third message second sentence and `selection` row; 04 Budget summary `level` / `authority` rows and message 4 second sentence. Fable recommends accept (stories §20.2 / §20.3 need those rows) | 02, 04 (caps); 01–06 (Actions) |
-| VD-V40-X-2 | Whether the compute-level labels `E0 … E5` stay visible on workspace screens or move to `title` / docs (they are product vocabulary of upgrade guide V1 §4.1, not citations) | upgrade guide V1 §4.1, §4.2 | AN-BE-09 | card / Context `level` rows show `E0 · read-back` (01), `E1 · exploratory analysis` (02), `E2 · semantics check` (03), `E4 · mini batch` (04–06); `E3` / `E5` only on 00 | 01–06 `agent`, 00 `ladder` |
-| VD-V40-X-3 | Whether 00 `ladder` may show guide V1 F-codes (F01–F14) and phase codes (ANX-00…09) on screen; the v2 rule keeps citations and ids off screen except AN-BE in 00 `backlog` | upgrade guide V1 §2, §22 | — | 00 `ladder` shows both code sets in the Feature map and Phases tables; 01–06 show none (package D id grep) | 00 `ladder` |
-| VD-V41-X-1 (closed v5.0, measurement only: VD-V50-X-6) | Word budget for the `recover` tweak: accept the measured values as the v4.1 baseline and keep ≤ 480 closed / ≤ 760 Expand open as a guard for v4.2+, or cut to the guard now | upgrade guide V1 §19.1 | — | measured (AUDIT-v41, built-in browser, `[data-portal-content]`): closed 00 `errors` 299 · 01 382 · 02 **540** · 03 **519** · 04 **607** · 05 **530** · 06 472; Expand open 01 551 · 02 **816** · 03 740 · 04 **1005** (panel alone 398) · 05 **806** · 06 735. Fable recommends accept (each error message must say what ran, what did not and the next action). Cheapest cuts if refused: 04 drop `level` / `authority` on the message-5 card (−7) and the second sentence of message 3 (−11); 05 drop `Next: retry the review, not the runs.` (−7; it is the only visible next-action wording of message 2); 02 / 03 trim the second sentence of the error message | 02, 03, 04, 05 (`recover`) |
-| VD-V42-X-1 (closed v5.0, measurement only: VD-V50-X-6) | Word budget after the details pass: accept the AUDIT-v42 values as the v4.2 baseline (closed, Expand open, and the drawer as a third measured state), or cut to the ≤ 480 closed / ≤ 760 Expand guard; includes the ruling asked by package C (item 11): the new closed card rows on 05 (`pair`) and 06 (`escalation`) against PLAN D9 (new closed words only on 01 and 02) | upgrade guide V1 §19.1 | — | measured (AUDIT-v42, `[data-portal-content]`, 1680×1000): `agent` closed 01 **419** (v4.1 372) · 02 **545** (499; re-measured v4.3; the v4.2 figure 549 was a measurement artefact) · 03 **518** · 04 **523** (522) · 05 479 · 06 443 (435); `recover` closed 01 382 · 02 **540** · 03 **519** · 04 **611** (607) · 05 **529** (521) · 06 472; Expand open `agent` 667 / **1107** (805) / **794** / **861** / 691 / 639, `recover` 551 / **816** / 609 / **1014** / **813** / 735; drawer alone `agent` 54 / 114 / 111 / 153 / 150 / 176, `recover` 57 / 126 / 121 / 188 / 202 / 211; 00 `ladder` 342 · `errors` 299. The +8 on 05 `recover` and 06 `agent` are the `pair` / `escalation` rows (package C followed its brief; PLAN D9 said 01 / 02 only). Bold = over the guard. The drawer is opened on demand and closes Expand, so it is not added to the closed count | 01–06 (`agent`, `recover`) |
-| VD-V42-X-2 | 01 `agent`: the drawer audit row `tools called` reads `0 · free discussion`, while Context `model` reads `1.2k in · 0.3k out · 1 tool round`; keep both (a model tool round is not a business tool call), reword one, or align the counts | upgrade guide V1 §19.3, §14.5 | AN-BE-09 | both drawn as above in 01 `agent` (package A item 2) | 01 `agent` |
-| VD-V42-02-1 | Forward-return cells of the 02 event study: keep `synthetic · not shown` (faint, title `fixture bars carry no market meaning · owner decision pending`), or show the arithmetic on fixture bars with a synthetic label | upgrade guide V1 §6.5 | AN-BE-09, AN-BE-06 | the three `forward return` cells read `synthetic · not shown`; events / censored / overlapping are computed counts | 02 `agent` Expand |
-| VD-V43-X-1 | Contrast of the mute ink: `#939db0` fails WCAG AA for text at every size the pack uses it (captions 9.5–11 px, row keys, the `Esc` hint, grey chips): 2.73 on white `#ffffff`, 2.59 on paper `#faf9f5`, 2.44 on paper-2 `#f4f2ec`, 2.29 on teal-soft `#e2edf0` (AA text 4.5, large text / UI 3.0). Options: a darker mute token in Fund Paper, or mute reserved for non-essential decoration. The token authority is Fund Paper (U02), not the pack | guide v0.4 §26.4 | — | tokens unchanged (CLAUDE.md: no raw colour outside documented tokens); ink `#1c2532`, ink-soft `#4e5a6e` and teal `#0f4c5c` pass on all four backgrounds (AUDIT-v43 contrast table) | 00–06 (faint captions, keys, typed absences, grey chips) |
-| VD-V43-X-2 | Tablet layout of guide v0.4 §26.3 (collapsed rail, drawer overlay, charts stacked full width) is not drawn; the hi-fi is desktop 1680 by design | guide v0.4 §26.3 | — | measured only, no layout change (AUDIT-v43): 01 and 04 at 1280 × 900 and 1440 × 900 have no horizontal overflow, content column 1032 / 1192 px; the flex columns shrink, the chart keeps its minimum and the conversation column narrows | 01–06 |
-| VD-V43-X-3 | Heading hierarchy: screen titles and card titles are spans, not `h1`–`h3`. Proposal: when mounted, the shell owns the page heading; `h1` = screen name in the shell, `h2` = pane titles | guide v0.4 §26.4 | — | landmarks drawn (banner / navigation / main); no heading element in 00–06 | 00–06 |
-| VD-V44-02-1 | 02 `example` thread: the message pins `@selected-range #456 → #551` while the chart and composer show no selection (the overlay is drawn in `ask-region` only). Options: draw the overlay in `example` (the range base changes the candidate preview path), or drop the chip from the message | upgrade guide V1 §6.1 (context by bar reference) | — | message chip `@selected-range #456 → #551` drawn; no overlay, no composer chip in `example` (R1 #8) | 02 `example` |
-| VD-V50-X-11 | Journey cards open cold (`AVAILABLE`); `requires_run` only on actions that need a run (guide v1.1 §8.3); descriptor change for `ai-native-next` (and `ai-native-read` if E1-only readouts are wanted). Includes VD-V50-05-6 (package C, `requires_run false` for 05) and VD-V50-PW-2. Status: OWNER + CODEX | guide v1.1 §8.3, §6.6, §6.7 | none (journey descriptor; `04_PORTAL_WIRING.md` §8.5) | `index.html` and `04_PORTAL_WIRING.md` §2 replicate the descriptor with `requires_run true` on `ai-native-read` and `ai-native-next`; the 05 / 06 specs state the cold entry with an in-screen picker as required behaviour | 05, 06, `index.html`; Backend request §7 item 20 |
-| VD-V50-X-12 | Branch base: `docs/ai-native-loop-hifi` was cut from `main` `3344aa8` (2026-10-13) while CLAUDE.md rule 7 and guide §24.1 expect feature branches from `dev`; the frontend does no rebase or merge (standing constraint). Also records that the display-timeframe badge of 01_IA §16.5 is not drawn | CLAUDE.md rule 7, guide §24.1, §4.4 | — | recorded P4; Bobby decides the merge target and whether a badge is wanted (OWNER_DECISION) | — |
-| VD-V50-X-10 (standing decision) | `ink-mute` is not used for meaningful text in the hi-fi (guide v1.1 §8.5: meaningful text ≥ 4.5:1); the token value itself stays VD-V43-X-1 with Bobby. Decided by Vuong 2026-10-16 (PLAN-v50); status accepted (P2) | guide v1.1 §8.5, guide v0.4 §26.4 | none | v4.5 html still uses `ink-mute` on meaningful text; every spec §8.5 marks it DIVERGES; P2 moves that text to a passing ink token without changing tokens | 00–06 |
+| # | OWNER_DECISION | Guide | Linked AN-BE | How the hi-fi renders it today | Screens affected | V1.1 status |
+|---|---|---|---|---|---|---|
+| OD-1 | Agent authentication: user session, narrow delegated token, or MCP | §10.4.1, §9.3 | AN-BE-05 | agent acts in the user's session; every gate is a user click on the header CTA | all agent panels (01–06) | V11 §13.1 |
+| OD-2 | Order of opening routes for imported (bracket / stop-TP first or orders first) and contract v2 | §10.4.2, §4.7 | AN-BE-03 | 00 capability: `PROFILE_NOT_OPENED` / `Delta built-in only`, typed; `route opening · proposed`; intent in `version_note` until v2 | 00 `capability` | Bobby decides |
+| OD-3 | Whether an approved arithmetic helper set enters the grammar | §10.4.3 | AN-BE-04 | the grammar stays as §4.3 (no import); 03's fix uses `**`, not a helper (VD-03-4); v3.2 / v3.3 Library shows `portal library · NOT_AVAILABLE · helpers come from the alpha source` | 00 `backlog`; 01–06 Tools `Library`, Library dialog | Bobby decides |
+| OD-4 | Preview on the server or in the browser (A vs B, §2.2) | §10.4.4, §2.2 | AN-BE-01 | the hi-fi computes preview series with a JS port over fixture bars **for illustration only**; this is not a decision | 01–06 | V11 §8.1 server-side |
+| OD-5 | Symbol / timeframe scope for the first version | §10.4.5 | AN-BE-06 | only BTCUSDT enabled (receipted); 1h / 4h / 1d; ETHUSDT / SOLUSDT disabled `built-in only`; v3.3 Symbol popover adds `vn-stock-daily` `IMPORTED_SOURCE_PROFILE_UNQUALIFIED`, TF menu enables only `1h 4h 1d` (others `not published for imported alphas`) | 01 `empty`; v3.2 Market chips and v3.3 toolbar 01–06; superseded in v5.0 by VD-V50-01-1: every dataset readable for E1 analysis, imported-execution admission shown apart (01 `E1 read` chip) | T for E1 read, Bobby for execution scope |
+| OD-6 | Who owns AI Native Loop on the backend (codex?) and frontend | §10.4.6 | all | not on screen; affects handoff | — | V11 §2.1 |
+| VD-V40-X-1 (closed v5.0, measurement only: VD-V50-X-6) | Word caps for the `agent` tweak: accept it as a long-form demo with measured values recorded (upgrade guide V1 §19.1: the v3.6 cap is not a runtime cap), or cut 02 / 04 to the proposed ≤ 480 closed / ≤ 760 Expand / ≤ 35 Actions | upgrade guide V1 §19.1 | — | measured (AUDIT-v40): closed 01 371 · 02 **498** · 03 435 · 04 **522** · 05 476 · 06 432; Expand open 01 519 · 02 **805** · 03 711 · 04 **860** · 05 688 · 06 620; Actions popover 36 words on every screen (mandated copy). Cheapest cuts if refused: 02 third message second sentence and `selection` row; 04 Budget summary `level` / `authority` rows and message 4 second sentence. Fable recommends accept (stories §20.2 / §20.3 need those rows) | 02, 04 (caps); 01–06 (Actions) | closed v5.0, unchanged |
+| VD-V40-X-2 | Whether the compute-level labels `E0 … E5` stay visible on workspace screens or move to `title` / docs (they are product vocabulary of upgrade guide V1 §4.1, not citations) | upgrade guide V1 §4.1, §4.2 | AN-BE-09 | card / Context `level` rows show `E0 · read-back` (01), `E1 · exploratory analysis` (02), `E2 · semantics check` (03), `E4 · mini batch` (04–06); `E3` / `E5` only on 00 | 01–06 `agent`, 00 `ladder` | T · V11 answers: §16.3 presentation-only, T closes |
+| VD-V40-X-3 | Whether 00 `ladder` may show guide V1 F-codes (F01–F14) and phase codes (ANX-00…09) on screen; the v2 rule keeps citations and ids off screen except AN-BE in 00 `backlog` | upgrade guide V1 §2, §22 | — | 00 `ladder` shows both code sets in the Feature map and Phases tables; 01–06 show none (package D id grep) | 00 `ladder` | T · V11 answers: 00 ladder is a fixture view, not shipped |
+| VD-V41-X-1 (closed v5.0, measurement only: VD-V50-X-6) | Word budget for the `recover` tweak: accept the measured values as the v4.1 baseline and keep ≤ 480 closed / ≤ 760 Expand open as a guard for v4.2+, or cut to the guard now | upgrade guide V1 §19.1 | — | measured (AUDIT-v41, built-in browser, `[data-portal-content]`): closed 00 `errors` 299 · 01 382 · 02 **540** · 03 **519** · 04 **607** · 05 **530** · 06 472; Expand open 01 551 · 02 **816** · 03 740 · 04 **1005** (panel alone 398) · 05 **806** · 06 735. Fable recommends accept (each error message must say what ran, what did not and the next action). Cheapest cuts if refused: 04 drop `level` / `authority` on the message-5 card (−7) and the second sentence of message 3 (−11); 05 drop `Next: retry the review, not the runs.` (−7; it is the only visible next-action wording of message 2); 02 / 03 trim the second sentence of the error message | 02, 03, 04, 05 (`recover`) | closed v5.0, unchanged |
+| VD-V42-X-1 (closed v5.0, measurement only: VD-V50-X-6) | Word budget after the details pass: accept the AUDIT-v42 values as the v4.2 baseline (closed, Expand open, and the drawer as a third measured state), or cut to the ≤ 480 closed / ≤ 760 Expand guard; includes the ruling asked by package C (item 11): the new closed card rows on 05 (`pair`) and 06 (`escalation`) against PLAN D9 (new closed words only on 01 and 02) | upgrade guide V1 §19.1 | — | measured (AUDIT-v42, `[data-portal-content]`, 1680×1000): `agent` closed 01 **419** (v4.1 372) · 02 **545** (499; re-measured v4.3; the v4.2 figure 549 was a measurement artefact) · 03 **518** · 04 **523** (522) · 05 479 · 06 443 (435); `recover` closed 01 382 · 02 **540** · 03 **519** · 04 **611** (607) · 05 **529** (521) · 06 472; Expand open `agent` 667 / **1107** (805) / **794** / **861** / 691 / 639, `recover` 551 / **816** / 609 / **1014** / **813** / 735; drawer alone `agent` 54 / 114 / 111 / 153 / 150 / 176, `recover` 57 / 126 / 121 / 188 / 202 / 211; 00 `ladder` 342 · `errors` 299. The +8 on 05 `recover` and 06 `agent` are the `pair` / `escalation` rows (package C followed its brief; PLAN D9 said 01 / 02 only). Bold = over the guard. The drawer is opened on demand and closes Expand, so it is not added to the closed count | 01–06 (`agent`, `recover`) | closed v5.0, unchanged |
+| VD-V42-X-2 | 01 `agent`: the drawer audit row `tools called` reads `0 · free discussion`, while Context `model` reads `1.2k in · 0.3k out · 1 tool round`; keep both (a model tool round is not a business tool call), reword one, or align the counts | upgrade guide V1 §19.3, §14.5 | AN-BE-09 | both drawn as above in 01 `agent` (package A item 2) | 01 `agent` | T · T closes: keep both counts, label tool round vs business tool call |
+| VD-V42-02-1 | Forward-return cells of the 02 event study: keep `synthetic · not shown` (faint, title `fixture bars carry no market meaning · owner decision pending`), or show the arithmetic on fixture bars with a synthetic label | upgrade guide V1 §6.5 | AN-BE-09, AN-BE-06 | the three `forward return` cells read `synthetic · not shown`; events / censored / overlapping are computed counts | 02 `agent` Expand | T · T closes: real data at ANX-03, no synthetic metric shipped |
+| VD-V43-X-1 | Contrast of the mute ink: `#939db0` fails WCAG AA for text at every size the pack uses it (captions 9.5–11 px, row keys, the `Esc` hint, grey chips): 2.73 on white `#ffffff`, 2.59 on paper `#faf9f5`, 2.44 on paper-2 `#f4f2ec`, 2.29 on teal-soft `#e2edf0` (AA text 4.5, large text / UI 3.0). Options: a darker mute token in Fund Paper, or mute reserved for non-essential decoration. The token authority is Fund Paper (U02), not the pack | guide v0.4 §26.4 | — | tokens unchanged (CLAUDE.md: no raw colour outside documented tokens); ink `#1c2532`, ink-soft `#4e5a6e` and teal `#0f4c5c` pass on all four backgrounds (AUDIT-v43 contrast table) | 00–06 (faint captions, keys, typed absences, grey chips) | Q · Bobby decides |
+| VD-V43-X-2 | Tablet layout of guide v0.4 §26.3 (collapsed rail, drawer overlay, charts stacked full width) is not drawn; the hi-fi is desktop 1680 by design | guide v0.4 §26.3 | — | measured only, no layout change (AUDIT-v43): 01 and 04 at 1280 × 900 and 1440 × 900 have no horizontal overflow, content column 1032 / 1192 px; the flex columns shrink, the chart keeps its minimum and the conversation column narrows | 01–06 | T · T closes |
+| VD-V43-X-3 | Heading hierarchy: screen titles and card titles are spans, not `h1`–`h3`. Proposal: when mounted, the shell owns the page heading; `h1` = screen name in the shell, `h2` = pane titles | guide v0.4 §26.4 | — | landmarks drawn (banner / navigation / main); no heading element in 00–06 | 00–06 | T (+Q) · T closes pane headings; shell h1 stays Bobby |
+| VD-V44-02-1 | 02 `example` thread: the message pins `@selected-range #456 → #551` while the chart and composer show no selection (the overlay is drawn in `ask-region` only). Options: draw the overlay in `example` (the range base changes the candidate preview path), or drop the chip from the message | upgrade guide V1 §6.1 (context by bar reference) | — | message chip `@selected-range #456 → #551` drawn; no overlay, no composer chip in `example` (R1 #8) | 02 `example` | T · T closes: example tweak is demo-only |
+| VD-V50-X-11 | Journey cards open cold (`AVAILABLE`); `requires_run` only on actions that need a run (guide v1.1 §8.3); descriptor change for `ai-native-next` (and `ai-native-read` if E1-only readouts are wanted). Includes VD-V50-05-6 (package C, `requires_run false` for 05) and VD-V50-PW-2. Status: OWNER + CODEX | guide v1.1 §8.3, §6.6, §6.7 | none (journey descriptor; `04_PORTAL_WIRING.md` §8.5) | `index.html` and `04_PORTAL_WIRING.md` §2 replicate the descriptor with `requires_run true` on `ai-native-read` and `ai-native-next`; the 05 / 06 specs state the cold entry with an in-screen picker as required behaviour | 05, 06, `index.html`; Backend request §7 item 20 | T (+Q) · V11 answers: §16.3 cold entry REQUIRED_BY_V11; descriptor patch request to Bobby if protected |
+| VD-V50-X-12 | Branch base: `docs/ai-native-loop-hifi` was cut from `main` `3344aa8` (2026-10-13) while CLAUDE.md rule 7 and guide §24.1 expect feature branches from `dev`; the frontend does no rebase or merge (standing constraint). Also records that the display-timeframe badge of 01_IA §16.5 is not drawn | CLAUDE.md rule 7, guide §24.1, §4.4 | — | recorded P4; Bobby decides the merge target and whether a badge is wanted (OWNER_DECISION) | — | answered by START_RECEIPT: baseline `primus-origin/docs/research-loop-plan` @ `7818d563`, exception baseline not in `dev` |
+| VD-V50-X-10 (standing decision) | `ink-mute` is not used for meaningful text in the hi-fi (guide v1.1 §8.5: meaningful text ≥ 4.5:1); the token value itself stays VD-V43-X-1 with Bobby. Decided by Vuong 2026-10-16 (PLAN-v50); status accepted (P2) | guide v1.1 §8.5, guide v0.4 §26.4 | none | v4.5 html still uses `ink-mute` on meaningful text; every spec §8.5 marks it DIVERGES; P2 moves that text to a passing ink token without changing tokens | 00–06 | unchanged; the token value stays with VD-V43-X-1, Q |
 
 v5.0 note: the word-budget rows VD-V40-X-1, VD-V41-X-1, VD-V42-X-1 above (and VD-V33-X-1, VD-V36-02-1 in §4.5) are closed as "measurement only" by VD-V50-X-6 (guide v1.1 §8.4, §18.2: no runtime word or layer cap); their measured values stay as the audit record. CODEX items of v5.0 (VD-V50-00-1, 01-1, 01-3, 03-6, 04-1, 04-2, 04-4 and the codex part of X-11) are in §7, not in this table.
 
@@ -257,7 +261,7 @@ Flow-spec decisions (`docs/flows/F0N_*.md` §12; the flow specs were merged into
 | VD-F00-1 | F00 | no `← Journey` header nav on the hub | open |
 | VD-F00-2 | F00 | hub breadcrumb has no step segment | open |
 | VD-F00-3 | F00 | route chip needs `target_fragment view=capability` | open (codex) |
-| VD-F00-4 | F00 | Engine Atlas endpoint not scanned → `AN-BE-NEW (codex to number)` | open (codex) · **v5.0:** closes once the Atlas endpoint is scanned (VD-V50-00-5, P3 check) |
+| VD-F00-4 | F00 | Engine Atlas endpoint not scanned → `AN-BE-NEW (codex to number)` | open (codex) · **v5.0:** closes once the Atlas endpoint is scanned (VD-V50-00-5, P3 check) · **V1.1:** closed: researchEngineAtlasGetV1 found at `7818d563:packages/contracts/openapi/research-foundation.openapi.json:114` |
 | VD-F00-5 | F00 | `04_PORTAL_WIRING.md` §4 AN-BE ids differed from §1 | resolved (§4 reconciled 2026-10-08) |
 | VD-F00-6 | F00 | screen spec 00 route predates D1 | resolved (E3: route row normalized) |
 | VD-F01-1 | F01 | `Edit brief`, `Start blank`, `Blank file` are no-ops; blank start in scope? | open · **v5.0:** resolved by guide v1.1 §6.2 (Start blank / Use template create a workspace draft; P2 draws it; §4.11) |
@@ -275,7 +279,7 @@ Flow-spec decisions (`docs/flows/F0N_*.md` §12; the flow specs were merged into
 | VD-F04-3 | F04 | New Run Context lists three alphas today; binding the sma av_ assumes F03 registered it | open |
 | VD-F04-4 | F04 | Run Progress hands its cursor to Evidence Flow; the loop wants F05 first | open (owner) |
 | VD-F04-5 | F04 | F04 §3 says a card without an alpha is `DEPENDENCY_REQUIRED`; 04_PORTAL_WIRING §2 and index.html keep every AI Native card `AVAILABLE` and show `alpha_id NOT_BOUND` | OWNER_DECISION (Bobby): pick one; the loser aligns · **v5.0:** resolved by guide v1.1 §6.5 / §8.3 (card `AVAILABLE`, action-level `DEPENDENCY_REQUIRED`; VD-V50-04-3) |
-| VD-F05-1 | F05 | CTA targets release-v1.1 S04; run-bound deep link → `AN-BE-NEW (codex to number)` | open (codex) |
+| VD-F05-1 | F05 | CTA targets release-v1.1 S04; run-bound deep link → `AN-BE-NEW (codex to number)` | open (codex) · **V1.1:** T resolver, Q only if the Evidence Flow route lacks a run parameter |
 | VD-F05-2 | F05 | hub landing stage: Summary or Claim (`stage=claim`) | open |
 | VD-F05-3 | F05 | `Open replay` targets release-v1.1 S08; portal target `execute_replay` via the picker | open |
 | VD-F05-4 | F05 | typed-absence vocabulary (`NOT_RUN` / `NOT_ISSUED` vs `NOT_PUBLISHED` / `PENDING_RUN_EVIDENCE`) | open (codex) · **v5.0:** narrowed by guide v1.1 §11.6 (native values kept inside the C06 wrapper; codex keeps the vocabulary) |
@@ -655,6 +659,8 @@ Notes (v4.4):
 
 Ids, decisions and statuses as assigned by Fable on 2026-10-16 from the package A–D candidates (`work/v50/FABLE-VD.md`; rationale in the package reports A–D, scratchpad, not shipped). Status key: **accepted** = frontend / UIUX decision taken by Fable for P2 (hi-fi consistency with guide v1.1); **OWNER** = needs Bobby; **CODEX** = backend vocabulary / contract, carried in the Backend request (§7); **merged** = folded into a cross-screen id. Every screen spec lists the ids that touch it in its section 12.
 
+V1.1: CODEX rows read as T or Q per `OWNERSHIP_AND_GAPS.md` §4a; OWNER rows per §4b. The status cells below keep their P4 values.
+
 | Id | Screen | Decision | Status |
 |---|---|---|---|
 | VD-V50-X-1 | 01–06 | An absent run / binding is `UNBOUND` (§5.1, §11.6); `NOT_PUBLISHED` only for data the upstream did not publish | drawn v5.0 P2 on 01–06 |
@@ -760,6 +766,8 @@ Notes (v5.0):
 
 ## 5. Backend requests still open (for codex)
 
+V1.1 title: Backend requests still open, owner per V1.1. The heading keeps its P4 wording as history; each item below carries its owner from `OWNERSHIP_AND_GAPS.md` §3.
+
 v5.0: see §7.
 
 v4.4: no backend item · review findings were hi-fi consistency only.
@@ -767,20 +775,24 @@ v4.4: no backend item · review findings were hi-fi consistency only.
 None of AN-BE-01…10 is approved. The hi-fi needs no new field beyond §18. The frontend-relevant questions are unchanged from v1:
 
 ```text
-Backend request
+Backend request · V1.1 owner T, absorbed into item 4
 - Endpoint/field needed: AN-BE-09 typed activity enum (9 labels + whether a "preview ready" sub-state is exposed)
 - UI reason: activity chip in header row 1 of every workbench screen; V2-R6 / VD-E5
 - Current impact: 01–06 render labels from static copy
 - Proposed schema: (proposal only — codex decides) { state: enum, sub_state?: "ready", task_id, run_id? }
 
-Backend request
+Backend request · V1.1 owner T, row A
 - Endpoint/field needed: run cancel action (or an explicit "not cancellable" flag) on the run resource
 - UI reason: 04 running shows `cancel run · NOT_AVAILABLE`; §12.4 says offer cancel only if the backend has it
 - Current impact: 04 running
 - Proposed schema: (proposal only) `capabilities.cancel: bool` on GET /research/runs/{id}/progress
 ```
 
+V1.1 note: at the baseline, `7818d563:packages/contracts/openapi/research-progress.openapi.json:80` researchProgressCancelV1 is an ADMIN-only cooperative cancel; the UI offers it only when the actor may, and non-admin cancel would be a Q request. Row A of `OWNERSHIP_AND_GAPS.md` §3.
+
 **v3.2 picker request (summary; full text in `04_PORTAL_WIRING.md` §6 item 5):** a workspace list for the picker, i.e. registered versions plus the drafts of the actor's workspace. `GET /api/v1/alphas` takes no query today (`list_alphas_api_v1_alphas_get` has `query?: never` in `packages/contracts/generated/portal-api.d.ts`), and no endpoint returns drafts `dr_*` (AN-BE-09). This is not a new AN-BE id.
+
+V1.1 note: at the baseline, `7818d563:packages/contracts/openapi/research-alpha-import.openapi.json:13` researchAlphaRegistryListV1 takes `workspace_id` and `alpha_id`; workspace drafts `dr_*` stay AI Native N04. Row B of `OWNERSHIP_AND_GAPS.md` §3.
 
 **v3 journey / registry request (summary; the full text is the Backend request in `04_PORTAL_WIRING.md` §6, not repeated here):**
 - journey descriptor `quantbt_journey` revision 5 → 6: phase `ai_native_loop` at ordinal 3 with 7 `RESEARCH_SCREEN` cards (`ai-native-loop` … `ai-native-next`, target_keys `ai_native_loop` … `ai_native_next`; `requires_alpha` on 04–06, `requires_run` on 05–06), as in `04_PORTAL_WIRING.md` §2;
@@ -792,37 +804,37 @@ Backend request
 
 ```text
 Backend request (v4.0, @codex)
-1. Business tools catalog + response envelope
+1. Business tools catalog + response envelope · owner V1.1: T (+P)
 - Endpoint/field needed: tool catalog (guide V1 §17.1: analysis.execute, market.find_episodes, experiments.prepare, experiments.request_execution, research.record_finding) and one envelope (§17.2) carrying task_id · idempotency_key · budget_ref · exposure_ref, plus a usage receipt per call
 - UI reason: Actions popover titles name the tool; usage rows (cpu, MiB, tokens, tool rounds) and receipts (an_0007) are shown on 01–06 `agent`
 - Current impact: 01–06 `agent` render tool names and usage as static example telemetry (`example · not measured`)
 - Proposed schema: (proposal only — codex decides) { tool, task_id, idempotency_key, budget_ref, exposure_ref, result_ref, usage: { cpu_s, mem_mib, tokens_in, tokens_out, tool_rounds, wall_s }, receipt_id }
 
-2. Experiment plan schema + one approval per batch
+2. Experiment plan schema + one approval per batch · owner V1.1: T
 - Endpoint/field needed: plan schema `ai_native.experiment-plan.proposed.v1` (plan_id, plan_revision, mode, children with kind / depends_on, comparability, budget) and an approval resource with scope = batch, approval_binding = plan digest, expires_at; a new child or a wider window raises plan_revision and needs a new approval
 - UI reason: 04 `agent` Experiment plan `pl_0001` (`APPROVED` since v4.4, was `READY_TO_APPROVE`; `digest sha256 7c1e…`, `approved 14:26Z · expires 14:55Z · one per batch`, `Batch approved` disabled, `Cheapest check only`); 04 `recover` `pl_0002 · rev 2` `READY_TO_APPROVE` with `Approve batch`
 - Current impact: 04 `agent` (static plan JSON in Expand); header CTA was single-probe in v4.0 (VD-V40-04-4); v4.2 header `Batch approved` (disabled) / `Re-approve batch`, fixed
 - Proposed schema: (proposal only) { plan_id, plan_revision, mode: "MATCHED_FIXED_BATCH", children: [{ node_id, kind, depends_on[] }], comparability: enum(COMPARABLE_FOR_QUESTION | CONFOUNDED | NOT_COMPARABLE | INSUFFICIENT_BINDING), budget: { max_new_runs, max_concurrent_heavy }, approval: { scope: "batch", approval_binding: "<plan digest>", expires_at } }
 
-3. Budget read model + exposure ledger read model
+3. Budget read model + exposure ledger read model · owner V1.1: T
 - Endpoint/field needed: per task / branch budget (compute: heavy slots, new runs, cpu; model: tokens, tool rounds; queue position) and an exposure ledger per research branch (what was read: retrospective, one-touch fold, holdout untouched), carried on Branch
 - UI reason: Context `compute` / `model` / `exposure` on 01–06 `agent`; 04 Budget summary; Branch title `exposure carried · holdout not reset`
 - Current impact: 01–06 `agent` Context rows and 04 Budget summary are example values
 - Proposed schema: (proposal only) budget: { compute: { heavy_used, heavy_max, new_runs, cpu_s }, model: { tokens_in, tokens_out, tool_rounds }, queue: { position, eta_s? } } · exposure: { branch_id, entries: [{ ref, kind: "retrospective" | "one_touch" | "holdout", read_at }], holdout_state: "untouched" | "touched" }
 
-4. Activity enum extension (§19.3) + controls
+4. Activity enum extension (§19.3) + controls · owner V1.1: T
 - Endpoint/field needed: AN-BE-09 activity enum extended with the §19.3 labels (fetching context, computing statistics, validating source, waiting for approval, waiting for resource, running QuantBT, waiting for evidence, review ready) and the §19.5 error states; control actions stop / pause / steer / resume / branch with their effects; whether `capsule exported` is a label (VD-V40-06-3)
 - UI reason: Activity rows and the five-button controls row on 01–06 `agent`; `cancel run · NOT_AVAILABLE · Run Progress only`
 - Current impact: 01–06 `agent` Activity is static copy
 - Proposed schema: (proposal only) { state: enum, detail, usage_ref?, at } · controls: { stop: bool, pause: bool, steer: bool, resume: bool, branch: bool, cancel_run: false, reasons: {…} }
 
-5. Research relations + Alpha Research Profile + capsule read model
+5. Research relations + Alpha Research Profile + capsule read model · owner V1.1: T
 - Endpoint/field needed: explicit relations (derived_from_source, tested_by_run, supports_hypothesis, contradicts_hypothesis, motivated_by_finding, rejected_in_scope) with scope; a profile read model (core idea, invariants, decisions, evidence state, owner user | agent per field); a capsule manifest of refs (App B)
 - UI reason: 06 `agent` Decision proposal `relations` / `rejected`, Context `core idea · invariants · decisions`, `Export capsule` `cap_0001 · refs only`; 05 `fd_0003` `tested_by_run`
 - Current impact: 05, 06 `agent` static
 - Proposed schema: (proposal only) relation: { from_ref, to_ref, kind, scope, author } · profile: { alpha_id, core_idea{value, owner}, invariants[{value, owner, approved_at}], decisions[] } · capsule: { capsule_id, refs: { runs[], findings[], plans[] }, data_copied: false }
 
-6. ANX-00 measurement baseline fields
+6. ANX-00 measurement baseline fields · owner V1.1: T
 - Endpoint/field needed: the guide V1 §22 ANX-00 baseline measurements (latency per level, model / compute usage per task, queue wait) so the UI can replace `example · not measured` with real telemetry
 - UI reason: every usage figure on 01–06 `agent` is titled `example · not measured`; 00 `ladder` lists ANX-00 as `docs only`
 - Current impact: 01–06 `agent` usage rows; 00 `ladder` phase row
@@ -833,31 +845,31 @@ Backend request (v4.0, @codex)
 
 ```text
 Backend request (v4.1 addendum, @codex)
-7. Error state → reason-code mapping for the 13 §19.5 labels
+7. Error state → reason-code mapping for the 13 §19.5 labels · owner V1.1: T
 - Endpoint/field needed: one typed error object per task / tool call mapping each UX label (source changed · context stale · analysis timed out · output truncated · not comparable · profile not opened · waiting for resource · quota limited · approval expired · submit outcome unknown · evidence pending · provider unavailable · review pending) to a backend reason code, plus what ran, what did not run, the next valid action and the receipt refs
 - UI reason: every `recover` error chip `title` reads label · what ran · what did not · next action; 00 `errors` lists the same four columns; the UI must not infer them
 - Current impact: 01–06 `recover` chips and 00 `errors` are static copy
 - Proposed schema: (proposal only) { label, reason_code, state, ran: [ref], not_ran: [ref], next_action: { kind, target_ref? }, receipt_refs: [ref], retryable: bool }
 
-8. experiments.read_status: SKIPPED vs FAILED vs OUTCOME_UNKNOWN + reconcile result
+8. experiments.read_status: SKIPPED vs FAILED vs OUTCOME_UNKNOWN + reconcile result · owner V1.1: T (+Q)
 - Endpoint/field needed: per child node a status enum that separates SKIPPED (never admitted, no run, no evidence), FAILED (run exists with a receipt) and OUTCOME_UNKNOWN (request sent, receipt not persisted); a reconcile call keyed by the command key that returns the run id if it was admitted
 - UI reason: 04 `recover` `submit outcome unknown` → `Reconciled: the probe was admitted as run_p17_probe_7f2a …`; 05 `node B w1 · SKIPPED · binding failure · no evidence`
 - Current impact: 04, 05 `recover`
 - Proposed schema: (proposal only) child: { node_id, status: "PENDING" | "ADMITTED" | "COMPLETED" | "FAILED" | "SKIPPED" | "OUTCOME_UNKNOWN", reason_code?, run_id?, receipt_id? } · reconcile: { command_key } → { found: bool, run_id?, admitted_at? }
 
-9. Analysis estimate vs usage receipt + next_cursor (§17.2 envelope)
+9. Analysis estimate vs usage receipt + next_cursor (§17.2 envelope) · owner V1.1: T
 - Endpoint/field needed: an estimate before run (cpu, memory, source of the estimate) separate from the usage receipt after run, a wall-limit outcome, a row cap with `truncated` and `next_cursor`, and rerun with the same binding as a new revision
 - UI reason: 02 `recover` `estimate · ≤ 2 s cpu · ≤ 128 MiB · before run` vs `usage · 0.6 s cpu · 74 MiB · receipt an_0008`; `analysis timed out`; `8 of 14 matches returned · next cursor available`; `Rerun · same binding`; 04 Budget summary `estimate`
 - Current impact: 02, 04 `recover` (usage is example telemetry)
 - Proposed schema: (proposal only) envelope += { estimate: { cpu_s, mem_mib, wall_s?, basis: "profile_telemetry" }, usage_receipt_id, outcome: "OK" | "TIMED_OUT" | "TRUNCATED", page: { returned, total, next_cursor? }, revision, supersedes_revision? }
 
-10. Comparability result with the difference list
+10. Comparability result with the difference list · owner V1.1: T
 - Endpoint/field needed: the comparability check returns its code plus the fields that differ, the fields that are the same and what the difference is confounded with
 - UI reason: 03 `recover` `NOT_COMPARABLE` with `differs · data snapshot ds_2024q3 vs ds_2024q4 · sizing notional 1.0 vs 1.5`, `same`, `confounded by`
 - Current impact: 03 `recover`
 - Proposed schema: (proposal only) { code: "COMPARABLE_FOR_QUESTION" | "CONFOUNDED" | "NOT_COMPARABLE" | "INSUFFICIENT_BINDING", differs: [{ field, baseline, candidate }], same: [field], confounded_by: [field], next_action? }
 
-11. Decision supersedes + profile strengths + capsule export policy / redaction count
+11. Decision supersedes + profile strengths + capsule export policy / redaction count · owner V1.1: T
 - Endpoint/field needed: decision records with actor, reason, `supersedes` and valid / superseded state; profile `strengths` with owner and source; capsule export with the policy applied and a redaction count; delegated research flag stays NOT_ENABLED
 - UI reason: 06 `recover` `supersedes · dc_0002 · on accept …` (v4.4, was `superseded 15:11Z`), Context `strengths` / `decisions`, `grant · approved plan only · delegated research NOT_ENABLED`, `cap_0002 · 2 refs redacted`
 - Current impact: 06 `recover`
@@ -868,31 +880,31 @@ Backend request (v4.1 addendum, @codex)
 
 ```text
 Backend request (v4.2 addendum, @codex)
-12. Receipt refs with lane and open target
+12. Receipt refs with lane and open target · owner V1.1: T
 - Endpoint/field needed: each receipt the task produced or read (analysis, preview, preflight, run, evidence, review, finding) with its lane and a resolver target the UI can open read-only; persisted state (persisted, not persisted, pending)
 - UI reason: Details drawer `receipts` rows with `open ›` on 01–06 `agent` / `recover` (e.g. 02 `an_0007 · scratchpad lane`, 05 `review` `NOT_PERSISTED · evidence lane`); upgrade guide V1 §19.3 receipt link, §16.2 no model-made href
 - Current impact: 01–06 drawer receipts are static; most `open ›` links have a title but no target
 - Proposed schema: (proposal only — codex decides) { receipt_id, kind, lane: "scratchpad" | "preview" | "run" | "evidence" | "research_memory", state: "PERSISTED" | "NOT_PERSISTED" | "PENDING", open: { target_key, params } }
 
-13. Tools-called audit rows
+13. Tools-called audit rows · owner V1.1: T
 - Endpoint/field needed: per task the ordered tool calls (tool name, outcome, usage ref), approvals used (approval id, actor, digest, expires_at, state), task transitions and model turn / tool round counts; no model reasoning text
 - UI reason: Details drawer `audit` (`tools called` · `approvals` · `transitions` · `model turns`) on 01–06; 01 `0 · free discussion` vs Context `1 tool round` (VD-V42-X-2); `fetching context` retrieval skipped / ran
 - Current impact: 01–06 drawer audit is static copy; tool names only in titles
 - Proposed schema: (proposal only) { task_id, tool_calls: [{ seq, tool, outcome, usage_ref?, at }], approvals: [{ approval_id, actor, plan_digest, expires_at, state }], transitions: [{ from, to, at }], model: { turns, tool_rounds }, retrieval: { ran: bool, reason?, refs: [ref] } }
 
-14. Binding details object
+14. Binding details object · owner V1.1: T
 - Endpoint/field needed: one binding object per task / artifact: alpha + version, source digest, dataset + symbol + timeframe, snapshot id, information cutoff, clock semantics (timezone, bar-open / bar-close), engine / image, exposure ref; each field typed when unresolved
 - UI reason: Details drawer `binding` on 01–06 (`snapshot` / `cutoff` `NOT_RESOLVED`, `clock` `UTC-naive · bar close · no offset applied`); upgrade guide V1 §19.2 details in a drawer, §6.1 input semantics
 - Current impact: 01–06 drawer binding is static; typed absences drawn as `NOT_RESOLVED`
 - Proposed schema: (proposal only) { alpha_id, version, source_digest, dataset_id, symbol, timeframe, snapshot_id | null, cutoff | null, clock: { tz: "UTC_NAIVE", bar_time: "close" }, engine: { kind, image }, exposure_ref, unresolved: [field] }
 
-15. Event study response + context pack layers
+15. Event study response + context pack layers · owner V1.1: T
 - Endpoint/field needed: a candle-reader response with the context pack layers (summary of the viewport, detail of the asked range, wider block; bar index mapping, closed bars only, gaps, cutoff) and an event study per horizon (events, censored, overlapping, forward return with its distribution) with the censoring policy
 - UI reason: 02 `agent` Expand `context pack · three layers · structured data, never a screenshot` and `event study · after a long-wick episode · not a strategy backtest · no sizing, cost or fill path`; upgrade guide V1 §6.1, §6.5
 - Current impact: 02 `agent` (fixture arithmetic; forward return `synthetic · not shown`, VD-V42-02-1)
 - Proposed schema: (proposal only) context_pack: { layers: [{ name: "summary" | "detail" | "block", from_bar, to_bar, bars, closed_only, gaps: [range], cutoff? }] } · event_study: { event_def_ref, horizons: [{ bars, events, censored, overlapping, forward_return?: { mean, dispersion } }], censor_policy: "EXCLUDE", resampling?: { method, config } }
 
-16. Comparability diff for CONFOUNDED / INSUFFICIENT_BINDING + profile evidence state
+16. Comparability diff for CONFOUNDED / INSUFFICIENT_BINDING + profile evidence state · owner V1.1: T
 - Endpoint/field needed: item (10) extended so `CONFOUNDED` names the variables that moved together and `INSUFFICIENT_BINDING` names the unresolved binding field; a profile evidence-state read model (observations with refs and scope, hypotheses with rivals and refutation, decisions, strengths, invariants with provenance)
 - UI reason: 05 `recover` `pair` `A w2 × B w2 · CONFOUNDED` (two variables moved, same snapshot); 04 `recover` `INSUFFICIENT_BINDING · runtime unresolved`; 06 drawer `evidence state`
 - Current impact: 04, 05 `recover`; 06 `agent` / `recover` drawer
@@ -913,55 +925,57 @@ Status:
 
 Dependency gates (guide §14.6, "must close before core compute"): **G1** authorized source read · **G2** command dedupe + lookup at the run authority · **G3** aggregate / shared resource admission · **G4** context-aware navigation · **G5** exact-binding evidence read. A missing gate makes only the dependent action `NOT_ENABLED` / `DEPENDENCY_REQUIRED`; chat, reading and valid analysis stay usable.
 
-| # | Capability | AN-BE | Guide module (§9.1) | Status | Surface (guide §14.1 / §11.2) | Gate | Owner | Spec sections that depend on it |
-|---|---|---|---|---|---|---|---|---|
-| X01 | Engine / route knowledge | 03 | admission facade (read) | EXISTING | `GET /api/v1/research/quantbt/atlas` (versioned capability / authoring pack; never admission) | none | Research | 00 §3, §6; 01 §7 (route chip) |
-| X02 | Run Library read | 08 | persisted evidence / native read | EXISTING | `GET /api/v1/quantbt/runs` | G5 | Research | 00 §7; 05 §2, §7 |
-| X03 | Split / Search / Freeze | 08 | persisted evidence / native read | EXISTING | `GET /api/v1/quantbt/runs/{id}/split` · `/search` · `/freeze` | G5 | Research | 05 §7, §10 |
-| X04 | Replay (modelled source events only) | 08 | persisted evidence / native read | EXISTING | `GET /api/v1/quantbt/runs/{id}/execute/replay` | G5 | Research | 05 §10 |
-| X05 | History / Compare | 10 | persisted evidence / native read | EXISTING | `GET /api/v1/research/alphas/{id}/lineage` · `/compare` | G5 | Research | 05 §10; 06 §7 |
-| X06 | Report / release candidate (deep link only) | none | existing authority | EXISTING | `GET /api/v1/quantbt/runs/{id}/report`; RC surface | G4 | Research | 05 §10 |
-| T01 | Navigation targets and return context | none (registry), 05 (ACL) | navigation resolver | EXTEND | `GET /api/v1/research/journey`, `GET /api/v1/portal/registry` + N15 | G4 | codex | `04_PORTAL_WIRING.md` §8; every spec §10 |
-| T02 | Pick alpha + workspace drafts / profile | 09, 10 | session / artifact service | EXTEND | `GET /api/v1/research/alphas?workspace_id=…` + N04 drafts (stable paging) | G1 | codex | 01 §2; 02–06 §2 (alpha context, VD-V50-01-2) |
-| T03 | Data choice + bars / data binding, read capability apart from run admission | 06 | data snapshot adapters | EXTEND | `GET /api/v1/research/datasets/catalog-v2`, symbols, bar-metadata + N08 | none | codex | 01 §6; 02 §6 (VD-V50-01-1) |
-| T04 | Parse / gates / register facade (exact bytes, native order and reasons, reuse when already registered) | 01, 02 | admission facade | EXTEND | `POST /api/v1/research/alphas/import/parse` · `/gates` · `/register` + N05 / `POST /authoring/registrations` | G1 | codex + Research | 03 §5, §7; 06 §5, §7 |
-| T05 | Setup / preflight / run with permit, JIT preflight and resource admission | 02, 09 | compiler / grants → governor → admission | EXTEND | `GET …/runs/version-options` · `/setup-options`, `POST …/runs/window-suggestions`, `POST /api/v1/research/preflights`, `POST /api/v1/research/runs` | G2, G3 | codex + Research | 04 §5, §7, §9 |
-| T06 | Progress as a normalized projection with upstream status | 09 | snapshot + event projection | EXTEND | `GET /api/v1/research/runs/{id}/progress` · `/events` · `/console` · `/requested-spec` | G5 | codex | 04 §7; 05 §7 |
-| T07 | Evidence read: C06 wrapper, lanes kept apart, native `read_authority` / revision | 08 | persisted evidence | EXTEND | `GET /api/v1/quantbt/runs/{id}/evidence` · `/evidence/series` | G5 | codex + Research | 05 §6, §7 |
-| N01 | Sessions, snapshot, events, context revisions | 09, 05 | session / task; snapshot projection | NEW | `POST /sessions`, `GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events`, `PATCH /sessions/{sid}/context` | none | codex | every spec §4, §7 |
-| N02 | Messages / turns (and the v4.0 tools envelope) | 09, 05 | session + provider adapter | NEW | `POST /sessions/{sid}/messages` | none | codex + AI engineer | 01 §5, §7 |
-| N03 | Task controls | 09 | session / task | NEW | `POST /tasks/{tid}/control` | none | codex | 04 §5; 05 §5; Activity of 01–06 |
-| N04 | Drafts, revisions, proposal apply / reject, restore | 09, 07 | session / proposals + artifact service | NEW | `POST /drafts`, `POST /drafts/{did}/revisions`, `POST /proposals/{pid}/apply` · `/reject`, `POST /drafts/{did}/restore` | G1 | codex | 01 §5; 02 §5; 03 §5; 06 §5 |
-| N05 | Authoring validations (E2) | 01 | bounded analysis + preview workers | NEW | `POST /authoring/validations` | G1 | codex + infra | 03 §5, §7 |
-| N06 | Analyses (E1 scratchpad) | 09 (01 bounded validation) | bounded analysis workers | NEW | `POST /analyses`, `GET /analyses/{aid}` | G3 | codex + infra | 01 §5; 02 §5 |
-| N07 | Previews | 01, 07 | preview workers | NEW | `POST /previews` | G1 | codex + infra | 02 §5; 03 §5; 06 §5 |
-| N08 | Market context, bars, episodes | 06 | data snapshot adapters | NEW | `POST /market-context/resolve`, `GET /market-context/{ref}/bars`, `POST /market-context/{ref}/episodes` | none | codex | 01 §7; 02 §7 |
-| N09 | Experiments, plans, approvals, remaining plan (v4.0 experiment compiler) | 02, 09 | experiment compiler / grants | NEW | `POST /experiments`, `POST /experiments/{eid}/plans` · `/approvals` · `/remaining-plan`, `GET /experiments/{eid}` | G2, G3 | codex + Research | 03 §5; 04 §5–§7 |
-| N10 | Commands and reconcile | 02 | compiler / dispatch | NEW | `GET /commands/{cid}`, `POST /commands/{cid}/reconcile` | G2 | codex + Research | 04 §5, §9 |
-| N11 | Reviews (zero new runs) | 09 | review worker | NEW | `POST /reviews` | G5 | codex + AI engineer | 05 §5 |
-| N12 | Profiles, observations, assessments, decisions | 10 | review / observation / decision | NEW | `GET /profiles/{alpha_id}`, `POST /observations`, `POST /assessments`, `POST /decisions`, `POST /decisions/{id}/accept` | G5 | codex + AI engineer | 05 §5; 06 §5, §6 |
-| N13 | Retrieval and exposure ledger (v4.0 exposure ledger) | 10 | context + RAG + exposure | NEW (module; no own §11.2 family, served through N01 / N12) | none listed | G5 | codex + AI engineer | 05 §7; 06 §6 |
-| N14 | Capsule export | 10 | review / decision | NEW | `POST /capsules/exports` | none | codex | 06 §5 |
-| N15 | Navigation resolve | 05 | navigation resolver | NEW | `POST /navigation/resolve` | G4 | codex | `04_PORTAL_WIRING.md` §8.1; every spec §10 |
-| N16 | Authorized source read for editor and agent | 05, 09 | artifact service | NEW (read-only endpoint with workspace / version ACL, §11.2 note) | proposal only | G1 | codex + Research | 01–06 §7 (Source tab) |
-| N17 | Shared resource governor (v4.0 resource governor) | 09 | resource governor | NEW (module; admission shared by manual and AI runs) | none listed | G3 | codex + infra | 04 §9; Context `compute` rows |
-| N18 | Landing read model for 00 | 09 | snapshot projection | NEW (no §11.2 family, VD-V50-00-1) | proposal only | none | codex | 00 §6, §7 |
-| N19 | Save brief (versioned session artifact, CAS) | 09 | session / artifact service | NEW (no §11.2 family, VD-V50-01-3) | proposal only | none | codex | 01 §5 |
-| O01 | Route expansion for imported alphas | 03 | admission facade | OPTIONAL | schema / qualification opening a route (OD-2) | none | Research + codex | 00 §3 |
-| O02 | Approved helper library | 04 | bounded analysis + preview | OPTIONAL | versioned math semantics, sandbox review (OD-3) | none | codex | 01–06 §8 (Library) |
-| O03 | Condition trace | 07 (trace part) | preview workers | OPTIONAL | trace on the same binding | none | codex | 02 §6 |
-| O04 | External MCP and delegated research | 05 (delegation) | identity + ACL + policy | OPTIONAL | feature-gated delegation (OD-1) | none | codex | 04 §6 (drawer `grant`) |
-| O05 | Secondary model providers | 09 (provider adapter) | provider adapter | OPTIONAL (feature flag, §26.1) | provider config | none | codex + AI engineer | 06 §5 |
-| O06 | TradingView / chart MCP | none | none | OPTIONAL | §18.5 | none | codex | none |
+| # | Capability | AN-BE | Guide module (§9.1) | Status | Surface (guide §14.1 / §11.2) | Gate | Owner | Spec sections that depend on it | V11 status | Owner V1.1 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| X01 | Engine / route knowledge | 03 | admission facade (read) | EXISTING | `GET /api/v1/research/quantbt/atlas` (versioned capability / authoring pack; never admission) | none | Research | 00 §3, §6; 01 §7 (route chip) | EXISTING_CONFIRMED · `7818d563:packages/contracts/openapi/research-foundation.openapi.json:114` researchEngineAtlasGetV1 | Q |
+| X02 | Run Library read | 08 | persisted evidence / native read | EXISTING | `GET /api/v1/quantbt/runs` | G5 | Research | 00 §7; 05 §2, §7 | EXISTING_CONFIRMED · `7818d563:packages/contracts/openapi/research-run-library.openapi.json:13` researchRunLibraryListV1 | Q |
+| X03 | Split / Search / Freeze | 08 | persisted evidence / native read | EXISTING | `GET /api/v1/quantbt/runs/{id}/split` · `/search` · `/freeze` | G5 | Research | 05 §7, §10 | EXISTING_CONFIRMED · `7818d563:packages/contracts/openapi/research-split.openapi.json:13` researchSplitDetailGetV1 · `research-search.openapi.json:13` researchSearchDetailGetV1 · `research-freeze.openapi.json:13` researchFreezeDetailGetV1 | Q |
+| X04 | Replay (modelled source events only) | 08 | persisted evidence / native read | EXISTING | `GET /api/v1/quantbt/runs/{id}/execute/replay` | G5 | Research | 05 §10 | EXISTING_CONFIRMED · `7818d563:packages/contracts/openapi/research-replay.openapi.json:13` researchReplayDetailGetV1 | Q |
+| X05 | History / Compare | 10 | persisted evidence / native read | EXISTING | `GET /api/v1/research/alphas/{id}/lineage` · `/compare` | G5 | Research | 05 §10; 06 §7 | EXISTING_CONFIRMED · `7818d563:packages/contracts/openapi/research-attempt-lineage.openapi.json:21` researchAttemptLineageGetV1 · `research-compare.openapi.json:13` researchCompareGetV1 | Q |
+| X06 | Report / release candidate (deep link only) | none | existing authority | EXISTING | `GET /api/v1/quantbt/runs/{id}/report`; RC surface | G4 | Research | 05 §10 | EXISTING_CONFIRMED · `7818d563:packages/contracts/openapi/research-report.openapi.json:21` researchReportDetailGetV1 · `research-release-candidate.openapi.json:21` researchReleaseCandidateComposeGetV1 | Q |
+| T01 | Navigation targets and return context | none (registry), 05 (ACL) | navigation resolver | EXTEND | `GET /api/v1/research/journey`, `GET /api/v1/portal/registry` + N15 | G4 | codex | `04_PORTAL_WIRING.md` §8; every spec §10 | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-foundation.openapi.json:21` researchJourneyGetV1; AI Native cards BOBBY_UPSTREAM_GAP BR-09 | T |
+| T02 | Pick alpha + workspace drafts / profile | 09, 10 | session / artifact service | EXTEND | `GET /api/v1/research/alphas?workspace_id=…` + N04 drafts (stable paging) | G1 | codex | 01 §2; 02–06 §2 (alpha context, VD-V50-01-2) | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-alpha-import.openapi.json:13` researchAlphaRegistryListV1 | T |
+| T03 | Data choice + bars / data binding, read capability apart from run admission | 06 | data snapshot adapters | EXTEND | `GET /api/v1/research/datasets/catalog-v2`, symbols, bar-metadata + N08 | none | codex | 01 §6; 02 §6 (VD-V50-01-1) | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-dataset-index.openapi.json:11` researchDatasetCatalogGetV2, `:100`, `:249`; bars reader BR-17 | T |
+| T04 | Parse / gates / register facade (exact bytes, native order and reasons, reuse when already registered) | 01, 02 | admission facade | EXTEND | `POST /api/v1/research/alphas/import/parse` · `/gates` · `/register` + N05 / `POST /authoring/registrations` | G1 | codex + Research | 03 §5, §7; 06 §5, §7 | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-alpha-import.openapi.json:30` / `:47` / `:65` | T (+Q) |
+| T05 | Setup / preflight / run with permit, JIT preflight and resource admission | 02, 09 | compiler / grants → governor → admission | EXTEND | `GET …/runs/version-options` · `/setup-options`, `POST …/runs/window-suggestions`, `POST /api/v1/research/preflights`, `POST /api/v1/research/runs` | G2, G3 | codex + Research | 04 §5, §7, §9 | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-run-setup.openapi.json:11` / `:133` / `:281`, `research-preflight.openapi.json:21`, `research-run-create.openapi.json:21`; imported-alpha admission BOBBY_UPSTREAM_GAP BR-13 | T (+Q) |
+| T06 | Progress as a normalized projection with upstream status | 09 | snapshot + event projection | EXTEND | `GET /api/v1/research/runs/{id}/progress` · `/events` · `/console` · `/requested-spec` | G5 | codex | 04 §7; 05 §7 | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-progress.openapi.json:13` / `:26` / `:50` / `:64` | T |
+| T07 | Evidence read: C06 wrapper, lanes kept apart, native `read_authority` / revision | 08 | persisted evidence | EXTEND | `GET /api/v1/quantbt/runs/{id}/evidence` · `/evidence/series` | G5 | codex + Research | 05 §6, §7 | CONSUMER_EXTENSION over `7818d563:packages/contracts/openapi/research-evidence.openapi.json:13` researchEvidenceHubGetV1, `:25` researchEvidenceSeriesGetV1 | T (+Q) |
+| N01 | Sessions, snapshot, events, context revisions | 09, 05 | session / task; snapshot projection | NEW | `POST /sessions`, `GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events`, `PATCH /sessions/{sid}/context` | none | codex | every spec §4, §7 | CONSUMER_EXTENSION | T |
+| N02 | Messages / turns (and the v4.0 tools envelope) | 09, 05 | session + provider adapter | NEW | `POST /sessions/{sid}/messages` | none | codex + AI engineer | 01 §5, §7 | CONSUMER_EXTENSION | T (+P) |
+| N03 | Task controls | 09 | session / task | NEW | `POST /tasks/{tid}/control` | none | codex | 04 §5; 05 §5; Activity of 01–06 | CONSUMER_EXTENSION | T |
+| N04 | Drafts, revisions, proposal apply / reject, restore | 09, 07 | session / proposals + artifact service | NEW | `POST /drafts`, `POST /drafts/{did}/revisions`, `POST /proposals/{pid}/apply` · `/reject`, `POST /drafts/{did}/restore` | G1 | codex | 01 §5; 02 §5; 03 §5; 06 §5 | CONSUMER_EXTENSION | T |
+| N05 | Authoring validations (E2) | 01 | bounded analysis + preview workers | NEW | `POST /authoring/validations` | G1 | codex + infra | 03 §5, §7 | CONSUMER_EXTENSION | T (+Q infra grant) |
+| N06 | Analyses (E1 scratchpad) | 09 (01 bounded validation) | bounded analysis workers | NEW | `POST /analyses`, `GET /analyses/{aid}` | G3 | codex + infra | 01 §5; 02 §5 | CONSUMER_EXTENSION | T (+Q infra grant) |
+| N07 | Previews | 01, 07 | preview workers | NEW | `POST /previews` | G1 | codex + infra | 02 §5; 03 §5; 06 §5 | CONSUMER_EXTENSION | T (+Q infra grant) |
+| N08 | Market context, bars, episodes | 06 | data snapshot adapters | NEW | `POST /market-context/resolve`, `GET /market-context/{ref}/bars`, `POST /market-context/{ref}/episodes` | none | codex | 01 §7; 02 §7 | CONSUMER_EXTENSION | T |
+| N09 | Experiments, plans, approvals, remaining plan (v4.0 experiment compiler) | 02, 09 | experiment compiler / grants | NEW | `POST /experiments`, `POST /experiments/{eid}/plans` · `/approvals` · `/remaining-plan`, `GET /experiments/{eid}` | G2, G3 | codex + Research | 03 §5; 04 §5–§7 | CONSUMER_EXTENSION | T (+Q) |
+| N10 | Commands and reconcile | 02 | compiler / dispatch | NEW | `GET /commands/{cid}`, `POST /commands/{cid}/reconcile` | G2 | codex + Research | 04 §5, §9 | CONSUMER_EXTENSION; lookup by identity BOBBY_UPSTREAM_GAP BR-14 | T (+Q) |
+| N11 | Reviews (zero new runs) | 09 | review worker | NEW | `POST /reviews` | G5 | codex + AI engineer | 05 §5 | CONSUMER_EXTENSION; provider turn through the bridge, BR-03 | T (+P) |
+| N12 | Profiles, observations, assessments, decisions | 10 | review / observation / decision | NEW | `GET /profiles/{alpha_id}`, `POST /observations`, `POST /assessments`, `POST /decisions`, `POST /decisions/{id}/accept` | G5 | codex + AI engineer | 05 §5; 06 §5, §6 | CONSUMER_EXTENSION | T |
+| N13 | Retrieval and exposure ledger (v4.0 exposure ledger) | 10 | context + RAG + exposure | NEW (module; no own §11.2 family, served through N01 / N12) | none listed | G5 | codex + AI engineer | 05 §7; 06 §6 | CONSUMER_EXTENSION | T |
+| N14 | Capsule export | 10 | review / decision | NEW | `POST /capsules/exports` | none | codex | 06 §5 | CONSUMER_EXTENSION | T |
+| N15 | Navigation resolve | 05 | navigation resolver | NEW | `POST /navigation/resolve` | G4 | codex | `04_PORTAL_WIRING.md` §8.1; every spec §10 | CONSUMER_EXTENSION | T |
+| N16 | Authorized source read for editor and agent | 05, 09 | artifact service | NEW (read-only endpoint with workspace / version ACL, §11.2 note) | proposal only | G1 | codex + Research | 01–06 §7 (Source tab) | BOBBY_UPSTREAM_GAP BR-11, gate G1; T fallback inside the worker | T (+Q) |
+| N17 | Shared resource governor (v4.0 resource governor) | 09 | resource governor | NEW (module; admission shared by manual and AI runs) | none listed | G3 | codex + infra | 04 §9; Context `compute` rows | CONSUMER_EXTENSION for AI-side caps; shared admission BOBBY_UPSTREAM_GAP BR-12, gate G3 | T (+Q infra grant) |
+| N18 | Landing read model for 00 | 09 | snapshot projection | NEW (no §11.2 family, VD-V50-00-1) | proposal only | none | codex | 00 §6, §7 | CONSUMER_EXTENSION | T |
+| N19 | Save brief (versioned session artifact, CAS) | 09 | session / artifact service | NEW (no §11.2 family, VD-V50-01-3) | proposal only | none | codex | 01 §5 | CONSUMER_EXTENSION | T |
+| O01 | Route expansion for imported alphas | 03 | admission facade | OPTIONAL | schema / qualification opening a route (OD-2) | none | Research + codex | 00 §3 | NOT_ENABLED | Q |
+| O02 | Approved helper library | 04 | bounded analysis + preview | OPTIONAL | versioned math semantics, sandbox review (OD-3) | none | codex | 01–06 §8 (Library) | NOT_ENABLED | Q |
+| O03 | Condition trace | 07 (trace part) | preview workers | OPTIONAL | trace on the same binding | none | codex | 02 §6 | NOT_ENABLED | T |
+| O04 | External MCP and delegated research | 05 (delegation) | identity + ACL + policy | OPTIONAL | feature-gated delegation (OD-1) | none | codex | 04 §6 (drawer `grant`) | NOT_ENABLED | T (+Q) |
+| O05 | Secondary model providers | 09 (provider adapter) | provider adapter | OPTIONAL (feature flag, §26.1) | provider config | none | codex + AI engineer | 06 §5 | NOT_ENABLED | T (+P) |
+| O06 | TradingView / chart MCP | none | none | OPTIONAL | §18.5 | none | codex | none | NOT_ENABLED | T |
 
 Counts (38 rows): EXISTING 6 · EXTEND 7 · NEW 19 · OPTIONAL 6. §1 (AN-BE-01…10 → v2 screens) and §2 (existing endpoints) stay as history; this table is the current index.
 
+V1.1 columns: `V11 status` uses the V11 §11.1 vocabulary, read from the contracts at `7818d563` without a running cell; for N rows `CONSUMER_EXTENSION` means T builds the family in the AI Native namespace. `Owner V1.1` maps the `Owner` column: codex → T, codex + Research → T (+Q), codex + infra → T (+Q infra grant), codex + AI engineer → T (+P) where the bridge is touched, Research → Q; O02 and O04 follow the AN-BE-04 and AN-BE-05 rows of `OWNERSHIP_AND_GAPS.md` §2.
+
 ## 7. Backend request v5.0 (@codex)
 
-**No backend text is written in this pack.** Guide v1.1 §25.3 proposes seven backend documents under `upgrade/ai_native_loop/`; they are codex's to write (backend authority, CLAUDE.md §5). Below is an outline only: what each must contain, who owns its logic, the guide sections to lift from and the spec sections that consume it, in the pack's Backend request format. Every "proposed schema" points at guide §27 (illustrative shapes C01–C08); codex decides names, fields and versions. Items continue the pack numbering after (16).
+**V1.1, 2026-10-22:** documents 17–23 are written by thanhvuong; gates 24–26 are Bobby requests; 27–34 are T items with their dependencies named, per `OWNERSHIP_AND_GAPS.md` §3 and V11 §2.1. Below is an outline only: what each must contain, who owns its logic, the guide sections to lift from and the spec sections that consume it, in the pack's Backend request format. Every "proposed schema" points at guide §27 (illustrative shapes C01–C08); the owner named per item decides names, fields and versions. Items continue the pack numbering after (16).
 
 ```text
-Backend request (v5.0, @codex) — documents of guide §25.3 (outline only)
+Backend request (v5.0, owners per item V1.1) — documents of guide §25.3 (outline only) · 17 T · 18 T (+P) · 19 T (+Q) · 20 T (+Q) · 21 T (+Q) · 22 T (+P) · 23 T
 
 17. AI_NATIVE_STATE_AND_CONTEXT_CONTRACT.md  (owner logic: BE + FE)
 - Endpoint/field needed: object ids and their separation (§4.1), SourceRef / DataBinding / RuntimeBinding / EvidenceRef unions, ContextManifest (§4.3), session snapshot per session_id + view_context_id with revisions, selectors and available_actions (§5.2–5.3), invalidation matrix (§5.4), typed absence (§11.6)
@@ -1005,7 +1019,7 @@ Backend request (v5.0, @codex) — documents of guide §25.3 (outline only)
 - Current impact: 0 capabilities IMPLEMENTED / INTEGRATION_TESTED / QUALIFIED (01_IA §20)
 - Proposed schema: pointer to guide §22–§24, §26, §27.10
 
-Backend request (v5.0, @codex) — dependencies that must close before core compute (guide §14.6)
+Backend request (v5.0, owners per item V1.1) — dependencies that must close before core compute (guide §14.6) · 24 Q · 25 Q · 26 Q · 27 T (+Q) · 28 T (+Q)
 
 24. Authorized source read (gate G1)
 - Endpoint/field needed: read-only source endpoint with workspace / version ACL for editor and agent; never a worker lease endpoint exposed to browser or model
@@ -1037,7 +1051,7 @@ Backend request (v5.0, @codex) — dependencies that must close before core comp
 - Current impact: 05 cells are typed PENDING / UNAVAILABLE_IN_LANE fixtures; VS-D not drawable (VD-V50-05-1)
 - Proposed schema: pointer to guide §14.1, §27.7 C06
 
-Backend request (v5.0, @codex) — contract fixtures (guide §27.10)
+Backend request (v5.0, owners per item V1.1) — contract fixtures (guide §27.10) · 29 T · 30 T · 31 T (+Q) · 32 T · 33 T (+Q) · 34 T
 
 29. Contract fixtures shipped with the implementation
 - Endpoint/field needed: at least no-alpha analysis; source-only next draft; validated unregistered candidate; registered-no-evidence; approved-waiting-resource; unknown-submit; admitted-with-expired-remaining-grant; terminal-evidence-pending; evidence-ready-review-provider-failed; current-source conflict; decision-proposed-pending-evidence; matched fixed windows; WFO per-fold selected; chart stale; ACL revoked; partially redacted capsule. Each with input / output schema validation, expected action affordances, expected UI labels / scopes and tests linked to UXB ids

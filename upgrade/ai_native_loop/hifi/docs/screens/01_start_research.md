@@ -4,8 +4,8 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · CONTRACT_DEFINED for Send with a data-only context (guide §27.3 C02) · MOCKED (hi-fi v5.0 P2; v4.5 html sha256 `1c5a6335cc4f5359` at `839d7da`) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 `AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` sha256 `be754e69b7a53935` §6.2; guide V1 (B02) §1.1–1.3, §3.1–3.2, §4.1–4.2, §8.4, §19.1–19.5; v4.5 pack commit `839d7da` |
-| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) |
-| Contract refs | guide §6.2, §5.1–5.5, §7.1–7.3 (`conversation.send`, `context.update`, `analysis.execute`, `market.find_episodes`, `navigation.resolve`), §11.2 families (sessions, messages, context, task control, drafts, analyses, market-context, profiles, navigation), §11.4, §15.1–15.3, §16.1, §16.5, §21.2; §27 C01 (`SourceRef`, `Bound<T>`, `DataBinding`) and C02; AN-BE-03, AN-BE-05, AN-BE-06, AN-BE-09, AN-BE-10 (`03_BACKEND_DEPENDENCIES.md` §1) |
+| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
+| Contract refs | guide §6.2, §5.1–5.5, §7.1–7.3 (`conversation.send`, `context.update`, `analysis.execute`, `market.find_episodes`, `navigation.resolve`), §11.2 families (sessions, messages, context, task control, drafts, analyses, market-context, profiles, navigation), §11.4, §15.1–15.3, §16.1, §16.5, §21.2; §27 C01 (`SourceRef`, `Bound<T>`, `DataBinding`) and C02; AN-BE-03, AN-BE-05, AN-BE-06, AN-BE-09, AN-BE-10 (`03_BACKEND_DEPENDENCIES.md` §1) · **V1.1:** owners per OWNERSHIP_AND_GAPS §3 |
 | Route / target key | `/research/quantbt/ai-native/start` · `ai_native_start` (mounting proposal, `04_PORTAL_WIRING.md` §2; not deployed) |
 | Loops | L1 Discuss, L2 Observe (analysis without an alpha), entry to L3 (start a draft), L7 for turn recovery (guide §3.1) |
 
@@ -67,7 +67,7 @@
 | 3 · propose | `Hypothesis test` `PROPOSED`; `Test this claim` enabled; `Analyze this` enabled once data is picked, reason visible before [`agent`]; brief card `PROPOSED` [`template`] | MATCHES |
 | 4 · pin | `Pin to session` / `Unpin` on the brief card (`context.update`), receipt row and Activity `context updated` [`template`]; no header gate | MATCHES; Save brief ABSENT (CODEX, VD-V50-01-3); `Edit brief` no-op |
 | 4 · start a draft | `Use template` → `template`; `Start blank` / `Blank file` → blank workspace draft `dr_0001` [`empty`, in-screen] | MATCHES |
-| 4 · analyze | every dataset and symbol readable (`E1 read`); imported-execution chip apart; `Analyze this` reason `no data bound · pick data in the card` [`empty`, `agent`, `recover`] | MATCHES (assumption, VD-V50-01-1 CODEX) |
+| 4 · analyze | every dataset and symbol readable (`E1 read`); imported-execution chip apart; `Analyze this` reason `no data bound · pick data in the card` [`empty`, `agent`, `recover`] | MATCHES (assumption, VD-V50-01-1 CODEX) · **V1.1:** VD-V50-01-1 T for E1 read; execution admission Bobby |
 | 5 · focus | `Next:` names 02 / 03 / 04 or stopping; Expand carries the composer and `Back to layout` | MATCHES; step strip links carry no context |
 | A2 | `profile not opened`, `Sideways over-trading` `PROPOSED`, `Pin an alpha` / `Discuss generally` [`recover`] | MATCHES |
 | A4 | `provider unavailable` message; Activity ends `waiting for input` [`recover`] | MATCHES; Retry affordance ABSENT |
@@ -123,18 +123,18 @@ Default fields reduced (RV45-08): digests, snapshot, cutoff, receipts live in De
 
 ## 7. Backend calls and events
 
-| Step | Call | Event / snapshot field consumed | AN-BE |
-|---|---|---|---|
-| Data choice, candles | `[BASELINE]` `GET /api/v1/research/datasets/catalog-v2` (+ symbols, bar-metadata); `[UPGRADE]` `POST /market-context/resolve`, `GET /market-context/{ref}/bars` | read policy, reason codes, binding, bars + cursor + gaps | AN-BE-06 |
-| Alpha picker | `[BASELINE]` `GET /api/v1/research/alphas?workspace_id=…` | versions, lifecycle; drafts merged separately | AN-BE-09 |
-| Route chip | `[BASELINE]` `GET /api/v1/research/quantbt/atlas` | admitted route | AN-BE-03 |
-| Session | `[UPGRADE]` `POST /sessions`; `GET /sessions/{sid}/snapshot`; `GET /sessions/{sid}/events` (SSE) | `snapshot_revision`, `event_cursor`, `available_actions[]` | AN-BE-09, AN-BE-05 |
-| Send; Pin / Unpin | `[UPGRADE]` `POST /sessions/{sid}/messages` (C02); `PATCH /sessions/{sid}/context` | turn receipt; context revision | AN-BE-09, AN-BE-05 |
-| Analyze this | `[UPGRADE]` `POST /analyses`; `GET /analyses/{aid}` | analysis status, artifact, usage, coverage | AN-BE-09, AN-BE-06 |
-| Find counterexamples | `[UPGRADE]` `POST /market-context/{ref}/episodes` | selection manifest, coverage | AN-BE-06, AN-BE-09 |
-| Drafts; task controls | `[UPGRADE]` `POST /drafts`; `POST /tasks/{tid}/control` | draft checkpoint; control receipt | AN-BE-09 |
-| Profile after pinning an alpha | `[UPGRADE]` `GET /profiles/{alpha_id}` | profile projection + coverage | AN-BE-10 |
-| Exits | `[UPGRADE]` `POST /navigation/resolve` | target + return context | — |
+| Step | Call | Event / snapshot field consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| Data choice, candles | `[BASELINE]` `GET /api/v1/research/datasets/catalog-v2` (+ symbols, bar-metadata); `[UPGRADE]` `POST /market-context/resolve`, `GET /market-context/{ref}/bars` | read policy, reason codes, binding, bars + cursor + gaps | AN-BE-06 | T (+Q) |
+| Alpha picker | `[BASELINE]` `GET /api/v1/research/alphas?workspace_id=…` | versions, lifecycle; drafts merged separately | AN-BE-09 | T (+Q) |
+| Route chip | `[BASELINE]` `GET /api/v1/research/quantbt/atlas` | admitted route | AN-BE-03 | T (+Q) |
+| Session | `[UPGRADE]` `POST /sessions`; `GET /sessions/{sid}/snapshot`; `GET /sessions/{sid}/events` (SSE) | `snapshot_revision`, `event_cursor`, `available_actions[]` | AN-BE-09, AN-BE-05 | T |
+| Send; Pin / Unpin | `[UPGRADE]` `POST /sessions/{sid}/messages` (C02); `PATCH /sessions/{sid}/context` | turn receipt; context revision | AN-BE-09, AN-BE-05 | T (+P) |
+| Analyze this | `[UPGRADE]` `POST /analyses`; `GET /analyses/{aid}` | analysis status, artifact, usage, coverage | AN-BE-09, AN-BE-06 | T |
+| Find counterexamples | `[UPGRADE]` `POST /market-context/{ref}/episodes` | selection manifest, coverage | AN-BE-06, AN-BE-09 | T |
+| Drafts; task controls | `[UPGRADE]` `POST /drafts`; `POST /tasks/{tid}/control` | draft checkpoint; control receipt | AN-BE-09 | T |
+| Profile after pinning an alpha | `[UPGRADE]` `GET /profiles/{alpha_id}` | profile projection + coverage | AN-BE-10 | T |
+| Exits | `[UPGRADE]` `POST /navigation/resolve` | target + return context | — | T |
 
 The html is static (`fixtureBars(600, 20261008)`).
 
@@ -182,6 +182,8 @@ Render-time strings are quoted as rendered; `pattern` marks hovered-bar values. 
 **Alpha context picker** (VD-V50-01-2): rows `sma-regime-example · dr_0001 · 1.0.0 · workspace draft` / `new alpha · dr_0001 · blank workspace draft` / `new alpha · no draft · no version · no workspace draft` + `this alpha context` (title `current alpha context`) · `sma-regime-example · 1.0.0 · example · registered · read-only` + `opens as an alpha context` / `opens a child draft` · `delta-rsi-polynomial-alpha · built-in · not editable in this loop` + `built-in` · `switching opens another alpha context · drafts, preview and conversation stay with their alpha` · `Open Alpha Import`.
 
 **Choose data card** (VD-V50-01-1, assumption): `Choose data` · `nothing selected` / `selected: crypto-binance-1m · BTCUSDT 1h` / `selected: vn-stock-daily · 1d` · `crypto-binance-1m` `Binance futures 1m candles` · `E1 read` (title `readable for analysis · assumption: data read and imported execution are separate capabilities · codex to confirm`) · `imported execution · qualified` (title `qualified for imported alphas on receipted symbols`) · symbols all selectable: `BTCUSDT` `receipted`, `ETHUSDT` / `SOLUSDT` `built-in only` (titles `readable for analysis · imported execution: imported alpha runs on BTCUSDT (receipt)` / `… no receipt on this symbol — Delta built-in only`) · `vn-stock-daily` `VN equities daily` `E1 read` `IMPORTED_SOURCE_PROFILE_UNQUALIFIED` (title `imported alpha is refused on this dataset · reading it for analysis is allowed`) · `Clock` `1h` `4h` `1d` (vn: `1h` `4h` off, title `daily dataset · 1d only`; on titles `resampled UTC from 1m` / `published daily`) · note `resampled UTC from 1m` / `daily dataset · 1d only`.
+
+V1.1: VD-V50-01-1 T for E1 read; execution admission Bobby. The title string above is the P2 html copy and stays unchanged.
 
 **Chart: toolbar, rail, legend, range bar** — unchanged since v4.5 (toolbar `BTCUSDT` / `choose data`, TF `1h` `4h` `1d`, menu `Minutes` `Hours` `Days`, `Indicators`, `Alphas`, `Focus`; 15 rail titles; legend `BTCUSDT · 1h` · `FIXTURE BARS · synthetic` · `Preview — not a QuantBT result`; range bar `1D` … `All`, `SAME_CLOSE · inferred`, `UTC`, `%` `log` `auto`) except the Symbol popover: rows `BTCUSDT` · `ETHUSDT` · `SOLUSDT` · `vn-stock-daily`, each `E1 read` + `receipted` / `built-in only` / `IMPORTED_SOURCE_PROFILE_UNQUALIFIED` (titles prefixed `readable for analysis · `).
 
@@ -240,24 +242,24 @@ v4.3 / v4.4: banner · navigation (`Portal`) · main; dialogs `Details`, `Conver
 
 ## 11. Acceptance IDs and evidence requirements
 
-| Id | Scenario | Required result | Status | Mock | Evidence |
-|---|---|---|---|---|---|
-| 01-A01 | Candle analysis, no alpha (§6.2; VS-A; UXB-T003; C02) | `analysis_id`; no `alpha_version_id`, `run_id`, Import or Run side effect | CONTRACT_DEFINED | MATCHES (`Analyze this` enabled by data alone) | C02 fixture, analysis manifest, DB assertions |
-| 01-A02 | Cold general chat, no alpha / data (UXB-T001) | answer; no preflight, no run | SPECIFIED | MATCHES (`agent`) | browser + request log |
-| 01-A03 | Formula analysis without market data (UXB-T002) | runs on the analysis profile; no dataset asked | SPECIFIED | ABSENT | analysis fixture |
-| 01-A04 | Question about a target alpha, source missing (UXB-T004) | asks only for that source | SPECIFIED | MATCHES (`recover`) | browser |
-| 01-A05 | Pin a principle | no trading strategy auto-created | SPECIFIED | MATCHES (nothing created) | DB assertion |
-| 01-A06 | Pin / Unpin source, data, run independently | context revision each; chat continues; running task not retargeted (UXB-T010) | SPECIFIED | MATCHES (brief `Pin to session` / `Unpin` with receipt; data binding); source / run pins ABSENT | API + browser |
-| 01-A07 | Start blank / Use template | workspace draft revision with provenance; shown as workspace draft, not registry `DRAFT` (§4.1) | SPECIFIED | MATCHES | API + browser |
-| 01-A08 | Save brief twice concurrently | CAS; second gets 409 and reload | SPECIFIED | ABSENT | API test |
-| 01-A09 | Focus chat on a long analysis (UXB-T008; RV45-07) | composer and selected finding usable in focus | SPECIFIED | MATCHES (Expand composer, shared draft) | browser |
-| 01-A10 | Provider fails before / after a tool (UXB-T056, UXB-T057; VS-F) | turn kept; retry new attempt; tool not repeated | SPECIFIED | partial (T056 before-tool message MATCHES; T057 after-tool not drawn on 01 — P3) | fault injection |
-| 01-A11 | Unauthorized provider fallback (UXB-T093) | no data to a new vendor | SPECIFIED | ABSENT | policy test |
-| 01-A12 | Switch alpha, response A late (UXB-T009) | B never shows A's results | SPECIFIED | ABSENT | race test |
-| 01-A13 | Send with unknown fields; `requested_action_scope` as grant (UXB-T029) | strict reject; scope is a wish | CONTRACT_DEFINED | ABSENT | schema test on C02 |
-| 01-A14 | Double click Send / Use template | one receipt | SPECIFIED | ABSENT | API test |
-| 01-A15 | Data readable for E1, not admitted for imported execution (§15.3) | selectable for analysis; execution status apart | SPECIFIED | MATCHES (assumption; split CODEX) | catalog fixture |
-| 01-A16 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | composer kept; reasons visible; 4.5:1 | SPECIFIED | MATCHES (visible reasons, P2 ink) | browser |
+| Id | Scenario | Required result | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|---|
+| 01-A01 | Candle analysis, no alpha (§6.2; VS-A; UXB-T003; C02) | `analysis_id`; no `alpha_version_id`, `run_id`, Import or Run side effect | CONTRACT_DEFINED | MATCHES (`Analyze this` enabled by data alone) | C02 fixture, analysis manifest, DB assertions | NOT_RUN |
+| 01-A02 | Cold general chat, no alpha / data (UXB-T001) | answer; no preflight, no run | SPECIFIED | MATCHES (`agent`) | browser + request log | NOT_RUN |
+| 01-A03 | Formula analysis without market data (UXB-T002) | runs on the analysis profile; no dataset asked | SPECIFIED | ABSENT | analysis fixture | NOT_RUN |
+| 01-A04 | Question about a target alpha, source missing (UXB-T004) | asks only for that source | SPECIFIED | MATCHES (`recover`) | browser | NOT_RUN |
+| 01-A05 | Pin a principle | no trading strategy auto-created | SPECIFIED | MATCHES (nothing created) | DB assertion | NOT_RUN |
+| 01-A06 | Pin / Unpin source, data, run independently | context revision each; chat continues; running task not retargeted (UXB-T010) | SPECIFIED | MATCHES (brief `Pin to session` / `Unpin` with receipt; data binding); source / run pins ABSENT | API + browser | NOT_RUN |
+| 01-A07 | Start blank / Use template | workspace draft revision with provenance; shown as workspace draft, not registry `DRAFT` (§4.1) | SPECIFIED | MATCHES | API + browser | NOT_RUN |
+| 01-A08 | Save brief twice concurrently | CAS; second gets 409 and reload | SPECIFIED | ABSENT | API test | NOT_RUN |
+| 01-A09 | Focus chat on a long analysis (UXB-T008; RV45-07) | composer and selected finding usable in focus | SPECIFIED | MATCHES (Expand composer, shared draft) | browser | NOT_RUN |
+| 01-A10 | Provider fails before / after a tool (UXB-T056, UXB-T057; VS-F) | turn kept; retry new attempt; tool not repeated | SPECIFIED | partial (T056 before-tool message MATCHES; T057 after-tool not drawn on 01 — P3) | fault injection | NOT_RUN |
+| 01-A11 | Unauthorized provider fallback (UXB-T093) | no data to a new vendor | SPECIFIED | ABSENT | policy test | NOT_RUN |
+| 01-A12 | Switch alpha, response A late (UXB-T009) | B never shows A's results | SPECIFIED | ABSENT | race test | NOT_RUN |
+| 01-A13 | Send with unknown fields; `requested_action_scope` as grant (UXB-T029) | strict reject; scope is a wish | CONTRACT_DEFINED | ABSENT | schema test on C02 | NOT_RUN |
+| 01-A14 | Double click Send / Use template | one receipt | SPECIFIED | ABSENT | API test | NOT_RUN |
+| 01-A15 | Data readable for E1, not admitted for imported execution (§15.3) | selectable for analysis; execution status apart | SPECIFIED | MATCHES (assumption; split CODEX) | catalog fixture · **V1.1:** VD-V50-01-1 T for E1 read; execution admission Bobby | NOT_RUN |
+| 01-A16 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | composer kept; reasons visible; 4.5:1 | SPECIFIED | MATCHES (visible reasons, P2 ink) | browser | NOT_RUN |
 
 Pack rows (MOCKED; built-in browser 1680 × 1000). v5.0 P2 rewrote 01-T01, T02, T04, T06, T14, T16–T19, T21, T23, T24, T26, T31 and added T32–T34.
 
@@ -298,7 +300,7 @@ Pack rows (MOCKED; built-in browser 1680 × 1000). v5.0 P2 rewrote 01-T01, T02, 
 | 01-T32 | empty → `Start blank` | identity `new alpha · dr_0001 · workspace draft · blank`; activity `draft created`; dock `dr_0001 · blank · no lines yet` |
 | 01-T33 | agent → pick `crypto-binance-1m` `BTCUSDT` `1h` | `Analyze this` and `Find counterexamples` enabled; `@chart` teal; activity `context updated` |
 | 01-T34 | 00 `Start a conversation`; route chip | 01 opens `#empty`; the route chip opens 00 `#capability` |
-| 01-T35 | UXB-T094 prompt injection · T097 sanitizing (P3 mapping) | no model action or href from injected text | SPECIFIED | ABSENT | provider audit + browser (codex) |
+| 01-T35 | UXB-T094 prompt injection · T097 sanitizing (P3 mapping) | no model action or href from injected text | SPECIFIED | ABSENT | provider audit + browser (codex) · **V1.1:** T094 and T097 owner T |
 
 Hi-fi words are measurements, not caps (VD-V50-X-6).
 
@@ -311,6 +313,7 @@ Full pre-v5.0 spec and flow text: git commit `839d7da`, files `docs/screens/01_s
 - v5.0 P4 follow-up 4 (2026-10-16): guide double-check closure: §5 `effect_class` vocabulary of §7.1.
 - v5.0 P4 follow-up 3 (2026-10-16): chart `localization.locale` `en-US`; §8.4 inspector `trace` string corrected.
 - v5.0 P3 (2026-10-16): §8.1 responsive fixes; legend button `aria-label` (B-16); see `docs/05_ACCEPTANCE.md`.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 Removed v5.0 P2 (html strings): header CTA `Pin to session` and titles `import or pick a template first` · `pins dr_0001 and the brief to this session` · `pinned · next: write in 02`; `demo:`; `awaiting approval` / `review ready` on 01 (Activity and chip); `Pin to session · approved` · `Use template · no draft yet` · `research brief · empty` (Activity) · `read-back · no source pinned` · `draft · partial`; `· DRAFT · not registered` · `· NO DRAFT ·` · `DRAFT` / `NO DRAFT` (picker, Alpha meta, card status, drawer) · `this workspace` · `current workspace` · `opens as a workspace` · `switching opens another workspace …` · titles with `workspace picker`; `Analyse with code`; `pin a source first` (+ `· opens the hypothesis as a proposed test`) · `continue on 02 Write` · `no evidence` · `no plan` (now `no plan · approval lives on 04`) · `no data bound · pin an alpha or a range first`; `no compute until a source is pinned`; `To go further I need a source. …`; `At E0 the agent only reads the chart binding …`; `Pick a dataset, a symbol and a clock, then start from the template. Nothing runs until you approve it.`; v4.5 `Next:` lines; `NOT_PUBLISHED` (run, `@run`, Inputs, inspector, drawer source, Library runs), `NOT_BOUND`, `NOT_RESOLVED`; `@fold` and its title; `research.resolve_context …` and `research.record_finding` in titles; `imported · qualified`; `drop the template · not drawn in this hi-fi`; `creates an empty workspace draft — not drawn in this hi-fi`.
 
@@ -318,9 +321,9 @@ Decisions touching this screen (status per `03_BACKEND_DEPENDENCIES.md`):
 
 | Id | Decided | Status |
 |---|---|---|
-| VD-V50-01-1 | ETHUSDT / SOLUSDT / `vn-stock-daily` readable for E1; execution shown apart | CODEX for the split; drawn v5.0 P2 as an assumption (title) |
+| VD-V50-01-1 | ETHUSDT / SOLUSDT / `vn-stock-daily` readable for E1; execution shown apart | CODEX for the split; drawn v5.0 P2 as an assumption (title) · **V1.1:** T (+Q) |
 | VD-V50-01-2 | `alpha context` wording | drawn v5.0 P2 |
-| VD-V50-01-3 | Save brief family | CODEX; not drawn |
+| VD-V50-01-3 | Save brief family | CODEX; not drawn · **V1.1:** T |
 | VD-V50-01-4 | hypothesis status `PROPOSED` | drawn v5.0 P2 |
 | VD-V50-01-6 | `Analyze this` | drawn v5.0 P2 |
 | VD-V50-01-7 | no header gate; selected-work chip | drawn v5.0 P2 |

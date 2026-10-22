@@ -4,8 +4,8 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · MOCKED (hi-fi v5.0 P2; v4.5 html sha256 `04310e77002206b5` at 839d7da) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 `AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` sha256 `be754e69b7a53935` §6.4; guide V1 (B02) §3.1, §4.3, §7.3, §13.4, §19.5, §20.1; v4.5 pack commit `839d7da` |
-| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) |
-| Contract refs | guide §6.4, §5, §7.1–§7.2, §11.2 families authoring, proposals, drafts, previews, experiments, assessments, sessions, navigation; §11.4–§11.6, §12.4, §14.1–§14.3, §15.5–§15.6, §17.4, §17.6, §18.1, §20; §27 C01 (SourceRef, RuntimeBinding), C08 (retry classes); AN-BE-01, 05, 07, 09, 10 and the `AN-BE-NEW (codex to number)` experiment compiler, resource governor, exposure ledger, tools envelope (03_BACKEND_DEPENDENCIES.md §1) |
+| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
+| Contract refs | guide §6.4, §5, §7.1–§7.2, §11.2 families authoring, proposals, drafts, previews, experiments, assessments, sessions, navigation; §11.4–§11.6, §12.4, §14.1–§14.3, §15.5–§15.6, §17.4, §17.6, §18.1, §20; §27 C01 (SourceRef, RuntimeBinding), C08 (retry classes); AN-BE-01, 05, 07, 09, 10 and the `AN-BE-NEW (codex to number)` experiment compiler, resource governor, exposure ledger, tools envelope (03_BACKEND_DEPENDENCIES.md §1) · **V1.1:** owners per OWNERSHIP_AND_GAPS §3 |
 | Route / target key | `/research/quantbt/ai-native/refine` · `ai_native_refine`, card `ai-native-refine`, `requires_alpha false`, `requires_run false` (mounting proposal, 04_PORTAL_WIRING.md §2; not deployed) |
 | Loops | L3 Author (validation), handing to L4 Experiment (guide §3.1); L7 Recover for TTL, gate and comparability failures |
 
@@ -52,7 +52,7 @@ Brackets name the fixture view (section 8.3). v5.0 P2 drew every accepted P2 ite
 |---|---|---|
 | Gate failure | fail-closed, typed reasons, candidate kept | [`problems`] `gr_0005 · dr_0003 · 1 PASS · 1 FAIL · 5 SKIPPED · all_pass false`, `QUARANTINED_ENTRYPOINT`, last-good `stale`, `Fix problems` disabled with inline reason. MATCHES |
 | Problems panel | grouped parse / contract / output / behaviour; reason code, span, cause, fix proposal | flat rows `FAIL` / `WARNING`, line marker, fix card. Partial: grouping ABSENT |
-| Version warning | native semver conflict reasons kept (UXB-T024); drafts reserve no semver | `line 6 · version 1.1.0 · semver · registry reason · not a gate` (title `placeholder · native semver reason from the registry · drafts reserve no version`). Placeholder until codex words it (VD-V50-03-6, CODEX) |
+| Version warning | native semver conflict reasons kept (UXB-T024); drafts reserve no semver | `line 6 · version 1.1.0 · semver · registry reason · not a gate` (title `placeholder · native semver reason from the registry · drafts reserve no version`). Placeholder until codex words it (VD-V50-03-6, CODEX) · **V1.1:** VD-V50-03-6 Bobby producer reasons; T renders |
 | Plot binding lost | rebind, never guessed (§18.1) | `BINDING_LOST`, `rebind, not guessed`. MATCHES |
 | Source changed after preview | old receipts stale; nothing reused for new bytes (§5.4) | [`recover`] `source changed`; [`agent`] `context stale` → `validating source` → `preview reused` when the digest matches (§19.5). MATCHES |
 | Comparability confounded | difference list, no causal ranking; next = inspect or prepare a matched plan (§20) | [`recover`] `CONFOUNDED`, `differs` / `same` / `confounded by`; `Align and re-check` = `experiments.prepare` matched plan, existing runs never re-pinned, compute approved on 04. MATCHES |
@@ -124,18 +124,18 @@ Header CTA and dock `Check` share one mutation (§5.3). The header CTA follows t
 
 ## 7. Backend calls and events
 
-| Step | Call | Consumed | AN-BE |
-|---|---|---|---|
-| Load | `[UPGRADE] GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` | scope, `available_actions[]` | 09 |
-| Navigation | `[BASELINE] GET /api/v1/research/journey`, `GET /api/v1/portal/registry`; `[UPGRADE] POST /navigation/resolve` | target, `return_context_ref` | — |
-| Picker | `[BASELINE] GET /api/v1/research/alphas?workspace_id=…`; `GET /api/v1/research/runs/version-options` | registered versions | 09 |
-| Runtime pack | `[BASELINE] GET /api/v1/research/quantbt/atlas` | authoring / capability pack (not admission) | — |
-| Check | `[UPGRADE] POST /authoring/validations` → `[BASELINE] POST /api/v1/research/alphas/import/parse`, `POST /api/v1/research/alphas/import/gates` | parse + gate receipts, E2 receipts | 01, 09 |
-| Register | `[UPGRADE] POST /authoring/registrations` → `[BASELINE] POST /api/v1/research/alphas/import/register` | canonical receipt / version, or existing version | — (Import facade) |
-| Previews, parity | `[UPGRADE] POST /previews` | preview refs | 01, 07 |
-| Proposals | `[UPGRADE] POST /proposals/{pid}/apply`, `POST /proposals/{pid}/reject`, `POST /drafts/{did}/revisions` | checkpoint | 09 |
-| Hypothesis | `[UPGRADE] POST /assessments`; `GET /profiles/{alpha_id}` (retrieval) | hypothesis, profile + findings | 10 |
-| Comparability, prepare | `[UPGRADE] POST /experiments`, `POST /experiments/{eid}/plans`; `[BASELINE] GET /api/v1/research/runs/{id}/requested-spec` (baseline binding) | difference list, draft plan | `AN-BE-NEW` compiler, 02 |
+| Step | Call | Consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| Load | `[UPGRADE] GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` | scope, `available_actions[]` | 09 | T |
+| Navigation | `[BASELINE] GET /api/v1/research/journey`, `GET /api/v1/portal/registry`; `[UPGRADE] POST /navigation/resolve` | target, `return_context_ref` | — | T (+Q) |
+| Picker | `[BASELINE] GET /api/v1/research/alphas?workspace_id=…`; `GET /api/v1/research/runs/version-options` | registered versions | 09 | T (+Q) |
+| Runtime pack | `[BASELINE] GET /api/v1/research/quantbt/atlas` | authoring / capability pack (not admission) | — | T (+Q) |
+| Check | `[UPGRADE] POST /authoring/validations` → `[BASELINE] POST /api/v1/research/alphas/import/parse`, `POST /api/v1/research/alphas/import/gates` | parse + gate receipts, E2 receipts | 01, 09 | T (+Q) |
+| Register | `[UPGRADE] POST /authoring/registrations` → `[BASELINE] POST /api/v1/research/alphas/import/register` | canonical receipt / version, or existing version | — (Import facade) | T (+Q) |
+| Previews, parity | `[UPGRADE] POST /previews` | preview refs | 01, 07 | T |
+| Proposals | `[UPGRADE] POST /proposals/{pid}/apply`, `POST /proposals/{pid}/reject`, `POST /drafts/{did}/revisions` | checkpoint | 09 | T |
+| Hypothesis | `[UPGRADE] POST /assessments`; `GET /profiles/{alpha_id}` (retrieval) | hypothesis, profile + findings | 10 | T |
+| Comparability, prepare | `[UPGRADE] POST /experiments`, `POST /experiments/{eid}/plans`; `[BASELINE] GET /api/v1/research/runs/{id}/requested-spec` (baseline binding) | difference list, draft plan | `AN-BE-NEW` compiler, 02 | T (+Q) |
 
 ## 8. Frontend presentation contract and creative freedom
 
@@ -241,7 +241,7 @@ v4.3 facts (AUDIT-v43, 1680 × 1000): landmarks banner / navigation / main; thre
 | parse receipt TTL expired | earlier parse | gates on expired ref | re-parse the same bytes within quota; draft kept | ABSENT |
 | gate failure | parse, gates up to the failure | later gates (`SKIPPED`), register | apply the fix, check again; candidate kept | [`problems`] MATCHES |
 | grammar / route not admitted | parse | gates / register | keep design candidate; no bypass | ABSENT |
-| semver conflict | gates | register | bump version in source (new digest) | placeholder `semver · registry reason` (CODEX wording) |
+| semver conflict | gates | register | bump version in source (new digest) | placeholder `semver · registry reason` (CODEX wording) · **V1.1:** VD-V50-03-6 Bobby producer reasons; T renders |
 | duplicate click Check / Register | one command | second receipt | same receipt (bytes already registered: section 3) | copy only (`a repeated command returns the same receipt`, `replayed false`) |
 | source changed after preview / check | old receipts | anything on new bytes | re-validate, re-preview | [`recover`], [`agent`] MATCHES |
 | comparability confounded | binding check | comparison, run | inspect difference, prepare matched plan, or narrow the question | [`recover`] MATCHES |
@@ -264,63 +264,63 @@ v4.3 facts (AUDIT-v43, 1680 × 1000): landmarks banner / navigation / main; thre
 
 Guide rows (§6 acceptance, §22–§23).
 
-| Id | Guide | Scenario | Required result | Status | Mock | Evidence |
-|---|---|---|---|---|---|---|
-| 03-A01 | §6.4 acc. 4 | candidate edits a kept definition | preserved defs / invariants checked | SPECIFIED | ABSENT | validation receipt |
-| 03-A02 | §6.4 acc. 5 | no run created | no PnL anywhere | SPECIFIED | MATCHES | browser scan |
-| 03-A03 | UXB-T005 · §23.2 | direct entry, no draft | inline create / picker | SPECIFIED | ABSENT | browser |
-| 03-A04 | UXB-T007 · §23.2 | register, continue research | 04 directly, no re-pin | SPECIFIED | MATCHES (`Prepare experiment`) | browser + receipts |
-| 03-A05 | UXB-T009 · §23.2 | switch alpha, late response | B never shows A | SPECIFIED | ABSENT | fault injection |
-| 03-A06 | UXB-T011 · §23.2 | handoff to 04 + Back | diff tab, gate, composer kept | SPECIFIED | ABSENT | browser |
-| 03-A07 | UXB-T013 · §23.2 | same selected scope | header / chat / Activity agree | SPECIFIED | MATCHES | fixture snapshot |
-| 03-A08 | UXB-T015 · §23.2 | 1280 / 1440 / 1680, keyboard, contrast | CTA / composer kept | SPECIFIED | partial (contrast, inline reasons, Expand composer; sizes unmeasured) | browser |
-| 03-A09 | UXB-T016 · §23.3 | local pass, native gates not run | no 7/7 shown | SPECIFIED | MATCHES (`local syntax · ok · advisory` + `NOT_RUN`) | fixture + browser |
-| 03-A10 | UXB-T018 · §23.3 | proposal base conflict | CAS reject | SPECIFIED | ABSENT | Postgres |
-| 03-A11 | UXB-T020 · §23.3 · §6.4 acc. 3 | edit registered version | read-only / branch | SPECIFIED | MATCHES | browser |
-| 03-A12 | UXB-T021 · §23.3 · §6.4 acc. 2 | new bytes, old receipt | stale by dependency | SPECIFIED | MATCHES (`recover`) | fixture |
-| 03-A13 | UXB-T022 · §23.3 | exact bytes registered | canonical version, no digest-unique pass | SPECIFIED | ABSENT | real Import |
-| 03-A14 | UXB-T023 · §23.3 · §6.4 acc. 1 | register before evidence | allowed through gates / permission | SPECIFIED | MATCHES (`none required for a DRAFT`) | real Import |
-| 03-A15 | UXB-T024 · §23.3 · §6.4 acc. 3 | semver conflict / duplicate source | native reasons; no invented `av_*` | SPECIFIED | partial (placeholder reason, CODEX) | real Import |
-| 03-A16 | UXB-T025 · §23.3 | parse TTL expired | re-parse within quota; draft kept | SPECIFIED | ABSENT | real Import |
-| 03-A17 | UXB-T026 · §23.3 | `plots` in output v1 | rejection shown | SPECIFIED | ABSENT | real analyzer |
-| 03-A18 | UXB-T029 · §23.3 | unknown fields / invalid unions | strict reject, no side effect | SPECIFIED | ABSENT | contract |
-| 03-A19 | UXB-T036 · §23.4 | pair differs outside design | `CONFOUNDED` + difference list | SPECIFIED | MATCHES (`recover`) | fixture |
-| 03-A20 | UXB-T077 / T078 · §23.6 | prefix perturbation; HTF / timezone | invariant; no leakage | SPECIFIED | ABSENT | real loader |
-| 03-A21 | UXB-T082 · §23.7 | `close` vs `close[:-1]` binding | correct slice | SPECIFIED | MATCHES in copy (Plots) | real preview |
-| 03-A22 | VS-B · §22.2 | `vol_len` candidate → E2 parity at `vol_len = slow` → Register DRAFT | exact .py + digest; parse / gate / register receipts; parity receipt with scope | SPECIFIED | MATCHES (`gr_0004`, `vt_0001`, `REG`) | real Import + loader |
+| Id | Guide | Scenario | Required result | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|---|---|
+| 03-A01 | §6.4 acc. 4 | candidate edits a kept definition | preserved defs / invariants checked | SPECIFIED | ABSENT | validation receipt | NOT_RUN |
+| 03-A02 | §6.4 acc. 5 | no run created | no PnL anywhere | SPECIFIED | MATCHES | browser scan | NOT_RUN |
+| 03-A03 | UXB-T005 · §23.2 | direct entry, no draft | inline create / picker | SPECIFIED | ABSENT | browser | NOT_RUN |
+| 03-A04 | UXB-T007 · §23.2 | register, continue research | 04 directly, no re-pin | SPECIFIED | MATCHES (`Prepare experiment`) | browser + receipts | NOT_RUN |
+| 03-A05 | UXB-T009 · §23.2 | switch alpha, late response | B never shows A | SPECIFIED | ABSENT | fault injection | NOT_RUN |
+| 03-A06 | UXB-T011 · §23.2 | handoff to 04 + Back | diff tab, gate, composer kept | SPECIFIED | ABSENT | browser | NOT_RUN |
+| 03-A07 | UXB-T013 · §23.2 | same selected scope | header / chat / Activity agree | SPECIFIED | MATCHES | fixture snapshot | NOT_RUN |
+| 03-A08 | UXB-T015 · §23.2 | 1280 / 1440 / 1680, keyboard, contrast | CTA / composer kept | SPECIFIED | partial (contrast, inline reasons, Expand composer; sizes unmeasured) | browser | NOT_RUN |
+| 03-A09 | UXB-T016 · §23.3 | local pass, native gates not run | no 7/7 shown | SPECIFIED | MATCHES (`local syntax · ok · advisory` + `NOT_RUN`) | fixture + browser | NOT_RUN |
+| 03-A10 | UXB-T018 · §23.3 | proposal base conflict | CAS reject | SPECIFIED | ABSENT | Postgres | NOT_RUN |
+| 03-A11 | UXB-T020 · §23.3 · §6.4 acc. 3 | edit registered version | read-only / branch | SPECIFIED | MATCHES | browser | NOT_RUN |
+| 03-A12 | UXB-T021 · §23.3 · §6.4 acc. 2 | new bytes, old receipt | stale by dependency | SPECIFIED | MATCHES (`recover`) | fixture | NOT_RUN |
+| 03-A13 | UXB-T022 · §23.3 | exact bytes registered | canonical version, no digest-unique pass | SPECIFIED | ABSENT | real Import | NOT_RUN |
+| 03-A14 | UXB-T023 · §23.3 · §6.4 acc. 1 | register before evidence | allowed through gates / permission | SPECIFIED | MATCHES (`none required for a DRAFT`) | real Import | NOT_RUN |
+| 03-A15 | UXB-T024 · §23.3 · §6.4 acc. 3 | semver conflict / duplicate source | native reasons; no invented `av_*` | SPECIFIED | partial (placeholder reason, CODEX) | real Import · **V1.1:** VD-V50-03-6 Bobby producer reasons; T renders | NOT_RUN |
+| 03-A16 | UXB-T025 · §23.3 | parse TTL expired | re-parse within quota; draft kept | SPECIFIED | ABSENT | real Import | NOT_RUN |
+| 03-A17 | UXB-T026 · §23.3 | `plots` in output v1 | rejection shown | SPECIFIED | ABSENT | real analyzer | NOT_RUN |
+| 03-A18 | UXB-T029 · §23.3 | unknown fields / invalid unions | strict reject, no side effect | SPECIFIED | ABSENT | contract | NOT_RUN |
+| 03-A19 | UXB-T036 · §23.4 | pair differs outside design | `CONFOUNDED` + difference list | SPECIFIED | MATCHES (`recover`) | fixture | NOT_RUN |
+| 03-A20 | UXB-T077 / T078 · §23.6 | prefix perturbation; HTF / timezone | invariant; no leakage | SPECIFIED | ABSENT | real loader | NOT_RUN |
+| 03-A21 | UXB-T082 · §23.7 | `close` vs `close[:-1]` binding | correct slice | SPECIFIED | MATCHES in copy (Plots) | real preview | NOT_RUN |
+| 03-A22 | VS-B · §22.2 | `vol_len` candidate → E2 parity at `vol_len = slow` → Register DRAFT | exact .py + digest; parse / gate / register receipts; parity receipt with scope | SPECIFIED | MATCHES (`gr_0004`, `vt_0001`, `REG`) | real Import + loader | NOT_RUN |
 
 Pack rows (re-numbered; old id in brackets). Evidence = built-in browser 1680 × 1000, console 0 errors, AUDIT of that version.
 
-| Id | Scenario | Required result | Status | Mock | Evidence |
-|---|---|---|---|---|---|
-| 03-T01 (T01) | load | `clean`; CTA `Check candidate`; identity unclipped; banner `+5 −3 lines · 1.0.0 → 1.1.0` | MOCKED | MATCHES | v2 |
-| 03-T02 (T02) | read diff | the 5 story edits, 8 lines | MOCKED | MATCHES | v2 |
-| 03-T03 (T03) | Inputs | `vol_len` `new`, baseline `NOT_APPLICABLE`; `selected by QuantBT UNBOUND` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T04 (T04) | Problems | `PENDING_CHECK · Check has not run on dr_0002` | MOCKED | MATCHES | v2 |
-| 03-T05 (T05) | gate chip 7 | no receipt: one `NOT_RUN` chip; after Check `gate 7 · no-lookahead-static-scan · PASS · heuristic, not a causality certificate · gr_0004` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T06 (T06) | `Check candidate` | `1✓…7✓`; `gr_0004 · … · 7 PASS · all_pass true · expires 14:32Z`; CTA `Review registration` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T07 (T07) | hover chart | inspector updates; `base n · cand n` | MOCKED | MATCHES | v2 |
-| 03-T08 (T08) | `problems` | `dr_0003 · BLOCKED · gate 2`; `Fix problems` disabled; gate 2 selected; baseline hidden; `stale · from dr_0002` | MOCKED | MATCHES | v2 |
-| 03-T09…T12 | `problems` Source / Inputs (`dr_0003` lines 1–12, line 3 marked, `NOT_EVALUATED`); back to `clean`; text scan (no performance words, evidence labels, `AN-BE-`); `scrollWidth` 1680 | as 8.4 | MOCKED | MATCHES | v2 |
-| 03-T13 (T13) | agent tabs | ledger rows; `source edited while proposal pending · re-check required`; `blocked by contract` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T14 (T14) | dock toolbar | `clean` Check on; `checked` Check off; `problems` Check off; no Run button; runtime pack label | MOCKED | MATCHES | v5.0 P2 |
-| 03-T15…T19 | Inputs / Plots / Console; picker 3 rows + footer; Tools, Layers; teal / grey chips; `problems` `BINDING_LOST` | as 8.4 | MOCKED | MATCHES | v3.1 / v3.2 |
-| 03-T20 (T20) | `agent` | `clean` base; 4 messages; `hy_0003` 7 rows; chip `review ready` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T21 (T21) | `agent` Activity, Context | `Pause` `Steer` disabled + inline reason; exposure per evaluation unit | MOCKED | MATCHES | v5.0 P2 |
-| 03-T22 (T22) | `+`, `@source`, `Esc` | 5 enabled, 4 disabled with visible reasons (`needs a registered version`) | MOCKED | MATCHES | v5.0 P2 |
-| 03-T23 (T23) | `Expand`; close 3 ways | long text + 3-row table; composer + `Back to layout` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T24…T27 | `+` / `Expand` elsewhere; `recover` 4 messages and `CONFOUNDED`; `@hypothesis` 4 rows; `recover` Actions (`not comparable · align the binding first`) | as 8.4 | MOCKED | MATCHES | v4.0 / v4.1 / v4.4 |
-| 03-T28 (T28) | `recover` Expand | long text (matched plan) + 5-row table | MOCKED | MATCHES | v5.0 P2 |
-| 03-T29 (T29) | `agent` vs v4.0 | adds `@hypothesis` only | MOCKED | MATCHES | v4.1 |
-| 03-T30 (T30) | `agent` `Details ›` | `data`, `cutoff` `NOT_RESOLVED`; `engine` runtime pack; 2 receipt rows (+ parity) | MOCKED | MATCHES | v5.0 P2 |
-| 03-T31…T35 | `recover` Receipts (`superseded · …`, `ds_2024q4 · BTCUSDT 1h · candidate`); Esc order; retrieval row; no drawer entry in `clean` / `problems`; focus, trap, live Activity, 0 unnamed | as 8.4 | MOCKED | MATCHES | v4.2 / v4.3 |
-| 03-T36 (T36) | v4.4 strings | align title and Expand agree (matched plan); `new bytes · sha256 NOT_PUBLISHED`; `problems` `14:23Z` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T37 | `agent` → `Test this claim` | card `E2 parity` `vt_0001` `PASS`, `0 differ`; drawer `parity` row | MOCKED | MATCHES | v5.0 P2 |
-| 03-T38 | `clean` → Check → `Review registration` → `Register DRAFT` | review card, chip `awaiting approval`, then `registered` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T39 | `registered` | `REG · DRAFT · read-only`; banner read-only; CTA `Prepare experiment`; chip `registered` | MOCKED | MATCHES | v5.0 P2 |
-| 03-T40 | every view | `fixture:` label; chip = last Activity row; local advisory chip; `@window`; no `NOT_PUBLISHED` for a missing run | MOCKED | MATCHES | v5.0 P2 |
-| 03-T41 | URL `#<view>` | `#<view>` fragment opens that fixture view; unknown values fall back to the prop | MOCKED | MATCHES | v5.0 P2 |
-| 03-T42 | §23.7 UXB-T099 imported SMA real E2E (P3 mapping) | real importer receipts | SPECIFIED | NOT_APPLICABLE_HIFI (fixture receipts) | real Import (codex, QA) |
+| Id | Scenario | Required result | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|---|
+| 03-T01 (T01) | load | `clean`; CTA `Check candidate`; identity unclipped; banner `+5 −3 lines · 1.0.0 → 1.1.0` | MOCKED | MATCHES | v2 | NOT_RUN |
+| 03-T02 (T02) | read diff | the 5 story edits, 8 lines | MOCKED | MATCHES | v2 | NOT_RUN |
+| 03-T03 (T03) | Inputs | `vol_len` `new`, baseline `NOT_APPLICABLE`; `selected by QuantBT UNBOUND` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T04 (T04) | Problems | `PENDING_CHECK · Check has not run on dr_0002` | MOCKED | MATCHES | v2 | NOT_RUN |
+| 03-T05 (T05) | gate chip 7 | no receipt: one `NOT_RUN` chip; after Check `gate 7 · no-lookahead-static-scan · PASS · heuristic, not a causality certificate · gr_0004` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T06 (T06) | `Check candidate` | `1✓…7✓`; `gr_0004 · … · 7 PASS · all_pass true · expires 14:32Z`; CTA `Review registration` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T07 (T07) | hover chart | inspector updates; `base n · cand n` | MOCKED | MATCHES | v2 | NOT_RUN |
+| 03-T08 (T08) | `problems` | `dr_0003 · BLOCKED · gate 2`; `Fix problems` disabled; gate 2 selected; baseline hidden; `stale · from dr_0002` | MOCKED | MATCHES | v2 | NOT_RUN |
+| 03-T09…T12 | `problems` Source / Inputs (`dr_0003` lines 1–12, line 3 marked, `NOT_EVALUATED`); back to `clean`; text scan (no performance words, evidence labels, `AN-BE-`); `scrollWidth` 1680 | as 8.4 | MOCKED | MATCHES | v2 | NOT_RUN |
+| 03-T13 (T13) | agent tabs | ledger rows; `source edited while proposal pending · re-check required`; `blocked by contract` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T14 (T14) | dock toolbar | `clean` Check on; `checked` Check off; `problems` Check off; no Run button; runtime pack label | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T15…T19 | Inputs / Plots / Console; picker 3 rows + footer; Tools, Layers; teal / grey chips; `problems` `BINDING_LOST` | as 8.4 | MOCKED | MATCHES | v3.1 / v3.2 | NOT_RUN |
+| 03-T20 (T20) | `agent` | `clean` base; 4 messages; `hy_0003` 7 rows; chip `review ready` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T21 (T21) | `agent` Activity, Context | `Pause` `Steer` disabled + inline reason; exposure per evaluation unit | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T22 (T22) | `+`, `@source`, `Esc` | 5 enabled, 4 disabled with visible reasons (`needs a registered version`) | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T23 (T23) | `Expand`; close 3 ways | long text + 3-row table; composer + `Back to layout` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T24…T27 | `+` / `Expand` elsewhere; `recover` 4 messages and `CONFOUNDED`; `@hypothesis` 4 rows; `recover` Actions (`not comparable · align the binding first`) | as 8.4 | MOCKED | MATCHES | v4.0 / v4.1 / v4.4 | NOT_RUN |
+| 03-T28 (T28) | `recover` Expand | long text (matched plan) + 5-row table | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T29 (T29) | `agent` vs v4.0 | adds `@hypothesis` only | MOCKED | MATCHES | v4.1 | NOT_RUN |
+| 03-T30 (T30) | `agent` `Details ›` | `data`, `cutoff` `NOT_RESOLVED`; `engine` runtime pack; 2 receipt rows (+ parity) | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T31…T35 | `recover` Receipts (`superseded · …`, `ds_2024q4 · BTCUSDT 1h · candidate`); Esc order; retrieval row; no drawer entry in `clean` / `problems`; focus, trap, live Activity, 0 unnamed | as 8.4 | MOCKED | MATCHES | v4.2 / v4.3 | NOT_RUN |
+| 03-T36 (T36) | v4.4 strings | align title and Expand agree (matched plan); `new bytes · sha256 NOT_PUBLISHED`; `problems` `14:23Z` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T37 | `agent` → `Test this claim` | card `E2 parity` `vt_0001` `PASS`, `0 differ`; drawer `parity` row | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T38 | `clean` → Check → `Review registration` → `Register DRAFT` | review card, chip `awaiting approval`, then `registered` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T39 | `registered` | `REG · DRAFT · read-only`; banner read-only; CTA `Prepare experiment`; chip `registered` | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T40 | every view | `fixture:` label; chip = last Activity row; local advisory chip; `@window`; no `NOT_PUBLISHED` for a missing run | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T41 | URL `#<view>` | `#<view>` fragment opens that fixture view; unknown values fall back to the prop | MOCKED | MATCHES | v5.0 P2 | NOT_RUN |
+| 03-T42 | §23.7 UXB-T099 imported SMA real E2E (P3 mapping) | real importer receipts | SPECIFIED | NOT_APPLICABLE_HIFI (fixture receipts) | real Import (codex, QA) · **V1.1:** T runs, Bobby accepts | NOT_RUN |
 
 ## 12. Changelog and superseded rules (non-normative)
 
@@ -332,13 +332,15 @@ Full pre-v5.0 text: git commit `839d7da`, `docs/screens/03_refine_candidate.md` 
 - v5.0 P4 follow-up 3 (2026-10-16): chart `localization.locale` `en-US`.
 - v5.0 P3 (2026-10-16): §8.1 responsive fixes; `comparability` → `CONFOUNDED` (guide §12.4; A-10); see `docs/05_ACCEPTANCE.md`.
 - Still open: bytes-already-registered and parse-TTL views (VD-V50-03-9 rest), no-source cold entry, Problems grouping, semantic diff, suite version / receipt times in the drawer, semver wording (03-6 CODEX), `Stop` name (VD-E6).
+  - V1.1: no-source cold entry is REQUIRED_BY_V11 §16.3.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 **Decisions touching this screen** (from `03_BACKEND_DEPENDENCIES.md` §4)
 
 | id | decided | status |
 |---|---|---|
 | `VD-V50-03-1` … `03-5`, `03-7`, `03-9` (`registered`), `03-10`, `03-11`; `VD-V50-X-1` … `X-5`, `X-7` … `X-10`; `VD-V50-00-3` (label) | guide v1.1 adoption on 03 | drawn v5.0 P2 |
-| `VD-V50-03-6` | semver wording | CODEX; placeholder drawn v5.0 P2 |
+| `VD-V50-03-6` | semver wording | CODEX; placeholder drawn v5.0 P2 · **V1.1:** Q (+T): Bobby producer reasons; T renders |
 | `VD-V50-X-6` | word counts are measurements | accepted |
 | `VD-V50-01-6` | `Analyze this` on 01–06 | drawn v5.0 P2 |
 | `OD-3`, `OD-4`, `VD-V31-X-1`, `VD-V32-X-1`, `VD-V40-X-2` | no helper set in grammar; preview location; `Focus`; alpha switch; `E0 … E5` | open (OWNER) |

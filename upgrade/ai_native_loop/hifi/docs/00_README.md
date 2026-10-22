@@ -21,6 +21,7 @@
 > - v5.0 P2 (2026-10-16, html): the seven html files now draw the P2 items of `03_BACKEND_DEPENDENCIES.md` §4.11 (`drawn v5.0 P2`): 00 landing surface (Resume · Start a conversation · Discuss a run · Explore capabilities) with `empty` and `steps` views; 01 without a header CTA (selected-work chip, Pin on the brief card, `Analyze this` on data alone, blank draft); 02 Apply / Update chart split, `study` view, proposal `pp_0001`, Undo checkpoint; 03 `Check candidate` → `Review registration` → `Prepare experiment`, gate receipts, local advisory chip, parity `vt_0001`, `registered` view; 04 `intent` view, approval record vs effective authorization, `Review remaining work`; 05 `available` view, `WFO equity` / `decay` `NOT_APPLICABLE`, header chip from Activity; 06 Register confirmation dialog, `registered` / `source` views, `Activate` removed. Cross-screen: `fixture:` switcher, `UNBOUND`, inline disabled reasons, Expand composer + `Back to layout`, `@window`, §7.2 tool names, `ink-mute` off meaningful text, `#<view>` fragments. Chrome, tokens, hex sets and `support.js` unchanged. §12 entry "v5.0 P2"; coverage `01_IA_AND_WIRING.md` §20 (MOCKED 29 → 46).
 > - v5.0 P4 (2026-10-16, hand-off): `docs/06_HANDOFF.md` — what is delivered, how to review in 30 minutes, the decision register for Bobby (every still-open OWNER / VISUAL item, deduped, with the default drawn), the codex index (Backend request items mapped to guide §11.2 families and §25.3 documents), the ANX-00…09 map (what the hi-fi hands each phase), the Reuse report v5.0, honest limits, digests and rollback. Html unchanged since P3 (artifact Version 10 stands); `index.html` links the two new docs. §12 entry "v5.0 P4".
 > - v5.0 P3 (2026-10-16, acceptance): `docs/05_ACCEPTANCE.md` maps guide §23 UXB-T001…T100 (100 / 100 cited; MOCKED 26 · MOCK_PARTIAL 17 · MOCK_ABSENT 22 · NOT_APPLICABLE_HIFI 35), §23.8 RV45 → tests, §22 VS-A…G journeys (67 steps, 42 MOCKED), responsive 1280 / 1440 / 1680 (PASS at mock level after the fixes), contrast (no meaningful text below 4.47:1; two token items VD-V50-P3-1 / P3-2 for Bobby), accessibility and the §26.5 DoD; §24.1 phase report; verdict MOCK_ACCEPTED. Html fixes: header wraps below ~1440, chart toolbar scrolls (VD-V50-P3-3), footer labels in ink, 05 readout wrap, 03 `CONFOUNDED`, 06 `recover` agrees with 05, legend `aria-label`. §12 entry "v5.0 P3".
+> - V1.1, 2026-10-22: ownership remap per handoff V1.1, no html change; read `upgrade/ai_native_loop/implementation/OWNERSHIP_AND_GAPS.md` after this file, §12.x V1.1.
 > - Guide v1.1 (v5.0): `upgrade/ai_native_loop/AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` (2026-10-14, sha256 `be754e69b7a53935`, 26 196 words, 28 sections); it deepens upgrade guide V1 and keeps the positioning guide as the authoring base; precedence in §0 (v5.0 bullet).
 > - Guide: `AI_NATIVE_LOOP_POSITIONING_AND_ALPHA_AUTHORING_GUIDE_vi.md` (base 2026-10-07, plus §§11–18 added 2026-10-08, all [ĐỀ XUẤT]).
 > - Upgrade guide V1 (v4.0): `AI_NATIVE_LOOP_AGENT_EXPERIMENT_BACKEND_UPGRADE_V1_VI.md` (V1.0, 2026-10-12, sha256 `8a43835088762e85`, 15 192 words / 1 196 lines, all [ĐỀ XUẤT]); a supplement that does not replace the guide above.
@@ -82,6 +83,24 @@
 
 `$preview` for every screen is **1680 × 1000**. All checks were made at that viewport.
 
+### 2.1 Dev build and provider label, V1.1
+
+Dev build: not granted yet; `START_RECEIPT.md` records `dev_environment_ref: TO_BE_CONFIRMED_FROM_EXISTING_PERMISSION`, and the granted ref goes here. Provider label: `FIXTURE` while the FixtureBridge serves turns, BR-03; the real adapter name replaces it at milestone B, BR-10. A turn is never shown without its label.
+
+### 2.2 Try each vertical slice, V1.1
+
+Entry points come from the first step of each journey in `05_ACCEPTANCE.md` §3 and the proposed routes of `04_PORTAL_WIRING.md` §2; the routes are not deployed. Every slice is NOT_RUN until a runtime exists.
+
+| Slice | Journey | Entry | Proposed route | Status |
+|---|---|---|---|---|
+| VS-A | no alpha → analysis → hypothesis | 00 `landing` → `Start a conversation`, step A1 | `/research/quantbt/ai-native` → `/research/quantbt/ai-native/start` | NOT_RUN |
+| VS-B | refactor `vol_len` → real QuantBT probe | 02 `proposal`, step B1 | `/research/quantbt/ai-native/write` | NOT_RUN |
+| VS-C | mini batch, 6 nodes, crash and expiry | 04 `recover`, step C1 | `/research/quantbt/ai-native/verify` | NOT_RUN |
+| VS-D | evidence → assessment → decision → child | 05 `available`, step D1 | `/research/quantbt/ai-native/read` | NOT_RUN |
+| VS-E | from QuantBT screens back to AI Native | Run Library `Discuss this run` → 05, step E1 | `/research/quantbt/runs` → `/research/quantbt/ai-native/read` | NOT_RUN |
+| VS-F | provider fails, research is not lost | 05 `recover`, step F1 | `/research/quantbt/ai-native/read` | NOT_RUN |
+| VS-G | causal scope and retrospective research | Details drawer on 04, 02 or 05, step G1 | `/research/quantbt/ai-native/verify` | NOT_RUN |
+
 ## 3. Screens and the flow
 
 | Step | NN | File | §17.1 state(s) | Fixture view (default **bold**; switcher `fixture:`) | The one decision (header CTA) → v5.0 P2 affordances | Screen spec | Spec sections (v5.0; flow merged into) | Route (proposed) |
@@ -108,10 +127,19 @@ Pack documents:
 - `docs/02_SOURCE_BASIS.md`: the merged §7 table of all seven specs → `[ĐÃ KIỂM]` / `[SUY RA]` / `[ĐỀ XUẤT]` → guide § → AN-BE, with *on screen* vs *docs only* columns.
 - `docs/03_BACKEND_DEPENDENCIES.md`: AN-BE-01…10 → screens / tweaks, `OWNER_DECISION`, every `VISUAL_DECISION_REQUIRED` (v2 amendments, v2 package items, E2 findings, v1 items with status, v3 items in §4.5, v5.0 items in §4.11); v5.0 §6 index EXISTING / EXTEND / NEW / OPTIONAL and §7 Backend request v5.0.
 - `docs/04_PORTAL_WIRING.md` (v3): scan evidence, mounting proposal, shell alignment, hi-fi ↔ real screen mapping, VD-W1…W10, Backend request.
-- `docs/06_HANDOFF.md` (v5.0 P4): hand-off — delivery, review path, decision register (Bobby), codex index, ANX map, Reuse report, limits, digests, rollback.
+- `docs/06_HANDOFF.md` (v5.0 P4): hand-off — delivery, review path, decision register, backend index with owners, ANX map, Reuse report, limits, digests, rollback.
 - `docs/05_ACCEPTANCE.md` (v5.0 P3): hi-fi acceptance pass — UXB traceability, RV45 → tests, VS journeys, responsive, contrast, accessibility, DoD, §24.1 phase report, verdict and open items.
 - `docs/flows/F00…F06` (v3–v4.5): one flow specification per html; merged into the screen specs and removed in v5.0 (history at `839d7da`).
 - `index.html` (v3): the mounted Journey Map hub (§0).
+
+### 3.1 Reading order for implementation, V1.1
+
+1. Handoff V1.1, `AI_NATIVE_LOOP_THANHVUONG_NEXT_ACTION_HANDOFF_V1_1_VI.md`.
+2. `upgrade/ai_native_loop/implementation/START_RECEIPT.md`: baseline `primus-origin/docs/research-loop-plan` @ `7818d563`, exception baseline, branch `feat/ai-native/anx-00-01-thanhvuong`.
+3. `upgrade/ai_native_loop/implementation/scope/SCOPE_MANIFEST.yaml`.
+4. This README.
+5. `docs/06_HANDOFF.md`, then `OWNERSHIP_AND_GAPS.md` for the owner of each open item.
+6. The screen specs `docs/screens/00…06_*.md`.
 
 ## 4. Story identifiers (every screen agrees)
 
@@ -283,6 +311,10 @@ v1 generated the "screens" column of 00's backlog view with `scratchpad/ainl/sho
 
 ## 12. Edits made in packages E3 (v3), E4 (v3.1), E5 (v3.2 + v3.3) and E6 (v4.0)
 
+### 12.x V1.1 ownership update, thanhvuong, 2026-10-22
+
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · ownership remap, no html change. Docs edited: `00_README`, `01_IA_AND_WIRING`, `03_BACKEND_DEPENDENCIES`, `04_PORTAL_WIRING`, `05_ACCEPTANCE`, `06_HANDOFF` and the seven screen specs; `02_SOURCE_BASIS`, the html files, `index.html` and `support.js` are unchanged. Owner values come from `upgrade/ai_native_loop/implementation/OWNERSHIP_AND_GAPS.md`; the plan is `DOCS_UPDATE_PLAN.md`.
+
 ### 12.x v5.0 P4 (hand-off, packages A–B docs + Fable, 2026-10-16)
 
 - New `docs/06_HANDOFF.md`: §1 delivery (commits, pack, bundle, artifact, 40 fixture views, coverage and acceptance counts), §2 how to open and a 30-minute review path, §3 decision register for Bobby (package A: every open OWNER_DECISION / VISUAL_DECISION_REQUIRED row of `03_BE` §3–§4, deduped, with the option the hi-fi draws), §4 codex index (package A: `03_BE` §5 / §7 items and CODEX rows mapped to guide §11.2 families, §25.3 documents and the first ANX phase that needs them), §5 ANX-00…09 map (package B: spec sections, fixture views, acceptance rows, UXB ids, journeys and decisions per phase), §6 Reuse report v5.0, §7 honest limits, §8 digests and rollback, §9 next-step proposal.
@@ -405,3 +437,20 @@ Measured after the v4.1 edits (2026-10-13) with sha256 and byte counts (python `
 | `docs/screens/04_verify_with_quantbt.md` | 59270 | `345e8b93c6dc5ff5` |
 | `docs/screens/05_read_results.md` | 57127 | `e3a5651d0ef68f81` |
 | `docs/screens/06_next_version.md` | 61147 | `323b59a53a722a1b` |
+
+V1.1 digests of the docs edited on 2026-10-22, measured on the copies of this update; the table above stays the P4 record and this README is `self`.
+
+| File | Bytes | sha256 (16) |
+|---|---|---|
+| `docs/01_IA_AND_WIRING.md` | 187283 | `3e5cf67710b99d83` |
+| `docs/03_BACKEND_DEPENDENCIES.md` | 167078 | `5b98c0803dc05200` |
+| `docs/04_PORTAL_WIRING.md` | 41616 | `f27032f43d1b31d0` |
+| `docs/05_ACCEPTANCE.md` | 75355 | `d8c88dfbd0995e11` |
+| `docs/06_HANDOFF.md` | 67683 | `fff9443c11c01174` |
+| `docs/screens/00_loop_map.md` | 31622 | `afddd6a600c38de7` |
+| `docs/screens/01_start_research.md` | 52534 | `0bc22971ec37cc78` |
+| `docs/screens/02_write_indicator.md` | 57814 | `a858f4577a97cbcc` |
+| `docs/screens/03_refine_candidate.md` | 59113 | `92914e487bfba84b` |
+| `docs/screens/04_verify_with_quantbt.md` | 60444 | `1a1a5ff599bd9d73` |
+| `docs/screens/05_read_results.md` | 58101 | `d75471b3f69032a9` |
+| `docs/screens/06_next_version.md` | 62137 | `927a172ae31e6dd7` |

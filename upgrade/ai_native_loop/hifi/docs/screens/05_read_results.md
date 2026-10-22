@@ -4,8 +4,8 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · MOCKED (hi-fi v5.0 P2; v4.5 html sha256 `e9262baf9c366e88` at 839d7da) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 `AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` sha256 `be754e69b7a53935` §6.6; guide V1 (B02) §3.3, §9.2, §9.4, §12.2, §19.3, §19.5, §20.1, §20.3; v4.5 pack commit `839d7da` |
-| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) |
-| Contract refs | guide §6.6, §5.1–5.5, §7.2, §11.2 (sessions snapshot/events, messages, experiments read, reviews, observations, assessments, decisions, profiles, navigation), §11.5 `EvidenceRef`, §11.6, §12.4–12.5, §14.1, §14.4, §14.5, §17.1–17.4, §27 C05 · C06 · C08; AN-BE-06, AN-BE-08, AN-BE-09, AN-BE-10, AN-BE-01 / AN-BE-07, `AN-BE-NEW (codex to number)` experiment compiler (comparability) · exposure ledger (03_BACKEND_DEPENDENCIES.md §1) |
+| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
+| Contract refs | guide §6.6, §5.1–5.5, §7.2, §11.2 (sessions snapshot/events, messages, experiments read, reviews, observations, assessments, decisions, profiles, navigation), §11.5 `EvidenceRef`, §11.6, §12.4–12.5, §14.1, §14.4, §14.5, §17.1–17.4, §27 C05 · C06 · C08; AN-BE-06, AN-BE-08, AN-BE-09, AN-BE-10, AN-BE-01 / AN-BE-07, `AN-BE-NEW (codex to number)` experiment compiler (comparability) · exposure ledger (03_BACKEND_DEPENDENCIES.md §1) · **V1.1:** owners per OWNERSHIP_AND_GAPS §3 |
 | Route / target key | `/research/quantbt/ai-native/read` · `ai_native_read` (mounting proposal, 04_PORTAL_WIRING.md §2; not deployed) |
 | Loops | L5 Review (primary), L7 Recover; enters from L4 Experiment or existing Research screens, hands off to L6 Iterate (06) and Evidence Hub / Compare / Lineage (guide §3.1) |
 
@@ -145,20 +145,20 @@ Typed absences on this screen: `PENDING_RUN_EVIDENCE`, `NOT_APPLICABLE`, `NOT_PU
 
 ## 7. Backend calls and events
 
-| Step | Call | Event / snapshot field consumed | AN-BE |
-|---|---|---|---|
-| open / resume | `[UPGRADE]` `GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` | `selected` scope, evidence readiness, review state, `available_actions` | 09 |
-| run picker | `[BASELINE]` `GET /api/v1/quantbt/runs` | exact run refs, stable paging | — |
-| scope + declaration | `[BASELINE]` `GET /api/v1/research/runs/{id}/requested-spec`, `/progress` | window, native status | 08 |
-| evidence | `[BASELINE]` `GET /api/v1/quantbt/runs/{id}/evidence`, `/evidence/series` | `metrics[]`, `claims`, lane, ETag | 08, 10 |
-| batch outcome | `[UPGRADE]` `GET /experiments/{eid}` | node outcomes, counts, comparability | compiler (NEW) |
-| replay, split / search / freeze | `[BASELINE]` `GET /api/v1/quantbt/runs/{id}/execute/replay`, `/split`, `/search`, `/freeze` | modelled events; fold / window semantics | 08 |
-| lineage, compare | `[BASELINE]` `GET /api/v1/research/alphas/{id}/lineage`, `/compare` | relation scope, compared fields | 10 |
-| review | `[UPGRADE]` `POST /reviews` | review attempt, never an engine run | 09, 10 |
-| observation / assessment / decision draft | `[UPGRADE]` `POST /observations`, `POST /assessments`, `POST /decisions`; `GET /profiles/{alpha_id}` | validated records, profile revision | 10 |
-| chat | `[UPGRADE]` `POST /sessions/{sid}/messages` | turn receipt | 09, 05 |
-| navigation | `[UPGRADE]` `POST /navigation/resolve`; `[BASELINE]` `GET /api/v1/research/journey` | target + `return_context_ref` | — |
-| chart | `[UPGRADE]` `GET /market-context/{ref}/bars`, `POST /previews` | bars aligned to the run dataset revision, preview refs | 06, 01, 07 |
+| Step | Call | Event / snapshot field consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| open / resume | `[UPGRADE]` `GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` | `selected` scope, evidence readiness, review state, `available_actions` | 09 | T |
+| run picker | `[BASELINE]` `GET /api/v1/quantbt/runs` | exact run refs, stable paging | — | T (+Q) |
+| scope + declaration | `[BASELINE]` `GET /api/v1/research/runs/{id}/requested-spec`, `/progress` | window, native status | 08 | T (+Q) |
+| evidence | `[BASELINE]` `GET /api/v1/quantbt/runs/{id}/evidence`, `/evidence/series` | `metrics[]`, `claims`, lane, ETag | 08, 10 | T (+Q) |
+| batch outcome | `[UPGRADE]` `GET /experiments/{eid}` | node outcomes, counts, comparability | compiler (NEW) | T |
+| replay, split / search / freeze | `[BASELINE]` `GET /api/v1/quantbt/runs/{id}/execute/replay`, `/split`, `/search`, `/freeze` | modelled events; fold / window semantics | 08 | T (+Q) |
+| lineage, compare | `[BASELINE]` `GET /api/v1/research/alphas/{id}/lineage`, `/compare` | relation scope, compared fields | 10 | T (+Q) |
+| review | `[UPGRADE]` `POST /reviews` | review attempt, never an engine run | 09, 10 | T (+P) |
+| observation / assessment / decision draft | `[UPGRADE]` `POST /observations`, `POST /assessments`, `POST /decisions`; `GET /profiles/{alpha_id}` | validated records, profile revision | 10 | T |
+| chat | `[UPGRADE]` `POST /sessions/{sid}/messages` | turn receipt | 09, 05 | T (+P) |
+| navigation | `[UPGRADE]` `POST /navigation/resolve`; `[BASELINE]` `GET /api/v1/research/journey` | target + `return_context_ref` | — | T (+Q) |
+| chart | `[UPGRADE]` `GET /market-context/{ref}/bars`, `POST /previews` | bars aligned to the run dataset revision, preview refs | 06, 01, 07 | T |
 
 Retrieval for the agent is structured first (exact run / metric / revision), then relationships, then lexical; top-k is `PARTIAL`, never "all runs" (§17.1–17.2, UXB-T073).
 
@@ -253,51 +253,51 @@ v4.3 facts (AUDIT-v43, 1680 × 1000): landmarks banner / navigation `Portal` / m
 - **Out**: Evidence Hub (`evidence_hub`; today via the `?to=` picker, run-bound deep link VD-F05-1, landing stage VD-F05-2), Execute Replay (`execute_replay`, VD-F05-3), Compare, Search / Freeze / Split, Lineage, New Run (`Send to full verification`), 04 (`ai_native_verify`, propose next experiment), 06 (`ai_native_next` with evidence / assessment refs; VD-F05-5 says `Next:` reads `open evidence`).
 - **In**: the §14.5 entries of §2; context refs are resolved, ACL- and egress-checked at tool time; opening chat never sends content to the provider before the user starts.
 - **Back** restores run, lane, revision, window and the composer draft (UXB-T011, VS-E); GET navigation creates no task.
-- Card `ai-native-read` has `requires_run: true` (04_PORTAL_WIRING §2); guide §8.3 keeps cards openable cold with an in-screen picker: VD-V50-X-11 (OWNER + CODEX).
+- Card `ai-native-read`: V1.1, the card opens cold with an in-screen picker, REQUIRED_BY_V11 §16.3; this closes the VD-V50-X-11 owner question for 05, and the descriptor patch is Bobby's if the file is protected, `04_PORTAL_WIRING.md` §8.5.
 
 ## 11. Acceptance IDs and evidence requirements
 
-| Id | Scenario → required result (refs) | Status | Mock | Evidence |
-|---|---|---|---|---|
-| 05-A01 | fixed experiments produce no fold / OOS claim (§6.6) | SPECIFIED | MATCHES (`@window`, `NOT_APPLICABLE · fixed windows`) | fixture |
-| 05-A02 | unsourced numbers blocked from structured findings (§6.6) | CONTRACT_DEFINED (C06) | MATCHES (no numbers) | schema tests |
-| 05-A03 | pending evidence creates no supports / contradicts (§6.6) | SPECIFIED | MATCHES | fixture |
-| 05-A04 | reused-run evidence not counted as independent (§6.6) | SPECIFIED | MATCHES (`2 reused · 3 admitted · 1 skipped`) | fixture |
-| 05-A05 | chat and reading work during provider outage (§6.6) | CONTRACT_DEFINED (C08) | MATCHES | browser |
-| 05-A06 | focus chat for a long analysis keeps composer and selected finding (UXB-T008) | SPECIFIED | MATCHES (Expand composer) | browser |
-| 05-A07 | Evidence handoff + Back keeps run / lane / revision + draft (UXB-T011) | SPECIFIED | ABSENT | browser |
-| 05-A08 | one projection per scope; pinned panel labelled (UXB-T013, T014) | CONTRACT_DEFINED (C05) / SPECIFIED | MATCHES / MATCHES (`[recover]`) | fixture + browser |
-| 05-A09 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | SPECIFIED | partial | browser |
-| 05-A10 | review provider failure → evidence usable, retry zero runs (UXB-T058) | CONTRACT_DEFINED (C08) | MATCHES | fixture |
-| 05-A11 | terminal run, evidence pending → bound, no resubmit (UXB-T061) | CONTRACT_DEFINED (C05) | MATCHES | fixture |
-| 05-A12 | historical Hub + current-source series rejected; revision mismatch not merged (UXB-T062, T063) | SPECIFIED | MATCHES / ABSENT | fixture |
-| 05-A13 | fixed p17 windows; per-fold selection not global θ; Mode 5 not independent OOS (UXB-T064–T066) | SPECIFIED | MATCHES / ABSENT / ABSENT | fixture |
-| 05-A14 | `TRADE_COUNT` not fills; sampled series not used for canonical metrics (UXB-T067, T068) | SPECIFIED | MATCHES | fixture |
-| 05-A15 | pending assessment not saved as supported / contradicted; deprioritize ≠ rejected (UXB-T069, T070) | SPECIFIED | MATCHES / n.a. (06) | fixture |
-| 05-A16 | top-k retrieval `PARTIAL`; ACL / cutoff before model (UXB-T073, T074) | SPECIFIED | ABSENT | retrieval tests |
-| 05-A17 | reused run in two experiments not double-counted (UXB-T080) | SPECIFIED | MATCHES (counts) | fixture |
-| 05-A18 | complete readout with real evidence (may be INCONCLUSIVE), not all `PENDING_*` (VS-D) | SPECIFIED | MATCHES (`[available]`, placeholders) | real run + browser |
-| 05-A19 | from Run Library / Hub / Compare to chat and back without losing scope (VS-E) | SPECIFIED | ABSENT | real screens + browser |
-| 05-A20 | provider fails after tools; retry review, no new run (VS-F) | CONTRACT_DEFINED (C08) | MATCHES | fault injection |
+| Id | Scenario → required result (refs) | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|
+| 05-A01 | fixed experiments produce no fold / OOS claim (§6.6) | SPECIFIED | MATCHES (`@window`, `NOT_APPLICABLE · fixed windows`) | fixture | NOT_RUN |
+| 05-A02 | unsourced numbers blocked from structured findings (§6.6) | CONTRACT_DEFINED (C06) | MATCHES (no numbers) | schema tests | NOT_RUN |
+| 05-A03 | pending evidence creates no supports / contradicts (§6.6) | SPECIFIED | MATCHES | fixture | NOT_RUN |
+| 05-A04 | reused-run evidence not counted as independent (§6.6) | SPECIFIED | MATCHES (`2 reused · 3 admitted · 1 skipped`) | fixture | NOT_RUN |
+| 05-A05 | chat and reading work during provider outage (§6.6) | CONTRACT_DEFINED (C08) | MATCHES | browser | NOT_RUN |
+| 05-A06 | focus chat for a long analysis keeps composer and selected finding (UXB-T008) | SPECIFIED | MATCHES (Expand composer) | browser | NOT_RUN |
+| 05-A07 | Evidence handoff + Back keeps run / lane / revision + draft (UXB-T011) | SPECIFIED | ABSENT | browser | NOT_RUN |
+| 05-A08 | one projection per scope; pinned panel labelled (UXB-T013, T014) | CONTRACT_DEFINED (C05) / SPECIFIED | MATCHES / MATCHES (`[recover]`) | fixture + browser | NOT_RUN |
+| 05-A09 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | SPECIFIED | partial | browser | NOT_RUN |
+| 05-A10 | review provider failure → evidence usable, retry zero runs (UXB-T058) | CONTRACT_DEFINED (C08) | MATCHES | fixture | NOT_RUN |
+| 05-A11 | terminal run, evidence pending → bound, no resubmit (UXB-T061) | CONTRACT_DEFINED (C05) | MATCHES | fixture | NOT_RUN |
+| 05-A12 | historical Hub + current-source series rejected; revision mismatch not merged (UXB-T062, T063) | SPECIFIED | MATCHES / ABSENT | fixture | NOT_RUN |
+| 05-A13 | fixed p17 windows; per-fold selection not global θ; Mode 5 not independent OOS (UXB-T064–T066) | SPECIFIED | MATCHES / ABSENT / ABSENT | fixture | NOT_RUN |
+| 05-A14 | `TRADE_COUNT` not fills; sampled series not used for canonical metrics (UXB-T067, T068) | SPECIFIED | MATCHES | fixture | NOT_RUN |
+| 05-A15 | pending assessment not saved as supported / contradicted; deprioritize ≠ rejected (UXB-T069, T070) | SPECIFIED | MATCHES / n.a. (06) | fixture | NOT_RUN |
+| 05-A16 | top-k retrieval `PARTIAL`; ACL / cutoff before model (UXB-T073, T074) | SPECIFIED | ABSENT | retrieval tests | NOT_RUN |
+| 05-A17 | reused run in two experiments not double-counted (UXB-T080) | SPECIFIED | MATCHES (counts) | fixture | NOT_RUN |
+| 05-A18 | complete readout with real evidence (may be INCONCLUSIVE), not all `PENDING_*` (VS-D) | SPECIFIED | MATCHES (`[available]`, placeholders) | real run + browser | NOT_RUN |
+| 05-A19 | from Run Library / Hub / Compare to chat and back without losing scope (VS-E) | SPECIFIED | ABSENT | real screens + browser | NOT_RUN |
+| 05-A20 | provider fails after tools; retry review, no new run (VS-F) | CONTRACT_DEFINED (C08) | MATCHES | fault injection | NOT_RUN |
 
 Pack rows (regression of the v4.5 mock; status MOCKED; full wording at 839d7da; mock MATCHES unless noted):
 
-| Id | Checks | Mock |
-|---|---|---|
-| 05-T01 (T01–T04) | default `historical`, `fixture: available`, `fixture: current-source`, `Read historical lane`, lane select; `#<view>` fragment opens that fixture view | MATCHES |
-| 05-T02 (T05) | header CTA opens `QuantBT 04 Evidence Flow.dc.html` (404 locally) | MATCHES |
-| 05-T03 (T06, T07) | band follows pan / zoom; `Source` excerpt | MATCHES |
-| 05-T04 (T08) | no performance digits in Results | MATCHES |
-| 05-T05 (T09, T16, T21, T22) | word budgets on `[data-portal-content]` (VD-V33-X-1, VD-V40-X-1, VD-V41-X-1, VD-V42-X-1) | MATCHES |
-| 05-T06 (T10) | no evidence labels, `§` or `AN-BE-` on screen | MATCHES |
-| 05-T07 (T11, T12) | console clean, `scrollWidth` 1680 | MATCHES |
-| 05-T08 (T13–T15, T17–T20) | agent tabs, `blocked by contract`, dock Plots / Console / toolbar, `Open in Compare`, chips, picker, Layers / Tools, critic, Stop / Resume | MATCHES |
-| 05-T09 (T23–T27) | `agent` readout `WAITING_EVIDENCE`, Activity order, `@window`, Actions, Expand + composer | MATCHES |
-| 05-T10 (T28–T32) | `recover` chips, `fd_0004` `INCONCLUSIVE`, counts, `Retry review`, pinned dock, band `w1`, popovers, Activity, Expand table | MATCHES |
-| 05-T11 (T33–T38) | Details drawer, evidence links to the Hub, `Esc`, `pair` row, retrieval row, no drawer in legacy views | MATCHES |
-| 05-T12 (T39) | focus trap / return, `aria-live`, 0 unnamed buttons | MATCHES |
-| 05-T13 (T40) | header chip = last Activity row per view, window chip, `ex_0001` matches 04 `pl_0001`, `1680 bars` | MATCHES |
-| 05-T14 | UXB-T100 built-in Delta-RSI regression (P3 mapping; VS-E; real run + browser, codex / QA); SPECIFIED | NOT_APPLICABLE_HIFI (real engine → evidence → UI) |
+| Id | Checks | Mock | Runtime |
+|---|---|---|---|
+| 05-T01 (T01–T04) | default `historical`, `fixture: available`, `fixture: current-source`, `Read historical lane`, lane select; `#<view>` fragment opens that fixture view | MATCHES | NOT_RUN |
+| 05-T02 (T05) | header CTA opens `QuantBT 04 Evidence Flow.dc.html` (404 locally) | MATCHES | NOT_RUN |
+| 05-T03 (T06, T07) | band follows pan / zoom; `Source` excerpt | MATCHES | NOT_RUN |
+| 05-T04 (T08) | no performance digits in Results | MATCHES | NOT_RUN |
+| 05-T05 (T09, T16, T21, T22) | word budgets on `[data-portal-content]` (VD-V33-X-1, VD-V40-X-1, VD-V41-X-1, VD-V42-X-1) | MATCHES | NOT_RUN |
+| 05-T06 (T10) | no evidence labels, `§` or `AN-BE-` on screen | MATCHES | NOT_RUN |
+| 05-T07 (T11, T12) | console clean, `scrollWidth` 1680 | MATCHES | NOT_RUN |
+| 05-T08 (T13–T15, T17–T20) | agent tabs, `blocked by contract`, dock Plots / Console / toolbar, `Open in Compare`, chips, picker, Layers / Tools, critic, Stop / Resume | MATCHES | NOT_RUN |
+| 05-T09 (T23–T27) | `agent` readout `WAITING_EVIDENCE`, Activity order, `@window`, Actions, Expand + composer | MATCHES | NOT_RUN |
+| 05-T10 (T28–T32) | `recover` chips, `fd_0004` `INCONCLUSIVE`, counts, `Retry review`, pinned dock, band `w1`, popovers, Activity, Expand table | MATCHES | NOT_RUN |
+| 05-T11 (T33–T38) | Details drawer, evidence links to the Hub, `Esc`, `pair` row, retrieval row, no drawer in legacy views | MATCHES | NOT_RUN |
+| 05-T12 (T39) | focus trap / return, `aria-live`, 0 unnamed buttons | MATCHES | NOT_RUN |
+| 05-T13 (T40) | header chip = last Activity row per view, window chip, `ex_0001` matches 04 `pl_0001`, `1680 bars` | MATCHES | NOT_RUN |
+| 05-T14 | UXB-T100 built-in Delta-RSI regression (P3 mapping; VS-E; real run + browser, codex / QA); SPECIFIED · **V1.1:** T runs, Bobby accepts | NOT_APPLICABLE_HIFI (real engine → evidence → UI) | NOT_RUN |
 
 ## 12. Changelog and superseded rules (non-normative)
 
@@ -313,6 +313,7 @@ Full pre-v5.0 spec and flow text: git commit `839d7da`, files `docs/screens/05_r
 - v5.0 P4 follow-up 4 (2026-10-16): guide double-check closure: §5 `effect_class` vocabulary of §7.1 and two absent rows, §2 `Review this branch` lands on 06, VD-V50-05-7 / 05-8 (03_BE §4.11).
 - v5.0 P4 follow-up 3 (2026-10-16): chart `localization.locale` `en-US`; §8.4 Layers `QuantBT` chip `proposed` added.
 - v5.0 P3 (2026-10-16): §8.1 responsive fixes; see `docs/05_ACCEPTANCE.md`.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 **Superseded (v4.5 html X → guide Y), all drawn v5.0 P2:** `results available` / `evidence readable` beside pending cells ⇒ readiness stated once (RV45-01) · only pending views ⇒ `available` with C06 `PRESENT` (VS-D) · `REVIEW_READY` on pending evidence ⇒ `WAITING_EVIDENCE` (§5.1, C05) · `contradicts_hypothesis` on a partial review ⇒ `INCONCLUSIVE` (RV45-03) · `@fold`, `fold schedule`, `candidate fold`, `equity / folds`, `decay` pending ⇒ windows, `NOT_APPLICABLE · fixed windows` (RV45-06) · `Five runs …`, `5 of 6 terminal` ⇒ `2 reused · 3 admitted · 1 skipped` (§12.5) · batch chat beside an unlabelled dock ⇒ `Pinned to run …` (UXB-T014) · Expand ⇒ composer (RV45-07) · `research.record_finding` ⇒ `POST /observations`.
 
@@ -327,7 +328,7 @@ VD-V50-05-2 | `decay`, `equity / folds` on fixed windows → `NOT_APPLICABLE`, l
 VD-V50-05-3 | dock lane select accessible label | drawn v5.0 P2
 VD-V50-05-4 | `[recover]` band label follows the window chip | drawn v5.0 P2
 VD-V50-05-5 | `ex_0001` on pending evidence → review `WAITING_EVIDENCE` | drawn v5.0 P2
-VD-V50-05-6 / VD-V50-X-11 | card `ai-native-read` `requires_run false`, cold entry | OWNER + CODEX
+VD-V50-05-6 / VD-V50-X-11 | card `ai-native-read` `requires_run false`, cold entry | OWNER + CODEX · **V1.1:** V11 answers: cold entry REQUIRED_BY_V11 §16.3
 VD-V50-X-1, X-2, X-3, X-4, X-5, X-7, X-8, X-10 | cross-screen rules | drawn v5.0 P2
 VD-V50-X-9 | `Send to full verification` reason | X-9 not applicable · both screens work on a registered version
 VD-V50-X-6 (closes VD-V33-X-1, VD-V40-X-1, VD-V41-X-1, VD-V42-X-1, VD-V40-03-3) | word budgets are measurements | accepted
@@ -339,10 +340,10 @@ E2-2, VD-E7 | 00 backlog omits AN-BE ids cited by 05 | open
 E2-6 | identity `dr_0002 · 1.1.0 · DRAFT` | drawn v5.0 P2 (`workspace draft` + `av_… · DRAFT`)
 VD-C8 / VD-E4 | release-v1.1 links 404 locally | open
 VD-E5, VD-V40-03-4 | chip tone differs for one label | addressed on 05 v5.0 P2 (X-3: one tone per label)
-VD-F05-1 | CTA targets S04; run-bound deep link needs a new AN-BE | open (codex)
+VD-F05-1 | CTA targets S04; run-bound deep link needs a new AN-BE | open (codex) · **V1.1:** T (+Q)
 VD-F05-2 | Hub landing stage: Summary or Claim | open
 VD-F05-3 | `Open replay` targets S08; portal `execute_replay` via picker | open
-VD-F05-4 | typed-absence vocabulary | open (codex); narrowed by §11.6
+VD-F05-4 | typed-absence vocabulary | open (codex); narrowed by §11.6 · **V1.1:** T (+Q)
 VD-F05-5 | `Next:` says `open evidence` | open (html)
 VD-V31-05-3, VD-V31-C-2, VD-V33-04-5, VD-V33-05-6 | toolbar 39 px; Plots units; budgets unhovered | open (budget rows VD-V33-04-5 / 05-6 closed by VD-V50-X-6, measurement only; P4)
 VD-V40-05-2, VD-V40-05-4, VD-V41-05-4, VD-V42-05-5, VD-C-7 | probe reason `run in progress`; `@fold` in `agent`; `@fold` lists windows; transitions stop at `REVIEW_READY`; title-only reasons | superseded, drawn v5.0 P2

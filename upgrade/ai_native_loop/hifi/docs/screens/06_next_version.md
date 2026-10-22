@@ -4,8 +4,8 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · MOCKED (hi-fi v5.0 P2, 2026-10-16; v4.5 html sha256 `2d9069ab8f6a9c39` at 839d7da) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 `AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` sha256 `be754e69b7a53935` §6.7; guide V1 (B02) §9.1, §9.2, §20.1, §20.3, App B; v4.5 pack commit `839d7da` |
-| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) |
-| Contract refs | guide §6.7, §4.1–4.2, §5, §7.1–7.3, §11.2 families `sessions` · `drafts` · `proposals` · `authoring` · `previews` · `profiles` · `observations` · `assessments` · `decisions` · `capsules` · `navigation`, §11.4, §13.6, §14.1, §14.3, §14.5, §17.3–17.8, §27 fixtures C01 (`SourceRef`), C07 (decision proposal); AN-BE-01, AN-BE-02, AN-BE-05, AN-BE-07, AN-BE-09, AN-BE-10, two `AN-BE-NEW (codex to number)` (resource governor, exposure ledger) (`03_BACKEND_DEPENDENCIES.md` §1) |
+| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
+| Contract refs | guide §6.7, §4.1–4.2, §5, §7.1–7.3, §11.2 families `sessions` · `drafts` · `proposals` · `authoring` · `previews` · `profiles` · `observations` · `assessments` · `decisions` · `capsules` · `navigation`, §11.4, §13.6, §14.1, §14.3, §14.5, §17.3–17.8, §27 fixtures C01 (`SourceRef`), C07 (decision proposal); AN-BE-01, AN-BE-02, AN-BE-05, AN-BE-07, AN-BE-09, AN-BE-10, two `AN-BE-NEW (codex to number)` (resource governor, exposure ledger) (`03_BACKEND_DEPENDENCIES.md` §1) · **V1.1:** owners per OWNERSHIP_AND_GAPS §3 |
 | Route / target key | `/research/quantbt/ai-native/next` · `ai_native_next` (mounting proposal, `04_PORTAL_WIRING.md` §2 and §8; not deployed). Breadcrumb `Research / QuantBT Backtest / AI Native Loop / Next Version` |
 | Loops | L6 Iterate (primary), L3 Author (child source), L5 Review (reads the evidence it decides on), L7 Recover (reload from receipts) (guide §3.1) |
 
@@ -146,21 +146,21 @@ Header and card buttons of one operation call the same mutation with the same pr
 
 ## 7. Backend calls and events
 
-| Step | Call | Event / snapshot field consumed | AN-BE |
-|---|---|---|---|
-| Open, resume | `[UPGRADE]` `GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` | selected scope, axes of section 4, `available_actions[]` | AN-BE-09 |
-| Parent and lineage | `[BASELINE]` `GET /api/v1/research/alphas/{id}/lineage`; `GET /api/v1/research/alphas/{id}/compare` | versions, runs, exercised / untried | — |
-| Child draft, proposals, source read | `[UPGRADE]` `POST /drafts` (parent ref), `POST /drafts/{did}/revisions`, `POST /drafts/{did}/restore`, `POST /proposals/{pid}/apply` / `reject`; authorized source adapter | draft head, checkpoint, proposal state | AN-BE-09 |
-| Preview | `[UPGRADE]` `POST /previews` | preview receipt per revision | AN-BE-01, AN-BE-07 |
-| Check | `[UPGRADE]` `POST /authoring/validations` | native gate refs | AN-BE-09 |
-| Register DRAFT | `[UPGRADE]` `POST /authoring/registrations` → `[BASELINE]` `POST /api/v1/research/alphas/import/parse`, `/gates`, `/register` | canonical Import receipt, `alpha_version_id` | — (existing Import) |
-| Evidence read for the decision | `[BASELINE]` `GET /api/v1/quantbt/runs/{id}/evidence`, `/evidence/series` | lane, revision, typed absence | AN-BE-10 |
-| Profile | `[UPGRADE]` `GET /profiles/{alpha_id}` | profile revision, provenance, coverage | AN-BE-10 |
-| Observation / assessment / decision, review | `[UPGRADE]` `POST /observations`, `POST /assessments`, `POST /decisions`, `POST /decisions/{id}/accept`, `POST /reviews` | validated candidates, accepted decision, projection; review never reruns | AN-BE-10 |
-| Capsule | `[UPGRADE]` `POST /capsules/exports` | manifest, redaction, egress receipt | AN-BE-10 |
-| Chat, controls | `[UPGRADE]` `POST /sessions/{sid}/messages`, `PATCH /sessions/{sid}/context`, `POST /tasks/{tid}/control` | turn receipt, context revision, control receipt | AN-BE-05, AN-BE-09 |
-| Reload; usage, exposure | snapshot + event cursor; resource governor, exposure ledger | nothing re-submitted; `compute`, `model`, `exposure` | AN-BE-02, AN-BE-09, `AN-BE-NEW` ×2 |
-| Next experiment, handoffs | `[UPGRADE]` `POST /navigation/resolve`; 04 then calls `POST /experiments` | allowlisted target + `return_context_ref` | — |
+| Step | Call | Event / snapshot field consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| Open, resume | `[UPGRADE]` `GET /sessions/{sid}/snapshot`, `GET /sessions/{sid}/events` | selected scope, axes of section 4, `available_actions[]` | AN-BE-09 | T |
+| Parent and lineage | `[BASELINE]` `GET /api/v1/research/alphas/{id}/lineage`; `GET /api/v1/research/alphas/{id}/compare` | versions, runs, exercised / untried | — | T (+Q) |
+| Child draft, proposals, source read | `[UPGRADE]` `POST /drafts` (parent ref), `POST /drafts/{did}/revisions`, `POST /drafts/{did}/restore`, `POST /proposals/{pid}/apply` / `reject`; authorized source adapter | draft head, checkpoint, proposal state | AN-BE-09 | T (+Q) |
+| Preview | `[UPGRADE]` `POST /previews` | preview receipt per revision | AN-BE-01, AN-BE-07 | T |
+| Check | `[UPGRADE]` `POST /authoring/validations` | native gate refs | AN-BE-09 | T |
+| Register DRAFT | `[UPGRADE]` `POST /authoring/registrations` → `[BASELINE]` `POST /api/v1/research/alphas/import/parse`, `/gates`, `/register` | canonical Import receipt, `alpha_version_id` | — (existing Import) | T (+Q) |
+| Evidence read for the decision | `[BASELINE]` `GET /api/v1/quantbt/runs/{id}/evidence`, `/evidence/series` | lane, revision, typed absence | AN-BE-10 | T (+Q) |
+| Profile | `[UPGRADE]` `GET /profiles/{alpha_id}` | profile revision, provenance, coverage | AN-BE-10 | T |
+| Observation / assessment / decision, review | `[UPGRADE]` `POST /observations`, `POST /assessments`, `POST /decisions`, `POST /decisions/{id}/accept`, `POST /reviews` | validated candidates, accepted decision, projection; review never reruns | AN-BE-10 | T (+P) |
+| Capsule | `[UPGRADE]` `POST /capsules/exports` | manifest, redaction, egress receipt | AN-BE-10 | T |
+| Chat, controls | `[UPGRADE]` `POST /sessions/{sid}/messages`, `PATCH /sessions/{sid}/context`, `POST /tasks/{tid}/control` | turn receipt, context revision, control receipt | AN-BE-05, AN-BE-09 | T (+P) |
+| Reload; usage, exposure | snapshot + event cursor; resource governor, exposure ledger | nothing re-submitted; `compute`, `model`, `exposure` | AN-BE-02, AN-BE-09, `AN-BE-NEW` ×2 | T (+Q) |
+| Next experiment, handoffs | `[UPGRADE]` `POST /navigation/resolve`; 04 then calls `POST /experiments` | allowlisted target + `return_context_ref` | — | T |
 
 All `[UPGRADE]` paths are proposals under `/api/v1/research/ai-native` (guide §11.1), not production endpoints.
 
@@ -264,48 +264,49 @@ Required (guide §8.5, RV45-07…09): check 1280 / 1440 / 1680 px with real font
 - **Exits.** 04 Verify (Prepare next experiment, with `return_context_ref`); Attempt Lineage and Alpha version (registered `av_*` appears there; Register reuses Import, no second path); Evidence Hub (Details evidence row, read-only); Alpha Import (picker footer); 05 (step strip); 01 only by choice, never forced.
 - **Return context.** `return_context_ref` restores parent / child selection, open view, decision in focus, question and unsent composer text; Back never re-dispatches (`04_PORTAL_WIRING.md` §8.3).
 - **No duplicate run.** 06 dispatches nothing. A run of the child starts only from 04 or a pre-bound New Run; both go through the same admission (§13.6).
+- **Direct-to-verify after Register, V1.1:** after Register DRAFT the user opens 04 bound to the new version from the register receipt; REQUIRED_BY_V11 §16.3.
 
 ## 11. Acceptance IDs and evidence requirements
 
-| Id | Guide | Required result | Status | Mock | Evidence required |
-|---|---|---|---|---|---|
-| 06-A01 | §6.7 bullet 1 · UXB-T006 | next draft from a never-run source → child with provenance, no fake evidence | SPECIFIED | MATCHES (`source`) | fixture source-only next draft + browser |
-| 06-A02 | §6.7 bullet 2 · UXB-T023 | Register not gated on published results | SPECIFIED | MATCHES | real Import, fixture registered-no-evidence |
-| 06-A03 | §6.7 bullet 3 · UXB-T069 | every supports / contradicts relation has refs and scope; pending saves none | CONTRACT_DEFINED (C07) | MATCHES | schema test + fixture decision-proposed-pending-evidence |
-| 06-A04 | §6.7 bullet 4 · UXB-T075 / T076 | branch / exposure not reset; summaries carry closure | SPECIFIED | MATCHES (per-unit exposure, `Branch` title) | exposure ledger tests |
-| 06-A05 | §6.7 bullet 5 · UXB-T007 | post-register goes straight to 04, no re-pin | SPECIFIED | MATCHES (`registered`) | browser journey + receipts |
-| 06-A06 | §6.7 · UXB-T020 | edit registered version → read-only / branch | SPECIFIED | MATCHES (`READ-ONLY`, `Create next draft`) | API 409 test + browser |
-| 06-A07 | §6.7 · UXB-T022 / T024 | already registered → canonical version; semver conflict → native reasons, no invented `av_*` | SPECIFIED | MATCHES (no id before the receipt); failure states ABSENT | real Import |
-| 06-A08 | §17.4 · UXB-T070 | accept deprioritize → hypothesis not rejected | CONTRACT_DEFINED (C07) | ABSENT (offered in `source`, accepted state not drawn) | API + DB assertion |
-| 06-A09 | §17.5 · UXB-T071 | concurrent profile decisions → CAS + merge | SPECIFIED | ABSENT | real Postgres race |
-| 06-A10 | §4.2 · UXB-T072 | registry `supersedes` ≠ research parent | SPECIFIED | MATCHES (`derived_from_source` named on the child) | API + browser |
-| 06-A11 | §4.2 · UXB-T080 | reused run in two experiments → not independent evidence twice | SPECIFIED | ABSENT | fixture matched fixed windows |
-| 06-A12 | §17.8 · UXB-T095 | refs-only capsule → ACL / egress / redaction | SPECIFIED | MATCHES in copy; egress receipt id ABSENT | fixture partially redacted capsule |
-| 06-A13 | §6.5 · UXB-T064 | fixed p17 probe → window refs, no fold | SPECIFIED | MATCHES (`@window`) | fixture matched fixed windows |
-| 06-A14 | §5.2 · UXB-T013 | same scope → header / chat / Activity agree | SPECIFIED | MATCHES | FE snapshot test |
-| 06-A15 | §8.4 · UXB-T008 / T011 | focus chat with composer; handoff + Back keeps scope | SPECIFIED | MATCHES (Expand composer) / ABSENT (handoff Back) | browser |
-| 06-A16 | §8.5 · UXB-T015 | 1280 / 1440 / 1680, keyboard, contrast | SPECIFIED | MATCHES (ink); widths unverified | browser + contrast audit |
-| 06-A17 | §22.4 · VS-D | evidence → assessment → decision → child, direct to 04 | SPECIFIED | MATCHES in fixtures | real readout data, UI 05–06 |
-| 06-A18 | §22.7 · VS-G | causal scope, exposure across branches | SPECIFIED | MATCHES in copy | exposure tests |
+| Id | Guide | Required result | Status | Mock | Evidence required | Runtime |
+|---|---|---|---|---|---|---|
+| 06-A01 | §6.7 bullet 1 · UXB-T006 | next draft from a never-run source → child with provenance, no fake evidence | SPECIFIED | MATCHES (`source`) | fixture source-only next draft + browser | NOT_RUN |
+| 06-A02 | §6.7 bullet 2 · UXB-T023 | Register not gated on published results | SPECIFIED | MATCHES | real Import, fixture registered-no-evidence | NOT_RUN |
+| 06-A03 | §6.7 bullet 3 · UXB-T069 | every supports / contradicts relation has refs and scope; pending saves none | CONTRACT_DEFINED (C07) | MATCHES | schema test + fixture decision-proposed-pending-evidence | NOT_RUN |
+| 06-A04 | §6.7 bullet 4 · UXB-T075 / T076 | branch / exposure not reset; summaries carry closure | SPECIFIED | MATCHES (per-unit exposure, `Branch` title) | exposure ledger tests | NOT_RUN |
+| 06-A05 | §6.7 bullet 5 · UXB-T007 | post-register goes straight to 04, no re-pin | SPECIFIED | MATCHES (`registered`) | browser journey + receipts | NOT_RUN |
+| 06-A06 | §6.7 · UXB-T020 | edit registered version → read-only / branch | SPECIFIED | MATCHES (`READ-ONLY`, `Create next draft`) | API 409 test + browser | NOT_RUN |
+| 06-A07 | §6.7 · UXB-T022 / T024 | already registered → canonical version; semver conflict → native reasons, no invented `av_*` | SPECIFIED | MATCHES (no id before the receipt); failure states ABSENT | real Import | NOT_RUN |
+| 06-A08 | §17.4 · UXB-T070 | accept deprioritize → hypothesis not rejected | CONTRACT_DEFINED (C07) | ABSENT (offered in `source`, accepted state not drawn) | API + DB assertion | NOT_RUN |
+| 06-A09 | §17.5 · UXB-T071 | concurrent profile decisions → CAS + merge | SPECIFIED | ABSENT | real Postgres race | NOT_RUN |
+| 06-A10 | §4.2 · UXB-T072 | registry `supersedes` ≠ research parent | SPECIFIED | MATCHES (`derived_from_source` named on the child) | API + browser | NOT_RUN |
+| 06-A11 | §4.2 · UXB-T080 | reused run in two experiments → not independent evidence twice | SPECIFIED | ABSENT | fixture matched fixed windows | NOT_RUN |
+| 06-A12 | §17.8 · UXB-T095 | refs-only capsule → ACL / egress / redaction | SPECIFIED | MATCHES in copy; egress receipt id ABSENT | fixture partially redacted capsule | NOT_RUN |
+| 06-A13 | §6.5 · UXB-T064 | fixed p17 probe → window refs, no fold | SPECIFIED | MATCHES (`@window`) | fixture matched fixed windows | NOT_RUN |
+| 06-A14 | §5.2 · UXB-T013 | same scope → header / chat / Activity agree | SPECIFIED | MATCHES | FE snapshot test | NOT_RUN |
+| 06-A15 | §8.4 · UXB-T008 / T011 | focus chat with composer; handoff + Back keeps scope | SPECIFIED | MATCHES (Expand composer) / ABSENT (handoff Back) | browser | NOT_RUN |
+| 06-A16 | §8.5 · UXB-T015 | 1280 / 1440 / 1680, keyboard, contrast | SPECIFIED | MATCHES (ink); widths unverified | browser + contrast audit | NOT_RUN |
+| 06-A17 | §22.4 · VS-D | evidence → assessment → decision → child, direct to 04 | SPECIFIED | MATCHES in fixtures | real readout data, UI 05–06 | NOT_RUN |
+| 06-A18 | §22.7 · VS-G | causal scope, exposure across branches | SPECIFIED | MATCHES in copy | exposure tests | NOT_RUN |
 
-| Id | Scenario → required result | Status | Mock | Evidence required |
-|---|---|---|---|---|
-| 06-T01 (T01) | load 1680 × 1000 → `lineage`, 3 nodes, CTA `Register 1.2.0` enabled, chip `preview ready`, console clean | MOCKED | MATCHES | browser |
-| 06-T02 (T02–T04) | header `diff`, card `Open diff`, dock `Lineage` → 4 changed rows, `Diff open`, back | MOCKED | MATCHES | browser |
-| 06-T03 (T05) | hover a candle → inspector updates; `trace` `NOT_PUBLISHED`, `execution` `UNBOUND` | MOCKED | MATCHES | browser |
-| 06-T04 (T07, T09) | grep screen text → no citations, no performance numbers | MOCKED | MATCHES | grep |
-| 06-T05 (T08) | layout → header 44 / 26 px, footer 28 px, no horizontal scroll | MOCKED | MATCHES | browser |
-| 06-T06 (T06) | word count → audit record only, no runtime cap | MOCKED | n/a | audit note |
-| 06-T07 (T10–T12) | tabs, picker, chips, toolbar, Symbol, TF, Library, registration dialog, `Esc` → one overlay at a time | MOCKED | MATCHES | browser |
-| 06-T08 (T13–T16, T25) | `agent` column per 8.4 | MOCKED | MATCHES | browser |
-| 06-T09 (T17–T21) | `recover` column per 8.4 | MOCKED | MATCHES | browser |
-| 06-T10 (T22–T24, T26) | Details drawer in `agent` / `recover` only; evidence link disabled / opens Evidence Hub; `Esc` closes it first | MOCKED | MATCHES | browser |
-| 06-T11 (T27) | dialog focus, Tab trap, focus return, `aria-live` (incl. `Register 1.2.0`) | MOCKED | MATCHES | browser |
-| 06-T12 (T28) | strings per view | MOCKED | MATCHES | browser |
-| 06-T13 | header or card `Register 1.2.0` → dialog with diff → `Register DRAFT` → `registered`; `Prepare next experiment` opens 04 | MOCKED | MATCHES | browser |
-| 06-T14 | `source` → run `UNBOUND`, `no evidence yet` card, chip `@run` grey | MOCKED | MATCHES | browser |
-| 06-T15 | Expand → composer present, draft text shared with the column, `Back to layout` and `Esc` close | MOCKED | MATCHES | browser |
-| 06-T16 | `#<view>` fragment opens that fixture view; unknown values fall back to the prop | MOCKED | MATCHES | browser |
+| Id | Scenario → required result | Status | Mock | Evidence required | Runtime |
+|---|---|---|---|---|---|
+| 06-T01 (T01) | load 1680 × 1000 → `lineage`, 3 nodes, CTA `Register 1.2.0` enabled, chip `preview ready`, console clean | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T02 (T02–T04) | header `diff`, card `Open diff`, dock `Lineage` → 4 changed rows, `Diff open`, back | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T03 (T05) | hover a candle → inspector updates; `trace` `NOT_PUBLISHED`, `execution` `UNBOUND` | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T04 (T07, T09) | grep screen text → no citations, no performance numbers | MOCKED | MATCHES | grep | NOT_RUN |
+| 06-T05 (T08) | layout → header 44 / 26 px, footer 28 px, no horizontal scroll | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T06 (T06) | word count → audit record only, no runtime cap | MOCKED | n/a | audit note | NOT_RUN |
+| 06-T07 (T10–T12) | tabs, picker, chips, toolbar, Symbol, TF, Library, registration dialog, `Esc` → one overlay at a time | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T08 (T13–T16, T25) | `agent` column per 8.4 | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T09 (T17–T21) | `recover` column per 8.4 | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T10 (T22–T24, T26) | Details drawer in `agent` / `recover` only; evidence link disabled / opens Evidence Hub; `Esc` closes it first | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T11 (T27) | dialog focus, Tab trap, focus return, `aria-live` (incl. `Register 1.2.0`) | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T12 (T28) | strings per view | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T13 | header or card `Register 1.2.0` → dialog with diff → `Register DRAFT` → `registered`; `Prepare next experiment` opens 04 | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T14 | `source` → run `UNBOUND`, `no evidence yet` card, chip `@run` grey | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T15 | Expand → composer present, draft text shared with the column, `Back to layout` and `Esc` close | MOCKED | MATCHES | browser | NOT_RUN |
+| 06-T16 | `#<view>` fragment opens that fixture view; unknown values fall back to the prop | MOCKED | MATCHES | browser | NOT_RUN |
 
 ## 12. Changelog and superseded rules (non-normative)
 
@@ -316,6 +317,7 @@ Required (guide §8.5, RV45-07…09): check 1280 / 1440 / 1680 px with real font
 - v5.0 P4 follow-up 4 (2026-10-16): guide double-check closure: §5 `Open diff` row says `NOT_COMPUTED` is not drawn.
 - v5.0 P4 follow-up 3 (2026-10-16): chart `localization.locale` `en-US`; §4.1 rival 1 row corrected to `INCONCLUSIVE`.
 - v5.0 P3 (2026-10-16): §8.1 responsive fixes; `recover` rival 1 → `INCONCLUSIVE · fd_0004 · w2 pair confounded · still open` (B-6, amends VD-V50-06-2); `Prepare next experiment` title notes the 1.1.0 fixture (B-7); see `docs/05_ACCEPTANCE.md`.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 **Removed v5.0 P2** (v4.5 strings): `demo:`; `Analyse with code`; `awaiting approval` chip / Activity (`Register 1.2.0 · review the diff first`, `· diff open`); CTA titles `review the diff first`, `parse → 7 gates → register DRAFT av_sma_regime_example_1_2_0`; `DRAFT CHILD`; `Activate · ADMIN only`; the three `Next: … → 01 Start (new loop)` lines; `@fold · fixed window · no folds`; `dc_0002` rows `register 1.2.0 as candidate · keep 1.1.0 as baseline`, `fd_0003 · supports_hypothesis hy_0003 · PENDING_RUN_EVIDENCE`, `relations` `derived_from_source · tested_by_run · supports_hypothesis`, `rejected` `rival 2 · rejected_in_scope · this binding only`; “Profile updated. …”; Context `dc_0002 · PROPOSED · rival 2 rejected_in_scope`, `dc_0003 · PROPOSED · supersedes dc_0002 on accept`; exposure `one-touch · candidate fold · holdout untouched`, `one-touch · w1 w2 read · holdout untouched`; popovers `rivals · 2`, `status · PROPOSED · evidence pending`, `status · TESTED · rival 1 contradicted by fd_0004`; Actions `already tested`, `evidence pending`, `opens New Run pre-bound to 1.2.0 draft · protocol reviewed by you`, `research.record_finding`; inspector `execution` `NOT_PUBLISHED`; drawer tips with `candidate fold`, `research.*`, `7 gates`; `rejecting rival 2 holds for this binding only`; “The profile now lists…”. P3: `CONTRADICTED_IN_SCOPE · fd_0004 · w1 w2`, `reason: rival 1 contradicted by fd_0004`.
 
@@ -334,7 +336,7 @@ Required (guide §8.5, RV45-07…09): check 1280 / 1440 / 1680 px with real font
 | VD-V50-06-8 | `Activate · ADMIN only` dropped | drawn v5.0 P2 |
 | VD-V50-X-1 … X-5, X-7 … X-10, 00-3 | cross-screen rules, fixture label | drawn v5.0 P2 |
 | VD-V50-X-6 | word budgets are measurements | accepted |
-| VD-V50-X-11 | card `ai-native-next` opens cold | OWNER + CODEX (in-screen behaviour drawn in `source`) |
+| VD-V50-X-11 | card `ai-native-next` opens cold | OWNER + CODEX (in-screen behaviour drawn in `source`) · **V1.1:** REQUIRED_BY_V11; descriptor patch by Bobby if protected |
 | VD-V40-06-2 | two disabled reasons for one Register | superseded by VD-V50-06-1 |
 | VD-F06-2 | post-register not drawn | resolved v5.0 P2 (`registered`) |
 | VD-F06-3 | cold entry / `NOT_COMPUTED` diff not drawn | source-only drawn v5.0 P2; picker-only and `NOT_COMPUTED` open |

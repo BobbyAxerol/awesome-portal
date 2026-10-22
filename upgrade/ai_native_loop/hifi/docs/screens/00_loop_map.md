@@ -4,7 +4,7 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · MOCKED (hi-fi v5.0 P2; v4.5 html sha256 `c4e0448f6ea7626b` at `839d7da`) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 sha256 `be754e69b7a53935` §6.1; guide V1 (B02) §2, §4.1–4.2, §19.5, §22; v4.5 pack `839d7da` |
-| Owners | Bobby (owner), codex (backend), Claude Fable (frontend / UIUX), opencode (bridge) |
+| Owners | Bobby (owner), codex (backend), Claude Fable (frontend / UIUX), opencode (bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
 | Contract refs | guide §6.1, §3.1–3.3, §5.2–5.3, §7.2 (`navigation.resolve`), §8.3, §11.2 (sessions, snapshot, events, navigation), §14.1 `[BASELINE]` journey / registry / atlas / run library, §15.3, §16.1; §27 C05 shape for Resume; AN-BE-03, -05, -09, -10 |
 | Route / target key | `/research/quantbt/ai-native` · `ai_native_loop` (mounting proposal, `04_PORTAL_WIRING.md` §2; not deployed) |
 | Loops | entry to L1–L6, no fixed order; L7 through Resume (§3.1) |
@@ -102,14 +102,14 @@ Ids, versions, counts mono; fixture views use static docs data.
 
 ## 7. Backend calls and events
 
-| Step | Call | Field consumed | AN-BE |
-|---|---|---|---|
-| Navigation | `[BASELINE]` `GET /api/v1/portal/registry`, `GET /api/v1/research/journey` | descriptor revision, card `ai-native-loop` | — |
-| Capability | `[BASELINE]` `GET /api/v1/research/quantbt/atlas`; `[BASELINE]` `GET /api/v1/research/datasets/catalog-v2` | capability revision, admission reasons, data read | AN-BE-03 (`[OPTIONAL]` route opening, §9.2) |
-| Sessions, jobs, approvals, resume refs | `[UPGRADE]` landing read; no §11.2 family lists sessions (Backend request) | per-row `snapshot_revision`, states, `coverage` | AN-BE-09, AN-BE-05 |
-| Resume | `[UPGRADE]` `POST /navigation/resolve`; snapshot; events | `snapshot_revision`, `event_cursor`, `selected`, `available_actions[]` (C05) | AN-BE-09, AN-BE-05 |
-| Start a conversation | `[UPGRADE]` `POST /navigation/resolve`; `POST /sessions` at first send (on 01) | session / branch receipt | AN-BE-09, AN-BE-05 |
-| Discuss a run | `[BASELINE]` `GET /api/v1/quantbt/runs`; `[UPGRADE]` `POST /navigation/resolve` | run ref, return context | AN-BE-10 |
+| Step | Call | Field consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| Navigation | `[BASELINE]` `GET /api/v1/portal/registry`, `GET /api/v1/research/journey` | descriptor revision, card `ai-native-loop` | — | T (+Q) |
+| Capability | `[BASELINE]` `GET /api/v1/research/quantbt/atlas`; `[BASELINE]` `GET /api/v1/research/datasets/catalog-v2` | capability revision, admission reasons, data read | AN-BE-03 (`[OPTIONAL]` route opening, §9.2) | T (+Q) |
+| Sessions, jobs, approvals, resume refs | `[UPGRADE]` landing read; no §11.2 family lists sessions (Backend request) | per-row `snapshot_revision`, states, `coverage` | AN-BE-09, AN-BE-05 | T |
+| Resume | `[UPGRADE]` `POST /navigation/resolve`; snapshot; events | `snapshot_revision`, `event_cursor`, `selected`, `available_actions[]` (C05) | AN-BE-09, AN-BE-05 | T |
+| Start a conversation | `[UPGRADE]` `POST /navigation/resolve`; `POST /sessions` at first send (on 01) | session / branch receipt | AN-BE-09, AN-BE-05 | T |
+| Discuss a run | `[BASELINE]` `GET /api/v1/quantbt/runs`; `[UPGRADE]` `POST /navigation/resolve` | run ref, return context | AN-BE-10 | T (+Q) |
 
 The html is static.
 
@@ -215,19 +215,19 @@ v4.3: banner · navigation (`Portal`) · main; reduced motion removes the button
 
 ## 11. Acceptance IDs and evidence requirements
 
-| Id | Scenario | Required result | Status | Mock | Evidence |
-|---|---|---|---|---|---|
-| 00-A01 | Direct link, no alpha (§6.1; UXB-T001) | usable; Start reaches a composer | SPECIFIED | MATCHES (`Start a conversation` → 01 `#empty`) | browser on fixture registry |
-| 00-A02 | Open 00 (GET) | no session, task, alpha, run or preflight | SPECIFIED | MATCHES (static) | request log + DB assertions |
-| 00-A03 | Resume twice / refresh (UXB-T012) | one session, same `session_id` | SPECIFIED | ABSENT (backend) | fixture + DB unique check |
-| 00-A04 | Other workspace running jobs (UXB-T092, UXB-T074) | nothing of theirs shown | SPECIFIED | ABSENT | two-workspace fixture |
-| 00-A05 | Registry unavailable | typed state + retry read; no hard-coded nav | SPECIFIED | ABSENT | fault-injected fixture |
-| 00-A06 | Capability not opened | only that action blocked, inline reason; chat usable | SPECIFIED | MATCHES (typed `PROFILE_NOT_OPENED`) | browser |
-| 00-A07 | Row vs session header (RV45-01; UXB-T013) | same states and counts at one `snapshot_revision` | SPECIFIED | MATCHES (row 1 = C05; check 04 `recover`) | C05 fixture on 00 and 04 |
-| 00-A08 | Discuss a run with / without `run_ref` (VS-E; UXB-T011) | picker without; 05 bound with; Back restores 00 | SPECIFIED | MATCHES (picker); binding ABSENT | Run Library read + browser |
-| 00-A09 | Arbitrary deep-link target (UXB-T096) | allowlist rejects; no credential in URL | SPECIFIED | ABSENT | resolver contract test |
-| 00-A10 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | no lost action; meaningful text ≥ 4.5:1 | SPECIFIED | MATCHES (P2 ink) | browser + contrast |
-| 00-A11 | No history | empty state | SPECIFIED | MATCHES (`empty`) | empty-workspace fixture |
+| Id | Scenario | Required result | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|---|
+| 00-A01 | Direct link, no alpha (§6.1; UXB-T001) | usable; Start reaches a composer | SPECIFIED | MATCHES (`Start a conversation` → 01 `#empty`) | browser on fixture registry | NOT_RUN |
+| 00-A02 | Open 00 (GET) | no session, task, alpha, run or preflight | SPECIFIED | MATCHES (static) | request log + DB assertions | NOT_RUN |
+| 00-A03 | Resume twice / refresh (UXB-T012) | one session, same `session_id` | SPECIFIED | ABSENT (backend) | fixture + DB unique check | NOT_RUN |
+| 00-A04 | Other workspace running jobs (UXB-T092, UXB-T074) | nothing of theirs shown | SPECIFIED | ABSENT | two-workspace fixture | NOT_RUN |
+| 00-A05 | Registry unavailable | typed state + retry read; no hard-coded nav | SPECIFIED | ABSENT | fault-injected fixture | NOT_RUN |
+| 00-A06 | Capability not opened | only that action blocked, inline reason; chat usable | SPECIFIED | MATCHES (typed `PROFILE_NOT_OPENED`) | browser | NOT_RUN |
+| 00-A07 | Row vs session header (RV45-01; UXB-T013) | same states and counts at one `snapshot_revision` | SPECIFIED | MATCHES (row 1 = C05; check 04 `recover`) | C05 fixture on 00 and 04 | NOT_RUN |
+| 00-A08 | Discuss a run with / without `run_ref` (VS-E; UXB-T011) | picker without; 05 bound with; Back restores 00 | SPECIFIED | MATCHES (picker); binding ABSENT | Run Library read + browser | NOT_RUN |
+| 00-A09 | Arbitrary deep-link target (UXB-T096) | allowlist rejects; no credential in URL | SPECIFIED | ABSENT | resolver contract test | NOT_RUN |
+| 00-A10 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | no lost action; meaningful text ≥ 4.5:1 | SPECIFIED | MATCHES (P2 ink) | browser + contrast | NOT_RUN |
+| 00-A11 | No history | empty state | SPECIFIED | MATCHES (`empty`) | empty-workspace fixture | NOT_RUN |
 
 Pack rows (MOCKED; browser 1680 × 1000; v5.0 P2 rewrote T01–T07, T13, T15, merged T10/T11/T14 and T16/T18, added T19–T21):
 
@@ -251,7 +251,7 @@ Pack rows (MOCKED; browser 1680 × 1000; v5.0 P2 rewrote T01–T07, T13, T15, me
 | 00-T19 | `Discuss a run`; `Discuss →`; `Esc` | `Pick a run` with 3 rows; `Discuss →` opens 05; `Esc` or `×` closes the picker |
 | 00-T20 | `Explore capabilities`; 01 route chip | `capability` view; the 01 chip opens 00 `#capability` |
 | 00-T21 | `2 No history` | entries kept; `empty · not a failure` |
-| 00-T22 | UXB-T098 feature-flag rollback (P3 mapping; flag toggle + browser, codex) | sessions / receipts stay readable; SPECIFIED, hi-fi ABSENT |
+| 00-T22 | UXB-T098 feature-flag rollback (P3 mapping; flag toggle + browser, codex) | sessions / receipts stay readable; SPECIFIED, hi-fi ABSENT · **V1.1:** flag toggle + browser, T |
 
 ## 12. Changelog and superseded rules (non-normative)
 
@@ -261,6 +261,7 @@ Full pre-v5.0 spec and flow text: git commit `839d7da`, files `docs/screens/00_l
 - **v5.0 P2 (2026-10-16)**: landing as product surface (VD-V50-00-3; `No history`); v4.5 flow → `steps`; `demo:` → `fixture:`; `errors` lead per VD-V50-00-2 and §20; backlog scope line (00-4); `Data read` card (assumption); `index.html` description (00-6); X-10; `#view` fragment.
 - v5.0 P4 follow-up 3 (2026-10-16): `errors` screen chips link `#<view>`; §8.3 / §12 say three entry cards + Resume.
 - v5.0 P3 (2026-10-16): 1280 / 1440 / 1680 checked, no html change; see `docs/05_ACCEPTANCE.md`.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 Removed v5.0 P2: `demo: view = states`; switcher `States`; `guide §19.5 · ` (`errors` lead); `re-approve the same digest` and `nothing dispatched` (`approval expired` row); capability title without `· Data read`; backlog head `name`. Step-map strings live only in `steps`.
 
@@ -268,7 +269,7 @@ Decisions touching this screen (status per `03_BACKEND_DEPENDENCIES.md`):
 
 | Id | Decided | Status |
 |---|---|---|
-| VD-V50-00-1 | landing read model (sessions, jobs, approvals, resume refs, coverage, ACL) | CODEX; rows are fixtures |
+| VD-V50-00-1 | landing read model (sessions, jobs, approvals, resume refs, coverage, ACL) | CODEX; rows are fixtures · **V1.1:** T |
 | VD-V50-00-2 | `errors` lead without citation | drawn v5.0 P2 |
 | VD-V50-00-3 | landing = three entry cards + Resume; other values are fixture views | drawn v5.0 P2; wording corrected P4 |
 | VD-V50-00-4 | backlog names kept + guide §9.2 scope line | drawn v5.0 P2 |
@@ -281,7 +282,7 @@ Decisions touching this screen (status per `03_BACKEND_DEPENDENCIES.md`):
 | VDR-D1 | owner decisions live in docs only | accepted |
 | OD-2 | order of opening imported routes; contract v2 | open (owner) |
 | OD-6 | AI Native backend / frontend ownership | open (owner) |
-| VD-F00-1 … 4 | hub header nav; crumb step segment; route chip `target_fragment` (codex); Atlas endpoint scan (codex) | open (the mock reads `#capability`) |
+| VD-F00-1 … 4 | hub header nav; crumb step segment; route chip `target_fragment` (codex); Atlas endpoint scan (codex) | open (the mock reads `#capability`) · **V1.1:** VD-F00-1 and VD-F00-2 T closes; VD-F00-3 T resolver; VD-F00-4 closed, Atlas found at `7818d563:packages/contracts/openapi/research-foundation.openapi.json:114` |
 | VD-F00-5, VD-F00-6, VD-F03-3 | wiring ids, route normalization | resolved v3 |
 | VD-V40-00-1 … 8 | ladder content, codes, view name, AN-BE ids only in Backlog | accepted |
 | VD-V40-X-3 | F / ANX codes on 00 `ladder` only | open (owner) |

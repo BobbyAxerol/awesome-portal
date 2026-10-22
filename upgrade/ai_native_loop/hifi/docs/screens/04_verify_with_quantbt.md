@@ -4,8 +4,8 @@
 |---|---|
 | Status | SPECIFIED (guide v1.1) · MOCKED (hi-fi v5.0 P2; v4.5 html sha256 `f0983fcf8847d549` at 839d7da) · IMPLEMENTED: none · QUALIFIED: none |
 | Baseline | guide v1.1 `AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md` sha256 `be754e69b7a53935` §6.5; guide V1 (B02) §7.2, §7.3, §8.2, §13, §19.3–19.5, §20.1, §20.3; v4.5 pack commit `839d7da` |
-| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) |
-| Contract refs | guide §6.5, §5.1–5.5, §7.1–7.3, §11.2 (sessions snapshot/events, messages, tasks control, authoring registrations, experiments, plans, approvals, remaining-plan, commands, navigation), §11.4, §12, §13, §14.1, §14.6, §27 C03 · C04 · C05 · C08; AN-BE-02, AN-BE-05, AN-BE-09, AN-BE-01 / AN-BE-07 (chart preview), `AN-BE-NEW (codex to number)` experiment compiler · resource governor · exposure ledger · tools envelope (03_BACKEND_DEPENDENCIES.md §1) |
+| Owners | Bobby (owner), codex (backend authority), Claude Fable (frontend / UIUX), opencode (contract bridge) · **V1.1, supersedes the P4 list:** Bobby: owner, provider bridge, QuantBT; thanhvuong: AI Native FE and domain BE; V11 §2.1 |
+| Contract refs | guide §6.5, §5.1–5.5, §7.1–7.3, §11.2 (sessions snapshot/events, messages, tasks control, authoring registrations, experiments, plans, approvals, remaining-plan, commands, navigation), §11.4, §12, §13, §14.1, §14.6, §27 C03 · C04 · C05 · C08; AN-BE-02, AN-BE-05, AN-BE-09, AN-BE-01 / AN-BE-07 (chart preview), `AN-BE-NEW (codex to number)` experiment compiler · resource governor · exposure ledger · tools envelope (03_BACKEND_DEPENDENCIES.md §1) · **V1.1:** owners per OWNERSHIP_AND_GAPS §3 |
 | Route / target key | `/research/quantbt/ai-native/verify` · `ai_native_verify` (mounting proposal, 04_PORTAL_WIRING.md §2; not deployed) |
 | Loops | L4 Experiment (primary), L7 Recover; enters from L3 Author, hands off to L5 Review (guide §3.1) |
 
@@ -93,6 +93,8 @@ Per-action minimum binding: §5 Prerequisites (§11.4).
 
 **Canonical counts** `planned_nodes · reused_nodes · admitted_new_runs · not_started_nodes · skipped_nodes`: reused and new runs are separate; running / completed are sub-groups of admitted and are never added to the total (§6.5, §12.7). C03 before dispatch: `6 · 2 · 0 · 4 · 0` (rev 2); C05 after reconcile: `6 · 2 · 1 · 3 · 0` (rev 3); `[agent]` `2 · 1 · 0 · 1 · 0` counts compute + reuse nodes only (VD-V50-04-1 CODEX assumption, in `title`); single probe `1 · 0 · 0 · 1 · 0` / `1 · 0 · 1 · 0 · 0`. Format `planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0`.
 
+V1.1: VD-V50-04-1, counts for non-run nodes, T closes; V11 §8.1 Experiment domain.
+
 **Invalidation (§5.4)**: source bytes, pins, data or window → plan revision and comparability stale, old runs untouched; runtime / recipe / cost → execution digest stale; colour / pane → chart scene only (UXB-T033); grant expiry or revoke → blocks undispatched nodes only, admitted runs keep running (UXB-T046); ACL revoke → reads filtered.
 
 **State readable in words (§5.5).** Each working card says what it does, what happened, what is next; C05 reads “Run A/w1 is running; 3 runs have not started and need re-approval”, never “no run” beside an admitted run, never one `Ready` for two meanings.
@@ -100,6 +102,8 @@ Per-action minimum binding: §5 Prerequisites (§11.4).
 ## 5. Actions: effect, prerequisites, approval, receipt, retry
 
 Buttons for one operation call one mutation with the same preconditions, dispatched by `action_id`, never by label (§5.3). Reason codes outside C05 are proposals for codex.
+
+V1.1: action ids and AI Native reason codes beyond C05 are T closes, VD-V50-04-2 and VD-V50-04-4; native QuantBT codes pass through unchanged, V11 §8.2.
 
 | Label (hi-fi) | action_id (§7.2) | effect_class | Prerequisites (§11.4) | Approval | Receipt | retry_class | Disabled reason_code · inline text |
 |---|---|---|---|---|---|---|---|
@@ -109,7 +113,7 @@ Buttons for one operation call one mutation with the same preconditions, dispatc
 | plan card | `experiments.prepare` | PREPARE_EXPERIMENT | intent + partial refs | — | plan revision, zero runs, no preflight | `RECOMPILE_REQUIRED` | `PLAN_INCOMPLETE` (proposed) · missing inputs |
 | `Approve & run`, `Approve batch`, dock `Run with QuantBT`, Actions `Run this batch` | `experiments.approve` | APPROVE/DISPATCH | complete manifest, aggregate limits, `READY_TO_APPROVE` | user, once per finite plan | approval + dispatch-intent receipt `202 · dispatch intent · not a run` (C04, C08) | `IDEMPOTENT_COMMAND_RETRY` | `APPROVAL_VALID` (proposed) · `approved 14:26Z · nothing to approve again`; `PLAN_INCOMPLETE · resolve runtime, snapshot, cutoff` |
 | `Cheapest check only` / `first` | `experiments.prepare` (Steer) | PREPARE_EXPERIMENT | unexecuted nodes | new approval if compute scope changes | new revision + digest | `RECOMPILE_REQUIRED` | — |
-| `Review remaining work` (header + card) | `experiments.review_remaining` (C05; §7.2 `experiments.prepare_remaining`; naming VD-V50-04-2 CODEX) | PREPARE_EXPERIMENT | nodes without intent or confirmed not accepted | `NEW_APPROVAL_BEFORE_DISPATCH` | remaining-plan revision; unknown / admitted keys unchanged | `REAUTHORIZE_REQUIRED` | — |
+| `Review remaining work` (header + card) | `experiments.review_remaining` (C05; §7.2 `experiments.prepare_remaining`; naming VD-V50-04-2 CODEX) | PREPARE_EXPERIMENT | nodes without intent or confirmed not accepted | `NEW_APPROVAL_BEFORE_DISPATCH` | remaining-plan revision; unknown / admitted keys unchanged | `REAUTHORIZE_REQUIRED` | — · **V1.1:** action id chosen by thanhvuong, VD-V50-04-2 T closes |
 | `Run the rest` | `experiments.dispatch_remaining` (C05) | APPROVE/DISPATCH (remaining nodes) | valid permit on the remaining revision | the new approval | intents for not-started nodes only | `REAUTHORIZE_REQUIRED` | `APPROVAL_EXPIRED` (inline) |
 | automatic after timeout (no button) | `commands.reconcile` | READ_AUTHORIZED (lookup, no new intent) | `command_ref` | — | canonical lookup, never a new intent | `RECONCILE_FIRST` | lookup unavailable → `OUTCOME_UNKNOWN` |
 | `Review setup` | `navigation.resolve` (`new_run`) | READ_AUTHORIZED (navigate) | resolver + ACL | — | target + `return_context_ref` | `READ_RETRY` | — |
@@ -145,22 +149,22 @@ Typed absences on this screen: `UNBOUND` (nothing selected), `NOT_CREATED`, `NOT
 
 ## 7. Backend calls and events
 
-| Step | Call | Event / snapshot field consumed | AN-BE |
-|---|---|---|---|
-| open / resume | `[UPGRADE]` `GET /sessions/{sid}/snapshot` + `GET /sessions/{sid}/events` (SSE, `Last-Event-ID`) | `snapshot_revision`, `event_cursor`, `selected`, `available_actions` | 09, 05 |
-| navigation | `[BASELINE]` `GET /api/v1/research/journey`, `GET /api/v1/portal/registry`; `[UPGRADE]` `POST /navigation/resolve` | target + `return_context_ref` | — |
-| options | `[BASELINE]` `GET /api/v1/research/runs/version-options`, `/setup-options`, `POST /api/v1/research/runs/window-suggestions` | requested-spec inputs | 02 |
-| register | `[BASELINE]` `POST /api/v1/research/alphas/import/parse`, `/gates`, `/register` via `[UPGRADE]` `POST /authoring/registrations` | Import receipt, version | 02 |
-| prepare / compile | `[UPGRADE]` `POST /experiments`, `POST /experiments/{eid}/plans` | plan revision, `compilation_status`, comparability | compiler (NEW) |
-| approve | `[UPGRADE]` `POST /experiments/{eid}/approvals` (C04) | approval + intent receipt; `202` is not admission (§11.3) | compiler, 09 |
-| dispatch (server dispatcher, not the browser) | `[BASELINE]` `POST /api/v1/research/preflights` (JIT), `POST /api/v1/research/runs` with command key and permit (§13.2–13.3) | canonical run receipt or typed rejection | 02; dependency §14.6 |
-| reconcile | `[UPGRADE]` `GET /commands/{cid}`, `POST /commands/{cid}/reconcile` | `FOUND` / `PROCESSING` / `TERMINAL_REJECTED` / `CONFIRMED_NOT_ACCEPTED` / `UNKNOWN` (§13.4) | 02 |
-| remaining work | `[UPGRADE]` `POST /experiments/{eid}/remaining-plan` | new revision for unadmitted nodes | compiler, 09 |
-| experiment read | `[UPGRADE]` `GET /experiments/{eid}` | outcomes, receipts, counts | compiler |
-| progress | `[BASELINE]` `GET /api/v1/research/runs/{id}/progress`, `/events`, `/console`, `/requested-spec` | `upstream_revision`, `observed_at` (§10.5) | 08 |
-| task controls, messages | `[UPGRADE]` `POST /tasks/{tid}/control`, `POST /sessions/{sid}/messages` | control / turn receipts | 09, 05 |
-| chart preview | `[UPGRADE]` `POST /previews` | preview refs, scene revision | 01, 07 |
-| cancel | none (`NOT_ENABLED`) | — | — |
+| Step | Call | Event / snapshot field consumed | AN-BE | Owner V1.1 |
+|---|---|---|---|---|
+| open / resume | `[UPGRADE]` `GET /sessions/{sid}/snapshot` + `GET /sessions/{sid}/events` (SSE, `Last-Event-ID`) | `snapshot_revision`, `event_cursor`, `selected`, `available_actions` | 09, 05 | T |
+| navigation | `[BASELINE]` `GET /api/v1/research/journey`, `GET /api/v1/portal/registry`; `[UPGRADE]` `POST /navigation/resolve` | target + `return_context_ref` | — | T (+Q) |
+| options | `[BASELINE]` `GET /api/v1/research/runs/version-options`, `/setup-options`, `POST /api/v1/research/runs/window-suggestions` | requested-spec inputs | 02 | T (+Q) |
+| register | `[BASELINE]` `POST /api/v1/research/alphas/import/parse`, `/gates`, `/register` via `[UPGRADE]` `POST /authoring/registrations` | Import receipt, version | 02 | T (+Q) |
+| prepare / compile | `[UPGRADE]` `POST /experiments`, `POST /experiments/{eid}/plans` | plan revision, `compilation_status`, comparability | compiler (NEW) | T |
+| approve | `[UPGRADE]` `POST /experiments/{eid}/approvals` (C04) | approval + intent receipt; `202` is not admission (§11.3) | compiler, 09 | T |
+| dispatch (server dispatcher, not the browser) | `[BASELINE]` `POST /api/v1/research/preflights` (JIT), `POST /api/v1/research/runs` with command key and permit (§13.2–13.3) | canonical run receipt or typed rejection | 02; dependency §14.6 | T (+Q) |
+| reconcile | `[UPGRADE]` `GET /commands/{cid}`, `POST /commands/{cid}/reconcile` | `FOUND` / `PROCESSING` / `TERMINAL_REJECTED` / `CONFIRMED_NOT_ACCEPTED` / `UNKNOWN` (§13.4) | 02 | T (+Q) |
+| remaining work | `[UPGRADE]` `POST /experiments/{eid}/remaining-plan` | new revision for unadmitted nodes | compiler, 09 | T |
+| experiment read | `[UPGRADE]` `GET /experiments/{eid}` | outcomes, receipts, counts | compiler | T |
+| progress | `[BASELINE]` `GET /api/v1/research/runs/{id}/progress`, `/events`, `/console`, `/requested-spec` | `upstream_revision`, `observed_at` (§10.5) | 08 | T (+Q) |
+| task controls, messages | `[UPGRADE]` `POST /tasks/{tid}/control`, `POST /sessions/{sid}/messages` | control / turn receipts | 09, 05 | T (+P) |
+| chart preview | `[UPGRADE]` `POST /previews` | preview refs, scene revision | 01, 07 | T |
+| cancel | none (`NOT_ENABLED`) | — | — | Q, NOT_ENABLED |
 
 Compute gates (§14.6): authorized source read (G1), run-authority command dedupe + lookup, aggregate resource admission, context-aware navigation, exact-binding evidence read; missing → that action is `NOT_ENABLED` / `DEPENDENCY_REQUIRED`, chat / read / analysis stay usable.
 
@@ -274,49 +278,49 @@ Each message says what ran, what did not, retry class and scope (§20).
 
 ## 11. Acceptance IDs and evidence requirements
 
-| Id | Scenario → required result (refs) | Status | Mock | Evidence |
-|---|---|---|---|---|
-| 04-A01 | registered `DRAFT` runs, no evidence prerequisite (§6.5) | SPECIFIED | MATCHES | real VS-B run |
-| 04-A02 | approve alone never makes Results say a run exists (§6.5) | CONTRACT_DEFINED (C04, C08) | MATCHES (`intent`) | fixture + browser |
-| 04-A03 | after reconcile every panel shows the same canonical run (§6.5) | CONTRACT_DEFINED (C05) | MATCHES | fixture + browser |
-| 04-A04 | fixed p17 uses windows, no folds (§6.5) | SPECIFIED | MATCHES | fixture |
-| 04-A05 | admitted run tracked when the remaining grant expires (§6.5) | CONTRACT_DEFINED (C05) | MATCHES | fixture |
-| 04-A06 | register → 04 directly, no re-pin (UXB-T007) | SPECIFIED | ABSENT | browser |
-| 04-A07 | refresh while queued → one session / task / command (UXB-T012) | SPECIFIED | ABSENT | Postgres + browser |
-| 04-A08 | same node agrees on header / chat / Results / Activity; pinned panel labelled (UXB-T013, T014) | CONTRACT_DEFINED (C05) / SPECIFIED | MATCHES / ABSENT | fixture + browser |
-| 04-A09 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | SPECIFIED | partial | browser |
-| 04-A10 | unresolved binding → `INCOMPLETE`; complete plan without worker → approvable, `WAITING_RESOURCE` (UXB-T031, T032) | SPECIFIED | MATCHES / MATCHES | fixture |
-| 04-A11 | colour keeps the digest; source / pins / window / cost → new revision, old grant cannot dispatch (UXB-T033, T034) | SPECIFIED | ABSENT | unit + fixture |
-| 04-A12 | intended difference understood; fee difference `CONFOUNDED`; near-match not reused; lost reuse not replaced (UXB-T035–T038) | SPECIFIED | ABSENT | fixture |
-| 04-A13 | 6 nodes, 2 reuse → counts never double-count (UXB-T039) | CONTRACT_DEFINED (C03, C05) | MATCHES | fixture |
-| 04-A14 | auto dispatch gated on run dedupe; double click one permit; same key other payload conflict; concurrent workers fenced (UXB-T040–T043) | CONTRACT_DEFINED (C04, C08) | ABSENT | Postgres |
-| 04-A15 | timeout after commit → same receipt; eventual `404` not proof (UXB-T044, T045) | CONTRACT_DEFINED (C08) | partial (T044 story `reconcile with the run source before any retry`; T045 `404` not drawn — P3) | fault injection |
-| 04-A16 | expiry before admission blocked at authority; revoke race linearized; pause in flight, no fake cancel (UXB-T046–T048) | SPECIFIED | partial | fault injection |
-| 04-A17 | re-approve after unknown keeps keys of unknown / admitted nodes (UXB-T049) | CONTRACT_DEFINED (C05) | MATCHES (title) | fixture |
-| 04-A18 | deliberate rerun → new intent, not an independent sample (UXB-T050) | SPECIFIED | ABSENT | fixture |
-| 04-A19 | out-of-order, duplicate, gap events (UXB-T051–T053) | SPECIFIED | ABSENT | stream tests |
-| 04-A20 | re-auth reconciles first; stop agent leaves the run running (UXB-T059, T060) | SPECIFIED | ABSENT / MATCHES | browser |
-| 04-A21 | terminal run, evidence pending → bound, no resubmit (UXB-T061) | CONTRACT_DEFINED (C05) | partial | fixture |
-| 04-A22 | memory reserve and manual + AI contention (UXB-T088, T089) | SPECIFIED | ABSENT | resource tests |
-| 04-A23 | real probe end to end (VS-B) / 2 reused + 1 admitted + 3 not started, 0 duplicates (VS-C) | SPECIFIED / CONTRACT_DEFINED (C03, C05) | ABSENT / MATCHES | real engine / fault timeline |
+| Id | Scenario → required result (refs) | Status | Mock | Evidence | Runtime |
+|---|---|---|---|---|---|
+| 04-A01 | registered `DRAFT` runs, no evidence prerequisite (§6.5) | SPECIFIED | MATCHES | real VS-B run | NOT_RUN |
+| 04-A02 | approve alone never makes Results say a run exists (§6.5) | CONTRACT_DEFINED (C04, C08) | MATCHES (`intent`) | fixture + browser | NOT_RUN |
+| 04-A03 | after reconcile every panel shows the same canonical run (§6.5) | CONTRACT_DEFINED (C05) | MATCHES | fixture + browser | NOT_RUN |
+| 04-A04 | fixed p17 uses windows, no folds (§6.5) | SPECIFIED | MATCHES | fixture | NOT_RUN |
+| 04-A05 | admitted run tracked when the remaining grant expires (§6.5) | CONTRACT_DEFINED (C05) | MATCHES | fixture | NOT_RUN |
+| 04-A06 | register → 04 directly, no re-pin (UXB-T007) | SPECIFIED | ABSENT | browser | NOT_RUN |
+| 04-A07 | refresh while queued → one session / task / command (UXB-T012) | SPECIFIED | ABSENT | Postgres + browser | NOT_RUN |
+| 04-A08 | same node agrees on header / chat / Results / Activity; pinned panel labelled (UXB-T013, T014) | CONTRACT_DEFINED (C05) / SPECIFIED | MATCHES / ABSENT | fixture + browser | NOT_RUN |
+| 04-A09 | 1280 / 1440 / 1680, keyboard, contrast (UXB-T015) | SPECIFIED | partial | browser | NOT_RUN |
+| 04-A10 | unresolved binding → `INCOMPLETE`; complete plan without worker → approvable, `WAITING_RESOURCE` (UXB-T031, T032) | SPECIFIED | MATCHES / MATCHES | fixture | NOT_RUN |
+| 04-A11 | colour keeps the digest; source / pins / window / cost → new revision, old grant cannot dispatch (UXB-T033, T034) | SPECIFIED | ABSENT | unit + fixture | NOT_RUN |
+| 04-A12 | intended difference understood; fee difference `CONFOUNDED`; near-match not reused; lost reuse not replaced (UXB-T035–T038) | SPECIFIED | ABSENT | fixture | NOT_RUN |
+| 04-A13 | 6 nodes, 2 reuse → counts never double-count (UXB-T039) | CONTRACT_DEFINED (C03, C05) | MATCHES | fixture | NOT_RUN |
+| 04-A14 | auto dispatch gated on run dedupe; double click one permit; same key other payload conflict; concurrent workers fenced (UXB-T040–T043) | CONTRACT_DEFINED (C04, C08) | ABSENT | Postgres | NOT_RUN |
+| 04-A15 | timeout after commit → same receipt; eventual `404` not proof (UXB-T044, T045) | CONTRACT_DEFINED (C08) | partial (T044 story `reconcile with the run source before any retry`; T045 `404` not drawn — P3) | fault injection | NOT_RUN |
+| 04-A16 | expiry before admission blocked at authority; revoke race linearized; pause in flight, no fake cancel (UXB-T046–T048) | SPECIFIED | partial | fault injection | NOT_RUN |
+| 04-A17 | re-approve after unknown keeps keys of unknown / admitted nodes (UXB-T049) | CONTRACT_DEFINED (C05) | MATCHES (title) | fixture | NOT_RUN |
+| 04-A18 | deliberate rerun → new intent, not an independent sample (UXB-T050) | SPECIFIED | ABSENT | fixture | NOT_RUN |
+| 04-A19 | out-of-order, duplicate, gap events (UXB-T051–T053) | SPECIFIED | ABSENT | stream tests | NOT_RUN |
+| 04-A20 | re-auth reconciles first; stop agent leaves the run running (UXB-T059, T060) | SPECIFIED | ABSENT / MATCHES | browser | NOT_RUN |
+| 04-A21 | terminal run, evidence pending → bound, no resubmit (UXB-T061) | CONTRACT_DEFINED (C05) | partial | fixture | NOT_RUN |
+| 04-A22 | memory reserve and manual + AI contention (UXB-T088, T089) | SPECIFIED | ABSENT | resource tests | NOT_RUN |
+| 04-A23 | real probe end to end (VS-B) / 2 reused + 1 admitted + 3 not started, 0 duplicates (VS-C) | SPECIFIED / CONTRACT_DEFINED (C03, C05) | ABSENT / MATCHES | real engine / fault timeline | NOT_RUN |
 
 Pack rows (regression of the v4.5 mock; status MOCKED; full wording at 839d7da; mock MATCHES unless noted):
 
-| Id | Checks | Mock |
-|---|---|---|
-| 04-T01 (T01–T04) | default `review` and `fixture:` switches show the CTAs, chips, Results rows and `Next:` lines of §8.4; `#<view>` fragment opens that fixture view (00 Resume → `#recover`) | MATCHES |
-| 04-T02 (T05) | `Approve & run` moves to `intent` (`202 · dispatch intent · not a run`), never to `running` | MATCHES |
-| 04-T03 (T06–T08) | stage detail + route title, `Source` excerpt, inspector `preview` | MATCHES |
-| 04-T04 (T09, T16, T21, T22) | word budgets on `[data-portal-content]` (VD-V33-X-1, VD-V40-X-1, VD-V41-X-1, VD-V42-X-1) | MATCHES |
-| 04-T05 (T10) | no evidence labels, `§` or `AN-BE-` on screen | MATCHES |
-| 04-T06 (T11, T12) | console clean, `scrollWidth` 1680 | MATCHES |
-| 04-T07 (T13–T15, T17–T20) | agent tabs, dock Plots / Console / toolbar, popovers, picker, Layers / Tools, Stop / Resume | MATCHES |
-| 04-T08 (T23–T27) | `agent` header, 4 messages, `pl_0001`, Activity, Context, Actions, Expand + composer | MATCHES |
-| 04-T09 (T28–T33) | `recover` messages, `INCOMPLETE` rev 1, counts, `Review remaining work` / `Run the rest` disabled, popover, Actions, Expand, Activity | MATCHES |
-| 04-T10 (T34–T38) | Details drawer (approval + effective, resolved refs), disabled receipt links, `Esc` order, header CTA + inline reason per view | MATCHES |
-| 04-T11 (T39) | focus trap / return, `aria-live`, 0 unnamed buttons | MATCHES |
-| 04-T12 (T40) | `agent` approval consistent across card, Budget summary, chip, Activity, `Next:`, Actions, drawer | MATCHES |
-| 04-T13 | UXB-T054 · T055 · T090 · T091 (P3 mapping: commit order, lease expiry, load, budget retry; Postgres + scheduler + load test, codex / infra); SPECIFIED | NOT_APPLICABLE_HIFI (Postgres / scheduler / infra) |
+| Id | Checks | Mock | Runtime |
+|---|---|---|---|
+| 04-T01 (T01–T04) | default `review` and `fixture:` switches show the CTAs, chips, Results rows and `Next:` lines of §8.4; `#<view>` fragment opens that fixture view (00 Resume → `#recover`) | MATCHES | NOT_RUN |
+| 04-T02 (T05) | `Approve & run` moves to `intent` (`202 · dispatch intent · not a run`), never to `running` | MATCHES | NOT_RUN |
+| 04-T03 (T06–T08) | stage detail + route title, `Source` excerpt, inspector `preview` | MATCHES | NOT_RUN |
+| 04-T04 (T09, T16, T21, T22) | word budgets on `[data-portal-content]` (VD-V33-X-1, VD-V40-X-1, VD-V41-X-1, VD-V42-X-1) | MATCHES | NOT_RUN |
+| 04-T05 (T10) | no evidence labels, `§` or `AN-BE-` on screen | MATCHES | NOT_RUN |
+| 04-T06 (T11, T12) | console clean, `scrollWidth` 1680 | MATCHES | NOT_RUN |
+| 04-T07 (T13–T15, T17–T20) | agent tabs, dock Plots / Console / toolbar, popovers, picker, Layers / Tools, Stop / Resume | MATCHES | NOT_RUN |
+| 04-T08 (T23–T27) | `agent` header, 4 messages, `pl_0001`, Activity, Context, Actions, Expand + composer | MATCHES | NOT_RUN |
+| 04-T09 (T28–T33) | `recover` messages, `INCOMPLETE` rev 1, counts, `Review remaining work` / `Run the rest` disabled, popover, Actions, Expand, Activity | MATCHES | NOT_RUN |
+| 04-T10 (T34–T38) | Details drawer (approval + effective, resolved refs), disabled receipt links, `Esc` order, header CTA + inline reason per view | MATCHES | NOT_RUN |
+| 04-T11 (T39) | focus trap / return, `aria-live`, 0 unnamed buttons | MATCHES | NOT_RUN |
+| 04-T12 (T40) | `agent` approval consistent across card, Budget summary, chip, Activity, `Next:`, Actions, drawer | MATCHES | NOT_RUN |
+| 04-T13 | UXB-T054 · T055 · T090 · T091 (P3 mapping: commit order, lease expiry, load, budget retry; Postgres + scheduler + load test, codex / infra); SPECIFIED · **V1.1:** T (+Q) | NOT_APPLICABLE_HIFI (Postgres / scheduler / infra) | NOT_RUN |
 
 ## 12. Changelog and superseded rules (non-normative)
 
@@ -328,6 +332,7 @@ Full pre-v5.0 spec and flow text: git commit `839d7da`, files `docs/screens/04_v
 - v5.0 P4 follow-up 4 (2026-10-16): guide double-check closure: §5 `effect_class` vocabulary of §7.1, §7 gate G1, §9 rows (reconcile answers, storage failure, client-sent approval, cold entry), Expand JSON in C03 shape, VD-V50-04-6 (03_BE §4.11).
 - v5.0 P4 follow-up 3 (2026-10-16): chart `localization.locale` `en-US`.
 - v5.0 P3 (2026-10-16): §8.1 responsive fixes; see `docs/05_ACCEPTANCE.md`.
+- 2026-10-22 · V1.1 ownership update (thanhvuong) · owner remap; §3 current behaviour wins over this changelog.
 
 **Superseded (v4.5 html X → guide Y), all drawn v5.0 P2:** `Approve & run` → `running` ⇒ `intent` first (C08) · preflight before approval ⇒ JIT (§13.5) · plan chip `APPROVED` ⇒ `plan` / `approval` / `effective` rows (RV45-05) · bindings "at admission" ⇒ resolved, else `INCOMPLETE` (§12.1) · `5 runs · not dispatched`, same-digest re-approval ⇒ counts, new revision, `Run the rest` disabled (§12.7, §13.4) · base `review` beside an admitted run ⇒ one projection (RV45-01) · 11-row card ⇒ five questions (RV45-08) · Expand ⇒ composer (RV45-07) · `· DRAFT` on the workspace draft ⇒ `workspace draft` (§4.1) · title-only reasons ⇒ inline (§8.4).
 
@@ -338,10 +343,10 @@ Full pre-v5.0 spec and flow text: git commit `839d7da`, files `docs/screens/04_v
 Id | Decided | Status
 ---|---|---
 VD-V50-04-5 | `recover` ids renumbered to C03 / C05 with a mapping note | drawn v5.0 P2
-VD-V50-04-2 | header label `Review remaining work`; action-id naming | drawn v5.0 P2 (label); naming CODEX
-VD-V50-04-1 | counts for validation / review nodes | CODEX; hi-fi counts compute + reuse nodes (title)
+VD-V50-04-2 | header label `Review remaining work`; action-id naming | drawn v5.0 P2 (label); naming CODEX · **V1.1:** T
+VD-V50-04-1 | counts for validation / review nodes | CODEX; hi-fi counts compute + reuse nodes (title) · **V1.1:** T
 VD-V50-04-3 | VD-F04-5 closed by §6.5 / §8.3, VD-F04-2 by §13.5 | accepted (E records)
-VD-V50-04-4 | reason codes beyond C05 are proposals | CODEX
+VD-V50-04-4 | reason codes beyond C05 are proposals | CODEX · **V1.1:** T (+Q)
 VD-V50-X-1, X-2, X-3, X-4, X-5, X-7, X-8, X-10 | cross-screen rules | drawn v5.0 P2
 VD-V50-X-9 | `Send to full verification` reason `needs a registered version` | X-9 not applicable · both screens work on a registered version
 VD-V50-X-6 (closes VD-V33-X-1, VD-V40-X-1, VD-V41-X-1, VD-V42-X-1, VD-V40-03-3, VD-V40-04-9) | word budgets are measurements | accepted
