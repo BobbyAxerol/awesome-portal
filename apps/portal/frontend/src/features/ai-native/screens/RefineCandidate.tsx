@@ -1,0 +1,1319 @@
+/**
+ * AI Native Loop — 03 Refine candidate (S4-A2; spec
+ * `docs/screens/03_refine_candidate.md` all, §8.4 verbatim; hi-fi `AI Native
+ * 03 Refine Candidate.dc.html`, layout and copy only; S4_COMMON DX-118,
+ * DX-123…DX-125, DX-129, DX-130; guide `G:408-430`).
+ *
+ * The same workspace shell as 01, 02 and 05, focused on making sure a
+ * candidate meets the contract before any economic compute: the header CTA
+ * follows the missing step (`Check candidate` → `Review registration` →
+ * `Prepare experiment`, the last disabled in this wave), the dock carries the
+ * gate strip from the native receipt, the gate line, Problems with native
+ * codes verbatim, the diff of the head against its parent and the shared
+ * source editor (read-only on registered bytes), and the conversation
+ * carries the checkpoint card, the E2 parity receipt, the registration
+ * review card and the registered card.
+ *
+ * Product states, not fixture views: no source (inline picker; chat usable),
+ * clean, checking, checked, problems, recover (STALE after the head moved),
+ * expired (re-check the same bytes), bytes already registered, registered.
+ * One selector (`refineView`) drives the header chip, the CTA, the gate line,
+ * Problems, the cards and the Next line (RV45-01).
+ *
+ * What this screen never does: show a gate pass without a native receipt on
+ * these bytes, mark DRAFT or an `av_…` before the registration receipt says
+ * so, register without the reviewed digest, activate, read evidence, format
+ * a number, or build a route from a string it was sent.
+ */
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+
+import { iso } from "../../../research/utcMinute";
+import { findAffordance } from "../api/actionDispatcher";
+import { authoringApi, authoringDetails } from "../api/authoringClient";
+import { draftsApi, draftsDetails } from "../api/draftsClient";
+import { aiNativeRefusalState, retryHint, toAiNativeRefusal } from "../api/aiNativeRefusal";
+import type { AiNativeDraft, AiNativePreview, AiNativeRegistrationReceipt, AiNativeValidation } from "../api/types";
+import { svgChartAdapter } from "../chart/SvgChartRenderer";
+import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
+import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
+import { AI_NATIVE_CAPABILITY, AI_NATIVE_WRITE, NAVIGATION_TARGETS, writePath, type RefineEntryState } from "../routes";
+import { AiNativeShell } from "../shell/AiNativeShell";
+import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+import { reasonText } from "../state/axes";
+import { useConversation } from "../state/ConversationStore";
+import { conversationEntries } from "../state/conversation";
+import {
+  bindingRows,
+  EXAMPLE_PINS,
+  HELPER_NOT_COMPUTED,
+  INPUTS_HEAD,
+  inputRows,
+  isTransit,
+  pinsText,
+  PLOTS_HEAD,
+  previewFacts,
+  saveOutcomeOf,
+  useAuthoringSources,
+  useDraft,
+  useIntentKeys,
+  usePreview,
+  usePreviewList,
+  useRevision,
+  versionOf,
+} from "../state/drafts";
+import {
+  ACTIVATION_TEXT,
+  BRANCH_LABEL,
+  BRANCH_TITLE,
+  CANCEL_LABEL,
+  CANCEL_TITLE,
+  CONSOLE_HEAD,
+  ctaModel,
+  declaredVersion,
+  digest8,
+  EVIDENCE_NONE,
+  EXPIRED_NOTE,
+  gateChips,
+  gateCounts,
+  gateLine,
+  headerChip,
+  heldCopy,
+  nextLine,
+  parityAnnouncement,
+  parityForHead,
+  parityModel,
+  parityRow,
+  PREPARE_REASON,
+  prepareTitle,
+  PREVIEW_LABEL,
+  problemRows,
+  refineKeys,
+  refineView,
+  registeredEntries,
+  registeredMessage,
+  registrationAnnouncement,
+  REGISTER_LABEL,
+  REGISTER_TITLE,
+  REUSED_SHORT,
+  reviewMessage,
+  RUN_LOG,
+  runtimePack,
+  SCOPE_REGISTRATION,
+  SCREEN_TITLE,
+  useParityList,
+  useRegistrationReceipt,
+  useValidationRecord,
+  utcFull,
+  utcTime,
+  validationAnnouncement,
+  type RefineRefusal,
+  type RefineView,
+} from "../state/refine";
+import { pinnedMarketOf } from "../state/writeIndicator";
+import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
+import { useViewState } from "../state/ViewStateStore";
+import { useWorkspace } from "../state/WorkspaceStore";
+import { DiffView } from "./DiffView";
+import { InteractionCard } from "./InteractionCard";
+import { ReceiptCard } from "./ReceiptCard";
+import { SourceEditor } from "./SourceEditor";
+import { Composer, Kv, LayerGroup, LayerRow, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+
+const NO_EXPERIMENT = "no experiment";
+const FIXTURE_FOOTER = "FIXTURE BARS · synthetic · not crypto-binance-1m";
+
+function time(at: number | null): string | null {
+  return at === null ? null : iso(at).slice(11);
+}
+
+/** The preview as the scene builders read it (warmup and gap facts kept, nothing recomputed). */
+function previewInput(preview: AiNativePreview): PreviewLayerInput["preview"] {
+  return {
+    ...preview,
+    series: preview.series.map((series) => ({
+      ...series,
+      points_page: { ...series.points_page, points: series.points_page.points.map((point) => ({ ...point, history_spans_gap: point.history_spans_gap === true })) },
+    })),
+  };
+}
+
+function refusalOf(action: RefineRefusal["action"], error: unknown): RefineRefusal {
+  const refusal = toAiNativeRefusal(error);
+  const details = authoringDetails(error) ?? draftsDetails(error);
+  return { action, code: refusal.code, message: refusal.message, status: refusal.status, details: details ?? null, retryHint: retryHint(error) };
+}
+
+/** A small conversation card in the module's card vocabulary (`an-acard`). */
+function Card({ kind, chip, title, status, children, foot, data }: {
+  kind: string;
+  chip: "teal" | "gold" | "green" | "red" | "grey";
+  title: string;
+  status: { label: string; tone: string } | null;
+  children: ReactNode;
+  foot?: ReactNode;
+  data: string;
+}) {
+  return (
+    <div className="an-acard an-refine-card" data-refine-card={data}>
+      <div className="ah">
+        <span className={`an-chip ${chip}`}>{kind}</span>
+        <span className="t mono">{title}</span>
+        {status ? <span className={`an-chip ${status.tone}`} data-card-status>{status.label}</span> : null}
+      </div>
+      <div className="ab">{children}</div>
+      {foot ? <div className="an-refine-card-foot">{foot}</div> : null}
+    </div>
+  );
+}
+
+export function RefineCandidate() {
+  const workspace = useWorkspace();
+  const conversation = useConversation();
+  const { update } = useViewState();
+  const client = useQueryClient();
+  const location = useLocation();
+  const keys = useIntentKeys();
+  const { snapshot, sessionId, actor, workspaceKey } = workspace;
+  const { projection } = conversation;
+
+  /* ------------------------------------------------------------- source */
+  const entry = (location.state as RefineEntryState | null)?.source_ref ?? null;
+  const axisDraft = snapshot?.axes.draft ?? null;
+  const [pickedDraftId, setPickedDraftId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const draftId = pickedDraftId ?? axisDraft?.draft_id ?? entry?.draft_id ?? null;
+  const draftQuery = useDraft(actor, workspaceKey, draftId);
+  const draft: AiNativeDraft | null = draftQuery.data?.body ?? null;
+  const headId = draft?.head.revision_id ?? null;
+  const parentId = draft?.head.parent_revision_id ?? null;
+  const headQuery = useRevision(actor, workspaceKey, draftId, headId);
+  const parentQuery = useRevision(actor, workspaceKey, draftId, parentId);
+  const head = headQuery.data?.body ?? null;
+  const parent = parentQuery.data?.body ?? null;
+
+  const sessionDraft = draft !== null && axisDraft?.draft_id === draft.draft_id;
+  const actions = useMemo(() => (sessionDraft ? snapshot?.available_actions ?? [] : []), [sessionDraft, snapshot]);
+  const checkAffordance = findAffordance(actions, "authoring.validate");
+  const registerAffordance = findAffordance(actions, "alpha.register_draft");
+  const saveAffordance = findAffordance(actions, "drafts.save_revision");
+  const axis = sessionDraft && snapshot ? snapshot.axes.draft_validation : null;
+
+  const { refetch: refetchDraft } = draftQuery;
+  const revision = snapshot?.snapshot_revision ?? null;
+  useEffect(() => {
+    if (draftId !== null) void refetchDraft();
+  }, [revision, draftId, refetchDraft]);
+
+  /* ------------------------------------------------- validation, receipt */
+  const [checkByDraft, setCheckByDraft] = useState<Record<string, string>>({});
+  const [registrationByDraft, setRegistrationByDraft] = useState<Record<string, string>>({});
+  const snapValidationId = axis === "PASS" ? registerAffordance?.target_ref ?? null : null;
+  const validationId = (draftId ? checkByDraft[draftId] : undefined) ?? snapValidationId;
+  const validationQuery = useValidationRecord(actor, workspaceKey, validationId);
+  const held = validationQuery.data?.body ?? null;
+  const validation: AiNativeValidation | null = held && draft && held.draft_id === draft.draft_id ? held : null;
+  const registrationId = (draftId ? registrationByDraft[draftId] : undefined) ?? draft?.registration.registration_id ?? null;
+  const receiptQuery = useRegistrationReceipt(actor, workspaceKey, registrationId);
+  const receipt: AiNativeRegistrationReceipt | null = receiptQuery.data?.body ?? null;
+
+  const [checking, setChecking] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [selectedGate, setSelectedGate] = useState<number | null>(null);
+  const [refusals, setRefusals] = useState<RefineRefusal[]>([]);
+  const [branched, setBranched] = useState<AiNativeDraft | null>(null);
+  const inFlight = useRef<Set<string>>(new Set());
+  const ctaRef = useRef<HTMLSpanElement | null>(null);
+  const registerRef = useRef<HTMLButtonElement | null>(null);
+
+  const view: RefineView = refineView({
+    draft,
+    entryRevisionId: entry && draft && entry.draft_id === draft.draft_id ? entry.revision_id : null,
+    validation,
+    axis,
+    checking,
+    registration: receipt,
+  });
+  /* S4-A2 F-05b: null when no revision is read; never composed into a `<dr>` phrase then. */
+  const dr = draft?.head.revision_id ?? null;
+
+  /* A new head or another draft closes the review: the card bound the old digest. */
+  useEffect(() => {
+    setReviewOpen(false);
+    setSelectedGate(null);
+  }, [draftId, headId]);
+  useEffect(() => {
+    if (reviewOpen) registerRef.current?.focus();
+  }, [reviewOpen]);
+  /* S4-A2 F-05b: Cancel returns focus to the CTA once it is enabled again (it is disabled while the card is open). */
+  const focusCtaOnClose = useRef(false);
+  useEffect(() => {
+    if (reviewOpen || !focusCtaOnClose.current) return;
+    const button = ctaRef.current?.querySelector("button");
+    if (button && !button.disabled) {
+      focusCtaOnClose.current = false;
+      button.focus();
+    }
+  });
+
+  /* --------------------------------------------------------- previews */
+  const previewList = usePreviewList(actor, workspaceKey, draftId);
+  const facts = previewFacts(previewList.data?.body ?? null);
+  const targetQuery = usePreview(actor, workspaceKey, facts.lastGoodId);
+  const target = targetQuery.data?.body ?? null;
+  const parityList = useParityList(actor, workspaceKey, draftId);
+  const [localParityId, setLocalParityId] = useState<string | null>(null);
+  const parityId = parityForHead(parityList.data?.body ?? null, headId) ?? localParityId;
+  const parityQuery = usePreview(actor, workspaceKey, parityId);
+  const parity = parityQuery.data?.body ?? null;
+  const parityOnHead = parity && parity.spec.target.kind === "WORKSPACE_REVISION" && parity.spec.target.revision_id === headId ? parity : null;
+
+  /*
+   * S4-A2 F-05b: the one always-mounted polite live region of 03 (screen
+   * 02's `an-sr` pattern). Each transition is said once with the server's
+   * values: Check started, the validation outcome, the registration receipt,
+   * E2 parity status changes. Nothing is said from a guess.
+   */
+  const [liveText, setLiveText] = useState("");
+  const liveSeen = useRef<{ checking: boolean; validation: string | null; registration: string | null; parity: string | null }>({ checking: false, validation: null, registration: null, parity: null });
+  const headDigest = draft?.head.source_digest ?? null;
+  useEffect(() => {
+    const seen = liveSeen.current;
+    const lines: string[] = [];
+    if (checking && !seen.checking && dr !== null) lines.push(`authoring.validate · checking ${dr} · parse + gates on the exact bytes`);
+    seen.checking = checking;
+    if (validation) {
+      const said = validationAnnouncement(validation, headDigest);
+      if (said !== seen.validation) {
+        if (seen.validation !== null || !checking) lines.push(said);
+        seen.validation = said;
+      }
+    }
+    if (receipt) {
+      const said = registrationAnnouncement(receipt);
+      if (said !== seen.registration) lines.push(said);
+      seen.registration = said;
+    }
+    if (parityOnHead) {
+      const said = parityAnnouncement(parityOnHead);
+      if (said !== seen.parity) lines.push(said);
+      seen.parity = said;
+    }
+    if (lines.length > 0) setLiveText(lines.join(" ; "));
+  }, [checking, validation, receipt, parityOnHead, headDigest, dr]);
+
+  /* ------------------------------------------------------------- chart */
+  const pins = useMemo(() => snapshot?.context.pinned_refs ?? [], [snapshot]);
+  const bindingRef = pinnedMarketOf(pins);
+  const bindingQuery = useMarketBinding(actor, workspaceKey, bindingRef);
+  const binding = bindingQuery.data?.body ?? null;
+  const barsQuery = useBarsPage(actor, workspaceKey, binding, null);
+  const page = barsQuery.data?.body ?? null;
+  const fixture = binding?.source_kind === "FIXTURE";
+  const chartPreview = parityOnHead ?? target;
+  const [patches, setPatches] = useState<ChartPresentationPatch[]>([]);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const scene = useMemo(() => {
+    let built = buildScene({
+      market: page && binding ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null,
+      previews: chartPreview
+        ? [{ preview: previewInput(chartPreview), stale_reason: chartPreview.source_digest !== draft?.head.source_digest && chartPreview === target ? `source changed · the preview ran on ${chartPreview.spec.target.kind === "WORKSPACE_REVISION" ? chartPreview.spec.target.revision_id : chartPreview.spec.target.proposal_id}` : null }]
+        : [],
+      binding: head?.plot_binding ?? null,
+      max_display_rows: 600,
+    });
+    for (const patch of patches) built = applyPresentation(built, patch);
+    return withCursor(built, cursor);
+  }, [page, binding, chartPreview, target, draft, head, patches, cursor]);
+
+  /* ----------------------------------------------------------- actions */
+  const pushRefusal = (refusal: RefineRefusal) => setRefusals((prev) => [...prev.filter((item) => item.action !== refusal.action), refusal]);
+  const clearRefusal = (action: RefineRefusal["action"]) => setRefusals((prev) => prev.filter((item) => item.action !== action));
+
+  const check = useCallback(async () => {
+    if (draft === null) return;
+    const intent = `check:${draft.draft_id}:${draft.head.revision_id}:${draft.head.source_digest}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    setChecking(true);
+    setReviewOpen(false);
+    try {
+      const record = await authoringApi.createValidation({
+        draft_id: draft.draft_id,
+        revision_id: draft.head.revision_id,
+        expected_source_digest: draft.head.source_digest,
+        ...(sessionId && sessionDraft ? { session_id: sessionId } : {}),
+        idempotency_key: keys.keyFor(intent),
+      });
+      keys.settle(intent);
+      client.setQueryData(refineKeys.validation(actor, workspaceKey, record.validation_id), heldCopy(record));
+      setCheckByDraft((prev) => ({ ...prev, [draft.draft_id]: record.validation_id }));
+      setSelectedGate(null);
+      clearRefusal("authoring.validate");
+      if (sessionDraft) void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("authoring.validate", error));
+    } finally {
+      inFlight.current.delete(intent);
+      setChecking(false);
+    }
+  }, [actor, client, draft, keys, sessionDraft, sessionId, workspace, workspaceKey]);
+
+  const register = useCallback(async () => {
+    if (validation === null || draft === null) return;
+    /* The digest the card showed is the one acknowledged (`G:428`). */
+    const acknowledged = validation.source_digest;
+    const intent = `register:${validation.validation_id}:${acknowledged}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    setRegistering(true);
+    try {
+      const written = await authoringApi.createRegistration({
+        validation_id: validation.validation_id,
+        acknowledged_source_digest: acknowledged,
+        idempotency_key: keys.keyFor(intent),
+      });
+      keys.settle(intent);
+      client.setQueryData(refineKeys.registration(actor, workspaceKey, written.registration_id), heldCopy(written));
+      setRegistrationByDraft((prev) => ({ ...prev, [draft.draft_id]: written.registration_id }));
+      setReviewOpen(false);
+      clearRefusal("alpha.register_draft");
+      void refetchDraft();
+      if (sessionDraft) void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("alpha.register_draft", error));
+    } finally {
+      inFlight.current.delete(intent);
+      setRegistering(false);
+    }
+  }, [actor, client, draft, keys, refetchDraft, sessionDraft, validation, workspace, workspaceKey]);
+
+  const branch = useCallback(async () => {
+    const parentRevision = receipt?.revision_id ?? (draft?.registration.state === "DRAFT" ? draft.head.revision_id : null);
+    if (parentRevision === null || draft === null) return;
+    const intent = `branch:${parentRevision}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    try {
+      const written = await draftsApi.create({
+        origin: { kind: "PARENT_REVISION", parent_revision_id: parentRevision },
+        ...(draft.alpha_id ? { alpha_id: draft.alpha_id } : {}),
+        ...(sessionId ? { session_id: sessionId } : {}),
+        idempotency_key: keys.keyFor(intent),
+      });
+      keys.settle(intent);
+      setBranched(written.body);
+      clearRefusal("drafts.create");
+      if (sessionId) void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("drafts.create", error));
+    } finally {
+      inFlight.current.delete(intent);
+    }
+  }, [draft, keys, receipt, sessionId, workspace]);
+
+  const openRegistered = useCallback(
+    async (versionId: string) => {
+      const intent = `open-version:${versionId}`;
+      if (inFlight.current.has(intent)) return;
+      inFlight.current.add(intent);
+      try {
+        const written = await draftsApi.create({
+          origin: { kind: "REGISTERED_VERSION", alpha_version_id: versionId },
+          ...(sessionId ? { session_id: sessionId } : {}),
+          idempotency_key: keys.keyFor(intent),
+        });
+        keys.settle(intent);
+        setPickedDraftId(written.body.draft_id);
+        setPickerOpen(false);
+        clearRefusal("drafts.create");
+      } catch (error) {
+        if (!isTransit(error)) keys.settle(intent);
+        pushRefusal(refusalOf("drafts.create", error));
+      } finally {
+        inFlight.current.delete(intent);
+      }
+    },
+    [keys, sessionId],
+  );
+
+  const runParity = useCallback(async () => {
+    if (draft === null || parentId === null || target === null || bindingRef === null) return;
+    const intent = `parity:${draft.head.revision_id}:${parentId}:${target.pins_digest}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    try {
+      const written = await draftsApi.createPreview({
+        draft_id: draft.draft_id,
+        ...(sessionId && sessionDraft ? { session_id: sessionId } : {}),
+        target: { kind: "WORKSPACE_REVISION", revision_id: draft.head.revision_id },
+        mode: "REFACTOR_PARITY",
+        pins: target.spec.pins,
+        baseline_revision_id: parentId,
+        baseline_pins: target.spec.pins,
+        binding_ref: bindingRef,
+        window: target.spec.window,
+        idempotency_key: keys.keyFor(intent),
+      });
+      keys.settle(intent);
+      setLocalParityId(written.body.preview_id);
+      clearRefusal("preview.request");
+      void parityList.refetch();
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("preview.request", error));
+    } finally {
+      inFlight.current.delete(intent);
+    }
+  }, [bindingRef, draft, keys, parentId, parityList, sessionDraft, sessionId, target]);
+
+  const saveSource = useCallback(
+    async (sourceText: string, expected: string) => {
+      if (draft === null) return { kind: "REFUSED" as const, code: null, message: "no draft" };
+      const intent = `save:${draft.draft_id}:${expected}`;
+      try {
+        const written = await draftsApi.saveRevision(draft.draft_id, { expected_head_revision_id: expected, source_text: sourceText, idempotency_key: keys.keyFor(intent) });
+        keys.settle(intent);
+        void refetchDraft();
+        if (sessionDraft) void workspace.refetchSnapshot();
+        return { kind: "SAVED" as const, revisionId: written.body.revision.revision_id };
+      } catch (error) {
+        if (!isTransit(error)) keys.settle(intent);
+        return saveOutcomeOf(error, toAiNativeRefusal(error).message);
+      }
+    },
+    [draft, keys, refetchDraft, sessionDraft, workspace],
+  );
+
+  const sourcesQuery = useAuthoringSources(actor, workspaceKey, draftId === null || pickerOpen);
+
+  if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
+    return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
+  }
+
+  /* ------------------------------------------------------- derived facts */
+  const draftRefusal = draftQuery.error ? toAiNativeRefusal(draftQuery.error) : null;
+  /* S4-A2 F-05b: a flag-off answer from any 03 read or write (drafts or authoring off) is one neutral notice, never "no source". */
+  const flagOff =
+    [draftRefusal, sourcesQuery.error ? toAiNativeRefusal(sourcesQuery.error) : null, validationQuery.error ? toAiNativeRefusal(validationQuery.error) : null].find(
+      (item) => item !== null && item.notEnabled,
+    ) ?? null;
+  const flagOffWrite = refusals.find((item) => item.code === "AI_NATIVE_AUTHORING_NOT_ENABLED" || item.code === "AI_NATIVE_DRAFTS_NOT_ENABLED") ?? null;
+  const authoringOff = flagOff !== null || flagOffWrite !== null;
+  const failGate = validation?.upstream_gates?.gates.find((gate) => gate.state === "FAIL") ?? null;
+  const failDetail = view === "problems" && validation === null ? registerAffordance?.reason_detail ?? null : null;
+  const checkBlocked =
+    authoringOff
+      ? "authoring not available here"
+      : checkAffordance !== null && !checkAffordance.enabled && checkAffordance.reason_code !== "AI_NATIVE_REASON_NOT_IN_PHASE"
+        ? reasonText(checkAffordance.reason_code)
+        : null;
+  const registerBlocked =
+    registerAffordance !== null && !registerAffordance.enabled && view === "checked" && registerAffordance.reason_code !== "AI_NATIVE_REASON_VALIDATION_REQUIRED"
+      ? reasonText(registerAffordance.reason_code)
+      : null;
+  const registeredVersion = receipt?.alpha_version_id ?? null;
+  const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion });
+  const flagOffReason = flagOff?.message ?? flagOffWrite?.message ?? null;
+  const cta = flagOffReason ? { ...modelCta, enabled: false, reason: flagOffReason } : modelCta;
+  const chip = headerChip(view, reviewOpen);
+  const chips = gateChips(validation, dr, view);
+  const line = gateLine({ view, validation, dr, selected: selectedGate, checkedRevisionId: validation?.revision_id ?? null });
+  const problems = problemRows({ view, validation, dr, refusals, failDetail });
+  const problemCount = problems.filter((row) => row.chip === "FAIL" || row.chip === "REFUSED").length;
+  const pack = runtimePack(validation, target ?? parity);
+  const version = versionOf(target, draft?.head.source_digest ?? null) ?? declaredVersion(validation);
+  const registered = view === "registered";
+  const parityText = parityRow(parityOnHead);
+
+  /* ---------------------------------------------------------------- header */
+  const onCta = () => {
+    if (cta.action === "CHECK") void check();
+    else if (cta.action === "REVIEW") {
+      setReviewOpen(true);
+      update({ agentTab: "conversation" });
+    }
+  };
+  const headerCta = (
+    <span className="an-header-cta" data-header-cta ref={ctaRef}>
+      <span className="an-action" data-action-id={cta.action === "CHECK" ? "authoring.validate" : cta.action === "REVIEW" ? "alpha.register_draft" : "experiments.prepare"}>
+        <button
+          type="button"
+          className="an-btn accent"
+          disabled={!cta.enabled}
+          aria-describedby={cta.reason ? "an-refine-cta-reason" : undefined}
+          aria-busy={checking || undefined}
+          title={cta.title}
+          onClick={onCta}
+          data-cta={cta.label}
+        >
+          {cta.label}
+        </button>
+        {cta.reason ? (
+          <span id="an-refine-cta-reason" className="an-reason mono" data-reason>
+            {cta.reason}
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+
+  const identityHead = draft ? draft.alpha_id ?? draft.draft_id : "source UNBOUND";
+  const identityState = registered
+    ? receipt
+      ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state} · read-only · from ${receipt.revision_id}`
+      : "registered · reading the receipt · read-only"
+    : view === "problems" && failGate
+      ? `BLOCKED · gate ${failGate.n}`
+      : "workspace draft";
+  const identityRest = draft
+    ? [
+        dr,
+        version ?? "version not parsed",
+        identityState,
+        binding ? `${binding.symbol} ${binding.timeframe}` : "data UNBOUND",
+        target ? pinsText(target.spec.pins) : "pins not read",
+        EXAMPLE_PINS,
+      ].join(" · ")
+    : flagOffReason
+      ? `no source · ${flagOffReason} · chat stays usable`
+      : "no source · pick a draft or start a candidate · chat stays usable";
+
+  /* ------------------------------------------------------------------ left */
+  const layers = (
+    <>
+      <LayerGroup name="Market">
+        {binding ? <LayerRow name={`${binding.symbol} ${binding.timeframe} candles`} meta={fixture ? "dataset · fixture" : binding.source_kind.toLowerCase()} /> : <LayerRow none name="none" meta="data UNBOUND · no market context" />}
+      </LayerGroup>
+      <LayerGroup name="Study">
+        <LayerRow none name="helpers" meta={HELPER_NOT_COMPUTED} />
+      </LayerGroup>
+      <LayerGroup name="Target preview">
+        {parityOnHead ? (
+          <>
+            <LayerRow name="signal_notional" meta={`alpha · baseline · ${parentId ?? "no parent"}`} />
+            <LayerRow name="signal_notional" meta={`alpha · candidate · ${dr}`} />
+          </>
+        ) : target ? (
+          <LayerRow name="signal_notional" meta={`alpha · ${target.spec.target.kind === "WORKSPACE_REVISION" ? target.spec.target.revision_id : target.spec.target.proposal_id}`} />
+        ) : (
+          <LayerRow none name="none" meta="NOT_EVALUATED · no preview on these bytes" />
+        )}
+      </LayerGroup>
+      <LayerGroup name="QuantBT">
+        <LayerRow none name="none" meta="run · UNBOUND" />
+      </LayerGroup>
+      <LayerGroup name="Alpha">
+        <LayerRow none={draft === null} name={draft ? identityHead : "none"} meta={draft ? (registered && receipt ? `${receipt.lifecycle_state} · ${receipt.alpha_version_id}` : "workspace draft") : "no source"} />
+      </LayerGroup>
+    </>
+  );
+  const tools = (
+    <LayerGroup name="Library">
+      <span className="mono an-note">from source · helpers {HELPER_NOT_COMPUTED}</span>
+      <LayerRow none name="portal library" meta="NOT_AVAILABLE" />
+    </LayerGroup>
+  );
+  const inspectRows = inspectAt(scene, cursor);
+  const inspector = (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+        <span className="an-lbl">Bar inspector</span>
+        <span className="an-chip grey">{chartPreview ? "preview" : "bars only"}</span>
+      </div>
+      {inspectRows.length > 0 ? (
+        <div data-bar-inspector>
+          {inspectRows.map((row, index) => (
+            <Kv key={`${row.layer_id ?? "axis"}-${row.key}-${index}`} k={row.key} v={row.text} absent={row.absent} width={60} />
+          ))}
+        </div>
+      ) : (
+        <Kv k="bar" v="hover a bar" absent width={60} />
+      )}
+      <Kv k="trace" v="NOT_PUBLISHED" absent width={60} />
+      <Kv k="execution" v="UNBOUND" absent title="nothing selected · no run bound · a preview is not a fill" width={60} />
+    </>
+  );
+
+  /* ---------------------------------------------------------------- centre */
+  const toolbar = (
+    <>
+      <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}>
+        {binding ? `${binding.symbol} · ${binding.timeframe}` : "no data"}
+      </span>
+      <span className="an-sep" />
+      <ToolbarAbsent label="Indicators" reason={HELPER_NOT_COMPUTED} />
+      <span className="an-sep" />
+      {draft ? (
+        <button type="button" className="an-btn quiet" title="switch alpha · opens the workspace picker · this conversation stays with this workspace" onClick={() => setPickerOpen((open) => !open)} aria-pressed={pickerOpen}>
+          Switch
+        </button>
+      ) : null}
+      <span style={{ flex: 1 }} />
+      <span className="mono an-note">{PREVIEW_LABEL}</span>
+    </>
+  );
+
+  const picker = (
+    <div className="an-data-card-wrap" data-refine-picker>
+      <div className="an-card an-refine-picker">
+        <div className="an-card-head">
+          <span className="an-card-title">Pick a source</span>
+          <span className="mono an-note">this workspace</span>
+        </div>
+        <div className="an-refine-picker-body">
+          {sourcesQuery.error ? <StateNotice title="Sources" state={aiNativeRefusalState(toAiNativeRefusal(sourcesQuery.error))} /> : null}
+          {sourcesQuery.data ? null : sourcesQuery.error ? null : <span className="mono an-note">reading the sources…</span>}
+          {(sourcesQuery.data?.body.drafts.entries ?? []).map((item) => (
+            <div key={item.draft_id} className="an-refine-pick-row" data-pick-draft={item.draft_id}>
+              <span className="mono">
+                {item.alpha_id ?? item.draft_id} · {item.head.revision_id} · {item.registration.state === "DRAFT" ? `DRAFT · ${item.registration.alpha_version_id ?? "version not named"}` : "workspace draft"}
+              </span>
+              <button type="button" className="an-btn quiet" title={`opens ${item.head.revision_id} here · nothing runs`} onClick={() => {
+                setPickedDraftId(item.draft_id);
+                setPickerOpen(false);
+              }}>
+                Open
+              </button>
+            </div>
+          ))}
+          {sourcesQuery.data && sourcesQuery.data.body.drafts.entries.length === 0 ? <span className="mono an-absent">no workspace draft yet</span> : null}
+          {sourcesQuery.data?.body.registered.availability === "UNAVAILABLE" ? (
+            <span className="mono an-absent" data-registered-absent>
+              registered versions · {sourcesQuery.data.body.registered.absence?.code ?? "UNAVAILABLE"}
+              {sourcesQuery.data.body.registered.absence?.native_code ? ` · ${sourcesQuery.data.body.registered.absence.native_code}` : ""}
+            </span>
+          ) : null}
+          {registeredEntries(sourcesQuery.data?.body ?? null).map((item) =>
+            item.builtIn ? (
+              <div key={item.key} className="an-refine-pick-row">
+                <span className="mono">{item.alphaId} · built-in · not editable in this loop</span>
+                <AbsentAction label="built-in" reason="built-in alphas run in Backtest Loop only" />
+              </div>
+            ) : (
+              <div key={item.key} className="an-refine-pick-row" data-pick-version={item.versionId}>
+                <span className="mono">
+                  {item.alphaId} · {item.label} · {item.lifecycle} · registered · read-only
+                </span>
+                <button type="button" className="an-btn quiet" title={`drafts.create · origin ${item.versionId} · registered bytes stay immutable`} onClick={() => void openRegistered(item.versionId)}>
+                  opens a child draft
+                </button>
+              </div>
+            ),
+          )}
+          <span className="mono an-note">switching opens another workspace · drafts, preview and conversation stay with their alpha</span>
+          <span className="an-refine-pick-links">
+            <Link to={sessionId ? writePath(sessionId) : AI_NATIVE_WRITE} className="an-btn quiet" title="02 Write · Blank study or Start from template creates the draft">
+              Start a candidate on 02
+            </Link>
+            <Link to={NAVIGATION_TARGETS.alpha_import()} className="an-btn quiet" title="/research/quantbt/alpha-import">
+              Open Alpha Import
+            </Link>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const handlers = {
+    onCursor: (index: number | null) => setCursor(index),
+    onBrush: (_range: ChartSelection) => undefined,
+    onLegendAction: (layerId: string, action: ChartLegendAction) => {
+      if (action === "inputs") {
+        update({ dockTab: "inputs" });
+        return;
+      }
+      const patch: ChartPresentationPatch =
+        action === "remove" ? { op: "REMOVE_LAYER", layer_id: layerId } : { op: "SET_HIDDEN", layer_id: layerId, hidden: action === "hide" };
+      setPatches((prev) => [...prev, patch]);
+    },
+  };
+
+  let chartBody: ReactNode;
+  if (flagOff || flagOffWrite)
+    chartBody = (
+      <div className="an-data-card-wrap" data-flag-off>
+        <StateNotice
+          title="Refine candidate"
+          state={flagOff ? aiNativeRefusalState(flagOff) : { state: "unavailable", reason: flagOffWrite?.message ?? "", detail: null, mayRetry: false, retainsContent: false }}
+        />
+      </div>
+    );
+  else if (draftId === null || pickerOpen) chartBody = picker;
+  else if (draftRefusal) chartBody = <div className="an-data-card-wrap"><StateNotice title="Draft" state={aiNativeRefusalState(draftRefusal)} /></div>;
+  else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · pin a market context on 02 to draw previews · checks need no data</div>;
+  else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
+  else chartBody = <div className="an-chart" data-refine-chart>{svgChartAdapter.render(scene, handlers)}</div>;
+
+  const centre = (
+    <>
+      <div className="an-chart-status mono" data-chart-status>
+        {binding ? (
+          fixture ? <span className="an-chip grey" data-fixture-badge>FIXTURE BARS · synthetic</span> : <span className="an-chip">{binding.source_kind}</span>
+        ) : (
+          <span className="an-chip grey">data UNBOUND</span>
+        )}
+        {chartPreview ? (
+          <span className="an-chip teal" title={`${chartPreview.preview_id} · ${chartPreview.status} · ${PREVIEW_LABEL}`}>
+            {chartPreview.preview_id} · {chartPreview.mode === "REFACTOR_PARITY" ? "baseline dotted · candidate dashed" : chartPreview.status}
+          </span>
+        ) : null}
+      </div>
+      {chartBody}
+    </>
+  );
+
+  /* ------------------------------------------------------------------ dock */
+  const strip = (
+    <div className="an-refine-gates" role="group" aria-label="gates" data-gate-strip>
+      <span className="an-lbl">gates</span>
+      {chips.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          className={`an-chip an-chip-btn an-gate-chip ${item.tone}`}
+          title={item.title}
+          aria-label={item.ariaLabel}
+          aria-pressed={item.n !== null ? selectedGate === item.n : undefined}
+          data-gate={item.n ?? "NOT_RUN"}
+          onClick={() => (item.n === null ? undefined : setSelectedGate((prev) => (prev === item.n ? null : item.n)))}
+        >
+          {item.label}
+        </button>
+      ))}
+      <span className={`mono an-gate-line ${line.tone}`} data-gate-line title={line.text}>
+        {line.text}
+      </span>
+    </div>
+  );
+  const dockTools = (
+    <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
+      <button
+        type="button"
+        className="an-btn"
+        disabled={cta.action !== "CHECK" || !cta.enabled}
+        title={
+          registered
+            ? `registered bytes · checked by ${receipt?.gate_receipt_id ?? validation?.upstream_gates?.gate_receipt_id ?? "the receipt"} · read-only`
+            : cta.action === "CHECK"
+              ? cta.title
+              : validation?.upstream_gates
+                ? `already checked · ${validation.upstream_gates.gate_receipt_id} on these bytes`
+                : cta.reason ?? cta.title
+        }
+        data-action-id="authoring.validate"
+        onClick={() => void check()}
+      >
+        Check
+      </button>
+      <ToolbarAbsent label="Update chart" reason={target && target.source_digest === draft?.head.source_digest ? "candidate preview already on chart" : "preview.request runs on 02 Write · this focus reads the current preview"} />
+      <button type="button" className="an-btn quiet" title={dr === null ? "no source · nothing to review" : parentId ? `opens the ${parentId} → ${dr} diff in Source` : `opens ${dr} in Source`} onClick={() => update({ dockTab: "source" })}>
+        Review changes
+      </button>
+      <span className={`an-chip ${pack.resolved ? "plain" : "grey"}`} title={pack.title} data-runtime-pack>
+        {pack.label}
+      </span>
+    </div>
+  );
+
+  const editorMode = registered ? "READ_ONLY" : "EDIT";
+  const saveBlocked = !sessionDraft ? "save through 02 Write · this draft is not the session's" : saveAffordance && !saveAffordance.enabled ? reasonText(saveAffordance.reason_code) : saveAffordance ? null : "save not offered in this session";
+  const sourceTab = (
+    <div data-refine-source>
+      {dockTools}
+      {strip}
+      {draft === null ? (
+        <span className="mono an-absent">source UNBOUND · pick a draft above</span>
+      ) : (
+        <>
+          {head && parent ? (
+            <DiffView before={parent.source_text} after={head.source_text} beforeLabel={parent.revision_id} afterLabel={head.revision_id} />
+          ) : parentId === null ? (
+            <span className="mono an-note">{dr} is the first checkpoint · no parent revision to diff</span>
+          ) : (
+            <span className="mono an-note">reading the parent revision…</span>
+          )}
+          <SourceEditor
+            revision={head ? { revision_id: head.revision_id, source_text: head.source_text, source_digest: head.source_digest } : null}
+            mode={editorMode}
+            onSave={registered ? undefined : saveSource}
+            onReloadHead={() => void refetchDraft()}
+            onBranch={registered ? () => void branch() : undefined}
+            saveBlockedReason={saveBlocked}
+          />
+        </>
+      )}
+    </div>
+  );
+  const inputs = inputRows(target);
+  const dock = {
+    source: sourceTab,
+    inputs: (
+      <div data-refine-inputs>
+        {dockTools}
+        <div className="mono an-note">{INPUTS_HEAD}</div>
+        {inputs ? (
+          inputs.map((row) => <Kv key={row.name} k={row.name} v={`${row.kind} ${row.range} · pin ${row.pin ?? "not pinned"}`} width={96} />)
+        ) : (
+          <span className="mono an-absent">NOT_EVALUATED · no preview contract on these bytes</span>
+        )}
+        <div className="mono an-note">{EXAMPLE_PINS}</div>
+        <Kv k="selected by" v="QuantBT UNBOUND" absent title="nothing selected · no run bound" width={96} />
+      </div>
+    ),
+    problems: (
+      <div data-refine-problems>
+        {dockTools}
+        {strip}
+        <ul className="an-refine-problems">
+          {problems.map((row) => (
+            <li key={row.key} className="an-refine-problem" data-problem={row.chip}>
+              <span className={`an-chip ${row.tone}`}>{row.chip}</span>
+              <span className="mono" title={row.title}>
+                {row.text}
+              </span>
+              {row.nativeCode ? <span className="an-chip red mono" data-native-code>{row.nativeCode}</span> : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ),
+    plots: (
+      <div data-refine-plots>
+        {dockTools}
+        <div className="mono an-note">{PLOTS_HEAD}</div>
+        {bindingRows(head?.plot_binding ?? null).map((row) => (
+          <div key={row} className="mono an-console-line">
+            {row}
+          </div>
+        ))}
+        <div className="mono an-absent">helpers · {HELPER_NOT_COMPUTED}</div>
+      </div>
+    ),
+    console: (
+      <div data-console>
+        {dockTools}
+        <div className="mono an-note">{CONSOLE_HEAD}</div>
+        {validation?.upstream_parse ? (
+          <div className="mono an-console-line">
+            parse · {validation.revision_id} · {validation.upstream_parse.source_file_ref} · {validation.upstream_parse.parse_ok ? "ok" : "parse_ok false"} · expires {utcTime(validation.upstream_parse.expires_at_utc_ms)}
+          </div>
+        ) : (
+          <div className="mono an-absent">{dr === null ? "parse · NOT_RUN · no source selected" : `parse · ${dr} · NOT_RUN`}</div>
+        )}
+        {validation?.upstream_gates ? (
+          <div className="mono an-console-line">gates · {validation.upstream_gates.gate_receipt_id} · {gateCounts(validation.upstream_gates.gates)}</div>
+        ) : (
+          <div className="mono an-absent">gates · NOT_RUN</div>
+        )}
+        {parityOnHead?.e2 ? (
+          <div className="mono an-console-line">
+            E2 parity · {parityOnHead.preview_id} · {parityOnHead.e2.compared_bars} bars · {parityOnHead.e2.differing_bars} differ
+          </div>
+        ) : null}
+        {receipt ? (
+          <div className="mono an-console-line">
+            register · {receipt.alpha_version_id} · {receipt.lifecycle_state} · Import receipt{receipt.mode === "REUSED_EXISTING" ? " · reused" : ""}
+          </div>
+        ) : null}
+        <div className="mono an-absent">{RUN_LOG}</div>
+      </div>
+    ),
+  };
+
+  /* ---------------------------------------------------------- conversation */
+  const entries = conversationEntries(projection);
+  const receiptEntries = projection.receipts;
+  const checkpointCard = draft ? (
+    <Card
+      kind="Checkpoint"
+      chip="teal"
+      title={`${dr} · ${version ?? "version not parsed"} · ${registered ? "registered" : "workspace draft"}`}
+      status={{ label: draft.head.kind === "APPLY" ? "APPLIED" : draft.head.kind, tone: "teal" }}
+      data="checkpoint"
+      foot={
+        <ActionRow
+          className="an-refine-card-actions"
+          label="Checkpoint actions"
+          trail={[
+            {
+              name: "Review changes",
+              label: "Review changes",
+              state: { enabled: true, reason: null, detail: null },
+              variant: "quiet",
+              does: parentId ? `opens the ${parentId} → ${dr} diff in Source` : `opens ${dr} in Source`,
+              onClick: () => update({ dockTab: "source" }),
+            },
+            {
+              name: "Test parity",
+              label: "Test parity",
+              actionId: "preview.request",
+              variant: "quiet",
+              does: `preview.request · REFACTOR_PARITY · ${parentId ?? "parent"} against ${dr} · same pins, data, warmup and loader · preview lane · nothing goes to QuantBT`,
+              state:
+                parentId === null
+                  ? { enabled: false, reason: `no parent revision · parity compares the parent with ${dr}`, detail: null }
+                  : bindingRef === null
+                    ? { enabled: false, reason: reasonText("AI_NATIVE_REASON_NO_MARKET_BINDING"), detail: null }
+                    : target === null
+                      ? { enabled: false, reason: "no target preview on the chart · pins and window come from it", detail: null }
+                      : conversation.mode === "ASK"
+                        ? { enabled: false, reason: "Ask never edits · switch to Build", detail: null }
+                        : { enabled: true, reason: null, detail: null },
+              onClick: () => void runParity(),
+            },
+          ]}
+        />
+      }
+    >
+      <Kv k="from" v={draft.head.proposal_id ? `${draft.head.proposal_id} · applied on 02` : `${draft.head.kind.toLowerCase()} · ${draft.head.author.toLowerCase()}`} width={64} />
+      <Kv k="bytes" v={`${dr} · ${digest8(draft.head.source_digest)}`} title={draft.head.source_digest} width={64} />
+      <Kv k="preview" v={target ? `${target.preview_id} · ${target.status}` : "NOT_EVALUATED"} absent={target === null} width={64} />
+      <Kv k="gates" v={validation?.upstream_gates ? `${validation.upstream_gates.gate_receipt_id} · ${gateCounts(validation.upstream_gates.gates)}` : "NOT_RUN · Check candidate"} absent={!validation?.upstream_gates} width={64} />
+    </Card>
+  ) : null;
+
+  const parityCard = parityOnHead ? (() => {
+    const model = parityModel(parityOnHead);
+    return (
+      <Card kind="E2 parity" chip="gold" title={model.previewId} status={{ label: model.verdict, tone: model.tone }} data="parity">
+        {model.rows.map((row) => (
+          <Kv key={row.k} k={row.k} v={row.v} absent={row.absent} width={72} />
+        ))}
+      </Card>
+    );
+  })() : null;
+
+  const reviewCard =
+    reviewOpen && validation && draft ? (
+      <div className="an-msg" data-entry="review">
+        <div className="who">
+          <span className="agent">review</span>
+          <span>{time(validation.created_at_utc_ms)}</span>
+        </div>
+        <div className="txt">{reviewMessage(validation.revision_id)}</div>
+        <Card
+          kind="Registration"
+          chip="gold"
+          title={`${draft.alpha_id ?? draft.draft_id} · ${version ?? "version not parsed"}`}
+          status={{ label: "NOT_REGISTERED", tone: "grey" }}
+          data="review"
+          foot={
+            <div className="an-refine-card-actions" role="group" aria-label="Registration review">
+              <button ref={registerRef} type="button" className="an-btn accent" title={REGISTER_TITLE} disabled={registering} aria-busy={registering || undefined} onClick={() => void register()} data-action-id="alpha.register_draft">
+                {REGISTER_LABEL}
+              </button>
+              <button
+                type="button"
+                className="an-btn quiet"
+                title={CANCEL_TITLE}
+                onClick={() => {
+                  focusCtaOnClose.current = true;
+                  setReviewOpen(false);
+                }}
+              >
+                {CANCEL_LABEL}
+              </button>
+            </div>
+          }
+        >
+          <Kv k="bytes" v={`${validation.revision_id} · ${digest8(validation.source_digest)}`} title={validation.source_digest} width={64} />
+          <Kv k="version" v={version ? `${version} · declared in the source` : "version not parsed · read at registration"} absent={version === null} width={64} />
+          <Kv
+            k="gates"
+            v={
+              validation.upstream_gates
+                ? `${validation.upstream_gates.gate_receipt_id} · ${gateCounts(validation.upstream_gates.gates)} · expires ${utcTime(validation.upstream_gates.expires_at_utc_ms)}`
+                : `NOT_RUN · ${validation.statement}`
+            }
+            title={validation.upstream_gates ? utcFull(validation.upstream_gates.expires_at_utc_ms) : undefined}
+            width={64}
+          />
+          <Kv k="parity" v={parityText.v} absent={parityText.absent} width={64} />
+          <Kv k="evidence" v={EVIDENCE_NONE} width={64} />
+          <Kv k="scope" v={SCOPE_REGISTRATION} width={64} />
+        </Card>
+      </div>
+    ) : null;
+
+  const reusedLine =
+    receipt?.mode === "REUSED_EXISTING"
+      ? validation?.outcome === "REGISTERED_BYTES" && validation.source_digest === receipt.source_digest
+        ? validation.statement
+        : REUSED_SHORT
+      : null;
+  const registeredCard =
+    registered && receipt ? (
+      <div className="an-msg" data-entry="registered">
+        <div className="who">
+          <span className="agent">registry</span>
+          <span>{time(receipt.registered_at_utc_ms)}</span>
+        </div>
+        <div className="txt">{registeredMessage(receipt.alpha_version_id, receipt.lifecycle_state, receipt.revision_id)}</div>
+        <Card
+          kind="Registration"
+          chip="green"
+          title={receipt.alpha_version_id}
+          status={{ label: receipt.lifecycle_state, tone: receipt.lifecycle_state === "DRAFT" ? "green" : "gold" }}
+          data="registered"
+          foot={
+            <div className="an-refine-card-actions">
+              <AbsentAction label="Prepare experiment" reason={PREPARE_REASON} does={prepareTitle(receipt.alpha_version_id)} variant="quiet" />
+              <button type="button" className="an-btn quiet" title={BRANCH_TITLE} onClick={() => void branch()}>
+                {BRANCH_LABEL}
+              </button>
+            </div>
+          }
+        >
+          {reusedLine ? <Kv k="registry" v={reusedLine} width={72} /> : null}
+          <Kv k="version" v={`${receipt.version_label ?? "version not published"} · registered`} width={72} />
+          <Kv k="from" v={`${receipt.revision_id} · ${digest8(receipt.source_digest)}`} title={receipt.source_digest} width={72} />
+          <Kv
+            k="gates"
+            v={receipt.gate_receipt_id ? `${receipt.gate_receipt_id}${validation?.upstream_gates?.gate_receipt_id === receipt.gate_receipt_id ? ` · ${gateCounts(validation.upstream_gates.gates)}` : ""}` : `NOT_RUN · ${REUSED_SHORT}`}
+            absent={receipt.gate_receipt_id === null}
+            width={72}
+          />
+          <Kv k="parity" v={parityText.v} absent={parityText.absent} width={72} />
+          <Kv k="receipt" v={`Import receipt · replayed ${receipt.replayed ? "true" : "false"}`} title={`${receipt.registration_id} · ${receipt.mode}${receipt.recovered ? " · recovered" : ""}`} width={72} />
+          <Kv k="evidence" v={EVIDENCE_NONE} width={72} />
+          <Kv k="activation" v={ACTIVATION_TEXT} title={`activation ${receipt.activation}`} width={72} />
+        </Card>
+        {branched ? (
+          <div className="mono an-note" role="status" data-branched>
+            opened · {branched.draft_id} · head {branched.head.revision_id} · edit it on{" "}
+            <Link to={sessionId ? writePath(sessionId) : AI_NATIVE_WRITE}>02 Write</Link>
+          </div>
+        ) : null}
+      </div>
+    ) : registered ? (
+      <div className="an-msg" data-entry="registered-pending">
+        <div className="txt mono">registration {registrationId ?? "not named"} · reading the receipt · nothing is shown as registered before it is read</div>
+      </div>
+    ) : null;
+
+  const conversationPanel = (
+    <>
+      {workspace.conflict ? <ReloadNotice refusal={workspace.conflict} onReload={workspace.reloadAfterConflict} /> : null}
+      {sessionId !== null && workspace.snapshotState.state !== "available" && workspace.snapshotState.state !== "stale" ? (
+        <div style={{ padding: "8px 12px" }}>
+          <StateNotice title="Session snapshot" state={workspace.snapshotState} />
+        </div>
+      ) : null}
+      {draft === null ? (
+        <div className="an-msg">
+          <div className="who">
+            <span className="agent">agent</span>
+          </div>
+          <div className="txt">No candidate is open. Pick a draft in this workspace, or ask a question: the chat works without a source.</div>
+        </div>
+      ) : null}
+      {entries.map((entry) => {
+        if (entry.kind === "turn") return <TurnMessage key={entry.turn.key} turn={entry.turn} runtimeLabel={projection.runtimeLabel} />;
+        if (entry.kind === "interaction") {
+          const interaction = entry.interaction;
+          return (
+            <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
+              <InteractionCard interaction={interaction} affordance={conversation.replyAffordance(interaction)} onReply={(answers) => conversation.reply(interaction, answers)} />
+            </div>
+          );
+        }
+        return null;
+      })}
+      {receiptEntries.map((item) => (
+        <div key={item.key} className="an-msg" data-entry="receipt">
+          <div className="who">
+            <span className="agent">agent · tool</span>
+            <span>{time(item.atUtcMs)}</span>
+          </div>
+          <ReceiptCard entry={item} />
+        </div>
+      ))}
+      {checkpointCard ? <div className="an-msg" data-entry="checkpoint">{checkpointCard}</div> : null}
+      {parityCard ? <div className="an-msg" data-entry="parity">{parityCard}</div> : null}
+      {reviewCard}
+      {registeredCard}
+      {view === "expired" ? (
+        <div className="mono an-reason" role="status" data-expired-note>
+          {EXPIRED_NOTE}
+        </div>
+      ) : null}
+      {refusals.length > 0 ? (
+        <div className="an-banner" role="alert" data-refine-refusal>
+          {refusals.map((item) => (
+            <span key={item.action} className="mono">
+              {item.action} · not done · {item.details?.native_code ? `${item.details.native_status ?? item.status} ${item.details.native_code} · ` : item.code ? `${item.code} · ` : ""}
+              {item.message}
+              {item.retryHint ? ` · ${item.retryHint}` : ""}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div className="an-line" data-next-line>
+        {flagOffReason ? `Next: ${flagOffReason}` : nextLine(view, reviewOpen)}
+      </div>
+    </>
+  );
+
+  /* -------------------------------------------------------------- activity */
+  const selectedTask = snapshot?.selected.task_id ?? null;
+  const controlAffordance = snapshot
+    ? findAffordance(snapshot.available_actions, "tasks.control", selectedTask) ?? findAffordance(snapshot.available_actions, "tasks.control")
+    : null;
+  const controls: RowControl[] = [
+    {
+      name: "Stop agent",
+      label: "Stop agent",
+      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle"),
+      variant: "quiet",
+      actionId: "tasks.control",
+      does: "stops the next model / tool turn · never cancels a QuantBT run",
+      onClick: () => void conversation.control("STOP"),
+    },
+    { name: "Pause", label: "Pause", state: { enabled: false, reason: `${NO_EXPERIMENT} yet`, detail: null }, variant: "quiet" },
+    { name: "Steer", label: "Steer", state: { enabled: false, reason: `${NO_EXPERIMENT} yet`, detail: null }, variant: "quiet" },
+    { name: "Resume", label: "Resume", state: { enabled: false, reason: "agent idle · nothing to resume", detail: null }, variant: "quiet" },
+    { name: "Branch", label: "Branch", state: { enabled: false, reason: `${NO_EXPERIMENT} yet`, detail: null }, variant: "quiet" },
+  ];
+  const localRows: { key: string; at: number | null; label: string; tone: string; detail: string }[] = [];
+  if (validation) {
+    localRows.push({
+      key: `val-${validation.validation_id}`,
+      at: validation.created_at_utc_ms,
+      label: validation.outcome === "FAIL" || validation.outcome === "PARSE_FAILED" ? "blocked by contract" : "validating source",
+      tone: validation.outcome === "FAIL" || validation.outcome === "PARSE_FAILED" ? "red" : "teal",
+      detail: validation.upstream_gates
+        ? `parse ${validation.upstream_gates.source_file_ref} · gates ${validation.upstream_gates.gate_receipt_id} · ${gateCounts(validation.upstream_gates.gates)}`
+        : validation.statement,
+    });
+  }
+  if (parityOnHead?.e2) {
+    localRows.push({ key: `par-${parityOnHead.preview_id}`, at: parityOnHead.updated_at_utc_ms, label: "validating source", tone: "teal", detail: `E2 parity · ${parityOnHead.preview_id} · ${parityOnHead.e2.differing_bars} of ${parityOnHead.e2.compared_bars} bars differ` });
+  }
+  if (receipt) localRows.push({ key: `reg-${receipt.registration_id}`, at: receipt.registered_at_utc_ms, label: "registered", tone: "green", detail: `${receipt.alpha_version_id} · ${receipt.lifecycle_state}` });
+  localRows.sort((left, right) => (left.at ?? 0) - (right.at ?? 0));
+  const nowDetail =
+    reviewOpen ? `${REGISTER_LABEL} · registration scope` : view === "registered" ? receipt ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state}` : "reading the receipt" : cta.label;
+  const activityPanel = (
+    <div className="an-activity">
+      <div className="an-controls">
+        <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {conversation.controlNote ? <span className="mono an-note" role="status">{conversation.controlNote}</span> : null}
+        <span className="mono an-note" style={{ fontStyle: "italic" }}>cancel run · NOT_AVAILABLE · Run Progress only</span>
+      </div>
+      <div data-activity-list>
+        {projection.activity.map((row, index) => (
+          <div key={`${row.type}-${row.sequence}-${index}`} className="an-activity-row" data-activity-row={row.type}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span className="mono an-note">{time(row.atUtcMs) ?? `seq ${row.sequence}`}</span>
+              <span className={`an-chip ${row.tone}`} title={row.title}>{row.label}</span>
+            </div>
+            <span className="mono" style={{ fontSize: 10.5 }}>{row.detail}</span>
+          </div>
+        ))}
+        {localRows.map((row) => (
+          <div key={row.key} className="an-activity-row" data-activity-row="refine">
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span className="mono an-note">{time(row.at) ?? "now"}</span>
+              <span className={`an-chip ${row.tone}`}>{row.label}</span>
+            </div>
+            <span className="mono" style={{ fontSize: 10.5 }}>{row.detail}</span>
+          </div>
+        ))}
+        <div className="an-activity-row" data-activity-row="now">
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span className="mono an-note">now</span>
+            <span className={`an-chip ${chip.tone}`} title={chip.title}>{chip.label}</span>
+          </div>
+          <span className="mono" style={{ fontSize: 10.5 }}>{nowDetail}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  /* --------------------------------------------------------------- context */
+  const contextPanel = (
+    <div style={{ padding: "8px 12px" }} data-context-panel>
+      <Kv
+        k="source"
+        v={draft ? (registered && receipt ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state} · ${digest8(receipt.source_digest)}` : `${dr} · ${version ?? "version not parsed"} · ${digest8(draft.head.source_digest)}`) : "UNBOUND"}
+        absent={draft === null}
+        width={64}
+      />
+      <Kv k="data" v={binding ? `${binding.symbol} ${binding.timeframe} · ${binding.source_kind}` : "UNBOUND · no market context"} absent={binding === null} width={64} />
+      <Kv k="run" v="UNBOUND" absent title="nothing selected · no run bound" width={64} />
+      <Kv k="pack" v={pack.resolved ? "alpha-source v1 · analyzer current · loader current" : "NOT_RESOLVED"} absent={!pack.resolved} title={pack.title} width={64} />
+      <Kv k="gates" v={validation?.upstream_gates ? `${validation.upstream_gates.gate_receipt_id} · ${gateCounts(validation.upstream_gates.gates)}` : "NOT_RUN"} absent={!validation?.upstream_gates} width={64} />
+      <Kv k="evidence" v={EVIDENCE_NONE} title="registration reads no evidence (RV45-04)" width={64} />
+    </div>
+  );
+
+  /* -------------------------------------------------------------- composer */
+  const composerChips: ComposerChip[] = [
+    { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null },
+    { label: "@source", title: () => (draft ? `@source → ${dr} · ${digest8(draft.head.source_digest)}` : "@source · UNBOUND · no source"), on: () => draft !== null },
+    { label: "@indicator", title: () => `@indicator · ${HELPER_NOT_COMPUTED}`, on: () => false },
+    { label: "@run", title: () => "@run · UNBOUND · nothing selected", on: () => false },
+    { label: "@window", title: () => "@window · UNBOUND · no run selected · no windows", on: () => false },
+  ];
+  const composerActions = (
+    <>
+      <AbsentAction label="Prepare experiment" reason={PREPARE_REASON} does={prepareTitle(registeredVersion ?? "the registered version")} variant="quiet" />
+      <AbsentAction label="Find counterexamples" reason="not comparable · align the binding first" variant="quiet" />
+      <AbsentAction label="Send to full verification" reason={registered ? PREPARE_REASON : "needs a registered version"} variant="quiet" />
+    </>
+  );
+
+  const dockTabs = [
+    { id: "source" as const, label: "Source" },
+    { id: "inputs" as const, label: "Inputs" },
+    { id: "problems" as const, label: problemCount > 0 ? `Problems · ${problemCount}` : "Problems" },
+    { id: "plots" as const, label: "Plots" },
+    { id: "console" as const, label: "Console" },
+  ];
+
+  return (
+    <AiNativeShell
+      screenTitle={SCREEN_TITLE}
+      screenId="03 Refine Candidate"
+      currentStep="03"
+      activity={chip}
+      selectedWork={`selected · ${draft ? dr : "nothing"} · ${validation?.upstream_gates?.gate_receipt_id ?? "no gate receipt"}`}
+      identityHead={identityHead}
+      identityRest={identityRest}
+      headerCta={headerCta}
+      routeChip={
+        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view lives in 00 Loop Map">
+          route · capability on the Loop Map
+        </Link>
+      }
+      layers={layers}
+      tools={tools}
+      inspector={inspector}
+      toolbar={toolbar}
+      centre={centre}
+      dockStatus={`${dr ?? "no source"} · ${view.replace("_", " ")}`}
+      dockTabs={dockTabs}
+      initialDockTab="source"
+      dock={dock}
+      conversation={conversationPanel}
+      activityPanel={activityPanel}
+      contextPanel={contextPanel}
+      composer={<Composer controlAffordance={controlAffordance} chips={composerChips} placeholder="Ask about the chart, or describe a change to the draft…" actions={composerActions} />}
+      footerLeft={`${PREVIEW_LABEL}${fixture ? ` · ${FIXTURE_FOOTER}` : ""}`}
+      footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      overlay={
+        <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region>
+          {liveText}
+        </div>
+      }
+    />
+  );
+}
