@@ -8,7 +8,7 @@ ANX-03 · wave 1 · Data/Candle reader and bounded analysis scratchpad: market c
 **Base approved SHA / current branch / HEAD SHA:**
 - Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (BR-00 ANSWERED).
 - Current branch: `feat/ai-native/anx-00-01-thanhvuong`, pushed head `f17ab8e4` before this wave (S2 pushed).
-- HEAD SHA after this wave: PENDING. `patches/s3w1-over-f17ab8e4.patch` (sha256-16 `8847db0e6ec90b27`, 90 `diff` headers, 67 new and 23 modified files, +27 489 −80 by `git apply --numstat -p1`) lands as 5 commits from `commit_plan_s3w1.py` (`IMPL:COMMIT_PLAN.md` "S3 wave 1"); SHAs recorded by a follow-up docs commit.
+- HEAD SHA after this wave: `4a8980e6` (commits `cf298d2a`, `6dce3356`, `e48c95f3`, `353a7b8d`, `4a8980e6` over `f17ab8e4`; scope guard over the range 99 rows PASS; SHAs recorded by a follow-up docs commit). `patches/s3w1-over-f17ab8e4.patch` (sha256-16 `8847db0e6ec90b27`, 90 `diff` headers, 67 new and 23 modified files, +27 489 −80 by `git apply --numstat -p1`) lands as 5 commits from `commit_plan_s3w1.py` (`IMPL:COMMIT_PLAN.md` "S3 wave 1"); SHAs recorded by a follow-up docs commit.
 
 **HiFi/spec version / upstream contract snapshot / bridge version:**
 - Hi-fi v5.0-P4 unchanged; no screen drawn in wave 1.

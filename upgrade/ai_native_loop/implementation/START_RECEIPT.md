@@ -6,7 +6,7 @@ S2 wave 1 (ANX-02 readers, receipts, lexical index, evaluation cases, 2026-10-23
 
 S2 wave 2 (ANX-02 profile records, exposure ledger, screen 05, migrations renumbered to 145/146/147 by DX-87, 2026-10-23): patch `patches/s2w2-over-ae463ed0.patch` (sha256-16 `a534d626750d142d`, 53 files (amended 2026-10-23, PV6)) over `ae463ed0`, 6 commits from `commit_plan_s2w2.py`, commits `ea9700be..f78ab7d3` (6) + `02d0f178` (SHA record) on the server, pushed 2026-10-23, guard over the range 64 rows PASS; (amended 2026-10-23, PV6) server DB lane PASS on the server test cell, 11 files, 245 passed, 0 skipped; PV6 browser round over a stub API PASS in rounds 2 and 3, findings `5a67c0fe83f6fe65` / `1ee59a660662e4d9`; scope guard 53 rows, 0 FAIL; status stays READY.
 
-S3 wave 1 (ANX-03 market context, analysis jobs, governor, Python worker, 2026-10-23): patch `patches/s3w1-over-f17ab8e4.patch` (sha256-16 `8847db0e6ec90b27`, 90 files) over `f17ab8e4`, 5 commits from `commit_plan_s3w1.py`, SHAs PENDING; Mac lane 269 passed / 19 skipped, server DB lane 13 files 288 passed 0 skipped, worker unittest 83 on four Pythons, scope guard 90 rows PASS; screen 02 Path B is wave 2; status stays READY.
+S3 wave 1 (ANX-03 market context, analysis jobs, governor, Python worker, 2026-10-23): patch `patches/s3w1-over-f17ab8e4.patch` (sha256-16 `8847db0e6ec90b27`, 90 files) over `f17ab8e4`, 5 commits from `commit_plan_s3w1.py`, commits `cf298d2a..4a8980e6` (5) pushed 2026-10-23, guard 99 rows PASS; Mac lane 269 passed / 19 skipped, server DB lane 13 files 288 passed 0 skipped, worker unittest 83 on four Pythons, scope guard 90 rows PASS; screen 02 Path B is wave 2; status stays READY.
 
 ```yaml
 schema_version: ai_native.start_receipt.v1
