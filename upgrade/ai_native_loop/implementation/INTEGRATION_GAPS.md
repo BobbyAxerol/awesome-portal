@@ -32,6 +32,14 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-25 | No validating contracts fixture for the DX-S2-B2-3 cases: historical search and freeze, what-if basis, evidence series, `WINDOW_EXECUTION`, release-candidate pack | wave 2 fixture views | FIXTURE sessions of those reads | **OPEN · Q_UPSTREAM_REQUEST**: typed `NOT_AVAILABLE_IN_FIXTURE`, never an invented fixture |
 | BR-26 | Current-source upstream cursors reach about 650 characters while the AI continuation is capped at 2 048; a continuation that must carry two upstream cursors may not encode | ANX-02 | paged current-source reads in `read-tools-2.ts` | **OPEN · T_IN_SCOPE**: the read answers `CONTINUATION_NOT_ENCODABLE` with `complete=false` and asks for narrower arguments; F5-03 |
 | BR-27 | Read operations without an S2 tool: the generator's first `[SUY RA]` map listed 21; the lead checked the map against the executors on 2026-10-23 and regenerated the report, which now lists 20 uncovered in code (list in the BR-27 block) | later ANX-02 wave | questions on datasets, preflight, setup options, progress stream and console, window analytics and compare, companions, publications, report export | **OPEN · T_IN_SCOPE**: candidate tools for a later wave; until then those fields are not reachable by the agent and the report says so |
+| BR-28 | Migration prefix collision: the ai-native files `1723680000100/101/102` shared prefixes with three research migrations and sorted before them, so node-pg-migrate refuses a database that already ran the research files | before any shared database | every ai-native migration | **RESOLVED 2026-10-23 by rename (DX-87)**: `1723680000145/146/147`; residual risk for Bobby: a later upstream file taking 145–147 |
+| BR-29 | `AI_NATIVE_REF_ACCESS` is still bound to `AdmitAllRefAccess`; profile ref resolution and the ALPHA check of `GET profiles/{alpha_id}` fall back to it | ANX-02 exit gate | `POST observations` / `assessments` / `decisions`, `GET profiles/{alpha_id}` | **OPEN · T_IN_SCOPE**: membership checked first; refs pinned in the actor's own session resolve; anything else is admitted by the port (DX-S2-B3-5, DX-S2-B3-14) |
+| BR-30 | Exposure ledger writes only the TOOL channel: no PROMPT, CARD or SUMMARY rows, no context blocks, no summary closure, no row for a tool output without a card | before compaction or summaries reach the model | holdout bookkeeping, HF-V11-11 | **OPEN · T_IN_SCOPE**: the ledger is a lower bound of what the model saw; nothing on screen or in a record claims "untouched" |
+| BR-31 | Guide v1.1 §17.6 fields missing from the frozen exposure contract: dataset, window and label coverage, source availability time, exposure purpose, evaluation unit and information set, branch; holdout touch per evaluation unit is not derivable | ANX-07 | exposure-aware answers, compaction | **OPEN · T_IN_SCOPE**: conservative `EXPOSURE_REQUIRES_REVIEW` on any incomplete, truncated or absent read |
+| BR-32 | `receipt_read_at_utc_ms` of a profile ref is taken from the request and never checked against the session's event log | ANX-02 exit gate | `OBSERVATION_VALUE_UNSOURCED` guard | **OPEN · T_IN_SCOPE**: the ref must still resolve (BR-29); a client could cite a read time that has no persisted receipt |
+| BR-33 | No agent write path, no retract, no tombstone for profile records (guide v1.1 §17.5) | ANX-07 | agent-proposed observations, user corrections | **OPEN · T_IN_SCOPE**: user writes only, `RECORDED`; `AGENT` / `PROPOSED` exist in the contract but no route writes them |
+| BR-34 | Screen 05 inputs the backend does not publish yet: `SnapshotAxes.evidence` / `review` are constants `UNBOUND` / `NOT_REQUESTED`; `ContextPatchRequest` has no lane field; receipts and cards carry no C06 values; no run-bound Evidence Hub deep link with lane and cursor (VD-F05-1, VD-F05-2) | ANX-02 wave 3 | 05 readiness chip, lane select, C06 cells, `Open in Evidence Hub` | **OPEN · T_IN_SCOPE + Q_UPSTREAM_REQUEST (deep link)**: lane as a `UI_SELECTION` pin, C06 cells read from the Hub in the browser (DX-82), CTA opens the run's Evidence route |
+| BR-35 | Verification: the server must accept the FE-composed `evidence_ref` `<run>@<revision>#<lane>/metrics/<metric>` on `POST observations` | before PV6 | `Save lesson` | **RESOLVED 2026-10-23 by test (amended 2026-10-23, PV6)**: `ai-native-profile.spec.ts` describe `S2-B3 · BR-35 screen 05 Save lesson with a browser-composed evidence_ref`, 3 tests, and PV6 Save lesson POST 201; residual for the AI Native backend owner: the rule is `session.contract.ts:1090` `z.string().min(1).max(200)` with no grammar check (F5-36) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -153,7 +161,7 @@ Locators: `7818d563:` = Bobby's baseline tree (research code is read-only and un
   reported_by: thanhvuong
   upstream_owner: thanhvuong drafts the SQL, bobby (Q, platform) schedules it under the owner role
   category: T_IN_SCOPE
-  upstream_contract_ref: S2W1:apps/control-api/migrations/1723680000101_ai-native-rag-v1.sql:76-87 append-only guards, GRANT SELECT, INSERT to portal_research_runtime
+  upstream_contract_ref: S2W1:apps/control-api/migrations/1723680000101_ai-native-rag-v1.sql:76-87 (renamed to 145/146/147 on 2026-10-23, DX-87) append-only guards, GRANT SELECT, INSERT to portal_research_runtime
   consumer_operation: research.search_lexical
   expected_capability: an owner-role job that deletes builds superseded for longer than a retention window
   observed_response_or_missing_contract: no job; superseded builds stay
@@ -219,4 +227,145 @@ Locators: `7818d563:` = Bobby's baseline tree (research code is read-only and un
   affected_actions: [agent answers that need those fields]
   safety_behavior_until_resolved: the fields stay unreachable by the agent; the report states the reachable share per group
   acceptance_test_ref: HF-V11-02, HF-V11-03
+```
+
+## S2 wave 2 blocks (2026-10-23, ANX-02 profile records, exposure ledger, screen 05)
+
+Locators: `S2W2:` = the branch after `patches/s2w2-over-ae463ed0.patch` (sha256-16 `a534d626750d142d`, 53 `diff` headers, on `ae463ed0`, amended 2026-10-23, PV6); `BE/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`. Profile and exposure rules cite guide v1.1 §17.3–§17.6 (`GUIDE11`). Every block is `baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de`.
+
+```yaml
+- gap_id: BR-28
+  status: RESOLVED
+  resolved_at: 2026-10-23
+  resolution: rename (DX-87)
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong; bobby (Q, platform) for the residual note
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - 7818d563:apps/control-api/migrations/1723680000100_research-full03-product-qualification.sql
+    - 7818d563:apps/control-api/migrations/1723680000101_research-full04-mode-recipes.sql
+    - 7818d563:apps/control-api/migrations/1723680000102_research-full04-full-sample-exposure.sql
+    - newest upstream file 1723680000144_execution-pending-recall-control.sql
+  consumer_operation: node-pg-migrate up on any database that already ran the research files
+  expected_capability: ai-native migrations sort after every upstream migration already applied
+  observed_response_or_missing_contract: "the ai-native files 100/101/102 sort before the research files of the same prefix (`ai` < `research`); node-pg-migrate answers `Not run migration … is preceding already run migration` (the migrate CLI has an N09 preflight precedent)"
+  minimal_reproduction: "[SUY RA] apply the research migrations, then the ai-native 100 file, on one database; not reproduced on a shared database because none ever ran the old names"
+  requested_upstream_change: "[ĐỀ XUẤT] Bobby: keep 145…147 free upstream, or tell thanhvuong before an upstream file takes them; DX-20's reserved range 100…199 never held"
+  affected_actions: []
+  safety_behavior_until_resolved: "renamed to S2W2:apps/control-api/migrations/1723680000145_ai-native-session-v1.sql, 1723680000146_ai-native-rag-v1.sql, 1723680000147_ai-native-profile-v1.sql; only disposable test databases ever applied the old names (ANX-01 and wave 1 harness)"
+  residual_risk: a later upstream migration numbered 145, 146 or 147 collides again
+  acceptance_test_ref: server DB lane of wave 2, PASS (amended 2026-10-23, PV6): 11 files, 245 passed, 0 skipped; migrations 145–147 applied in order on a disposable database of the server test cell
+- gap_id: BR-29
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S2W2:apps/control-api/src/ai-native/ai-native.module.ts:98 { provide: AI_NATIVE_REF_ACCESS, useClass: AdmitAllRefAccess }
+    - S2W2:apps/control-api/src/ai-native/context/ref-access.ts:28 AdmitAllRefAccess
+  consumer_operation: aiNativeObservationCreateV1, aiNativeAssessmentCreateV1, aiNativeDecisionCreateV1 ref resolution; aiNativeProfileGetV1 ALPHA check
+  expected_capability: a resolver that answers from the research read ACL of the actor for a run or alpha that is not pinned in the cited session
+  observed_response_or_missing_contract: the port admits every ref; ANX-01 F2-07 already noted that `DENIED` is unreachable until ANX-02 binds a resolver
+  minimal_reproduction: 'test `ai-native-profile.spec.ts::refuses an unresolvable ref: nothing named, another alpha, a foreign session, or a run the ref-access port denies` uses a denying stub; the module binding admits all'
+  requested_upstream_change: "[ĐỀ XUẤT] T: bind a resolver over the in-process readers (membership + a scope read of the run or alpha), no new upstream contract"
+  affected_actions: [Save lesson, record assessment, propose decision, open profile]
+  safety_behavior_until_resolved: membership re-checked first; a ref pinned in the actor's own session of the same workspace resolves; the record keeps the ref verbatim
+  acceptance_test_ref: HF-V11-12
+- gap_id: BR-30
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - GUIDE11 §17.6 channels tool, prompt, chart, attachment, summary; summary inherits the closure of its sources
+    - S2W2:apps/control-api/src/ai-native/profile/exposure.service.ts:97 exposureRowsFor (TOOL rows from persisted cards only)
+  consumer_operation: exposure ledger
+  expected_capability: rows for PROMPT (context blocks), CARD, SUMMARY (closure of the sources a summary used) and for tool outputs without a card
+  observed_response_or_missing_contract: only TOOL rows for persisted `tool.call.completed` events whose card parses
+  minimal_reproduction: 'test `ai-native-profile.spec.ts::writes one row per persisted tool.call.completed that carries a card, and none otherwise`'
+  requested_upstream_change: "[ĐỀ XUẤT] T: write PROMPT rows from the context compiler manifest, SUMMARY rows with the union of source exposures when compaction lands (ANX-07)"
+  affected_actions: [compaction, holdout-aware answers]
+  safety_behavior_until_resolved: the ledger is read as a lower bound; no `holdout_untouched` flag exists anywhere
+  acceptance_test_ref: HF-V11-11
+- gap_id: BR-31
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - GUIDE11 §17.6 branch/task, resource/ref/revision, dataset/window/label coverage, source availability time, delivery/usage time, channel, exposure purpose, policy decision; per evaluation unit and information set
+    - S2W2:apps/control-api/migrations/1723680000147_ai-native-profile-v1.sql:69-90 exposure_events columns
+  consumer_operation: exposure ledger, future compaction
+  expected_capability: the §17.6 fields on each row
+  observed_response_or_missing_contract: the frozen contract carries no coverage, source availability time, purpose, evaluation unit or information set, or branch; holdout touch per evaluation unit cannot be derived
+  minimal_reproduction: compare `AiNativeExposure` in the openapi with GUIDE11 §17.6
+  requested_upstream_change: "[ĐỀ XUẤT] T: `ai_native.exposure.v2` additive columns once readers publish coverage and availability time; until then no row claims them"
+  affected_actions: [holdout-aware answers]
+  safety_behavior_until_resolved: policy `EXPOSURE_REQUIRES_REVIEW` whenever the read is incomplete, truncated or has an absence
+  acceptance_test_ref: HF-V11-11
+- gap_id: BR-32
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref: S2W2:apps/control-api/src/ai-native/profile/profile.service.ts OBSERVATION_VALUE_UNSOURCED guard (DX-S2-B3-4)
+  consumer_operation: aiNativeObservationCreateV1
+  expected_capability: a PRESENT value counts as sourced only when one of its refs matches a persisted READ_RECEIPT or EVIDENCE card of the cited session (operation, ref, read time)
+  observed_response_or_missing_contract: any non-null `receipt_read_at_utc_ms` satisfies the guard
+  minimal_reproduction: "[SUY RA] POST observations with a PRESENT value and a ref whose read time has no matching event"
+  requested_upstream_change: "[ĐỀ XUẤT] T: match against the event log inside the write transaction"
+  affected_actions: [Save lesson]
+  safety_behavior_until_resolved: the browser cites only receipts it rendered (DX-83); the ref must resolve
+  acceptance_test_ref: 05-A02
+- gap_id: BR-33
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref: GUIDE11 §17.5 the user can edit or withdraw a note; retention keeps a tombstone
+  consumer_operation: profile records
+  expected_capability: an agent write path that stores `AGENT` / `PROPOSED` records through the gateway, a retract operation and a tombstone row
+  observed_response_or_missing_contract: routes write user records only (`USER`, `RECORDED`); nothing retracts or tombstones
+  minimal_reproduction: openapi lists six operations, none retracts
+  requested_upstream_change: "[ĐỀ XUẤT] T, ANX-07: agent tool `profile.propose_observation` (PROPOSE_CHANGE, user acceptance), `POST records/{id}/retract` appending a tombstone row"
+  affected_actions: [agent observations on 05, corrections]
+  safety_behavior_until_resolved: records are append-only and user-authored; an agent observation on screen stays proposed and is not saved
+  acceptance_test_ref: HF-V11-30
+- gap_id: BR-34
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong for the axes, the lane field and C06 values on receipts; codex / bobby (Q) for the run-bound Hub deep link
+  category: T_IN_SCOPE + Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S2W2:packages/contracts/openapi/ai-native-session.openapi.json SnapshotAxes.evidence, SnapshotAxes.review literals
+    - S2W2:packages/contracts/openapi/ai-native-session.openapi.json ContextPatchRequest (no lane)
+    - PACK:docs/screens/05_read_results.md §12 VD-F05-1, VD-F05-2
+  consumer_operation: screen 05 readiness chip, lane select, C06 cells, Open in Evidence Hub
+  expected_capability: axes that follow the receipts; a lane field on context patches; C06 values on the receipt or card; a deep link that lands on the run, lane and revision
+  observed_response_or_missing_contract: axes constant; lane recorded as `UI_SELECTION` pin `lane:<LANE>`; values read from the Hub in the browser; CTA opens the run's Evidence route without lane or cursor
+  minimal_reproduction: 'tests `readResults.test.tsx::records the lane as one UI_SELECTION pin, historical by default`, `::opens the Evidence Hub and replay through the allowlisted resolver, header and card alike`'
+  requested_upstream_change: "[ĐỀ XUẤT] T: derive axes from the receipts, add `lane` to ContextPatchRequest, carry C06 cells on the READ_RECEIPT card; Q: run-bound Hub route with lane and revision (VD-F05-1)"
+  affected_actions: [Open in Evidence Hub, lane select, Read historical lane, readiness chip]
+  safety_behavior_until_resolved: browser reads under the user's own access, keyed by actor and workspace; a read may upgrade readiness, never downgrade
+  acceptance_test_ref: 05-A07, 05-A12
+- gap_id: BR-35
+  status: RESOLVED   # (amended 2026-10-23, PV6)
+  resolved_at: 2026-10-23
+  resolution: "closed by test: S2W2:apps/control-api/test/ai-native-profile.spec.ts:829 describe `S2-B3 · BR-35 screen 05 Save lesson with a browser-composed evidence_ref`, 3 tests: zod and OpenAPI accept `#HISTORICAL`, `#CURRENT_SOURCE` and `@UNREVISIONED#HISTORICAL/oos_performance/…`; a POST built from the FE `available` fixture answers 201 with value and evidence_ref verbatim; the same POST with `receipt_read_at_utc_ms: null` answers 422 OBSERVATION_VALUE_UNSOURCED and stores nothing. Refs may omit `lane`; the `available` fixture receipt now carries `lane: HISTORICAL`. PV6 Save lesson POST 201 in the browser over the stub"
+  residual_risk: "evidence_ref is only z.string().min(1).max(200) at session.contract.ts:1090, no grammar check; residual for the AI Native backend owner (F5-36)"
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S2W2:apps/portal/frontend/src/features/ai-native/state/researchEvidence.ts:49 evidenceRefOf = `${runId}@${revision ?? "UNREVISIONED"}#${lane}/${path}`
+    - S2W2:apps/control-api/src/ai-native/context/readers/evidence.ts:87 evidenceRef, same grammar
+    - S2W2:apps/control-api/src/ai-native/session.contract.ts:1090 evidence_ref z.string().min(1).max(200)
+  consumer_operation: aiNativeObservationCreateV1 from Save lesson
+  expected_capability: a server spec posts the FE grammar with a realistic run id and revision and gets 201
+  observed_response_or_missing_contract: profile specs post `ev_<run>` only (`ai-native-profile.spec.ts:103`, `ai-native-profile.db.spec.ts:75`); static check matches the grammar and the zod bound
+  minimal_reproduction: add a case to `ai-native-profile.spec.ts` with `rrun_<32 hex>@<revision>#HISTORICAL/metrics/sharpe`
+  requested_upstream_change: "[ĐỀ XUẤT] T: that spec case; check the 200-character bound against the longest published revision"
+  affected_actions: [Save lesson]
+  safety_behavior_until_resolved: a 400 `AI_NATIVE_PROFILE_INVALID` would surface through the refusal mapper; nothing is stored
+  acceptance_test_ref: 05-A02 · PASS (amended 2026-10-23, PV6)
 ```

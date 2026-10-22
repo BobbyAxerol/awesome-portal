@@ -10,7 +10,7 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19 · aut
 | Route prefix | `/api/v1/quantbt/ai-native/*` (same-origin, session-scoped like research); CSRF header `x-portal-csrf` on every write (reuse `CSRF_HEADER` from `auth/cookies.ts`) |
 | Contracts | zod in `src/ai-native/*.contract.ts`; openapi `packages/contracts/openapi/ai-native-session.openapi.json` (operationIds below); generated `generated/ai-native-session.d.ts` via `generate:ai-native-session`; frontend alias `@portal/contracts-ai-native-session` |
 | Errors | `AiNativeError(code, message, status)` like `ResearchRunLibraryError`; codes `AI_NATIVE_<SURFACE>_<KIND>`; 403 and 404 share one neutral message (F-04 rule); 401 → session expired |
-| DB | schema `ai_native`, tables prefixed `ai_native_` inside it is not needed: schema name is the prefix; migration `1723680000100_ai-native-session-v1.sql`; runtime role grants identical to research pattern; no FK into `research.*` in ANX-01 (refs stored as text + `ref_kind`) |
+| DB | schema `ai_native`, tables prefixed `ai_native_` inside it is not needed: schema name is the prefix; migration `1723680000145_ai-native-session-v1.sql` (was `1723680000100_…` until 2026-10-23; renamed to 145/146/147 on 2026-10-23, DX-87); runtime role grants identical to research pattern; no FK into `research.*` in ANX-01 (refs stored as text + `ref_kind`) |
 | Reads | ETag + `private, no-cache` through `sendRevalidatable`; read admission through a new `BoundedResearchReadAdmission` instance owned by the module (not the research one) |
 | Writes | short transaction + `ai_native.outbox` row; idempotency by `(workspace_id, idempotency_key)` unique; CAS by `expected_revision` → `409 AI_NATIVE_REVISION_CONFLICT` |
 | Ids | `ses_`, `tsk_`, `trn_`, `att_`, `evt_`, `int_`, `ctx_`, `chk_`, `usg_` + 20 base32 chars, server-generated; never parsed by the browser |
@@ -19,7 +19,7 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19 · aut
 
 ## 2. Tables (migration v1, as implemented — DX-36)
 
-Migration `1723680000100_ai-native-session-v1.sql`. Columns below are the implemented v1 (DX-36 wrote back the extra table `command_receipts` and the extra columns the code needed); every `*_at` is `timestamptz`, every id is `xxx_` + 20 base32 characters checked by a `CHECK`.
+Migration `1723680000145_ai-native-session-v1.sql`. Columns below are the implemented v1 (DX-36 wrote back the extra table `command_receipts` and the extra columns the code needed); every `*_at` is `timestamptz`, every id is `xxx_` + 20 base32 characters checked by a `CHECK`.
 
 ```
 ai_native.sessions         (session_id pk, workspace_id → workspaces, owner_user_id → portal_users, title, mode ASK|BUILD, status ACTIVE|ARCHIVED,
@@ -227,8 +227,8 @@ Open on the catalog: the `request_summary` of `research.read_report` reads "noth
 
 | Item | As implemented | Locator |
 |---|---|---|
-| Tables | migration `1723680000101_ai-native-rag-v1.sql`: `ai_native.lexical_index_builds` (`build_id` `lxb_…`, `workspace_id` FK workspaces, `source_kind`, `source_revision` `lx1_<sha256>`, `watermark_utc_ms`, `built_at_utc_ms`, `entry_count` ≤ 5 000, `complete`, `built_by`; indexes by workspace and newest build) and `ai_native.lexical_index` (`build_id` FK, `workspace_id`, `entry_key`, `kind`, `text` ≤ 512, `source_operation`, `source_revision`, `ref_run_id`, `ref_alpha_id`, `watermark_utc_ms`, `built_at_utc_ms`; PK `(build_id, entry_key)`) | migration 101 |
-| Guards | insert trigger refuses an entry whose workspace or revision differs from its build (SQLSTATE 23514); append-only triggers on both tables as migration 100; runtime role `SELECT, INSERT` only; no FK into `research.*` | migration 101 |
+| Tables | migration `1723680000146_ai-native-rag-v1.sql`: `ai_native.lexical_index_builds` (`build_id` `lxb_…`, `workspace_id` FK workspaces, `source_kind`, `source_revision` `lx1_<sha256>`, `watermark_utc_ms`, `built_at_utc_ms`, `entry_count` ≤ 5 000, `complete`, `built_by`; indexes by workspace and newest build) and `ai_native.lexical_index` (`build_id` FK, `workspace_id`, `entry_key`, `kind`, `text` ≤ 512, `source_operation`, `source_revision`, `ref_run_id`, `ref_alpha_id`, `watermark_utc_ms`, `built_at_utc_ms`; PK `(build_id, entry_key)`) | migration 146 |
+| Guards | insert trigger refuses an entry whose workspace or revision differs from its build (SQLSTATE 23514); append-only triggers on both tables as migration 145; runtime role `SELECT, INSERT` only; no FK into `research.*` | migration 146 |
 | REAL build | up to 100 Run Library pages × 50 rows, capped at 5 000 entries: runs, labels, alphas, alpha versions, modes, strategies, reason codes; plus parameter names and absence codes seen in this workspace's receipts, at most 500, held in process memory (DX-S2-B2-9) | `lexical-index.ts` |
 | FIXTURE build | from the lineage and compare fixtures into the in-memory store only (DX-S2-B2-6) | `lexical-index.ts` |
 | Invalidation | before each search the first Run Library page is read and fingerprinted; rebuild when the fingerprint moved or the build is older than 15 min, at most once per minute per workspace; meanwhile the old build is served with `LEXICAL_INDEX_STALE`, `complete=false` (DX-S2-B2-4, BR-23) | `LEXICAL_REBUILD_MIN_INTERVAL_MS`, `LEXICAL_MAXIMUM_BUILD_AGE_MS` |
@@ -236,7 +236,7 @@ Open on the catalog: the `request_summary` of `research.read_report` reads "noth
 | ACL | membership checked before the build and before the search; a non-member probes nothing; entries never cross workspaces (memory test and DB spec) | `ai-native-readers-2.spec.ts`, `ai-native-rag.db.spec.ts` |
 | Caps | `LEXICAL_INDEX_CAPPED` when a build hit 5 000 entries or 100 pages; `LEXICAL_HITS_CAPPED` when more entries matched than returned | `lexical-index.ts` |
 | Receipt | `operation_id` = source read, `ref.revision` = fingerprint, `ref.etag` = build id, `complete` only without any absence (DX-S2-B2-8) | `lexical-index.ts` |
-| Retention | none; superseded builds stay until an owner-role job exists (BR-24) | migration 101 header |
+| Retention | none; superseded builds stay until an owner-role job exists (BR-24) | migration 146 header |
 
 ### 13.4 `research.read_evidence` section extension (DX-S2-B1-7)
 
@@ -250,3 +250,107 @@ Open on the catalog: the `request_summary` of `research.read_report` reads "noth
 | `claims` | not written | the run claim of the hub response; the card's `claims: "NOT_READ"` still means methodology claims, which need a PortalUser (BR-20) |
 | Card | `EVIDENCE` | unchanged (`EVIDENCE`, not `READ_RECEIPT`) |
 | Catalog | `READ_EVIDENCE_SECTIONS` 3 values | 6 values; six B1 rows follow `read_evidence`, then the nine B2 rows after the "S2-B2 rows below this line" marker |
+
+## 14. Profile and exposure operations (2026-10-23, ANX-02 wave 2: DX-80…DX-87, DX-S2-B3-1…15)
+
+Authority: S2_W2_COMMON frozen contract; guide v1.1 §17.3–§17.6; spec 05 §5 `Save lesson`. Code: `apps/control-api/src/ai-native/profile/*.ts` (controller 189 lines, service 512, repository 402, exposure service 198, memory store 157 for tests only), migration `1723680000147_ai-native-profile-v1.sql` (171 lines), openapi `ai-native-session.openapi.json` (six operations added, seventeen in total). Nothing here ran on PostgreSQL or a live Nest boot at writing (server DB lane NOT_RUN).
+
+### 14.1 Guards, in order, on every route
+
+| Step | Refusal | Note |
+|---|---|---|
+| `FEATURE_AI_NATIVE` | 404 `AI_NATIVE_NOT_ENABLED` | same as the session routes |
+| `SessionGuard` | 401 | Portal session |
+| origin and CSRF, POST only | 403 `AI_NATIVE_CSRF_REJECTED` | header `x-portal-csrf`; copy of the session controller check (DX-S2-B3-1) |
+| zod body / query | 400 `AI_NATIVE_PROFILE_INVALID` | DX-S2-B3-2 |
+| membership inside the transaction | 404 `AI_NATIVE_NOT_READABLE`, one neutral message | missing, foreign and denied read the same (F-04) |
+| store unavailable | 503 | |
+
+Controller `AiNativeProfileController` with `@UseFilters(AiNativeProfileErrorFilter)` under `/api/v1/quantbt/ai-native` (`profile.controller.ts:100-101`); `app.module.ts` untouched, the controller joins `AI_NATIVE_CONTROLLERS`; six rows appended to the R2 capability inventory (`route_count` 264 → 270).
+
+### 14.2 Operations
+
+| Method and path | operationId | Request | Success | Errors besides §14.1 |
+|---|---|---|---|---|
+| `GET profiles/{alphaId}` | `aiNativeProfileGetV1` | query `cursor?`; header `If-None-Match` | 200 `AiNativeAlphaProfile` + `ETag`, or 304 | ALPHA ref access after membership (DX-S2-B3-14, BR-29) |
+| `POST observations` | `aiNativeObservationCreateV1` | `AiNativeObservationCreateRequest` { alpha_id, run_id, session_id, assertion, value, method, scope, refs, idempotency_key? } | 201 `AiNativeObservation`, `review_status RECORDED`, author `USER` | 422 `PROFILE_REF_NOT_RESOLVABLE`, 422 `OBSERVATION_VALUE_UNSOURCED`, 409 `AI_NATIVE_IDEMPOTENCY_CONFLICT` |
+| `POST assessments` | `aiNativeAssessmentCreateV1` | `AiNativeAssessmentCreateRequest` { alpha_id, hypothesis, rivals, observation_ids, evidence_status, reasoning_summary, scope, refs, idempotency_key? } | 201 `AiNativeAssessment` | 422 `ASSESSMENT_EVIDENCE_INSUFFICIENT`, 422 `PROFILE_REF_NOT_RESOLVABLE`, 409 idempotency |
+| `POST decisions` | `aiNativeDecisionCreateV1` | `AiNativeDecisionCreateRequest` { alpha_id, decision, rationale, refs, assessment_ids, idempotency_key? } | 201 `AiNativeDecision`, always `PROPOSED` | 422 `PROFILE_REF_NOT_RESOLVABLE`, 409 idempotency |
+| `POST decisions/{decisionId}/accept` | `aiNativeDecisionAcceptV1` | `AiNativeDecisionAcceptRequest` { expected_profile_revision: `prv_…` \| null, idempotency_key? } | 200 `AiNativeDecisionAcceptResult` { schema_version, decision, profile_revision } | 409 `PROFILE_REVISION_CONFLICT` with `current_profile_revision` + `merge_view.accepted_since[]` (`AiNativeProfileConflictError`); 409 `DECISION_NOT_PROPOSED`, checked first; 409 `AI_NATIVE_REVISION_CONFLICT` after one retry of a concurrent write |
+| `GET sessions/{sessionId}/exposures` | `aiNativeExposureListV1` | query `cursor?`; header `If-None-Match` | 200 `AiNativeExposurePage` { schema_version, session_id, items ≤ 50, as_of_utc_ms, complete, continuation, etag }, or 304 | cursor of another session refused |
+
+Idempotency (DX-S2-B3-3): the four POSTs take an optional key; a replay with the same body returns the stored receipt through `command_receipts`; the same key with another body is 409. Every write appends an `audit_log` row (`PROPOSE_CHANGE`, `ACCEPT_DECISION`).
+
+### 14.3 Record contracts (zod `session.contract.ts`, openapi components)
+
+| Contract | Fields | Write guard |
+|---|---|---|
+| `AiNativeProfileRef` | `operation_id`, `ref { run_id?, alpha_id?, lane?, revision?, etag? }`, `receipt_read_at_utc_ms` integer \| null | names a run or the record's own alpha; resolves when pinned in the cited session, which is the actor's own in the same workspace, else `AI_NATIVE_REF_ACCESS`; foreign or missing session → 422 (DX-S2-B3-5) |
+| `AiNativeObservation` | `kind OBSERVATION`, `record_id obs_…`, workspace, alpha, run \| null, session \| null, `assertion` 1–2 000, `value` C06 union \| null, `method` \| null, `scope { lane, window, fold }`, `refs` 1–16, `author`, `review_status`, `created_at_utc_ms` | a PRESENT value needs a ref with non-null `receipt_read_at_utc_ms`, else 422 `OBSERVATION_VALUE_UNSOURCED` (DX-S2-B3-4, BR-32); `value_decimal` stored as the string sent |
+| `AiNativeAssessment` | `kind ASSESSMENT`, `asm_…`, hypothesis, rivals 0–8, `observation_ids` 1–32, `evidence_status PENDING \| INCONCLUSIVE \| SUPPORTED_IN_SCOPE \| CONTRADICTED_IN_SCOPE`, `review_status`, `reasoning_summary`, scope, refs, author | SUPPORTED or CONTRADICTED need an observation of the same workspace and alpha with a PRESENT value, else 422 `ASSESSMENT_EVIDENCE_INSUFFICIENT` |
+| `AiNativeDecision` | `kind DECISION`, `dcn_…`, `decision CONTINUE \| PAUSE \| DEPRIORITIZE \| REVISE \| ACCEPT_FOR_NEXT_TEST`, rationale, refs, `assessment_ids` 0–16, `state PROPOSED \| ACCEPTED \| SUPERSEDED`, `proposed_by`, `accepted_by`, `accepted_at_utc_ms`, `profile_revision` | created `PROPOSED`; acceptance never changes any evidence or claim state |
+| `AiNativeAlphaProfile` | `schema_version ai_native.alpha_profile.v1`, workspace, alpha, `profile_revision`, observations, assessments, decisions, exposures, `as_of_utc_ms`, `complete`, `continuation`, `etag` | newest first, ≤ 50 per list, one alpha-bound cursor with a boundary per list; `complete` only on a first page with no cut (DX-S2-B3-13); exposures only from the actor's own sessions matched by `ref.alpha_id` or by run ids the alpha's records cite (DX-S2-B3-12) |
+| `AiNativeExposure` | `exp_…`, workspace, session, task, turn, tool_call, `channel TOOL \| PROMPT \| CARD \| SUMMARY`, `operation_id`, `group`, `source_kind`, `ref`, `complete`, `truncated`, `lane_state`, `delivered_at_utc_ms`, `policy` | written by the server only (DX-81) |
+
+Ids from `ids.ts`: prefixes `obs`, `asm`, `dcn`, `prv`, `exp`. Author comes from the Portal session (`USER`); `AGENT` and `PROPOSED` stay for a later agent write path (DX-S2-B3-6, BR-33).
+
+### 14.4 Memory lifecycle (DX-80, DX-S2-B3-7…9)
+
+| Step | Rows written |
+|---|---|
+| create decision | one `profile_records` row (kind DECISION) + `decision_states (decision_id, PROPOSED, NULL, actor)` |
+| accept against the current revision | `profile_revisions (prv_, revision_seq n+1, decision_id)` + `decision_states (…, ACCEPTED, prv_)`; the previously accepted decision of the alpha gets `decision_states (…, SUPERSEDED, superseding prv_)` |
+| accept against a stale revision | nothing; 409 with `accepted_since` = decisions from revisions after the expected one, all when null or unknown, newest first, ≤ 50 |
+| two concurrent accepts | `UNIQUE (workspace_id, alpha_id, revision_seq)` lets one win; the loser retries once, then 409 `AI_NATIVE_REVISION_CONFLICT` (no `SELECT … FOR UPDATE` for the runtime role) |
+| projection | latest state row per decision; the decision keeps the revision it was accepted under |
+
+### 14.5 Exposure policy and the gateway hook (DX-81, DX-S2-B3-11)
+
+| Item | As implemented | Locator |
+|---|---|---|
+| When | `AgentGateway.commit()` inside `store.withSystem`, right after `tx.appendEvents` and before return; one READ COMMITTED transaction holding the session row `FOR UPDATE` with the same `now`; SSE fanout after commit | `gateway/agent-gateway.ts:795-797` |
+| Which events | every persisted `tool.call.completed` (refused, executed or reused) whose card parses; one TOOL row per such event; a reused result in a retry writes another row | `exposure.service.ts:97` `exposureRowsFor` |
+| `READ_RECEIPT` card | operation, group, source kind, ref, complete, truncated, lane state copied verbatim | `exposure.service.ts:54` |
+| `EVIDENCE` card (NA-05) | operation `researchEvidenceHubGetV1`, group `evidence_claims`; complete only when the card says COMPLETE and AVAILABLE | same |
+| Policy | `EXPOSED` only for a complete, untruncated read with no absence; otherwise `EXPOSURE_REQUIRES_REVIEW`, lane state kept | `exposure.service.ts:49-50`; DB `CHECK` at migration 147 line 90 |
+| Atomicity | a failed exposure insert rolls the event back | DB spec `rolls the event back when its exposure row cannot be written (one transaction)` (NOT_RUN) |
+| Not written | PROMPT, CARD, SUMMARY channels, context blocks, summary closure, outputs without a card | BR-30, BR-31 |
+
+### 14.6 Migration `1723680000147_ai-native-profile-v1.sql`
+
+| Table | Columns and keys | Guards |
+|---|---|---|
+| `ai_native.profile_records` | `record_id` PK whose prefix matches `kind`; `workspace_id` FK workspaces; `alpha_id`; `kind OBSERVATION \| ASSESSMENT \| DECISION`; `run_id`; `session_id` FK sessions; `body` jsonb ≤ 262 144 bytes whose `record_id`, `kind`, workspace and alpha equal the columns; `author_user_id`; `author_source USER \| AGENT`; `created_at_utc_ms` bigint; list index newest first per (workspace, alpha, kind) | append-only trigger |
+| `ai_native.profile_revisions` | `profile_revision prv_` PK; workspace; alpha; `decision_id` UNIQUE FK records; `revision_seq` ≥ 1; `created_at_utc_ms`; UNIQUE `(workspace_id, alpha_id, revision_seq)` | append-only; target guard: names a DECISION of the same workspace and alpha (SQLSTATE 23514) |
+| `ai_native.decision_states` | `decision_id` FK records; `state PROPOSED \| ACCEPTED \| SUPERSEDED`; `profile_revision` FK revisions, NULL exactly for PROPOSED; `actor`; `at_utc_ms`; PK `(decision_id, state)` | append-only; target guard: names a decision record |
+| `ai_native.exposure_events` | frozen columns; `"group"`, `channel`, `source_kind`, `policy`, `lane_state` enums; `ref` jsonb ≤ 2 048 bytes; CHECK `EXPOSED` only when complete, not truncated, no lane state; indexes by session and by workspace | append-only; target guard: matches its session's workspace |
+
+All triggers reuse `ai_native.prevent_append_only_mutation()` from migration 145; one new guard function `ai_native.profile_decision_target_guard()`; runtime role `portal_research_runtime` `SELECT, INSERT` only; no FK into `research.*`; the down migration keeps the tables. Open on the file: its header still says "Additive to migrations 100 and 101" (line 5) and "like migration 100" (line 18), and migration 146 line 10 says "100)"; comment-only residue of the DX-87 rename, F5-33.
+
+## 15. Screen 05 reads (2026-10-23, ANX-02 wave 2: DX-82, DX-S2-A1-1…9)
+
+Screen 05 reads its own session (snapshot, activity, receipts) through the ANX-01 client, the profile and exposures through §14, and three Research reads in the browser under the user's own Portal session. It never computes a metric; values print as published (DX-85).
+
+| Read | Upstream operation | Client function, read-only import | Query key | 304 | 409 |
+|---|---|---|---|---|---|
+| Evidence Hub | `researchEvidenceHubGetV1` `GET /api/v1/quantbt/runs/{runId}/evidence` | `research/evidenceClient.ts` `evidenceApi.hub` | `["ai-native", actor, workspace, "research", "hub", runId]` | revalidated with the held ETag; `NOT_MODIFIED` keeps the held copy; a 304 with no copy re-reads once without a validator | refusal through `toResearchRefusal` |
+| Current-source evidence | `researchCurrentSourceEvidenceGetV1` `GET /api/v1/quantbt/runs/{runId}/current-source/evidence` | `evidenceApi.currentSource` | `[…, "research", "current-source", runId]`, enabled only when the lane is CURRENT_SOURCE | a 304 without a validator is an error | `ResearchLaneConflictError` returned as data `{ kind: "conflict", code, laneState }`, applied to this lane only |
+| Requested spec (window chip) | `researchRunRequestedSpecGetV1` `GET /api/v1/research/runs/{runId}/requested-spec` | `research/progressClient.ts` `progressApi.requestedSpec` → `retainedLane.ts` `walkForwardOf` | `[…, "research", "requested-spec", runId]` | none | refusal |
+| Alpha profile | `aiNativeProfileGetV1` | `api/aiNativeClient.ts` `profile` | `aiNativeKeys.profile(actor, workspace, alphaId)` | ETag | `stale` for profile conflicts (DX-S2-A1-8) |
+| Session exposures | `aiNativeExposureListV1` | `aiNativeClient.exposures` | `aiNativeKeys.exposures(actor, workspace, sessionId)` | ETag | none |
+| Save lesson | `aiNativeObservationCreateV1` | `aiNativeClient.createObservation` with `idempotency_key` | mutation | n/a | 409 idempotency → refusal copy |
+
+All three Research queries use `retry: false` and `refetchOnWindowFocus: false` (`state/useRunEvidence.ts:66-131`). `useEvidence` and `useRunIdentity` are not reused because they keep a component-state copy and a module map keyed without the actor (DX-S2-A1-9).
+
+Readiness per run and lane: `UNBOUND`, `NOT_READ`, `PENDING`, `ABSENT`, `PARTIAL`, `AVAILABLE`, `UNAVAILABLE_IN_LANE`. Receipts set it; a browser read may upgrade it, never downgrade it; a 409 applies to its own lane only; a historical and a current-source read are never merged (DX-S2-A1-3, 05-A12).
+
+C06 cells (`state/researchEvidence.ts`): historical lane `sharpe`, `max_drawdown_fraction`, `TRADE_COUNT` plus regimes, decay, WFO equity, claim family, certification; `notional unit` and `fill timing` print `not measured · inferred`. A PRESENT cell carries the published value string, unit and `evidence_ref` `<run>@<revision>#<lane>/<registry>/<metric>`, the same grammar as the wave 1 reader (`researchEvidence.ts:49`, `context/readers/evidence.ts:87`; BR-35); an absence keeps the read's state and native reason. Current-source lane: only `max_drawdown_fraction` has a value, unit `FRACTION` taken from the field name (`researchEvidence.ts:197`, F5-19).
+
+### 15.1 Amendments after PV6 and the BR-35 case (amended 2026-10-23, PV6)
+
+- `evidence_ref` on a PRESENT value is checked only as `z.string().min(1).max(200)` (`session.contract.ts:1090`); the server accepts `#HISTORICAL`, `#CURRENT_SOURCE` and `@UNREVISIONED#HISTORICAL/oos_performance/…` alike (`test/ai-native-profile.spec.ts:829`, 3 tests). No grammar check yet: F5-36. Refs may omit `lane`, which is optional; the `available` FE fixture receipt now carries `lane: "HISTORICAL"`.
+- Lane change on the wire, as PV6 recorded it: one `context.update` PATCH `{"expected_revision":1,"pin":[{"ref_kind":"UI_SELECTION","ref":"lane:CURRENT_SOURCE"}]}`; `Read historical lane` sends the matching `unpin`. After it resolves, a `role=status` line under `[data-results-head]` reads `lane: <lane> · <readiness>`, for example `lane: current-source · UNAVAILABLE_IN_LANE · 409`; it is empty after a reload.
+- Stop agent sends a body `{"control":"STOP","idempotency_key":…}`, which the PV6 stub applied.
+- The 05 dock is exactly `QuantBT Results / Source / Plots / Console`; the shell takes an optional `dockLead` prop so 05 shows no `Alpha Editor — Python` label in front.
+- Details drawer binding rows come from the session's own facts, verbatim or as a typed absence: source = the pinned ALPHA_VERSION / DRAFT / ALPHA, data = Hub `core.data`, clock = the requested-spec window, exposure = count + policy summary; an `audit` section lists from Activity the tools called with their receipt `operation_id`, approvals, transitions, model turns with usage. `ActivityRow.type` is added in `state/axes.ts` for it.
+- Fixture ids in the FE tests follow the contract grammar (DX-88); PV6 API stub bodies were validated against the zod contract, 102 / 102, while Research bodies were served from the FE fixtures without a zod check.

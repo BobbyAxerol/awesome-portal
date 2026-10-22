@@ -9,7 +9,7 @@ Locator legend. `SB` = sandbox worktree of `origin/docs/research-loop-plan` `d3d
 | Alias | Expands to |
 |---|---|
 | `SB:BE/` | `SB:apps/control-api/src/ai-native/` |
-| `SB:MIG` | `SB:apps/control-api/migrations/1723680000100_ai-native-session-v1.sql` |
+| `SB:MIG` | `SB:apps/control-api/migrations/1723680000145_ai-native-session-v1.sql` (named `1723680000100_…` until 2026-10-23; renamed to 145/146/147 on 2026-10-23, DX-87) |
 | `SB:FE/` | `SB:apps/portal/frontend/src/features/ai-native/` |
 | `SB:BT/` | `SB:apps/control-api/test/` |
 | `SB:FT/` | `SB:apps/portal/frontend/src/features/ai-native/__tests__/` |

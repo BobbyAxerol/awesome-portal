@@ -4,6 +4,8 @@ status: **READY** · prepared 2026-10-19 by thanhvuong · baseline received 2026
 
 S2 wave 1 (ANX-02 readers, receipts, lexical index, evaluation cases, 2026-10-23): patch `patches/s2w1-over-bb6d3165.patch` (sha256-16 `a54b6c232494c0e0`, 37 files) over `bb6d3165`, landing on the server as 5 commits from `commit_plan_s2.py`; commits `fa42f8b7..d309ef36` (5) on the server, guard 52 rows PASS, pushed 2026-10-23; status stays READY.
 
+S2 wave 2 (ANX-02 profile records, exposure ledger, screen 05, migrations renumbered to 145/146/147 by DX-87, 2026-10-23): patch `patches/s2w2-over-ae463ed0.patch` (sha256-16 `a534d626750d142d`, 53 files (amended 2026-10-23, PV6)) over `ae463ed0`, 6 commits from `commit_plan_s2w2.py`, SHAs pending; (amended 2026-10-23, PV6) server DB lane PASS on the server test cell, 11 files, 245 passed, 0 skipped; PV6 browser round over a stub API PASS in rounds 2 and 3, findings `5a67c0fe83f6fe65` / `1ee59a660662e4d9`; scope guard 53 rows, 0 FAIL; status stays READY.
+
 ```yaml
 schema_version: ai_native.start_receipt.v1
 status: READY

@@ -473,3 +473,44 @@ Wave 1 adds model READ tools, not screen actions: no row of §2 changes and no n
 | `RAG_COVERAGE_REPORT.md`, `tools/gen_coverage_report.py`, manifest 0.3.0 | generated coverage view and evaluation cases |
 | `F5_TODO.md`, `COMMIT_PLAN.md` "S2 wave 1" | follow-ups and commit order |
 | `apps/control-api/test/ai-native-readers-1.spec.ts` (22), `ai-native-readers-2.spec.ts` (38), `ai-native-rag-eval.spec.ts` (56), `ai-native-rag.db.spec.ts` (4, server cell) | control-api lane of the wave |
+
+## 8. ANX-02 S2 wave 2 addendum (2026-10-23, screen 05 built)
+
+Screen 05 Read results now exists at `/research/quantbt/ai-native/read-results[/:sessionId]` (DX-S2-A1-1). Each §2.5 row below names what the browser dispatches, the endpoint it reaches, the enable rule and the test that exercises it. Disabled reasons are verbatim from spec 05 §5 and §8.4 (DX-85). Paths under `apps/portal/frontend/src/features/ai-native/`; tests in `__tests__/readResults.test.tsx` (`read05`). Endpoints: `IMPL:API_AND_TOOL.md` §14, §15.
+
+### 8.1 §2.5 rows → implemented actions
+
+| §2.5 row (label) | Implemented action | Endpoint reached | Enabled when / disabled reason | Handler | Test |
+|---|---|---|---|---|---|
+| `Open in Evidence Hub` (header CTA, card) | `navigation.resolve` target `evidence_hub` through the allowlist | Research Evidence route of the run (no lane or cursor, BR-34) | run pinned and readiness not `PENDING` / `NOT_READ`; else `evidence pending · lane not published` or `UNBOUND · no run selected` | `screens/ReadResults.tsx`, `routes.ts` | `read05::opens the Evidence Hub and replay through the allowlisted resolver, header and card alike` |
+| `Open replay`, toolbar `Replay` | `navigation.resolve` target `execute_replay` (both, VD-F05-3) | Execute Replay route | run pinned | `ReadResults.tsx:272` | same test |
+| Lane select `historical` / `current-source` | `context.update` pin `UI_SELECTION` `lane:CURRENT_SOURCE`; historical = unpin (DX-S2-A1-2) | `aiNativeSessionContextPatchV1`; then `researchCurrentSourceEvidenceGetV1` in the browser | always; select names `· 409 conflict` when that lane refused | `state/readResults.ts` | `read05::switches the lane with one context.update (UI_SELECTION pin), and back with the unpin` |
+| `Read historical lane` | `context.update` unpin | `aiNativeSessionContextPatchV1`; `researchEvidenceHubGetV1` | current-source lane answered 409 | `ReadResults.tsx` | `read05::current-source · 409 with lane_state, QuantBT layer hidden, historical lane offered explicitly` |
+| Dock `QuantBT Results` tabs and metric cells | view state; opens on `QuantBT Results` once per mount (DX-S2-A1-7) | `researchEvidenceHubGetV1`, `researchCurrentSourceEvidenceGetV1`, `researchRunRequestedSpecGetV1` in the browser | n/a | `state/useRunEvidence.ts`, `state/researchEvidence.ts`, `ViewStateStore.tsx` | `read05::available · C06 PRESENT verbatim with its evidence ref, …` |
+| Dock toolbar `Check` / `Update chart` / `Review changes` / `Run with QuantBT` | none; disabled with the spec §5 strings | none | always disabled in this wave | `ReadResults.tsx` | `read05::draws every action of this wave that cannot run, disabled with its reason in text` |
+| `Open in Compare` | none; disabled | none | `one run bound · Compare needs two` | `ReadResults.tsx:95` | same test |
+| Dock `cancel run` | none | none | `cancel run · NOT_AVAILABLE · Run Progress only` (DX-05) | `ReadResults.tsx:98` | same test |
+| `Save lesson` → `Record observation` | `observations.create` | `aiNativeObservationCreateV1` with `idempotency_key` | ALPHA pinned and receipts on this run and lane; a PRESENT value cites one read dock cell; else inline `unsourced number blocked`, nothing sent (DX-83) | `ReadResults.tsx` `LessonForm`, `state/readResults.ts` `buildLesson` | `read05::sends Save lesson as POST observations: …`; `::blocks Save lesson inline when the cited cell was not read, and sends nothing`; `::refuses Save lesson without an alpha pin, with the reason on the card` |
+| `Retry review` | none (DX-86) | none | `NOT_AVAILABLE_IN_WAVE · retry review arrives with reviews.request · nothing rerun` | `ReadResults.tsx` | `read05::recover · …` |
+| `Test this claim`, `Quick QuantBT probe`, `Run this batch` | none | none | `NOT_AVAILABLE_IN_WAVE · runs go through 04 Verify` | `ReadResults.tsx` | `read05::draws every action …` |
+| `Analyze this`, `Find counterexamples`, `Compare with baseline`, `Keep this, try another direction` | none | none | `NOT_AVAILABLE_IN_WAVE` | `ReadResults.tsx` | same test |
+| `Send to full verification` | `navigation.resolve` target `new_run` via Research `runScreenPath` | New Run route | readiness `AVAILABLE` or `PARTIAL`; else `evidence pending · the run has not published results` | `ReadResults.tsx:103` | `read05::historical · …` |
+| Composer `Send`, `Ask` / `Build` | `conversation.send` (first Send on the cold route moves to the session route) | `aiNativeMessageSendV1` | as on 01 | `screens/StartResearch.tsx` `Composer` | `read05::opens cold with a session picker and evidence UNBOUND, never the latest run` |
+| `Stop agent`, `Pause`, `Steer`, `Resume`, `Branch` | `tasks.control` as on 01 | `aiNativeTaskControlV1` | Stop enabled on a RUNNING task; Pause / Steer / Branch disabled with reason | `actions/taskControl.ts` (01) | `read05::agent · live task: Stop offered, …` |
+| `Details ›`, `Receipts ›` | view state; modal drawers | none | always | `shell/Drawer.tsx`, `screens/ReceiptCard.tsx` | `read05::opens Details as a modal dialog, focuses Close, closes on Esc and returns focus to the opener` |
+| Composer chips `@chart` `@source` `@indicator` `@selected-range` | not drawn | none | n/a | none | none · F5-23 |
+
+### 8.2 State carriers of §3.5 now produced
+
+| §3.5 carrier | Produced by | Note |
+|---|---|---|
+| header chip | last Activity row and `axes.review` | axes still constants (BR-34) |
+| evidence readiness, metric cells | receipts per run and lane, upgraded by the browser read | never downgraded; 409 per lane |
+| lane chip, `QuantBT hidden · 409` | `UI_SELECTION` pin and the current-source 409 as data | `details.lane_state` shown |
+| window chip | `researchRunRequestedSpecGetV1` → `walkForwardOf` | raw ISO with `exclusive` (F5-16) |
+| finding card | `ProfileRecords` from `aiNativeProfileGetV1` | `review · PROPOSED`; `pair INSUFFICIENT_BINDING` |
+| exposure rows in Context | `aiNativeExposureListV1` | `older rows not loaded` when cut |
+
+### 8.3 Operations added to §4.1
+
+`profiles.read` → `aiNativeProfileGetV1`; `observations.create` → `aiNativeObservationCreateV1` (was `NEW*`); `assessments.create` → `aiNativeAssessmentCreateV1`, `decisions.create` → `aiNativeDecisionCreateV1`, `decisions.accept` → `aiNativeDecisionAcceptV1` (no 05 control yet; the recover view shows a PROPOSED decision without an accept control); `exposures.list` → `aiNativeExposureListV1`. Browser-side Research reads: `researchEvidenceHubGetV1`, `researchCurrentSourceEvidenceGetV1`, `researchRunRequestedSpecGetV1`.
