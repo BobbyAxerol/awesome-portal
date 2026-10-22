@@ -105,10 +105,12 @@ Input: `patches/s4w1-over-5342fed6.patch`, sha256-16 `8fbee17e953dd5c5`, 109 `di
 
 | # | Commit subject (from `commit_plan_s4w1.py`) | SHA |
 |---|---|---|
-| S4W1-1 | `feat(ai-native): drafts, revisions, proposals and preview/authoring contracts (ANX-04)` | pending |
-| S4W1-2 | `feat(ai-native): workspace drafts with CAS, proposals Apply/Reject, Undo checkpoints and draft tools (ANX-04)` | pending |
-| S4W1-3 | `feat(ai-native): previews on the analysis machinery, Check candidate, Register DRAFT and sources (ANX-04)` | pending |
-| S4W1-4 | `feat(ai-native): stdlib preview sandbox calling the exact upstream loader (ANX-04)` | pending |
-| S4W1-5 | `feat(ai-native): ChartAdapter with an SVG renderer, refusal and axis vocabulary for S4 (ANX-04)` | pending |
-| S4W1-6 | `test(ai-native): ANX-04 wave 1 lanes (drafts, authoring, DB specs, preview worker, chart adapter)` | pending |
-| S4W1-7 | `docs(ai-native): ANX-04 wave 1 report, decisions DX-111..134, gaps BR-50..58` | pending |
+| S4W1-1 | `feat(ai-native): drafts, revisions, proposals and preview/authoring contracts (ANX-04)` | `deeddf49` |
+| S4W1-2 | `feat(ai-native): workspace drafts with CAS, proposals Apply/Reject, Undo checkpoints and draft tools (ANX-04)` | `f9cad341` |
+| S4W1-3 | `feat(ai-native): previews on the analysis machinery, Check candidate, Register DRAFT and sources (ANX-04)` | `250ba6c0` |
+| S4W1-4 | `feat(ai-native): stdlib preview sandbox calling the exact upstream loader (ANX-04)` | `11854315` |
+| S4W1-5 | `feat(ai-native): ChartAdapter with an SVG renderer, refusal and axis vocabulary for S4 (ANX-04)` | `2a01ea23` |
+| S4W1-6 | `test(ai-native): ANX-04 wave 1 lanes (drafts, authoring, DB specs, preview worker, chart adapter)` | `0a538521` |
+| S4W1-7 | `docs(ai-native): ANX-04 wave 1 report, decisions DX-111..134, gaps BR-50..58` | `e758a1b9` |
+
+Ran on the server 2026-10-23: 7 commits `deeddf49..e758a1b9` over `5342fed6`, scope guard over the range 117 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
