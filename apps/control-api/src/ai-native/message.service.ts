@@ -19,7 +19,7 @@
  * `applied: false` with a reason.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
@@ -36,6 +36,7 @@ import { toolsForMode } from "./gateway/policy";
 import { AiNativeTurnWorker } from "./gateway/turn-worker";
 import { newAiNativeId } from "./ids";
 import { toPublicAttempt, toPublicEvent, toPublicInteraction, toPublicTask, toPublicTurn } from "./projection";
+import { AI_NATIVE_APPROVAL_HANDLER, type AiNativeApprovalHandler } from "./analysis/analysis.ports";
 import type {
   AiNativeEvent,
   AiNativeInteraction,
@@ -76,6 +77,8 @@ export class AiNativeMessageService {
     @Inject(AgentGateway) private readonly gateway: AgentGateway,
     @Inject(AiNativeTurnWorker) private readonly worker: AiNativeTurnWorker,
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE">,
+    /** S3-B1 (DX-97): creates the one analysis an answered `approval` describes; absent → an approval grants nothing. */
+    @Optional() @Inject(AI_NATIVE_APPROVAL_HANDLER) private readonly approvals: AiNativeApprovalHandler | null = null,
   ) {}
 
   async send(actor: AiNativeActor, sessionId: string, request: AiNativeMessageSendRequest): Promise<AiNativeTurnReceipt> {
@@ -429,6 +432,46 @@ export class AiNativeMessageService {
       validateAnswers(card, request.answers ?? [], request.skipped);
       const now = this.clock.now();
       const status = request.skipped ? "SKIPPED" as const : "ANSWERED" as const;
+      if (interaction.kind === "APPROVAL") {
+        // S3-B1 (DX-97): an approval answer grants (approve) or refuses (deny) exactly one analysis; no model continuation follows.
+        await tx.updateInteraction(interactionId, {
+          status,
+          answer: { answers: request.skipped ? [] : request.answers ?? [], skipped: request.skipped },
+          answered_by: actor.actorUserId,
+          answered_at: now,
+        });
+        await tx.insertCheckpoint({
+          checkpoint_id: newAiNativeId("chk"), task_id: task.task_id, turn_id: interaction.turn_id,
+          attempt_id: interaction.attempt_id, kind: "INTERACTION", tool_call_id: null,
+          payload: { interaction_id: interactionId, revision: interaction.revision, phase: status, effect: "GRANT_ONE_ANALYSIS" }, created_at: now,
+        });
+        await tx.updateTask(task.task_id, { state: "COMPLETED", state_reason: "ANALYSIS_APPROVAL_ANSWERED", updated_at: now });
+        const appended = await tx.appendEvents(session.session_id, [
+          {
+            task_id: task.task_id, turn_id: interaction.turn_id, attempt_id: interaction.attempt_id,
+            type: "interaction.answered",
+            payload: { interaction_id: interactionId, revision: interaction.revision, status, answered_at_utc_ms: now },
+          },
+          {
+            task_id: task.task_id, turn_id: interaction.turn_id, attempt_id: interaction.attempt_id,
+            type: "task.state_changed",
+            payload: { task_id: task.task_id, from: "WAITING_INPUT", to: "COMPLETED", reason_code: "ANALYSIS_APPROVAL_ANSWERED" },
+          },
+        ], now);
+        const updated = await tx.getInteraction(interactionId);
+        const agentTurn = await tx.getTurn(interaction.turn_id);
+        const result: AiNativeInteractionReplyResult = {
+          schema_version: "ai_native.interaction_reply.v1",
+          interaction: toPublicInteraction(updated!),
+          turn: agentTurn ? toPublicTurn(agentTurn) : null,
+          replayed: false,
+        };
+        await storeReceipt(tx, { workspaceId: session.workspace_id, idempotencyKey: request.idempotency_key, operationId,
+          actorUserId: actor.actorUserId, digest, response: result, at: now });
+        await audit(tx, { workspace_id: session.workspace_id, actor_user_id: actor.actorUserId, operation_id: operationId,
+          effect_class: "ANALYZE_BOUNDED", target_ref: interactionId, outcome: "APPLIED", reason_code: null, at: now });
+        return { result, events: appended.map(toPublicEvent), continued: false, approval: true, sessionId: session.session_id };
+      }
       await tx.updateInteraction(interactionId, {
         status,
         answer: { answers: request.skipped ? [] : request.answers ?? [], skipped: request.skipped },
@@ -475,10 +518,12 @@ export class AiNativeMessageService {
         actorUserId: actor.actorUserId, digest, response: result, at: now });
       await audit(tx, { workspace_id: session.workspace_id, actor_user_id: actor.actorUserId, operation_id: operationId,
         effect_class: "CONTEXT_ONLY", target_ref: interactionId, outcome: "APPLIED", reason_code: null, at: now });
-      return { result, events: appended.map(toPublicEvent), continued: true, sessionId: session.session_id };
+      return { result, events: appended.map(toPublicEvent), continued: true, approval: false, sessionId: session.session_id };
     });
     this.fanout.publish(outcome.sessionId, outcome.events);
     if (outcome.continued) this.worker.kick();
+    // S3-B1: after the approval answer committed, the handler creates the one approved analysis (deny creates nothing).
+    if ("approval" in outcome && outcome.approval && this.approvals) await this.approvals.onApprovalAnswered(interactionId).catch(() => undefined);
     return outcome.result;
   }
 

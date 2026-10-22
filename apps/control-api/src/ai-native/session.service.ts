@@ -23,6 +23,7 @@ import { z } from "zod";
 import { AiNativeError } from "./ai-native.error";
 import { AI_NATIVE_STORE } from "./ai-native.tokens";
 import { AiNativeClock } from "./clock";
+import { AI_NATIVE_COMPUTE_AXIS, type AiNativeComputeAxisReader } from "./analysis/analysis.ports";
 import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "./commands";
 import { sha256Digest } from "./context/canonical";
 import { buildManifest, changedComponents, markStale, normalizePins, refKey, staleComponents } from "./context/manifest";
@@ -86,6 +87,8 @@ export class AiNativeSessionService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Optional() @Inject(AI_NATIVE_REF_ACCESS) access?: AiNativeRefAccess | null,
     @Optional() @Inject(AI_NATIVE_EVIDENCE_READER) evidence?: AiNativeEvidenceReader | null,
+    /* S3-B1 (DX-96): the `compute` snapshot axis reader; absent (or analysis off) → no axis. */
+    @Optional() @Inject(AI_NATIVE_COMPUTE_AXIS) private readonly compute: AiNativeComputeAxisReader | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
     this.evidenceSource = evidence?.kind ?? null;
@@ -196,9 +199,13 @@ export class AiNativeSessionService {
         evidenceSource: this.evidenceSource,
       });
     });
+    // S3-B1: the compute axis is read after the session transaction (its own store); it never fails the snapshot.
+    const compute = this.compute ? await this.compute.axis(actor.actorUserId, body.workspace_id, sessionId) : null;
+    if (compute) body.axes = { ...body.axes, compute };
     return {
       body,
-      etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null]),
+      etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
+        ...(compute ? [compute] : [])]),
     };
   }
 

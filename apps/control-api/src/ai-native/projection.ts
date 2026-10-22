@@ -104,8 +104,28 @@ export function toPublicAttempt(row: AttemptRow): AiNativeTurnAttempt {
 }
 
 export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
-  const card = row.card as { title: string; questions: AiNativeInteraction["questions"] };
+  const card = row.card as { title: string; questions: AiNativeInteraction["questions"]; approval?: AiNativeInteraction["approval"] };
   const answer = row.answer as { answers?: AiNativeInteraction["answers"] } | null;
+  if (row.kind === "APPROVAL") {
+    // S3-B1 (DX-97): the estimate and allowance are public; the stored request (`card.pending`) never leaves the server.
+    return {
+      schema_version: "ai_native.user_interaction.v1",
+      interaction_id: row.interaction_id,
+      task_id: row.task_id,
+      turn_id: row.turn_id,
+      revision: row.revision,
+      context_revision: row.context_revision,
+      kind: "approval",
+      status: row.status,
+      title: card.title,
+      questions: card.questions,
+      effect: "GRANT_ONE_ANALYSIS",
+      answers: answer?.answers && answer.answers.length > 0 ? answer.answers : null,
+      answered_at_utc_ms: row.answered_at,
+      created_at_utc_ms: row.created_at,
+      ...(card.approval ? { approval: card.approval } : {}),
+    };
+  }
   return {
     schema_version: "ai_native.user_interaction.v1",
     interaction_id: row.interaction_id,

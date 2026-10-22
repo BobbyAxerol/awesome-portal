@@ -27,6 +27,7 @@
 import type { AiNativeContextRef } from "../session.contract";
 import { READ_TOOLS_1 } from "./read-tools-1";
 import { READ_TOOLS_2 } from "./read-tools-2";
+import { ANALYSIS_TOOLS } from "../analysis/analysis.tools";
 import type { ToolExecutionContext, ToolExecutionOutput } from "./tools";
 
 /** Inline output bound shared with `tools.ts` (same value, kept here to avoid a load-order cycle). */
@@ -144,6 +145,8 @@ export function aiNativeToolRegistry(): Readonly<Record<string, ToolRegistryEntr
     ...READ_TOOLS_1,
     // S2-B2 entries below this line.
     ...READ_TOOLS_2,
+    // S3-B1 analysis tools (market.*, analysis.execute).
+    ...ANALYSIS_TOOLS,
   });
   return registry;
 }

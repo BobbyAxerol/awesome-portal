@@ -1,0 +1,209 @@
+/**
+ * S3-B1 · analysis job dispatch (DX-95, DX-96).
+ *
+ * `AiNativeAnalysisOutboxService.flush` claims `ai_native.job_outbox` rows in
+ * creation order, takes an analysis_v1 reservation for each (the governor
+ * serializes the decision), builds the job document — the spec, the bars the
+ * spec reads (fetched and digested here, outside any transaction), the
+ * effective `labels_allowed`, the cutoff, the budget and the rendered code —
+ * and publishes it on `ai_native.analysis.v1` through the bound transport.
+ * Over capacity it gives the claim back and stops: the attempt stays QUEUED
+ * with its queue position. A job that cannot be built (bars unavailable,
+ * inconsistent bars) ends FAILED typed and releases its reservation.
+ *
+ * What it never does: mark an attempt RUNNING (only the worker's report or
+ * the runner's observed spawn does), retry a publish in a tight loop (a
+ * failed publish releases the reservation and leaves the claim to expire),
+ * hold a transaction across a bar read or a publish, or run while
+ * `FEATURE_AI_NATIVE` or `FEATURE_AI_NATIVE_ANALYSIS` is off.
+ */
+
+import { randomBytes } from "node:crypto";
+
+import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+
+import type { ControlApiConfig } from "../../config";
+import { CONTROL_API_CONFIG } from "../../tokens";
+import { AiNativeError } from "../ai-native.error";
+import { AiNativeClock } from "../clock";
+import { AI_NATIVE_ANALYSIS_LIMITS } from "../session.contract";
+import { AiNativeAnalysisJobSchema, type AiNativeAnalysisJob } from "./analysis.contract";
+import { AiNativeAnalysisIngestService, AiNativeAnalysisWakeup } from "./analysis.ingest";
+import { AI_NATIVE_ANALYSIS_SUBJECT, AI_NATIVE_ANALYSIS_TRANSPORT, type AiNativeAnalysisTransport } from "./analysis.ports";
+import { renderCode } from "./analysis.service";
+import { AI_NATIVE_ANALYSIS_STORE, TERMINAL_ANALYSIS_STATUSES, type AiNativeAnalysisStore, type AnalysisRow, type JobOutboxRow } from "./analysis.store";
+import { firstInvalidBar } from "./episodes.engine";
+import { AiNativeAnalysisGovernor } from "./governor.service";
+import { AiNativeMarketContextService } from "./market-context.service";
+
+export const AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS = 120_000;
+export const AI_NATIVE_ANALYSIS_SWEEP_MS = 5_000;
+
+export type DispatchConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS">;
+
+@Injectable()
+export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger("AiNativeAnalysisOutbox");
+  private readonly owner = `cp_${randomBytes(6).toString("hex")}`;
+  private running: Promise<number> | null = null;
+  private again = false;
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(
+    @Inject(AI_NATIVE_ANALYSIS_STORE) private readonly store: AiNativeAnalysisStore,
+    @Inject(AiNativeAnalysisGovernor) private readonly governor: AiNativeAnalysisGovernor,
+    @Inject(AiNativeMarketContextService) private readonly market: AiNativeMarketContextService,
+    @Inject(AI_NATIVE_ANALYSIS_TRANSPORT) private readonly transport: AiNativeAnalysisTransport,
+    @Inject(AiNativeAnalysisIngestService) private readonly ingest: AiNativeAnalysisIngestService,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(CONTROL_API_CONFIG) private readonly config: DispatchConfig,
+    @Inject(AiNativeAnalysisWakeup) wakeup: AiNativeAnalysisWakeup,
+  ) {
+    wakeup.on(() => this.kick());
+  }
+
+  private enabled(): boolean {
+    return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_ANALYSIS === "true";
+  }
+
+  onApplicationBootstrap(): void {
+    if (!this.enabled()) return;
+    this.timer = setInterval(() => this.kick(), AI_NATIVE_ANALYSIS_SWEEP_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  kick(): void {
+    if (!this.enabled()) return;
+    void this.flush().catch((error) => this.logger.error(error instanceof Error ? error.message : "flush failed"));
+  }
+
+  /** Dispatch until capacity or the outbox runs out; concurrent callers share one pass. Returns how many jobs were published. */
+  flush(): Promise<number> {
+    if (!this.enabled()) return Promise.resolve(0);
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      let published = 0;
+      try {
+        do {
+          this.again = false;
+          await this.governor.sweep();
+          for (;;) {
+            const now = this.clock.now();
+            const [row] = await this.store.withSystem((tx) => tx.claimOutbox(this.owner, 1, now - AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS, now));
+            if (!row) break;
+            const outcome = await this.dispatch(row);
+            if (outcome === "NO_CAPACITY") break;
+            if (outcome === "PUBLISHED") published += 1;
+          }
+        } while (this.again);
+      } finally {
+        this.running = null;
+      }
+      return published;
+    })();
+    return this.running;
+  }
+
+  private async dispatch(row: JobOutboxRow): Promise<"PUBLISHED" | "NO_CAPACITY" | "SKIPPED" | "FAILED"> {
+    const now = this.clock.now();
+    const admitted = await this.store.withSystem(async (tx) => {
+      const analysis = await tx.getAnalysis(row.analysis_id);
+      const current = (await tx.attemptStatesOf(row.attempt_id)).at(-1);
+      if (!analysis || !current || current.status !== "QUEUED") {
+        await tx.ackOutbox(row.outbox_id, now);
+        return { kind: "SKIP" as const };
+      }
+      const acquired = await this.governor.tryAcquire(tx, analysis, row.attempt_id, now);
+      if (!acquired.acquired) {
+        await tx.unclaimOutbox(row.outbox_id);
+        return { kind: "WAIT" as const };
+      }
+      return { kind: "GO" as const, analysis, ordinal: current.ordinal, fencing: current.fencing_token };
+    });
+    if (admitted.kind === "SKIP") return "SKIPPED";
+    if (admitted.kind === "WAIT") return "NO_CAPACITY";
+    let job: AiNativeAnalysisJob;
+    try {
+      job = await this.buildJob(admitted.analysis, row.attempt_id, admitted.ordinal, admitted.fencing);
+    } catch (error) {
+      const reason = error instanceof AiNativeError && error.code === "ANALYSIS_INPUT_BARS_INVALID" ? "INPUT_BARS_INVALID" : "INPUT_BARS_UNAVAILABLE";
+      await this.ingest.failByControl(row.attempt_id, "FAILED", reason,
+        reason === "INPUT_BARS_INVALID" ? "The source published an inconsistent bar; nothing was run." : "The bars this analysis reads could not be read; nothing was run.",
+        "DISPATCH_FAILED");
+      return "FAILED";
+    }
+    try {
+      await this.transport.publish(AI_NATIVE_ANALYSIS_SUBJECT, job);
+    } catch {
+      // No ack: the claim expires and a later flush retries; the slot is given back now.
+      await this.store.withSystem((tx) => this.governor.release(tx, row.attempt_id, "DISPATCH_FAILED", this.clock.now()));
+      return "FAILED";
+    }
+    await this.store.withSystem(async (tx) => {
+      const latest = (await tx.attemptStatesOf(row.attempt_id)).at(-1);
+      if (latest && (TERMINAL_ANALYSIS_STATUSES.has(latest.status) || latest.status === "RUNNING" || latest.status === "QUEUED")) {
+        await tx.ackOutbox(row.outbox_id, this.clock.now());
+      }
+    });
+    return "PUBLISHED";
+  }
+
+  /** The job document (DX-94): spec, bars read now and digested, effective labels, cutoff, budget, rendered code. */
+  async buildJob(analysis: AnalysisRow, attemptId: string, ordinal: number, fencing: number): Promise<AiNativeAnalysisJob> {
+    const spec = analysis.spec;
+    let bars: AiNativeAnalysisJob["bars"] = null;
+    let cutoff = spec.cutoff_utc_ms;
+    if (spec.inputs.binding_ref !== null) {
+      const binding = await this.store.withSystem(async (tx) => (await tx.getBinding(spec.inputs.binding_ref!))?.body ?? null);
+      if (!binding || binding.workspace_id !== analysis.workspace_id) throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "binding missing", 422);
+      const scan = await this.market.scan(binding, spec.inputs.cursor_from, spec.inputs.max_bars);
+      if (firstInvalidBar(scan.bars)) throw new AiNativeError("ANALYSIS_INPUT_BARS_INVALID", "inconsistent bar", 422);
+      cutoff = cutoff ?? binding.cutoff_utc_ms;
+      bars = {
+        binding_ref: binding.binding_ref,
+        source_kind: binding.source_kind,
+        symbol: binding.symbol,
+        timeframe: binding.timeframe,
+        interval_ms: binding.interval_ms,
+        range_start_utc_ms: binding.range.start_inclusive_utc_ms,
+        range_end_exclusive_utc_ms: binding.range.end_exclusive_utc_ms,
+        scan_start_utc_ms: scan.scanStartUtcMs,
+        bars: scan.bars,
+        gaps: scan.gaps,
+        coverage: scan.coverage,
+        next_cursor: scan.nextCursor,
+        digest: scan.digest,
+      };
+    }
+    return AiNativeAnalysisJobSchema.parse({
+      schema_version: "ai_native.analysis_job.v1",
+      analysis_id: analysis.analysis_id,
+      attempt_id: attemptId,
+      attempt_ordinal: ordinal,
+      fencing_token: fencing,
+      workspace_id: analysis.workspace_id,
+      spec,
+      labels_allowed: analysis.labels_allowed,
+      cutoff_utc_ms: cutoff,
+      seed: spec.seed,
+      bars,
+      budget: {
+        ...spec.budget,
+        inline_rows_max: AI_NATIVE_ANALYSIS_LIMITS.inlineRowsMax,
+        inline_bytes_max: AI_NATIVE_ANALYSIS_LIMITS.inlineBytesMax,
+        stdout_bytes: AI_NATIVE_ANALYSIS_LIMITS.tailChars,
+        stderr_bytes: AI_NATIVE_ANALYSIS_LIMITS.tailChars,
+      },
+      code: renderCode(spec),
+      issued_at_utc_ms: this.clock.now(),
+    });
+  }
+}

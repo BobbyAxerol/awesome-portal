@@ -1,0 +1,165 @@
+/**
+ * S3-B1 · LocalSubprocessRunner (DX-95; dev / test cells only, flag
+ * `FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`, default false).
+ *
+ * A transport that runs the worker package `apps/portal/backend/src/portal_api/ai_native`
+ * as a child process of the control-api:
+ *
+ *   <AI_NATIVE_ANALYSIS_PYTHON> -I <AI_NATIVE_ANALYSIS_WORKER_DIR>/worker.py
+ *     --job <staging>/<analysis_id>/<attempt_id>/job.json
+ *     --out <staging>/<analysis_id>/<attempt_id>/result.json
+ *     --artifact-dir <staging>/<analysis_id>/<attempt_id>/artifacts
+ *
+ * (`-I` isolated mode cannot import the package from the working directory,
+ * so the worker's `worker.py` launcher puts its own directory on `sys.path`;
+ * `-m ai_native_analysis.run_job` as first written in DX-95 does not work
+ * under `-I`.) `<staging>` is `<AI_NATIVE_ARTIFACT_ROOT>/staging`, or a
+ * directory under the OS temp dir when no root is configured (staged files
+ * then end NOT_PERSISTED). The child gets an empty environment except
+ * PATH / locale / hash seed: no proxy, no credential. It is killed (process
+ * group, SIGTERM then SIGKILL 2 s later) at `budget.wall_ms + 10 s`.
+ *
+ * The runner reports RUNNING only after the OS confirms the spawn, then
+ * ingests the result file through the same state machine as the ingress
+ * route. Exit codes of the worker: 0 result written; 2 command-line error;
+ * 3 result not writable; 4 no addressable ids. A missing or invalid result
+ * ends the attempt FAILED (`WORKER_RESULT_MISSING` / `WORKER_RESULT_INVALID`),
+ * a kill without a result TIMED_OUT (`WALL_TIME_LIMIT`), a spawn error
+ * FAILED (`RUNNER_SPAWN_FAILED`). It is not a sandbox: rlimits are applied by
+ * the worker itself on a best-effort basis; the container is the real
+ * enforcement (BR).
+ */
+
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { Inject, Injectable, Logger } from "@nestjs/common";
+
+import type { ControlApiConfig } from "../../config";
+import { CONTROL_API_CONFIG } from "../../tokens";
+import { AI_NATIVE_ANALYSIS_LIMITS } from "../session.contract";
+import { AiNativeAnalysisResultIngestSchema, type AiNativeAnalysisJob } from "./analysis.contract";
+import { AiNativeAnalysisIngestService, resolveFromRepository, stagingDirectory } from "./analysis.ingest";
+import type { AI_NATIVE_ANALYSIS_SUBJECT, AiNativeAnalysisTransport } from "./analysis.ports";
+
+export const LOCAL_RUNNER_KILL_GRACE_MS = 10_000;
+const SIGKILL_AFTER_MS = 2_000;
+
+export type LocalRunnerConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_WORKER_DIR" | "AI_NATIVE_ANALYSIS_PYTHON" | "AI_NATIVE_ARTIFACT_ROOT">;
+
+/** The exact argv the runner uses (exported for tests and the report). */
+export function localRunnerCommand(config: LocalRunnerConfig, files: { job: string; out: string; artifactDir: string }): { command: string; args: string[]; cwd: string } {
+  const workerDir = resolveFromRepository(config.AI_NATIVE_ANALYSIS_WORKER_DIR);
+  return {
+    command: config.AI_NATIVE_ANALYSIS_PYTHON,
+    args: ["-I", join(workerDir, "worker.py"), "--job", files.job, "--out", files.out, "--artifact-dir", files.artifactDir],
+    cwd: workerDir,
+  };
+}
+
+@Injectable()
+export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
+  readonly name = "LOCAL_SUBPROCESS" as const;
+  private readonly logger = new Logger("AiNativeLocalRunner");
+  private readonly inflight = new Set<Promise<void>>();
+
+  constructor(
+    @Inject(CONTROL_API_CONFIG) private readonly config: LocalRunnerConfig,
+    @Inject(AiNativeAnalysisIngestService) private readonly ingest: AiNativeAnalysisIngestService,
+  ) {}
+
+  available(): boolean {
+    return true;
+  }
+
+  /** Resolves when every child started by this runner has been reaped and ingested (tests). */
+  async whenIdle(): Promise<void> {
+    while (this.inflight.size > 0) await Promise.allSettled([...this.inflight]);
+  }
+
+  async publish(_subject: typeof AI_NATIVE_ANALYSIS_SUBJECT, job: AiNativeAnalysisJob): Promise<void> {
+    const root = this.config.AI_NATIVE_ARTIFACT_ROOT ? resolveFromRepository(this.config.AI_NATIVE_ARTIFACT_ROOT) : join(tmpdir(), "ai-native-analysis");
+    const { attemptDir, artifactDir } = stagingDirectory(root, job.analysis_id, job.attempt_id);
+    mkdirSync(artifactDir, { recursive: true });
+    const files = { job: join(attemptDir, "job.json"), out: join(attemptDir, "result.json"), artifactDir };
+    writeFileSync(files.job, JSON.stringify(job));
+    const run = this.run(job, files).finally(() => this.inflight.delete(run));
+    this.inflight.add(run);
+  }
+
+  private run(job: AiNativeAnalysisJob, files: { job: string; out: string; artifactDir: string }): Promise<void> {
+    const { command, args, cwd } = localRunnerCommand(this.config, files);
+    return new Promise<void>((resolveRun) => {
+      let stderr = "";
+      let killed = false;
+      let settled = false;
+      const child = spawn(command, args, {
+        cwd,
+        env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", PYTHONDONTWRITEBYTECODE: "1", PYTHONHASHSEED: "0" },
+        stdio: ["ignore", "ignore", "pipe"],
+        detached: true,
+      });
+      const killGroup = (signal: NodeJS.Signals) => {
+        try {
+          if (child.pid) process.kill(-child.pid, signal);
+        } catch {
+          // already gone
+        }
+      };
+      const timer = setTimeout(() => {
+        killed = true;
+        killGroup("SIGTERM");
+        setTimeout(() => killGroup("SIGKILL"), SIGKILL_AFTER_MS).unref();
+      }, job.budget.wall_ms + LOCAL_RUNNER_KILL_GRACE_MS);
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderr = (stderr + chunk.toString("utf8")).slice(-AI_NATIVE_ANALYSIS_LIMITS.tailChars);
+      });
+      const finish = async (work: () => Promise<unknown>) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          await work();
+        } catch (error) {
+          this.logger.warn(`ingest after run failed: ${error instanceof Error ? error.message : "unknown"}`);
+        }
+        resolveRun();
+      };
+      child.on("spawn", () => {
+        void this.ingest.ingest({
+          schema_version: "ai_native.analysis_result.v1", analysis_id: job.analysis_id, attempt_id: job.attempt_id, fencing_token: job.fencing_token,
+          status: "RUNNING", terminal_reason: null, artifacts: [], stdout_tail: "", stderr_tail: "", usage: null, reproducibility: null,
+          coverage: null, episode_set: null, failure: null,
+        }).catch(() => undefined);
+      });
+      child.on("error", () => {
+        void finish(() => this.ingest.failByControl(job.attempt_id, "FAILED", "RUNNER_SPAWN_FAILED", "The analysis worker could not be started.", "TERMINAL_RESULT", stderr));
+      });
+      child.on("close", (code) => {
+        void finish(async () => {
+          if (existsSync(files.out)) {
+            let parsed: ReturnType<typeof AiNativeAnalysisResultIngestSchema.safeParse> | null = null;
+            try {
+              parsed = AiNativeAnalysisResultIngestSchema.safeParse(JSON.parse(readFileSync(files.out, "utf8")));
+            } catch {
+              parsed = null;
+            }
+            if (parsed?.success && parsed.data.status !== "RUNNING") {
+              await this.ingest.ingest(parsed.data);
+              return;
+            }
+            await this.ingest.failByControl(job.attempt_id, "FAILED", "WORKER_RESULT_INVALID", `The worker wrote a result that does not match the contract (exit ${code ?? "signal"}).`, "TERMINAL_RESULT", stderr);
+            return;
+          }
+          if (killed) {
+            await this.ingest.failByControl(job.attempt_id, "TIMED_OUT", "WALL_TIME_LIMIT", "The worker was stopped at its wall limit before it wrote a result.", "TERMINAL_RESULT", stderr);
+            return;
+          }
+          await this.ingest.failByControl(job.attempt_id, "FAILED", "WORKER_RESULT_MISSING", `The worker exited (code ${code ?? "signal"}) without a result.`, "TERMINAL_RESULT", stderr);
+        });
+      });
+    });
+  }
+}

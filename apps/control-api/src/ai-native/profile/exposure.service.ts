@@ -35,6 +35,9 @@ import {
 } from "../session.contract";
 import type { AiNativeStore, AiNativeTx, EventRow, ExposureBoundary, ExposureRow } from "../session.store";
 
+/** S3-B1: the operation an `ANALYSIS_RECEIPT` exposure names (the analysis read the receipt summarises). */
+export const ANALYSIS_RECEIPT_OPERATION_ID = "aiNativeAnalysisGetV1";
+
 /** Page size of every exposure list (the profile uses the same bound). */
 export const EXPOSURE_PAGE_LIMIT = 50;
 
@@ -67,6 +70,25 @@ export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boo
       truncated,
       lane_state: card.absence?.lane_state ?? null,
       policy: exposurePolicy({ complete: card.complete, truncated, hasAbsence: card.absence !== undefined }),
+    };
+  }
+  if (card.kind === "ANALYSIS_RECEIPT") {
+    // S3-B1: an analysis result reached the model; complete only for a SUCCEEDED, COMPLETE, untruncated attempt.
+    const truncated = card.truncated || eventTruncated;
+    const complete = card.status === "SUCCEEDED" && card.coverage === "COMPLETE";
+    const ref: AiNativeProfileRefTarget = {
+      analysis_id: card.analysis_id,
+      ...(card.binding_ref !== null ? { binding_ref: card.binding_ref } : {}),
+    };
+    return {
+      operation_id: ANALYSIS_RECEIPT_OPERATION_ID,
+      group: "analysis_results",
+      source_kind: card.source_kind,
+      ref,
+      complete,
+      truncated,
+      lane_state: null,
+      policy: exposurePolicy({ complete, truncated, hasAbsence: card.terminal_reason !== null }),
     };
   }
   // NA-05 evidence card: complete only when the Hub said COMPLETE and AVAILABLE; claims are NOT_READ.

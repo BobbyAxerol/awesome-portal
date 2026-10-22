@@ -40,6 +40,12 @@ import {
   ReadSeriesArgumentsSchema,
   SearchLexicalArgumentsSchema,
 } from "./read-tools-2.args";
+import {
+  AnalysisExecuteArgumentsSchema,
+  MarketFindEpisodesArgumentsSchema,
+  MarketReadBarsArgumentsSchema,
+  MarketResolveContextArgumentsSchema,
+} from "../analysis/analysis.tools.args";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -93,7 +99,8 @@ export function modelMayInvoke(effect: PolicyEffectClass, mode: AiNativeSessionM
 
 export interface ToolDefinition<A extends z.ZodTypeAny = z.ZodTypeAny> {
   name: string;
-  effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED">;
+  /* S3-B1: ANALYZE_BOUNDED added for analysis.execute and market.find_episodes (DX-91). */
+  effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED" | "ANALYZE_BOUNDED">;
   arguments: A;
   arguments_schema_ref: string;
   /** The `tool.call.requested` summary the reader sees; never echoes arguments. */
@@ -250,6 +257,35 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments: SearchLexicalArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.search_lexical.args.v1",
     request_summary: "Search identifiers of this workspace by token prefix (at most 50 hits); not a semantic search",
+  },
+  // S3-B1 (ANX-03, DX-91…DX-97): market context reads and bounded analyses; executors in analysis/analysis.tools.ts.
+  {
+    name: "market.resolve_context",
+    effect_class: "READ_AUTHORIZED",
+    arguments: MarketResolveContextArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.market_resolve_context.args.v1",
+    request_summary: "Resolve a market context (symbol, timeframe, UTC range); the user pins it before it is read",
+  },
+  {
+    name: "market.read_bars",
+    effect_class: "READ_AUTHORIZED",
+    arguments: MarketReadBarsArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.market_read_bars.args.v1",
+    request_summary: "Read one bounded page of bars of a pinned market context; values verbatim",
+  },
+  {
+    name: "market.find_episodes",
+    effect_class: "ANALYZE_BOUNDED",
+    arguments: MarketFindEpisodesArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.market_find_episodes.args.v1",
+    request_summary: "Scan a pinned market context for episodes (at most 8 192 bars); counts toward the analysis allowance",
+  },
+  {
+    name: "analysis.execute",
+    effect_class: "ANALYZE_BOUNDED",
+    arguments: AnalysisExecuteArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.analysis_execute.args.v1",
+    request_summary: "Run one declared bounded analysis; counts toward the analysis allowance; never arbitrary code",
   },
 ]);
 

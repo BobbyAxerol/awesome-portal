@@ -504,6 +504,13 @@ export class AgentGateway {
         workspaceId: ctx.session.workspace_id,
         nowUtcMs: this.clock.now(),
         signal: run.abort.signal,
+        // S3-B1: identity of the live attempt for the persisting analysis tools.
+        sessionId: ctx.session.session_id,
+        taskId: ctx.task.task_id,
+        taskKind: ctx.task.kind,
+        turnId: ctx.agentTurn.turn_id,
+        attemptId: ctx.attempt.attempt_id,
+        toolCallId,
       });
       summary = output.summary;
       card = output.card ?? null;
@@ -682,6 +689,10 @@ export class AgentGateway {
     })], async (tx, now) => {
       await tx.updateAttempt(ctx.attempt.attempt_id, { status: "COMPLETED", terminal_reason: payload.terminal_reason, ended_at: now });
       await tx.updateTurn(ctx.agentTurn.turn_id, { status: "COMPLETED", completed_at: now });
+      // S3-B1 (DX-97): an analysis approval opened by a tool of this attempt keeps the task waiting for the user's answer.
+      const approval = (await tx.awaitingInteractions(ctx.session.session_id))
+        .some((row) => row.kind === "APPROVAL" && row.attempt_id === ctx.attempt.attempt_id);
+      if (approval) return this.moveTask(tx, ctx, "WAITING_INPUT", "AWAITING_ANALYSIS_APPROVAL", now);
       return this.moveTask(tx, ctx, "COMPLETED", payload.terminal_reason === "END_TURN" ? null : payload.terminal_reason, now);
     }, event.sequence);
     return { kind: "TERMINAL" };

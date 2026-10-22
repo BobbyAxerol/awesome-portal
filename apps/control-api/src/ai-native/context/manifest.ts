@@ -50,6 +50,8 @@ const PIN_COMPONENT: Record<AiNativeContextRef["ref_kind"], AiNativeContextCompo
   ALPHA_VERSION: "source",
   DRAFT: "source",
   UI_SELECTION: "ui",
+  /* S3-B1 (DX-92): a market context binding is data (snapshot, range, clock, cutoff). */
+  MARKET: "data",
 };
 
 const UNBOUND: AiNativeContextComponent = Object.freeze({ state: "UNBOUND", ref: null, digest: null, summary: null });

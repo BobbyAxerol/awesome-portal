@@ -214,6 +214,26 @@ const EnvSchema = z.object({
   // (DX-75) it governs every AI Native research reader, not only evidence;
   // a deployment is REAL or FIXTURE as a whole, never mixed per session.
   FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: z.enum(["true", "false"]).default("false"),
+  // S3-B1 (ANX-03): market context bindings, bounded bars, episode scans and
+  // analysis jobs. Off independently of FEATURE_AI_NATIVE: every analysis
+  // route answers 404 AI_NATIVE_ANALYSIS_NOT_ENABLED, the four analysis tools
+  // refuse, and no outbox flush or worker runs. It never reads a registered
+  // alpha, never opens a network socket for a job and never grants compute.
+  FEATURE_AI_NATIVE_ANALYSIS: z.enum(["true", "false"]).default("false"),
+  // Dev / test cells only: run the Python worker package as a local
+  // subprocess (`python3 -I -m ai_native_analysis.run_job`) instead of
+  // publishing jobs to a transport. The container is the real sandbox (BR).
+  FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER: z.enum(["true", "false"]).default("false"),
+  AI_NATIVE_ANALYSIS_WORKER_DIR: z.string().min(1).max(1_024).default("apps/portal/backend/src/portal_api/ai_native"),
+  AI_NATIVE_ANALYSIS_PYTHON: z.string().regex(/^[A-Za-z0-9_./-]{1,256}$/).default("python3"),
+  // Root of finalized analysis artifacts (staging under `<root>/staging`).
+  // Empty: staged artifacts are recorded NOT_PERSISTED; inline rows still land.
+  AI_NATIVE_ARTIFACT_ROOT: z.string().max(1_024).default(""),
+  // DX-97 per-session allowance; beyond it an `approval` interaction is opened.
+  AI_NATIVE_ANALYSIS_ALLOWANCE_ANALYSES: z.coerce.number().int().min(0).max(100).default(5),
+  AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
+  // DX-96 analysis_v1 profile: active attempts per cell (V11 §19.2 default 1).
+  AI_NATIVE_ANALYSIS_MAX_ACTIVE: z.coerce.number().int().min(1).max(8).default(1),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

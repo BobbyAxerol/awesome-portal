@@ -1,0 +1,802 @@
+/**
+ * S3-B1 · analysis jobs (DX-91, DX-94, DX-97; V11 §11.2 `POST /analyses`,
+ * `GET /analyses/{aid}`, §15.2, §19.4).
+ *
+ * create / rerun / get / list / rows of declared analyses, the synchronous
+ * episode scan (persisted as an IN_PROCESS_TS attempt when a session is
+ * named), the session allowance and its `approval` interaction, the approval
+ * answer hook, and the snapshot compute axis.
+ *
+ * Order of a write: runner configured (else 503) → session owned by the actor
+ * in the workspace (else one neutral 404) → spec checks (formula grammar,
+ * binding of the workspace, cursor inside the range) → idempotent replay →
+ * allowance (beyond it: an `approval` interaction is opened and the call is
+ * refused 409 `ANALYSIS_ALLOWANCE_EXHAUSTED`) → one transaction writing the
+ * analysis, its QUEUED attempt, the outbox row and the audit row → the
+ * dispatcher is woken.
+ *
+ * What this service never does: report RUNNING before a worker or the
+ * in-process evaluator started, require a registered alpha, read or write a
+ * QuantBT run, let an interaction answer grant anything but the one analysis
+ * the approval describes, widen `labels_allowed` (it is false for causal
+ * authoring tasks), or reuse an old attempt's artifacts as a new attempt's.
+ */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+
+import type { ControlApiConfig } from "../../config";
+import { CONTROL_API_CONFIG } from "../../tokens";
+import { AiNativeError } from "../ai-native.error";
+import { AI_NATIVE_STORE } from "../ai-native.tokens";
+import { AiNativeClock } from "../clock";
+import { canonicalJson, sha256Digest } from "../context/canonical";
+import { AiNativeEventsFanout } from "../events.fanout";
+import { newAiNativeId } from "../ids";
+import { toPublicEvent, toPublicInteraction } from "../projection";
+import {
+  AI_NATIVE_ANALYSIS_DEFINITION_VERSIONS,
+  AI_NATIVE_ANALYSIS_LIMITS,
+  AI_NATIVE_FORMULA_FUNCTIONS,
+  AiNativeAnalysisSpecSchema,
+  type AiNativeAnalysis,
+  type AiNativeAnalysisAttempt,
+  type AiNativeAnalysisCreateRequest,
+  type AiNativeAnalysisEstimate,
+  type AiNativeAnalysisListPage,
+  type AiNativeAnalysisSpec,
+  type AiNativeArtifactManifest,
+  type AiNativeArtifactRowsPage,
+  type AiNativeComputeAxis,
+  type AiNativeEpisodeRequest,
+  type AiNativeEpisodeSet,
+  type AiNativeInteractionApproval,
+  type AiNativeMarketBinding,
+} from "../session.contract";
+import type { AiNativeStore, EventDraft, InteractionRow, TaskKind } from "../session.store";
+import { AiNativeAnalysisWakeup, resolveFromRepository } from "./analysis.ingest";
+import {
+  AI_NATIVE_ANALYSIS_TRANSPORT,
+  type AiNativeAnalysisTransport,
+  type AiNativeApprovalHandler,
+  type AiNativeComputeAxisReader,
+} from "./analysis.ports";
+import {
+  AI_NATIVE_ANALYSIS_STORE,
+  analysisNotReadable,
+  TERMINAL_ANALYSIS_STATUSES,
+  type AiNativeAnalysisStore,
+  type AiNativeAnalysisTx,
+  type AnalysisRow,
+  type ArtifactManifestRow,
+  type AttemptStateRow,
+} from "./analysis.store";
+import { decimalOf, InvalidBarsError, predicateWindow, scanEpisodes } from "./episodes.engine";
+import { checkFormula, FORMULA_BAR_COLUMNS } from "./formula";
+import { AiNativeAnalysisGovernor, latestStates, type AllowanceUsage } from "./governor.service";
+import { AiNativeMarketContextService, MARKET_EPISODES_OPERATION_ID, parseBarsCursor, type MarketScan } from "./market-context.service";
+
+export const ANALYSIS_CREATE_OPERATION_ID = "aiNativeAnalysisCreateV1";
+export const ANALYSIS_RERUN_OPERATION_ID = "aiNativeAnalysisRerunV1";
+export const ANALYSIS_APPROVAL_OPERATION_ID = "aiNativeAnalysisApprovalV1";
+export const ANALYSIS_LIST_PAGE = 50;
+/** The question id of every analysis approval card. */
+export const APPROVAL_QUESTION_ID = "analysis_allowance";
+const WORKER_IMAGE = "ai_native_analysis (apps/portal/backend/src/portal_api/ai_native)";
+/** An approval card keeps the exact request server-side; it must fit the 64 KiB interaction card bound. */
+const APPROVAL_CARD_MAX_CHARS = 60_000;
+
+export const DEFAULT_ANALYSIS_BUDGET = Object.freeze({
+  cpu_ms: AI_NATIVE_ANALYSIS_LIMITS.cpuMs,
+  wall_ms: AI_NATIVE_ANALYSIS_LIMITS.wallMs,
+  memory_bytes: AI_NATIVE_ANALYSIS_LIMITS.memoryBytes,
+  output_bytes: AI_NATIVE_ANALYSIS_LIMITS.outputBytes,
+});
+
+export type AnalysisServiceConfig = Pick<ControlApiConfig,
+  "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE" | "AI_NATIVE_ARTIFACT_ROOT">;
+
+export interface AnalysisActor {
+  actorUserId: string;
+  workspaceId: string;
+}
+
+/** Who asks and from where; the gateway fills the tool fields from the live attempt. */
+export interface AnalysisOrigin {
+  origin: "USER" | "AGENT" | "APPROVAL";
+  taskId: string | null;
+  taskKind: TaskKind | null;
+  turnId?: string | null;
+  attemptId?: string | null;
+  allowanceGrantRef?: string | null;
+}
+
+/** 409 beyond the allowance; `interactionId` names the approval opened (null when none could be opened). */
+export class AnalysisAllowanceExhausted extends AiNativeError {
+  constructor(
+    readonly interactionId: string | null,
+    readonly estimate: AiNativeAnalysisEstimate,
+    readonly nextActionId: "interactions.reply" | "conversation.send" | "analysis.rescope",
+  ) {
+    super("ANALYSIS_ALLOWANCE_EXHAUSTED", interactionId
+      ? "This session's analysis allowance is spent; an approval was requested. Nothing was run."
+      : "This session's analysis allowance is spent and no approval could be opened here; ask in the conversation or rescope. Nothing was run.", 409);
+    this.name = "AnalysisAllowanceExhausted";
+  }
+}
+
+/** 503: nothing would run the job (no runner configured) or the source is temporarily unavailable. */
+export class AnalysisResourceUnavailable extends AiNativeError {
+  constructor(message: string, readonly retryAfterMs: number, readonly queuePosition: number | null = null) {
+    super("ANALYSIS_RESOURCE_UNAVAILABLE", message, 503);
+    this.name = "AnalysisResourceUnavailable";
+  }
+}
+
+function invalid(message: string): AiNativeError {
+  return new AiNativeError("AI_NATIVE_ANALYSIS_INVALID", message, 400);
+}
+
+function encodeCursor(value: Record<string, string | number>): string {
+  return Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
+}
+
+function decodeCursor(cursor: string): Record<string, unknown> {
+  try {
+    const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as unknown;
+    if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  } catch {
+    // fall through
+  }
+  throw invalid("The cursor is not valid for this list.");
+}
+
+/** The code artifact of a job: the rendered definition and its digest (DX-91). */
+export function renderCode(spec: AiNativeAnalysisSpec): { definition_version: string; rendered: string; digest: string } {
+  const rendered = canonicalJson({ kind: spec.kind, definition_version: spec.definition_version, parameters: spec.parameters });
+  return { definition_version: spec.definition_version, rendered, digest: sha256Digest(rendered) };
+}
+
+/** Governor upper bound before a run (V11 §19.4: estimate ≠ actual); each value capped by the attempt budget. */
+export function estimateOf(spec: AiNativeAnalysisSpec, bars: number | null): AiNativeAnalysisEstimate {
+  const values = bars ?? Object.values(spec.inputs.series).reduce((total, series) => total + series.length, 0);
+  const cpu = Math.min(spec.budget.cpu_ms, 200 + values);
+  return {
+    cpu_ms: cpu,
+    wall_ms: Math.min(spec.budget.wall_ms, cpu * 2 + 1_000),
+    memory_bytes: Math.min(spec.budget.memory_bytes, 67_108_864 + values * 2_048),
+    output_bytes: Math.min(spec.budget.output_bytes, 65_536 + values * 256),
+    bars,
+  };
+}
+
+@Injectable()
+export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativeComputeAxisReader {
+  private readonly logger = new Logger("AiNativeAnalysisService");
+
+  constructor(
+    @Inject(AI_NATIVE_ANALYSIS_STORE) private readonly store: AiNativeAnalysisStore,
+    @Inject(AI_NATIVE_STORE) private readonly sessions: AiNativeStore,
+    @Inject(AiNativeMarketContextService) private readonly market: AiNativeMarketContextService,
+    @Inject(AiNativeAnalysisGovernor) private readonly governor: AiNativeAnalysisGovernor,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(CONTROL_API_CONFIG) private readonly config: AnalysisServiceConfig,
+    @Inject(AiNativeAnalysisWakeup) private readonly wakeup: AiNativeAnalysisWakeup,
+    @Inject(AI_NATIVE_ANALYSIS_TRANSPORT) private readonly transport: AiNativeAnalysisTransport,
+    @Optional() @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout | null = null,
+  ) {}
+
+  enabled(): boolean {
+    return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_ANALYSIS === "true";
+  }
+
+  // ------------------------------------------------------------------ writes
+
+  async create(actor: AnalysisActor, request: AiNativeAnalysisCreateRequest, origin: AnalysisOrigin): Promise<{ analysis: AiNativeAnalysis; replayed: boolean }> {
+    if (!this.transport.available()) {
+      throw new AnalysisResourceUnavailable("No analysis runner is configured in this deployment; nothing was queued.", 60_000);
+    }
+    const spec = AiNativeAnalysisSpecSchema.parse(request.spec);
+    const specDigest = sha256Digest(spec);
+    const prepared = await this.store.withActor(actor, "read", async (tx) => {
+      const prior = await tx.findAnalysisByKey(actor.workspaceId, actor.actorUserId, request.idempotency_key);
+      if (prior) {
+        if (prior.spec_digest !== specDigest || prior.session_id !== request.session_id) {
+          throw new AiNativeError("AI_NATIVE_IDEMPOTENCY_CONFLICT", "This idempotency key was used for a different analysis.", 409);
+        }
+        return { replay: prior } as const;
+      }
+      await this.ownedSession(tx, actor, request.session_id);
+      const binding = await this.checkSpec(tx, actor.workspaceId, spec);
+      const usage = origin.allowanceGrantRef ? null : await this.governor.allowanceUsage(tx, request.session_id);
+      return { replay: null, binding, usage } as const;
+    });
+    if (prepared.replay) return { analysis: await this.get(actor, prepared.replay.analysis_id), replayed: true };
+    const estimate = estimateOf(spec, this.barsOf(spec, prepared.binding));
+    if (prepared.usage && !this.governor.withinAllowance(prepared.usage, estimate)) {
+      await this.refuseOverAllowance(actor, request.session_id, origin, spec, estimate, prepared.usage);
+    }
+    const now = this.clock.now();
+    const analysisId = newAiNativeId("an");
+    const attemptId = newAiNativeId("ana");
+    const row: AnalysisRow = {
+      analysis_id: analysisId,
+      workspace_id: actor.workspaceId,
+      session_id: request.session_id,
+      task_id: origin.taskId,
+      actor_user_id: actor.actorUserId,
+      origin: origin.origin,
+      kind: spec.kind,
+      definition_version: spec.definition_version,
+      spec,
+      spec_digest: specDigest,
+      code_digest: renderCode(spec).digest,
+      binding_ref: spec.inputs.binding_ref,
+      source_kind: this.sourceKindOf(prepared.binding),
+      labels_allowed: spec.labels_allowed && origin.taskKind !== "AUTHORING",
+      estimate,
+      allowance_grant_ref: origin.allowanceGrantRef ?? null,
+      idempotency_key: request.idempotency_key,
+      created_at_utc_ms: now,
+    };
+    await this.store.withActor(actor, "write", async (tx) => {
+      await tx.insertAnalysis(row);
+      await this.queueAttempt(tx, row, attemptId, 1, 1, now);
+      await tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId,
+        operation_id: ANALYSIS_CREATE_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: analysisId, outcome: "APPLIED",
+        reason_code: origin.allowanceGrantRef ? "ANALYSIS_APPROVED_BEYOND_ALLOWANCE" : null, created_at: now });
+    });
+    this.wakeup.wake();
+    return { analysis: await this.get(actor, analysisId), replayed: false };
+  }
+
+  /** `Rerun · same binding`: a new attempt of the same spec; earlier attempts and their artifacts stay. */
+  async rerun(actor: AnalysisActor, analysisId: string, idempotencyKey: string, origin: AnalysisOrigin): Promise<{ analysis: AiNativeAnalysis; replayed: boolean }> {
+    if (!this.transport.available()) {
+      throw new AnalysisResourceUnavailable("No analysis runner is configured in this deployment; nothing was queued.", 60_000);
+    }
+    const digest = sha256Digest({ operation: ANALYSIS_RERUN_OPERATION_ID, analysisId });
+    const prepared = await this.store.withActor(actor, "read", async (tx) => {
+      const analysis = await this.readable(tx, actor, analysisId);
+      const prior = await tx.findCommandReceipt(actor.workspaceId, idempotencyKey);
+      if (prior) {
+        if (prior.operation_id !== ANALYSIS_RERUN_OPERATION_ID || prior.request_digest !== digest) {
+          throw new AiNativeError("AI_NATIVE_IDEMPOTENCY_CONFLICT", "This idempotency key was used for a different request.", 409);
+        }
+        return { replay: true, analysis } as const;
+      }
+      const states = await tx.attemptStates([analysisId]);
+      const latest = latestStates(states);
+      if ([...latest.values()].some((state) => !TERMINAL_ANALYSIS_STATUSES.has(state.status))) {
+        throw new AiNativeError("ANALYSIS_RESULT_CONFLICT", "An attempt of this analysis is still queued or running.", 409);
+      }
+      if (analysis.binding_ref) await this.market.bindingIn(tx, actor.workspaceId, analysis.binding_ref);
+      const usage = await this.governor.allowanceUsage(tx, analysis.session_id);
+      const ordinal = Math.max(...states.map((state) => state.ordinal)) + 1;
+      const fencing = Math.max(...states.map((state) => state.fencing_token)) + 1;
+      return { replay: false, analysis, usage, ordinal, fencing } as const;
+    });
+    if (prepared.replay) return { analysis: await this.get(actor, analysisId), replayed: true };
+    const { analysis } = prepared;
+    if (!analysis.allowance_grant_ref && !this.governor.withinAllowance(prepared.usage, analysis.estimate)) {
+      await this.refuseOverAllowance(actor, analysis.session_id, origin, analysis.spec, analysis.estimate, prepared.usage);
+    }
+    if (prepared.ordinal > 1_000) throw invalid("This analysis has too many attempts.");
+    const now = this.clock.now();
+    const attemptId = newAiNativeId("ana");
+    await this.store.withActor(actor, "write", async (tx) => {
+      await this.queueAttempt(tx, analysis, attemptId, prepared.ordinal, prepared.fencing, now);
+      await tx.insertCommandReceipt({ workspace_id: actor.workspaceId, idempotency_key: idempotencyKey, operation_id: ANALYSIS_RERUN_OPERATION_ID,
+        actor_user_id: actor.actorUserId, request_digest: digest, response: { analysis_id: analysisId, attempt_id: attemptId }, created_at_utc_ms: now });
+      await tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId,
+        operation_id: ANALYSIS_RERUN_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: analysisId, outcome: "APPLIED", reason_code: null, created_at: now });
+    });
+    this.wakeup.wake();
+    return { analysis: await this.get(actor, analysisId), replayed: false };
+  }
+
+  /**
+   * Synchronous episode scan (`POST market-context/{ref}/episodes`, tool
+   * `market.find_episodes`): ≤ 8 192 bars per call in TypeScript, cursor
+   * beyond. With a session it is persisted as an EPISODES analysis whose one
+   * attempt ran IN_PROCESS_TS (QUEUED → RUNNING → SUCCEEDED, each at the time
+   * it happened) and counts toward the allowance.
+   */
+  async episodes(actor: AnalysisActor, bindingRef: string, request: AiNativeEpisodeRequest, origin: AnalysisOrigin): Promise<AiNativeEpisodeSet> {
+    if (request.scan.binding_ref !== bindingRef) throw invalid("The scan names a different market context than the path.");
+    const window = predicateWindow(request.predicate);
+    if (window === "INVALID_WINDOW") throw invalid("The predicate window must be an integer from 2 to 512.");
+    const binding = await this.market.binding(actor, bindingRef);
+    if (binding.source_kind === "DATASET") {
+      throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "Dataset bars are not readable here; choose a VENUE or FIXTURE context.", 422);
+    }
+    const cursorFrom = request.scan.cursor_from ?? null;
+    parseBarsCursor(cursorFrom, binding);
+    const labelsAllowed = request.labels_allowed && origin.taskKind !== "AUTHORING";
+    const spec = AiNativeAnalysisSpecSchema.parse({
+      question: `Episode scan: ${request.predicate.feature} ${request.predicate.op} ${request.predicate.value}`,
+      kind: "EPISODES",
+      definition_version: AI_NATIVE_ANALYSIS_DEFINITION_VERSIONS.EPISODES,
+      inputs: { binding_ref: bindingRef, cursor_from: cursorFrom, max_bars: request.scan.max_bars ?? null, series: {}, scalars: {} },
+      budget: DEFAULT_ANALYSIS_BUDGET,
+      seed: null,
+      cutoff_utc_ms: binding.cutoff_utc_ms,
+      labels_allowed: request.labels_allowed,
+      parameters: { predicate: request.predicate, overlap_policy: request.overlap_policy, horizon_bars: request.horizon_bars ?? null },
+    });
+    const sessionId = request.session_id ?? null;
+    let usage: AllowanceUsage | null = null;
+    if (sessionId) {
+      usage = await this.store.withActor(actor, "read", async (tx) => {
+        await this.ownedSession(tx, actor, sessionId);
+        return this.governor.allowanceUsage(tx, sessionId);
+      });
+    }
+    const estimate = estimateOf(spec, this.barsOf(spec, binding));
+    if (sessionId && usage && !origin.allowanceGrantRef && !this.governor.withinAllowance(usage, estimate)) {
+      await this.refuseOverAllowance(actor, sessionId, origin, spec, estimate, usage);
+    }
+    const queuedAt = this.clock.now();
+    const scan = await this.market.scan(binding, cursorFrom, request.scan.max_bars);
+    const startedAt = this.clock.now();
+    const cpuBefore = process.cpuUsage();
+    let result: ReturnType<typeof scanEpisodes>;
+    try {
+      result = scanEpisodes({
+      bars: scan.bars, intervalMs: binding.interval_ms, rangeStartUtcMs: binding.range.start_inclusive_utc_ms, predicate: request.predicate,
+      window, overlapPolicy: request.overlap_policy, horizonBars: request.horizon_bars ?? null, labelsAllowed,
+      cutoffUtcMs: binding.cutoff_utc_ms, eventsMax: AI_NATIVE_ANALYSIS_LIMITS.eventsMax,
+      });
+    } catch (error) {
+      if (error instanceof InvalidBarsError) {
+        throw new AiNativeError("ANALYSIS_INPUT_BARS_INVALID", `The source published an inconsistent bar at ${error.tOpenUtcMs}; nothing was scanned.`, 422);
+      }
+      throw error;
+    }
+    const cpu = process.cpuUsage(cpuBefore);
+    const endedAt = this.clock.now();
+    const set = this.episodeSetOf(binding, scan, result, request, labelsAllowed, endedAt);
+    if (!sessionId) return set;
+
+    const analysisId = newAiNativeId("an");
+    const attemptId = newAiNativeId("ana");
+    const rows = set.events.map((event) => ({
+      t_utc_ms: event.t_utc_ms, index: event.index, feature_value: event.feature_value,
+      forward_return: event.forward?.return ?? null, label_available: event.forward?.label_available ?? false,
+    }));
+    let inline = rows;
+    while (inline.length > 0 && Buffer.byteLength(canonicalJson(inline), "utf8") > AI_NATIVE_ANALYSIS_LIMITS.inlineBytesMax) inline = inline.slice(0, Math.floor(inline.length * 0.9));
+    const cut = inline.length < rows.length;
+    const usageMeasured = { elapsed_ms: Math.max(0, endedAt - startedAt), cpu_ms: Math.round((cpu.user + cpu.system) / 1_000), rss_peak_bytes: process.memoryUsage().rss, io_read_bytes: null, io_write_bytes: null };
+    const row: AnalysisRow = {
+      analysis_id: analysisId, workspace_id: actor.workspaceId, session_id: sessionId, task_id: origin.taskId, actor_user_id: actor.actorUserId,
+      origin: origin.origin, kind: "EPISODES", definition_version: spec.definition_version, spec, spec_digest: sha256Digest(spec),
+      code_digest: renderCode(spec).digest, binding_ref: bindingRef, source_kind: this.sourceKindOf(binding), labels_allowed: labelsAllowed,
+      estimate, allowance_grant_ref: origin.allowanceGrantRef ?? null, idempotency_key: request.idempotency_key ?? null, created_at_utc_ms: queuedAt,
+    };
+    const base = { attempt_id: attemptId, analysis_id: analysisId, ordinal: 1, runner: "IN_PROCESS_TS" as const, fencing_token: 1, detail: null, reason_code: null };
+    const persisted = { ...set, analysis_id: analysisId };
+    await this.store.withActor(actor, "write", async (tx) => {
+      if (request.idempotency_key) {
+        const prior = await tx.findAnalysisByKey(actor.workspaceId, actor.actorUserId, request.idempotency_key);
+        if (prior) throw new AiNativeError("AI_NATIVE_IDEMPOTENCY_CONFLICT", "This idempotency key was already used; read the earlier analysis.", 409);
+      }
+      await tx.insertAnalysis(row);
+      await tx.insertAttemptState({ ...base, seq: 1, status: "QUEUED", at_utc_ms: queuedAt });
+      await tx.insertAttemptState({ ...base, seq: 2, status: "RUNNING", at_utc_ms: startedAt });
+      await tx.insertAttemptState({
+        ...base, seq: 3, status: "SUCCEEDED", at_utc_ms: endedAt,
+        detail: {
+          stdout_tail: "", stderr_tail: "", usage: usageMeasured, reproducibility: null,
+          coverage: { state: set.coverage, bars_scanned: set.scanned_range.bars_scanned, next_cursor: set.next_cursor },
+          episode_set: persisted, failure: null, bars_digest: scan.digest,
+        },
+      });
+      await tx.insertArtifact({
+        artifact_id: newAiNativeId("art"), workspace_id: actor.workspaceId, analysis_id: analysisId, attempt_id: attemptId, artifact_key: "events",
+        kind: "TABLE", schema_version: "ai_native.artifact.table.v1", title: "Matched events",
+        state: "READY", columns: ["t_utc_ms", "index", "feature_value", "forward_return", "label_available"], rows_count: rows.length,
+        digest: sha256Digest(inline), size_bytes: Buffer.byteLength(canonicalJson(inline), "utf8"), storage_ref: null, inline_rows: inline,
+        coverage: cut || set.coverage === "PARTIAL" ? "PARTIAL" : "COMPLETE", truncated: cut, not_persisted_reason: null, created_at_utc_ms: endedAt,
+      });
+      await tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId,
+        operation_id: MARKET_EPISODES_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: analysisId, outcome: "APPLIED", reason_code: null, created_at: endedAt });
+    });
+    return persisted;
+  }
+
+  // ------------------------------------------------------------------- reads
+
+  async get(actor: AnalysisActor, analysisId: string): Promise<AiNativeAnalysis> {
+    return this.store.withActor(actor, "read", async (tx) => this.view(tx, await this.readable(tx, actor, analysisId)));
+  }
+
+  /** Wait (bounded) until the latest attempt is terminal or the time is up; the tool path uses it. */
+  async awaitSettled(actor: AnalysisActor, analysisId: string, timeoutMs: number, signal?: AbortSignal): Promise<AiNativeAnalysis> {
+    const deadline = this.clock.now() + timeoutMs;
+    for (;;) {
+      const analysis = await this.get(actor, analysisId);
+      if (TERMINAL_ANALYSIS_STATUSES.has(analysis.status) || this.clock.now() >= deadline || signal?.aborted) return analysis;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+
+  async list(actor: AnalysisActor, sessionId: string, cursor: string | undefined): Promise<AiNativeAnalysisListPage> {
+    let before: { createdAtUtcMs: number; analysisId: string } | null = null;
+    if (cursor) {
+      const decoded = decodeCursor(cursor);
+      if (typeof decoded.c !== "number" || typeof decoded.a !== "string" || decoded.s !== sessionId) throw invalid("The cursor is not valid for this list.");
+      before = { createdAtUtcMs: decoded.c, analysisId: decoded.a };
+    }
+    return this.store.withActor(actor, "read", async (tx) => {
+      await this.ownedSession(tx, actor, sessionId);
+      const rows = await tx.listAnalyses(sessionId, before, ANALYSIS_LIST_PAGE + 1);
+      const page = rows.slice(0, ANALYSIS_LIST_PAGE);
+      const latest = latestStates(await tx.attemptStates(page.map((row) => row.analysis_id)));
+      const items = page.map((row) => {
+        const states = [...latest.values()].filter((state) => state.analysis_id === row.analysis_id).sort((a, b) => b.ordinal - a.ordinal);
+        const current = states[0]!;
+        return {
+          analysis_id: row.analysis_id, kind: row.kind, question: row.spec.question, status: current.status, attempts: states.length,
+          binding_ref: row.binding_ref, created_at_utc_ms: row.created_at_utc_ms, updated_at_utc_ms: Math.max(...states.map((state) => state.at_utc_ms)),
+        };
+      });
+      const last = page.at(-1);
+      const continuation = rows.length > ANALYSIS_LIST_PAGE && last ? encodeCursor({ s: sessionId, c: last.created_at_utc_ms, a: last.analysis_id }) : null;
+      return {
+        schema_version: "ai_native.analysis_list.v1" as const,
+        session_id: sessionId,
+        items,
+        as_of_utc_ms: this.clock.now(),
+        complete: continuation === null,
+        continuation,
+        etag: `W/"ailist_${sha256Digest(items.map((item) => [item.analysis_id, item.status, item.attempts, item.updated_at_utc_ms])).slice(7, 47)}"`,
+      };
+    });
+  }
+
+  /** Persisted rows beyond the inline rows of one READY staged artifact (spec 02 `Next page`). */
+  async rows(actor: AnalysisActor, analysisId: string, cursor: string): Promise<AiNativeArtifactRowsPage> {
+    const decoded = decodeCursor(cursor);
+    if (typeof decoded.r !== "string" || typeof decoded.o !== "number" || !Number.isSafeInteger(decoded.o) || decoded.o < 0) {
+      throw invalid("The cursor is not valid for these rows.");
+    }
+    const artifactId = decoded.r;
+    const offset = decoded.o;
+    const artifact = await this.store.withActor(actor, "read", async (tx) => {
+      await this.readable(tx, actor, analysisId);
+      const row = await tx.getArtifact(artifactId);
+      if (!row || row.analysis_id !== analysisId || row.state !== "READY" || row.storage_ref === null) throw analysisNotReadable();
+      return row;
+    });
+    const root = this.config.AI_NATIVE_ARTIFACT_ROOT ? resolveFromRepository(this.config.AI_NATIVE_ARTIFACT_ROOT) : null;
+    if (!root) throw new AnalysisResourceUnavailable("Persisted rows are not readable in this deployment.", 60_000);
+    let lines: string[];
+    try {
+      lines = readFileSync(join(root, artifact.storage_ref!), "utf8").split("\n").filter((line) => line.length > 0);
+    } catch {
+      throw new AnalysisResourceUnavailable("Persisted rows are not readable right now.", 5_000);
+    }
+    const rows: Record<string, string | number | boolean | null>[] = [];
+    let bytes = 0;
+    for (let index = offset; index < lines.length && rows.length < AI_NATIVE_ANALYSIS_LIMITS.inlineRowsMax; index += 1) {
+      bytes += Buffer.byteLength(lines[index]!, "utf8");
+      if (bytes > AI_NATIVE_ANALYSIS_LIMITS.inlineBytesMax && rows.length > 0) break;
+      rows.push(JSON.parse(lines[index]!) as Record<string, string | number | boolean | null>);
+    }
+    const nextOffset = offset + rows.length;
+    const next = nextOffset < lines.length ? encodeCursor({ r: artifactId, o: nextOffset }) : null;
+    return {
+      schema_version: "ai_native.artifact_rows.v1",
+      analysis_id: analysisId,
+      artifact_id: artifactId,
+      offset,
+      rows,
+      rows_count: lines.length,
+      next_cursor: next,
+      coverage: next === null && !artifact.truncated ? "COMPLETE" : "PARTIAL",
+      etag: `W/"airows_${sha256Digest([artifactId, offset, artifact.digest]).slice(7, 47)}"`,
+    };
+  }
+
+  /** DX-96 compute axis for the snapshot; null when the analysis flag is off. */
+  async axis(actorUserId: string, workspaceId: string, sessionId: string): Promise<AiNativeComputeAxis | null> {
+    if (!this.enabled()) return null;
+    try {
+      return await this.store.withActor({ actorUserId, workspaceId }, "read", (tx) => this.governor.computeAxis(tx, sessionId));
+    } catch {
+      // The snapshot never fails because the analysis store is unavailable; the axis is simply absent.
+      return null;
+    }
+  }
+
+  // --------------------------------------------------------------- approvals
+
+  /**
+   * The answer hook (DX-97): `approve` creates exactly the stored request as
+   * an APPROVAL-origin analysis outside the allowance (idempotent on the
+   * interaction id); `deny` creates nothing and records the refusal.
+   */
+  async onApprovalAnswered(interactionId: string): Promise<void> {
+    const interaction = await this.sessions.withSystem((tx) => tx.getInteraction(interactionId));
+    if (!interaction || interaction.kind !== "APPROVAL" || interaction.status !== "ANSWERED") return;
+    const pending = (interaction.card as { pending?: { spec?: unknown; session_id?: string; workspace_id?: string; actor_user_id?: string; task_id?: string | null; task_kind?: TaskKind | null } }).pending;
+    if (!pending?.spec || !pending.session_id || !pending.workspace_id || !pending.actor_user_id) return;
+    const answers = ((interaction.answer?.answers ?? []) as { question_id: string; option_ids: string[] }[]);
+    const approved = answers.some((answer) => answer.question_id === APPROVAL_QUESTION_ID && answer.option_ids.includes("approve"));
+    const actor = { actorUserId: pending.actor_user_id, workspaceId: pending.workspace_id };
+    if (!approved) {
+      await this.store.withActor(actor, "write", (tx) => tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId,
+        actor_user_id: actor.actorUserId, operation_id: ANALYSIS_APPROVAL_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: interactionId,
+        outcome: "NOT_APPLIED", reason_code: "ANALYSIS_APPROVAL_DENIED", created_at: this.clock.now() })).catch(() => undefined);
+      return;
+    }
+    try {
+      await this.create(actor, { session_id: pending.session_id, spec: pending.spec as AiNativeAnalysisSpec, idempotency_key: `approval-${interactionId}` }, {
+        origin: "APPROVAL", taskId: pending.task_id ?? null, taskKind: pending.task_kind ?? null, allowanceGrantRef: interactionId,
+      });
+    } catch (error) {
+      // The approval stays recorded; a binding that vanished or a runner that is gone leaves nothing queued.
+      this.logger.warn(`approved analysis not created: ${error instanceof AiNativeError ? error.code : "UNEXPECTED"}`);
+    }
+  }
+
+  // ----------------------------------------------------------------- helpers
+
+  private async refuseOverAllowance(actor: AnalysisActor, sessionId: string, origin: AnalysisOrigin, spec: AiNativeAnalysisSpec,
+    estimate: AiNativeAnalysisEstimate, usage: AllowanceUsage): Promise<never> {
+    const approval: AiNativeInteractionApproval = {
+      subject: "ANALYSIS_ALLOWANCE",
+      analysis_kind: spec.kind,
+      request_summary: `${spec.kind} · ${spec.question}`.slice(0, 300),
+      estimate,
+      allowance: { analyses_used: usage.analysesUsed, analyses_limit: usage.analysesLimit, cpu_ms_used: usage.cpuMsUsed, cpu_ms_limit: usage.cpuMsLimit },
+    };
+    const interactionId = await this.openApproval(actor, sessionId, origin, spec, approval);
+    throw new AnalysisAllowanceExhausted(interactionId, estimate, interactionId ? "interactions.reply" : "conversation.send");
+  }
+
+  /**
+   * Open one `approval` interaction (server-authored, never from the bridge).
+   * The agent path attaches it to the live attempt (the turn ends WAITING_INPUT);
+   * the user path attaches it to the latest task when that task is not busy
+   * or stopped, moving it to WAITING_INPUT. Returns null when none can be opened.
+   */
+  private async openApproval(actor: AnalysisActor, sessionId: string, origin: AnalysisOrigin, spec: AiNativeAnalysisSpec,
+    approval: AiNativeInteractionApproval): Promise<string | null> {
+    const card = {
+      title: "Approve one more analysis?",
+      questions: [{
+        id: APPROVAL_QUESTION_ID,
+        type: "single_choice",
+        prompt: "This session's analysis allowance is spent. Approving runs exactly the analysis described here; nothing else.",
+        options: [
+          { id: "approve", label: "Approve this analysis", description: approval.request_summary.slice(0, 300) },
+          { id: "deny", label: "Deny" },
+        ],
+        allow_free_text: false,
+        required: true,
+      }],
+      approval,
+      pending: { spec, session_id: sessionId, workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId, task_id: origin.taskId, task_kind: origin.taskKind },
+    };
+    if (JSON.stringify(card).length > APPROVAL_CARD_MAX_CHARS) return null;
+    const outcome = await this.sessions.withActor({ actorUserId: actor.actorUserId, workspaceId: actor.workspaceId }, "write", async (tx) => {
+      const session = await tx.lockSession(sessionId);
+      if (!session || session.owner_user_id !== actor.actorUserId || session.workspace_id !== actor.workspaceId) return null;
+      const task = origin.taskId ? await tx.getTask(origin.taskId) : await tx.latestTask(sessionId);
+      if (!task || task.session_id !== sessionId) return null;
+      const agentTurn = origin.turnId ? await tx.getTurn(origin.turnId) : await tx.agentTurnOfTask(task.task_id);
+      const attempt = origin.attemptId ? await tx.getAttempt(origin.attemptId) : await tx.latestAttemptOfTask(task.task_id);
+      if (!agentTurn || !attempt) return null;
+      const live = origin.origin === "AGENT" && origin.attemptId !== undefined && origin.attemptId !== null;
+      if (!live && !["IDLE", "COMPLETED", "WAITING_INPUT"].includes(task.state)) return null;
+      const now = this.clock.now();
+      for (const row of await tx.awaitingInteractions(sessionId)) {
+        if (row.kind === "APPROVAL") await tx.updateInteraction(row.interaction_id, { status: "SUPERSEDED" });
+      }
+      const interaction: InteractionRow = {
+        interaction_id: newAiNativeId("int"), session_id: sessionId, task_id: task.task_id, turn_id: agentTurn.turn_id, attempt_id: attempt.attempt_id,
+        bridge_interaction_ref: "server_analysis_approval", revision: 1, context_revision: task.binding.context_revision, kind: "APPROVAL",
+        status: "AWAITING_USER", card, answer: null, answered_by: null, answered_at: null, created_at: now,
+      };
+      await tx.insertInteraction(interaction);
+      const drafts: EventDraft[] = [{ task_id: task.task_id, turn_id: agentTurn.turn_id, attempt_id: attempt.attempt_id, type: "interaction.requested",
+        payload: { interaction: toPublicInteraction(interaction) } }];
+      if (!live && task.state !== "WAITING_INPUT") {
+        await tx.updateTask(task.task_id, { state: "WAITING_INPUT", state_reason: "AWAITING_ANALYSIS_APPROVAL", updated_at: now });
+        drafts.push({ task_id: task.task_id, turn_id: null, attempt_id: null, type: "task.state_changed",
+          payload: { task_id: task.task_id, from: task.state, to: "WAITING_INPUT", reason_code: "AWAITING_ANALYSIS_APPROVAL" } });
+      }
+      const appended = await tx.appendEvents(sessionId, drafts, now);
+      return { interactionId: interaction.interaction_id, events: appended };
+    });
+    if (!outcome) return null;
+    this.fanout?.publish(sessionId, outcome.events.map(toPublicEvent));
+    return outcome.interactionId;
+  }
+
+  private async ownedSession(tx: AiNativeAnalysisTx, actor: AnalysisActor, sessionId: string): Promise<void> {
+    const facts = await tx.sessionFacts(sessionId);
+    if (!facts || facts.owner_user_id !== actor.actorUserId || facts.workspace_id !== actor.workspaceId) throw analysisNotReadable();
+  }
+
+  /** The analysis when its session is the actor's in this workspace; one neutral 404 otherwise. */
+  private async readable(tx: AiNativeAnalysisTx, actor: AnalysisActor, analysisId: string): Promise<AnalysisRow> {
+    const analysis = await tx.getAnalysis(analysisId);
+    if (!analysis || analysis.workspace_id !== actor.workspaceId) throw analysisNotReadable();
+    await this.ownedSession(tx, actor, analysis.session_id);
+    return analysis;
+  }
+
+  /** V11 §11.4 minimum binding and the DX-91 grammar; returns the binding a candle kind reads. */
+  private async checkSpec(tx: AiNativeAnalysisTx, workspaceId: string, spec: AiNativeAnalysisSpec): Promise<AiNativeMarketBinding | null> {
+    let binding: AiNativeMarketBinding | null = null;
+    if (spec.inputs.binding_ref !== null) {
+      const row = await tx.getBinding(spec.inputs.binding_ref);
+      if (!row || row.workspace_id !== workspaceId) {
+        throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "The market context is not resolvable here; resolve one first.", 422);
+      }
+      binding = row.body;
+      if (binding.source_kind === "DATASET") {
+        throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "Dataset bars are not readable here; choose a VENUE or FIXTURE context.", 422);
+      }
+      parseBarsCursor(spec.inputs.cursor_from, binding);
+    }
+    if (spec.kind === "EPISODES" || spec.kind === "EVENT_STUDY") {
+      if (predicateWindow(spec.parameters.predicate) === "INVALID_WINDOW") throw invalid("The predicate window must be an integer from 2 to 512.");
+    }
+    if (spec.kind === "FORMULA") {
+      const declared = [...Object.keys(spec.inputs.series), ...Object.keys(spec.inputs.scalars)];
+      const reserved = new Set<string>([...AI_NATIVE_FORMULA_FUNCTIONS, ...(binding ? FORMULA_BAR_COLUMNS : [])]);
+      const clash = declared.find((name) => reserved.has(name));
+      if (clash || new Set(declared).size !== declared.length) {
+        throw new AiNativeError("ANALYSIS_FORMULA_INVALID", `The input name ${clash ?? "given twice"} collides with a function, a bar column or another input.`, 422);
+      }
+      const checked = checkFormula(spec.parameters.expression, [...declared, ...(binding ? FORMULA_BAR_COLUMNS : [])]);
+      if (!checked.ok) throw new AiNativeError("ANALYSIS_FORMULA_INVALID", `${checked.reason}: ${checked.detail}`.slice(0, 500), 422);
+    }
+    return binding;
+  }
+
+  private barsOf(spec: AiNativeAnalysisSpec, binding: AiNativeMarketBinding | null): number | null {
+    if (!binding) return null;
+    const from = parseBarsCursor(spec.inputs.cursor_from, binding);
+    const slots = Math.ceil((binding.range.end_exclusive_utc_ms - from) / binding.interval_ms);
+    return Math.min(slots, spec.inputs.max_bars ?? AI_NATIVE_ANALYSIS_LIMITS.scanBarsMax, AI_NATIVE_ANALYSIS_LIMITS.scanBarsMax);
+  }
+
+  private sourceKindOf(binding: AiNativeMarketBinding | null): "REAL" | "FIXTURE" {
+    if (binding) return binding.source_kind === "FIXTURE" ? "FIXTURE" : "REAL";
+    return this.config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? "FIXTURE" : "REAL";
+  }
+
+  private async queueAttempt(tx: AiNativeAnalysisTx, analysis: AnalysisRow, attemptId: string, ordinal: number, fencing: number, now: number): Promise<void> {
+    await tx.insertAttemptState({ attempt_id: attemptId, seq: 1, analysis_id: analysis.analysis_id, ordinal, runner: "WORKER", fencing_token: fencing,
+      status: "QUEUED", reason_code: null, detail: null, at_utc_ms: now });
+    await tx.insertOutbox({ outbox_id: newAiNativeId("obx"), workspace_id: analysis.workspace_id, analysis_id: analysis.analysis_id, attempt_id: attemptId,
+      subject: "ai_native.analysis.v1", payload: { analysis_id: analysis.analysis_id, attempt_id: attemptId, fencing_token: fencing },
+      created_at_utc_ms: now, claimed_at_utc_ms: null, claim_owner: null, acked_at_utc_ms: null });
+  }
+
+  private episodeSetOf(binding: AiNativeMarketBinding, scan: MarketScan, result: ReturnType<typeof scanEpisodes>, request: AiNativeEpisodeRequest,
+    labelsAllowed: boolean, now: number): AiNativeEpisodeSet {
+    const stopBar = result.stoppedEarly ? scan.bars[result.barsScanned] : undefined;
+    const nextCursor = stopBar ? `t:${stopBar.t_open_utc_ms}` : scan.nextCursor;
+    const end = stopBar ? stopBar.t_open_utc_ms : scan.nextCursor ? Number(scan.nextCursor.slice(2)) : binding.range.end_exclusive_utc_ms;
+    const gaps = scan.gaps.filter((gap) => gap.start_inclusive_utc_ms < end);
+    return {
+      schema_version: "ai_native.episode_set.v1",
+      binding_ref: binding.binding_ref,
+      definition_version: "episodes.v1",
+      predicate: request.predicate,
+      overlap_policy: request.overlap_policy,
+      horizon_bars: request.horizon_bars ?? null,
+      labels_allowed: labelsAllowed,
+      counts: result.counts,
+      scanned_range: { start_inclusive_utc_ms: scan.scanStartUtcMs, end_exclusive_utc_ms: end, bars_scanned: result.barsScanned },
+      excluded_gaps: gaps.map((gap) => ({ ...gap, end_exclusive_utc_ms: Math.min(gap.end_exclusive_utc_ms, end),
+        missing_bars: Math.round((Math.min(gap.end_exclusive_utc_ms, end) - gap.start_inclusive_utc_ms) / binding.interval_ms) })).filter((gap) => gap.missing_bars > 0),
+      events: result.events,
+      coverage: nextCursor === null && gaps.length === 0 ? "COMPLETE" : "PARTIAL",
+      next_cursor: nextCursor,
+      analysis_id: null,
+      as_of_utc_ms: now,
+    };
+  }
+
+  /** The public view: every attempt (old ones kept), every manifest, queue positions, usage vs estimate. */
+  private async view(tx: AiNativeAnalysisTx, analysis: AnalysisRow): Promise<AiNativeAnalysis> {
+    const states = await tx.attemptStates([analysis.analysis_id]);
+    const byAttempt = new Map<string, AttemptStateRow[]>();
+    for (const state of states) byAttempt.set(state.attempt_id, [...(byAttempt.get(state.attempt_id) ?? []), state]);
+    const attempts: AiNativeAnalysisAttempt[] = [];
+    for (const [attemptId, rows] of [...byAttempt.entries()].sort((a, b) => a[1][0]!.ordinal - b[1][0]!.ordinal)) {
+      rows.sort((a, b) => a.seq - b.seq);
+      const first = rows[0]!;
+      const current = rows.at(-1)!;
+      const terminal = TERMINAL_ANALYSIS_STATUSES.has(current.status) ? current : null;
+      const detail = (terminal?.detail ?? {}) as Record<string, unknown>;
+      const running = rows.find((row) => row.status === "RUNNING");
+      const reservation = await tx.reservationOf(attemptId);
+      attempts.push({
+        attempt_id: attemptId,
+        ordinal: first.ordinal,
+        runner: first.runner,
+        status: current.status,
+        terminal_reason: terminal?.reason_code ?? null,
+        queue_position: current.status === "QUEUED" ? await this.governor.queuePosition(tx, attemptId) : null,
+        reservation_ref: reservation?.reservation_id ?? null,
+        transitions: rows.map((row) => ({ status: row.status, at_utc_ms: row.at_utc_ms, reason_code: row.reason_code })),
+        stdout_tail: terminal ? String(detail.stdout_tail ?? "") : null,
+        stderr_tail: terminal ? String(detail.stderr_tail ?? "") : null,
+        usage: (detail.usage ?? null) as AiNativeAnalysisAttempt["usage"],
+        reproducibility: (detail.reproducibility ?? null) as AiNativeAnalysisAttempt["reproducibility"],
+        coverage: (detail.coverage ?? null) as AiNativeAnalysisAttempt["coverage"],
+        bars_digest: typeof detail.bars_digest === "string" ? detail.bars_digest : null,
+        created_at_utc_ms: first.at_utc_ms,
+        started_at_utc_ms: running?.at_utc_ms ?? null,
+        ended_at_utc_ms: terminal?.at_utc_ms ?? null,
+      });
+    }
+    const latest = attempts.at(-1)!;
+    const latestDetail = (states.filter((row) => row.attempt_id === latest.attempt_id).sort((a, b) => b.seq - a.seq)[0]?.detail ?? {}) as Record<string, unknown>;
+    const manifests = (await tx.artifacts(analysis.analysis_id)).map((row) => this.manifestOf(row));
+    const primary = manifests.find((item) => item.attempt_id === latest.attempt_id && item.next_cursor !== null);
+    const updated = Math.max(analysis.created_at_utc_ms, ...states.map((row) => row.at_utc_ms));
+    const body: Omit<AiNativeAnalysis, "etag"> = {
+      schema_version: "ai_native.analysis.v1",
+      analysis_id: analysis.analysis_id,
+      workspace_id: analysis.workspace_id,
+      session_id: analysis.session_id,
+      task_id: analysis.task_id,
+      origin: analysis.origin,
+      spec: analysis.spec,
+      spec_digest: analysis.spec_digest,
+      code: { definition_version: analysis.definition_version, digest: analysis.code_digest, image: latest.reproducibility
+        ? `${latest.reproducibility.worker_package}@${latest.reproducibility.worker_version}`.slice(0, 120) : WORKER_IMAGE },
+      source_kind: analysis.source_kind,
+      labels_allowed: analysis.labels_allowed,
+      status: latest.status,
+      attempts,
+      artifacts: manifests,
+      estimate: analysis.estimate,
+      usage: latest.usage,
+      coverage: latest.coverage?.state ?? null,
+      episode_set: (latestDetail.episode_set ?? null) as AiNativeAnalysis["episode_set"],
+      cursor: primary?.next_cursor ?? null,
+      created_at_utc_ms: analysis.created_at_utc_ms,
+      updated_at_utc_ms: updated,
+    };
+    const etag = `W/"aian_${sha256Digest([analysis.analysis_id, states.length, manifests.length, attempts.map((item) => [item.status, item.queue_position])]).slice(7, 47)}"`;
+    return { ...body, etag };
+  }
+
+  private manifestOf(row: ArtifactManifestRow): AiNativeArtifactManifest {
+    const inlineCount = row.inline_rows?.length ?? 0;
+    const more = row.state === "READY" && row.storage_ref !== null && row.rows_count !== null && row.rows_count > inlineCount;
+    return {
+      artifact_id: row.artifact_id,
+      attempt_id: row.attempt_id,
+      artifact_key: row.artifact_key,
+      kind: row.kind,
+      schema_version: row.schema_version,
+      title: row.title,
+      state: row.state,
+      columns: row.columns,
+      rows_count: row.rows_count,
+      digest: row.digest,
+      size_bytes: row.size_bytes,
+      inline_rows: row.inline_rows,
+      next_cursor: more ? encodeCursor({ r: row.artifact_id, o: inlineCount }) : null,
+      coverage: row.coverage,
+      truncated: row.truncated,
+      not_persisted_reason: row.not_persisted_reason,
+      created_at_utc_ms: row.created_at_utc_ms,
+    };
+  }
+}
+
+export { decimalOf };

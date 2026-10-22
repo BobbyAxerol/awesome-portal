@@ -153,7 +153,8 @@ export interface InteractionRow {
   bridge_interaction_ref: string;
   revision: number;
   context_revision: number;
-  kind: "CLARIFICATION" | "SUGGESTION";
+  /* S3-B1 (DX-97): APPROVAL is server-authored (analysis allowance), never from the bridge. */
+  kind: "CLARIFICATION" | "SUGGESTION" | "APPROVAL";
   status: InteractionStatus;
   card: Record<string, unknown>;
   answer: Record<string, unknown> | null;

@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 270,
+ "route_count": 280,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2454,6 +2454,106 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): one page of the session's exposure ledger written server-side when a persisted tool.call.completed carried a card (V11 17.6); owner only; read by the screen 05 exposure line; ETag revalidated.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/market-context/resolve",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): persists one mkt_ market context binding (VENUE bounded venue history, DATASET metadata with the Portal user, FIXTURE fixture-600 behind the fixture flag); 409 MARKET_RANGE_UNAVAILABLE with the available range; idempotency_key replays; origin + CSRF. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/market-context/:bindingRef",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): the binding as resolved (range, clock, cutoff, snapshot, availability, resolver ids); one neutral 404; ETag revalidated. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/market-context/:bindingRef/bars",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): one bounded bars page (at most 2048, default 512) with coverage, next_cursor and gaps; values verbatim, gaps never filled; ETag revalidated. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/market-context/:bindingRef/episodes",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): synchronous episode scan over at most 8192 bars in TypeScript (episodes.v1); with session_id persisted as an EPISODES analysis (IN_PROCESS_TS) inside the session allowance, 409 ANALYSIS_ALLOWANCE_EXHAUSTED opens an approval; origin + CSRF. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/analyses",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): creates an analysis of a declared kind with its first attempt QUEUED and a job_outbox row in one transaction; never optimistic RUNNING; 503 when no runner is configured; allowance approval on 409; origin + CSRF; audit row. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/analyses",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): analyses of one owned session, newest first, at most 50 per page; ETag revalidated. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/analyses/:analysisId",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): spec, attempts (older kept), artifact manifests with NOT_PERSISTED typed, tails, usage vs estimate, coverage and the rows cursor; queue_position while QUEUED; ETag revalidated. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/analyses/:analysisId/attempts",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): Rerun same binding: a new QUEUED attempt of the same spec, earlier artifacts kept; inside the allowance; idempotency_key replays; origin + CSRF. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/analyses/:analysisId/rows",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): one page of a READY staged artifact's rows beyond the inline cap, read from the finalized file under AI_NATIVE_ARTIFACT_ROOT; ETag revalidated. No browser consumer in this package; the S3 screen 02 Path B package consumes it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /internal/ai-native/analysis/:analysisId/attempts/:attemptId",
+   "controller": "ai-native/analysis/analysis-ingress.controller.ts",
+   "interaction_class": "INTENTIONALLY_UNEXPOSED",
+   "consumer": "WORKER",
+   "unused_capability": false,
+   "evidence": "S3-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): worker infrastructure route, never a browser surface: the analysis worker posts its ai_native.analysis_result.v1 document; x-portal-principal signed with INTERNAL_PRINCIPAL_SECRET (principal ai-native-analysis-worker, authn ai_native_analysis_writer), other principals forbidden (403), 503 without the secret; path ids must equal body ids; fencing token checked.",
    "owner": "claude",
    "test_owner": "claude"
   }

@@ -66,6 +66,13 @@ export interface ToolExecutionContext {
   /** Server clock when the tool runs (UTC ms). */
   nowUtcMs: number;
   signal?: AbortSignal;
+  /* S3-B1: the live attempt's identity, for tools that persist (analysis.execute, market.find_episodes); never from arguments. */
+  sessionId?: string;
+  taskId?: string;
+  taskKind?: import("../session.store").TaskKind | null;
+  turnId?: string;
+  attemptId?: string;
+  toolCallId?: string;
 }
 
 export interface ToolExecutionOutput {

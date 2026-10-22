@@ -77,8 +77,33 @@ import { AiNativeExposureService } from "./profile/exposure.service";
 import { AiNativeProfileController } from "./profile/profile.controller";
 import { AI_NATIVE_PROFILE_STORE, AiNativeProfileRepository } from "./profile/profile.repository";
 import { AiNativeProfileService } from "./profile/profile.service";
+// S3-B1: market context, analysis jobs, governor, dispatch and the worker ingress (migration 148).
+import { ExecutionMarketCandlesService } from "../execution/market-candles.service";
+import { ResearchDatasetIndexClient } from "../research/dataset-index.client";
+import { AiNativeAnalysisIngressController } from "./analysis/analysis-ingress.controller";
+import { AiNativeAnalysisController, AiNativeAnalysisEnabledGuard } from "./analysis/analysis.controller";
+import { AiNativeAnalysisIngestService, AiNativeAnalysisWakeup } from "./analysis/analysis.ingest";
+import {
+  AI_NATIVE_ANALYSIS_TRANSPORT,
+  AI_NATIVE_APPROVAL_HANDLER,
+  AI_NATIVE_COMPUTE_AXIS,
+  AI_NATIVE_DATASET_METADATA,
+  AI_NATIVE_VENUE_CANDLES,
+  type AiNativeAnalysisTransport,
+  UnavailableAnalysisTransport,
+} from "./analysis/analysis.ports";
+import { AiNativeAnalysisRepository } from "./analysis/analysis.repository";
+import { AiNativeAnalysisService } from "./analysis/analysis.service";
+import { AI_NATIVE_ANALYSIS_STORE } from "./analysis/analysis.store";
+import { AI_NATIVE_ANALYSIS_TOOL_SERVICES, type AiNativeAnalysisToolServices } from "./analysis/analysis.tools";
+import { AiNativeAnalysisGovernor } from "./analysis/governor.service";
+import { LocalSubprocessRunner } from "./analysis/local-runner";
+import { AiNativeMarketContextService } from "./analysis/market-context.service";
+import { AiNativeAnalysisOutboxService } from "./analysis/outbox.service";
 
-export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController];
+export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
+  // S3-B1 controllers below this line.
+  AiNativeAnalysisController, AiNativeAnalysisIngressController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -144,6 +169,36 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_PROFILE_STORE, useExisting: AiNativeProfileRepository },
   AiNativeProfileService,
   AiNativeExposureService,
+  // S3-B1 (DX-92…DX-97): analysis store over migration 148; venue bars and dataset metadata through sibling ports bound to
+  // the providers the flat AppModule already registers (read-only use; research and execution code is not edited).
+  AiNativeAnalysisEnabledGuard,
+  AiNativeAnalysisRepository,
+  { provide: AI_NATIVE_ANALYSIS_STORE, useExisting: AiNativeAnalysisRepository },
+  { provide: AI_NATIVE_VENUE_CANDLES, useExisting: ExecutionMarketCandlesService },
+  { provide: AI_NATIVE_DATASET_METADATA, useExisting: ResearchDatasetIndexClient },
+  AiNativeAnalysisWakeup,
+  AiNativeAnalysisIngestService,
+  AiNativeAnalysisGovernor,
+  AiNativeMarketContextService,
+  /* DX-95: the job transport. The research scheduler's port is sealed to its subject, so nothing is shared with it; the
+     LocalSubprocessRunner (dev / test cells, flag default false) is the only runner in this wave, otherwise create answers 503. */
+  {
+    provide: AI_NATIVE_ANALYSIS_TRANSPORT,
+    useFactory: (config: ControlApiConfig, ingest: AiNativeAnalysisIngestService): AiNativeAnalysisTransport =>
+      config.FEATURE_AI_NATIVE === "true" && config.FEATURE_AI_NATIVE_ANALYSIS === "true" && config.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER === "true"
+        ? new LocalSubprocessRunner(config, ingest)
+        : new UnavailableAnalysisTransport(),
+    inject: [CONTROL_API_CONFIG, AiNativeAnalysisIngestService],
+  },
+  AiNativeAnalysisService,
+  { provide: AI_NATIVE_APPROVAL_HANDLER, useExisting: AiNativeAnalysisService },
+  { provide: AI_NATIVE_COMPUTE_AXIS, useExisting: AiNativeAnalysisService },
+  AiNativeAnalysisOutboxService,
+  {
+    provide: AI_NATIVE_ANALYSIS_TOOL_SERVICES,
+    useFactory: (market: AiNativeMarketContextService, analyses: AiNativeAnalysisService): AiNativeAnalysisToolServices => ({ market, analyses }),
+    inject: [AiNativeMarketContextService, AiNativeAnalysisService],
+  },
 ];
 
 /**
