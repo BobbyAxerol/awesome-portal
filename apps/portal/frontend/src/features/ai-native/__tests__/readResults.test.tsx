@@ -61,6 +61,14 @@ import {
   toolCompletedWithReceipt,
   type ReadFixture,
   type ReadView,
+  AN_AGENT,
+  AN_RESCOPED,
+  AN_STUDY,
+  AN_TIMEOUT,
+  INT_APPROVAL,
+  MKT,
+  RSV_1,
+  writeFixture,
 } from "./fixtures";
 
 type Call = { url: string; method: string; body: unknown };
@@ -532,11 +540,15 @@ describe("05 accessibility", () => {
  *  - `aiNativeId(prefix)` (line 23-25): `z.string().length(24).regex(^<prefix>_[a-z2-7]{20}$)`,
  *    used by the session/task/turn/attempt/event ids (lines 31-39) and by
  *    `AiNativeObservationIdSchema` … `AiNativeExposureIdSchema` (lines 1058-1062);
- *  - `AiNativeClientMessageIdSchema` / `AiNativeIdempotencyKeySchema` (lines 44-45).
+ *  - `AiNativeClientMessageIdSchema` / `AiNativeIdempotencyKeySchema` (lines 44-45);
+ *  - S3: `AiNativeMarketBindingIdSchema` … `AiNativeReservationIdSchema` (lines 503-507), the
+ *    same `^<prefix>_[a-z2-7]{20}$` grammar for `mkt`, `an`, `ana`, `art`, `rsv`.
  * If the contract changes, this copy must change with it.
  */
 const ID = (prefix: string) => new RegExp(`^${prefix}_[a-z2-7]{20}$`);
 const CLIENT_KEY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}$/;
+/* `AiNativeRefSchema` (session.contract.ts line 42): every pinned ref, including 02's `range:` UI selection. */
+const REF = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
 
 describe("05 fixture ids follow the contract grammar", () => {
   it("every id and key the five fixture sets carry is contract-valid", () => {
@@ -582,6 +594,66 @@ describe("05 fixture ids follow the contract grammar", () => {
         check("tsk", row.task_id);
         check("trn", row.turn_id);
       }
+    }
+  });
+
+  /* S3-A1: the four screen 02 fixture sets, with the S3 prefixes (mkt, an, ana, art, rsv, int). */
+  it("every id and key the four screen 02 fixture sets carry is contract-valid", () => {
+    const check = (prefix: string, value: string | null | undefined) => {
+      if (value === null || value === undefined) return;
+      expect(value, `${prefix} id`).toMatch(ID(prefix));
+    };
+    for (const view of ["study", "ask-region", "agent", "recover"] as const) {
+      const fixture = writeFixture(view);
+      check("ses", fixture.snapshot.session_id);
+      for (const pin of fixture.snapshot.context.pinned_refs) {
+        if (pin.ref_kind === "MARKET") check("mkt", pin.ref);
+        expect(pin.ref).toMatch(REF);
+      }
+      check("mkt", fixture.binding.binding_ref);
+      check("mkt", fixture.bars.binding_ref);
+      for (const event of fixture.activity) {
+        check("evt", event.event_id);
+        check("ses", event.session_id);
+        check("tsk", event.task_id);
+        check("trn", event.turn_id);
+        check("att", event.attempt_id);
+        const payload = event.payload as { client_message_id?: string; card?: { kind: string; analysis_id?: string; attempt_id?: string; binding_ref?: string | null }; interaction?: { interaction_id: string; task_id: string; turn_id: string } };
+        if (payload.client_message_id !== undefined) expect(payload.client_message_id).toMatch(CLIENT_KEY);
+        if (payload.card?.kind === "ANALYSIS_RECEIPT") {
+          check("an", payload.card.analysis_id);
+          check("ana", payload.card.attempt_id);
+          check("mkt", payload.card.binding_ref);
+        }
+        if (payload.interaction) {
+          check("int", payload.interaction.interaction_id);
+          check("tsk", payload.interaction.task_id);
+          check("trn", payload.interaction.turn_id);
+        }
+      }
+      for (const analysis of fixture.analyses) {
+        check("an", analysis.analysis_id);
+        check("ses", analysis.session_id);
+        check("tsk", analysis.task_id);
+        check("mkt", analysis.spec.inputs.binding_ref);
+        for (const attempt of analysis.attempts) {
+          check("ana", attempt.attempt_id);
+          check("rsv", attempt.reservation_ref);
+        }
+        for (const item of analysis.artifacts) {
+          check("art", item.artifact_id);
+          check("ana", item.attempt_id);
+        }
+        check("an", analysis.episode_set?.analysis_id);
+      }
+      for (const row of fixture.exposures.items) {
+        check("exp", row.exposure_id);
+        check("an", row.ref.analysis_id);
+        check("mkt", row.ref.binding_ref);
+      }
+    }
+    for (const [prefix, value] of [["an", AN_STUDY], ["an", AN_AGENT], ["an", AN_RESCOPED], ["an", AN_TIMEOUT], ["mkt", MKT], ["int", INT_APPROVAL], ["rsv", RSV_1]] as const) {
+      check(prefix, value);
     }
   });
 });
