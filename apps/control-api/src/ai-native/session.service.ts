@@ -1,0 +1,373 @@
+/**
+ * AI Native session reads and session-level writes: create, list (00 Resume
+ * rows), snapshot, context patch, usage totals and the Activity page.
+ *
+ * The snapshot is one projection per session + view context built from
+ * persisted facts in one read transaction; `available_actions` come from the
+ * policy table, never from the browser. What this service never does: it
+ * never lists or reads another user's session (owner + membership, neutral
+ * 404), never retargets a running task when the context changes (tasks keep
+ * their immutable binding), never resolves a pinned ref against Research,
+ * and never fills an unknown counter with 0.
+ *
+ * Context component states (F2-07): a pin the access port refuses turns its
+ * component `DENIED`; `invalidateRefs` — a system entry point, never a
+ * browser route — turns the components holding changed refs `STALE` in a new
+ * context revision, announced by `context.updated` and `snapshot.invalidated`.
+ * The Ask / Build mode is part of the context revision (F2-05).
+ */
+
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { z } from "zod";
+
+import { AiNativeError } from "./ai-native.error";
+import { AI_NATIVE_STORE } from "./ai-native.tokens";
+import { AiNativeClock } from "./clock";
+import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "./commands";
+import { sha256Digest } from "./context/canonical";
+import { buildManifest, changedComponents, markStale, normalizePins, refKey, staleComponents } from "./context/manifest";
+import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access";
+import { AiNativeEventsFanout } from "./events.fanout";
+import { newAiNativeId } from "./ids";
+import { buildSnapshot, toPublicEvent, toPublicSession, toPublicSessionListItem } from "./projection";
+import type {
+  AiNativeActivityListQuery,
+  AiNativeActivityPage,
+  AiNativeContextComponentKey,
+  AiNativeContextPatchRequest,
+  AiNativeContextRef,
+  AiNativeContextPatchResult,
+  AiNativeEvent,
+  AiNativeSessionCreateRequest,
+  AiNativeSessionCreateResult,
+  AiNativeSessionListPage,
+  AiNativeSessionListQuery,
+  AiNativeSessionSnapshot,
+  AiNativeUsageSummary,
+} from "./session.contract";
+import type { AiNativeStore, SessionListBoundary, SessionRow } from "./session.store";
+import { aggregateUsage } from "./usage/usage-consumer";
+
+export interface AiNativeActor {
+  actorUserId: string;
+}
+
+const CursorSchema = z.object({ t: z.number().int().nonnegative(), s: z.string().regex(/^ses_[a-z2-7]{20}$/) }).strict();
+
+export function encodeSessionCursor(boundary: SessionListBoundary): string {
+  return Buffer.from(JSON.stringify({ t: boundary.lastActivityAt, s: boundary.sessionId }), "utf8").toString("base64url");
+}
+
+export function decodeSessionCursor(cursor: string | undefined): SessionListBoundary | null {
+  if (cursor === undefined) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+  } catch {
+    raw = null;
+  }
+  const parsed = CursorSchema.safeParse(raw);
+  if (!parsed.success) throw new AiNativeError("AI_NATIVE_SESSION_INVALID", "The session list cursor is not valid.", 400);
+  return { lastActivityAt: parsed.data.t, sessionId: parsed.data.s };
+}
+
+/** Strong, opaque ETag over the facts a representation depends on. */
+export function etagOf(kind: string, facts: unknown): string {
+  return `"an-${kind}-${sha256Digest(facts).slice(7, 39)}"`;
+}
+
+@Injectable()
+export class AiNativeSessionService {
+  constructor(
+    @Inject(AI_NATIVE_STORE) private readonly store: AiNativeStore,
+    @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Optional() @Inject(AI_NATIVE_REF_ACCESS) access?: AiNativeRefAccess | null,
+  ) {
+    this.access = access ?? new AdmitAllRefAccess();
+  }
+
+  private readonly access: AiNativeRefAccess;
+
+  /**
+   * `workspace_id` absent → the Portal session's workspace (DX-28), the same
+   * default every research read uses; membership is checked either way.
+   */
+  async create(actor: AiNativeActor, request: AiNativeSessionCreateRequest, sessionWorkspaceId: string): Promise<AiNativeSessionCreateResult> {
+    const operationId = "aiNativeSessionCreateV1" as const;
+    const workspaceId = request.workspace_id ?? sessionWorkspaceId;
+    const digest = requestDigest(operationId, workspaceId, { ...request, workspace_id: workspaceId, idempotency_key: undefined });
+    return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (tx) => {
+      const prior = await priorReceipt(tx, workspaceId, request.idempotency_key, operationId, digest);
+      if (prior) {
+        await audit(tx, { workspace_id: workspaceId, actor_user_id: actor.actorUserId, operation_id: operationId,
+          effect_class: "APPLY_WORKSPACE", target_ref: null, outcome: "REPLAYED", reason_code: null, at: this.clock.now() });
+        return { ...(prior as AiNativeSessionCreateResult), replayed: true };
+      }
+      const now = this.clock.now();
+      const pinned = normalizePins(request.initial_context?.refs ?? []);
+      const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId, refs: pinned });
+      const session: SessionRow = {
+        session_id: newAiNativeId("ses"),
+        workspace_id: workspaceId,
+        owner_user_id: actor.actorUserId,
+        title: request.title ?? null,
+        mode: request.mode,
+        status: "ACTIVE",
+        context_revision: 1,
+        snapshot_revision: 1,
+        created_at: now,
+        updated_at: now,
+        last_activity_at: now,
+      };
+      await tx.insertSession(session);
+      await tx.insertContext({
+        session_id: session.session_id,
+        context_revision: 1,
+        context_manifest_ref: newAiNativeId("ctx"),
+        mode: request.mode,
+        manifest: buildManifest({ actorUserId: actor.actorUserId, workspaceId, mode: request.mode, pinnedRefs: pinned, deniedRefKeys: denied }),
+        pinned_refs: pinned,
+        created_by: actor.actorUserId,
+        created_at: now,
+      });
+      const result: AiNativeSessionCreateResult = {
+        schema_version: "ai_native.session_create.v1",
+        session: toPublicSession(session, { turns: 0, tasks_active: 0, interactions_awaiting: 0, event_cursor: 0 }, null),
+        replayed: false,
+      };
+      await storeReceipt(tx, { workspaceId, idempotencyKey: request.idempotency_key, operationId,
+        actorUserId: actor.actorUserId, digest, response: result, at: now });
+      await audit(tx, { workspace_id: workspaceId, actor_user_id: actor.actorUserId, operation_id: operationId,
+        effect_class: "APPLY_WORKSPACE", target_ref: session.session_id, outcome: "APPLIED", reason_code: null, at: now });
+      return result;
+    });
+  }
+
+  async list(actor: AiNativeActor, workspaceId: string, query: AiNativeSessionListQuery): Promise<AiNativeSessionListPage> {
+    const before = decodeSessionCursor(query.cursor);
+    const rows = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read",
+      (tx) => tx.listSessions({ workspaceId, ownerUserId: actor.actorUserId, before, limit: query.limit + 1 }));
+    const items = rows.slice(0, query.limit).map(toPublicSessionListItem);
+    const last = items[items.length - 1];
+    const next_cursor = rows.length > query.limit && last
+      ? encodeSessionCursor({ lastActivityAt: last.last_activity_at_utc_ms, sessionId: last.session_id })
+      : null;
+    return {
+      schema_version: "ai_native.session_list.v1",
+      workspace_id: workspaceId,
+      items,
+      next_cursor,
+      coverage: "COMPLETE",
+      etag: etagOf("list", {
+        workspaceId,
+        actor: actor.actorUserId,
+        cursor: query.cursor ?? null,
+        limit: query.limit,
+        items: items.map((item) => [item.session_id, item.snapshot_revision, item.event_cursor, item.task_state]),
+      }),
+      as_of_utc_ms: this.clock.now(),
+    };
+  }
+
+  async snapshot(actor: AiNativeActor, sessionId: string, viewContextId: string | null): Promise<{ body: AiNativeSessionSnapshot; etag: string }> {
+    const body = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
+      const session = await ownedSession(tx, actor.actorUserId, sessionId);
+      const context = await tx.getContext(sessionId, session.context_revision);
+      if (!context) throw AiNativeError.unavailable("The session context is not readable right now.");
+      const latestTask = await tx.latestTask(sessionId);
+      return buildSnapshot({
+        session,
+        context,
+        tallies: await tx.sessionTallies(sessionId),
+        latestTask,
+        latestAgentTurn: latestTask ? await tx.agentTurnOfTask(latestTask.task_id) : null,
+        latestAttempt: latestTask ? await tx.latestAttemptOfTask(latestTask.task_id) : null,
+        awaiting: await tx.awaitingInteractions(sessionId),
+        usage: await tx.sessionUsage(sessionId),
+        viewContextId,
+        now: this.clock.now(),
+      });
+    });
+    return {
+      body,
+      etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId]),
+    };
+  }
+
+  async patchContext(actor: AiNativeActor, sessionId: string, request: AiNativeContextPatchRequest): Promise<AiNativeContextPatchResult> {
+    const operationId = "aiNativeSessionContextPatchV1" as const;
+    const { result, events } = await this.store.withActor({ actorUserId: actor.actorUserId }, "write", async (tx) => {
+      const session = await ownedSession(tx, actor.actorUserId, sessionId, true);
+      if (request.expected_revision !== session.context_revision) {
+        throw new AiNativeError("AI_NATIVE_REVISION_CONFLICT", "The context changed in another tab; reload the current revision.", 409);
+      }
+      const current = await tx.getContext(sessionId, session.context_revision);
+      if (!current) throw AiNativeError.unavailable("The session context is not readable right now.");
+      const removed = new Set((request.unpin ?? []).map(refKey));
+      const pinned = normalizePins([...current.pinned_refs.filter((ref) => !removed.has(refKey(ref))), ...(request.pin ?? [])]);
+      if (pinned.length > 32) throw new AiNativeError("AI_NATIVE_CONTEXT_INVALID", "A session can pin at most 32 refs.", 400);
+      const mode = request.mode ?? current.mode;
+      const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId: session.workspace_id, refs: pinned });
+      const manifest = buildManifest({
+        actorUserId: actor.actorUserId, workspaceId: session.workspace_id, mode, pinnedRefs: pinned, deniedRefKeys: denied, previous: current.manifest,
+      });
+      const changed = changedComponents(current.manifest, manifest);
+      const now = this.clock.now();
+      if (changed.length === 0 && mode === current.mode) {
+        return {
+          result: { schema_version: "ai_native.context_patch.v1" as const, session_id: sessionId, context_revision: current.context_revision, manifest: current.manifest, pinned_refs: current.pinned_refs },
+          events: [] as AiNativeEvent[],
+        };
+      }
+      const revision = current.context_revision + 1;
+      await tx.insertContext({
+        session_id: sessionId,
+        context_revision: revision,
+        context_manifest_ref: newAiNativeId("ctx"),
+        mode,
+        manifest,
+        pinned_refs: pinned,
+        created_by: actor.actorUserId,
+        created_at: now,
+      });
+      await tx.updateSession(sessionId, { context_revision: revision, mode, updated_at: now, last_activity_at: now });
+      const appended = await tx.appendEvents(sessionId, [{
+        task_id: null, turn_id: null, attempt_id: null,
+        type: "context.updated",
+        payload: { context_revision: revision, changed_components: changed },
+      }], now);
+      await audit(tx, { workspace_id: session.workspace_id, actor_user_id: actor.actorUserId, operation_id: operationId,
+        effect_class: "READ_AUTHORIZED", target_ref: sessionId, outcome: "APPLIED", reason_code: null, at: now });
+      return {
+        result: { schema_version: "ai_native.context_patch.v1" as const, session_id: sessionId, context_revision: revision, manifest, pinned_refs: pinned },
+        events: appended.map(toPublicEvent),
+      };
+    });
+    this.fanout.publish(sessionId, events);
+    return result;
+  }
+
+  /**
+   * F2-07 STALE: an upstream change to `refs` (a dataset re-imported, a run
+   * superseded…) marks every BOUND component holding one of them STALE in a
+   * new context revision. Tasks keep their binding; nothing is re-read. A
+   * system unit of work: no browser route reaches it. Returns the components
+   * marked, or an empty list when the session pins none of the refs.
+   */
+  async invalidateRefs(sessionId: string, refs: readonly AiNativeContextRef[]): Promise<AiNativeContextComponentKey[]> {
+    const outcome = await this.store.withSystem(async (tx) => {
+      const session = await tx.lockSession(sessionId);
+      if (!session) return { keys: [] as AiNativeContextComponentKey[], events: [] as AiNativeEvent[] };
+      const current = await tx.getContext(sessionId, session.context_revision);
+      if (!current) return { keys: [] as AiNativeContextComponentKey[], events: [] as AiNativeEvent[] };
+      const keys = staleComponents(current.manifest, current.pinned_refs, refs);
+      if (keys.length === 0) return { keys, events: [] as AiNativeEvent[] };
+      const now = this.clock.now();
+      const revision = current.context_revision + 1;
+      await tx.insertContext({
+        session_id: sessionId,
+        context_revision: revision,
+        context_manifest_ref: newAiNativeId("ctx"),
+        mode: current.mode,
+        manifest: markStale(current.manifest, keys),
+        pinned_refs: current.pinned_refs,
+        created_by: current.created_by,
+        created_at: now,
+      });
+      await tx.updateSession(sessionId, { context_revision: revision, updated_at: now });
+      const appended = await tx.appendEvents(sessionId, [{
+        task_id: null, turn_id: null, attempt_id: null,
+        type: "context.updated",
+        payload: { context_revision: revision, changed_components: keys },
+      }], now);
+      return { keys, events: appended.map(toPublicEvent) };
+    });
+    this.fanout.publish(sessionId, outcome.events);
+    return outcome.keys;
+  }
+
+  async usage(actor: AiNativeActor, sessionId: string): Promise<{ body: AiNativeUsageSummary; etag: string }> {
+    const { rows, attempts, revision } = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
+      const session = await ownedSession(tx, actor.actorUserId, sessionId);
+      return { rows: await tx.sessionUsage(sessionId), attempts: await tx.sessionAttempts(sessionId), revision: session.snapshot_revision };
+    });
+    const taskOrder: string[] = [];
+    const byTask = new Map<string, { attempt_id: string; turn_id: string }[]>();
+    for (const attempt of attempts) {
+      if (!byTask.has(attempt.task_id)) {
+        byTask.set(attempt.task_id, []);
+        taskOrder.push(attempt.task_id);
+      }
+      byTask.get(attempt.task_id)!.push(attempt);
+    }
+    const total = aggregateUsage(rows);
+    const body: AiNativeUsageSummary = {
+      schema_version: "ai_native.usage_summary.v1",
+      session_id: sessionId,
+      availability: total.availability,
+      counters: total.counters,
+      tasks: taskOrder.slice(0, 200).map((taskId) => {
+        const taskRows = rows.filter((row) => row.task_id === taskId);
+        const taskTotal = aggregateUsage(taskRows);
+        return {
+          task_id: taskId,
+          availability: taskTotal.availability,
+          counters: taskTotal.counters,
+          attempts: byTask.get(taskId)!.slice(0, 200).map((attempt) => {
+            const attemptTotal = aggregateUsage(taskRows.filter((row) => row.attempt_id === attempt.attempt_id));
+            return {
+              attempt_id: attempt.attempt_id,
+              turn_id: attempt.turn_id,
+              availability: attemptTotal.availability,
+              final: attemptTotal.final,
+              receipts: attemptTotal.receipts,
+              counters: attemptTotal.counters,
+            };
+          }),
+        };
+      }),
+      as_of_utc_ms: this.clock.now(),
+    };
+    return { body, etag: etagOf("usage", [sessionId, revision, rows.length, actor.actorUserId]) };
+  }
+
+  async activity(actor: AiNativeActor, sessionId: string, query: AiNativeActivityListQuery): Promise<{ body: AiNativeActivityPage; etag: string }> {
+    const { events, cursor } = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
+      await ownedSession(tx, actor.actorUserId, sessionId);
+      return {
+        events: await tx.listEvents(sessionId, query.after_seq, query.limit + 1),
+        cursor: (await tx.sessionTallies(sessionId)).event_cursor,
+      };
+    });
+    const items = events.slice(0, query.limit).map(toPublicEvent);
+    const body: AiNativeActivityPage = {
+      schema_version: "ai_native.activity_page.v1",
+      session_id: sessionId,
+      items,
+      next_after_seq: items.length > 0 ? items[items.length - 1].sequence : null,
+      has_more: events.length > query.limit,
+      event_cursor: cursor,
+      as_of_utc_ms: this.clock.now(),
+    };
+    return { body, etag: etagOf("activity", [sessionId, query.after_seq, query.limit, cursor, actor.actorUserId]) };
+  }
+
+  /** SSE: authorize the viewer once, then page persisted events after a cursor. */
+  async eventsAfter(actor: AiNativeActor, sessionId: string, afterSequence: number, limit: number): Promise<AiNativeEvent[]> {
+    return this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
+      await ownedSession(tx, actor.actorUserId, sessionId);
+      return (await tx.listEvents(sessionId, afterSequence, limit)).map(toPublicEvent);
+    });
+  }
+
+  async canRead(actor: AiNativeActor, sessionId: string): Promise<boolean> {
+    try {
+      await this.store.withActor({ actorUserId: actor.actorUserId }, "read", (tx) => ownedSession(tx, actor.actorUserId, sessionId));
+      return true;
+    } catch (error) {
+      if (error instanceof AiNativeError && error.status === 404) return false;
+      throw error;
+    }
+  }
+}

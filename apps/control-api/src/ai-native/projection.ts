@@ -1,0 +1,230 @@
+/**
+ * Row → public DTO projections of the AI Native session API.
+ *
+ * Each projection only renames and narrows: it never invents a state, never
+ * fills a missing counter with 0, and never forwards a column the contract
+ * does not name (no bridge interaction ref, no context plan, no request key,
+ * no tool output). The session snapshot is a projection of persisted facts,
+ * not a second authority.
+ */
+
+import type {
+  AiNativeEvent,
+  AiNativeInteraction,
+  AiNativeSession,
+  AiNativeSessionSnapshot,
+  AiNativeTask,
+  AiNativeTurn,
+  AiNativeTurnAttempt,
+} from "./session.contract";
+import { availableActions } from "./gateway/policy";
+import type {
+  AttemptRow,
+  EventRow,
+  InteractionRow,
+  SessionContextRow,
+  SessionListRow,
+  SessionRow,
+  SessionTallies,
+  SessionUsageRow,
+  TaskRow,
+  TurnRow,
+} from "./session.store";
+import { aggregateUsage } from "./usage/usage-consumer";
+
+export function toPublicSession(row: SessionRow, tallies: SessionTallies, taskState: AiNativeTask["state"] | null): AiNativeSession {
+  return {
+    session_id: row.session_id,
+    workspace_id: row.workspace_id,
+    title: row.title,
+    mode: row.mode,
+    status: row.status,
+    context_revision: row.context_revision,
+    snapshot_revision: row.snapshot_revision,
+    event_cursor: tallies.event_cursor,
+    task_state: taskState,
+    counts: { turns: tallies.turns, tasks_active: tallies.tasks_active, interactions_awaiting: tallies.interactions_awaiting },
+    created_at_utc_ms: row.created_at,
+    updated_at_utc_ms: row.updated_at,
+    last_activity_at_utc_ms: row.last_activity_at,
+  };
+}
+
+export function toPublicSessionListItem(row: SessionListRow): AiNativeSession {
+  return toPublicSession(row, row, row.task_state);
+}
+
+export function toPublicTask(row: TaskRow): AiNativeTask {
+  return {
+    task_id: row.task_id,
+    session_id: row.session_id,
+    kind: row.kind,
+    state: row.state,
+    state_reason: row.state_reason,
+    binding: {
+      context_revision: row.binding.context_revision,
+      context_manifest_id: row.binding.context_manifest_id,
+      mode: row.binding.mode,
+      pinned_refs: row.binding.pinned_refs,
+    },
+    created_at_utc_ms: row.created_at,
+    updated_at_utc_ms: row.updated_at,
+    stopped_at_utc_ms: row.stopped_at,
+  };
+}
+
+export function toPublicTurn(row: TurnRow): AiNativeTurn {
+  return {
+    turn_id: row.turn_id,
+    task_id: row.task_id,
+    session_id: row.session_id,
+    role: row.role,
+    client_message_id: row.client_message_id,
+    text: row.text,
+    context_manifest_id: row.context_manifest_ref,
+    status: row.status,
+    created_at_utc_ms: row.created_at,
+    completed_at_utc_ms: row.completed_at,
+  };
+}
+
+export function toPublicAttempt(row: AttemptRow): AiNativeTurnAttempt {
+  return {
+    attempt_id: row.attempt_id,
+    turn_id: row.turn_id,
+    ordinal: row.ordinal,
+    bridge_version: row.bridge_version,
+    status: row.status,
+    terminal_reason: row.terminal_reason,
+    prefix_fingerprint: row.prefix_fingerprint,
+    started_at_utc_ms: row.started_at,
+    ended_at_utc_ms: row.ended_at,
+  };
+}
+
+export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
+  const card = row.card as { title: string; questions: AiNativeInteraction["questions"] };
+  const answer = row.answer as { answers?: AiNativeInteraction["answers"] } | null;
+  return {
+    schema_version: "ai_native.user_interaction.v1",
+    interaction_id: row.interaction_id,
+    task_id: row.task_id,
+    turn_id: row.turn_id,
+    revision: row.revision,
+    context_revision: row.context_revision,
+    kind: row.kind === "CLARIFICATION" ? "clarification" : "suggestion",
+    status: row.status,
+    title: card.title,
+    questions: card.questions,
+    effect: "CONTEXT_ONLY",
+    answers: answer?.answers && answer.answers.length > 0 ? answer.answers : null,
+    answered_at_utc_ms: row.answered_at,
+    created_at_utc_ms: row.created_at,
+  };
+}
+
+export function toPublicEvent(row: EventRow): AiNativeEvent {
+  return {
+    schema_version: "ai_native.event.v1",
+    event_id: row.event_id,
+    session_id: row.session_id,
+    sequence: row.sequence,
+    task_id: row.task_id,
+    turn_id: row.turn_id,
+    attempt_id: row.attempt_id,
+    created_at_utc_ms: row.created_at,
+    type: row.type,
+    payload: row.payload,
+  } as AiNativeEvent;
+}
+
+export interface SnapshotFacts {
+  session: SessionRow;
+  context: SessionContextRow;
+  tallies: SessionTallies;
+  latestTask: TaskRow | null;
+  latestAgentTurn: TurnRow | null;
+  latestAttempt: AttemptRow | null;
+  awaiting: InteractionRow[];
+  usage: SessionUsageRow[];
+  viewContextId: string | null;
+  now: number;
+}
+
+export function buildSnapshot(facts: SnapshotFacts): AiNativeSessionSnapshot {
+  const task = facts.latestTask;
+  const awaitingForTask = facts.awaiting.find((row) => row.task_id === task?.task_id) ?? null;
+  const attention: AiNativeSessionSnapshot["pending_attention"] = facts.awaiting.map((row) => ({ kind: "INTERACTION" as const, ref: row.interaction_id }));
+  /* DX-47: a failed model attempt leaves the task WAITING_INPUT when it can be
+     retried or answered, FAILED when it cannot; both are a provider failure to attend to. */
+  if ((task?.state === "FAILED" || task?.state === "WAITING_INPUT") && facts.latestAttempt?.status === "FAILED") {
+    attention.push({ kind: "PROVIDER_FAILED", ref: facts.latestAttempt.attempt_id });
+  }
+  if (task?.state === "STOPPED") attention.push({ kind: "STOPPED", ref: task.task_id });
+  const usage = aggregateUsage(facts.usage);
+  return {
+    schema_version: "ai_native.session_snapshot.v1",
+    session_id: facts.session.session_id,
+    view_context_id: facts.viewContextId,
+    snapshot_revision: facts.session.snapshot_revision,
+    event_cursor: facts.tallies.event_cursor,
+    server_time_utc_ms: facts.now,
+    observed_at_utc_ms: facts.session.updated_at,
+    workspace_id: facts.session.workspace_id,
+    context: {
+      revision: facts.context.context_revision,
+      mode: facts.context.mode,
+      manifest: facts.context.manifest,
+      pinned_refs: facts.context.pinned_refs,
+    },
+    selected: {
+      task_id: task?.task_id ?? null,
+      turn_id: facts.latestAgentTurn?.turn_id ?? null,
+      run_ref: null,
+      lane: null,
+      revision: null,
+    },
+    axes: {
+      task: task?.state ?? "IDLE",
+      approval: "NONE",
+      plan: null,
+      node: null,
+      run: null,
+      evidence: "UNBOUND",
+      review: "NOT_REQUESTED",
+      proposal: null,
+      draft_validation: "NOT_CHECKED",
+    },
+    counts: {
+      turns: facts.tallies.turns,
+      tasks_active: facts.tallies.tasks_active,
+      interactions_awaiting: facts.tallies.interactions_awaiting,
+    },
+    available_actions: availableActions({
+      contextRevision: facts.context.context_revision,
+      taskId: task?.task_id ?? null,
+      taskState: task?.state ?? null,
+      awaitingInteractionId: awaitingForTask?.interaction_id ?? facts.awaiting[0]?.interaction_id ?? null,
+      retryTurnId: retryableTurn(facts),
+    }),
+    pending_attention: attention.slice(0, 32),
+    artifact_refs: [],
+    usage_summary: {
+      availability: usage.availability,
+      input_total_tokens: usage.counters.input_total_tokens,
+      output_tokens: usage.counters.output_tokens,
+    },
+  };
+}
+
+/**
+ * The agent turn `Retry turn` may target (DX-30, DX-39, DX-47): the latest
+ * task's agent turn when its last attempt FAILED or was CANCELLED. Null
+ * otherwise — the service re-checks every retry.
+ */
+function retryableTurn(facts: SnapshotFacts): string | null {
+  const attempt = facts.latestAttempt;
+  const turn = facts.latestAgentTurn;
+  if (!attempt || !turn || attempt.turn_id !== turn.turn_id) return null;
+  return attempt.status === "FAILED" || attempt.status === "CANCELLED" ? turn.turn_id : null;
+}

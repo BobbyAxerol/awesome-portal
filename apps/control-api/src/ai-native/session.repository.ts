@@ -1,0 +1,378 @@
+/**
+ * PostgreSQL `AiNativeStore` (schema `ai_native`, migration 100).
+ *
+ * Every unit of work is one short transaction on the shared Control API pool,
+ * admitted through an AI Native-owned `BoundedResearchReadAdmission` (not the
+ * Research one), run as the least-privilege `portal_research_runtime` role
+ * with statement / lock / idle budgets. Event sequences are assigned as
+ * `max+1` under `SELECT … FOR UPDATE` on the session row, so a session's
+ * stream is gapless and monotonic under concurrent writers.
+ *
+ * What this repository never does: it never takes a column or relation name
+ * from a caller (every identifier below is a code constant), never deletes,
+ * never updates `events` or `usage_receipts` (the triggers would refuse),
+ * never reads `research.*`, and never puts database text into a public error.
+ */
+
+import { Inject, Injectable } from "@nestjs/common";
+import type { Pool, PoolClient } from "pg";
+
+import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "../research/bounded-read";
+import { RESEARCH_DB_RUNTIME_ROLE } from "../research/contracts";
+import { CONTROL_API_POOL } from "../tokens";
+import { AiNativeError } from "./ai-native.error";
+import { newAiNativeId } from "./ids";
+import { invalidationFor } from "./invalidation";
+import {
+  ACTIVE_TASK_STATES,
+  type AiNativeActorScope,
+  type AiNativeStore,
+  type AiNativeTx,
+  type EventRow,
+  type SessionListRow,
+} from "./session.store";
+
+/** AI Native share of the pool (the global pool stays capped at ten). */
+export const AI_NATIVE_DB_BUDGET = Object.freeze({
+  maximumConcurrentReads: 3,
+  maximumQueuedReads: 12,
+  maximumConcurrentWrites: 3,
+  maximumQueuedWrites: 24,
+  queueWaitMs: 1_000,
+  acquireTimeoutMs: 1_000,
+  statementTimeoutMs: 2_000,
+  lockTimeoutMs: 1_000,
+  idleTransactionTimeoutMs: 3_000,
+});
+
+const T = {
+  sessions: "ai_native.sessions",
+  context: "ai_native.session_context",
+  tasks: "ai_native.tasks",
+  turns: "ai_native.turns",
+  attempts: "ai_native.turn_attempts",
+  events: "ai_native.events",
+  interactions: "ai_native.interactions",
+  checkpoints: "ai_native.checkpoints",
+  usage: "ai_native.usage_receipts",
+  outbox: "ai_native.outbox",
+  audit: "ai_native.audit_log",
+  receipts: "ai_native.command_receipts",
+} as const;
+
+const JSON_COLUMNS = new Set(["manifest", "pinned_refs", "binding", "payload", "card", "answer", "context_plan", "response"]);
+const NUMERIC_COLUMNS = new Set([
+  "snapshot_revision",
+  "sequence",
+  "bridge_last_sequence",
+  "ordinary_input_tokens",
+  "cache_read_input_tokens",
+  "cache_write_input_tokens",
+  "output_tokens",
+  "event_cursor",
+  "turns",
+  "tasks_active",
+  "interactions_awaiting",
+]);
+
+function toDb(column: string, value: unknown): unknown {
+  if (value === null || value === undefined) return null;
+  if (column.endsWith("_at") && typeof value === "number") return new Date(value);
+  if (JSON_COLUMNS.has(column)) return JSON.stringify(value);
+  return value;
+}
+
+function fromDb<R>(row: Record<string, unknown> | undefined): R | null {
+  if (!row) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (value instanceof Date) out[key] = value.getTime();
+    else if (NUMERIC_COLUMNS.has(key) && typeof value === "string") out[key] = Number(value);
+    else out[key] = value;
+  }
+  return out as R;
+}
+
+function rows<R>(result: { rows: Record<string, unknown>[] }): R[] {
+  return result.rows.map((row) => fromDb<R>(row) as R);
+}
+
+async function insert(client: PoolClient, table: string, row: object): Promise<void> {
+  const entries = Object.entries(row);
+  const columns = entries.map(([key]) => key).join(", ");
+  const params = entries.map((_, index) => `$${index + 1}`).join(", ");
+  await client.query(`INSERT INTO ${table} (${columns}) VALUES (${params})`, entries.map(([key, value]) => toDb(key, value)));
+}
+
+async function update(client: PoolClient, table: string, keyColumn: string, key: string, patch: object): Promise<void> {
+  const entries = Object.entries(patch).filter(([, value]) => value !== undefined);
+  if (entries.length === 0) return;
+  const sets = entries.map(([column], index) => `${column} = $${index + 2}`).join(", ");
+  await client.query(`UPDATE ${table} SET ${sets} WHERE ${keyColumn} = $1`, [key, ...entries.map(([column, value]) => toDb(column, value))]);
+}
+
+function pgCode(error: unknown): string {
+  return typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+}
+
+@Injectable()
+export class AiNativeSessionRepository implements AiNativeStore {
+  private readonly reads = new BoundedResearchReadAdmission<AiNativeError>({
+    maximumActive: AI_NATIVE_DB_BUDGET.maximumConcurrentReads,
+    maximumQueued: AI_NATIVE_DB_BUDGET.maximumQueuedReads,
+    waitTimeoutMs: AI_NATIVE_DB_BUDGET.queueWaitMs,
+    unavailable: () => AiNativeError.unavailable("AI Native reads are saturated; retry shortly."),
+  });
+
+  private readonly writes = new BoundedResearchReadAdmission<AiNativeError>({
+    maximumActive: AI_NATIVE_DB_BUDGET.maximumConcurrentWrites,
+    maximumQueued: AI_NATIVE_DB_BUDGET.maximumQueuedWrites,
+    waitTimeoutMs: AI_NATIVE_DB_BUDGET.queueWaitMs,
+    unavailable: () => AiNativeError.unavailable("AI Native writes are saturated; retry shortly."),
+  });
+
+  constructor(@Inject(CONTROL_API_POOL) private readonly pool: Pool) {}
+
+  withActor<T>(scope: AiNativeActorScope, mode: "read" | "write", work: (tx: AiNativeTx) => Promise<T>): Promise<T> {
+    if (!scope.actorUserId?.trim()) return Promise.reject(AiNativeError.notFound());
+    return this.run(mode, async (tx) => {
+      if (scope.workspaceId !== undefined && !(await tx.isMember(scope.workspaceId, scope.actorUserId))) {
+        throw AiNativeError.notFound();
+      }
+      return work(tx);
+    });
+  }
+
+  withSystem<T>(work: (tx: AiNativeTx) => Promise<T>): Promise<T> {
+    return this.run("write", work);
+  }
+
+  private async run<T>(mode: "read" | "write", work: (tx: AiNativeTx) => Promise<T>): Promise<T> {
+    const release = await (mode === "read" ? this.reads : this.writes).acquire();
+    let client: PoolClient | undefined;
+    let began = false;
+    try {
+      client = await acquireResearchPoolClient(
+        this.pool.connect(),
+        AI_NATIVE_DB_BUDGET.acquireTimeoutMs,
+        () => AiNativeError.unavailable(),
+      );
+      await client.query(mode === "read" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN ISOLATION LEVEL READ COMMITTED");
+      began = true;
+      try {
+        await client.query(`SET LOCAL ROLE ${RESEARCH_DB_RUNTIME_ROLE}`);
+      } catch {
+        throw AiNativeError.unavailable("AI Native storage authority is not configured.");
+      }
+      await client.query("SELECT set_config('statement_timeout', $1, true)", [`${AI_NATIVE_DB_BUDGET.statementTimeoutMs}ms`]);
+      await client.query("SELECT set_config('lock_timeout', $1, true)", [`${AI_NATIVE_DB_BUDGET.lockTimeoutMs}ms`]);
+      await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${AI_NATIVE_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
+      const result = await work(this.tx(client));
+      await client.query("COMMIT");
+      began = false;
+      return result;
+    } catch (error) {
+      if (began && client) await client.query("ROLLBACK").catch(() => undefined);
+      if (error instanceof AiNativeError) throw error;
+      const code = pgCode(error);
+      const typed = code === "23505"
+        ? new AiNativeError("AI_NATIVE_IDEMPOTENCY_CONFLICT", "A concurrent request with the same identity is in flight; retry to read its receipt.", 409)
+        : AiNativeError.unavailable(code === "40001" || code === "40P01" || code === "55P03"
+          ? "AI Native state changed concurrently; retry shortly."
+          : "AI Native is temporarily unavailable; retry shortly.");
+      // The cause stays server-side for logs and isolated tests; it never reaches the envelope.
+      (typed as Error & { cause?: unknown }).cause = error;
+      throw typed;
+    } finally {
+      client?.release();
+      release();
+    }
+  }
+
+  private tx(client: PoolClient): AiNativeTx {
+    const one = async <R>(sql: string, params: unknown[]): Promise<R | null> =>
+      fromDb<R>((await client.query(sql, params)).rows[0]);
+    const many = async <R>(sql: string, params: unknown[]): Promise<R[]> => rows<R>(await client.query(sql, params));
+    /* F3 N3: an interaction row written in this transaction invalidates the next append. */
+    let interactionChanged = false;
+
+    return {
+      isMember: async (workspaceId, userId) =>
+        (await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId])).rowCount === 1,
+
+      getSession: (id) => one(`SELECT * FROM ${T.sessions} WHERE session_id = $1`, [id]),
+      lockSession: (id) => one(`SELECT * FROM ${T.sessions} WHERE session_id = $1 FOR UPDATE`, [id]),
+      insertSession: (row) => insert(client, T.sessions, row),
+      updateSession: (id, patch) => update(client, T.sessions, "session_id", id, patch),
+      listSessions: ({ workspaceId, ownerUserId, before, limit }) => {
+        const params: unknown[] = [workspaceId, ownerUserId, [...ACTIVE_TASK_STATES], limit];
+        let boundary = "";
+        if (before) {
+          params.push(new Date(before.lastActivityAt), before.sessionId);
+          boundary = " AND (s.last_activity_at < $5 OR (s.last_activity_at = $5 AND s.session_id < $6))";
+        }
+        return many<SessionListRow>(
+          `SELECT s.*,
+                  COALESCE((SELECT max(e.sequence) FROM ${T.events} e WHERE e.session_id = s.session_id), 0) AS event_cursor,
+                  (SELECT t.state FROM ${T.tasks} t WHERE t.session_id = s.session_id
+                    ORDER BY t.created_at DESC, t.task_id DESC LIMIT 1) AS task_state,
+                  (SELECT count(*) FROM ${T.turns} tr WHERE tr.session_id = s.session_id) AS turns,
+                  (SELECT count(*) FROM ${T.tasks} t WHERE t.session_id = s.session_id AND t.state = ANY($3::text[])) AS tasks_active,
+                  (SELECT count(*) FROM ${T.interactions} i WHERE i.session_id = s.session_id AND i.status = 'AWAITING_USER') AS interactions_awaiting
+             FROM ${T.sessions} s
+            WHERE s.workspace_id = $1 AND s.owner_user_id = $2${boundary}
+            ORDER BY s.last_activity_at DESC, s.session_id DESC
+            LIMIT $4`,
+          params,
+        );
+      },
+      sessionTallies: async (id) => {
+        const row = await one<{ turns: number; tasks_active: number; interactions_awaiting: number; event_cursor: number }>(
+          `SELECT (SELECT count(*) FROM ${T.turns} WHERE session_id = $1) AS turns,
+                  (SELECT count(*) FROM ${T.tasks} WHERE session_id = $1 AND state = ANY($2::text[])) AS tasks_active,
+                  (SELECT count(*) FROM ${T.interactions} WHERE session_id = $1 AND status = 'AWAITING_USER') AS interactions_awaiting,
+                  COALESCE((SELECT max(sequence) FROM ${T.events} WHERE session_id = $1), 0) AS event_cursor`,
+          [id, [...ACTIVE_TASK_STATES]],
+        );
+        return row ?? { turns: 0, tasks_active: 0, interactions_awaiting: 0, event_cursor: 0 };
+      },
+
+      insertContext: (row) => insert(client, T.context, row),
+      getContext: (sessionId, revision) =>
+        one(`SELECT * FROM ${T.context} WHERE session_id = $1 AND context_revision = $2`, [sessionId, revision]),
+
+      insertTask: (row) => insert(client, T.tasks, row),
+      getTask: (id) => one(`SELECT * FROM ${T.tasks} WHERE task_id = $1`, [id]),
+      updateTask: (id, patch) => update(client, T.tasks, "task_id", id, patch),
+      latestTask: (sessionId) =>
+        one(`SELECT * FROM ${T.tasks} WHERE session_id = $1 ORDER BY created_at DESC, task_id DESC LIMIT 1`, [sessionId]),
+      activeTasks: (sessionId) =>
+        many(`SELECT * FROM ${T.tasks} WHERE session_id = $1 AND state = ANY($2::text[]) ORDER BY created_at DESC, task_id DESC`,
+          [sessionId, [...ACTIVE_TASK_STATES]]),
+
+      insertTurn: (row) => insert(client, T.turns, row),
+      getTurn: (id) => one(`SELECT * FROM ${T.turns} WHERE turn_id = $1`, [id]),
+      updateTurn: (id, patch) => update(client, T.turns, "turn_id", id, patch),
+      findTurnByClientMessageId: (sessionId, clientMessageId) =>
+        one(`SELECT * FROM ${T.turns} WHERE session_id = $1 AND client_message_id = $2`, [sessionId, clientMessageId]),
+      recentTurns: (sessionId, limit) =>
+        many(`SELECT * FROM ${T.turns} WHERE session_id = $1 ORDER BY created_at DESC, turn_id DESC LIMIT $2`, [sessionId, limit]),
+      agentTurnOfTask: (taskId) =>
+        one(`SELECT * FROM ${T.turns} WHERE task_id = $1 AND role = 'AGENT' ORDER BY created_at DESC, turn_id DESC LIMIT 1`, [taskId]),
+      userTurnOfTask: (taskId) =>
+        one(`SELECT * FROM ${T.turns} WHERE task_id = $1 AND role = 'USER' ORDER BY created_at DESC, turn_id DESC LIMIT 1`, [taskId]),
+
+      insertAttempt: (row) => insert(client, T.attempts, row),
+      getAttempt: (id) => one(`SELECT * FROM ${T.attempts} WHERE attempt_id = $1`, [id]),
+      updateAttempt: (id, patch) => update(client, T.attempts, "attempt_id", id, patch),
+      latestAttemptOfTask: (taskId) =>
+        one(`SELECT a.* FROM ${T.attempts} a JOIN ${T.turns} t ON t.turn_id = a.turn_id
+              WHERE t.task_id = $1 ORDER BY a.ordinal DESC, a.attempt_id DESC LIMIT 1`, [taskId]),
+
+      appendEvents: async (sessionId, drafts, at) => {
+        if (drafts.length === 0) return [];
+        const locked = await client.query<{ snapshot_revision: string | number }>(
+          `SELECT session_id, snapshot_revision FROM ${T.sessions} WHERE session_id = $1 FOR UPDATE`, [sessionId]);
+        if (locked.rowCount !== 1) throw AiNativeError.notFound();
+        const invalidation = invalidationFor(drafts, Number(locked.rows[0].snapshot_revision) + 1, interactionChanged);
+        interactionChanged = false;
+        const all = invalidation ? [...drafts, invalidation] : drafts;
+        const head = await one<{ cursor: number }>(
+          `SELECT COALESCE(max(sequence), 0)::bigint AS cursor FROM ${T.events} WHERE session_id = $1`, [sessionId]);
+        let sequence = Number(head?.cursor ?? 0);
+        const out: EventRow[] = [];
+        for (const draft of all) {
+          const row: EventRow = {
+            event_id: newAiNativeId("evt"),
+            session_id: sessionId,
+            sequence: ++sequence,
+            task_id: draft.task_id,
+            turn_id: draft.turn_id,
+            attempt_id: draft.attempt_id,
+            type: draft.type,
+            payload: draft.payload,
+            schema_version: "ai_native.event.v1",
+            created_at: at,
+          };
+          await insert(client, T.events, row);
+          out.push(row);
+        }
+        await client.query(
+          `UPDATE ${T.sessions} SET snapshot_revision = snapshot_revision + 1, updated_at = $2, last_activity_at = $2 WHERE session_id = $1`,
+          [sessionId, new Date(at)],
+        );
+        return out;
+      },
+      listEvents: (sessionId, afterSequence, limit) =>
+        many(`SELECT * FROM ${T.events} WHERE session_id = $1 AND sequence > $2 ORDER BY sequence ASC LIMIT $3`,
+          [sessionId, afterSequence, limit]),
+
+      insertInteraction: async (row) => {
+        await insert(client, T.interactions, row);
+        interactionChanged = true;
+      },
+      getInteraction: (id) => one(`SELECT * FROM ${T.interactions} WHERE interaction_id = $1`, [id]),
+      lockInteraction: (id) => one(`SELECT * FROM ${T.interactions} WHERE interaction_id = $1 FOR UPDATE`, [id]),
+      updateInteraction: async (id, patch) => {
+        await update(client, T.interactions, "interaction_id", id, patch);
+        interactionChanged = true;
+      },
+      awaitingInteractions: (sessionId) =>
+        many(`SELECT * FROM ${T.interactions} WHERE session_id = $1 AND status = 'AWAITING_USER'
+               ORDER BY created_at DESC, interaction_id DESC LIMIT 32`, [sessionId]),
+
+      insertCheckpoint: (row) => insert(client, T.checkpoints, row),
+      findCheckpoint: (attemptId, kind, toolCallId) =>
+        one(`SELECT * FROM ${T.checkpoints} WHERE attempt_id = $1 AND kind = $2 AND tool_call_id = $3`, [attemptId, kind, toolCallId]),
+      findTurnCheckpoint: (turnId, kind, toolCallId) =>
+        one(`SELECT * FROM ${T.checkpoints} WHERE turn_id = $1 AND kind = $2 AND tool_call_id = $3
+              ORDER BY created_at DESC, checkpoint_id DESC LIMIT 1`, [turnId, kind, toolCallId]),
+
+      insertUsageReceipt: async (row) => {
+        const entries = Object.entries(row);
+        const result = await client.query(
+          `INSERT INTO ${T.usage} (${entries.map(([key]) => key).join(", ")})
+           VALUES (${entries.map((_, index) => `$${index + 1}`).join(", ")})
+           ON CONFLICT (attempt_id, provider_request_ref, usage_revision) DO NOTHING`,
+          entries.map(([key, value]) => toDb(key, value)),
+        );
+        return result.rowCount === 1;
+      },
+      sessionUsage: (sessionId) =>
+        many(`SELECT u.*, t.turn_id, t.task_id
+                FROM ${T.usage} u
+                JOIN ${T.attempts} a ON a.attempt_id = u.attempt_id
+                JOIN ${T.turns} t ON t.turn_id = a.turn_id
+               WHERE t.session_id = $1
+               ORDER BY u.created_at ASC, u.usage_id ASC
+               LIMIT 2000`, [sessionId]),
+
+      sessionAttempts: (sessionId) =>
+        many(`SELECT a.attempt_id, t.turn_id, t.task_id
+                FROM ${T.attempts} a JOIN ${T.turns} t ON t.turn_id = a.turn_id
+               WHERE t.session_id = $1
+               ORDER BY t.created_at ASC, a.ordinal ASC
+               LIMIT 200`, [sessionId]),
+
+      insertOutbox: (row) => insert(client, T.outbox, row),
+      claimOutbox: (limit, staleBefore, now) =>
+        many(`UPDATE ${T.outbox} SET claimed_at = $3
+               WHERE outbox_id IN (
+                 SELECT outbox_id FROM ${T.outbox}
+                  WHERE acked_at IS NULL AND (claimed_at IS NULL OR claimed_at < $2)
+                  ORDER BY created_at ASC, outbox_id ASC
+                  LIMIT $1
+                  FOR UPDATE SKIP LOCKED)
+             RETURNING *`, [limit, new Date(staleBefore), new Date(now)]),
+      ackOutbox: async (id, now) => {
+        await client.query(`UPDATE ${T.outbox} SET acked_at = $2 WHERE outbox_id = $1`, [id, new Date(now)]);
+      },
+
+      insertAudit: (row) => insert(client, T.audit, row),
+
+      findCommandReceipt: (workspaceId, key) =>
+        one(`SELECT * FROM ${T.receipts} WHERE workspace_id = $1 AND idempotency_key = $2`, [workspaceId, key]),
+      insertCommandReceipt: (row) => insert(client, T.receipts, row),
+    };
+  }
+}

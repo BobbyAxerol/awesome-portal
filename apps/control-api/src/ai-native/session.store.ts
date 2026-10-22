@@ -1,0 +1,339 @@
+/**
+ * AI Native persistence port (`AiNativeStore`) and its row shapes.
+ *
+ * Services and the gateway hold their logic once and talk to this port only:
+ * `AiNativeSessionRepository` implements it over PostgreSQL, the in-memory
+ * fake (`session.memory-store.ts`) implements it for gateway tests. Every unit
+ * of work is one short transaction; no transaction is ever held across a
+ * provider call, a tool dispatch or a wait for the user.
+ *
+ * What this port never does: it never exposes SQL, a relation name or a
+ * cursor to a caller, never deletes, never updates an event or a usage
+ * receipt (append-only), and never decides authorization by itself beyond the
+ * workspace membership check of a scoped unit of work.
+ */
+
+import type {
+  AiNativeContextManifest,
+  AiNativeContextRef,
+  AiNativeEventType,
+  AiNativeSessionMode,
+  AiNativeTaskState,
+  AiNativeUsageAvailability,
+} from "./session.contract";
+
+/** All `*_at` fields are UTC epoch milliseconds; PostgreSQL stores timestamptz. */
+export interface SessionRow {
+  session_id: string;
+  workspace_id: string;
+  owner_user_id: string;
+  title: string | null;
+  mode: AiNativeSessionMode;
+  status: "ACTIVE" | "ARCHIVED";
+  context_revision: number;
+  snapshot_revision: number;
+  created_at: number;
+  updated_at: number;
+  last_activity_at: number;
+}
+
+export interface SessionListRow extends SessionRow {
+  event_cursor: number;
+  task_state: AiNativeTaskState | null;
+  turns: number;
+  tasks_active: number;
+  interactions_awaiting: number;
+}
+
+export interface SessionContextRow {
+  session_id: string;
+  context_revision: number;
+  context_manifest_ref: string;
+  mode: AiNativeSessionMode;
+  manifest: AiNativeContextManifest;
+  pinned_refs: AiNativeContextRef[];
+  created_by: string;
+  created_at: number;
+}
+
+export interface TaskBindingRow {
+  context_revision: number;
+  context_manifest_id: string;
+  mode: AiNativeSessionMode;
+  pinned_refs: AiNativeContextRef[];
+}
+
+export type TaskKind = "CHAT" | "ANALYSIS" | "AUTHORING" | "EXPERIMENT" | "REVIEW";
+
+export interface TaskRow {
+  task_id: string;
+  session_id: string;
+  kind: TaskKind;
+  state: AiNativeTaskState;
+  state_reason: string | null;
+  binding: TaskBindingRow;
+  created_by: string;
+  created_at: number;
+  updated_at: number;
+  stopped_at: number | null;
+}
+
+export type TurnStatus = "PENDING" | "STREAMING" | "COMPLETED" | "FAILED" | "CANCELLED";
+
+export interface TurnRow {
+  turn_id: string;
+  task_id: string;
+  session_id: string;
+  role: "USER" | "AGENT";
+  client_message_id: string | null;
+  text: string | null;
+  context_manifest_ref: string;
+  status: TurnStatus;
+  created_at: number;
+  completed_at: number | null;
+}
+
+export type AttemptStatus =
+  | "PENDING"
+  | "STREAMING"
+  | "AWAITING_TOOL_RESULTS"
+  | "AWAITING_INTERACTION"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export const TERMINAL_ATTEMPT_STATUSES: ReadonlySet<AttemptStatus> = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
+
+export interface AttemptRow {
+  attempt_id: string;
+  turn_id: string;
+  ordinal: number;
+  bridge_version: string | null;
+  request_key: string;
+  status: AttemptStatus;
+  terminal_reason: string | null;
+  bridge_last_sequence: number;
+  started_at: number | null;
+  ended_at: number | null;
+  prefix_fingerprint: string | null;
+  context_plan: Record<string, unknown> | null;
+}
+
+export interface EventRow {
+  event_id: string;
+  session_id: string;
+  sequence: number;
+  task_id: string | null;
+  turn_id: string | null;
+  attempt_id: string | null;
+  type: AiNativeEventType;
+  payload: Record<string, unknown>;
+  schema_version: "ai_native.event.v1";
+  created_at: number;
+}
+
+/** An event before the store assigns `event_id`, `sequence` and `created_at`. */
+export interface EventDraft {
+  task_id: string | null;
+  turn_id: string | null;
+  attempt_id: string | null;
+  type: AiNativeEventType;
+  payload: Record<string, unknown>;
+}
+
+export type InteractionStatus = "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED";
+
+export interface InteractionRow {
+  interaction_id: string;
+  session_id: string;
+  task_id: string;
+  turn_id: string;
+  attempt_id: string;
+  bridge_interaction_ref: string;
+  revision: number;
+  context_revision: number;
+  kind: "CLARIFICATION" | "SUGGESTION";
+  status: InteractionStatus;
+  card: Record<string, unknown>;
+  answer: Record<string, unknown> | null;
+  answered_by: string | null;
+  answered_at: number | null;
+  created_at: number;
+}
+
+export type CheckpointKind = "TOOL_REQUEST" | "TOOL_RESULT" | "INTERACTION" | "STOP" | "COMPACTION";
+
+export interface CheckpointRow {
+  checkpoint_id: string;
+  task_id: string;
+  turn_id: string;
+  attempt_id: string | null;
+  kind: CheckpointKind;
+  tool_call_id: string | null;
+  payload: Record<string, unknown>;
+  created_at: number;
+}
+
+export interface UsageReceiptRow {
+  usage_id: string;
+  attempt_id: string;
+  provider_request_ref: string;
+  receipt_ref: string;
+  usage_revision: number;
+  cumulative: boolean;
+  final: boolean;
+  ordinary_input_tokens: number | null;
+  cache_read_input_tokens: number | null;
+  cache_write_input_tokens: number | null;
+  output_tokens: number | null;
+  availability: AiNativeUsageAvailability;
+  pricing_ref: string | null;
+  raw_ref: string | null;
+  created_at: number;
+}
+
+export interface SessionUsageRow extends UsageReceiptRow {
+  turn_id: string;
+  task_id: string;
+}
+
+export interface SessionAttemptRef {
+  attempt_id: string;
+  turn_id: string;
+  task_id: string;
+}
+
+export type OutboxKind = "TURN_START" | "TURN_CONTINUE_INTERACTION";
+
+export interface OutboxRow {
+  outbox_id: string;
+  session_id: string;
+  kind: OutboxKind;
+  payload: Record<string, unknown>;
+  created_at: number;
+  claimed_at: number | null;
+  acked_at: number | null;
+}
+
+export interface AuditRow {
+  audit_id: string;
+  workspace_id: string;
+  actor_user_id: string;
+  operation_id: string;
+  effect_class: string;
+  target_ref: string | null;
+  outcome: "APPLIED" | "REPLAYED" | "NOT_APPLIED";
+  reason_code: string | null;
+  created_at: number;
+}
+
+export interface CommandReceiptRow {
+  workspace_id: string;
+  idempotency_key: string;
+  operation_id: string;
+  actor_user_id: string;
+  request_digest: string;
+  response: Record<string, unknown>;
+  created_at: number;
+}
+
+export interface SessionListBoundary {
+  lastActivityAt: number;
+  sessionId: string;
+}
+
+export interface SessionTallies {
+  turns: number;
+  tasks_active: number;
+  interactions_awaiting: number;
+  event_cursor: number;
+}
+
+/** Task states that still own the session's conversation. */
+export const ACTIVE_TASK_STATES: readonly AiNativeTaskState[] = [
+  "RUNNING",
+  "WAITING_INPUT",
+  "WAITING_APPROVAL",
+  "WAITING_RESOURCE",
+  "PAUSED",
+];
+
+/** One short transaction. `appendEvents` locks the session row itself. */
+export interface AiNativeTx {
+  isMember(workspaceId: string, userId: string): Promise<boolean>;
+
+  getSession(sessionId: string): Promise<SessionRow | null>;
+  lockSession(sessionId: string): Promise<SessionRow | null>;
+  insertSession(row: SessionRow): Promise<void>;
+  updateSession(sessionId: string, patch: Partial<Omit<SessionRow, "session_id" | "workspace_id" | "owner_user_id" | "created_at">>): Promise<void>;
+  listSessions(query: { workspaceId: string; ownerUserId: string; before: SessionListBoundary | null; limit: number }): Promise<SessionListRow[]>;
+  sessionTallies(sessionId: string): Promise<SessionTallies>;
+
+  insertContext(row: SessionContextRow): Promise<void>;
+  getContext(sessionId: string, revision: number): Promise<SessionContextRow | null>;
+
+  insertTask(row: TaskRow): Promise<void>;
+  getTask(taskId: string): Promise<TaskRow | null>;
+  updateTask(taskId: string, patch: Partial<Pick<TaskRow, "state" | "state_reason" | "updated_at" | "stopped_at">>): Promise<void>;
+  latestTask(sessionId: string): Promise<TaskRow | null>;
+  activeTasks(sessionId: string): Promise<TaskRow[]>;
+
+  insertTurn(row: TurnRow): Promise<void>;
+  getTurn(turnId: string): Promise<TurnRow | null>;
+  updateTurn(turnId: string, patch: Partial<Pick<TurnRow, "text" | "status" | "completed_at">>): Promise<void>;
+  findTurnByClientMessageId(sessionId: string, clientMessageId: string): Promise<TurnRow | null>;
+  /** Newest first. */
+  recentTurns(sessionId: string, limit: number): Promise<TurnRow[]>;
+  agentTurnOfTask(taskId: string): Promise<TurnRow | null>;
+  /** The one USER turn of a task (one message = USER turn + AGENT turn, DX-35). */
+  userTurnOfTask(taskId: string): Promise<TurnRow | null>;
+
+  insertAttempt(row: AttemptRow): Promise<void>;
+  getAttempt(attemptId: string): Promise<AttemptRow | null>;
+  updateAttempt(attemptId: string, patch: Partial<Pick<AttemptRow, "bridge_version" | "status" | "terminal_reason" | "bridge_last_sequence" | "started_at" | "ended_at">>): Promise<void>;
+  latestAttemptOfTask(taskId: string): Promise<AttemptRow | null>;
+
+  /** Assigns `max(sequence)+1…` under the session row lock and bumps snapshot_revision once. */
+  appendEvents(sessionId: string, drafts: readonly EventDraft[], at: number): Promise<EventRow[]>;
+  listEvents(sessionId: string, afterSequence: number, limit: number): Promise<EventRow[]>;
+
+  insertInteraction(row: InteractionRow): Promise<void>;
+  getInteraction(interactionId: string): Promise<InteractionRow | null>;
+  lockInteraction(interactionId: string): Promise<InteractionRow | null>;
+  updateInteraction(interactionId: string, patch: Partial<Pick<InteractionRow, "status" | "answer" | "answered_by" | "answered_at">>): Promise<void>;
+  awaitingInteractions(sessionId: string): Promise<InteractionRow[]>;
+
+  insertCheckpoint(row: CheckpointRow): Promise<void>;
+  findCheckpoint(attemptId: string, kind: CheckpointKind, toolCallId: string): Promise<CheckpointRow | null>;
+  /** Newest checkpoint of any attempt of one turn (a retry reuses an earlier attempt's tool receipt, DX-30). */
+  findTurnCheckpoint(turnId: string, kind: CheckpointKind, toolCallId: string): Promise<CheckpointRow | null>;
+
+  /** Insert-if-absent on (attempt, provider request, revision); false when it already existed. */
+  insertUsageReceipt(row: UsageReceiptRow): Promise<boolean>;
+  sessionUsage(sessionId: string): Promise<SessionUsageRow[]>;
+  /** Every attempt of the session with its task (bounded), for usage totals that include unreported attempts. */
+  sessionAttempts(sessionId: string): Promise<SessionAttemptRef[]>;
+
+  insertOutbox(row: OutboxRow): Promise<void>;
+  /** System units of work only: claims unacked rows whose claim is absent or older than `staleBefore`. */
+  claimOutbox(limit: number, staleBefore: number, now: number): Promise<OutboxRow[]>;
+  ackOutbox(outboxId: string, now: number): Promise<void>;
+
+  insertAudit(row: AuditRow): Promise<void>;
+
+  findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<CommandReceiptRow | null>;
+  insertCommandReceipt(row: CommandReceiptRow): Promise<void>;
+}
+
+export interface AiNativeActorScope {
+  actorUserId: string;
+  /** When set, membership is checked before the work runs. */
+  workspaceId?: string;
+}
+
+export interface AiNativeStore {
+  /** A unit of work on behalf of an authenticated actor. */
+  withActor<T>(scope: AiNativeActorScope, mode: "read" | "write", work: (tx: AiNativeTx) => Promise<T>): Promise<T>;
+  /** A unit of work of the module itself (outbox worker); never reachable from a browser route. */
+  withSystem<T>(work: (tx: AiNativeTx) => Promise<T>): Promise<T>;
+}

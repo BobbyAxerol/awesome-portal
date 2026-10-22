@@ -1,0 +1,30 @@
+/**
+ * Server-generated AI Native ids: `<prefix>_` + 20 lowercase RFC 4648 base32
+ * characters (100 random bits from `crypto.randomBytes`).
+ *
+ * Ids are opaque. Nothing parses them, orders by them or derives meaning from
+ * them; the browser never chooses one.
+ */
+
+import { randomBytes } from "node:crypto";
+
+const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
+
+export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "ctx" | "chk" | "usg" | "obx" | "aud";
+
+export function newAiNativeId(prefix: AiNativeIdPrefix): string {
+  const bytes = randomBytes(13); // 104 bits, the first 100 are used
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5 && out.length < 20) {
+      out += BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    value &= (1 << bits) - 1;
+  }
+  return `${prefix}_${out}`;
+}

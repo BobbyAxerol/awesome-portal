@@ -1,0 +1,876 @@
+/**
+ * AgentGateway: the AI Native side of the exchange loop (handoff §9.2,
+ * STEPWISE_CONTINUATION, DX-15).
+ *
+ * For one attempt it selects an enabled model profile, checks policy before
+ * every `startTurn` / continuation, persists every bridge event as a typed
+ * session event (gapless sequence) before acting on it, validates complete
+ * tool arguments, checkpoints before any tool runs, runs an allowed READ
+ * tool once, persists interactions, upserts usage receipts, and closes the
+ * attempt on a terminal event or on Stop.
+ *
+ * What it never does: it never dispatches a partial or unlisted tool call
+ * (HF-V1-06); never lets an interaction answer grant compute (HF-V1-07);
+ * never runs a tool twice on a replay or on a retry (the TOOL_RESULT
+ * checkpoint of this attempt, or of an earlier attempt of the same turn, is
+ * reused — DX-30);
+ * never holds a transaction across a provider call; never falls back to
+ * another provider or account; never sends provider continuation, raw tool
+ * output or a request key to the browser; and Stop cancels the model attempt
+ * only, never a QuantBT run.
+ */
+
+import { Inject, Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { AI_NATIVE_BRIDGE, AI_NATIVE_STORE } from "../ai-native.tokens";
+import type {
+  AgentBridgePort,
+  BridgeErrorV1,
+  BridgeEvent,
+  BridgeModelProfileV1,
+  BridgeRequest,
+  Capabilities,
+  InteractionResult,
+  ToolResult,
+  TurnCancelledPayloadV1,
+  TurnHandle,
+} from "../bridge/contract";
+import { BRIDGE_REF_PATTERN } from "../bridge/contract";
+import { BridgeStreamLostError, isBridgeError } from "../bridge/port";
+import { AiNativeClock } from "../clock";
+import { CORE_POLICY_PACK } from "../context/manifest";
+import { AiNativeEventsFanout } from "../events.fanout";
+import { newAiNativeId } from "../ids";
+import { toPublicEvent, toPublicInteraction } from "../projection";
+import { AiNativeInteractionQuestionSchema, type AiNativeTaskState } from "../session.contract";
+import {
+  TERMINAL_ATTEMPT_STATUSES,
+  type AiNativeStore,
+  type AiNativeTx,
+  type AttemptRow,
+  type EventDraft,
+  type InteractionRow,
+  type OutboxRow,
+  type SessionContextRow,
+  type SessionRow,
+  type TaskRow,
+  type TurnRow,
+} from "../session.store";
+import { AiNativeUsageConsumer, receiptCounters } from "../usage/usage-consumer";
+import { checkToolCall, modelMayInvoke } from "./policy";
+import { AiNativeToolExecutor } from "./tools";
+
+/** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
+export const TEXT_FLUSH_CHARS = 400;
+export const TEXT_FLUSH_MS = 150;
+const MAXIMUM_TURN_TEXT = 65_536;
+/** One `text.delta` row stays far below the 128 KiB payload bound even at 4 bytes per character. */
+const TEXT_EVENT_MAX_CHARS = 16_384;
+const MAXIMUM_RESUMES_PER_RUN = 3;
+
+const ToolNamePattern = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const BridgeInteractionSchema = z.object({
+  interaction_id: z.string().regex(BRIDGE_REF_PATTERN),
+  revision: z.number().int().min(1).max(2_147_483_647),
+  kind: z.enum(["clarification", "suggestion"]),
+  status: z.literal("AWAITING_USER"),
+  title: z.string().min(1).max(200),
+  questions: z.array(AiNativeInteractionQuestionSchema).min(1).max(5),
+  effect: z.literal("CONTEXT_ONLY"),
+}).passthrough();
+
+interface AttemptContext {
+  session: SessionRow;
+  task: TaskRow;
+  agentTurn: TurnRow;
+  attempt: AttemptRow;
+  context: SessionContextRow;
+}
+
+interface LiveRun {
+  abort: AbortController;
+  handle: TurnHandle | null;
+  request: BridgeRequest | null;
+  runtimeLabel: BridgeModelProfileV1["runtime_label"];
+  /** Highest bridge sequence seen in this process (persisted or buffered). */
+  seen: number;
+  results: Map<string, ToolResult>;
+  interactionByBridgeRef: Map<string, string>;
+  buffer: { text: string; blockIndex: number; stepIndex: number; firstAt: number; lastSequence: number } | null;
+}
+
+type StepOutcome =
+  | { kind: "AWAITING_TOOL_RESULTS"; results: ToolResult[] }
+  | { kind: "AWAITING_INTERACTION" }
+  | { kind: "TERMINAL" }
+  | { kind: "CLOSED" };
+
+type FailurePayload = {
+  code: BridgeErrorV1["code"];
+  retryable: boolean;
+  consumer_action: BridgeErrorV1["consumer_action"];
+  side_effect_state: BridgeErrorV1["side_effect_state"];
+  retry_after_seconds: number | null;
+  message_safe: string;
+};
+
+const TERMINAL_TASK: ReadonlySet<AiNativeTaskState> = new Set(["STOPPED", "COMPLETED", "FAILED"]);
+
+@Injectable()
+export class AgentGateway {
+  private readonly live = new Map<string, LiveRun>();
+  private readonly usage = new AiNativeUsageConsumer();
+
+  constructor(
+    @Inject(AI_NATIVE_STORE) private readonly store: AiNativeStore,
+    @Inject(AI_NATIVE_BRIDGE) private readonly bridge: AgentBridgePort,
+    @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(AiNativeToolExecutor) private readonly tools: AiNativeToolExecutor,
+  ) {}
+
+  /** Run one claimed outbox row to its next durable boundary. */
+  async process(row: OutboxRow): Promise<void> {
+    const attemptId = String(row.payload.attempt_id ?? "");
+    const ctx = await this.load(attemptId);
+    if (!ctx || TERMINAL_ATTEMPT_STATUSES.has(ctx.attempt.status) || TERMINAL_TASK.has(ctx.task.state)) return;
+    if (this.live.has(attemptId)) return;
+    const run: LiveRun = {
+      abort: new AbortController(),
+      handle: null,
+      request: null,
+      runtimeLabel: "NOT_ENABLED",
+      seen: ctx.attempt.bridge_last_sequence,
+      results: new Map(),
+      interactionByBridgeRef: new Map(),
+      buffer: null,
+    };
+    this.live.set(attemptId, run);
+    try {
+      if (row.kind === "TURN_START") await this.start(ctx, run);
+      else await this.continueInteraction(ctx, run, String(row.payload.interaction_id ?? ""));
+    } finally {
+      this.live.delete(attemptId);
+    }
+  }
+
+  /**
+   * Stop for one attempt: abort the live stream, ask the bridge to cancel the
+   * model turn, and close the attempt as `turn.cancelled`. Never a run effect.
+   */
+  async stop(attemptId: string): Promise<void> {
+    const run = this.live.get(attemptId);
+    let outcome: unknown = null;
+    if (run) {
+      run.abort.abort();
+      if (run.handle) outcome = await this.bridge.cancelModelTurn(run.handle, "USER").catch(() => null);
+    } else {
+      const ctx = await this.load(attemptId);
+      if (!ctx || TERMINAL_ATTEMPT_STATUSES.has(ctx.attempt.status)) return;
+      if (ctx.attempt.status !== "PENDING") {
+        outcome = await this.bridge.cancelModelTurn(this.handleOf(ctx), "USER").catch(() => null);
+      } else {
+        outcome = { requested_by: "USER", provider_stop: "CONFIRMED", quantbt_effect: "NONE_MODEL_TURN_ONLY", partial_usage_receipt_id: null };
+      }
+    }
+    const cancelled = outcome !== null && !isBridgeError(outcome) ? (outcome as TurnCancelledPayloadV1) : null;
+    await this.closeCancelled(attemptId, {
+      requested_by: "USER",
+      provider_stop: cancelled?.provider_stop ?? "BEST_EFFORT",
+      quantbt_effect: "NONE_MODEL_TURN_ONLY",
+    });
+  }
+
+  isLive(attemptId: string): boolean {
+    return this.live.has(attemptId);
+  }
+
+  // ------------------------------------------------------------------ flow
+
+  private async start(ctx: AttemptContext, run: LiveRun): Promise<void> {
+    if (ctx.attempt.status !== "PENDING") {
+      await this.recover(ctx, run);
+      return;
+    }
+    const selected = await this.selectProfile(ctx);
+    if (!selected) return;
+    const verdict = modelMayInvoke("CHAT", ctx.task.binding.mode);
+    if (!verdict.allowed) {
+      await this.fail(ctx, { ...failure("CAPABILITY_UNSUPPORTED", "This conversation is not allowed in the current mode."), retryable: false, consumer_action: "NONE" });
+      return;
+    }
+    run.request = this.request(ctx, selected.capabilities, selected.profile);
+    run.runtimeLabel = selected.profile.runtime_label;
+    try {
+      run.handle = await this.bridge.startTurn(run.request);
+    } catch {
+      await this.fail(ctx, failure("PROVIDER_UNAVAILABLE", "The AI provider did not accept the turn; nothing was dispatched."));
+      return;
+    }
+    const opened = await this.commit(ctx, [], async (tx, now) => {
+      await tx.updateAttempt(ctx.attempt.attempt_id, { status: "STREAMING", started_at: now });
+      await tx.updateTurn(ctx.agentTurn.turn_id, { status: "STREAMING" });
+      return [];
+    });
+    if (!opened || run.abort.signal.aborted) return;
+    await this.drive(ctx, run);
+  }
+
+  /** A claimed TURN_START whose attempt already streamed (process restart): resume once from the persisted cursor. */
+  private async recover(ctx: AttemptContext, run: LiveRun): Promise<void> {
+    if (ctx.attempt.status === "AWAITING_INTERACTION") return;
+    const selected = await this.selectProfile(ctx);
+    if (!selected) return;
+    run.request = this.request(ctx, selected.capabilities, selected.profile);
+    run.runtimeLabel = selected.profile.runtime_label;
+    try {
+      run.handle = await this.bridge.resumeTurn({ ...run.request, resume: { after_sequence: run.seen, reason: "CONSUMER_RESTART" } });
+    } catch {
+      await this.fail(ctx, {
+        ...failure("TIMEOUT", "The model turn could not be resumed after a restart; read receipts before any retry."),
+        consumer_action: "RECONCILE_RECEIPTS_FIRST",
+        side_effect_state: "UNKNOWN",
+      });
+      return;
+    }
+    await this.drive(ctx, run);
+  }
+
+  private async continueInteraction(ctx: AttemptContext, run: LiveRun, interactionId: string): Promise<void> {
+    if (ctx.attempt.status !== "AWAITING_INTERACTION") return;
+    const interaction = await this.store.withSystem((tx) => tx.getInteraction(interactionId));
+    if (!interaction || interaction.attempt_id !== ctx.attempt.attempt_id
+      || (interaction.status !== "ANSWERED" && interaction.status !== "SKIPPED")) return;
+    const selected = await this.selectProfile(ctx);
+    if (!selected) return;
+    // Policy is checked again before the continuation; the answer is CONTEXT_ONLY and widens nothing.
+    const verdict = modelMayInvoke("CONTEXT_ONLY", ctx.task.binding.mode);
+    if (!verdict.allowed) return;
+    run.request = this.request(ctx, selected.capabilities, selected.profile);
+    run.runtimeLabel = selected.profile.runtime_label;
+    run.handle = this.handleOf(ctx);
+    const answers = (interaction.answer?.answers ?? []) as { question_id: string; option_ids: string[]; free_text: string | null }[];
+    const result: InteractionResult = {
+      schema_version: "ai_native.agent_bridge.interaction_result.v1",
+      interaction_id: interaction.bridge_interaction_ref,
+      task_id: ctx.task.task_id,
+      turn_id: ctx.agentTurn.turn_id,
+      attempt_id: ctx.attempt.attempt_id,
+      expected_revision: interaction.revision,
+      request_key: `${interaction.bridge_interaction_ref}:${interaction.revision}`,
+      actor_context_ref: run.request.actor_context_ref,
+      response: interaction.status === "SKIPPED" || answers.length === 0
+        ? { kind: "SKIPPED" }
+        : { kind: "ANSWERED", answers: answers as [typeof answers[number], ...typeof answers] },
+      effect: "CONTEXT_ONLY",
+    };
+    let ack: unknown;
+    try {
+      ack = await this.bridge.submitInteractionResult(run.handle, result);
+    } catch {
+      ack = null;
+    }
+    if (ack === null || isBridgeError(ack)) {
+      await this.fail(ctx, ack ? fromBridgeError(ack as BridgeErrorV1) : failure("PROVIDER_UNAVAILABLE", "The AI provider did not accept the answer; nothing was dispatched."));
+      return;
+    }
+    const resumed = await this.commit(ctx, [], async (tx) => {
+      await tx.updateAttempt(ctx.attempt.attempt_id, { status: "STREAMING" });
+      await tx.updateTurn(ctx.agentTurn.turn_id, { status: "STREAMING" });
+      return [];
+    });
+    if (!resumed || run.abort.signal.aborted) return;
+    await this.drive(ctx, run);
+  }
+
+  private async drive(ctx: AttemptContext, run: LiveRun): Promise<void> {
+    let resumes = 0;
+    for (;;) {
+      let outcome: StepOutcome;
+      try {
+        outcome = await this.consumeStep(ctx, run);
+      } catch (error) {
+        await this.flush(ctx, run);
+        if (run.abort.signal.aborted) return;
+        if (error instanceof BridgeStreamLostError && resumes < MAXIMUM_RESUMES_PER_RUN && run.request) {
+          resumes += 1;
+          try {
+            run.handle = await this.bridge.resumeTurn({ ...run.request, resume: { after_sequence: run.seen, reason: "STREAM_LOST" } });
+            continue;
+          } catch {
+            // fall through to the typed failure below
+          }
+        }
+        await this.fail(ctx, {
+          ...failure("TIMEOUT", "The model stream was lost; read receipts before any retry."),
+          consumer_action: "RECONCILE_RECEIPTS_FIRST",
+          side_effect_state: run.results.size > 0 ? "TOOL_RESULTS_COMMITTED" : "UNKNOWN",
+        });
+        return;
+      }
+      if (outcome.kind !== "AWAITING_TOOL_RESULTS") return;
+      let ack: unknown;
+      try {
+        ack = await this.bridge.submitToolResults(run.handle as TurnHandle, outcome.results);
+      } catch {
+        ack = null;
+      }
+      if (ack === null || isBridgeError(ack)) {
+        await this.fail(ctx, ack
+          ? fromBridgeError(ack as BridgeErrorV1)
+          : { ...failure("PROVIDER_UNAVAILABLE", "The AI provider did not accept the tool results."), side_effect_state: "TOOL_RESULTS_COMMITTED", consumer_action: "RECONCILE_RECEIPTS_FIRST" });
+        return;
+      }
+      run.results.clear();
+      const resumed = await this.commit(ctx, [], async (tx) => {
+        await tx.updateAttempt(ctx.attempt.attempt_id, { status: "STREAMING" });
+        return [];
+      });
+      if (!resumed) return;
+    }
+  }
+
+  /** Consume one bridge step; every event is persisted before it is acted on. */
+  private async consumeStep(ctx: AttemptContext, run: LiveRun): Promise<StepOutcome> {
+    const handle = run.handle as TurnHandle;
+    for await (const event of this.bridge.streamTurn(handle, { afterSequence: run.seen, signal: run.abort.signal })) {
+      if (run.abort.signal.aborted) return { kind: "CLOSED" };
+      if (event.turn_id !== handle.turnId || event.attempt_id !== handle.attemptId) continue;
+      if (event.sequence <= run.seen) continue; // replay after resume: already persisted, never re-applied
+      const outcome = await this.apply(ctx, run, event);
+      if (outcome) return outcome;
+    }
+    await this.flush(ctx, run);
+    if (run.abort.signal.aborted) return { kind: "CLOSED" };
+    throw new BridgeStreamLostError("bridge step ended without a terminal event");
+  }
+
+  private async apply(ctx: AttemptContext, run: LiveRun, event: BridgeEvent): Promise<StepOutcome | null> {
+    if (event.type === "text.delta") {
+      await this.bufferText(ctx, run, event.sequence, event.step_index, event.payload.block_index, event.payload.text);
+      return null;
+    }
+    await this.flush(ctx, run);
+    switch (event.type) {
+      case "turn.started": {
+        const ok = await this.commit(ctx, [this.draft(ctx, "turn.started", {
+          step_index: event.step_index,
+          model_profile_ref: event.payload.model_profile_ref,
+          runtime_label: run.runtimeLabel,
+          capability_revision: event.payload.capability_revision,
+          bridge_version: event.payload.bridge_version,
+          continuation_of: event.payload.continuation_of,
+        })], async (tx) => {
+          await tx.updateAttempt(ctx.attempt.attempt_id, { bridge_version: event.payload.bridge_version });
+          return [];
+        }, event.sequence);
+        run.seen = event.sequence;
+        return ok ? null : { kind: "CLOSED" };
+      }
+      case "tool.call.completed":
+        return this.onToolCall(ctx, run, event);
+      case "interaction.requested":
+        return this.onInteraction(ctx, run, event);
+      case "usage.updated": {
+        const ok = await this.commit(ctx, [], async (tx, now) => {
+          const { row, inserted } = await this.usage.record(tx, ctx.attempt.attempt_id, event.payload.receipt, now);
+          if (!inserted) return [];
+          return [this.draft(ctx, "usage.updated", {
+            usage_id: row.usage_id,
+            usage_revision: row.usage_revision,
+            final: row.final,
+            availability: row.availability,
+            counters: receiptCounters(row),
+          })];
+        }, event.sequence);
+        run.seen = event.sequence;
+        return ok ? null : { kind: "CLOSED" };
+      }
+      case "turn.completed":
+        return this.onCompleted(ctx, run, event);
+      case "turn.failed": {
+        run.seen = event.sequence;
+        await this.fail(ctx, fromBridgeError(event.payload.error), event.sequence);
+        return { kind: "TERMINAL" };
+      }
+      case "turn.cancelled": {
+        run.seen = event.sequence;
+        await this.closeCancelled(ctx.attempt.attempt_id, {
+          requested_by: event.payload.requested_by,
+          provider_stop: event.payload.provider_stop,
+          quantbt_effect: "NONE_MODEL_TURN_ONLY",
+        }, event.sequence);
+        return { kind: "TERMINAL" };
+      }
+      default:
+        return null;
+    }
+  }
+
+  private async onToolCall(ctx: AttemptContext, run: LiveRun, event: Extract<BridgeEvent, { type: "tool.call.completed" }>): Promise<StepOutcome | null> {
+    const call = event.payload;
+    const toolCallId = typeof call.tool_call_id === "string" && BRIDGE_REF_PATTERN.test(call.tool_call_id) ? call.tool_call_id : null;
+    const publicName = typeof call.name === "string" && call.name.length <= 128 && ToolNamePattern.test(call.name) ? call.name : "unknown.tool";
+    if (toolCallId === null) {
+      // Without a usable id nothing can be answered or dispatched; fail the attempt typed.
+      run.seen = event.sequence;
+      await this.fail(ctx, { ...failure("MALFORMED_TOOL_CALL", "A tool call had no usable id; nothing was dispatched."), consumer_action: "NEW_ATTEMPT" }, event.sequence);
+      return { kind: "TERMINAL" };
+    }
+    const requestKey = `${ctx.agentTurn.turn_id}:${ctx.attempt.attempt_id}:${toolCallId}`;
+    const prior = await this.store.withSystem((tx) => tx.findCheckpoint(ctx.attempt.attempt_id, "TOOL_RESULT", toolCallId));
+    if (prior) {
+      run.results.set(toolCallId, prior.payload.result as ToolResult);
+      run.seen = event.sequence;
+      return null;
+    }
+    // A retry (DX-30): an earlier attempt of this turn already answered this call; reuse its receipt, never run it again.
+    const earlier = await this.store.withSystem((tx) => tx.findTurnCheckpoint(ctx.agentTurn.turn_id, "TOOL_RESULT", toolCallId));
+    if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id) {
+      return this.reuseToolResult(ctx, run, event, toolCallId, publicName, requestKey, earlier.checkpoint_id, earlier.payload.result as ToolResult);
+    }
+    const check = checkToolCall(call, ctx.task.binding.mode);
+    if (!check.ok) {
+      const result: ToolResult = {
+        schema_version: "ai_native.agent_bridge.tool_result.v1",
+        turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id,
+        tool_call_id: toolCallId,
+        request_key: requestKey,
+        operation_receipt_ref: null,
+        outcome: check.outcome,
+        failure: { code: check.failure_code, message_safe: check.message_safe, retryable: false },
+      };
+      const ok = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
+        tool_call_id: toolCallId,
+        name: publicName,
+        outcome: check.outcome,
+        operation_receipt_ref: null,
+        truncated: false,
+        failure_code: check.failure_code,
+        summary: check.message_safe,
+      })], async (tx, now) => {
+        await tx.insertCheckpoint({
+          checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
+          attempt_id: ctx.attempt.attempt_id, kind: "TOOL_RESULT", tool_call_id: toolCallId,
+          payload: { result, dispatched: false }, created_at: now,
+        });
+        return [];
+      }, event.sequence);
+      run.seen = event.sequence;
+      if (!ok) return { kind: "CLOSED" };
+      run.results.set(toolCallId, result);
+      return null;
+    }
+
+    // Checkpoint before the side effect, then announce the validated call.
+    const requestCheckpointId = newAiNativeId("chk");
+    const announced = await this.commit(ctx, [this.draft(ctx, "tool.call.requested", {
+      tool_call_id: toolCallId,
+      name: check.tool.name,
+      effect_class: check.tool.effect_class,
+      arguments_complete: true,
+      checkpoint_id: requestCheckpointId,
+      summary: "Read the session context",
+    })], async (tx, now) => {
+      await tx.insertCheckpoint({
+        checkpoint_id: requestCheckpointId, task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id, kind: "TOOL_REQUEST", tool_call_id: toolCallId,
+        payload: { name: check.tool.name, arguments: check.arguments, request_key: requestKey }, created_at: now,
+      });
+      return [];
+    }, event.sequence);
+    run.seen = event.sequence;
+    if (!announced || run.abort.signal.aborted) return { kind: "CLOSED" };
+
+    let result: ToolResult;
+    let summary: string | null;
+    try {
+      const output = await this.tools.execute(check.tool.name, check.arguments, {
+        contextRevision: ctx.context.context_revision,
+        manifest: ctx.context.manifest,
+        pinnedRefs: ctx.context.pinned_refs,
+      });
+      summary = output.summary;
+      result = {
+        schema_version: "ai_native.agent_bridge.tool_result.v1",
+        turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id,
+        tool_call_id: toolCallId,
+        request_key: requestKey,
+        operation_receipt_ref: requestCheckpointId,
+        outcome: "SUCCEEDED",
+        output: { kind: "INLINE_BOUNDED", content: output.content, artifact_ref: null, truncated: output.truncated, content_trust: "UNTRUSTED_TOOL_OUTPUT" },
+      };
+    } catch {
+      summary = "The tool failed; no data was returned.";
+      result = {
+        schema_version: "ai_native.agent_bridge.tool_result.v1",
+        turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id,
+        tool_call_id: toolCallId,
+        request_key: requestKey,
+        operation_receipt_ref: requestCheckpointId,
+        outcome: "FAILED",
+        failure: { code: "TOOL_EXECUTION_FAILED", message_safe: summary, retryable: false },
+      };
+    }
+    const finished = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
+      tool_call_id: toolCallId,
+      name: check.tool.name,
+      outcome: result.outcome,
+      operation_receipt_ref: requestCheckpointId,
+      truncated: result.outcome === "SUCCEEDED" ? result.output.truncated : false,
+      failure_code: result.outcome === "SUCCEEDED" ? null : result.failure.code,
+      summary,
+    })], async (tx, now) => {
+      await tx.insertCheckpoint({
+        checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id, kind: "TOOL_RESULT", tool_call_id: toolCallId,
+        payload: { result, dispatched: true }, created_at: now,
+      });
+      return [];
+    });
+    if (!finished) return { kind: "CLOSED" };
+    run.results.set(toolCallId, result);
+    return null;
+  }
+
+  /** Carry an earlier attempt's tool result into this attempt: same receipt, new attempt ids, nothing dispatched. */
+  private async reuseToolResult(
+    ctx: AttemptContext,
+    run: LiveRun,
+    event: Extract<BridgeEvent, { type: "tool.call.completed" }>,
+    toolCallId: string,
+    publicName: string,
+    requestKey: string,
+    earlierCheckpointId: string,
+    earlier: ToolResult,
+  ): Promise<StepOutcome | null> {
+    const result = { ...earlier, turn_id: ctx.agentTurn.turn_id, attempt_id: ctx.attempt.attempt_id, tool_call_id: toolCallId, request_key: requestKey } as ToolResult;
+    const ok = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
+      tool_call_id: toolCallId,
+      name: publicName,
+      outcome: result.outcome,
+      operation_receipt_ref: result.operation_receipt_ref,
+      truncated: result.outcome === "SUCCEEDED" ? result.output.truncated : false,
+      failure_code: result.outcome === "SUCCEEDED" ? null : result.failure.code,
+      summary: "Reused the result of an earlier attempt; the tool did not run again.",
+    })], async (tx, now) => {
+      await tx.insertCheckpoint({
+        checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id, kind: "TOOL_RESULT", tool_call_id: toolCallId,
+        payload: { result, dispatched: false, reused_checkpoint_id: earlierCheckpointId }, created_at: now,
+      });
+      return [];
+    }, event.sequence);
+    run.seen = event.sequence;
+    if (!ok) return { kind: "CLOSED" };
+    run.results.set(toolCallId, result);
+    return null;
+  }
+
+  private async onInteraction(ctx: AttemptContext, run: LiveRun, event: Extract<BridgeEvent, { type: "interaction.requested" }>): Promise<StepOutcome | null> {
+    const parsed = BridgeInteractionSchema.safeParse(event.payload);
+    run.seen = event.sequence;
+    if (!parsed.success) {
+      // An interaction that could grant anything, or that the card contract cannot render, is refused.
+      if (run.handle) await this.bridge.cancelModelTurn(run.handle, "POLICY").catch(() => null);
+      await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, event.sequence, "INTERACTION_REFUSED_BY_POLICY");
+      return { kind: "TERMINAL" };
+    }
+    const card = parsed.data;
+    const interactionId = newAiNativeId("int");
+    let persisted: InteractionRow | null = null;
+    const ok = await this.commit(ctx, [], async (tx, now) => {
+      persisted = {
+        interaction_id: interactionId,
+        session_id: ctx.session.session_id,
+        task_id: ctx.task.task_id,
+        turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id,
+        bridge_interaction_ref: card.interaction_id,
+        revision: card.revision,
+        context_revision: ctx.task.binding.context_revision,
+        kind: card.kind === "clarification" ? "CLARIFICATION" : "SUGGESTION",
+        status: "AWAITING_USER",
+        card: { title: card.title, questions: card.questions },
+        answer: null,
+        answered_by: null,
+        answered_at: null,
+        created_at: now,
+      };
+      await tx.insertInteraction(persisted);
+      await tx.insertCheckpoint({
+        checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id, kind: "INTERACTION", tool_call_id: null,
+        payload: { interaction_id: interactionId, revision: card.revision, phase: "REQUESTED" }, created_at: now,
+      });
+      return [this.draft(ctx, "interaction.requested", { interaction: toPublicInteraction(persisted) })];
+    }, event.sequence);
+    if (!ok) return { kind: "CLOSED" };
+    run.interactionByBridgeRef.set(card.interaction_id, interactionId);
+    return null;
+  }
+
+  private async onCompleted(ctx: AttemptContext, run: LiveRun, event: Extract<BridgeEvent, { type: "turn.completed" }>): Promise<StepOutcome> {
+    const payload = event.payload;
+    const notices = [...new Set(payload.notices)].filter((notice) =>
+      notice === "CACHE_OPTION_REJECTED" || notice === "CACHE_UNAVAILABLE_CONTINUED" || notice === "USAGE_NOT_REPORTED");
+    run.seen = event.sequence;
+    if (payload.terminal_reason === "AWAITING_TOOL_RESULTS") {
+      const results = payload.pending_tool_call_ids.map((id): ToolResult => run.results.get(id) ?? {
+        schema_version: "ai_native.agent_bridge.tool_result.v1",
+        turn_id: ctx.agentTurn.turn_id,
+        attempt_id: ctx.attempt.attempt_id,
+        tool_call_id: id,
+        request_key: `${ctx.agentTurn.turn_id}:${ctx.attempt.attempt_id}:${id}`,
+        operation_receipt_ref: null,
+        outcome: "FAILED",
+        failure: { code: "TOOL_CALL_NOT_SEEN", message_safe: "The tool call was not received complete; nothing was dispatched.", retryable: false },
+      });
+      const ok = await this.commit(ctx, [this.draft(ctx, "turn.completed", {
+        terminal_reason: "AWAITING_TOOL_RESULTS", pending_interaction_id: null, notices,
+      })], async (tx) => {
+        await tx.updateAttempt(ctx.attempt.attempt_id, { status: "AWAITING_TOOL_RESULTS" });
+        return [];
+      }, event.sequence);
+      return ok ? { kind: "AWAITING_TOOL_RESULTS", results } : { kind: "CLOSED" };
+    }
+    if (payload.terminal_reason === "AWAITING_INTERACTION") {
+      const pending = payload.pending_interaction_id ? run.interactionByBridgeRef.get(payload.pending_interaction_id) ?? null : null;
+      if (pending === null) {
+        await this.fail(ctx, { ...failure("MALFORMED_TOOL_CALL", "The model waited for a question that was not received."), consumer_action: "NEW_ATTEMPT" }, event.sequence);
+        return { kind: "TERMINAL" };
+      }
+      const ok = await this.commit(ctx, [this.draft(ctx, "turn.completed", {
+        terminal_reason: "AWAITING_INTERACTION", pending_interaction_id: pending, notices,
+      })], async (tx, now) => {
+        await tx.updateAttempt(ctx.attempt.attempt_id, { status: "AWAITING_INTERACTION" });
+        return this.moveTask(tx, ctx, "WAITING_INPUT", "AWAITING_USER_ANSWER", now);
+      }, event.sequence);
+      return ok ? { kind: "AWAITING_INTERACTION" } : { kind: "CLOSED" };
+    }
+    await this.commit(ctx, [this.draft(ctx, "turn.completed", {
+      terminal_reason: payload.terminal_reason, pending_interaction_id: null, notices,
+    })], async (tx, now) => {
+      await tx.updateAttempt(ctx.attempt.attempt_id, { status: "COMPLETED", terminal_reason: payload.terminal_reason, ended_at: now });
+      await tx.updateTurn(ctx.agentTurn.turn_id, { status: "COMPLETED", completed_at: now });
+      return this.moveTask(tx, ctx, "COMPLETED", payload.terminal_reason === "END_TURN" ? null : payload.terminal_reason, now);
+    }, event.sequence);
+    return { kind: "TERMINAL" };
+  }
+
+  // ------------------------------------------------------------- text batch
+
+  private async bufferText(ctx: AttemptContext, run: LiveRun, sequence: number, stepIndex: number, blockIndex: number, text: string): Promise<void> {
+    const now = this.clock.now();
+    if (run.buffer && (run.buffer.stepIndex !== stepIndex || run.buffer.blockIndex !== blockIndex)) await this.flush(ctx, run);
+    if (run.buffer) {
+      run.buffer.text += text;
+      run.buffer.lastSequence = sequence;
+    } else {
+      run.buffer = { text, blockIndex, stepIndex, firstAt: now, lastSequence: sequence };
+    }
+    run.seen = sequence;
+    if (run.buffer.text.length >= TEXT_FLUSH_CHARS || now - run.buffer.firstAt >= TEXT_FLUSH_MS) await this.flush(ctx, run);
+  }
+
+  private async flush(ctx: AttemptContext, run: LiveRun): Promise<void> {
+    const buffer = run.buffer;
+    if (!buffer) return;
+    run.buffer = null;
+    const chunks: string[] = [];
+    for (let index = 0; index < buffer.text.length; index += TEXT_EVENT_MAX_CHARS) chunks.push(buffer.text.slice(index, index + TEXT_EVENT_MAX_CHARS));
+    await this.commit(ctx, chunks.map((chunk) => this.draft(ctx, "text.delta", {
+      step_index: buffer.stepIndex, block_index: buffer.blockIndex, text: chunk,
+    })), async (tx) => {
+      const turn = await tx.getTurn(ctx.agentTurn.turn_id);
+      const current = turn?.text ?? "";
+      if (current.length < MAXIMUM_TURN_TEXT) {
+        await tx.updateTurn(ctx.agentTurn.turn_id, { text: (current + buffer.text).slice(0, MAXIMUM_TURN_TEXT) });
+      }
+      return [];
+    }, buffer.lastSequence);
+  }
+
+  // --------------------------------------------------------------- closing
+
+  /**
+   * A failed attempt (DX-47): the task waits for input (retry or a new
+   * message) when the failure is recoverable, and is FAILED only when it is
+   * not. `state_reason` is the failure code itself (B8: never prefixed twice).
+   */
+  private async fail(ctx: AttemptContext, payload: FailurePayload, sequence?: number): Promise<void> {
+    await this.commit(ctx, [this.draft(ctx, "turn.failed", payload)], async (tx, now) => {
+      await tx.updateAttempt(ctx.attempt.attempt_id, { status: "FAILED", terminal_reason: payload.code, ended_at: now });
+      await tx.updateTurn(ctx.agentTurn.turn_id, { status: "FAILED", completed_at: now });
+      return this.moveTask(tx, ctx, isRecoverableFailure(payload) ? "WAITING_INPUT" : "FAILED", payload.code, now);
+    }, sequence);
+  }
+
+  private async closeCancelled(
+    attemptId: string,
+    payload: { requested_by: TurnCancelledPayloadV1["requested_by"]; provider_stop: TurnCancelledPayloadV1["provider_stop"]; quantbt_effect: "NONE_MODEL_TURN_ONLY" },
+    sequence?: number,
+    reason = "MODEL_TURN_CANCELLED",
+  ): Promise<void> {
+    const ctx = await this.load(attemptId);
+    if (!ctx) return;
+    await this.commit(ctx, [this.draft(ctx, "turn.cancelled", payload)], async (tx, now) => {
+      await tx.updateAttempt(attemptId, { status: "CANCELLED", terminal_reason: `CANCELLED_BY_${payload.requested_by}`, ended_at: now });
+      await tx.updateTurn(ctx.agentTurn.turn_id, { status: "CANCELLED", completed_at: now });
+      const awaiting = await tx.awaitingInteractions(ctx.session.session_id);
+      for (const row of awaiting.filter((item) => item.attempt_id === attemptId)) {
+        await tx.updateInteraction(row.interaction_id, { status: "SUPERSEDED" });
+      }
+      return this.moveTask(tx, ctx, "STOPPED", reason, now);
+    }, sequence, true);
+  }
+
+  /** Task axis move with its `task.state_changed` event; a STOPPED task never moves again. */
+  private async moveTask(tx: AiNativeTx, ctx: AttemptContext, to: AiNativeTaskState, reason: string | null, now: number): Promise<EventDraft[]> {
+    const task = await tx.getTask(ctx.task.task_id);
+    if (!task || task.state === to || TERMINAL_TASK.has(task.state)) return [];
+    await tx.updateTask(task.task_id, {
+      state: to,
+      state_reason: reason,
+      updated_at: now,
+      ...(to === "STOPPED" ? { stopped_at: now } : {}),
+    });
+    return [this.draft(ctx, "task.state_changed", { task_id: task.task_id, from: task.state, to, reason_code: reason })];
+  }
+
+  // --------------------------------------------------------------- helpers
+
+  /**
+   * One short transaction: lock the session, refuse if the attempt is closed
+   * (or the task stopped, unless closing), apply, append events, advance the
+   * persisted bridge cursor. Publishes after commit. False = closed.
+   */
+  private async commit(
+    ctx: AttemptContext,
+    drafts: EventDraft[],
+    apply: (tx: AiNativeTx, now: number) => Promise<EventDraft[]>,
+    sequence?: number,
+    closing = false,
+  ): Promise<boolean> {
+    const now = this.clock.now();
+    const events = await this.store.withSystem(async (tx) => {
+      const session = await tx.lockSession(ctx.session.session_id);
+      const attempt = await tx.getAttempt(ctx.attempt.attempt_id);
+      const task = await tx.getTask(ctx.task.task_id);
+      if (!session || !attempt || !task || TERMINAL_ATTEMPT_STATUSES.has(attempt.status)) return null;
+      if (!closing && task.state === "STOPPED") return null;
+      const extra = await apply(tx, now);
+      if (sequence !== undefined && sequence > attempt.bridge_last_sequence) {
+        await tx.updateAttempt(attempt.attempt_id, { bridge_last_sequence: sequence });
+      }
+      return tx.appendEvents(ctx.session.session_id, [...drafts, ...extra], now);
+    });
+    if (events === null) return false;
+    this.fanout.publish(ctx.session.session_id, events.map(toPublicEvent));
+    return true;
+  }
+
+  private draft(ctx: AttemptContext, type: EventDraft["type"], payload: object): EventDraft {
+    return { task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id, attempt_id: ctx.attempt.attempt_id, type, payload: payload as Record<string, unknown> };
+  }
+
+  private handleOf(ctx: AttemptContext): TurnHandle {
+    return { turnId: ctx.agentTurn.turn_id, attemptId: ctx.attempt.attempt_id, requestKey: ctx.attempt.request_key };
+  }
+
+  private async load(attemptId: string): Promise<AttemptContext | null> {
+    if (!attemptId) return null;
+    return this.store.withSystem(async (tx) => {
+      const attempt = await tx.getAttempt(attemptId);
+      const agentTurn = attempt ? await tx.getTurn(attempt.turn_id) : null;
+      const task = agentTurn ? await tx.getTask(agentTurn.task_id) : null;
+      const session = task ? await tx.getSession(task.session_id) : null;
+      const context = session && task ? await tx.getContext(session.session_id, task.binding.context_revision) : null;
+      if (!attempt || !agentTurn || !task || !session || !context) return null;
+      return { attempt, agentTurn, task, session, context };
+    });
+  }
+
+  private async selectProfile(ctx: AttemptContext): Promise<{ capabilities: Capabilities; profile: BridgeModelProfileV1 } | null> {
+    let capabilities: Capabilities;
+    try {
+      capabilities = await this.bridge.getCapabilities({ connectionRef: "default", actorContextRef: actorContextRef(ctx.session) });
+    } catch {
+      await this.fail(ctx, { ...failure("PROVIDER_UNAVAILABLE", "No AI provider is connected for this workspace; nothing was sent."), retryable: false, consumer_action: "NONE" });
+      return null;
+    }
+    const connection = capabilities.connections.find((item) => item.state === "CONNECTED");
+    const profile = connection
+      ? capabilities.model_profiles.find((item) => item.runtime_label !== "NOT_ENABLED"
+        && item.auth_mode === connection.auth_mode && item.billing_mode === connection.billing_mode)
+      : undefined;
+    if (!connection || !profile) {
+      await this.fail(ctx, { ...failure("CAPABILITY_UNSUPPORTED", "No enabled model profile is available; nothing was sent."), retryable: false, consumer_action: "NONE" });
+      return null;
+    }
+    return { capabilities: { ...capabilities, connections: [connection] }, profile };
+  }
+
+  private request(ctx: AttemptContext, capabilities: Capabilities, profile: BridgeModelProfileV1): BridgeRequest {
+    const plan = ctx.attempt.context_plan as { plan?: BridgeRequest["context_delivery_plan"]; fixture?: string | null } | null;
+    const fixture = typeof plan?.fixture === "string" && /^[a-z_]{3,32}$/.test(plan.fixture) ? plan.fixture : null;
+    return {
+      schema_version: "ai_native.agent_bridge.request.v1",
+      task_id: ctx.task.task_id,
+      turn_id: ctx.agentTurn.turn_id,
+      attempt_id: ctx.attempt.attempt_id,
+      request_key: ctx.attempt.request_key,
+      actor_context_ref: actorContextRef(ctx.session),
+      connection_ref: capabilities.connections[0].connection_ref,
+      model_profile_ref: profile.model_profile_ref,
+      instruction_pack_ref: CORE_POLICY_PACK.ref,
+      context_manifest_ref: ctx.task.binding.context_manifest_id,
+      message_bundle_ref: `message_bundle:${ctx.agentTurn.turn_id}${fixture ? `:fixture.${fixture}` : ""}`,
+      tool_catalog_ref: "tool_catalog:anx01",
+      budget_ref: "budget:anx01_default",
+      policy_revision: capabilities.policy_revision,
+      ...(capabilities.contract.accepts_context_delivery_plan && plan?.plan ? { context_delivery_plan: plan.plan } : {}),
+    };
+  }
+}
+
+function actorContextRef(session: SessionRow): string {
+  return `actor_context:${session.session_id}`;
+}
+
+/** Consumer actions after which the reader can still act in this task: retry, wait, reconcile or shrink. */
+const RECOVERABLE_ACTIONS: ReadonlySet<FailurePayload["consumer_action"]> = new Set([
+  "RETRY_SAME_ATTEMPT",
+  "RECONCILE_RECEIPTS_FIRST",
+  "NEW_ATTEMPT",
+  "WAIT_USER",
+  "SHRINK_CONTEXT",
+]);
+
+/**
+ * DX-47: recoverable = the bridge marked it retryable or names an action the
+ * reader can take in this task. `NONE` (no profile, mode refused) and
+ * `RECONNECT_CONNECTION` (access revoked, an operator fix) are not.
+ */
+export function isRecoverableFailure(payload: Pick<FailurePayload, "retryable" | "consumer_action">): boolean {
+  return payload.retryable || RECOVERABLE_ACTIONS.has(payload.consumer_action);
+}
+
+function failure(code: FailurePayload["code"], message: string): FailurePayload {
+  return { code, retryable: code === "PROVIDER_UNAVAILABLE", consumer_action: code === "PROVIDER_UNAVAILABLE" ? "NEW_ATTEMPT" : "NONE", side_effect_state: "NONE_DISPATCHED", retry_after_seconds: null, message_safe: message };
+}
+
+function fromBridgeError(error: BridgeErrorV1): FailurePayload {
+  return {
+    code: error.code,
+    retryable: error.retryable,
+    consumer_action: error.consumer_action,
+    side_effect_state: error.side_effect_state,
+    retry_after_seconds: error.retry_after_seconds ?? null,
+    message_safe: (error.message_safe || "The AI provider failed.").slice(0, 500),
+  };
+}
