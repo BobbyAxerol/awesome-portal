@@ -50,8 +50,18 @@ export interface WorkspaceValue {
   reloadAfterConflict: () => void;
   selection: DataSelection | null;
   setSelection: (selection: DataSelection | null) => void;
-  /** The refs the selection pins: DATASET, SYMBOL, CLOCK, RANGE (DX-32). */
+  /**
+   * The refs the selection pins: DATASET, SYMBOL, CLOCK, RANGE (DX-32), plus
+   * the MARKET binding 02 resolved before a session existed (S3-A1).
+   */
   selectionRefs: ContextRef[];
+  /**
+   * S3-A1 · 02: a market context (`mkt_…`) resolved before the session exists.
+   * Like the data selection it is a request input only: it travels as the
+   * session's initial context at the first Send, then the session's pins speak.
+   */
+  pendingMarketRef: string | null;
+  setPendingMarketRef: (bindingRef: string | null) => void;
   dispatcher: ActionDispatcher;
 }
 
@@ -118,6 +128,7 @@ export function WorkspaceProvider({
   const [conflict, setConflict] = useState<AiNativeRefusal | null>(null);
   /* `undefined` = the reader has not picked in this view: the session's pins speak. */
   const [localSelection, setSelection] = useState<DataSelection | null | undefined>(undefined);
+  const [pendingMarketRef, setPendingMarketRef] = useState<string | null>(null);
 
   /* A selection belongs to the session it was made for. Arriving at a session
      from `/start` (the first Send) keeps it — it travelled as the initial
@@ -128,6 +139,7 @@ export function WorkspaceProvider({
     previousSession.current = sessionId;
     if (previous === sessionId || (previous === null && sessionId !== null)) return;
     setSelection(undefined);
+    setPendingMarketRef(null);
     setConflict(null);
   }, [sessionId]);
 
@@ -198,7 +210,12 @@ export function WorkspaceProvider({
     reloadAfterConflict,
     selection,
     setSelection,
-    selectionRefs: selectionRefsOf(selection),
+    selectionRefs:
+      sessionId === null && pendingMarketRef !== null
+        ? [...selectionRefsOf(selection), { ref_kind: "MARKET", ref: pendingMarketRef }]
+        : selectionRefsOf(selection),
+    pendingMarketRef,
+    setPendingMarketRef,
     dispatcher,
   };
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

@@ -1,0 +1,211 @@
+/**
+ * AI Native Loop — 02 data context resolver (spec 02 §2 "Selected candle
+ * analysis", §7 Data; S3_COMMON DX-92; `POST market-context/resolve`).
+ *
+ * The reader names where the bars come from — the labelled synthetic fixture,
+ * a venue, or a dataset of the Research catalog (metadata only here) — the
+ * symbol, the timeframe and the UTC range `[start inclusive, end exclusive)`.
+ * Resolve asks the server for a binding (`mkt_…`); the screen pins it as the
+ * session's `MARKET` ref through `context.update`, or carries it as the first
+ * Send's initial context when there is no session yet. An alpha is never
+ * asked for (UXB-T003).
+ *
+ * A `409 MARKET_RANGE_UNAVAILABLE` names the available range: the card shows
+ * it and offers to copy it into the inputs; nothing is resolved until the
+ * reader presses Resolve again (spec 02 §9 "data gap / short history → other
+ * range with consent").
+ *
+ * What the card never does: invent a range, fill a gap, read bars, or keep a
+ * binding anywhere but the server and the session's pins.
+ */
+
+import { useId, useState } from "react";
+
+import type { DatasetCatalog } from "../../../research/datasetClient";
+import { analysisApi, analysisDetails } from "../api/analysisClient";
+import { newClientKey } from "../api/aiNativeClient";
+import { toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
+import type { AiNativeMarketBinding, AiNativeMarketResolveRequest, AiNativeMarketTimeframe, AiNativeUtcRange } from "../api/types";
+import { parseUtcInput, rangeText, utcText } from "../state/writeIndicator";
+
+const TIMEFRAMES: readonly AiNativeMarketTimeframe[] = ["1m", "5m", "15m", "30m", "1h", "4h", "1d"];
+const SOURCES = [
+  { id: "FIXTURE", label: "fixture · synthetic bars" },
+  { id: "VENUE:BINANCE", label: "venue · BINANCE" },
+  { id: "VENUE:OKX", label: "venue · OKX" },
+] as const;
+
+/** The fixture snapshot's slots in the hi-fi (`fixture-600 · seed 20261008`, 1h from 2024-02-01T00:00Z): the first suggestion only. */
+const SUGGESTED = { start: "2024-02-01T00:00Z", end: "2024-02-26T00:00Z" };
+
+export function MarketResolver({
+  catalog,
+  current,
+  onResolved,
+  onCancel,
+}: {
+  catalog: DatasetCatalog | null;
+  /** The binding on the chart, when there is one (`Change data`). */
+  current: AiNativeMarketBinding | null;
+  onResolved: (binding: AiNativeMarketBinding) => void;
+  onCancel: (() => void) | null;
+}) {
+  const [source, setSource] = useState<string>(current ? (current.source_kind === "VENUE" ? `VENUE:${current.venue}` : current.source_kind === "DATASET" ? `DATASET:${current.dataset_id}` : "FIXTURE") : "FIXTURE");
+  const [symbol, setSymbol] = useState(current?.symbol ?? "BTCUSDT");
+  const [timeframe, setTimeframe] = useState<AiNativeMarketTimeframe>(current?.timeframe ?? "1h");
+  const [start, setStart] = useState(current ? utcText(current.range.start_inclusive_utc_ms) : SUGGESTED.start);
+  const [end, setEnd] = useState(current ? utcText(current.range.end_exclusive_utc_ms) : SUGGESTED.end);
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<AiNativeRefusal | null>(null);
+  const [available, setAvailable] = useState<AiNativeUtcRange | null>(null);
+  const [pending, setPending] = useState(false);
+  /* One key per filled form: a resend after a dropped answer replays the same binding. */
+  const [idempotencyKey, setIdempotencyKey] = useState(newClientKey);
+  const reasonId = useId();
+
+  const edit = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    setIdempotencyKey(newClientKey());
+  };
+
+  const resolve = async () => {
+    setRefusal(null);
+    setAvailable(null);
+    const from = parseUtcInput(start);
+    const to = parseUtcInput(end);
+    if (from === null || to === null) {
+      setBlocked("range start and end are UTC minutes · YYYY-MM-DDTHH:MMZ");
+      return;
+    }
+    if (to <= from) {
+      setBlocked("the range ends after it starts");
+      return;
+    }
+    if (!/^[A-Z0-9][A-Z0-9._-]{0,63}$/.test(symbol.trim())) {
+      setBlocked("symbol in capitals · BTCUSDT");
+      return;
+    }
+    setBlocked(null);
+    const [kind, name] = source.split(":") as [string, string | undefined];
+    const body: AiNativeMarketResolveRequest = {
+      source_kind: kind === "VENUE" ? "VENUE" : kind === "DATASET" ? "DATASET" : "FIXTURE",
+      ...(kind === "VENUE" && name ? { venue: name as AiNativeMarketResolveRequest["venue"] } : {}),
+      ...(kind === "DATASET" && name ? { dataset_id: source.slice("DATASET:".length) } : {}),
+      symbol: symbol.trim(),
+      timeframe,
+      range: { start_inclusive_utc_ms: from, end_exclusive_utc_ms: to },
+      idempotency_key: idempotencyKey,
+    };
+    setPending(true);
+    try {
+      onResolved(await analysisApi.resolve(body));
+    } catch (error) {
+      setRefusal(toAiNativeRefusal(error));
+      setAvailable(analysisDetails(error)?.available_range ?? null);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <form
+      className="an-card an-resolver"
+      aria-label="Data context"
+      data-market-resolver
+      onSubmit={(event) => {
+        event.preventDefault();
+        void resolve();
+      }}
+    >
+      <div className="an-card-head">
+        <span className="an-lbl">Data context</span>
+        <span className="mono an-note">market-context/resolve · no alpha needed</span>
+      </div>
+      <div className="an-resolver-grid">
+        <label className="an-lesson-field">
+          <span className="an-lbl">source</span>
+          <select className="mono" value={source} onChange={(event) => edit(setSource)(event.target.value)}>
+            {SOURCES.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+            {(catalog?.datasets ?? []).map((dataset) => (
+              <option key={dataset.dataset_id} value={`DATASET:${dataset.dataset_id}`}>
+                dataset · {dataset.dataset_id} · metadata only
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="an-lesson-field">
+          <span className="an-lbl">symbol</span>
+          <input className="mono" value={symbol} onChange={(event) => edit(setSymbol)(event.target.value)} />
+        </label>
+        <label className="an-lesson-field">
+          <span className="an-lbl">timeframe</span>
+          <select className="mono" value={timeframe} onChange={(event) => edit(setTimeframe)(event.target.value as AiNativeMarketTimeframe)}>
+            {TIMEFRAMES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="an-lesson-field">
+          <span className="an-lbl">start · inclusive · UTC</span>
+          <input className="mono" value={start} aria-describedby={blocked ? reasonId : undefined} onChange={(event) => edit(setStart)(event.target.value)} />
+        </label>
+        <label className="an-lesson-field">
+          <span className="an-lbl">end · exclusive · UTC</span>
+          <input className="mono" value={end} aria-describedby={blocked ? reasonId : undefined} onChange={(event) => edit(setEnd)(event.target.value)} />
+        </label>
+      </div>
+      <span className="mono an-note">
+        {source === "FIXTURE"
+          ? "fixture bars are synthetic · labelled FIXTURE on every bar · never market history"
+          : source.startsWith("DATASET:")
+            ? "dataset bindings carry metadata only here · candle analyses need a VENUE or FIXTURE context"
+            : "venue bars as the venue publishes them · bounded history · gaps listed, never filled"}
+      </span>
+      {blocked ? (
+        <div id={reasonId} className="an-reason mono" role="alert" data-resolver-blocked>
+          {blocked}
+        </div>
+      ) : null}
+      {refusal ? (
+        <div className="an-reason mono" role="alert" data-resolver-refusal={refusal.code ?? ""}>
+          not resolved · {refusal.message}
+        </div>
+      ) : null}
+      {available ? (
+        <div className="mono an-note" data-available-range>
+          available range · {rangeText(available)}{" "}
+          <button
+            type="button"
+            className="an-btn quiet"
+            title="copies the available range into the inputs · nothing is resolved until you press Resolve"
+            onClick={() => {
+              setStart(utcText(available.start_inclusive_utc_ms));
+              setEnd(utcText(available.end_exclusive_utc_ms));
+              setIdempotencyKey(newClientKey());
+              setAvailable(null);
+              setRefusal(null);
+            }}
+          >
+            Use the available range
+          </button>
+        </div>
+      ) : null}
+      <div style={{ display: "flex", gap: 6 }}>
+        <button type="submit" className="an-btn primary" disabled={pending} aria-busy={pending || undefined} title="market-context/resolve · a binding with range, clock, snapshot and gaps · no alpha">
+          Resolve
+        </button>
+        {onCancel ? (
+          <button type="button" className="an-btn quiet" onClick={onCancel}>
+            Keep current data
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

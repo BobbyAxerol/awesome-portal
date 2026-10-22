@@ -55,6 +55,21 @@
     0 0 0 4px var(--accent);
 }
 
+/*
+ * PV7 F-04: mono text is shown verbatim — no programming ligatures (JetBrains
+ * Mono would draw `>=` as `≥`, `->` as an arrow). One rule for the whole
+ * feature: every mono surface, the code block and the key/value values.
+ */
+.an-root,
+.an-root .mono,
+.an-root .an-code,
+.an-root .an-kv .v,
+.an-root .an-chip,
+.an-root code,
+.an-root pre {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
 .an-root .mono {
   font-family: var(--font-mono);
 }
@@ -551,6 +566,31 @@ a.an-btn:hover {
   display: flex;
   border-bottom: 1px solid var(--line-soft);
   position: relative;
+  /* PV7 F-04: the pane never paints over the range bar under it. */
+  overflow: hidden;
+}
+.an-chart-status .an-note {
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 80ch;
+}
+.an-range > .an-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* PV7 round 2: at 1280 a pinned range overflowed sideways (Clear range cut, UTC hidden). Controls and the last
+   note keep their width; the selected-range chip is the one that shrinks, its full text stays in its title. */
+.an-range > .an-btn,
+.an-range > .an-note:last-child {
+  flex: none;
+}
+.an-range > [data-selected-range] {
+  display: inline-block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .an-chart-empty {
   flex: 1;
@@ -651,8 +691,10 @@ a.an-btn:hover {
 .an-chart-status {
   flex: none;
   display: flex;
+  /* PV7 F-04: at 1280 the note takes its own line under the chips (normal flow, never over the chart). */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   min-height: 22px;
   padding: 2px 8px;
   border-bottom: 1px solid var(--line);
@@ -743,6 +785,16 @@ a.an-btn:hover {
   color: var(--ink);
   flex: 1;
   min-width: 0;
+  /* PV7 F-04: a long id ends in an ellipsis before the status chip; the full id is in its title. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* PV7 F-04 (hi-fi 02 Expand): card rows wrap in the expanded conversation; collapsed rows keep the ellipsis + title. */
+.an-expand-panel .an-acard .an-kv .v {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 /* Evidence card header (NA-05): the run id takes its own line, chips wrap (PV5 BUG-2). */
 .an-evidence .ah {
@@ -1243,4 +1295,256 @@ a.an-btn:hover {
   flex: none;
   font-size: 10px;
   padding: 0 6px;
+}
+
+/* ------------------------------------------------------------------------
+ * S3-A1 · 02 Write indicator, Path B (analysis). Tokens only.
+ * --------------------------------------------------------------------- */
+
+/* market-only candle pane: one candle per UTC slot, gaps hatched, never filled */
+.an-market-svg {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  display: block;
+  background: var(--paper-raised);
+}
+.an-market-svg.selecting {
+  cursor: crosshair;
+}
+.an-candle .hit {
+  fill: transparent;
+}
+.an-candle .wick {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.an-candle.up .body {
+  fill: var(--exec-candle-up);
+}
+.an-candle.down .body {
+  fill: var(--exec-candle-down);
+}
+.an-candle:hover .hit {
+  fill: var(--accent-soft);
+}
+.an-candle.anchor .hit {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+.an-market-gap {
+  fill: var(--paper-sunken);
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+.an-market-range {
+  fill: var(--accent-2-soft);
+  stroke: var(--accent-2);
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* data context resolver */
+.an-resolver {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  max-width: 720px;
+}
+.an-resolver-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px 10px;
+}
+
+/* cold entry (dock Source tab, no source pinned) */
+.an-cold {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 0;
+}
+.an-cold-head {
+  font-size: 10.5px;
+  color: var(--ink);
+}
+.an-cold-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.an-cold-reason {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-console-line {
+  font-size: 10.5px;
+  color: var(--ink);
+}
+
+/* analysis card */
+.an-acard.an-focus {
+  border-color: var(--accent);
+}
+.an-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 9px 0;
+}
+.an-card-reason {
+  padding: 0 9px 6px;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  overflow-wrap: anywhere;
+}
+.an-card-refusal,
+.an-card-note {
+  display: block;
+  padding: 4px 9px 6px;
+}
+.an-expand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11px;
+  white-space: normal;
+}
+.an-code {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 260px;
+  overflow: auto;
+  font-size: 10.5px;
+  line-height: 1.45;
+  background: var(--paper-sunken);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  color: var(--ink);
+  white-space: pre;
+}
+.an-artifact-table {
+  max-height: 280px;
+  overflow: auto;
+}
+.an-artifact-table .an-table {
+  font-size: 10.5px;
+}
+.an-artifact-table .an-table th,
+.an-artifact-table .an-table td {
+  padding: 3px 8px;
+}
+.an-plot {
+  width: 100%;
+  max-width: 560px;
+  height: 110px;
+  background: var(--paper-raised);
+}
+.an-plot-bar {
+  fill: var(--accent);
+}
+.an-plot-absent {
+  fill: var(--line);
+}
+/* S3-A1-F1: PLOT_SPEC line (tokens only), rendered code wrap, limit enforcement list. */
+.an-plot.an-plot-line {
+  height: auto;
+  aspect-ratio: 480 / 170;
+}
+.an-plot-ytitle {
+  overflow-wrap: anywhere;
+}
+.an-plot-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-plot-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.an-plot-point {
+  fill: var(--accent);
+}
+.an-plot-gap {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+.an-plot-rule {
+  stroke: var(--accent-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.an-plot-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.an-plot-text {
+  fill: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+.an-code.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.an-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.an-refusal {
+  color: var(--bad);
+}
+.an-enforcement {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.an-enforcement-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-kv .v .an-enforcement {
+  white-space: normal;
+}
+.an-enforcement-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+/* Analyze this form */
+.an-analyze .ab {
+  color: var(--ink);
+}
+.an-analyze-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px 8px;
+}
+.an-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink-soft);
 }

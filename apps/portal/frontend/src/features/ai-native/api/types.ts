@@ -112,3 +112,53 @@ export type AiNativeExposure = S["AiNativeExposure"];
 export type AiNativeAlphaProfile = S["AiNativeAlphaProfile"];
 /** `GET sessions/{session_id}/exposures` page: newest first, at most 50 rows, same page rules as the profile. */
 export type AiNativeExposurePage = S["AiNativeExposurePage"];
+
+/* ------------------------------------------------------------- S3 · ANX-03
+ *
+ * The frozen S3 contract (S3_COMMON DX-91…DX-99) as S3-B1 generated it:
+ * market context bindings, bounded bars pages, episode sets, analysis jobs
+ * with attempts / artifacts / usage, the ANALYSIS_RECEIPT tool card, the
+ * snapshot `compute` axis and the `approval` interaction block.
+ */
+
+export type AiNativeMarketSourceKind = S["AiNativeMarketSourceKind"];
+export type AiNativeMarketVenue = S["AiNativeMarketVenue"];
+export type AiNativeMarketTimeframe = S["AiNativeMarketTimeframe"];
+export type AiNativeCandleFeature = S["AiNativeCandleFeature"];
+export type AiNativePredicateOp = S["AiNativePredicateOp"];
+export type AiNativeUtcRange = S["AiNativeUtcRange"];
+export type AiNativeBarGap = S["AiNativeBarGap"];
+export type AiNativeBar = S["AiNativeBar"];
+export type AiNativeMarketBinding = S["AiNativeMarketBinding"];
+export type AiNativeMarketResolveRequest = S["AiNativeMarketResolveRequest"];
+export type AiNativeBarsPage = S["AiNativeBarsPage"];
+export type AiNativeEpisodePredicate = S["AiNativeEpisodePredicate"];
+export type AiNativeEpisodeRequest = S["AiNativeEpisodeRequest"];
+export type AiNativeEpisodeSet = S["AiNativeEpisodeSet"];
+export type AiNativeEpisodeEvent = S["AiNativeEpisodeEvent"];
+export type AiNativeAnalysisKind = S["AiNativeAnalysisKind"];
+export type AiNativeAnalysisStatus = S["AiNativeAnalysisStatus"];
+export type AiNativeAnalysisSpec = S["AiNativeAnalysisSpec"];
+export type AiNativeAnalysisBudget = S["AiNativeAnalysisBudget"];
+export type AiNativeAnalysisEstimate = S["AiNativeAnalysisEstimate"];
+export type AiNativeAnalysisUsage = S["AiNativeAnalysisUsage"];
+export type AiNativeAnalysisAttempt = S["AiNativeAnalysisAttempt"];
+/** S3-B1-F1: how each limit was enforced on the worker host for one attempt (verbatim states). */
+export type AiNativeAnalysisEnforcement = S["AiNativeAnalysisEnforcement"];
+export type AiNativeAnalysisEnforcementState = AiNativeAnalysisEnforcement[string];
+/** S3-B1-F1: the declarative row of a PLOT_SPEC artifact (`ai_native.artifact.plot_spec.v1`). */
+export type AiNativePlotSpecRow = S["AiNativePlotSpecRow"];
+export type AiNativeArtifactManifest = S["AiNativeArtifactManifest"];
+export type AiNativeArtifactRow = S["AiNativeArtifactRow"];
+export type AiNativeAnalysis = S["AiNativeAnalysis"];
+export type AiNativeAnalysisCreateRequest = S["AiNativeAnalysisCreateRequest"];
+export type AiNativeAnalysisSummary = S["AiNativeAnalysisSummary"];
+export type AiNativeAnalysisListPage = S["AiNativeAnalysisListPage"];
+export type AiNativeArtifactRowsPage = S["AiNativeArtifactRowsPage"];
+/** The analysis refusal envelope: the module error plus typed `details` (queue position, available range, interaction id). */
+export type AiNativeAnalysisErrorBody = S["AiNativeAnalysisError"];
+export type AiNativeAnalysisErrorDetails = NonNullable<AiNativeAnalysisErrorBody["details"]>;
+/** The card of an analysis tool call (`analysis.execute`, `market.find_episodes`), persisted on `tool.call.completed`. */
+export type AiNativeAnalysisReceipt = S["AiNativeAnalysisReceipt"];
+export type AiNativeComputeAxis = S["AiNativeComputeAxis"];
+export type AiNativeInteractionApproval = S["AiNativeInteractionApproval"];

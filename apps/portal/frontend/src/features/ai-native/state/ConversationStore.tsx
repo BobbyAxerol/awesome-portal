@@ -48,6 +48,7 @@ import { useEventStream, type TransportState } from "../api/eventStream";
 import type {
   ActionAffordance,
   AiNativeEvent,
+  ContextRef,
   EventType,
   EvidenceSourceKind,
   Interaction,
@@ -142,6 +143,13 @@ export interface ConversationValue {
   /** Why Send cannot be pressed right now, in words; null when it can. */
   sendBlockedReason: string | null;
   send: () => Promise<void>;
+  /**
+   * S3-A1 · 02 `Test this claim`: one message the reader asked for by a click,
+   * with the refs it cites as attachments (an analysis artifact). Same path as
+   * Send (one turn per click, `SENDING` until the receipt, refusals kept);
+   * the composer draft is left as it is.
+   */
+  sendMessage: (text: string, attachments: ContextRef[]) => Promise<void>;
   /** The failed or stopped agent turn `Retry turn` asks a new attempt of (DX-30, DX-39), or null. */
   retryTurnId: string | null;
   /** The snapshot's `turns.retry` affordance (DX-52), or null when it offers none. */
@@ -293,7 +301,7 @@ export function ConversationProvider({
   }, [snapshot]);
 
   const sendText = useCallback(
-    async (text: string, fromDraft: boolean) => {
+    async (text: string, fromDraft: boolean, attachments: ContextRef[] = []) => {
       const body = text.trim();
       if (!body || sendingRef.current) return;
       sendingRef.current = true;
@@ -324,7 +332,14 @@ export function ConversationProvider({
         const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
         const outcome = await dispatcher.dispatch(
           affordance,
-          { action_id: "conversation.send", sessionId: targetSession, text: body, mode, clientMessageId },
+          {
+            action_id: "conversation.send",
+            sessionId: targetSession,
+            text: body,
+            mode,
+            clientMessageId,
+            ...(attachments.length > 0 ? { attachments } : {}),
+          },
           revision,
         );
         if (outcome.kind === "ok") {
@@ -379,6 +394,7 @@ export function ConversationProvider({
   );
 
   const send = useCallback(() => sendText(draft, true), [draft, sendText]);
+  const sendMessage = useCallback((text: string, attachments: ContextRef[]) => sendText(text, false, attachments), [sendText]);
   const retryText = failedTurnText(projection);
   /* The view's own failed / stopped attempt first; else the turn the server names (history cut). */
   const listedRetry = snapshot ? findAffordance(snapshot.available_actions, "turns.retry") : null;
@@ -483,6 +499,7 @@ export function ConversationProvider({
     sendRefusal,
     sendBlockedReason,
     send,
+    sendMessage,
     retryTurnId,
     retryAffordance,
     retryText,

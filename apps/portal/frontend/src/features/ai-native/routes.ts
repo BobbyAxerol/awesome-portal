@@ -31,6 +31,14 @@ export function readResultsPath(sessionId: string): string {
   return `${AI_NATIVE_READ}/${encodeURIComponent(sessionId)}`;
 }
 
+/** `/research/quantbt/ai-native/write` — 02 Write indicator, cold entry (source and data UNBOUND, chat usable). */
+export const AI_NATIVE_WRITE = `${AI_NATIVE_ROOT}/write`;
+
+/** 02 Write indicator bound to one session (its market context, ranges and analyses are the session's). */
+export function writePath(sessionId: string): string {
+  return `${AI_NATIVE_WRITE}/${encodeURIComponent(sessionId)}`;
+}
+
 /** 00 opened on its capability card (01's route chip links here). */
 export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
 
@@ -51,6 +59,10 @@ export const NAVIGATION_TARGETS = {
   execute_replay: (ref: string | null) => (ref ? runScreenPath(ref, "execute") : null),
   /* `Send to full verification`: New Run. The run binding is not carried in this wave (gap). */
   new_run: () => `${QUANTBT_ROOT}/runs/new`,
+  /* 02 (spec 02 §5, §10): cold-entry `Import source` / `Open Alpha Import` → Alpha Import; nothing is carried. */
+  alpha_import: () => `${QUANTBT_ROOT}/alpha-import`,
+  /* 02 Write indicator, cold entry or bound to a session (target key `ai_native_write`, spec 02 header). */
+  ai_native_write: (ref: string | null) => (ref ? writePath(ref) : AI_NATIVE_WRITE),
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;

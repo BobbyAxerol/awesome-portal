@@ -39,7 +39,7 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { catalogFailureState, readDatasetCatalog } from "../../../research/datasetClient";
@@ -776,6 +776,7 @@ export function Composer({
   const conversation = useConversation();
   const closeExpand = useExpandClose();
   const [actionsOpen, setActionsOpen] = useState(false);
+  const composerRef = useRef<HTMLDivElement | null>(null);
   const dataLabel = selectionLabel(workspace.selection);
   const sendAffordance = workspace.snapshot ? findAffordance(workspace.snapshot.available_actions, "conversation.send") : null;
 
@@ -846,9 +847,25 @@ export function Composer({
   ];
 
   return (
-    <div className="an-composer" data-composer>
+    <div className="an-composer" data-composer ref={composerRef}>
       {actions && actionsOpen ? (
-        <div className="an-actions-pop" role="group" aria-label="Actions list" data-actions-popover>
+        <div
+          className="an-actions-pop"
+          role="group"
+          aria-label="Actions list"
+          data-actions-popover
+          onClick={(event) => {
+            /*
+             * PV7 F-04: picking an enabled action closes the popover (it never
+             * covers the form or card it opens) and focus goes back to `+`
+             * Actions; a pick that opens a form moves focus into it after.
+             */
+            const picked = (event.target as HTMLElement).closest("button");
+            if (!picked || picked.disabled) return;
+            setActionsOpen(false);
+            composerRef.current?.querySelector<HTMLButtonElement>('button[aria-label="Actions"]')?.focus();
+          }}
+        >
           {actions}
         </div>
       ) : null}

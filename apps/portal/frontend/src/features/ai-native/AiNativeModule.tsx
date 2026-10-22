@@ -9,6 +9,8 @@
  *   /research/quantbt/ai-native/s/:sessionId 01 bound to one session
  *   /research/quantbt/ai-native/read-results            05 Read results, cold entry
  *   /research/quantbt/ai-native/read-results/:sessionId 05 bound to one session
+ *   /research/quantbt/ai-native/write                   02 Write indicator, cold entry (Path B, S3)
+ *   /research/quantbt/ai-native/write/:sessionId        02 bound to one session
  *
  * The stores live above the routes, so the first Send — which creates the
  * session and moves `/start` to `/s/:id` — keeps its conversation state.
@@ -26,10 +28,11 @@ import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 import { useSession } from "../../auth/session";
 import { toAiNativeRefusal } from "./api/aiNativeRefusal";
 import { actorKey, SESSION_WORKSPACE } from "./api/queryKeys";
-import { AI_NATIVE_ROOT, readResultsPath, sessionPath } from "./routes";
+import { AI_NATIVE_ROOT, readResultsPath, sessionPath, writePath } from "./routes";
 import { LoopMap } from "./screens/LoopMap";
 import { ReadResults } from "./screens/ReadResults";
 import { StartResearch } from "./screens/StartResearch";
+import { WriteIndicator } from "./screens/WriteIndicator";
 import { NeutralUnavailable } from "./shell/StateNotice";
 import { ConversationProvider } from "./state/ConversationStore";
 import { ViewStateProvider } from "./state/ViewStateStore";
@@ -42,7 +45,9 @@ export function AiNativeModule() {
   const startMatch = useMatch(`${AI_NATIVE_ROOT}/s/:sessionId`);
   const readMatch = useMatch(`${AI_NATIVE_ROOT}/read-results/:sessionId`);
   const onRead = useMatch(`${AI_NATIVE_ROOT}/read-results/*`) !== null;
-  const sessionId = startMatch?.params.sessionId ?? readMatch?.params.sessionId ?? null;
+  const writeMatch = useMatch(`${AI_NATIVE_ROOT}/write/:sessionId`);
+  const onWrite = useMatch(`${AI_NATIVE_ROOT}/write/*`) !== null;
+  const sessionId = startMatch?.params.sessionId ?? readMatch?.params.sessionId ?? writeMatch?.params.sessionId ?? null;
 
   /* The list read is also the flag probe: one GET, shared with 00's Resume. */
   const list = useSessionList(actor);
@@ -58,13 +63,15 @@ export function AiNativeModule() {
   return (
     <ViewStateProvider actor={actor}>
       <WorkspaceProvider actor={actor} sessionId={sessionId}>
-        <ConversationProvider sessionRoute={onRead ? readResultsPath : sessionPath}>
+        <ConversationProvider sessionRoute={onRead ? readResultsPath : onWrite ? writePath : sessionPath}>
           <Routes>
             <Route index element={<LoopMap actor={actor} workspaceKey={SESSION_WORKSPACE} />} />
             <Route path="start" element={<StartResearch />} />
             <Route path="s/:sessionId" element={<StartResearch />} />
             <Route path="read-results" element={<ReadResults />} />
             <Route path="read-results/:sessionId" element={<ReadResults />} />
+            <Route path="write" element={<WriteIndicator />} />
+            <Route path="write/:sessionId" element={<WriteIndicator />} />
             <Route path="*" element={<Navigate to={AI_NATIVE_ROOT} replace />} />
           </Routes>
         </ConversationProvider>

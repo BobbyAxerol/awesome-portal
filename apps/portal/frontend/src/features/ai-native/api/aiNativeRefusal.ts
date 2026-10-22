@@ -141,6 +141,36 @@ export const AI_NATIVE_COPY = {
   notProposed: "This decision is no longer a proposal. Reload the profile to see its state.",
 } as const;
 
+/**
+ * S3-A1 · screen 02: the analysis codes keep the kind B1 gave them (state,
+ * retry), but read their own words where spec 02 §5 / §9 has a string
+ * (`RESOURCE_UNAVAILABLE · queue or rescope`); the others are plain
+ * sentences naming the next valid action. Never the server's text.
+ */
+export const ANALYSIS_COPY = {
+  notEnabled: "Analysis is not available in your current workspace. Chat still works.",
+  resourceUnavailable: "RESOURCE_UNAVAILABLE · queue or rescope",
+  allowanceExhausted: "analysis allowance spent · an approval card is open in the conversation · nothing ran",
+  rangeUnavailable: "range not available for this source · nothing was resolved · pick a range inside the available one",
+  bindingNotResolvable: "this market context cannot be read here · choose a VENUE or FIXTURE context",
+  kindUnsupported: "this analysis kind is not offered · nothing was queued",
+  formulaInvalid: "formula refused · use the declared inputs and the fixed function list · nothing was queued",
+  notReadable: "This analysis cannot be shown here.",
+  inputBarsInvalid: "the source published an inconsistent bar · nothing was scanned",
+} as const;
+
+const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
+  AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
+  ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
+  ANALYSIS_ALLOWANCE_EXHAUSTED: ANALYSIS_COPY.allowanceExhausted,
+  MARKET_RANGE_UNAVAILABLE: ANALYSIS_COPY.rangeUnavailable,
+  MARKET_BINDING_NOT_RESOLVABLE: ANALYSIS_COPY.bindingNotResolvable,
+  ANALYSIS_KIND_UNSUPPORTED: ANALYSIS_COPY.kindUnsupported,
+  ANALYSIS_FORMULA_INVALID: ANALYSIS_COPY.formulaInvalid,
+  ANALYSIS_NOT_READABLE: ANALYSIS_COPY.notReadable,
+  ANALYSIS_INPUT_BARS_INVALID: ANALYSIS_COPY.inputBarsInvalid,
+};
+
 const KIND_COPY: Partial<Record<Kind, string>> = {
   NOT_ENABLED: AI_NATIVE_COPY.notEnabled,
   UNAVAILABLE: AI_NATIVE_COPY.unavailable,
@@ -201,7 +231,7 @@ export function toAiNativeRefusal(error: unknown): AiNativeRefusal {
   const state = kind ? KIND_STATE[kind] : stateOfStatus(status);
   const message = sessionExpired
     ? REFUSAL_COPY.session
-    : (kind ? KIND_COPY[kind] : undefined) ??
+    : (kind ? CODE_COPY[code as AiNativeErrorCode] ?? KIND_COPY[kind] : undefined) ??
       (state === "unavailable" ? AI_NATIVE_COPY.unavailable : undefined) ??
       REFUSAL_COPY[state] ??
       REFUSAL_COPY.terminal;

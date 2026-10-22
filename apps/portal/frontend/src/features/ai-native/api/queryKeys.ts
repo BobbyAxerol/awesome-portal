@@ -62,6 +62,28 @@ export const aiNativeKeys = {
   /** Capability reads 00 borrows from Research (Atlas, dataset catalog). */
   capability: (actor: ActorId, workspace: WorkspaceKey, which: "atlas" | "datasets") =>
     [...root(actor, workspace), "capability", which] as const,
+
+  /* S3 · 02 Write indicator, Path B (analysis). */
+
+  /** One market context binding (`mkt_…`), as the server persisted it. */
+  marketBinding: (actor: ActorId, workspace: WorkspaceKey, bindingRef: string) =>
+    [...root(actor, workspace), "market", bindingRef] as const,
+
+  /** One bounded bars page of a binding; `@first` is the page without a cursor. */
+  marketBars: (actor: ActorId, workspace: WorkspaceKey, bindingRef: string, cursor: string | null) =>
+    [...root(actor, workspace), "market", bindingRef, "bars", cursor ?? "@first"] as const,
+
+  /** The analyses of one session (newest first, one page). */
+  analyses: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
+    [...root(actor, workspace), "analyses", sessionId] as const,
+
+  /** One analysis with its attempts, artifacts, usage and coverage. */
+  analysis: (actor: ActorId, workspace: WorkspaceKey, analysisId: string) =>
+    [...root(actor, workspace), "analysis", analysisId] as const,
+
+  /** One persisted rows page of an analysis artifact, by the cursor the server published. */
+  analysisRows: (actor: ActorId, workspace: WorkspaceKey, analysisId: string, cursor: string) =>
+    [...root(actor, workspace), "analysis", analysisId, "rows", cursor] as const,
 } as const;
 
 /** True when a cached key still belongs to the current identity. */

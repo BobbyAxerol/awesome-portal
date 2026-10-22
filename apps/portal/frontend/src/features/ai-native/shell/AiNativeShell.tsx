@@ -13,10 +13,11 @@
  *
  * What the shell never does: fetch, decide a state, or render a fixture
  * switcher. Focus chat (`Expand`) is a dialog with the same conversation and
- * the same composer draft; `Esc` closes it and focus returns to the opener.
+ * the same composer draft; `Esc` closes it and focus returns to the element
+ * that opened it (`useExpandOpener`), else to `Expand conversation`.
  */
 
-import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { ChipTone } from "../state/axes";
@@ -31,6 +32,19 @@ const ExpandCloseContext = createContext<(() => void) | null>(null);
 
 export function useExpandClose(): (() => void) | null {
   return useContext(ExpandCloseContext);
+}
+
+/**
+ * PV7 F-04: the element that opened focus chat. A control that opens the
+ * Expand dialog (02 `Open code`) names itself here before it opens it, so
+ * `Esc` returns focus to it; the header `Expand conversation` names itself.
+ * When the named element is gone on close, focus falls back to `Expand
+ * conversation`.
+ */
+const ExpandOpenerContext = createContext<((opener: HTMLElement | null) => void) | null>(null);
+
+export function useExpandOpener(): ((opener: HTMLElement | null) => void) | null {
+  return useContext(ExpandOpenerContext);
 }
 
 export interface StepLink {
@@ -214,10 +228,18 @@ function ExpandDialog({
 export function AiNativeShell(props: AiNativeShellProps) {
   const { view, update } = useViewState();
   const expandOpener = useRef<HTMLButtonElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
+  const rememberOpener = useCallback((element: HTMLElement | null) => {
+    opener.current = element;
+  }, []);
 
   useEffect(() => {
-    if (wasOpen.current && !view.focusChat) expandOpener.current?.focus();
+    if (wasOpen.current && !view.focusChat) {
+      const target = opener.current && opener.current.isConnected ? opener.current : expandOpener.current;
+      opener.current = null;
+      target?.focus();
+    }
     wasOpen.current = view.focusChat;
   }, [view.focusChat]);
 
@@ -234,6 +256,7 @@ export function AiNativeShell(props: AiNativeShellProps) {
   const dockTab = dockTabs.some((tab) => tab.id === view.dockTab) ? view.dockTab : dockTabs[0].id;
 
   return (
+    <ExpandOpenerContext.Provider value={rememberOpener}>
     <div className="an-root an-shell" data-screen={props.screenId ?? "01 Start Research"}>
       <header className="an-header">
         <div className="an-header-row1">
@@ -326,7 +349,10 @@ export function AiNativeShell(props: AiNativeShellProps) {
               style={{ padding: "2px 6px" }}
               aria-label="Expand conversation"
               title="Expand conversation · long-form answers, code and tables"
-              onClick={() => update({ focusChat: true, agentTab: "conversation" })}
+              onClick={() => {
+                opener.current = expandOpener.current;
+                update({ focusChat: true, agentTab: "conversation" });
+              }}
             >
               ⤢
             </button>
@@ -349,5 +375,6 @@ export function AiNativeShell(props: AiNativeShellProps) {
       ) : null}
       {props.overlay ?? null}
     </div>
+    </ExpandOpenerContext.Provider>
   );
 }

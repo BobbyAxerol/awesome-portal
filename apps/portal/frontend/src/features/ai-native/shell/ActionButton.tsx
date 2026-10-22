@@ -13,7 +13,7 @@
  * renders what the affordance says; the dispatcher and the server decide.
  */
 
-import { useId, type ReactNode } from "react";
+import { useId, type MouseEvent, type ReactNode } from "react";
 
 import type { ActionAffordance } from "../api/types";
 import { reasonText } from "../state/axes";
@@ -142,7 +142,8 @@ export interface RowControl {
   does?: string;
   pending?: boolean;
   variant?: "default" | "primary" | "quiet" | "accent";
-  onClick?: () => void;
+  /** Receives the click (PV7 F-04: a control that opens a dialog names itself as the focus-return target). */
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   actionId?: string;
 }
 

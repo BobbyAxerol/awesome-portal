@@ -35,11 +35,16 @@
  *    its values are the persisted payload's, verbatim, and a reload rebuilds
  *    it from the Activity read — no card is cached on this side. A tool call
  *    without a card (failed, denied) stays an Activity row only.
+ *  - S3: an analysis receipt (`ANALYSIS_RECEIPT`, the card of `analysis.execute`
+ *    and `market.find_episodes`) is folded the same way, once per tool call;
+ *    it names the analysis, never stands in for it — the screen reads the
+ *    analysis itself for its current status.
  */
 
 import { KNOWN_EVENT_TYPES } from "../api/eventStream";
 import type {
   ActionAffordance,
+  AiNativeAnalysisReceipt,
   AiNativeEvent,
   AiNativeEvidenceCard,
   AiNativeReadReceipt,
@@ -113,6 +118,18 @@ export interface ReceiptEntry {
   turnId: string | null;
 }
 
+/** One analysis receipt of the conversation (S3), at the sequence of the `tool.call.completed` that carried it. */
+export interface AnalysisReceiptEntry {
+  /** `analysis:<tool_call_id>`. */
+  key: string;
+  toolCallId: string;
+  toolName: string;
+  outcome: ToolCallCompletedPayload["outcome"];
+  receipt: AiNativeAnalysisReceipt;
+  sequence: number;
+  atUtcMs: number;
+}
+
 /** The last stopped or failed attempt, while no later attempt started. `turnId` is the AGENT turn a retry targets. */
 export interface RecoverPoint {
   turnId: string | null;
@@ -134,6 +151,8 @@ export interface ConversationProjection {
   evidence: EvidenceEntry[];
   /** Read receipts in the order their tool calls completed (S2). */
   receipts: ReceiptEntry[];
+  /** Analysis receipts in the order their tool calls completed (S3). */
+  analysisReceipts: AnalysisReceiptEntry[];
   activity: ActivityRow[];
   /** The most recent failed attempt, while no later turn superseded it. */
   lastFailure: (RecoverPoint & { payload: TurnFailedPayload }) | null;
@@ -151,6 +170,7 @@ export const EMPTY_PROJECTION: ConversationProjection = {
   interactionAt: {},
   evidence: [],
   receipts: [],
+  analysisReceipts: [],
   activity: [],
   lastFailure: null,
   lastCancelled: null,
@@ -175,7 +195,8 @@ function hasLaterEntry(state: ConversationProjection, order: number): boolean {
     state.turns.some((turn) => turn.order > order) ||
     Object.values(state.interactionAt).some((at) => at > order) ||
     state.evidence.some((entry) => entry.sequence > order) ||
-    state.receipts.some((entry) => entry.sequence > order)
+    state.receipts.some((entry) => entry.sequence > order) ||
+    state.analysisReceipts.some((entry) => entry.sequence > order)
   );
 }
 
@@ -329,6 +350,12 @@ export function readReceiptOf(payload: ToolCallCompletedPayload): AiNativeReadRe
   return card !== undefined && card !== null && card.kind === "READ_RECEIPT" ? card : null;
 }
 
+/** The analysis receipt a `tool.call.completed` payload carries, when it carries one (S3). */
+export function analysisReceiptOf(payload: ToolCallCompletedPayload): AiNativeAnalysisReceipt | null {
+  const card = payload.card;
+  return card !== undefined && card !== null && card.kind === "ANALYSIS_RECEIPT" ? card : null;
+}
+
 /** Applies one typed event. Idempotent by sequence. */
 export function applyEvent(state: ConversationProjection, event: AiNativeEvent): ConversationProjection {
   if (event.sequence <= state.lastSeq) return state;
@@ -439,6 +466,24 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
               atUtcMs: event.created_at_utc_ms,
               taskId: event.task_id,
               turnId: event.turn_id,
+            },
+          ],
+        };
+      }
+      const analysis = analysisReceiptOf(payload);
+      if (analysis !== null && !next.analysisReceipts.some((entry) => entry.toolCallId === payload.tool_call_id)) {
+        next = {
+          ...next,
+          analysisReceipts: [
+            ...next.analysisReceipts,
+            {
+              key: `analysis:${payload.tool_call_id}`,
+              toolCallId: payload.tool_call_id,
+              toolName: payload.name,
+              outcome: payload.outcome,
+              receipt: analysis,
+              sequence: event.sequence,
+              atUtcMs: event.created_at_utc_ms,
             },
           ],
         };

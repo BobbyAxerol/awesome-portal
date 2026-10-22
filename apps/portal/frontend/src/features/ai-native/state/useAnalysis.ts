@@ -1,0 +1,144 @@
+/**
+ * AI Native Loop — 02 reads of market context and analyses (S3-B1 routes;
+ * spec 02 §7 rows Data and Analysis).
+ *
+ * Every read goes under this module's keys, `["ai-native", actor, workspace,
+ * …]`, so a second identity in the same browser is never served the first
+ * one's binding, bars or analyses (HF-V1-14). Every read is revalidated with
+ * its ETag: a `304` keeps the copy in hand, and a `304` with no copy held is
+ * read again without a validator (never an empty document).
+ *
+ * The one poll loop (BR-40: there is no SSE for analysis transitions): an
+ * analysis whose newest attempt is QUEUED or RUNNING is read again with
+ * `If-None-Match`, 1 s → 2 s → 4 s → 5 s while the answer does not change
+ * (a `304` or the same `etag`), back to 1 s when it does, and not at all once
+ * the newest attempt is terminal. The count of unchanged answers rides with
+ * the cached copy, so every view of the same analysis shares one cadence.
+ *
+ * What these hooks never do: write, mark a status the server did not send,
+ * poll a terminal analysis, or keep a copy outside the query cache.
+ */
+
+import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+
+import { analysisApi, BARS_PAGE_MAX } from "../api/analysisClient";
+import { aiNativeApi, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
+import { aiNativeKeys } from "../api/queryKeys";
+import type { AiNativeAnalysis, AiNativeAnalysisListPage, AiNativeBarsPage, AiNativeExposurePage, AiNativeMarketBinding } from "../api/types";
+import { isActive, pollDelay } from "./writeIndicator";
+
+/** A revalidated copy plus how many reads in a row returned it unchanged (the poll back-off). */
+export interface Polled<T> extends Revalidated<T> {
+  unchanged: number;
+}
+
+interface ReadOptions<T> {
+  refetchInterval?: (data: Polled<T> | undefined) => number | false;
+  same?: (held: T, next: T) => boolean;
+}
+
+function readOptions<T>(
+  client: QueryClient,
+  key: readonly unknown[],
+  enabled: boolean,
+  read: (etag: string | null, signal: AbortSignal) => Promise<Fresh<T>>,
+  options: ReadOptions<T> = {},
+) {
+  return {
+    queryKey: key,
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchInterval: options.refetchInterval
+      ? (query: { state: { data: Polled<T> | undefined } }) => options.refetchInterval?.(query.state.data) ?? false
+      : undefined,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Polled<T>> => {
+      const held = client.getQueryData<Polled<T>>(key);
+      const answer = await read(held?.etag ?? null, signal);
+      if (answer !== NOT_MODIFIED) {
+        const same = held !== undefined && options.same !== undefined && options.same(held.body, answer.body);
+        return { ...answer, unchanged: same && held ? held.unchanged + 1 : 0 };
+      }
+      if (held) return { ...held, unchanged: held.unchanged + 1 };
+      const again = await read(null, signal);
+      if (again === NOT_MODIFIED) throw new Error("The read answered 304 with no copy held.");
+      return { ...again, unchanged: 0 };
+    },
+  };
+}
+
+function useRevalidated<T>(
+  key: readonly unknown[],
+  enabled: boolean,
+  read: (etag: string | null, signal: AbortSignal) => Promise<Fresh<T>>,
+  options: ReadOptions<T> = {},
+) {
+  const client = useQueryClient();
+  return useQuery(readOptions(client, key, enabled, read, options));
+}
+
+/** The pinned binding (`GET market-context/{ref}`). */
+export function useMarketBinding(actor: string, workspaceKey: string, bindingRef: string | null) {
+  return useRevalidated<AiNativeMarketBinding>(aiNativeKeys.marketBinding(actor, workspaceKey, bindingRef ?? "@none"), bindingRef !== null, (etag, signal) =>
+    analysisApi.binding(bindingRef as string, { etag, signal }),
+  );
+}
+
+/** One bars page of the binding (≤ 2048 bars). DATASET bindings carry no bars here, so they are not read. */
+export function useBarsPage(actor: string, workspaceKey: string, binding: AiNativeMarketBinding | null, cursor: string | null) {
+  const ref = binding?.binding_ref ?? null;
+  return useRevalidated<AiNativeBarsPage>(
+    aiNativeKeys.marketBars(actor, workspaceKey, ref ?? "@none", cursor),
+    binding !== null && binding.source_kind !== "DATASET",
+    (etag, signal) => analysisApi.bars(ref as string, { cursor, limit: BARS_PAGE_MAX, etag, signal }),
+  );
+}
+
+/** The session's analyses (one page, newest first). */
+export function useSessionAnalyses(actor: string, workspaceKey: string, sessionId: string | null) {
+  return useRevalidated<AiNativeAnalysisListPage>(aiNativeKeys.analyses(actor, workspaceKey, sessionId ?? "@none"), sessionId !== null, (etag, signal) =>
+    analysisApi.list(sessionId as string, { etag, signal }),
+  );
+}
+
+const ANALYSIS_POLL: ReadOptions<AiNativeAnalysis> = {
+  refetchInterval: (data) => (data && isActive(data.body) ? pollDelay(data.unchanged) : false),
+  same: (held, next) => held.etag === next.etag,
+};
+
+/** One analysis, polled while its newest attempt is QUEUED or RUNNING, never after it is terminal. */
+export function useAnalysisRead(actor: string, workspaceKey: string, analysisId: string | null) {
+  return useRevalidated<AiNativeAnalysis>(
+    aiNativeKeys.analysis(actor, workspaceKey, analysisId ?? "@none"),
+    analysisId !== null,
+    (etag, signal) => analysisApi.get(analysisId as string, { etag, signal }),
+    ANALYSIS_POLL,
+  );
+}
+
+/**
+ * Every analysis the screen lists (session list + agent receipts), under the
+ * same keys and the same poll as the cards, so the Activity rows and the
+ * header chip read the transitions the cards show (one request per key).
+ */
+export function useAnalysesRead(actor: string, workspaceKey: string, analysisIds: readonly string[]): AiNativeAnalysis[] {
+  const client = useQueryClient();
+  const results = useQueries({
+    queries: analysisIds.map((id) =>
+      readOptions<AiNativeAnalysis>(client, aiNativeKeys.analysis(actor, workspaceKey, id), true, (etag, signal) => analysisApi.get(id, { etag, signal }), ANALYSIS_POLL),
+    ),
+  });
+  return results.flatMap((result) => (result.data ? [result.data.body] : []));
+}
+
+/** The session's exposure ledger (S2 wave 2), read like 05 reads it. */
+export function useSessionExposures(actor: string, workspaceKey: string, sessionId: string | null) {
+  return useRevalidated<AiNativeExposurePage>(aiNativeKeys.exposures(actor, workspaceKey, sessionId ?? "@none"), sessionId !== null, (etag, signal) =>
+    aiNativeApi.exposures(sessionId as string, { etag, signal }),
+  );
+}
+
+/** What a write answered, as the cached copy: the server's own document (QUEUED stays QUEUED), with no validator yet. */
+export function asPolled<T>(body: T): Polled<T> {
+  return { body, etag: null, unchanged: 0 };
+}
