@@ -25,6 +25,7 @@ import { z } from "zod";
 import {
   AI_NATIVE_ANALYSIS_LIMITS,
   AiNativeAnalysisAttemptIdSchema,
+  AiNativeAnalysisEnforcementSchema,
   AiNativeAnalysisIdSchema,
   AiNativeAnalysisReproducibilitySchema,
   AiNativeAnalysisSpecSchema,
@@ -197,9 +198,7 @@ export const AiNativeAnalysisResultIngestSchema = z.object({
    * `{ rlimit_as: "ENFORCED", rlimit_cpu: "ENFORCED", wall_alarm: "ENFORCED", network: "BEST_EFFORT" }`.
    * Until the worker fills it, the same facts ride as one `limits: …` line in `stderr_tail`.
    */
-  enforcement: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), z.enum(["ENFORCED", "BEST_EFFORT", "NOT_ENFORCED", "NOT_APPLICABLE"]))
-    .refine((value) => Object.keys(value).length <= 16, "at most 16 limits")
-    .optional(),
+  enforcement: AiNativeAnalysisEnforcementSchema.optional(),
 }).strict().superRefine((value, context) => {
   const issue = (path: string, message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
   if (value.status === "RUNNING") {

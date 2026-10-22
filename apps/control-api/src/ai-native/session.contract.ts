@@ -1913,6 +1913,15 @@ export const AiNativeAnalysisTransitionSchema = z.object({
 }).strict();
 
 /** One attempt: a rerun is a new attempt and never replaces an old one's artifacts (DX-94). */
+/**
+ * S3-B1-F1: how each limit was enforced on the worker host for one attempt
+ * (`rlimit_as`, `rlimit_cpu`, `wall_alarm`, `network`, `container`, …), as the
+ * worker reported it in its result. Null for an in-process attempt, a
+ * control-side terminal state and attempts ingested before B1-F1.
+ */
+export const AiNativeAnalysisEnforcementSchema = z.record(z.string().regex(/^[a-z][a-z0-9_]{0,31}$/), z.enum(["ENFORCED", "BEST_EFFORT", "NOT_ENFORCED", "NOT_APPLICABLE"]))
+  .refine((value) => Object.keys(value).length <= 16, "at most 16 limits");
+
 export const AiNativeAnalysisAttemptSchema = z.object({
   attempt_id: AiNativeAnalysisAttemptIdSchema,
   ordinal: z.number().int().min(1).max(1_000),
@@ -1932,6 +1941,8 @@ export const AiNativeAnalysisAttemptSchema = z.object({
     next_cursor: AiNativeBarsCursorSchema.nullable(),
   }).strict().nullable(),
   bars_digest: AiNativeDigestSchema.nullable(),
+  /* S3-B1-F1: the worker's limit enforcement for this attempt; absent or null when not reported. */
+  enforcement: AiNativeAnalysisEnforcementSchema.nullable().optional(),
   created_at_utc_ms: UtcMsSchema,
   started_at_utc_ms: UtcMsSchema.nullable(),
   ended_at_utc_ms: UtcMsSchema.nullable(),
@@ -1943,6 +1954,30 @@ export const AiNativeArtifactRowSchema = z.record(z.string().regex(/^[A-Za-z_][A
   .refine((value) => Object.keys(value).length <= 64, "at most 64 columns");
 
 /** V11 §10.2 artifact manifest: READY only after the bytes are hashed and finalized; NOT_PERSISTED is typed. */
+/**
+ * S3-B1-F1: the one row of a PLOT_SPEC artifact (`schema_version`
+ * `ai_native.artifact.plot_spec.v1`), mirroring what the worker writes
+ * (`run_job.py`, EVENT_STUDY `mean_path_plot`). It is declarative only: it
+ * names the sibling SERIES / TABLE artifact of the same attempt that holds
+ * the data (`data_ref` = its artifact_key) and the columns to plot; it never
+ * carries values, HTML or script. `rule_x` draws a vertical reference rule at
+ * that x (the event bar, 0); `null_policy: "gap"` leaves a null y as a gap,
+ * never 0. When the data artifact is NOT_PERSISTED the plot has no data.
+ */
+export const AiNativePlotSpecRowSchema = z.object({
+  spec_version: z.literal("ai_native.plot.v1"),
+  mark: z.enum(["line"]),
+  data_ref: AnalysisNameSchema,
+  x_field: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
+  x_title: z.string().min(1).max(200),
+  y_field: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
+  y_title: z.string().min(1).max(200),
+  rule_x: z.number().int().min(-512).max(512).nullable().optional(),
+  null_policy: z.enum(["gap"]),
+  title: z.string().min(1).max(200),
+}).strict();
+export const AI_NATIVE_PLOT_SPEC_SCHEMA_VERSION = "ai_native.artifact.plot_spec.v1" as const;
+
 export const AiNativeArtifactManifestSchema = z.object({
   artifact_id: AiNativeArtifactIdSchema,
   attempt_id: AiNativeAnalysisAttemptIdSchema,
@@ -1971,6 +2006,11 @@ export const AiNativeArtifactManifestSchema = z.object({
   if (value.truncated && value.coverage === "COMPLETE") {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["coverage"], message: "a truncated artifact is never COMPLETE" });
   }
+  /* S3-B1-F1: a persisted PLOT_SPEC carries exactly the typed declarative row(s). */
+  if (value.kind === "PLOT_SPEC" && value.inline_rows !== null
+    && !value.inline_rows.every((row) => AiNativePlotSpecRowSchema.safeParse(row).success)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["inline_rows"], message: "PLOT_SPEC rows follow AiNativePlotSpecRow" });
+  }
 });
 
 /** DX-94 `GET analyses/{aid}`: spec, attempts (old ones kept), artifact manifests of every attempt, usage vs estimate. */
@@ -1987,6 +2027,8 @@ export const AiNativeAnalysisSchema = z.object({
     definition_version: z.string().min(1).max(64),
     digest: AiNativeDigestSchema,
     image: z.string().min(1).max(120),
+    /* S3-B1-F1: the canonical JSON the job carried as its code (kind + definition_version + parameters); sha256 of it is `digest`. */
+    rendered: z.string().min(1).max(16_384).optional(),
   }).strict(),
   source_kind: AiNativeEvidenceSourceKindSchema,
   labels_allowed: z.boolean(),
@@ -2144,4 +2186,6 @@ export type AiNativeArtifactRowsPage = z.infer<typeof AiNativeArtifactRowsPageSc
 export type AiNativeAnalysisReceipt = z.infer<typeof AiNativeAnalysisReceiptSchema>;
 export type AiNativeComputeAxis = z.infer<typeof AiNativeComputeAxisSchema>;
 export type AiNativeInteractionApproval = z.infer<typeof AiNativeInteractionApprovalSchema>;
+export type AiNativeAnalysisEnforcement = z.infer<typeof AiNativeAnalysisEnforcementSchema>;
+export type AiNativePlotSpecRow = z.infer<typeof AiNativePlotSpecRowSchema>;
 export type AiNativeAnalysisErrorBody = z.infer<typeof AiNativeAnalysisErrorSchema>;

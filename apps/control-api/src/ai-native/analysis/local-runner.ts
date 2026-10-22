@@ -5,7 +5,7 @@
  * A transport that runs the worker package `apps/portal/backend/src/portal_api/ai_native`
  * as a child process of the control-api:
  *
- *   <AI_NATIVE_ANALYSIS_PYTHON> -I <AI_NATIVE_ANALYSIS_WORKER_DIR>/worker.py
+ *   <AI_NATIVE_ANALYSIS_PYTHON> -I -B <AI_NATIVE_ANALYSIS_WORKER_DIR>/worker.py
  *     --job <staging>/<analysis_id>/<attempt_id>/job.json
  *     --out <staging>/<analysis_id>/<attempt_id>/result.json
  *     --artifact-dir <staging>/<analysis_id>/<attempt_id>/artifacts
@@ -54,7 +54,8 @@ export function localRunnerCommand(config: LocalRunnerConfig, files: { job: stri
   const workerDir = resolveFromRepository(config.AI_NATIVE_ANALYSIS_WORKER_DIR);
   return {
     command: config.AI_NATIVE_ANALYSIS_PYTHON,
-    args: ["-I", join(workerDir, "worker.py"), "--job", files.job, "--out", files.out, "--artifact-dir", files.artifactDir],
+    // -B: no bytecode written into the worker tree (-I ignores PYTHONDONTWRITEBYTECODE).
+    args: ["-I", "-B", join(workerDir, "worker.py"), "--job", files.job, "--out", files.out, "--artifact-dir", files.artifactDir],
     cwd: workerDir,
   };
 }

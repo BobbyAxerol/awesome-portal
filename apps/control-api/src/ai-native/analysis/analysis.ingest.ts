@@ -34,7 +34,7 @@ import { AiNativeError } from "../ai-native.error";
 import { AiNativeClock } from "../clock";
 import { canonicalJson, sha256Digest } from "../context/canonical";
 import { newAiNativeId } from "../ids";
-import { AI_NATIVE_ANALYSIS_LIMITS, type AiNativeAnalysisStatus } from "../session.contract";
+import { AI_NATIVE_ANALYSIS_LIMITS, AiNativePlotSpecRowSchema, type AiNativeAnalysisStatus } from "../session.contract";
 import type { AiNativeAnalysisArtifactOut, AiNativeAnalysisResultIngest } from "./analysis.contract";
 import {
   AI_NATIVE_ANALYSIS_STORE,
@@ -120,6 +120,8 @@ export class AiNativeAnalysisIngestService {
       coverage: result.coverage,
       episode_set: result.episode_set,
       failure: result.failure,
+      // S3-B1-F1: the worker's limit enforcement, kept verbatim in the terminal state row's jsonb detail.
+      enforcement: result.enforcement ?? null,
     };
     const replayed = await this.store.withSystem(async (tx) => {
       const latest = (await tx.attemptStatesOf(result.attempt_id)).at(-1);
@@ -203,6 +205,11 @@ export class AiNativeAnalysisIngestService {
         ...base, coverage: "PARTIAL", state: "NOT_PERSISTED", digest: null, size_bytes: null, storage_ref: null, inline_rows: null, not_persisted_reason: reason,
       });
       if (artifact.storage === "NOT_PERSISTED") return notPersisted(artifact.not_persisted_reason ?? "NOT_PERSISTED_BY_WORKER");
+      // S3-B1-F1: a PLOT_SPEC is persisted only as the typed declarative row(s); anything else is not shown as a plot.
+      if (artifact.kind === "PLOT_SPEC" && (artifact.storage !== "INLINE"
+        || !(artifact.inline_rows ?? []).every((row) => AiNativePlotSpecRowSchema.safeParse(row).success))) {
+        return notPersisted("PLOT_SPEC_INVALID");
+      }
       const size = artifact.size_bytes ?? 0;
       if (total + size > AI_NATIVE_ANALYSIS_LIMITS.outputBytes) return notPersisted("OUTPUT_CAP_EXCEEDED");
       if (artifact.storage === "INLINE") {

@@ -1100,6 +1100,76 @@
         }
       },
       "description": "episodes.v1 return set (V11 §15.4). Every eligible event is listed (events.length = counts.eligible); censored events carry forward.return null."
+    },
+    "PlotSpecRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One declarative PLOT_SPEC row (ai_native.plot.v1): data_ref names a sibling SERIES/TABLE artifact_key of the same attempt; x_field / y_field are its columns; rule_x draws a reference rule at that x; null_policy gap leaves a null y as a gap. No values, HTML or script. A PLOT_SPEC artifact must be INLINE with every row of this shape, or the control-api stores it NOT_PERSISTED (PLOT_SPEC_INVALID).",
+      "required": [
+        "spec_version",
+        "mark",
+        "data_ref",
+        "x_field",
+        "x_title",
+        "y_field",
+        "y_title",
+        "null_policy",
+        "title"
+      ],
+      "properties": {
+        "spec_version": {
+          "const": "ai_native.plot.v1"
+        },
+        "mark": {
+          "enum": [
+            "line"
+          ]
+        },
+        "data_ref": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "x_field": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        },
+        "x_title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "y_field": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        },
+        "y_title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "rule_x": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -512,
+              "maximum": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "null_policy": {
+          "enum": [
+            "gap"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
     }
   }
 }

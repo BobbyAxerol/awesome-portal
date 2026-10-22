@@ -1914,10 +1914,12 @@ export interface components {
             created_at_utc_ms: number;
             started_at_utc_ms: number | null;
             ended_at_utc_ms: number | null;
+            enforcement?: components["schemas"]["AiNativeAnalysisEnforcement"] | null;
         };
         AiNativeArtifactRow: {
             [key: string]: string | number | boolean | null;
         };
+        /** @description S3-B1-F1: a persisted PLOT_SPEC carries AiNativePlotSpecRow rows in inline_rows; a PLOT_SPEC that does not match is stored NOT_PERSISTED with PLOT_SPEC_INVALID. */
         AiNativeArtifactManifest: {
             artifact_id: components["schemas"]["AiNativeArtifactId"];
             attempt_id: components["schemas"]["AiNativeAnalysisAttemptId"];
@@ -1953,6 +1955,8 @@ export interface components {
                 definition_version: string;
                 digest: components["schemas"]["Digest"];
                 image: string;
+                /** @description S3-B1-F1: the canonical JSON the job carried as its code (kind, definition_version, parameters); digest is sha256 of exactly this string. */
+                rendered?: string;
             };
             source_kind: components["schemas"]["EvidenceSourceKind"];
             labels_allowed: boolean;
@@ -2072,6 +2076,26 @@ export interface components {
                 cpu_ms_used: number;
                 cpu_ms_limit: number;
             };
+        };
+        /** @description S3-B1-F1: how each limit was enforced on the worker host for one attempt, as the worker reported it (e.g. rlimit_as, rlimit_cpu, wall_alarm, network, container). Null for an in-process attempt, a control-side terminal state and attempts ingested before this field. */
+        AiNativeAnalysisEnforcement: {
+            [key: string]: "ENFORCED" | "BEST_EFFORT" | "NOT_ENFORCED" | "NOT_APPLICABLE";
+        };
+        /** @description S3-B1-F1: the row of a PLOT_SPEC artifact (schema_version ai_native.artifact.plot_spec.v1; every inline row of a persisted PLOT_SPEC has this shape). Declarative only: data_ref is the artifact_key of a sibling SERIES/TABLE artifact of the same attempt that holds the data; x_field / y_field are its columns; rule_x draws a reference rule at that x (the event bar is 0); null_policy gap leaves a null y as a gap, never 0. No values, HTML or script. When the data artifact is NOT_PERSISTED the plot has no data to draw. */
+        AiNativePlotSpecRow: {
+            /** @constant */
+            spec_version: "ai_native.plot.v1";
+            /** @enum {unknown} */
+            mark: "line";
+            data_ref: string;
+            x_field: string;
+            x_title: string;
+            y_field: string;
+            y_title: string;
+            rule_x?: number | null;
+            /** @enum {unknown} */
+            null_policy: "gap";
+            title: string;
         };
     };
     responses: {

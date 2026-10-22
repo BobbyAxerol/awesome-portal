@@ -736,6 +736,8 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         reproducibility: (detail.reproducibility ?? null) as AiNativeAnalysisAttempt["reproducibility"],
         coverage: (detail.coverage ?? null) as AiNativeAnalysisAttempt["coverage"],
         bars_digest: typeof detail.bars_digest === "string" ? detail.bars_digest : null,
+        // S3-B1-F1: null for in-process attempts, control-side terminals and rows ingested before the field existed.
+        enforcement: (detail.enforcement ?? null) as AiNativeAnalysisAttempt["enforcement"],
         created_at_utc_ms: first.at_utc_ms,
         started_at_utc_ms: running?.at_utc_ms ?? null,
         ended_at_utc_ms: terminal?.at_utc_ms ?? null,
@@ -756,7 +758,9 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       spec: analysis.spec,
       spec_digest: analysis.spec_digest,
       code: { definition_version: analysis.definition_version, digest: analysis.code_digest, image: latest.reproducibility
-        ? `${latest.reproducibility.worker_package}@${latest.reproducibility.worker_version}`.slice(0, 120) : WORKER_IMAGE },
+        ? `${latest.reproducibility.worker_package}@${latest.reproducibility.worker_version}`.slice(0, 120) : WORKER_IMAGE,
+        // S3-B1-F1: the same canonical string the job carried (renderCode is deterministic over the immutable spec; digest = sha256 of it).
+        rendered: renderCode(analysis.spec).rendered },
       source_kind: analysis.source_kind,
       labels_allowed: analysis.labels_allowed,
       status: latest.status,
