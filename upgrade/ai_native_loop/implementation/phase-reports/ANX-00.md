@@ -8,7 +8,7 @@ ANX-00 · Start Receipt, exact scope, runtime and field inventory, action tracea
 **Base approved SHA / current branch / HEAD SHA:**
 - Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (primus-origin/docs/research-loop-plan, Bobby 2026-10-22 via Vuong; exception baseline, not an ancestor of dev; BR-00 ANSWERED).
 - Current branch: none for implementation. Planned `feat/ai-native/anx-00-01-thanhvuong` per `IMPL:START_RECEIPT.md`. The drafts sit untracked under `tmp/` of the Mac clone, branch `docs/ai-native-loop-hifi`, which carries the hi-fi pack only.
-- HEAD SHA: none yet; filled by the server commits (bootstrap.sh, commit_plan.py).
+- HEAD SHA: f7a5f592 (branch `feat/ai-native/anx-00-01-thanhvuong`, 15 commits from `15c1d128` to `f7a5f592`, server workspace, 2026-10-22).
 - Pre-baseline read: SNAP = `git archive` of `origin/docs/research-loop-plan` `d3d99f26`, not an ancestor of `primus-origin/dev` `53316263` per BR-00 block.
 
 **HiFi/spec version / upstream contract snapshot / bridge version:**

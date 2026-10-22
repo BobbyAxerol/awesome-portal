@@ -8,7 +8,7 @@ ANX-01 · session and task, stores, Ask / Build, focus composer, auth consumer, 
 **Base approved SHA / current branch / HEAD SHA:**
 - Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (primus-origin/docs/research-loop-plan, Bobby 2026-10-22 via Vuong; exception baseline, not an ancestor of dev; BR-00 ANSWERED).
 - Current branch: none. Work sits in the sandbox, a detached worktree of `origin/docs/research-loop-plan` at `d3d99f26e531c0003415797b932cf2377215a478`, with uncommitted changes; per RULES_CODE it is copied to the real branch later.
-- HEAD SHA: none yet; filled by the server commits (bootstrap.sh, commit_plan.py).
+- HEAD SHA: f7a5f592 (branch `feat/ai-native/anx-00-01-thanhvuong`, 15 commits from `15c1d128` to `f7a5f592`, server workspace, 2026-10-22).
 
 **HiFi/spec version / upstream contract snapshot / bridge version:**
 - Hi-fi v5.0-P4: `AI Native 00 Loop Map.dc.html`, `AI Native 01 Start Research.dc.html`, specs `PACK:docs/screens/00_loop_map.md`, `PACK:docs/screens/01_start_research.md`.

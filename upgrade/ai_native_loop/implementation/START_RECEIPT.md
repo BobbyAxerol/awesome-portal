@@ -1,10 +1,10 @@
 # START_RECEIPT — AI Native Loop implementation (V1.1)
 
-status: **BASELINE_RECEIVED** · prepared 2026-10-19 by thanhvuong · baseline received 2026-10-22 (Bobby via Vuong) · becomes READY when `bootstrap.sh` has run on the server workspace and the branch exists.
+status: **READY** · prepared 2026-10-19 by thanhvuong · baseline received 2026-10-22 (Bobby via Vuong) · bootstrap run on the server workspace 2026-10-22: branch `feat/ai-native/anx-00-01-thanhvuong` exists from `7818d563`, 15 commits `15c1d128..f7a5f592` (ANX-00 docs, pack import, ANX-01 code), scope guard PASS on the committed range.
 
 ```yaml
 schema_version: ai_native.start_receipt.v1
-status: BASELINE_RECEIVED
+status: READY
 owner: bobby
 implementer: thanhvuong
 repository_url: git@github.com:PrimusSparkQuant/awesome-primus-portal.git
@@ -50,7 +50,7 @@ dev_environment_ref: TO_BE_CONFIRMED_FROM_EXISTING_PERMISSION   # cell research-
 | ANX-01 patch re-applied: 3 context conflicts resolved by hand, single patch applies clean on a pristine checkout | `patches/anx01-tracked-7818d563.patch`, `git apply --check` |
 | Verification on `7818d563` + patch | control-api build 0 errors, ai-native specs 73 pass / 6 DB skipped; contracts 1 147 pass, `snapshot.py --check` 516 files; frontend ai-native 114 pass, `r2Ledger.test.ts` 22 pass; bridge fixtures 19/19 |
 
-## Bootstrap procedure for day N (`bootstrap.sh` is the runnable form; nothing here has been run on the server yet)
+## Bootstrap procedure for day N (`bootstrap.sh` is the runnable form; run on the server 2026-10-22, log kept outside the repo)
 
 ```bash
 # on the server workspace, as thanhvuong
