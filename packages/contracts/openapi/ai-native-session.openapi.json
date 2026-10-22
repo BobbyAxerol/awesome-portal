@@ -1721,6 +1721,185 @@
           }
         }
       },
+      "EvidenceSourceKind": {
+        "description": "Where the evidence of a session comes from (NA-05): one QuantBT run read (REAL) or a labelled fixture (FIXTURE). Never mixed inside one session.",
+        "enum": [
+          "REAL",
+          "FIXTURE"
+        ]
+      },
+      "EvidenceAvailability": {
+        "type": "object",
+        "description": "The Evidence Hub availability, verbatim.",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "reason_code"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "AVAILABLE",
+              "NOT_PUBLISHED",
+              "PENDING_SOURCE_CALLBACK",
+              "LEGACY_METADATA_ONLY",
+              "NOT_APPLICABLE"
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeEvidenceCard": {
+        "type": "object",
+        "description": "The evidence card of a SUCCEEDED research.read_evidence call, persisted on its tool.call.completed event so Activity and SSE both carry it and a reload rebuilds it. Hub values verbatim: nulls kept, nothing rounded; methodology claims are not read in this slice.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "source_kind",
+          "run_id",
+          "workspace_id",
+          "revision",
+          "etag",
+          "readiness",
+          "availability",
+          "as_of_utc_ms",
+          "read_at_utc_ms",
+          "data",
+          "claims",
+          "open_path"
+        ],
+        "properties": {
+          "kind": {
+            "const": "EVIDENCE"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/EvidenceSourceKind"
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 37,
+            "maxLength": 37,
+            "pattern": "^rrun_[a-f0-9]{32}$"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^p13r1_[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^W/\"p13h1_[0-9a-f]{64}\"$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "enum": [
+              "COMPLETE",
+              "PARTIAL",
+              "NOT_READY"
+            ]
+          },
+          "availability": {
+            "$ref": "#/components/schemas/EvidenceAvailability"
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "read_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "dataset_id",
+              "symbol",
+              "timeframe",
+              "oos_observation_count"
+            ],
+            "properties": {
+              "dataset_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "symbol": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "timeframe": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "oos_observation_count": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2000000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "claims": {
+            "const": "NOT_READ"
+          },
+          "open_path": {
+            "type": "string",
+            "pattern": "^/research/quantbt/runs/rrun_[a-f0-9]{32}/evidence$"
+          }
+        }
+      },
       "UsageSummaryLine": {
         "type": "object",
         "description": "Missing counters are null with availability, never 0.",
@@ -1845,6 +2024,10 @@
           },
           "usage_summary": {
             "$ref": "#/components/schemas/UsageSummaryLine"
+          },
+          "evidence_source": {
+            "description": "NA-05: the evidence reader this deployment binds (optional, additive). The browser labels the whole session with it.",
+            "$ref": "#/components/schemas/EvidenceSourceKind"
           }
         }
       },
@@ -3127,6 +3310,10 @@
                 "type": "null"
               }
             ]
+          },
+          "card": {
+            "description": "NA-05: present only on a SUCCEEDED research.read_evidence (optional, additive).",
+            "$ref": "#/components/schemas/AiNativeEvidenceCard"
           }
         }
       },

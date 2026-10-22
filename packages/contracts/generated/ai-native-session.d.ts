@@ -431,6 +431,41 @@ export interface components {
             kind: "INTERACTION" | "PROVIDER_FAILED" | "STOPPED";
             ref: components["schemas"]["Ref"];
         };
+        /**
+         * @description Where the evidence of a session comes from (NA-05): one QuantBT run read (REAL) or a labelled fixture (FIXTURE). Never mixed inside one session.
+         * @enum {unknown}
+         */
+        EvidenceSourceKind: "REAL" | "FIXTURE";
+        /** @description The Evidence Hub availability, verbatim. */
+        EvidenceAvailability: {
+            /** @enum {unknown} */
+            state: "AVAILABLE" | "NOT_PUBLISHED" | "PENDING_SOURCE_CALLBACK" | "LEGACY_METADATA_ONLY" | "NOT_APPLICABLE";
+            reason_code: components["schemas"]["ReasonCode"] | null;
+        };
+        /** @description The evidence card of a SUCCEEDED research.read_evidence call, persisted on its tool.call.completed event so Activity and SSE both carry it and a reload rebuilds it. Hub values verbatim: nulls kept, nothing rounded; methodology claims are not read in this slice. */
+        AiNativeEvidenceCard: {
+            /** @constant */
+            kind: "EVIDENCE";
+            source_kind: components["schemas"]["EvidenceSourceKind"];
+            run_id: string;
+            workspace_id: components["schemas"]["WorkspaceId"];
+            revision: string | null;
+            etag: string | null;
+            /** @enum {unknown} */
+            readiness: "COMPLETE" | "PARTIAL" | "NOT_READY";
+            availability: components["schemas"]["EvidenceAvailability"];
+            as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
+            read_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            data: {
+                dataset_id: string | null;
+                symbol: string | null;
+                timeframe: string | null;
+                oos_observation_count: number | null;
+            };
+            /** @constant */
+            claims: "NOT_READ";
+            open_path: string;
+        };
         /** @description Missing counters are null with availability, never 0. */
         UsageSummaryLine: {
             availability: components["schemas"]["UsageAvailability"];
@@ -456,6 +491,8 @@ export interface components {
             pending_attention: components["schemas"]["PendingAttention"][];
             artifact_refs: components["schemas"]["Ref"][];
             usage_summary: components["schemas"]["UsageSummaryLine"];
+            /** @description NA-05: the evidence reader this deployment binds (optional, additive). The browser labels the whole session with it. */
+            evidence_source?: components["schemas"]["EvidenceSourceKind"];
         };
         /** @description At least one of pin, unpin, mode. A running task keeps its binding (never retargeted). */
         ContextPatchRequest: {
@@ -729,6 +766,8 @@ export interface components {
             truncated: boolean;
             failure_code: string | null;
             summary: string | null;
+            /** @description NA-05: present only on a SUCCEEDED research.read_evidence (optional, additive). */
+            card?: components["schemas"]["AiNativeEvidenceCard"];
         };
         InteractionRequestedPayload: {
             interaction: components["schemas"]["Interaction"];
