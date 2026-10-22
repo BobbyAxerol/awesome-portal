@@ -1,0 +1,608 @@
+/**
+ * S4-B1 workspace drafts (S4_COMMON DX-112, DX-113, DX-115, DX-116, DX-118):
+ * create from BLANK / TEMPLATE / PARENT_REVISION / REGISTERED_VERSION, save a
+ * revision, restore an earlier one (Undo), read drafts and revisions, and the
+ * snapshot hook (`proposal`, `draft_validation`, `draft`, `preview` axes and
+ * the authoring affordances).
+ *
+ * Guards: membership first (neutral 404 `DRAFT_NOT_READABLE`); reads by
+ * workspace members, writes by the draft owner only (V1, 403 neutral); every
+ * head move is a CAS on `expected_head_revision_id` under the draft lock
+ * (409 `DRAFT_HEAD_CONFLICT` with the current head, no server retry); a head
+ * registered from this draft refuses SAVE / RESTORE / APPLY (409
+ * `DRAFT_HEAD_REGISTERED`); REGISTERED_VERSION resolves only through an AI
+ * Native registration with the same digest (else 422
+ * `DRAFT_ORIGIN_NOT_READABLE`, BR-11); the built-in alpha is never an origin
+ * (422 `DRAFT_ORIGIN_BUILT_IN`, HF-V1-23). Every keyed write replays its
+ * stored receipt; after a commit, a draft that names a session appends one
+ * `snapshot.invalidated` (`AUTHORING_CHANGED`) to it.
+ *
+ * What this service never does: delete or overwrite a revision (Undo is a
+ * new RESTORE revision), register, activate or preview anything, read
+ * research source bytes, fabricate a Portal user, retry a CAS conflict, or
+ * hold a transaction across a port call.
+ */
+
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import type { z } from "zod";
+
+import type { ControlApiConfig } from "../../config";
+import { P04_DELTA_ALPHA_ID, P04_DELTA_ALPHA_VERSION_ID } from "../../research/p04-delta.binding";
+import { CONTROL_API_CONFIG } from "../../tokens";
+import { AiNativeError } from "../ai-native.error";
+import { AI_NATIVE_STORE } from "../ai-native.tokens";
+import { AiNativeClock } from "../clock";
+import { requestDigest, type AiNativeOperationId } from "../commands";
+import { AiNativeEventsFanout } from "../events.fanout";
+import { newAiNativeId } from "../ids";
+import { draftAffordances, toPublicEvent } from "../projection";
+import type { AiNativeActionAffordance, AiNativeContextRef, AiNativeDraftAxis, AiNativeDraftValidationAxis, AiNativePreviewAxis, AiNativeProposalAxis } from "../session.contract";
+import type { AiNativeStore } from "../session.store";
+import {
+  AiNativeDraftRevisionSchema,
+  AiNativeDraftSchema,
+  AiNativeDraftWriteReceiptSchema,
+  type AiNativeDraft,
+  type AiNativeDraftCreateRequest,
+  type AiNativeDraftListPage,
+  type AiNativeDraftOrigin,
+  type AiNativeDraftRegistrationState,
+  type AiNativeDraftRestoreRequest,
+  type AiNativeDraftRevision,
+  type AiNativeDraftRevisionCreateRequest,
+  type AiNativeDraftRevisionListPage,
+  type AiNativeDraftWriteReceipt,
+  type AiNativePlotBinding,
+} from "./drafts.contract";
+import { DraftHeadConflict, DraftHeadRegistered, headFacts } from "./drafts.errors";
+import {
+  assertStorableSource,
+  bindingDigest,
+  byteLength,
+  decodeDraftsCursor,
+  DEFAULT_PLOT_BINDING,
+  encodeDraftsCursor,
+  etagOf,
+  lineCount,
+  normalizeBinding,
+  NOT_REGISTERED,
+  proposalAxisState,
+  sourceDigest,
+  toDraft,
+  toProposal,
+  toRevision,
+  toRevisionHeader,
+} from "./drafts.logic";
+import {
+  AI_NATIVE_DRAFT_PREVIEW_AXIS,
+  AI_NATIVE_DRAFT_REGISTRATION_LOOKUP,
+  AI_NATIVE_DRAFT_VALIDATION_LOOKUP,
+  NOT_REGISTERED_LOOKUP,
+  type AiNativeDraftPreviewAxisReader,
+  type AiNativeDraftRegistrationLookup,
+  type AiNativeDraftValidationLookup,
+  type DraftRegistrationFacts,
+} from "./drafts.ports";
+import {
+  AI_NATIVE_DRAFTS_STORE,
+  AiNativeDraftsConcurrentWrite,
+  draftNotReadable,
+  type AiNativeDraftsStore,
+  type AiNativeDraftsTx,
+  type DraftRow,
+  type RevisionHeaderRow,
+  type RevisionRow,
+} from "./drafts.store";
+import { AiNativeDraftTemplates } from "./templates";
+
+export interface DraftsActor {
+  actorUserId: string;
+  workspaceId: string;
+}
+
+export type DraftsOperationId = AiNativeOperationId | "aiNativeProposalCreateV1";
+
+/** What the session snapshot reads (bound to `AI_NATIVE_DRAFT_AXIS`); null when the drafts flag is off. */
+export interface AiNativeDraftAxisReader {
+  read(actorUserId: string, workspaceId: string, sessionId: string, pinnedRefs: readonly AiNativeContextRef[], contextRevision: number): Promise<{
+    axes: { proposal: AiNativeProposalAxis | null; draft_validation: AiNativeDraftValidationAxis; draft?: AiNativeDraftAxis; preview?: AiNativePreviewAxis };
+    actions: AiNativeActionAffordance[];
+  } | null>;
+}
+
+/** The built-in Delta alpha is installed, never imported, never a draft origin (HF-V1-23). */
+export function isBuiltInAlpha(alphaId: string | null | undefined, alphaVersionId?: string | null): boolean {
+  if (alphaId === P04_DELTA_ALPHA_ID) return true;
+  if (!alphaVersionId) return false;
+  return alphaVersionId === P04_DELTA_ALPHA_VERSION_ID || alphaVersionId.startsWith(`av_${P04_DELTA_ALPHA_ID}_`);
+}
+
+export function builtInRefused(): AiNativeError {
+  return new AiNativeError("DRAFT_ORIGIN_BUILT_IN", "The built-in alpha runs through QuantBT as installed; it cannot be a draft origin.", 422);
+}
+
+function originNotReadable(): AiNativeError {
+  return new AiNativeError("DRAFT_ORIGIN_NOT_READABLE",
+    "This origin's source bytes are not readable in AI Native; only versions registered through AI Native can be opened as a draft (BR-11).", 422);
+}
+
+/** The draft row, readable by any workspace member, or the neutral 404. */
+export async function readableDraft(tx: AiNativeDraftsTx, workspaceId: string, draftId: string): Promise<DraftRow> {
+  const draft = await tx.getDraft(draftId);
+  if (!draft || draft.workspace_id !== workspaceId) throw draftNotReadable();
+  return draft;
+}
+
+/** The draft row the actor may write (V1: the owner only, DX-112). */
+export async function writableDraft(tx: AiNativeDraftsTx, actor: DraftsActor, draftId: string): Promise<DraftRow> {
+  const draft = await readableDraft(tx, actor.workspaceId, draftId);
+  if (draft.owner_user_id !== actor.actorUserId) throw draftNotReadable(403);
+  return draft;
+}
+
+export async function headOf(tx: AiNativeDraftsTx, draftId: string): Promise<RevisionHeaderRow> {
+  const head = await tx.headRevision(draftId);
+  if (!head) throw AiNativeError.unavailable("The draft head could not be read; nothing was changed.");
+  return head;
+}
+
+/**
+ * One keyed write in one transaction: replay an identical earlier command
+ * (same key, operation and digest) without re-running it, refuse the same key
+ * with another body (409), run `work`, store the receipt, audit. A concurrent
+ * write is not retried (DX-113); `onConflict` turns it into the typed answer.
+ */
+export async function keyedCommand<T>(
+  deps: { store: AiNativeDraftsStore; clock: AiNativeClock },
+  input: { actor: DraftsActor; operationId: DraftsOperationId; target: string; body: unknown; key: string | null; schema: z.ZodType<T>; effectClass: string },
+  work: (tx: AiNativeDraftsTx, now: number) => Promise<{ result: T; target: string; deduplicated?: boolean }>,
+): Promise<{ result: T; replayed: boolean }> {
+  const { actor, operationId } = input;
+  const digest = requestDigest(operationId as AiNativeOperationId, input.target, input.body);
+  return deps.store.withActor({ actorUserId: actor.actorUserId, workspaceId: actor.workspaceId }, "write", async (tx) => {
+    const now = deps.clock.now();
+    if (input.key !== null) {
+      const prior = await tx.findCommandReceipt(actor.workspaceId, input.key);
+      if (prior) {
+        if (prior.operation_id !== operationId || prior.request_digest !== digest) {
+          throw new AiNativeError("AI_NATIVE_IDEMPOTENCY_CONFLICT", "This idempotency key was already used for a different request.", 409);
+        }
+        const replay = input.schema.safeParse(prior.response);
+        if (!replay.success) throw AiNativeError.unavailable("The stored receipt could not be read; retry with a new key.");
+        await audit(tx, actor, operationId, input.effectClass, input.target, "REPLAYED", now);
+        return { result: replay.data, replayed: true };
+      }
+    }
+    const { result, target, deduplicated } = await work(tx, now);
+    if (input.key !== null) {
+      await tx.insertCommandReceipt({
+        workspace_id: actor.workspaceId,
+        idempotency_key: input.key,
+        operation_id: operationId,
+        actor_user_id: actor.actorUserId,
+        request_digest: digest,
+        response: result as unknown as Record<string, unknown>,
+        created_at_utc_ms: now,
+      });
+    }
+    await audit(tx, actor, operationId, input.effectClass, target, deduplicated ? "REPLAYED" : "APPLIED", now);
+    return { result, replayed: deduplicated === true };
+  });
+}
+
+async function audit(tx: AiNativeDraftsTx, actor: DraftsActor, operationId: string, effectClass: string, target: string, outcome: "APPLIED" | "REPLAYED", at: number) {
+  await tx.insertAudit({
+    audit_id: newAiNativeId("aud"),
+    workspace_id: actor.workspaceId,
+    actor_user_id: actor.actorUserId,
+    operation_id: operationId,
+    effect_class: effectClass,
+    target_ref: target.slice(0, 200),
+    outcome,
+    reason_code: null,
+    created_at: at,
+  });
+}
+
+/** A new revision row (digest, length, line count and binding digest computed here, never taken from a caller). */
+export function revisionRow(input: {
+  draft: DraftRow; seq: number; kind: RevisionRow["kind"]; text: string; binding: AiNativePlotBinding; parent: string | null;
+  proposalId?: string | null; restoredFrom?: string | null; author: RevisionRow["author"]; actorUserId: string; note?: string | null; now: number;
+}): RevisionRow {
+  return {
+    revision_id: newAiNativeId("dr"),
+    draft_id: input.draft.draft_id,
+    workspace_id: input.draft.workspace_id,
+    seq: input.seq,
+    kind: input.kind,
+    source_text: input.text,
+    source_digest: sourceDigest(input.text),
+    byte_length: byteLength(input.text),
+    line_count: lineCount(input.text),
+    plot_binding: input.binding,
+    binding_digest: bindingDigest(input.binding),
+    parent_revision_id: input.parent,
+    proposal_id: input.proposalId ?? null,
+    restored_from_revision_id: input.restoredFrom ?? null,
+    author: input.author,
+    author_user_id: input.actorUserId,
+    author_note: input.note ?? null,
+    created_at_utc_ms: input.now,
+  };
+}
+
+const PAGE = { drafts: 50, revisions: 100 } as const;
+
+@Injectable()
+export class AiNativeDraftsService implements AiNativeDraftAxisReader {
+  private readonly registrations: AiNativeDraftRegistrationLookup;
+
+  constructor(
+    @Inject(AI_NATIVE_DRAFTS_STORE) private readonly store: AiNativeDraftsStore,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_DRAFTS">,
+    @Inject(AiNativeDraftTemplates) private readonly templates: AiNativeDraftTemplates,
+    @Optional() @Inject(AI_NATIVE_STORE) private readonly sessions: AiNativeStore | null = null,
+    @Optional() @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout | null = null,
+    @Optional() @Inject(AI_NATIVE_DRAFT_REGISTRATION_LOOKUP) registrations: AiNativeDraftRegistrationLookup | null = null,
+    @Optional() @Inject(AI_NATIVE_DRAFT_VALIDATION_LOOKUP) private readonly validations: AiNativeDraftValidationLookup | null = null,
+    @Optional() @Inject(AI_NATIVE_DRAFT_PREVIEW_AXIS) private readonly previews: AiNativeDraftPreviewAxisReader | null = null,
+  ) {
+    this.registrations = registrations ?? NOT_REGISTERED_LOOKUP;
+  }
+
+  enabled(): boolean {
+    return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_DRAFTS === "true";
+  }
+
+  // --------------------------------------------------------------- reads
+
+  async list(actor: DraftsActor, query: { session_id?: string; alpha_id?: string; cursor?: string }): Promise<AiNativeDraftListPage> {
+    const scope = `${actor.workspaceId}|${query.session_id ?? ""}|${query.alpha_id ?? ""}`;
+    const position = decodeDraftsCursor("drafts", scope, query.cursor);
+    const read = await this.store.withActor(actor, "read", async (tx) => {
+      const rows = await tx.listDrafts(actor.workspaceId, { sessionId: query.session_id, alphaId: query.alpha_id },
+        position?.t !== undefined && position.id ? { createdAtUtcMs: position.t, id: position.id } : null, PAGE.drafts + 1);
+      const heads = await tx.headRevisions(rows.slice(0, PAGE.drafts).map((row) => row.draft_id));
+      return { rows, heads };
+    });
+    const page = read.rows.slice(0, PAGE.drafts);
+    const items: AiNativeDraft[] = [];
+    let dropped = 0;
+    for (const row of page) {
+      const head = read.heads.find((item) => item.draft_id === row.draft_id);
+      if (!head) {
+        dropped += 1;
+        continue;
+      }
+      items.push(toDraft(row, head, await this.registrationState(actor, row, head), actor.actorUserId));
+    }
+    const last = page[page.length - 1];
+    const continuation = read.rows.length > PAGE.drafts && last ? encodeDraftsCursor({ v: 1, k: "drafts", s: scope, t: last.created_at_utc_ms, id: last.draft_id }) : null;
+    const facts = { items: items.map((item) => item.etag), continuation, scope, cursor: query.cursor ?? null, actor: actor.actorUserId };
+    return {
+      schema_version: "ai_native.draft_list.v1",
+      workspace_id: actor.workspaceId,
+      items,
+      as_of_utc_ms: this.clock.now(),
+      complete: position === null && continuation === null && dropped === 0,
+      continuation,
+      etag: etagOf("drafts", facts),
+    };
+  }
+
+  async get(actor: DraftsActor, draftId: string): Promise<AiNativeDraft> {
+    const { draft, head } = await this.store.withActor(actor, "read", async (tx) => {
+      const draft = await readableDraft(tx, actor.workspaceId, draftId);
+      return { draft, head: await headOf(tx, draftId) };
+    });
+    return AiNativeDraftSchema.parse(toDraft(draft, head, await this.registrationState(actor, draft, head), actor.actorUserId));
+  }
+
+  async revisions(actor: DraftsActor, draftId: string, cursor: string | undefined): Promise<AiNativeDraftRevisionListPage> {
+    const position = decodeDraftsCursor("revisions", draftId, cursor);
+    const read = await this.store.withActor(actor, "read", async (tx) => {
+      await readableDraft(tx, actor.workspaceId, draftId);
+      const head = await headOf(tx, draftId);
+      return { head, rows: await tx.listRevisions(draftId, position?.q ?? null, PAGE.revisions + 1) };
+    });
+    const page = read.rows.slice(0, PAGE.revisions);
+    const last = page[page.length - 1];
+    const continuation = read.rows.length > PAGE.revisions && last ? encodeDraftsCursor({ v: 1, k: "revisions", s: draftId, q: last.seq }) : null;
+    const items = page.map(toRevisionHeader);
+    return {
+      schema_version: "ai_native.draft_revision_list.v1",
+      draft_id: draftId,
+      head_revision_id: read.head.revision_id,
+      items,
+      as_of_utc_ms: this.clock.now(),
+      complete: position === null && continuation === null,
+      continuation,
+      etag: etagOf("revisions", { draftId, head: read.head.revision_id, items: items.map((item) => item.revision_id), continuation, actor: actor.actorUserId }),
+    };
+  }
+
+  async revision(actor: DraftsActor, draftId: string, revisionId: string): Promise<AiNativeDraftRevision> {
+    const row = await this.store.withActor(actor, "read", async (tx) => {
+      await readableDraft(tx, actor.workspaceId, draftId);
+      const revision = await tx.getRevision(revisionId);
+      if (!revision || revision.draft_id !== draftId) throw draftNotReadable();
+      return revision;
+    });
+    return AiNativeDraftRevisionSchema.parse(toRevision(row));
+  }
+
+  /** `draft.read`: one revision (the head when absent) with its draft, for the tool's bounded output. */
+  async readForTool(actor: DraftsActor, draftId: string, revisionId: string | undefined): Promise<{ draft: DraftRow; head: RevisionHeaderRow; revision: RevisionRow }> {
+    return this.store.withActor(actor, "read", async (tx) => {
+      const draft = await readableDraft(tx, actor.workspaceId, draftId);
+      const head = await headOf(tx, draftId);
+      const revision = await tx.getRevision(revisionId ?? head.revision_id);
+      if (!revision || revision.draft_id !== draftId) throw draftNotReadable();
+      return { draft, head, revision };
+    });
+  }
+
+  // -------------------------------------------------------------- writes
+
+  /** `POST /drafts` (DX-118). */
+  async create(actor: DraftsActor, request: AiNativeDraftCreateRequest): Promise<{ draft: AiNativeDraft; replayed: boolean }> {
+    const { idempotency_key: key, ...body } = request;
+    const origin = body.origin;
+    if (isBuiltInAlpha(body.alpha_id) || (origin.kind === "REGISTERED_VERSION" && isBuiltInAlpha(null, origin.alpha_version_id))) throw builtInRefused();
+    // Resolved before the transaction (no port call is held inside one).
+    const template = origin.kind === "TEMPLATE" ? this.templates.load(origin.template_id) : null;
+    const registered = origin.kind === "REGISTERED_VERSION" ? await this.registrations.byAlphaVersion(actor, origin.alpha_version_id) : null;
+    if (origin.kind === "REGISTERED_VERSION" && registered === null) throw originNotReadable();
+    if (registered && isBuiltInAlpha(registered.alpha_id, registered.alpha_version_id)) throw builtInRefused();
+
+    const { result, replayed } = await keyedCommand({ store: this.store, clock: this.clock }, {
+      actor, operationId: "aiNativeDraftCreateV1", target: actor.workspaceId, body, key, schema: AiNativeDraftSchema, effectClass: "APPLY_WORKSPACE",
+    }, async (tx, now) => {
+      if (body.session_id !== undefined) {
+        const session = await tx.sessionFacts(body.session_id);
+        if (!session || session.owner_user_id !== actor.actorUserId || session.workspace_id !== actor.workspaceId) throw draftNotReadable();
+      }
+      let text = "";
+      let binding: AiNativePlotBinding = DEFAULT_PLOT_BINDING;
+      let parent: string | null = null;
+      let alphaId = body.alpha_id ?? null;
+      let storedOrigin: AiNativeDraftOrigin = { kind: "BLANK" };
+      if (origin.kind === "TEMPLATE" && template) {
+        text = template.source_text;
+        storedOrigin = { kind: "TEMPLATE", template_id: template.template_id, template_digest: template.source_digest };
+      } else if (origin.kind === "PARENT_REVISION") {
+        const source = await tx.getRevision(origin.parent_revision_id);
+        const sourceDraft = source ? await tx.getDraft(source.draft_id) : null;
+        if (!source || !sourceDraft || sourceDraft.workspace_id !== actor.workspaceId || source.workspace_id !== actor.workspaceId) throw originNotReadable();
+        if (isBuiltInAlpha(sourceDraft.alpha_id)) throw builtInRefused();
+        ({ source_text: text, plot_binding: binding } = source);
+        parent = source.revision_id;
+        alphaId = alphaId ?? sourceDraft.alpha_id;
+        storedOrigin = { kind: "PARENT_REVISION", parent_revision_id: source.revision_id };
+      } else if (origin.kind === "REGISTERED_VERSION" && registered) {
+        const source = await this.registeredRevision(tx, actor.workspaceId, registered);
+        if (!source) throw originNotReadable();
+        ({ source_text: text, plot_binding: binding } = source);
+        parent = source.revision_id;
+        alphaId = alphaId ?? (/^[a-z][a-z0-9-]{2,63}$/.test(registered.alpha_id) ? registered.alpha_id : null);
+        storedOrigin = { kind: "REGISTERED_VERSION", alpha_version_id: registered.alpha_version_id };
+      }
+      const draft: DraftRow = {
+        draft_id: newAiNativeId("dft"),
+        workspace_id: actor.workspaceId,
+        owner_user_id: actor.actorUserId,
+        alpha_id: alphaId,
+        origin: storedOrigin,
+        session_id: body.session_id ?? null,
+        created_at_utc_ms: now,
+      };
+      await tx.insertDraft(draft);
+      const revision = revisionRow({ draft, seq: 1, kind: "CREATE", text, binding, parent, author: "USER", actorUserId: actor.actorUserId, now });
+      await tx.insertRevision(revision);
+      // A brand-new draft is never registered: its first revision id is new.
+      return { result: AiNativeDraftSchema.parse(toDraft(draft, revision, NOT_REGISTERED, actor.actorUserId)), target: draft.draft_id };
+    });
+    if (!replayed && result.session_id !== null) await this.invalidate(actor, result.session_id);
+    return { draft: result, replayed };
+  }
+
+  /** `POST /drafts/{id}/revisions` (DX-113). */
+  async saveRevision(actor: DraftsActor, draftId: string, request: AiNativeDraftRevisionCreateRequest): Promise<{ receipt: AiNativeDraftWriteReceipt; replayed: boolean }> {
+    assertStorableSource(request.source_text);
+    const binding = request.plot_binding ? normalizeBinding(request.plot_binding) : null;
+    const { idempotency_key: key, ...body } = request;
+    return this.moveHead(actor, draftId, "aiNativeDraftRevisionCreateV1", body, key, request.expected_head_revision_id, async (tx, draft, head, now) =>
+      revisionRow({ draft, seq: head.seq + 1, kind: "SAVE", text: request.source_text, binding: binding ?? head.plot_binding, parent: head.revision_id,
+        author: "USER", actorUserId: actor.actorUserId, note: request.author_note ?? null, now }));
+  }
+
+  /** `POST /drafts/{id}/restore` (DX-115): a new RESTORE revision with an earlier revision's bytes and binding; nothing is deleted. */
+  async restore(actor: DraftsActor, draftId: string, request: AiNativeDraftRestoreRequest): Promise<{ receipt: AiNativeDraftWriteReceipt; replayed: boolean }> {
+    const { idempotency_key: key, ...body } = request;
+    return this.moveHead(actor, draftId, "aiNativeDraftRestoreV1", body, key, request.expected_head_revision_id, async (tx, draft, head, now) => {
+      const target = await tx.getRevision(request.restore_revision_id);
+      if (!target || target.draft_id !== draftId) {
+        throw new AiNativeError("RESTORE_REVISION_NOT_IN_DRAFT", "Only a revision of this draft can be restored.", 422);
+      }
+      return revisionRow({ draft, seq: head.seq + 1, kind: "RESTORE", text: target.source_text, binding: target.plot_binding, parent: head.revision_id,
+        restoredFrom: target.revision_id, author: "USER", actorUserId: actor.actorUserId, now });
+    });
+  }
+
+  /**
+   * The shared head move of SAVE and RESTORE: lock check through the port
+   * before the transaction, then lock, owner, registered head, CAS, insert.
+   */
+  private async moveHead(
+    actor: DraftsActor,
+    draftId: string,
+    operationId: "aiNativeDraftRevisionCreateV1" | "aiNativeDraftRestoreV1",
+    body: unknown,
+    key: string,
+    expected: string,
+    build: (tx: AiNativeDraftsTx, draft: DraftRow, head: RevisionHeaderRow, now: number) => Promise<RevisionRow>,
+  ): Promise<{ receipt: AiNativeDraftWriteReceipt; replayed: boolean }> {
+    const gate = await this.headGate(actor, draftId);
+    let sessionId: string | null = null;
+    let outcome: { result: AiNativeDraftWriteReceipt; replayed: boolean };
+    try {
+      outcome = await keyedCommand({ store: this.store, clock: this.clock }, {
+        actor, operationId, target: draftId, body, key, schema: AiNativeDraftWriteReceiptSchema, effectClass: "APPLY_WORKSPACE",
+      }, async (tx, now) => {
+        await tx.lockDraft(draftId);
+        const draft = await writableDraft(tx, actor, draftId);
+        sessionId = draft.session_id;
+        const head = await headOf(tx, draftId);
+        await this.assertNotLocked(tx, gate, draft, head);
+        if (head.revision_id !== expected) throw new DraftHeadConflict(headFacts(head));
+        const row = await build(tx, draft, head, now);
+        await tx.insertRevision(row);
+        return { result: AiNativeDraftWriteReceiptSchema.parse({ draft_id: draftId, revision: toRevisionHeader(row), replayed: false }), target: draftId };
+      });
+    } catch (error) {
+      if (error instanceof AiNativeDraftsConcurrentWrite) throw await this.conflictNow(actor, draftId);
+      throw error;
+    }
+    if (outcome.replayed) return { receipt: { ...outcome.result, replayed: true }, replayed: true };
+    const snapshotRevision = sessionId !== null ? await this.invalidate(actor, sessionId) : null;
+    return { receipt: { ...outcome.result, ...(snapshotRevision !== null ? { snapshot_revision: snapshotRevision } : {}) }, replayed: false };
+  }
+
+  // ------------------------------------------------------------- helpers
+
+  /** DX-118 lock facts of the current head, read through the port outside any transaction. */
+  async headGate(actor: DraftsActor, draftId: string): Promise<{ headRevisionId: string; registration: DraftRegistrationFacts | null }> {
+    const head = await this.store.withActor(actor, "read", async (tx) => {
+      await readableDraft(tx, actor.workspaceId, draftId);
+      return headOf(tx, draftId);
+    });
+    return { headRevisionId: head.revision_id, registration: await this.registrations.byDigest(actor, head.source_digest) };
+  }
+
+  /**
+   * A head registered from this very draft refuses every head move (DX-118).
+   * Call inside the unit after `tx.lockDraft`: the pre-transaction gate (port)
+   * is the fast path; the in-transaction read on the same client closes the
+   * race with a registration that committed after the gate (BR-56).
+   */
+  async assertNotLocked(tx: AiNativeDraftsTx, gate: { headRevisionId: string; registration: DraftRegistrationFacts | null }, draft: DraftRow, head: RevisionHeaderRow): Promise<void> {
+    if (gate.headRevisionId === head.revision_id && gate.registration !== null && gate.registration.draft_id === draft.draft_id) {
+      throw new DraftHeadRegistered(gate.registration.alpha_version_id);
+    }
+    const registered = await tx.registeredHead(draft.workspace_id, draft.draft_id, head.source_digest);
+    if (registered) throw new DraftHeadRegistered(registered.alpha_version_id);
+  }
+
+  /** The 409 of a concurrent head move, with the head as it is now. */
+  async conflictNow(actor: DraftsActor, draftId: string): Promise<AiNativeError> {
+    try {
+      const head = await this.store.withActor(actor, "read", (tx) => headOf(tx, draftId));
+      return new DraftHeadConflict(headFacts(head));
+    } catch (error) {
+      return error instanceof AiNativeError ? error : AiNativeError.unavailable();
+    }
+  }
+
+  /** Registration of a draft head: the bytes' AI Native registration, if any (S4-B2 port; NOT_REGISTERED until bound). */
+  async registrationState(actor: DraftsActor, _draft: DraftRow, head: RevisionHeaderRow): Promise<AiNativeDraftRegistrationState> {
+    const facts = await this.registrations.byDigest(actor, head.source_digest).catch(() => null);
+    if (!facts) return NOT_REGISTERED;
+    return { state: "DRAFT", alpha_version_id: facts.alpha_version_id, registration_id: facts.registration_id };
+  }
+
+  /** The AI Native revision holding a registration's bytes (its own revision, else any revision of the workspace with the same digest). */
+  private async registeredRevision(tx: AiNativeDraftsTx, workspaceId: string, facts: DraftRegistrationFacts): Promise<RevisionRow | null> {
+    if (facts.revision_id) {
+      const own = await tx.getRevision(facts.revision_id);
+      if (own && own.workspace_id === workspaceId && own.source_digest === facts.source_digest) return own;
+    }
+    return tx.revisionByDigest(workspaceId, facts.source_digest);
+  }
+
+  /**
+   * DX-127: one `snapshot.invalidated` (`AUTHORING_CHANGED`) on the actor's own
+   * session after a committed write. Best effort: the write is already
+   * committed, so a failure here never fails it; the next snapshot read is
+   * still correct. Returns the snapshot revision produced, or null.
+   */
+  async invalidate(actor: DraftsActor, sessionId: string): Promise<number | null> {
+    if (!this.sessions) return null;
+    try {
+      const outcome = await this.sessions.withActor({ actorUserId: actor.actorUserId, workspaceId: actor.workspaceId }, "write", async (tx) => {
+        const session = await tx.lockSession(sessionId);
+        if (!session || session.owner_user_id !== actor.actorUserId || session.workspace_id !== actor.workspaceId) return null;
+        const revision = session.snapshot_revision + 1;
+        const appended = await tx.appendEvents(sessionId, [{
+          task_id: null, turn_id: null, attempt_id: null, type: "snapshot.invalidated",
+          payload: { snapshot_revision: revision, reason_code: "AUTHORING_CHANGED" },
+        }], this.clock.now());
+        return { revision, events: appended.map(toPublicEvent) };
+      });
+      if (!outcome) return null;
+      this.fanout?.publish(sessionId, outcome.events);
+      return outcome.revision;
+    } catch {
+      return null;
+    }
+  }
+
+  // ------------------------------------------------------- snapshot axes
+
+  /** `AI_NATIVE_DRAFT_AXIS`: the session's draft (pinned DRAFT ref, else the newest of the session) and its affordances. */
+  async read(actorUserId: string, workspaceId: string, sessionId: string, pinnedRefs: readonly AiNativeContextRef[], contextRevision: number) {
+    if (!this.enabled()) return null;
+    const actor = { actorUserId, workspaceId };
+    try {
+      const facts = await this.store.withActor(actor, "read", async (tx) => {
+        let draft: DraftRow | null = null;
+        for (const ref of [...pinnedRefs].reverse()) {
+          if (ref.ref_kind !== "DRAFT") continue;
+          const row = await tx.getDraft(ref.ref);
+          if (row && row.workspace_id === workspaceId) {
+            draft = row;
+            break;
+          }
+        }
+        draft ??= await tx.latestDraftOfSession(workspaceId, sessionId);
+        if (!draft) return null;
+        const head = await headOf(tx, draft.draft_id);
+        const [latest] = await tx.listProposals(draft.draft_id, null, 1);
+        const states = latest ? await tx.proposalStates([latest.proposal_id]) : [];
+        return { draft, head, proposal: latest ? toProposal(latest, states, head.revision_id) : null };
+      });
+      if (!facts) {
+        return { axes: { proposal: null, draft_validation: "NOT_CHECKED" as const }, actions: draftAffordances({ contextRevision, draft: null, proposal: null }) };
+      }
+      const { draft, head, proposal } = facts;
+      const registration = await this.registrations.byDigest(actor, head.source_digest).catch(() => null);
+      const validation = this.validations
+        ? await this.validations.axis(actor, { draft_id: draft.draft_id, revision_id: head.revision_id, source_digest: head.source_digest }).catch(() => "NOT_CHECKED" as const)
+        : "NOT_CHECKED" as const;
+      const preview = this.previews ? await this.previews.axis(actor, { draft_id: draft.draft_id, head_revision_id: head.revision_id }).catch(() => null) : null;
+      const proposalAxis = proposal ? { proposal_id: proposal.proposal_id, state: proposalAxisState(proposal) } : null;
+      return {
+        axes: {
+          proposal: proposalAxis,
+          draft_validation: validation,
+          draft: {
+            draft_id: draft.draft_id,
+            head_revision_id: head.revision_id,
+            head_seq: head.seq,
+            head_digest: head.source_digest,
+            registration: registration ? { state: "DRAFT" as const, alpha_version_id: registration.alpha_version_id } : { state: "NOT_REGISTERED" as const, alpha_version_id: null },
+          },
+          ...(preview ? { preview } : {}),
+        },
+        actions: draftAffordances({
+          contextRevision,
+          draft: { draft_id: draft.draft_id, head_seq: head.seq, owned: draft.owner_user_id === actorUserId, locked: registration !== null && registration.draft_id === draft.draft_id },
+          proposal: proposalAxis,
+        }),
+      };
+    } catch {
+      // The snapshot never fails because the drafts store is unavailable; the axes keep their defaults.
+      return null;
+    }
+  }
+}
