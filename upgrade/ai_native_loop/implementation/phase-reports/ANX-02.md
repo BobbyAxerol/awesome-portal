@@ -186,7 +186,7 @@ ANX-02 · wave 2 · Alpha Research Profile records (observation, assessment, dec
 **Base approved SHA / current branch / HEAD SHA:**
 - Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (BR-00 ANSWERED).
 - Current branch: `feat/ai-native/anx-00-01-thanhvuong`, head `ae463ed0` before this wave (S2 wave 1 pushed).
-- HEAD SHA after this wave: pending. `patches/s2w2-over-ae463ed0.patch` (sha256-16 `a534d626750d142d`, 53 `diff` headers (amended 2026-10-23, PV6)) applies clean on `ae463ed0` (`git apply --check -p1` on a clean `ae463ed0` worktree, S2-PD3); `commit_plan_s2w2.py` lands it as 6 commits (`IMPL:COMMIT_PLAN.md` "S2 wave 2"); SHAs recorded by a follow-up docs commit.
+- HEAD SHA after this wave: `f78ab7d3` (commits `ea9700be`, `89476e3e`, `6b14217b`, `987eef82`, `73d1dc7c`, `f78ab7d3` over `ae463ed0`; scope guard over the range 64 rows PASS; SHAs recorded by a follow-up docs commit). `patches/s2w2-over-ae463ed0.patch` (sha256-16 `a534d626750d142d`, 53 `diff` headers (amended 2026-10-23, PV6)) applies clean on `ae463ed0` (`git apply --check -p1` on a clean `ae463ed0` worktree, S2-PD3); `commit_plan_s2w2.py` lands it as 6 commits (`IMPL:COMMIT_PLAN.md` "S2 wave 2"); SHAs recorded by a follow-up docs commit.
 
 **HiFi/spec version / upstream contract snapshot / bridge version:**
 - Hi-fi v5.0-P4 unchanged; screen 05 drawn from `hifi/AI Native 05 Read Results.dc.html` layout and spec 05 §8.4 copy; no hi-fi JS lifted.
