@@ -1,0 +1,951 @@
+/**
+ * AI Native Loop — 01 Start research (spec 01; hi-fi `AI Native 01 Start
+ * Research.dc.html`).
+ *
+ * Composer first: no alpha, data or run is needed to ask (I01). The first
+ * Send creates the session and then posts the message (API_AND_TOOL §3);
+ * opening this page creates nothing. Product states, not fixture views:
+ *
+ *  - `empty`   — no session yet: the agent invites a question; the Choose
+ *                data card reads the dataset catalog;
+ *  - `agent`   — a live turn: partial text from `text.delta`, Activity rows,
+ *                Context rows from the snapshot manifest;
+ *  - `recover` — a failed attempt (`provider unavailable`…) keeps the turn and
+ *                the input and offers `Retry turn`, a new attempt of the same
+ *                agent turn (DX-30); a dropped stream shows a reconnect banner
+ *                with its cursor;
+ *  - `template` is ANX-04 (drafts): the card is drawn with its typed reason,
+ *                not hidden.
+ *
+ * Every chip belongs to one axis (01_IA §17.5); every number and id is mono;
+ * a missing value is a typed absence (`UNBOUND`, `NOT_CHECKED`,
+ * `NOT_REQUESTED`), never `0`, `-` or `N/A`.
+ *
+ * F2 (QA B1–B7, DX-39…DX-50): the conversation is drawn in sequence order
+ * with continuation segments; the Choose data card stays in the centre with
+ * the range bar under it (presets wait for a dataset, DX-40); compact control
+ * rows carry one reason line each (Activity DX-43, composer DX-45); the
+ * Context tab shows the hi-fi's curated rows, a usage drill-down on `model`
+ * (F2-08) and the full manifest behind a disclosure (DX-46).
+ *
+ * What this screen never does: build an action from model text, show a
+ * performance value, call a run, or mark anything approved or registered.
+ */
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import { catalogFailureState, readDatasetCatalog } from "../../../research/datasetClient";
+import { researchState } from "../../../research/state";
+import { iso } from "../../../research/utcMinute";
+import { findAffordance } from "../api/actionDispatcher";
+import { aiNativeApi, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClient";
+import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
+import { aiNativeKeys } from "../api/queryKeys";
+import type { ContextRef, UsageSummary, UsageSummaryLine } from "../api/types";
+import { AiNativeShell, useExpandClose } from "../shell/AiNativeShell";
+import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+import { AI_NATIVE_CAPABILITY } from "../routes";
+import {
+  contextRows,
+  countersLine,
+  curatedContextRows,
+  failureLabel,
+  headerActivity,
+  reasonText,
+  selectedWork,
+  selectionLabel,
+  snapshotAxisChips,
+  START_RESEARCH_AXES,
+  usageLine,
+  type DataSelection,
+} from "../state/axes";
+import { useConversation } from "../state/ConversationStore";
+import { conversationEntries, type ConversationTurn } from "../state/conversation";
+import { selectionRefsOf, useWorkspace } from "../state/WorkspaceStore";
+import { ChooseDataCard } from "./ChooseDataCard";
+import { InteractionCard } from "./InteractionCard";
+
+/** The typed reason every ANX-04 draft action carries on 01. */
+export const DRAFTS_REASON = "drafts arrive in ANX-04";
+/** Range bar presets; a pick pins a RANGE ref through `context.update` (DX-32). No bar is read. */
+const RANGES = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"] as const;
+/** DX-40: the presets' inline reason until a DATASET ref is bound. */
+export const RANGE_REASON = "no bars read · pin a dataset first";
+const NO_EXPERIMENT = "no experiment on this branch yet";
+/** DX-45: the composer's `+` (Actions) has no entry in ANX-01. */
+const ACTIONS_REASON = "shortcuts arrive with drafts (ANX-04)";
+/** DX-52: `Retry turn` when the snapshot offers no `turns.retry` (yet). */
+export const RETRY_ABSENT = "the session has not offered a retry for this turn yet";
+
+function time(at: number | null): string | null {
+  return at === null ? null : iso(at).slice(11);
+}
+
+function sameRef(a: ContextRef, b: ContextRef): boolean {
+  return a.ref_kind === b.ref_kind && a.ref === b.ref;
+}
+
+export function StartResearch() {
+  const workspace = useWorkspace();
+  const conversation = useConversation();
+  const { snapshot, sessionId, selection } = workspace;
+  const { projection } = conversation;
+  const rangeReasonId = useId();
+
+  const catalogQuery = useQuery({
+    queryKey: aiNativeKeys.capability(workspace.actor, workspace.workspaceKey, "datasets"),
+    queryFn: ({ signal }) => readDatasetCatalog(undefined, signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const catalogState = catalogQuery.error
+    ? catalogFailureState(catalogQuery.error)
+    : catalogQuery.data
+      ? researchState({ kind: "ok", rowCount: Math.max(catalogQuery.data.datasets.length, 1) })
+      : researchState({ kind: "in-flight", hasAcceptedResponse: false });
+
+  /* A pick before the session is a request input; with a session it is a
+     context revision (`context.update`), and the old pick is unpinned. */
+  const select = useCallback(
+    async (next: DataSelection | null) => {
+      const previous = workspace.selection;
+      workspace.setSelection(next);
+      if (sessionId === null || snapshot === null) return;
+      const pin = selectionRefsOf(next);
+      const unpin = selectionRefsOf(previous).filter((ref) => !pin.some((other) => sameRef(ref, other)));
+      const fresh = pin.filter((ref) => !selectionRefsOf(previous).some((other) => sameRef(ref, other)));
+      if (fresh.length === 0 && unpin.length === 0) return;
+      const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+        action_id: "context.update",
+        sessionId,
+        ...(fresh.length > 0 ? { pin: fresh } : {}),
+        ...(unpin.length > 0 ? { unpin } : {}),
+      });
+      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+      if (outcome.kind === "ok") void workspace.refetchSnapshot();
+    },
+    [sessionId, snapshot, workspace],
+  );
+
+  if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
+    return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
+  }
+
+  const axes = snapshot ? snapshotAxisChips(snapshot.axes).filter((chip) => START_RESEARCH_AXES.includes(chip.axis)) : [];
+  const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
+  const dataLabel = selectionLabel(selection);
+  const identityHead = "new alpha · no draft · no version";
+  const identityRest = `· source UNBOUND · ${dataLabel ?? "data not selected"} · inputs none declared`;
+  const selectedTask = snapshot?.selected.task_id ?? null;
+  const controlAffordance = snapshot
+    ? findAffordance(snapshot.available_actions, "tasks.control", selectedTask) ?? findAffordance(snapshot.available_actions, "tasks.control")
+    : null;
+
+  /* ---------------------------------------------------------------- left */
+  const layers = (
+    <>
+      <LayerGroup name="Market">
+        {selection ? (
+          <LayerRow name={`${selection.symbol ?? selection.datasetId}${selection.clock ? ` ${selection.clock}` : ""} candles`} meta="dataset · no bars read" />
+        ) : (
+          <LayerRow none name="none" meta="dataset" />
+        )}
+      </LayerGroup>
+      <LayerGroup name="Study">
+        <LayerRow none name="none" meta="source" />
+      </LayerGroup>
+      <LayerGroup name="Target preview">
+        <LayerRow none name="none" meta="alpha" />
+      </LayerGroup>
+      <LayerGroup name="QuantBT">
+        <LayerRow none name="none" meta="run · NOT_APPLICABLE" />
+      </LayerGroup>
+      <LayerGroup name="Alpha">
+        <LayerRow name={identityHead} meta="UNBOUND" />
+      </LayerGroup>
+    </>
+  );
+  const tools = (
+    <>
+      <LayerGroup name="Library">
+        <span className="mono an-note">no source · no helpers</span>
+        <LayerRow none name="portal library" meta="NOT_AVAILABLE" />
+      </LayerGroup>
+      <span className="mono an-note">sketch tools · drawing rail</span>
+    </>
+  );
+  const inspector = (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+        <span className="an-lbl">Bar inspector</span>
+        <span className="an-chip grey">UNBOUND</span>
+      </div>
+      <Kv k="bar" v="UNBOUND" absent title="no bars read" width={60} />
+      <Kv k="trace" v="no source" absent title="no source pinned" width={60} />
+      <Kv k="execution" v="UNBOUND" absent title="UNBOUND · no run selected" width={60} />
+    </>
+  );
+
+  /* ------------------------------------------------------------- centre */
+  const clocks = catalogQuery.data?.datasets.find((dataset) => dataset.dataset_id === selection?.datasetId)?.timeframes ?? [];
+  const toolbar = (
+    <>
+      <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}>
+        {selection?.symbol ?? (selection ? selection.datasetId : "choose data")}
+      </span>
+      <span className="an-sep" />
+      {clocks.length > 0 && selection ? (
+        clocks.map((clock) => (
+          <button
+            key={clock}
+            type="button"
+            className="an-btn quiet mono"
+            style={{ padding: "3px 6px" }}
+            aria-pressed={selection.clock === clock}
+            onClick={() => void select({ ...selection, clock })}
+          >
+            {clock}
+          </button>
+        ))
+      ) : (
+        <span className="mono an-note" style={{ padding: "0 6px" }}>
+          pick a dataset first
+        </span>
+      )}
+      <span className="an-sep" />
+      <ToolbarAbsent label="Indicators" reason="indicators, helpers and alphas · not in ANX-01" />
+      <ToolbarAbsent label="Alphas" reason="alpha context picker · arrives with drafts (ANX-04)" />
+      <span style={{ flex: 1 }} />
+      <ToolbarAbsent label="Focus" reason="focus mode: chart only · no chart in ANX-01" />
+    </>
+  );
+  /* B5: the card stays — the pick is drawn inside it and its pickers stay usable. */
+  const datasetBound = selection !== null;
+  const centre = (
+    <>
+      {/* N2: the typed chart chip sits on its own strip under the toolbar, so the toolbar keeps Indicators · Alphas · Focus. */}
+      {selection ? (
+        <div className="an-chart-status mono" data-chart-status>
+          <span className="an-chip grey" title="candles are read through market-context, which ANX-01 does not call">
+            chart UNBOUND · no bars read
+          </span>
+        </div>
+      ) : null}
+      <div className="an-data-card-wrap">
+        <ChooseDataCard
+          catalog={catalogQuery.data ?? null}
+          state={catalogState}
+          selection={selection}
+          onSelect={(next) => void select(next)}
+          onRetry={() => void catalogQuery.refetch()}
+        />
+      </div>
+      <div className="an-range" data-range-bar>
+        {RANGES.map((range) => (
+          <button
+            key={range}
+            type="button"
+            className="an-btn quiet mono"
+            style={{ padding: "1px 6px", fontSize: 10.5 }}
+            disabled={!datasetBound}
+            aria-pressed={selection?.range === range}
+            aria-describedby={datasetBound ? undefined : rangeReasonId}
+            title={datasetBound ? "pins this range to the context the next turn reads · no bars read" : RANGE_REASON}
+            onClick={() => (selection ? void select({ ...selection, range: selection.range === range ? null : range }) : undefined)}
+          >
+            {range}
+          </button>
+        ))}
+        {datasetBound ? null : (
+          <span id={rangeReasonId} className="mono an-note" style={{ padding: "0 6px" }} data-reason>
+            {RANGE_REASON}
+          </span>
+        )}
+        <span style={{ flex: 1 }} />
+        <span className="mono an-note" style={{ padding: "0 6px" }} title="timezone fixed to UTC · research convention">
+          UTC
+        </span>
+      </div>
+    </>
+  );
+
+  const dock = {
+    source: (
+      <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 260 }}>
+          <span className="an-lbl">Start a draft</span>
+          <AbsentAction label="Start from template · SMA regime" reason={DRAFTS_REASON} variant="accent" does="creates a workspace draft from the SMA regime template · provenance kept" />
+          <AbsentAction label="Blank file" reason={DRAFTS_REASON} does="creates an empty workspace draft · no template" />
+          <AbsentAction label="Open existing alpha" reason={DRAFTS_REASON} does="opens the alpha context picker · registered versions and workspace drafts" />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <span className="an-lbl">Source</span>
+          <div className="mono an-absent" style={{ fontSize: 10.5 }}>
+            no source · nothing to show
+          </div>
+        </div>
+      </div>
+    ),
+    inputs: <Kv k="parameter_space" v="no source · nothing declared" absent width={120} />,
+    problems: <Kv k="draft validation" v="NOT_CHECKED · no workspace draft" absent width={120} />,
+    plots: <Kv k="plots" v="none · nothing bound" absent width={120} />,
+    console:
+      projection.activity.length > 0 ? (
+        <>
+          {projection.activity.map((row) => (
+            <div key={row.sequence} className="mono" style={{ fontSize: 10.5 }}>
+              <span className="an-faint">{row.sequence}</span> · task · {row.label} · {row.detail}
+            </div>
+          ))}
+        </>
+      ) : (
+        <span className="mono an-absent" style={{ fontSize: 10.5 }}>
+          no task log yet
+        </span>
+      ),
+  };
+
+  /* -------------------------------------------------------- conversation */
+  const failure = projection.lastFailure;
+  const stopped = failure === null ? projection.lastCancelled : null;
+  const entries = conversationEntries(projection);
+  const nextLine = failure || stopped
+    ? "Next: retry the turn · pin an alpha to open its profile · or discuss generally"
+    : selection
+      ? "Next: ask about the data · Analyze this · start a draft → 02 Write"
+      : "Next: ask · pick data to analyse candles · start a draft → 02 Write";
+  const retryLocalReason =
+    conversation.retryTurnId === null
+      ? "the turn to retry is not named in this view · reload the session"
+      : failure && !failure.payload.retryable
+        ? "the provider marked this turn as not retryable"
+        : null;
+
+  const conversationPanel = (
+    <>
+      {workspace.conflict ? <ReloadNotice refusal={workspace.conflict} onReload={workspace.reloadAfterConflict} /> : null}
+      {sessionId !== null && (conversation.transport === "reconnecting" || conversation.transport === "closed") ? (
+        <div className="an-banner" role="status" data-reconnect>
+          <span className="an-chip gold">{conversation.transport === "reconnecting" ? "reconnecting" : "stream closed"}</span>
+          <span className="mono" style={{ fontSize: 10.5 }}>
+            events after cursor {projection.lastSeq} · nothing is replayed · the snapshot is read again
+          </span>
+          <button type="button" className="an-btn accent" onClick={conversation.reconnect}>
+            Reconnect
+          </button>
+        </div>
+      ) : null}
+      {sessionId !== null && workspace.snapshotState.state !== "available" && workspace.snapshotState.state !== "stale" ? (
+        <div style={{ padding: "8px 12px" }}>
+          <StateNotice
+            title="Session snapshot"
+            state={workspace.snapshotState}
+            recovery={
+              <button type="button" className="an-btn" onClick={() => void workspace.refetchSnapshot()}>
+                Read again
+              </button>
+            }
+          />
+        </div>
+      ) : null}
+
+      <div className="an-msg">
+        <div className="who">
+          <span className="agent">agent</span>
+        </div>
+        <div className="txt">
+          Ask anything: no alpha, data or run is needed to start. Pick data only when you want candles analysed; start a draft when you want to write.
+        </div>
+        {projection.turns.length === 0 ? <BriefCard dataLabel={dataLabel} /> : null}
+      </div>
+
+      {/* B1: user messages, agent segments, question cards and the recover card in sequence order. */}
+      {entries.map((entry) => {
+        if (entry.kind === "turn") {
+          return <TurnMessage key={entry.turn.key} turn={entry.turn} runtimeLabel={projection.runtimeLabel} />;
+        }
+        if (entry.kind === "interaction") {
+          const interaction = entry.interaction;
+          return (
+            <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span>{time(interaction.created_at_utc_ms)}</span>
+              </div>
+              <InteractionCard
+                interaction={interaction}
+                affordance={conversation.replyAffordance(interaction)}
+                onReply={(answers) => conversation.reply(interaction, answers)}
+              />
+            </div>
+          );
+        }
+        if (entry.recover === "FAILED" && failure) {
+          return (
+            <div key="recover" className="an-msg" data-recover="failed">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip red">{failureLabel(failure.payload.code)}</span>
+              </div>
+              <div className="txt">{failure.payload.message_safe}</div>
+              <span className="mono an-note">
+                what ran · your message was stored · what did not · the model turn
+                {failure.payload.retry_after_seconds !== null ? ` · retry after ${failure.payload.retry_after_seconds} s` : ""}
+              </span>
+              <ActionButton
+                affordance={conversation.retryAffordance}
+                label="Retry turn"
+                reasonLabel="Retry turn"
+                absentReason={RETRY_ABSENT}
+                does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                variant="accent"
+                pending={conversation.sending}
+                localReason={retryLocalReason}
+                onClick={() => void conversation.retryTurn()}
+              />
+            </div>
+          );
+        }
+        if (entry.recover === "STOPPED" && stopped) {
+          /* DX-39: a stopped turn offers Retry too; the detail says who stopped it. */
+          return (
+            <div key="recover" className="an-msg" data-recover="stopped">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip">agent stopped</span>
+              </div>
+              <span className="mono an-note">what ran · your message was stored · what did not · the rest of the model turn · no QuantBT run was touched</span>
+              <ActionButton
+                affordance={conversation.retryAffordance}
+                label="Retry turn"
+                reasonLabel="Retry turn"
+                absentReason={RETRY_ABSENT}
+                does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                variant="accent"
+                pending={conversation.sending}
+                localReason={retryLocalReason}
+                onClick={() => void conversation.retryTurn()}
+              />
+              <details className="an-reason-detail mono" data-reason-detail>
+                <summary>details</summary>
+                stopped by you
+              </details>
+            </div>
+          );
+        }
+        return null;
+      })}
+
+      {conversation.actionRefusal ? (
+        <div className="an-banner" role="alert">
+          <span className="an-chip red">{conversation.actionRefusal.state}</span>
+          <span>{conversation.actionRefusal.message}</span>
+        </div>
+      ) : null}
+      <div className="an-line rule">changes · none · checkpoint · none</div>
+      <div className="an-line">{nextLine}</div>
+    </>
+  );
+
+  /* ------------------------------------------------------------ activity */
+  /* DX-43: one compact row, one combined reason line, one details disclosure. */
+  const stopState = actionState(
+    controlAffordance,
+    sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : reasonText("AI_NATIVE_REASON_NO_TASK"),
+  );
+  const paused = snapshot?.axes.task === "PAUSED";
+  const controls: RowControl[] = [
+    {
+      name: "Stop agent",
+      label: "Stop agent",
+      state: stopState,
+      variant: "quiet",
+      actionId: "tasks.control",
+      does: "tasks.control STOP · stops the model turn · never cancels a QuantBT run",
+      onClick: () => void conversation.control("STOP"),
+    },
+    { name: "Pause", label: "Pause", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
+    { name: "Steer", label: "Steer", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
+    {
+      name: "Resume",
+      label: "Resume",
+      state: paused ? actionState(controlAffordance, "nothing to resume") : { enabled: false, reason: "nothing to resume", detail: null },
+      variant: "quiet",
+      actionId: "tasks.control",
+      does: "tasks.control RESUME · re-checks before continuing · never auto-approves",
+      onClick: () => void conversation.control("RESUME"),
+    },
+    { name: "Branch", label: "Branch", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
+  ];
+  const activityPanel = (
+    <div className="an-activity">
+      <div className="an-controls">
+        <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {conversation.controlNote ? (
+          <span className="mono an-note" role="status">
+            {conversation.controlNote}
+          </span>
+        ) : null}
+        <span className="mono an-note" style={{ fontStyle: "italic" }}>
+          cancel run · NOT_AVAILABLE · Run Progress only
+        </span>
+      </div>
+      {conversation.activityState.state !== "available" && conversation.activityState.state !== "empty" ? (
+        <StateNotice title="Activity" state={conversation.activityState} />
+      ) : null}
+      {conversation.activityTruncated ? <span className="mono an-note">older activity not loaded · the stream continues from here</span> : null}
+      <div aria-live="polite" data-activity-list>
+        {projection.activity.map((row) => (
+          <div key={row.sequence} className="an-activity-row">
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span className="mono an-note">{time(row.atUtcMs) ?? `seq ${row.sequence}`}</span>
+              <span className={`an-chip ${row.tone}`} title={row.title}>
+                {row.label}
+              </span>
+            </div>
+            <span className="mono" style={{ fontSize: 10.5 }} title={row.title}>
+              {row.detail}
+            </span>
+          </div>
+        ))}
+        {projection.activity.length === 0 ? (
+          <div className="an-activity-row">
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span className="an-chip gold">waiting for input</span>
+            </div>
+            <span className="mono" style={{ fontSize: 10.5 }}>
+              composer ready · {selection ? "data selected" : "nothing bound"}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  /* ------------------------------------------------------------- context */
+  /* DX-46: the hi-fi's curated rows first; the manifest, axis chips and runtime behind `manifest`. */
+  const onChips = CHIPS.filter((chip) => chip.on(dataLabel)).map((chip) => chip.label);
+  const curated = curatedContextRows({
+    manifest: snapshot?.context.manifest ?? null,
+    dataLabel,
+    chips: onChips,
+    runtimeLabel: projection.runtimeLabel,
+    hasSession: snapshot !== null,
+  });
+  const contextPanel = (
+    <div style={{ padding: "8px 12px" }} data-context-panel>
+      {curated.map((row) => (
+        <Kv key={row.key} k={row.key} v={row.value} absent={row.absent} title={row.title} state={row.state} width={60} />
+      ))}
+      {snapshot && sessionId ? (
+        <ModelUsage
+          actor={workspace.actor}
+          workspaceKey={workspace.workspaceKey}
+          sessionId={sessionId}
+          summary={snapshot.usage_summary}
+          revision={snapshot.snapshot_revision}
+        />
+      ) : (
+        <Kv k="model" v="UNKNOWN · no session yet" absent width={60} />
+      )}
+      {snapshot ? (
+        <details className="an-manifest" data-manifest>
+          <summary className="mono">manifest · context rev {snapshot.context.revision} · ten components</summary>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "6px 0" }}>
+            {axes.map((chip) => (
+              <span key={chip.axis} className={`an-chip ${chip.tone}`} title={chip.title} data-axis={chip.axis}>
+                {chip.label} {chip.value}
+              </span>
+            ))}
+          </div>
+          <Kv k="context rev" v={`${snapshot.context.revision}`} width={80} />
+          <Kv k="mode" v={snapshot.context.mode} width={80} />
+          {contextRows(snapshot.context.manifest).map((row) => (
+            <Kv key={row.key} k={row.key} v={row.value} absent={row.absent} title={row.title} state={row.state} width={80} />
+          ))}
+          <Kv
+            k="pinned"
+            v={snapshot.context.pinned_refs.length > 0 ? snapshot.context.pinned_refs.map((ref) => `${ref.ref_kind} ${ref.ref}`).join(" · ") : "none"}
+            absent={snapshot.context.pinned_refs.length === 0}
+            width={80}
+          />
+          <Kv k="runtime" v={projection.runtimeLabel ?? "not reported"} absent={projection.runtimeLabel === null} width={80} />
+        </details>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <AiNativeShell
+      screenTitle="Start research"
+      currentStep="01"
+      activity={activity}
+      selectedWork={selectedWork(selection, snapshot?.context.manifest ?? null)}
+      identityHead={identityHead}
+      identityRest={identityRest}
+      routeChip={
+        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
+          route · UNBOUND · no alpha pinned
+        </Link>
+      }
+      layers={layers}
+      tools={tools}
+      inspector={inspector}
+      toolbar={toolbar}
+      centre={centre}
+      dockStatus="no draft · nothing to check"
+      dock={dock}
+      conversation={conversationPanel}
+      activityPanel={activityPanel}
+      contextPanel={contextPanel}
+      composer={<Composer controlAffordance={controlAffordance} />}
+      footerLeft={
+        snapshot
+          ? `snapshot ${snapshot.snapshot_revision} · cursor ${snapshot.event_cursor} · as_of ${iso(snapshot.observed_at_utc_ms)}`
+          : sessionId
+            ? `session ${sessionId} · snapshot not read yet`
+            : "no session yet · nothing is created until you send"
+      }
+      footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+    />
+  );
+}
+
+/* ---------------------------------------------------------------- parts */
+
+function BriefCard({ dataLabel }: { dataLabel: string | null }) {
+  return (
+    <div className="an-acard" data-brief-card>
+      <div className="ah">
+        <span className="an-chip teal">Research brief</span>
+        <span className="t">New research</span>
+        <span className="an-chip grey">empty</span>
+      </div>
+      <div className="ab">
+        <Kv k="question" v="not set" absent width={104} />
+        <Kv k="data" v={dataLabel ?? "UNBOUND"} absent={dataLabel === null} title={dataLabel ? "" : "nothing selected · optional for chat"} width={104} />
+        <Kv k="keep unchanged" v="not set" absent width={104} />
+        <Kv k="scope" v="not set" absent width={104} />
+      </div>
+      <div className="af">
+        <AbsentAction label="Use template" reason={DRAFTS_REASON} variant="accent" does="creates a workspace draft from the SMA regime template · provenance kept" />
+        <AbsentAction label="Edit brief" reason="brief revisions have no write operation yet" variant="quiet" does="edit the four fields · saving writes a brief revision" />
+        <AbsentAction label="Start blank" reason={DRAFTS_REASON} variant="quiet" does="creates an empty workspace draft · no template" />
+      </div>
+    </div>
+  );
+}
+
+const TURN_CHIP: Partial<Record<ConversationTurn["status"], { label: string; tone: string }>> = {
+  SENDING: { label: "sending", tone: "grey" },
+  PENDING: { label: "accepted", tone: "" },
+  STREAMING: { label: "answering", tone: "teal" },
+  FAILED: { label: "not produced", tone: "red" },
+  CANCELLED: { label: "stopped", tone: "" },
+};
+
+function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; runtimeLabel: string | null }) {
+  const chip = TURN_CHIP[turn.status];
+  const user = turn.role === "USER";
+  return (
+    <div className={`an-msg ${turn.continuation ? "an-cont" : ""}`.trim()} data-turn={turn.key} data-role={turn.role}>
+      {turn.continuation ? <div className="an-cont-rule" role="separator" aria-label="continued after your answer" /> : null}
+      <div className="who">
+        <span className={user ? undefined : "agent"}>{user ? "you" : turn.continuation ? "agent · continued" : "agent"}</span>
+        {turn.atUtcMs !== null ? <span>{time(turn.atUtcMs)}</span> : null}
+        {!user && runtimeLabel && !turn.continuation ? <span className="an-chip">{runtimeLabel}</span> : null}
+        {!user && turn.attemptIndex > 1 && !turn.continuation ? (
+          <span className="an-chip mono" title="a new attempt of the same turn · earlier tool results reused">
+            attempt {turn.attemptIndex}
+          </span>
+        ) : null}
+        {chip && (!user || turn.status === "SENDING") ? <span className={`an-chip ${chip.tone}`.trim()}>{chip.label}</span> : null}
+      </div>
+      {turn.text !== null && turn.text.length > 0 ? (
+        <div className="txt">{turn.text}</div>
+      ) : (
+        <div className="txt an-absent">
+          {user ? "message not in the loaded history" : turn.status === "STREAMING" ? "no text yet" : "no text produced"}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CHIPS: { label: string; title: (data: string | null) => string; on: (data: string | null) => boolean }[] = [
+  { label: "@chart", title: (data) => (data ? `@chart → ${data} · binding resolved at send` : "@chart · UNBOUND · no data picked · optional, chat works without it"), on: (data) => data !== null },
+  { label: "@source", title: () => "@source · UNBOUND · no source pinned", on: () => false },
+  { label: "@indicator", title: () => "@indicator · UNBOUND · no source pinned", on: () => false },
+  { label: "@selected-range", title: () => "@selected-range · UNBOUND · no chart selection", on: () => false },
+  { label: "@run", title: () => "@run · UNBOUND · no run selected", on: () => false },
+  { label: "@window", title: () => "@window · UNBOUND · no evaluation window selected", on: () => false },
+];
+
+/**
+ * The composer (DX-45): one row `+` · Ask/Build · note · (Back to layout) ·
+ * Stop · Send, a reason line under it naming every disabled control (two
+ * lines at most, never squeezed, N1), and the server's details below that —
+ * reasons never wrap the row.
+ */
+function Composer({ controlAffordance }: { controlAffordance: ReturnType<typeof findAffordance> }) {
+  const workspace = useWorkspace();
+  const conversation = useConversation();
+  const closeExpand = useExpandClose();
+  const dataLabel = selectionLabel(workspace.selection);
+  const sendAffordance = workspace.snapshot ? findAffordance(workspace.snapshot.available_actions, "conversation.send") : null;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void conversation.send();
+    }
+  };
+
+  /* Before a session there is no affordance yet: the first Send creates the session. */
+  const sendState =
+    workspace.sessionId === null
+      ? { enabled: conversation.sendBlockedReason === null, reason: conversation.sendBlockedReason, detail: null }
+      : actionState(sendAffordance, "the session snapshot has not offered Send yet");
+  const lead: RowControl[] = [
+    {
+      name: "Actions",
+      label: "+",
+      ariaLabel: "Actions",
+      state: { enabled: false, reason: ACTIONS_REASON, detail: null },
+      variant: "quiet",
+      does: "Actions · shortcuts for the conversation",
+    },
+  ];
+  const trail: RowControl[] = [
+    ...(closeExpand
+      ? [
+          {
+            name: "Back to layout",
+            label: "Back to layout",
+            state: { enabled: true, reason: null, detail: null },
+            variant: "quiet" as const,
+            does: "closes the expanded view · the draft text stays",
+            onClick: closeExpand,
+          },
+        ]
+      : []),
+    {
+      name: "Stop",
+      label: "Stop",
+      state: actionState(controlAffordance, "agent idle"),
+      variant: "quiet",
+      actionId: "tasks.control",
+      does: "Stops the agent task. Stopping the agent does not cancel a QuantBT run.",
+      onClick: () => void conversation.control("STOP"),
+    },
+    {
+      name: "Send",
+      label: "Send",
+      state: sendState,
+      variant: "primary",
+      pending: conversation.sending,
+      actionId: "conversation.send",
+      does: workspace.sessionId === null ? "conversation.send · the session is created at the first send" : "conversation.send · one turn per click",
+      onClick: () => void conversation.send(),
+    },
+  ];
+
+  return (
+    <div className="an-composer" data-composer>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        {CHIPS.map((chip) => (
+          <span key={chip.label} className={`an-chip ${chip.on(dataLabel) ? "teal" : "grey"}`} title={chip.title(dataLabel)}>
+            {chip.label}
+          </span>
+        ))}
+      </div>
+      {conversation.sendRefusal ? (
+        <div className="an-reason mono" role="alert" data-send-refusal>
+          not sent · {conversation.sendRefusal.message} · your text is kept
+        </div>
+      ) : null}
+      {conversation.modeRefusal ? (
+        <div className="an-reason mono" role="alert" data-mode-refusal>
+          mode not saved · {conversation.modeRefusal.message}
+        </div>
+      ) : null}
+      <textarea
+        rows={closeExpand ? 3 : 2}
+        aria-label="Message"
+        placeholder="Ask a question: no alpha, data or run needed…"
+        value={conversation.draft}
+        onChange={(event) => conversation.setDraft(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <ActionRow
+        className="an-composer-row"
+        lead={lead}
+        trail={trail}
+        reasonClassName="an-composer-reason"
+        extra={
+          <>
+            <span className="an-seg" role="group" aria-label="Mode">
+              <button type="button" className="an-btn quiet" aria-pressed={conversation.mode === "ASK"} onClick={() => conversation.setMode("ASK")}>
+                Ask
+              </button>
+              <button type="button" className="an-btn quiet" aria-pressed={conversation.mode === "BUILD"} onClick={() => conversation.setMode("BUILD")}>
+                Build
+              </button>
+            </span>
+            <span className="mono an-composer-note" title={conversation.unsaved ? "Build does not run QuantBT by itself · Unsaved · kept in this tab only" : "Build does not run QuantBT by itself"}>
+              Build does not run QuantBT by itself
+              {conversation.unsaved ? <span data-unsaved> · Unsaved · kept in this tab only</span> : null}
+            </span>
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+/** A chart-toolbar control with no affordance in ANX-01 (DX-48): its reason is read out, not only hovered. */
+function ToolbarAbsent({ label, reason }: { label: string; reason: string }) {
+  const reasonId = useId();
+  return (
+    <>
+      <button type="button" className="an-btn quiet" disabled aria-describedby={reasonId} title={reason}>
+        {label}
+      </button>
+      <span id={reasonId} className="an-sr">
+        {label} · {reason}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The Context `model` row (F2-08): the snapshot's usage line, opening a
+ * Details-style list of the usage read (`aiNativeUsageGetV1`) per task and
+ * attempt — counters as reported with their availability, never a 0 for a
+ * missing one. The read happens only while the disclosure is open.
+ */
+function ModelUsage({
+  actor,
+  workspaceKey,
+  sessionId,
+  summary,
+  revision,
+}: {
+  actor: string;
+  workspaceKey: string;
+  sessionId: string;
+  summary: UsageSummaryLine;
+  revision: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const client = useQueryClient();
+  const key = aiNativeKeys.usage(actor, workspaceKey, sessionId);
+  const usageQuery = useQuery({
+    queryKey: key,
+    enabled: open,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<Revalidated<UsageSummary>> => {
+      const held = client.getQueryData<Revalidated<UsageSummary>>(key);
+      const answer = await aiNativeApi.usage(sessionId, { etag: held?.etag ?? null, signal });
+      if (answer !== NOT_MODIFIED) return answer;
+      if (held) return held;
+      const again = await aiNativeApi.usage(sessionId, { signal });
+      if (again === NOT_MODIFIED) throw new Error("The usage read answered 304 with no copy held.");
+      return again;
+    },
+  });
+  const { refetch } = usageQuery;
+  /* A new snapshot revision may carry new receipts: read again while open. */
+  useEffect(() => {
+    if (open) void refetch();
+  }, [open, revision, refetch]);
+  const line = usageLine(summary);
+  const body = usageQuery.data?.body ?? null;
+  return (
+    <details className="an-usage" data-usage onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="an-kv">
+        <span className="k" style={{ width: 60 }}>
+          model
+        </span>
+        <span className={`v ${line.absent ? "absent" : ""}`.trim()} title="usage as the provider reported it · example values are never shown">
+          {line.value}
+        </span>
+      </summary>
+      <div className="an-usage-body">
+        {usageQuery.error ? (
+          <StateNotice title="Usage" state={aiNativeRefusalState(toAiNativeRefusal(usageQuery.error))} />
+        ) : body === null ? (
+          <span className="mono an-note">reading usage…</span>
+        ) : body.tasks.length === 0 ? (
+          <span className="mono an-note">no attempt yet · nothing reported</span>
+        ) : (
+          body.tasks.map((task) => (
+            <div key={task.task_id} className="an-usage-task">
+              <div className="mono an-usage-line" title={`task ${task.task_id}`}>
+                task {task.task_id} · {countersLine(task.counters, task.availability)}
+              </div>
+              {task.attempts.map((attempt, index) => (
+                <div key={attempt.attempt_id} className="mono an-usage-line an-usage-attempt" title={`attempt ${attempt.attempt_id} · turn ${attempt.turn_id}`}>
+                  attempt {index + 1} · receipts {attempt.receipts} · {attempt.final ? "final" : "not final"} · {countersLine(attempt.counters, attempt.availability)}
+                </div>
+              ))}
+            </div>
+          ))
+        )}
+        {body ? <span className="mono an-note">session · {countersLine(body.counters, body.availability)}</span> : null}
+      </div>
+    </details>
+  );
+}
+
+function LayerGroup({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="an-lbl" style={{ marginBottom: 2 }}>
+        {name}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function LayerRow({ name, meta, none = false }: { name: string; meta: string; none?: boolean }) {
+  return (
+    <div className={`an-layer-row ${none ? "none" : ""}`.trim()} title={`${name} · ${meta}`}>
+      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+      <span className="meta">{meta}</span>
+    </div>
+  );
+}
+
+function Kv({
+  k,
+  v,
+  absent = false,
+  title,
+  width,
+  state,
+}: {
+  k: string;
+  v: string;
+  absent?: boolean;
+  title?: string;
+  width?: number;
+  /** A context component state: STALE and DENIED are drawn with their own tone (F2-07). */
+  state?: string;
+}) {
+  return (
+    <div className="an-kv">
+      <span className="k" style={width ? { width } : undefined}>
+        {k}
+      </span>
+      <span className={`v ${absent ? "absent" : ""}`.trim()} title={title || undefined} data-state={state === "STALE" || state === "DENIED" ? state : undefined}>
+        {v}
+      </span>
+    </div>
+  );
+}

@@ -7,6 +7,7 @@
  */
 import { Link, useLocation } from "react-router-dom";
 
+import { AI_NATIVE_ROOT } from "../ai-native/routes";
 import { QUANTBT_TABS, runTabPath } from "./routes";
 
 const LABELS: Record<(typeof QUANTBT_TABS)[number], string> = {
@@ -35,6 +36,7 @@ export function QuantBTSubnav({ runId }: { runId: string }) {
           </Link>
         );
       })}
+      <Link to={AI_NATIVE_ROOT} className="navtab">AI Native</Link>
     </nav>
   );
 }

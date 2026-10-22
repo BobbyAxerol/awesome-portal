@@ -1,0 +1,182 @@
+/**
+ * AI Native Loop — refusal mapper (API_AND_TOOL §1 "Errors").
+ *
+ * The Research rules, reused rather than copied: the screen's words are fixed
+ * per resolved state (`REFUSAL_COPY`), the server's sentence is diagnostic
+ * detail, a bare status resolves through `stateOfStatus`, and a `401` reports
+ * the expired session so the shell's sign-in path takes over.
+ *
+ * What this module adds is the `AI_NATIVE_<SURFACE>_<KIND>` table, spelled out
+ * code by code: a new code is a contract change and should arrive here on
+ * purpose, not be classified by a suffix match.
+ *
+ * What it never does: tell a 403 from a 404. Both resolve to `denied` with the
+ * one neutral sentence (F-04), so a session in another workspace and a session
+ * that never existed read alike.
+ */
+
+import { reportSessionExpired } from "../../../auth/sessionExpiry";
+import { PortalApiError } from "../../../lib/api";
+import { REFUSAL_COPY, refusalDetail, stateOfStatus } from "../../../research/researchRefusal";
+import type { ResearchState } from "../../../research/state";
+import type { AiNativeErrorCode } from "./types";
+
+type Kind =
+  | "NOT_ENABLED"
+  | "NOT_FOUND"
+  | "INVALID"
+  | "UNAVAILABLE"
+  | "CAPACITY"
+  | "REVISION_CONFLICT"
+  | "SUPERSEDED"
+  | "IDEMPOTENCY_CONFLICT"
+  | "CSRF"
+  | "TASK_BUSY"
+  | "NOT_RETRYABLE";
+
+/** Every code the contract declares, each with its kind. Exhaustive by type. */
+const CODES: Record<AiNativeErrorCode, Kind> = {
+  AI_NATIVE_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_SESSION_INVALID: "INVALID",
+  AI_NATIVE_SESSION_NOT_FOUND: "NOT_FOUND",
+  AI_NATIVE_SESSION_UNAVAILABLE: "UNAVAILABLE",
+  AI_NATIVE_SNAPSHOT_INVALID: "INVALID",
+  AI_NATIVE_EVENTS_INVALID: "INVALID",
+  AI_NATIVE_EVENTS_CAPACITY: "CAPACITY",
+  AI_NATIVE_CONTEXT_INVALID: "INVALID",
+  AI_NATIVE_MESSAGE_INVALID: "INVALID",
+  AI_NATIVE_TASK_INVALID: "INVALID",
+  AI_NATIVE_TASK_NOT_FOUND: "NOT_FOUND",
+  AI_NATIVE_TASK_BUSY: "TASK_BUSY",
+  AI_NATIVE_TURN_INVALID: "INVALID",
+  AI_NATIVE_TURN_NOT_FOUND: "NOT_FOUND",
+  AI_NATIVE_TURN_NOT_RETRYABLE: "NOT_RETRYABLE",
+  AI_NATIVE_INTERACTION_INVALID: "INVALID",
+  AI_NATIVE_INTERACTION_NOT_FOUND: "NOT_FOUND",
+  AI_NATIVE_INTERACTION_SUPERSEDED: "SUPERSEDED",
+  AI_NATIVE_USAGE_INVALID: "INVALID",
+  AI_NATIVE_ACTIVITY_INVALID: "INVALID",
+  AI_NATIVE_REVISION_CONFLICT: "REVISION_CONFLICT",
+  AI_NATIVE_IDEMPOTENCY_CONFLICT: "IDEMPOTENCY_CONFLICT",
+  AI_NATIVE_CSRF_REJECTED: "CSRF",
+};
+
+/** Every code this mapper classifies, for exhaustiveness tests. */
+export const AI_NATIVE_CODES = Object.keys(CODES) as AiNativeErrorCode[];
+
+const KIND_STATE: Record<Kind, ResearchState["state"]> = {
+  /* The flag is off: the module answers 404 everywhere. Not a denial of this
+     reader, not a failure to retry — the capability is not offered here. */
+  NOT_ENABLED: "unavailable",
+  NOT_FOUND: "denied",
+  INVALID: "terminal",
+  UNAVAILABLE: "unavailable",
+  CAPACITY: "failed-retryable",
+  REVISION_CONFLICT: "stale",
+  SUPERSEDED: "stale",
+  IDEMPOTENCY_CONFLICT: "terminal",
+  CSRF: "terminal",
+  /* A task is streaming (DX-37): wait or Stop, then send again. */
+  TASK_BUSY: "failed-retryable",
+  /* The turn moved on (finished, retried elsewhere, or a newer message): reload. */
+  NOT_RETRYABLE: "stale",
+};
+
+/** The screen's sentences this module needs beyond the shared Research copy. */
+export const AI_NATIVE_COPY = {
+  notEnabled: "AI Native is not available in your current workspace.",
+  unavailable: "The AI Native service did not answer. Try again.",
+  capacity: "Too many views are following this session right now. Try again in a moment.",
+  revisionConflict: "The session context changed in another view. Reload it to see the current revision; your text is kept.",
+  superseded: "This question was answered or replaced elsewhere. Reload the session to see the current one.",
+  idempotencyConflict: "This request reused a key from a different request. Nothing was sent twice.",
+  csrf: "The request was refused because this page is out of date. Reload the page and try again.",
+  taskBusy: "The agent is still answering in this session. Stop it or wait for the reply, then send again.",
+  notRetryable: "This turn can no longer be retried: it finished, was already retried, or a newer message replaced it. Reload the session.",
+} as const;
+
+const KIND_COPY: Partial<Record<Kind, string>> = {
+  NOT_ENABLED: AI_NATIVE_COPY.notEnabled,
+  UNAVAILABLE: AI_NATIVE_COPY.unavailable,
+  CAPACITY: AI_NATIVE_COPY.capacity,
+  REVISION_CONFLICT: AI_NATIVE_COPY.revisionConflict,
+  SUPERSEDED: AI_NATIVE_COPY.superseded,
+  IDEMPOTENCY_CONFLICT: AI_NATIVE_COPY.idempotencyConflict,
+  CSRF: AI_NATIVE_COPY.csrf,
+  TASK_BUSY: AI_NATIVE_COPY.taskBusy,
+  NOT_RETRYABLE: AI_NATIVE_COPY.notRetryable,
+};
+
+export interface AiNativeRefusal {
+  code: string | null;
+  /** Fixed screen copy for the resolved state. Never the server's text. */
+  message: string;
+  /** The server's own sentence, for a details disclosure only. */
+  detail: string | null;
+  status: number;
+  requestId: string | null;
+  state: ResearchState["state"];
+  mayRetry: boolean;
+  sessionExpired: boolean;
+  /** 403 and 404 alike (F-04): the addressed object cannot be shown here. */
+  notFound: boolean;
+  /** The feature flag is off (`AI_NATIVE_NOT_ENABLED`). */
+  notEnabled: boolean;
+  /** A compare-and-set lost: reload the snapshot, keep the reader's input. */
+  conflict: "REVISION" | "SUPERSEDED" | null;
+}
+
+export function toAiNativeRefusal(error: unknown): AiNativeRefusal {
+  if (!(error instanceof PortalApiError)) {
+    return {
+      code: null,
+      message: REFUSAL_COPY.transport,
+      detail: error instanceof Error ? error.message || null : null,
+      status: 0,
+      requestId: null,
+      state: "failed-retryable",
+      mayRetry: true,
+      sessionExpired: false,
+      notFound: false,
+      notEnabled: false,
+      conflict: null,
+    };
+  }
+  const { status, code } = error;
+  const sessionExpired = status === 401;
+  if (sessionExpired) reportSessionExpired();
+
+  const kind: Kind | null = code !== null && code in CODES ? CODES[code as AiNativeErrorCode] : null;
+  const state = kind ? KIND_STATE[kind] : stateOfStatus(status);
+  const message = sessionExpired
+    ? REFUSAL_COPY.session
+    : (kind ? KIND_COPY[kind] : undefined) ??
+      (state === "unavailable" ? AI_NATIVE_COPY.unavailable : undefined) ??
+      REFUSAL_COPY[state] ??
+      REFUSAL_COPY.terminal;
+
+  return {
+    code,
+    message,
+    detail: error.message || null,
+    status,
+    requestId: error.requestId,
+    state,
+    mayRetry: state === "unavailable" ? kind !== "NOT_ENABLED" : state === "stale" || state === "failed-retryable",
+    sessionExpired,
+    notFound: (status === 403 || status === 404) && state === "denied",
+    notEnabled: kind === "NOT_ENABLED",
+    conflict: kind === "REVISION_CONFLICT" ? "REVISION" : kind === "SUPERSEDED" ? "SUPERSEDED" : null,
+  };
+}
+
+/** The panel state a refusal resolves to; the server's text rides as detail. */
+export function aiNativeRefusalState(refusal: AiNativeRefusal, retainsContent = false): ResearchState {
+  return {
+    state: refusal.state,
+    reason: refusal.message,
+    detail: refusalDetail(refusal),
+    mayRetry: refusal.mayRetry,
+    retainsContent,
+  };
+}

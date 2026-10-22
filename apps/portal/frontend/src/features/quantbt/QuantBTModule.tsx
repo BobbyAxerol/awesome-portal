@@ -252,7 +252,7 @@ function LegacyTabRedirect() {
 
 /** The Research Loop screens mounted through P20. */
 const RESEARCH_SCREEN =
-  /\/research\/quantbt(?:\/?$|\/(journey|atlas|alpha-import|alphas\/[^/]+\/(lineage|compare)|compare|release-candidates\/[^/]+|runs\/new|runs\/[^/]+\/(progress|evidence|split|search|freeze|execute|report|release-candidate)|runs)\/?$)/;
+  /\/research\/quantbt(?:\/?$|\/(journey|atlas|alpha-import|alphas\/[^/]+\/(lineage|compare)|compare|release-candidates\/[^/]+|runs\/new|runs\/[^/]+\/(progress|evidence|split|search|freeze|execute|report|release-candidate)|runs|ai-native(\/.*)?)\/?$)/;
 
 /** Research screens that draw their own HiFi frame (padding, max width): 01, 03, 04, 05, 06, 07, 08 (E2), 14 (E6). */
 const OWN_FRAME_SCREEN =

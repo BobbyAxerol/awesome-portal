@@ -1,0 +1,46 @@
+/**
+ * AI Native Loop — route builders (ANX-01, API_AND_TOOL §9).
+ *
+ * The module mounts under the QuantBT module (`ai-native/*`, before `:tab`),
+ * so every path here is built from `QUANTBT_ROOT` rather than spelled again.
+ *
+ * What this file never does: parse a session id. Ids are opaque server values
+ * (`ses_…`); they are percent-encoded into the path and read back by the
+ * router, never split, compared or validated in the browser.
+ */
+
+import { QUANTBT_ROOT } from "../quantbt/routes";
+
+/** `/research/quantbt/ai-native` — 00 Loop Map. */
+export const AI_NATIVE_ROOT = `${QUANTBT_ROOT}/ai-native`;
+
+/** `/research/quantbt/ai-native/start` — 01 Start research, no session yet. */
+export const AI_NATIVE_START = `${AI_NATIVE_ROOT}/start`;
+
+/** 01 bound to one session. */
+export function sessionPath(sessionId: string): string {
+  return `${AI_NATIVE_ROOT}/s/${encodeURIComponent(sessionId)}`;
+}
+
+/** 00 opened on its capability card (01's route chip links here). */
+export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
+
+/**
+ * The navigation target keys ANX-01 can resolve locally. A key outside this
+ * list is rejected (00-A09, UXB-T096) — the browser never builds a route from
+ * a string the server or the model sent.
+ */
+export const NAVIGATION_TARGETS = {
+  ai_native_loop: () => AI_NATIVE_ROOT,
+  ai_native_start: () => AI_NATIVE_START,
+  ai_native_session: (ref: string | null) => (ref ? sessionPath(ref) : null),
+} as const;
+
+export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;
+
+/** The route for an allowlisted target, or null when the key is not one of ours. */
+export function resolveNavigationTarget(targetKey: string, ref: string | null): string | null {
+  if (!Object.prototype.hasOwnProperty.call(NAVIGATION_TARGETS, targetKey)) return null;
+  const build = NAVIGATION_TARGETS[targetKey as NavigationTargetKey] as (ref: string | null) => string | null;
+  return build(ref);
+}

@@ -1,0 +1,482 @@
+/**
+ * AI Native Loop — ConversationStore (01_IA §19.1, §19.2).
+ *
+ * Owns turns, the streaming partial text and the unsent composer. It loads
+ * the session's Activity once, then follows the event stream from that
+ * cursor; a gap is answered by reading the snapshot and the Activity after the
+ * cursor again — never by replaying a command.
+ *
+ * The composer draft is local to this tab (`sessionStorage`, keyed by actor
+ * and session) and is shown as `Unsaved`: it is never treated as persisted and
+ * never sent anywhere until the reader presses Send.
+ *
+ * `Retry turn` asks for a new attempt of the failed or stopped agent turn
+ * through its own action `turns.retry` (`aiNativeTurnRetryV1`, DX-30, DX-39,
+ * DX-52); it never sends the text again as a new message. While the agent is
+ * answering, Send carries the server's `TASK_BUSY` reason and Stop stays
+ * offered (DX-37).
+ *
+ * Ask / Build is the session's mode (F2-05): with a session, a switch is a
+ * `context.update { mode }` and the snapshot's `context.mode` is what the
+ * composer shows, so a reload restores it; before a session it is the mode
+ * the first Send creates the session with. The snapshot is read again on
+ * `snapshot.invalidated` (F2-04), which the server appends with every context,
+ * interaction, task or attempt change. A question card does not wait for that
+ * read: `interaction.requested` / `interaction.answered` update it at once and
+ * its reply affordance follows the event until the snapshot catches up (F3 N3).
+ *
+ * What this store never owns: dispatch permission (the snapshot's affordances
+ * and the server decide), approval validity, or a turn status the server did
+ * not send. The reader's own message is shown as `SENDING` until its receipt.
+ */
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { researchState, type ResearchState } from "../../../research/state";
+import { findAffordance, type DispatchOutcome } from "../api/actionDispatcher";
+import { ACTIVITY_PAGE_LIMIT, aiNativeApi, newClientKey, NOT_MODIFIED } from "../api/aiNativeClient";
+import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
+import { useEventStream, type TransportState } from "../api/eventStream";
+import type { ActionAffordance, AiNativeEvent, EventType, Interaction, InteractionAnswer, SessionMode, TaskControl } from "../api/types";
+import { sessionPath } from "../routes";
+import {
+  adoptInteraction,
+  adoptReceipt,
+  addLocalUserTurn,
+  applyActivityItem,
+  applyEvent,
+  applyUnknown,
+  dropLocalTurn,
+  EMPTY_PROJECTION,
+  failedTurnText,
+  replyAffordanceFor,
+  retryTarget,
+  type ConversationProjection,
+} from "./conversation";
+import { reasonText } from "./axes";
+import { useWorkspace } from "./WorkspaceStore";
+
+/** At most this many Activity pages are read on load; the stream covers the rest. */
+export const MAX_ACTIVITY_PAGES = 20;
+
+/**
+ * Events after which the snapshot projection is read again: the server's
+ * `snapshot.invalidated` (F2-04), appended in the same write as every context
+ * patch, interaction change (F3 N3), Task move and attempt end — one read per
+ * change, not one per event.
+ */
+export const SNAPSHOT_EVENTS: ReadonlySet<EventType> = new Set<EventType>(["snapshot.invalidated"]);
+
+export function draftStorageKey(actor: string, sessionId: string | null): string {
+  return `ai-native:draft:${actor}:${sessionId ?? "new"}`;
+}
+
+export function readDraft(actor: string, sessionId: string | null): string {
+  try {
+    return window.sessionStorage.getItem(draftStorageKey(actor, sessionId)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function writeDraft(actor: string, sessionId: string | null, text: string): void {
+  try {
+    if (text) window.sessionStorage.setItem(draftStorageKey(actor, sessionId), text);
+    else window.sessionStorage.removeItem(draftStorageKey(actor, sessionId));
+  } catch {
+    /* storage unavailable: the draft lives in this page only */
+  }
+}
+
+/** Reads the Activity pages after `afterSeq`, bounded by MAX_ACTIVITY_PAGES. */
+export async function readActivityAfter(
+  sessionId: string,
+  afterSeq: number,
+  signal?: AbortSignal,
+): Promise<{ items: AiNativeEvent[]; truncated: boolean }> {
+  const items: AiNativeEvent[] = [];
+  let cursor = afterSeq;
+  for (let page = 0; page < MAX_ACTIVITY_PAGES; page += 1) {
+    const answer = await aiNativeApi.activity(sessionId, { afterSeq: cursor, limit: ACTIVITY_PAGE_LIMIT, signal });
+    if (answer === NOT_MODIFIED) break;
+    items.push(...answer.body.items);
+    if (!answer.body.has_more || answer.body.next_after_seq === null) return { items, truncated: false };
+    cursor = answer.body.next_after_seq;
+  }
+  return { items, truncated: true };
+}
+
+export interface ConversationValue {
+  projection: ConversationProjection;
+  activityState: ResearchState;
+  activityTruncated: boolean;
+  transport: TransportState;
+  reconnect: () => void;
+  draft: string;
+  setDraft: (text: string) => void;
+  unsaved: boolean;
+  mode: SessionMode;
+  setMode: (mode: SessionMode) => void;
+  /** Why the last mode switch was not saved (the composer keeps the previous mode). */
+  modeRefusal: AiNativeRefusal | null;
+  sending: boolean;
+  /** Why the last Send was not accepted; the composer kept the text. */
+  sendRefusal: AiNativeRefusal | null;
+  /** Why Send cannot be pressed right now, in words; null when it can. */
+  sendBlockedReason: string | null;
+  send: () => Promise<void>;
+  /** The failed or stopped agent turn `Retry turn` asks a new attempt of (DX-30, DX-39), or null. */
+  retryTurnId: string | null;
+  /** The snapshot's `turns.retry` affordance (DX-52), or null when it offers none. */
+  retryAffordance: ActionAffordance | null;
+  /** The user's text of the failed turn when this view holds it (shown, never re-sent). */
+  retryText: string | null;
+  retryTurn: () => Promise<void>;
+  control: (control: TaskControl) => Promise<DispatchOutcome<unknown> | null>;
+  reply: (interaction: Interaction, answers: InteractionAnswer[] | null) => Promise<DispatchOutcome<unknown> | null>;
+  /** The reply affordance of one question card (F3 N3): the event's word until the snapshot has read past it. */
+  replyAffordance: (interaction: Interaction) => ActionAffordance | null;
+  /** The last refusal of a control or reply (shown beside the controls). */
+  actionRefusal: AiNativeRefusal | null;
+  /** A control the server answered but did not apply, with its typed reason. */
+  controlNote: string | null;
+}
+
+const ConversationContext = createContext<ConversationValue | null>(null);
+
+export function ConversationProvider({
+  children,
+  EventSourceImpl,
+}: {
+  children: ReactNode;
+  EventSourceImpl?: typeof EventSource;
+}) {
+  const workspace = useWorkspace();
+  const { actor, sessionId, snapshot, dispatcher } = workspace;
+  const navigate = useNavigate();
+
+  const [projection, setProjection] = useState<ConversationProjection>(EMPTY_PROJECTION);
+  const projectionRef = useRef(projection);
+  projectionRef.current = projection;
+  const [activityState, setActivityState] = useState<ResearchState>(researchState({ kind: "ok", rowCount: 0 }));
+  const [activityTruncated, setActivityTruncated] = useState(false);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [draft, setDraftState] = useState(() => readDraft(actor, sessionId));
+  /* Before a session: the mode the first Send creates it with. With a session: a switch in flight. */
+  const [draftMode, setDraftMode] = useState<SessionMode>("ASK");
+  const [pendingMode, setPendingMode] = useState<SessionMode | null>(null);
+  const [modeRefusal, setModeRefusal] = useState<AiNativeRefusal | null>(null);
+  const mode: SessionMode = pendingMode ?? snapshot?.context.mode ?? draftMode;
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const [sendRefusal, setSendRefusal] = useState<AiNativeRefusal | null>(null);
+  const [actionRefusal, setActionRefusal] = useState<AiNativeRefusal | null>(null);
+  const [controlNote, setControlNote] = useState<string | null>(null);
+  /** A session this store just created: arriving on its route is not a new session. */
+  const adopted = useRef<string | null>(null);
+
+  const refetchRef = useRef(workspace.refetchSnapshot);
+  refetchRef.current = workspace.refetchSnapshot;
+
+  /* A new session (not the one this store just created) starts from nothing. */
+  useEffect(() => {
+    /* The session this store just created keeps the composer as it is: the
+       message in flight came from it, and a refused send must not lose it. */
+    if (sessionId !== null && sessionId === adopted.current) return;
+    setDraftState(readDraft(actor, sessionId));
+    setProjection(EMPTY_PROJECTION);
+    setCursor(null);
+    setSendRefusal(null);
+    setActionRefusal(null);
+    setPendingMode(null);
+    setModeRefusal(null);
+  }, [actor, sessionId]);
+
+  /* A switch is settled once the snapshot carries it. */
+  const snapshotMode = snapshot?.context.mode ?? null;
+  useEffect(() => {
+    if (pendingMode !== null && snapshotMode === pendingMode) setPendingMode(null);
+  }, [pendingMode, snapshotMode]);
+
+  /* Load the Activity once per session, then open the stream at its cursor. */
+  useEffect(() => {
+    if (sessionId === null) {
+      setActivityState(researchState({ kind: "ok", rowCount: 0 }));
+      return;
+    }
+    const controller = new AbortController();
+    setActivityState(researchState({ kind: "in-flight", hasAcceptedResponse: false }));
+    readActivityAfter(sessionId, projectionRef.current.lastSeq, controller.signal)
+      .then(({ items, truncated }) => {
+        if (controller.signal.aborted) return;
+        setProjection((current) => items.reduce(applyActivityItem, current));
+        setActivityTruncated(truncated);
+        setActivityState(researchState({ kind: "ok", rowCount: Math.max(items.length, 1) }));
+        setCursor(items.length > 0 ? items[items.length - 1].sequence : projectionRef.current.lastSeq);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setActivityState(aiNativeRefusalState(toAiNativeRefusal(error)));
+        /* The conversation still works without the history: follow from now. */
+        setCursor(projectionRef.current.lastSeq);
+      });
+    return () => controller.abort();
+  }, [sessionId]);
+
+  const recovering = useRef(false);
+  const stream = useEventStream(
+    sessionId,
+    cursor,
+    {
+      onEvent: (event) => {
+        setProjection((current) => applyEvent(current, event));
+        if (SNAPSHOT_EVENTS.has(event.type)) void refetchRef.current();
+      },
+      onUnknown: (sequence, type) => setProjection((current) => applyUnknown(current, sequence, type)),
+      onGap: () => {
+        /* Read, never replay: the snapshot and the Activity after our cursor. */
+        if (recovering.current || sessionId === null) return;
+        recovering.current = true;
+        void refetchRef.current();
+        readActivityAfter(sessionId, projectionRef.current.lastSeq)
+          .then(({ items, truncated }) => {
+            setProjection((current) => items.reduce(applyActivityItem, current));
+            if (truncated) setActivityTruncated(true);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            recovering.current = false;
+            setCursor(projectionRef.current.lastSeq);
+            stream.reconnect();
+          });
+      },
+    },
+    EventSourceImpl,
+  );
+
+  const setDraft = useCallback(
+    (text: string) => {
+      setDraftState(text);
+      writeDraft(actor, sessionId, text);
+    },
+    [actor, sessionId],
+  );
+
+  /* Before a session exists the first Send creates it in the server's default
+     workspace (DX-28): nothing blocks it here. */
+  const sendBlockedReason = useMemo(() => {
+    const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
+    if (affordance && !affordance.enabled) return reasonText(affordance.reason_code);
+    return null;
+  }, [snapshot]);
+
+  const sendText = useCallback(
+    async (text: string, fromDraft: boolean) => {
+      const body = text.trim();
+      if (!body || sendingRef.current) return;
+      sendingRef.current = true;
+      setSending(true);
+      setSendRefusal(null);
+      const clientMessageId = newClientKey();
+      setProjection((current) => addLocalUserTurn(current, clientMessageId, body));
+      let targetSession = sessionId;
+      /* A refused send keeps the text under the session it was meant for. */
+      const keepDraft = () => {
+        if (fromDraft && targetSession !== sessionId) writeDraft(actor, targetSession, text);
+      };
+      try {
+        let revision = snapshot?.context.revision ?? null;
+        if (targetSession === null) {
+          const workspaceId = workspace.knownWorkspaceId;
+          const created = await aiNativeApi.createSession({
+            ...(workspaceId !== null ? { workspace_id: workspaceId } : {}),
+            mode,
+            idempotency_key: newClientKey(),
+            ...(workspace.selectionRefs.length > 0 ? { initial_context: { refs: workspace.selectionRefs } } : {}),
+          });
+          targetSession = created.session.session_id;
+          revision = created.session.context_revision;
+          adopted.current = targetSession;
+          navigate(sessionPath(targetSession), { replace: true });
+        }
+        const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
+        const outcome = await dispatcher.dispatch(
+          affordance,
+          { action_id: "conversation.send", sessionId: targetSession, text: body, mode, clientMessageId },
+          revision,
+        );
+        if (outcome.kind === "ok") {
+          setProjection((current) => adoptReceipt(current, clientMessageId, outcome.value));
+          if (fromDraft) {
+            writeDraft(actor, sessionId, "");
+            writeDraft(actor, targetSession, "");
+            setDraftState("");
+          }
+          if (!outcome.applied) void refetchRef.current();
+          return;
+        }
+        setProjection((current) => dropLocalTurn(current, clientMessageId));
+        keepDraft();
+        if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+        if (outcome.kind === "refused" || outcome.kind === "conflict") setSendRefusal(outcome.refusal);
+      } catch (error) {
+        setProjection((current) => dropLocalTurn(current, clientMessageId));
+        keepDraft();
+        setSendRefusal(toAiNativeRefusal(error));
+      } finally {
+        sendingRef.current = false;
+        setSending(false);
+      }
+    },
+    [actor, dispatcher, mode, navigate, sessionId, snapshot, workspace],
+  );
+
+  const setMode = useCallback(
+    async (next: SessionMode) => {
+      setModeRefusal(null);
+      if (sessionId === null || snapshot === null) {
+        setDraftMode(next);
+        return;
+      }
+      if (next === mode) return;
+      setPendingMode(next);
+      const outcome = await dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+        action_id: "context.update",
+        sessionId,
+        mode: next,
+      });
+      if (outcome.kind === "ok") {
+        void refetchRef.current();
+        return;
+      }
+      setPendingMode(null);
+      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+      if (outcome.kind === "refused" || outcome.kind === "conflict") setModeRefusal(outcome.refusal);
+    },
+    [dispatcher, mode, sessionId, snapshot, workspace],
+  );
+
+  const send = useCallback(() => sendText(draft, true), [draft, sendText]);
+  const retryText = failedTurnText(projection);
+  /* The view's own failed / stopped attempt first; else the turn the server names (history cut). */
+  const listedRetry = snapshot ? findAffordance(snapshot.available_actions, "turns.retry") : null;
+  const retryTurnId = retryTarget(projection) ?? listedRetry?.target_ref ?? null;
+  const retryAffordance = snapshot
+    ? (retryTurnId !== null ? findAffordance(snapshot.available_actions, "turns.retry", retryTurnId) : null) ?? listedRetry
+    : null;
+  const retryTurn = useCallback(async () => {
+    if (retryTurnId === null || sessionId === null || sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setSendRefusal(null);
+    try {
+      /* DX-52: its own action gates it; the server answers with a new attempt of the same turn. */
+      const outcome = await dispatcher.dispatch(retryAffordance, { action_id: "turns.retry", turnId: retryTurnId });
+      if (outcome.kind === "ok") {
+        void refetchRef.current();
+        return;
+      }
+      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+      if (outcome.kind === "refused" || outcome.kind === "conflict") setSendRefusal(outcome.refusal);
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  }, [dispatcher, retryAffordance, retryTurnId, sessionId, workspace]);
+
+  const control = useCallback(
+    async (kind: TaskControl) => {
+      const taskId = snapshot?.selected.task_id ?? null;
+      if (!snapshot || taskId === null) return null;
+      const affordance =
+        findAffordance(snapshot.available_actions, "tasks.control", taskId) ??
+        findAffordance(snapshot.available_actions, "tasks.control");
+      const outcome = await dispatcher.dispatch(affordance, { action_id: "tasks.control", taskId, control: kind });
+      if (outcome.kind === "refused") setActionRefusal(outcome.refusal);
+      else setActionRefusal(null);
+      setControlNote(
+        outcome.kind === "ok" && !outcome.value.applied
+          ? `${kind} not applied · ${outcome.value.reason_code ?? "no reason given"}`
+          : outcome.kind === "ok"
+            ? `${kind} applied · task ${outcome.value.task.state}`
+            : null,
+      );
+      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+      if (outcome.kind === "ok") void refetchRef.current();
+      return outcome;
+    },
+    [dispatcher, snapshot, workspace],
+  );
+
+  const replyAffordance = useCallback(
+    (interaction: Interaction) =>
+      replyAffordanceFor(
+        snapshot?.available_actions ?? null,
+        snapshot?.event_cursor ?? null,
+        interaction,
+        projection.interactionAt[interaction.interaction_id] ?? null,
+      ),
+    [projection.interactionAt, snapshot],
+  );
+
+  const reply = useCallback(
+    async (interaction: Interaction, answers: InteractionAnswer[] | null) => {
+      const affordance = replyAffordance(interaction);
+      const outcome = await dispatcher.dispatch(
+        affordance,
+        {
+          action_id: "interactions.reply",
+          interactionId: interaction.interaction_id,
+          revision: interaction.revision,
+          ...(answers === null ? { skipped: true } : { answers }),
+        },
+        interaction.context_revision,
+      );
+      if (outcome.kind === "refused") setActionRefusal(outcome.refusal);
+      else setActionRefusal(null);
+      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+      if (outcome.kind === "ok") {
+        /* The server's copy carries the recorded answer (B7); the card keeps it in place. */
+        setProjection((current) => adoptInteraction(current, outcome.value.interaction));
+        void refetchRef.current();
+      }
+      return outcome;
+    },
+    [dispatcher, replyAffordance, workspace],
+  );
+
+  const value: ConversationValue = {
+    projection,
+    activityState,
+    activityTruncated,
+    transport: stream.transport,
+    reconnect: stream.reconnect,
+    draft,
+    setDraft,
+    unsaved: draft.trim().length > 0,
+    mode,
+    setMode: (next) => void setMode(next),
+    modeRefusal,
+    sending,
+    sendRefusal,
+    sendBlockedReason,
+    send,
+    retryTurnId,
+    retryAffordance,
+    retryText,
+    retryTurn,
+    control,
+    reply,
+    replyAffordance,
+    actionRefusal,
+    controlNote,
+  };
+  return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;
+}
+
+export function useConversation(): ConversationValue {
+  const value = useContext(ConversationContext);
+  if (!value) throw new Error("useConversation must be used inside ConversationProvider");
+  return value;
+}

@@ -1,0 +1,67 @@
+/**
+ * AI Native Loop — module root (ANX-01, API_AND_TOOL §9).
+ *
+ * Mounted by the QuantBT module at `ai-native/*` (one additive route line,
+ * lazy like every other screen there). Routes:
+ *
+ *   /research/quantbt/ai-native              00 Loop Map
+ *   /research/quantbt/ai-native/start        01 Start research, no session
+ *   /research/quantbt/ai-native/s/:sessionId 01 bound to one session
+ *
+ * The stores live above the routes, so the first Send — which creates the
+ * session and moves `/start` to `/s/:id` — keeps its conversation state.
+ *
+ * When the server's flag is off every route answers `404
+ * AI_NATIVE_NOT_ENABLED`; the module then renders one typed `unavailable`
+ * panel with the neutral sentence instead of a screen that cannot work.
+ *
+ * What this module never does: read authority from storage, render a fixture
+ * switcher, or build a route from a string it was sent.
+ */
+
+import { Navigate, Route, Routes, useMatch } from "react-router-dom";
+
+import { useSession } from "../../auth/session";
+import { toAiNativeRefusal } from "./api/aiNativeRefusal";
+import { actorKey, SESSION_WORKSPACE } from "./api/queryKeys";
+import { AI_NATIVE_ROOT } from "./routes";
+import { LoopMap } from "./screens/LoopMap";
+import { StartResearch } from "./screens/StartResearch";
+import { NeutralUnavailable } from "./shell/StateNotice";
+import { ConversationProvider } from "./state/ConversationStore";
+import { ViewStateProvider } from "./state/ViewStateStore";
+import { useSessionList, WorkspaceProvider } from "./state/WorkspaceStore";
+import "./aiNative.css";
+
+export function AiNativeModule() {
+  const { principal } = useSession();
+  const actor = actorKey(principal?.principalId);
+  const match = useMatch(`${AI_NATIVE_ROOT}/s/:sessionId`);
+  const sessionId = match?.params.sessionId ?? null;
+
+  /* The list read is also the flag probe: one GET, shared with 00's Resume. */
+  const list = useSessionList(actor);
+  const refusal = list.error ? toAiNativeRefusal(list.error) : null;
+  if (refusal?.notEnabled) {
+    return (
+      <div className="an-root">
+        <NeutralUnavailable refusal={refusal} title="AI Native Loop" />
+      </div>
+    );
+  }
+
+  return (
+    <ViewStateProvider actor={actor}>
+      <WorkspaceProvider actor={actor} sessionId={sessionId}>
+        <ConversationProvider>
+          <Routes>
+            <Route index element={<LoopMap actor={actor} workspaceKey={SESSION_WORKSPACE} />} />
+            <Route path="start" element={<StartResearch />} />
+            <Route path="s/:sessionId" element={<StartResearch />} />
+            <Route path="*" element={<Navigate to={AI_NATIVE_ROOT} replace />} />
+          </Routes>
+        </ConversationProvider>
+      </WorkspaceProvider>
+    </ViewStateProvider>
+  );
+}

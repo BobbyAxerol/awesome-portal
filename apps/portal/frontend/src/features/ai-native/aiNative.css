@@ -1,0 +1,1015 @@
+/*
+ * AI Native Loop — screen styles (hi-fi `AI Native 00 Loop Map.dc.html`,
+ * `AI Native 01 Start Research.dc.html`, v5.0).
+ *
+ * The hi-fi's class vocabulary (.chip, .btn, .kv, .msg, .acard, .lbl, .tab)
+ * reproduced under an `an-` prefix so nothing leaks into other modules, with
+ * every colour a token from styles/tokens.css. The hi-fi mirrors the portal
+ * topbar and rail; the product has the real ones, so only the
+ * `data-portal-content` part is reproduced here.
+ *
+ * Never here: a raw colour, a gradient, a glow, or a transition beyond the
+ * hi-fi's 120 ms colour change (removed under reduced motion).
+ */
+
+/* The module owns its frame like the Research screens that draw their own. */
+.portal-content:has(.an-root) {
+  padding: 0;
+  max-width: none;
+}
+
+.an-root {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: normal;
+  color: var(--ink);
+  background: var(--paper);
+}
+.an-root button {
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 120ms cubic-bezier(0.2, 0, 0.2, 1),
+    background-color 120ms cubic-bezier(0.2, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .an-root button {
+    transition: none;
+  }
+}
+.an-root a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.an-root a:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+.an-root button:focus-visible,
+.an-root a:focus-visible,
+.an-root textarea:focus-visible,
+.an-root input:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--paper-raised),
+    0 0 0 4px var(--accent);
+}
+
+.an-root .mono {
+  font-family: var(--font-mono);
+}
+.an-serif {
+  font-family: var(--font-display);
+}
+.an-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.an-faint {
+  color: var(--ink-soft);
+}
+.an-absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.an-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-e1);
+}
+
+/* --- chips (one chip = one axis value) ---------------------------------- */
+.an-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  white-space: nowrap;
+}
+.an-chip.teal {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.an-chip.gold {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+  background: var(--paper);
+}
+.an-chip.gold.dash {
+  border-style: dashed;
+}
+.an-chip.green {
+  border-color: var(--good);
+  color: var(--good);
+  background: var(--good-bg);
+}
+.an-chip.red {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+.an-chip.grey {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  color: var(--ink-soft);
+  background: var(--paper);
+}
+a.an-chip:hover {
+  text-decoration: none;
+}
+
+/* --- buttons ------------------------------------------------------------ */
+.an-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  padding: 5px 10px;
+  font-size: 11.5px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.an-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.an-btn.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.an-btn.quiet {
+  border-color: transparent;
+  color: var(--ink-soft);
+  background: transparent;
+}
+.an-btn:disabled {
+  color: var(--ink-faint);
+  background: var(--paper-sunken);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+.an-btn.quiet:disabled {
+  background: transparent;
+  border-color: transparent;
+}
+a.an-btn:hover {
+  text-decoration: none;
+}
+.an-action {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.an-reason {
+  flex-basis: 100%;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+/* The server's reason_detail (DX-31): a disclosure under the reason line, never the headline. */
+.an-reason-detail {
+  flex-basis: 100%;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+.an-reason-detail > summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.an-tab {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  border-bottom: 2px solid transparent;
+}
+.an-tablist {
+  display: flex;
+  align-items: center;
+}
+.an-tab-static,
+.an-tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+  font-weight: 500;
+}
+
+.an-kv {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11px;
+  padding: 3px 0;
+}
+.an-kv .k {
+  width: 120px;
+  flex: none;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.an-kv .v {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-kv .v.absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* ===== 00 Loop Map ====================================================== */
+.an-map {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.an-map-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.an-map-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.an-map-lead {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 300;
+  color: var(--ink);
+}
+.an-entries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.an-entry {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-entry-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.an-entry-text {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.an-entry-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.an-note {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+.an-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.an-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.an-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.an-table th {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-soft);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+}
+.an-table td {
+  padding: 7px 12px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-loop {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+}
+.an-loop .k {
+  width: 84px;
+  flex: none;
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+.an-empty-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px;
+}
+.an-capability {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 12px;
+}
+.an-capability-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* ===== 01 shell ========================================================= */
+/* The 01 frame fills the content box under the topbar edge to edge. With the
+   QuantBT module header gone on AI Native routes (DX-34), the shell's content
+   gutter is the only thing between the topbar and the frame, so this route
+   owns it — the same rule researchScreen.css applies to own-frame screens. */
+.portal-content:has(.an-shell) {
+  padding: 0;
+  max-width: none;
+}
+/* DX-41: the 01 frame owns its type scale, so the RESEARCH_SCREEN match that
+   wraps AI Native routes (DX-34) never restyles 00/01 text. */
+.an-shell {
+  font-size: 13px;
+  line-height: 1.4;
+  height: calc(100vh - var(--topbar-h));
+  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.an-header {
+  flex: none;
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.an-header-row1 {
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 2px 16px;
+}
+.an-header-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.an-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 18px;
+}
+.an-step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+.an-step[aria-current="page"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.an-step.off {
+  color: var(--ink-faint);
+}
+.an-header-row2 {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.an-identity-head {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.an-identity-rest {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.an-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* left rail: Layers / Tools */
+.an-left {
+  flex: none;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.an-tabs {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.an-left-body {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.an-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 11.5px;
+}
+.an-layer-row.none {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-layer-row .meta {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--ink-soft);
+  margin-left: auto;
+}
+.an-inspector {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+}
+
+/* centre: toolbar, chart or data card, range bar, dock */
+.an-centre {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.an-toolbar {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.an-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.an-chart {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-bottom: 1px solid var(--line-soft);
+  position: relative;
+}
+.an-chart-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.an-data-card-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.an-dataset {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-dataset.on {
+  background: var(--accent-soft);
+}
+.an-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-raised);
+  padding: 0;
+}
+.an-radio[aria-checked="true"] {
+  border: 5px solid var(--accent);
+}
+.an-symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  padding: 2px 6px;
+}
+.an-symbol[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.an-clock {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.an-clock[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.an-range {
+  flex: none;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* N2: the chart status strip under the toolbar — own row, full width, range-bar typography. */
+.an-chart-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 10.5px;
+}
+.an-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-raised);
+}
+.an-dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-dock-status {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* agent column */
+.an-agent {
+  flex: none;
+  border-left: 1px solid var(--line);
+  background: var(--paper-raised);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.an-agent-body {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.an-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-msg .who {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.an-msg .who .agent {
+  color: var(--accent);
+  font-weight: 600;
+}
+.an-msg .txt {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.an-acard {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.an-acard .ah {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-raised);
+}
+.an-acard .ah .t {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+}
+.an-acard .ab {
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-acard .af {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper-raised);
+}
+.an-line {
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-line.rule {
+  border-top: 1px solid var(--line-soft);
+}
+.an-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-sunken);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+.an-activity {
+  padding: 4px 12px;
+}
+.an-activity-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+/* DX-43: one compact row (hi-fi padding 2px 8px, 10.5px), one reason line under it. */
+.an-controls .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.an-controls .row .an-btn {
+  padding: 2px 8px;
+  font-size: 10.5px;
+}
+.an-controls-reason {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+.an-composer {
+  flex: none;
+  position: relative;
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-composer textarea {
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--paper);
+}
+/* DX-45 / B4: one row that never wraps; reasons live on the line below it (N1: two lines at most), details under that. */
+.an-composer-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.an-composer-row > .an-btn {
+  flex: none;
+}
+.an-composer-row > .an-btn[aria-label="Actions"] {
+  width: 26px;
+  padding: 3px 0;
+}
+.an-composer-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* N1: the reason line never shrinks inside the composer column; it wraps to two lines at most (full text in the title). */
+.an-composer-reason {
+  flex: none;
+  min-height: 13px;
+  max-height: 26px;
+  font-size: 9.5px;
+  line-height: 13px;
+  color: var(--ink-soft);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.an-composer > .an-reason-detail {
+  flex: none;
+}
+.an-seg {
+  flex: none;
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.an-seg .an-btn {
+  border-radius: 0;
+  border: 0;
+  padding: 3px 10px;
+}
+.an-seg .an-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+/* B2: a continuation segment of the same attempt, under a thin separator. */
+.an-msg.an-cont {
+  padding-top: 0;
+  gap: 4px;
+}
+.an-cont-rule {
+  height: 0;
+  border-top: 1px dashed var(--line);
+  margin: 0 0 6px;
+}
+
+/* DX-46 / F2-08: the manifest and the usage drill-down are disclosures under the curated rows. */
+.an-manifest,
+.an-usage {
+  font-size: 11px;
+}
+.an-manifest {
+  margin-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 6px;
+}
+.an-manifest > summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-usage > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.an-usage > summary::-webkit-details-marker {
+  display: none;
+}
+.an-usage > summary .v {
+  text-decoration: underline dotted;
+}
+.an-usage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0 6px 68px;
+}
+.an-usage-line {
+  font-size: 10px;
+  color: var(--ink);
+}
+.an-usage-attempt {
+  padding-left: 10px;
+  color: var(--ink-soft);
+}
+.an-kv .v[data-state="STALE"] {
+  color: var(--accent-2);
+  font-style: normal;
+}
+.an-kv .v[data-state="DENIED"] {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.an-question {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-option {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+/* footer */
+.an-footer {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  background: var(--paper-sunken);
+  font-size: 10px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Expand (focus chat) */
+.an-expand {
+  position: fixed;
+  inset: var(--topbar-h) 0 0 0;
+  z-index: 40;
+}
+.an-expand-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0.35;
+}
+.an-expand-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(900px, 100%);
+  background: var(--paper-raised);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+/* V11: the expanded conversation keeps a reading measure (hi-fi 70ch, cards 640 px). */
+.an-expand-panel .an-msg {
+  padding: 12px 20px;
+  gap: 8px;
+}
+.an-expand-panel .an-msg .txt {
+  max-width: 70ch;
+}
+.an-expand-panel .an-msg .an-acard {
+  max-width: 640px;
+}
+.an-expand-panel .an-composer {
+  padding: 10px 20px;
+}
+.an-expand-head {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Below ~1440 px the header wraps and the side panes narrow (spec 01 §8.1, v5.0 P3). */
+@media (max-width: 1279px) {
+  .an-entries,
+  .an-capability {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

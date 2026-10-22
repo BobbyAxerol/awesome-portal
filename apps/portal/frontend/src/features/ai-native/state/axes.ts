@@ -1,0 +1,563 @@
+/**
+ * AI Native Loop — snapshot → words (01_IA §17.1, §17.5; spec 00 §4, 01 §4).
+ *
+ * Pure functions, no fetching. Each chip names exactly one axis: Task is never
+ * merged with Approval, Evidence or Review, and no single "Ready" chip spans
+ * them. Every label is a projection of a server value at one snapshot
+ * revision; nothing here counts, sums or infers a state the server did not
+ * send.
+ *
+ * Two rules from the pack that are easy to lose:
+ *
+ *  - an axis the server leaves `null` is shown as a typed absence (`UNBOUND`,
+ *    `NO_PLAN`…), never as `0`, `-` or `N/A`;
+ *  - an enum value this client does not know keeps its raw value and reads
+ *    `<value> · not supported by this client` (01_IA §16.8); it is never
+ *    mapped to a completed or healthy state.
+ */
+
+import type {
+  ActionReasonCode,
+  AiNativeEvent,
+  ContextComponent,
+  ContextComponentKey,
+  ContextManifest,
+  Session,
+  SnapshotAxes,
+  TaskState,
+  UsageSummaryLine,
+} from "../api/types";
+import { CONTEXT_COMPONENT_KEYS } from "../api/types";
+
+export type AxisName =
+  | "task"
+  | "approval"
+  | "plan"
+  | "node"
+  | "run"
+  | "evidence"
+  | "review"
+  | "proposal"
+  | "draft_validation";
+
+export type ChipTone = "teal" | "gold" | "green" | "red" | "grey" | "plain";
+
+export interface AxisChip {
+  axis: AxisName;
+  /** The axis name as the pack spells it in a row (`task`, `evidence`…). */
+  label: string;
+  /** The server's value verbatim, or the typed absence word. */
+  value: string;
+  tone: ChipTone;
+  /** True when the server sent no value for this axis (a typed absence). */
+  absent: boolean;
+  /** One sentence for the accessible title: why it is absent, or what it means. */
+  title: string;
+}
+
+export const TASK_STATES: readonly TaskState[] = [
+  "IDLE",
+  "RUNNING",
+  "WAITING_INPUT",
+  "WAITING_APPROVAL",
+  "WAITING_RESOURCE",
+  "PAUSED",
+  "STOPPED",
+  "COMPLETED",
+  "FAILED",
+] as const;
+
+const TASK_TONE: Record<TaskState, ChipTone> = {
+  IDLE: "plain",
+  RUNNING: "teal",
+  WAITING_INPUT: "gold",
+  WAITING_APPROVAL: "gold",
+  WAITING_RESOURCE: "gold",
+  PAUSED: "plain",
+  STOPPED: "plain",
+  COMPLETED: "green",
+  FAILED: "red",
+};
+
+/** A raw enum value this client does not know (01_IA §16.8). */
+export function unsupported(value: string): string {
+  return `${value} · not supported by this client`;
+}
+
+export function taskChip(state: string | null): AxisChip {
+  if (state === null) {
+    return { axis: "task", label: "task", value: "none yet", tone: "grey", absent: true, title: "no task in this session yet" };
+  }
+  const known = (TASK_STATES as readonly string[]).includes(state);
+  return {
+    axis: "task",
+    label: "task",
+    value: known ? state : unsupported(state),
+    tone: known ? TASK_TONE[state as TaskState] : "grey",
+    absent: false,
+    title: "Task axis · what the agent task is doing",
+  };
+}
+
+/** Typed absence words per nullable axis. */
+const ABSENT: Record<"plan" | "node" | "run" | "proposal", { value: string; title: string }> = {
+  plan: { value: "NO_PLAN", title: "no experiment plan on this branch" },
+  node: { value: "NO_NODE", title: "no plan node selected" },
+  run: { value: "UNBOUND", title: "no run selected" },
+  proposal: { value: "NO_PROPOSAL", title: "no proposal in this scope" },
+};
+
+/** The nine axes of one snapshot, each its own chip, in 01_IA §17.1 order. */
+export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
+  const nullable = (axis: "plan" | "node" | "run" | "proposal", value: unknown): AxisChip =>
+    value === null || value === undefined
+      ? { axis, label: axis, value: ABSENT[axis].value, tone: "grey", absent: true, title: ABSENT[axis].title }
+      : { axis, label: axis, value: String(value), tone: "plain", absent: false, title: `${axis} axis` };
+  return [
+    taskChip(axes.task),
+    { axis: "approval", label: "approval", value: axes.approval, tone: "plain", absent: false, title: "Approval effective · nothing needs approval in this session" },
+    nullable("plan", axes.plan),
+    nullable("node", axes.node),
+    nullable("run", axes.run),
+    { axis: "evidence", label: "evidence", value: axes.evidence, tone: "grey", absent: axes.evidence === "UNBOUND", title: "Evidence readiness · no run, profile or source bound" },
+    { axis: "review", label: "review", value: axes.review, tone: "grey", absent: false, title: "Review · nothing to review without evidence" },
+    nullable("proposal", axes.proposal),
+    { axis: "draft_validation", label: "draft", value: axes.draft_validation, tone: "grey", absent: false, title: "Draft validation · no workspace draft checked" },
+  ];
+}
+
+/** The axes 01 shows (spec 01 §4: no plan, node or run axis on 01). */
+export const START_RESEARCH_AXES: readonly AxisName[] = ["task", "approval", "evidence", "review", "draft_validation"];
+
+/* -------------------------------------------------------------------------
+ * Affordance reasons (DX-31)
+ * ---------------------------------------------------------------------- */
+
+/**
+ * The screen's words for every affordance reason the contract publishes
+ * (DX-31). Exhaustive by type: a new enum value is a contract change and
+ * fails the build here until it has its sentence.
+ */
+export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
+  AI_NATIVE_REASON_NO_SESSION: "no session yet · the first Send creates it",
+  AI_NATIVE_REASON_NO_WORKSPACE: "no workspace is bound to this view",
+  AI_NATIVE_REASON_NO_TASK: "agent idle · no task in this session yet",
+  AI_NATIVE_REASON_TASK_BUSY: "the agent is answering · Stop it or wait for the reply",
+  AI_NATIVE_REASON_TASK_NOT_RUNNING: "agent idle · nothing running",
+  AI_NATIVE_REASON_INTERACTION_STALE: "no open question · it was answered or replaced",
+  AI_NATIVE_REASON_FLAG_OFF: "AI Native is switched off here",
+  AI_NATIVE_REASON_NOT_IN_PHASE: "not available in this phase",
+  AI_NATIVE_REASON_PERMISSION: "your role cannot do this here",
+  AI_NATIVE_REASON_PROVIDER_UNAVAILABLE: "no AI provider is connected",
+  AI_NATIVE_REASON_BUDGET: "the model budget for this session is used up",
+  AI_NATIVE_REASON_NONE: "available",
+};
+
+/** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */
+export function reasonText(reasonCode: ActionReasonCode | string | null): string {
+  if (!reasonCode) return "not available";
+  return (ACTION_REASON_SENTENCES as Record<string, string>)[reasonCode] ?? unsupported(reasonCode);
+}
+
+/* -------------------------------------------------------------------------
+ * Activity rows and the header activity chip
+ * ---------------------------------------------------------------------- */
+
+export interface ActivityRow {
+  sequence: number;
+  atUtcMs: number | null;
+  /** A lowercase Task label (spec 01 §4, DX-44): never a raw enum, never an approval or review word. */
+  label: string;
+  tone: ChipTone;
+  detail: string;
+  /** The raw event and enum values, for the accessible title (DX-44: the raw enum stays here). */
+  title: string;
+}
+
+/**
+ * Spec 01 §4 Task labels (DX-44). Activity rows and the header chip read only
+ * these words (plus the failure words below); the raw value goes to `title`.
+ */
+export const TASK_LABELS = {
+  fetching: "fetching context",
+  waiting: "waiting for input",
+  context: "context updated",
+  draft: "draft created",
+  provider: "provider unavailable",
+  answering: "answering",
+  done: "done",
+} as const;
+
+const TASK_STATE_LABEL: Record<TaskState, string> = {
+  IDLE: TASK_LABELS.waiting,
+  RUNNING: TASK_LABELS.answering,
+  WAITING_INPUT: TASK_LABELS.waiting,
+  WAITING_APPROVAL: TASK_LABELS.waiting,
+  WAITING_RESOURCE: TASK_LABELS.answering,
+  PAUSED: TASK_LABELS.waiting,
+  STOPPED: TASK_LABELS.waiting,
+  COMPLETED: TASK_LABELS.done,
+  FAILED: TASK_LABELS.provider,
+};
+
+const FAILURE_LABEL: Record<string, string> = {
+  PROVIDER_UNAVAILABLE: TASK_LABELS.provider,
+  QUOTA_EXCEEDED: "quota limited",
+  TIMEOUT: "turn timed out",
+  MALFORMED_TOOL_CALL: "tool call rejected",
+  CANCELLED: "agent stopped",
+  CONTEXT_TOO_LARGE: "context too large",
+  CAPABILITY_UNSUPPORTED: "capability unsupported",
+  AUTH_REVOKED: "provider access revoked",
+};
+
+/** The Task-axis words for a failed attempt (provider unavailable, quota limited…). */
+export function failureLabel(code: string): string {
+  return FAILURE_LABEL[code] ?? unsupported(code);
+}
+
+/**
+ * The lowercase label of a Task state (DX-44). A FAILED task with a known
+ * failure code reads that failure's words; an unknown state keeps its raw value.
+ */
+export function taskLabel(state: string | null, reason: string | null = null): string {
+  if (state === null) return TASK_LABELS.waiting;
+  if (state === "FAILED" && reason && FAILURE_LABEL[reason]) return FAILURE_LABEL[reason];
+  return (TASK_STATE_LABEL as Record<string, string>)[state] ?? unsupported(state);
+}
+
+const TASK_REASON_WORDS: Record<string, string> = {
+  USER_RETRY: "retry · a new attempt of the same turn",
+  USER_STOP: "stopped by you · no QuantBT effect",
+  USER_ANSWERED: "answer recorded · the agent continues",
+  SUPERSEDED_BY_NEW_MESSAGE: "replaced by a new message",
+  AWAITING_USER_ANSWER: "a question is open",
+  MODEL_TURN_CANCELLED: "model turn stopped · no QuantBT effect",
+  INTERACTION_REFUSED_BY_POLICY: "a question was refused by policy",
+};
+
+function taskReasonWords(to: string, from: string | null, reason: string | null): string {
+  if (reason && TASK_REASON_WORDS[reason]) return TASK_REASON_WORDS[reason];
+  if (reason && FAILURE_LABEL[reason]) {
+    return to === "WAITING_INPUT" ? `${FAILURE_LABEL[reason]} · retry available · your input is kept` : `${FAILURE_LABEL[reason]} · turn not produced`;
+  }
+  if (reason) return `reason ${reason}`;
+  return from === null ? "new message · task opened" : "state changed";
+}
+
+/**
+ * One Activity row per observable step, or null for events that are not
+ * steps (the accepted user message and text deltas belong to the
+ * conversation, usage to the Context row, snapshot invalidation to the store).
+ */
+export function activityRow(event: AiNativeEvent): ActivityRow | null {
+  const base = { sequence: event.sequence, atUtcMs: event.created_at_utc_ms };
+  switch (event.type) {
+    case "turn.started": {
+      const continued = event.payload.continuation_of !== "NONE";
+      return {
+        ...base,
+        label: continued ? TASK_LABELS.answering : TASK_LABELS.fetching,
+        tone: "teal",
+        detail: `step ${event.payload.step_index} · ${event.payload.runtime_label} · ${continued ? `after ${event.payload.continuation_of}` : "new turn"}`,
+        title: `turn.started · step ${event.payload.step_index} · continuation_of ${event.payload.continuation_of}`,
+      };
+    }
+    case "tool.call.requested":
+      return {
+        ...base,
+        label: TASK_LABELS.fetching,
+        tone: "teal",
+        detail: `tool ${event.payload.name} · ${event.payload.effect_class} · arguments complete`,
+        title: `tool.call.requested · ${event.payload.name}`,
+      };
+    case "tool.call.completed":
+      return {
+        ...base,
+        label: TASK_LABELS.fetching,
+        tone: event.payload.outcome === "SUCCEEDED" ? "plain" : "red",
+        detail: `tool ${event.payload.name} · ${event.payload.outcome}${event.payload.truncated ? " · truncated" : ""}`,
+        title: `tool.call.completed · ${event.payload.outcome}${event.payload.failure_code ? ` · ${event.payload.failure_code}` : ""}`,
+      };
+    case "interaction.requested":
+      return {
+        ...base,
+        label: TASK_LABELS.waiting,
+        tone: "gold",
+        detail: `question · ${event.payload.interaction.title}`,
+        title: `interaction.requested · ${event.payload.interaction.status}`,
+      };
+    case "interaction.answered":
+      return {
+        ...base,
+        label: TASK_LABELS.answering,
+        tone: "teal",
+        detail: `${event.payload.status === "SKIPPED" ? "question skipped" : "answer recorded"} · revision ${event.payload.revision}`,
+        title: `interaction.answered · ${event.payload.status}`,
+      };
+    case "turn.completed": {
+      const reason = event.payload.terminal_reason;
+      const words =
+        reason === "END_TURN"
+          ? { label: TASK_LABELS.done, tone: "green" as ChipTone, detail: "answer complete" }
+          : reason === "AWAITING_INTERACTION"
+            ? { label: TASK_LABELS.waiting, tone: "gold" as ChipTone, detail: "the agent asked a question" }
+            : reason === "AWAITING_TOOL_RESULTS"
+              ? { label: TASK_LABELS.fetching, tone: "teal" as ChipTone, detail: "tool results go back to the model" }
+              : reason === "MAX_OUTPUT_TOKENS"
+                ? { label: TASK_LABELS.done, tone: "red" as ChipTone, detail: "output cut at limit" }
+                : reason === "BUDGET_REACHED"
+                  ? { label: TASK_LABELS.done, tone: "red" as ChipTone, detail: "budget reached" }
+                  : { label: TASK_LABELS.done, tone: "grey" as ChipTone, detail: unsupported(reason) };
+      return {
+        ...base,
+        ...words,
+        detail: `${words.detail}${event.payload.notices.length > 0 ? ` · ${event.payload.notices.join(" · ")}` : ""}`,
+        title: `turn.completed · ${reason}`,
+      };
+    }
+    case "turn.failed":
+      return {
+        ...base,
+        label: failureLabel(event.payload.code),
+        tone: "red",
+        detail: event.payload.retryable ? "turn not produced · retry available · your input is kept" : "turn not produced · your input is kept",
+        title: `turn.failed · ${event.payload.code} · ${event.payload.consumer_action}`,
+      };
+    case "turn.cancelled":
+      return {
+        ...base,
+        label: TASK_LABELS.waiting,
+        tone: "plain",
+        detail: `${event.payload.requested_by === "USER" ? "stopped by you" : `stopped by ${event.payload.requested_by.toLowerCase()}`} · provider stop ${event.payload.provider_stop} · no QuantBT effect`,
+        title: `turn.cancelled · requested by ${event.payload.requested_by}`,
+      };
+    case "task.state_changed": {
+      const known = (TASK_STATES as readonly string[]).includes(event.payload.to);
+      return {
+        ...base,
+        label: taskLabel(event.payload.to, event.payload.reason_code),
+        tone: known ? TASK_TONE[event.payload.to] : "grey",
+        detail: taskReasonWords(event.payload.to, event.payload.from, event.payload.reason_code),
+        title: `task.state_changed · ${event.payload.from ?? "none"} → ${event.payload.to}${event.payload.reason_code ? ` · ${event.payload.reason_code}` : ""}`,
+      };
+    }
+    case "context.updated":
+      return {
+        ...base,
+        label: TASK_LABELS.context,
+        tone: "plain",
+        detail: `context revision ${event.payload.context_revision} · ${event.payload.changed_components.join(" · ") || "no component changed"}`,
+        title: `context.updated · revision ${event.payload.context_revision}`,
+      };
+    case "turn.accepted":
+    case "text.delta":
+    case "usage.updated":
+    case "snapshot.invalidated":
+      return null;
+  }
+}
+
+/** A row for an event type the client does not know (kept, never parsed). */
+export function unknownActivityRow(sequence: number, type: string): ActivityRow {
+  return { sequence, atUtcMs: null, label: unsupported(type), tone: "grey", detail: "event kept · not interpreted", title: type };
+}
+
+/**
+ * The header activity chip: the last Activity row's label (RV45-01). With no
+ * row yet it reads the Task axis in the same lowercase words (DX-44); the raw
+ * value is the title.
+ */
+export function headerActivity(rows: readonly ActivityRow[], task: string | null): { label: string; tone: ChipTone; title: string } {
+  const last = rows.length > 0 ? rows[rows.length - 1] : null;
+  if (last) return { label: last.label, tone: last.tone, title: `last Activity row · ${last.title}` };
+  if (task === null || task === "IDLE" || task === "WAITING_INPUT") {
+    return { label: TASK_LABELS.waiting, tone: "gold", title: `task ${task ?? "none yet"}` };
+  }
+  const chip = taskChip(task);
+  return { label: taskLabel(task), tone: chip.tone, title: `task ${chip.value}` };
+}
+
+/* -------------------------------------------------------------------------
+ * Selected work, identity line, context rows
+ * ---------------------------------------------------------------------- */
+
+/** The data the next turn reads: each part is pinned through `context.update` (DX-32). */
+export interface DataSelection {
+  datasetId: string;
+  symbol: string | null;
+  clock: string | null;
+  /** A range preset of the range bar (`1M`, `YTD`…), a context pin only: no bar is read. */
+  range: string | null;
+}
+
+export function selectionLabel(selection: DataSelection | null): string | null {
+  if (!selection) return null;
+  return [selection.datasetId, [selection.symbol, selection.clock].filter(Boolean).join(" "), selection.range ? `range ${selection.range}` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** `selected · …` (spec 01 §8.4): what the next turn and actions read. */
+export function selectedWork(selection: DataSelection | null, manifest: ContextManifest | null): string {
+  const local = selectionLabel(selection);
+  const state = manifest?.data.state;
+  if (local && (state === "STALE" || state === "DENIED")) return `selected · ${local} · data ${state}`;
+  if (local) return `selected · ${local} · data only`;
+  const data = manifest?.data;
+  if (data && data.state === "BOUND") return `selected · ${data.summary ?? data.ref ?? "data"} · data only`;
+  return "selected · nothing · chat ready";
+}
+
+export interface ContextRowView {
+  key: string;
+  value: string;
+  absent: boolean;
+  title: string;
+  /** The component state when the row reads one (F2-07: STALE and DENIED are drawn, not hidden). */
+  state?: ContextComponent["state"];
+}
+
+const UNBOUND_TITLE: Record<ContextComponentKey, string> = {
+  actor: "actor context not resolved",
+  intent: "no task question recorded",
+  source: "no source pinned",
+  data: "nothing selected · optional for chat",
+  runtime: "no engine release bound",
+  parameter: "no parameters declared",
+  evaluation: "no evaluation window selected",
+  evidence: "no run evidence bound",
+  ui: "no chart selection",
+  instruction: "no instruction pack resolved",
+};
+
+function componentValue(component: ContextComponent): string {
+  const label = component.summary ?? component.ref;
+  return label ? `${component.state} · ${label}` : component.state;
+}
+
+function componentTitle(key: string, component: ContextComponent): string {
+  if (component.state === "DENIED") return `${key} · DENIED · a pinned ref is not readable here; unpin it or ask for access`;
+  if (component.state === "STALE") return `${key} · STALE · the pinned ref changed upstream; pin it again to refresh${component.digest ? ` · digest ${component.digest}` : ""}`;
+  return component.digest ? `digest ${component.digest}` : `${key} · ${component.state}`;
+}
+
+/** The ten ContextManifest rows, each with its typed state (01_IA §16.4). */
+export function contextRows(manifest: ContextManifest | null): ContextRowView[] {
+  return CONTEXT_COMPONENT_KEYS.map((key) => {
+    const component = manifest ? manifest[key] : null;
+    if (!component || component.state === "UNBOUND") {
+      return { key, value: "UNBOUND", absent: true, title: UNBOUND_TITLE[key], state: "UNBOUND" as const };
+    }
+    return {
+      key,
+      value: componentValue(component),
+      absent: component.state === "DENIED",
+      title: componentTitle(key, component),
+      state: component.state,
+    };
+  });
+}
+
+/**
+ * The curated Context rows of the hi-fi (DX-46): brief, source, data, inputs,
+ * run, chips, provider, policy, level — each a projection of the snapshot
+ * manifest (or the local selection before a session), with STALE / DENIED
+ * kept visible (F2-07). The full manifest stays under the `manifest` section.
+ */
+export function curatedContextRows(input: {
+  manifest: ContextManifest | null;
+  dataLabel: string | null;
+  chips: readonly string[];
+  runtimeLabel: string | null;
+  hasSession: boolean;
+}): ContextRowView[] {
+  const { manifest } = input;
+  /* One curated row read from one manifest component; `row` is the hi-fi's row name. */
+  const component = (key: ContextComponentKey, row: string, bound: (value: ContextComponent) => string): ContextRowView => {
+    const value = manifest?.[key];
+    if (!value || value.state === "UNBOUND") return { key: row, value: "UNBOUND", absent: true, title: UNBOUND_TITLE[key], state: "UNBOUND" };
+    if (value.state === "BOUND") return { key: row, value: bound(value), absent: false, title: componentTitle(key, value), state: "BOUND" };
+    return { key: row, value: componentValue(value), absent: value.state === "DENIED", title: componentTitle(key, value), state: value.state };
+  };
+  const label = (value: ContextComponent) => value.summary ?? value.ref ?? value.state;
+  const data: ContextRowView =
+    manifest && manifest.data.state !== "UNBOUND"
+      ? component("data", "data", (value) => input.dataLabel ?? label(value))
+      : input.dataLabel
+        ? {
+            key: "data",
+            value: input.hasSession ? input.dataLabel : `selected · ${input.dataLabel} · sent at the first Send`,
+            absent: false,
+            title: "data selection · binding resolved at send",
+          }
+        : { key: "data", value: "UNBOUND", absent: true, title: UNBOUND_TITLE.data, state: "UNBOUND" };
+  return [
+    { key: "brief", value: "empty · not pinned", absent: true, title: "brief revisions have no write operation yet" },
+    component("source", "source", label),
+    data,
+    { key: "inputs", value: "none declared", absent: true, title: "no source · nothing declared" },
+    component("evidence", "run", label),
+    { key: "chips", value: input.chips.length > 0 ? input.chips.join(" ") : "none", absent: input.chips.length === 0, title: "context chips the next turn reads" },
+    {
+      key: "provider",
+      value: input.runtimeLabel ?? "not reported",
+      absent: input.runtimeLabel === null,
+      title: "runtime label as the server reports it · a test adapter is never named a provider",
+    },
+    component("instruction", "policy", label),
+    { key: "level", value: "NOT_PUBLISHED · no compute ladder in this phase", absent: true, title: "effort level · arrives with analyses" },
+  ];
+}
+
+/** The Context `model` row: usage as reported, never a zero for a missing counter. */
+export function usageLine(usage: UsageSummaryLine | null): { value: string; absent: boolean } {
+  if (!usage) return { value: "UNKNOWN · no receipt yet", absent: true };
+  if (usage.input_total_tokens === null || usage.output_tokens === null) {
+    return { value: `${usage.availability} · counters not reported`, absent: true };
+  }
+  return { value: `${usage.input_total_tokens} in · ${usage.output_tokens} out · ${usage.availability}`, absent: false };
+}
+
+/** One usage drill-down line (F2-08): counters as reported, `not reported` for a null one. */
+export function countersLine(counters: { input_total_tokens: number | null; output_tokens: number | null }, availability: string): string {
+  const input = counters.input_total_tokens === null ? "in not reported" : `${counters.input_total_tokens} in`;
+  const output = counters.output_tokens === null ? "out not reported" : `${counters.output_tokens} out`;
+  return `${input} · ${output} · ${availability}`;
+}
+
+/* -------------------------------------------------------------------------
+ * 00 Resume rows
+ * ---------------------------------------------------------------------- */
+
+/** The next valid step a Resume row names, from the session's own task state. */
+export function nextStep(session: Pick<Session, "task_state" | "counts">): string {
+  if (session.counts.interactions_awaiting > 0) return "answer the open question";
+  switch (session.task_state) {
+    case null:
+      return "send the first message";
+    case "RUNNING":
+      return "agent working · read Activity";
+    case "WAITING_INPUT":
+      return "your turn";
+    case "WAITING_APPROVAL":
+      return "review what needs approval";
+    case "WAITING_RESOURCE":
+      return "wait for a resource";
+    case "PAUSED":
+      return "resume the task";
+    case "STOPPED":
+      return "ask again or resume";
+    case "COMPLETED":
+      return "ask a follow-up";
+    case "FAILED":
+      return "retry the turn";
+    default:
+      return "open the session";
+  }
+}
+
+/** `turns 3 · tasks active 1 · questions open 0` — the snapshot's counts verbatim. */
+export function countsLine(counts: Session["counts"]): string {
+  return `turns ${counts.turns} · tasks active ${counts.tasks_active} · questions open ${counts.interactions_awaiting}`;
+}

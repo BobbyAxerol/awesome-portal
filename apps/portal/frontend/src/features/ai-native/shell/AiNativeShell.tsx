@@ -1,0 +1,322 @@
+/**
+ * AI Native Loop — the one workspace shell (01_IA §19.1; hi-fi 01 frame).
+ *
+ * Header rows (identity line, route chip, activity chip), left rail
+ * (Layers / Tools), the centre column (toolbar, chart or data card, range
+ * bar, dock), the agent column (Conversation / Activity / Context, composer)
+ * and the 28 px footer. Widths and heights are spec 01 §8 / the hi-fi CSS:
+ * Layers 232, Agent 380, dock 300, toolbar 40, range bar 30.
+ *
+ * Screens 00–06 are focuses of this shell, so it owns only the frame and the
+ * view state (tabs, focus chat); every fact inside comes from the stores
+ * through the slots a screen passes in.
+ *
+ * What the shell never does: fetch, decide a state, or render a fixture
+ * switcher. Focus chat (`Expand`) is a dialog with the same conversation and
+ * the same composer draft; `Esc` closes it and focus returns to the opener.
+ */
+
+import { createContext, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+
+import type { ChipTone } from "../state/axes";
+import { useViewState, type AgentTab, type DockTab, type LeftTab } from "../state/ViewStateStore";
+import { AI_NATIVE_ROOT } from "../routes";
+
+/**
+ * Inside the Expand dialog the composer draws `Back to layout` in its own row
+ * (DX-45, hi-fi expanded composer); outside it this is null.
+ */
+const ExpandCloseContext = createContext<(() => void) | null>(null);
+
+export function useExpandClose(): (() => void) | null {
+  return useContext(ExpandCloseContext);
+}
+
+export interface StepLink {
+  n: string;
+  label: string;
+  title: string;
+  /** The route, when this focus exists in this release. */
+  to: string | null;
+}
+
+/** Spec 01 §8.4 step strip. Navigation only, no required order. */
+export const STEPS: readonly StepLink[] = [
+  { n: "01", label: "Start", title: "01 Start Research", to: null },
+  { n: "02", label: "Write", title: "02 Write Indicator", to: null },
+  { n: "03", label: "Refine", title: "03 Refine Candidate", to: null },
+  { n: "04", label: "Verify", title: "04 Verify with QuantBT", to: null },
+  { n: "05", label: "Read", title: "05 Read Results", to: null },
+  { n: "06", label: "Next", title: "06 Next Version", to: null },
+];
+
+export interface AiNativeShellProps {
+  screenTitle: string;
+  currentStep: string;
+  /** The header chip: a lowercase Task label (DX-44); `title` keeps the raw value. */
+  activity: { label: string; tone: ChipTone; title?: string };
+  selectedWork: string;
+  identityHead: string;
+  identityRest: string;
+  routeChip: ReactNode;
+  layers: ReactNode;
+  tools: ReactNode;
+  inspector: ReactNode;
+  toolbar: ReactNode;
+  centre: ReactNode;
+  dockStatus: string;
+  dock: Record<DockTab, ReactNode>;
+  conversation: ReactNode;
+  activityPanel: ReactNode;
+  contextPanel: ReactNode;
+  composer: ReactNode;
+  footerLeft: ReactNode;
+  footerRight: ReactNode;
+}
+
+const AGENT_TABS: { id: AgentTab; label: string }[] = [
+  { id: "conversation", label: "Conversation" },
+  { id: "activity", label: "Activity" },
+  { id: "context", label: "Context" },
+];
+const DOCK_TABS: { id: DockTab; label: string }[] = [
+  { id: "source", label: "Source" },
+  { id: "inputs", label: "Inputs" },
+  { id: "problems", label: "Problems" },
+  { id: "plots", label: "Plots" },
+  { id: "console", label: "Console" },
+];
+const LEFT_TABS: { id: LeftTab; label: string }[] = [
+  { id: "layers", label: "Layers" },
+  { id: "tools", label: "Tools" },
+];
+
+function Tabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onPick,
+  idPrefix,
+}: {
+  label: string;
+  tabs: { id: T; label: string }[];
+  value: T;
+  onPick: (id: T) => void;
+  idPrefix: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="an-tablist">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          id={`${idPrefix}-tab-${tab.id}`}
+          aria-selected={value === tab.id}
+          aria-controls={`${idPrefix}-panel`}
+          className="an-tab"
+          onClick={() => onPick(tab.id)}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const FOCUSABLE = 'button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled])';
+
+function ExpandDialog({
+  conversation,
+  composer,
+  onClose,
+}: {
+  conversation: ReactNode;
+  composer: ReactNode;
+  onClose: () => void;
+}) {
+  const panel = useRef<HTMLDivElement | null>(null);
+  const close = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    close.current?.focus();
+  }, []);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab" || !panel.current) return;
+    const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  return (
+    <div className="an-expand" data-expand-dialog>
+      <div className="an-expand-backdrop" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panel}
+        className="an-expand-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Conversation · expanded"
+        onKeyDown={onKeyDown}
+      >
+        <div className="an-expand-head">
+          <span className="mono" style={{ fontSize: 11, fontWeight: 600 }}>
+            Conversation · expanded
+          </span>
+          <span style={{ flex: 1 }} />
+          <span className="mono an-note">Esc</span>
+          <button ref={close} type="button" className="an-btn quiet" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div className="an-agent-body">{conversation}</div>
+        <ExpandCloseContext.Provider value={onClose}>{composer}</ExpandCloseContext.Provider>
+      </div>
+    </div>
+  );
+}
+
+export function AiNativeShell(props: AiNativeShellProps) {
+  const { view, update } = useViewState();
+  const expandOpener = useRef<HTMLButtonElement | null>(null);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (wasOpen.current && !view.focusChat) expandOpener.current?.focus();
+    wasOpen.current = view.focusChat;
+  }, [view.focusChat]);
+
+  const agentPanel =
+    view.agentTab === "conversation" ? props.conversation : view.agentTab === "activity" ? props.activityPanel : props.contextPanel;
+
+  return (
+    <div className="an-root an-shell" data-screen="01 Start Research">
+      <header className="an-header">
+        <div className="an-header-row1">
+          <span style={{ flex: "none", display: "flex", alignItems: "center", gap: 8 }}>
+            <Link to={AI_NATIVE_ROOT} style={{ fontSize: 11 }}>
+              Loop Map
+            </Link>
+            <span className="an-faint" aria-hidden="true">
+              /
+            </span>
+            <span className="an-header-title">{props.screenTitle}</span>
+          </span>
+          <nav className="an-steps" aria-label="AI Native focus">
+            {STEPS.map((step) =>
+              step.n === props.currentStep ? (
+                <span key={step.n} className="an-step" aria-current="page" title={step.title}>
+                  {step.n} {step.label}
+                </span>
+              ) : step.to ? (
+                <Link key={step.n} className="an-step" to={step.to} title={step.title}>
+                  {step.n} {step.label}
+                </Link>
+              ) : (
+                <span key={step.n} className="an-step off" title={`${step.title} · no screen yet`}>
+                  {step.n} {step.label}
+                  <span className="an-sr"> · no screen yet</span>
+                </span>
+              ),
+            )}
+          </nav>
+          <span style={{ flex: 1 }} />
+          <span className={`an-chip ${props.activity.tone}`} title={props.activity.title ?? "last Activity row · task state"} data-activity-chip>
+            {props.activity.label}
+          </span>
+          <span
+            className="an-chip"
+            style={{ minWidth: 60, maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis" }}
+            title="selected work · what the next turn and actions read · no gate in this header"
+            data-selected-work
+          >
+            {props.selectedWork}
+          </span>
+        </div>
+        <div className="an-header-row2">
+          <span className="an-identity-head">{props.identityHead}</span>
+          <span className="an-identity-rest" title={`${props.identityHead} ${props.identityRest}`}>
+            {props.identityRest}
+          </span>
+          {props.routeChip}
+        </div>
+      </header>
+
+      <div className="an-body">
+        <aside className="an-left" style={{ width: view.layersWidth }} aria-label="Layers and tools">
+          <div className="an-tabs">
+            <Tabs label="Left panel" tabs={LEFT_TABS} value={view.leftTab} onPick={(id) => update({ leftTab: id })} idPrefix="an-left" />
+          </div>
+          <div className="an-left-body" role="tabpanel" id="an-left-panel" aria-labelledby={`an-left-tab-${view.leftTab}`}>
+            {view.leftTab === "layers" ? props.layers : props.tools}
+          </div>
+          <div className="an-inspector">{props.inspector}</div>
+        </aside>
+
+        <section className="an-centre" aria-label="Chart and dock">
+          <div className="an-toolbar" data-chart-toolbar>
+            {props.toolbar}
+          </div>
+          {props.centre}
+          <div className="an-dock" style={{ height: view.dockHeight }}>
+            <div className="an-tabs" style={{ gap: 8 }}>
+              <span className="an-tab an-tab-static">Alpha Editor — Python</span>
+              <Tabs label="Dock" tabs={DOCK_TABS} value={view.dockTab} onPick={(id) => update({ dockTab: id })} idPrefix="an-dock" />
+              <span className="an-dock-status">{props.dockStatus}</span>
+            </div>
+            <div className="an-dock-body" role="tabpanel" id="an-dock-panel" aria-labelledby={`an-dock-tab-${view.dockTab}`}>
+              {props.dock[view.dockTab]}
+            </div>
+          </div>
+        </section>
+
+        <aside className="an-agent" style={{ width: view.agentWidth }} aria-label="Agent">
+          <div className="an-tabs">
+            <Tabs label="Agent" tabs={AGENT_TABS} value={view.agentTab} onPick={(id) => update({ agentTab: id })} idPrefix="an-agent" />
+            <span style={{ flex: 1 }} />
+            <button
+              ref={expandOpener}
+              type="button"
+              className="an-btn quiet"
+              style={{ padding: "2px 6px" }}
+              aria-label="Expand conversation"
+              title="Expand conversation · long-form answers, code and tables"
+              onClick={() => update({ focusChat: true, agentTab: "conversation" })}
+            >
+              ⤢
+            </button>
+          </div>
+          <div className="an-agent-body" role="tabpanel" id="an-agent-panel" aria-labelledby={`an-agent-tab-${view.agentTab}`}>
+            {agentPanel}
+          </div>
+          {view.focusChat ? null : props.composer}
+        </aside>
+      </div>
+
+      <footer className="an-footer">
+        <span className="mono">{props.footerLeft}</span>
+        <span style={{ flex: 1 }} />
+        <span className="mono">{props.footerRight}</span>
+      </footer>
+
+      {view.focusChat ? (
+        <ExpandDialog conversation={props.conversation} composer={props.composer} onClose={() => update({ focusChat: false })} />
+      ) : null}
+    </div>
+  );
+}

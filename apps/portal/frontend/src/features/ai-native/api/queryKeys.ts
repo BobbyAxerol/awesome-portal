@@ -1,0 +1,63 @@
+/**
+ * AI Native Loop — query-key scoping (HF-V1-14, 01_IA §19.1).
+ *
+ * The Research rule, applied to this module: every key begins with
+ * `["ai-native", actor, workspace]`, so a second identity in the same browser
+ * can never be served the sessions, snapshot or turns another identity read.
+ * Switching identity changes every key at once; the old entries become
+ * unreachable without a cache-clear call anyone could forget.
+ *
+ * The workspace segment is the workspace the server published for this view
+ * when it is known, and the explicit sentinel `SESSION_WORKSPACE` when the
+ * request leaves it to the server's session default — never an empty string,
+ * which would collide across scopes.
+ *
+ * What this module never does: read actor or workspace from browser storage.
+ * Both come from the Portal session and the server's own payloads.
+ */
+
+export type ActorId = string;
+export type WorkspaceKey = string;
+
+/** The server resolves the workspace from the Portal session (`workspace_id` omitted). */
+export const SESSION_WORKSPACE = "@session-workspace";
+
+export type AiNativeQueryKey = readonly (string | number | null)[];
+
+function root(actor: ActorId, workspace: WorkspaceKey): AiNativeQueryKey {
+  if (!actor || !workspace) {
+    throw new Error("ai-native query keys require both an actor and a workspace");
+  }
+  return ["ai-native", actor, workspace] as const;
+}
+
+export const aiNativeKeys = {
+  /** Everything for one actor in one workspace — the invalidation root. */
+  scope: (actor: ActorId, workspace: WorkspaceKey) => root(actor, workspace),
+
+  sessions: (actor: ActorId, workspace: WorkspaceKey) => [...root(actor, workspace), "sessions"] as const,
+
+  /** One read model per session + view context (API_AND_TOOL §4). */
+  snapshot: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, viewContextId: string) =>
+    [...root(actor, workspace), "snapshot", sessionId, viewContextId] as const,
+
+  usage: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
+    [...root(actor, workspace), "usage", sessionId] as const,
+
+  activity: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
+    [...root(actor, workspace), "activity", sessionId] as const,
+
+  /** Capability reads 00 borrows from Research (Atlas, dataset catalog). */
+  capability: (actor: ActorId, workspace: WorkspaceKey, which: "atlas" | "datasets") =>
+    [...root(actor, workspace), "capability", which] as const,
+} as const;
+
+/** True when a cached key still belongs to the current identity. */
+export function belongsToScope(key: AiNativeQueryKey, actor: ActorId, workspace: WorkspaceKey): boolean {
+  return key[0] === "ai-native" && key[1] === actor && key[2] === workspace;
+}
+
+/** The actor segment: the principal id, or an explicit marker when none is signed in. */
+export function actorKey(principalId: string | null | undefined): ActorId {
+  return principalId ? principalId : "@no-principal";
+}
