@@ -84,7 +84,9 @@ export const AiNativeAttemptStatusSchema = z.enum([
 ]);
 export const AiNativeTaskControlSchema = z.enum(["STOP", "PAUSE", "RESUME", "BRANCH", "STEER"]);
 /** ANX-01 subset of 01_IA §18.1; later phases append. */
-export const AiNativeEffectClassSchema = z.enum(["CHAT", "READ_AUTHORIZED", "CONTEXT_ONLY", "TASK_CONTROL", "APPLY_WORKSPACE"]);
+export const AiNativeEffectClassSchema = z.enum(["CHAT", "READ_AUTHORIZED", "CONTEXT_ONLY", "TASK_CONTROL", "APPLY_WORKSPACE",
+  /* S3-B1 (DX-91, DX-97): a bounded analysis job or episode scan inside the session allowance. */
+  "ANALYZE_BOUNDED"]);
 export const AiNativeUsageAvailabilitySchema = z.enum(["REPORTED", "PARTIAL", "NOT_REPORTED", "UNKNOWN"]);
 export const AiNativeRuntimeLabelSchema = z.enum(["TEST_ADAPTER", "REAL_PROVIDER", "NOT_ENABLED"]);
 export const AI_NATIVE_CONTEXT_COMPONENT_KEYS = [
@@ -111,6 +113,8 @@ export const AiNativeContextRefKindSchema = z.enum([
   "DRAFT",
   "ARTIFACT",
   "UI_SELECTION",
+  /* S3-B1 (DX-92): a persisted market context binding `mkt_…`; candle tools read only a pinned one. */
+  "MARKET",
   "CLOCK",
   "RANGE",
 ]);
@@ -200,6 +204,21 @@ export const AI_NATIVE_ERROR_CODES = [
   "ASSESSMENT_EVIDENCE_INSUFFICIENT",
   "PROFILE_REVISION_CONFLICT",
   "DECISION_NOT_PROPOSED",
+  /* S3-B1 (S3_COMMON frozen contract): market context, analysis jobs, governor, allowance, worker ingress. */
+  "AI_NATIVE_ANALYSIS_NOT_ENABLED",
+  "AI_NATIVE_ANALYSIS_INVALID",
+  "MARKET_BINDING_NOT_RESOLVABLE",
+  "MARKET_RANGE_UNAVAILABLE",
+  "ANALYSIS_KIND_UNSUPPORTED",
+  "ANALYSIS_FORMULA_INVALID",
+  "ANALYSIS_RESOURCE_UNAVAILABLE",
+  "ANALYSIS_ALLOWANCE_EXHAUSTED",
+  "ANALYSIS_NOT_READABLE",
+  "ANALYSIS_RESULT_INVALID",
+  "ANALYSIS_RESULT_CONFLICT",
+  "ANALYSIS_INGRESS_FORBIDDEN",
+  "ANALYSIS_INGRESS_UNAVAILABLE",
+  "ANALYSIS_INPUT_BARS_INVALID",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -327,6 +346,22 @@ export const AiNativeSelectedSchema = z.object({
   revision: z.string().min(1).max(160).nullable(),
 }).strict();
 
+/**
+ * S3-B1 (DX-96, DX-97): the compute axis of a snapshot. `active` / `queued`
+ * count analysis attempts of this workspace cell under the `analysis_v1`
+ * profile; `budget` is what is left of this session's allowance (an approved
+ * interaction adds one analysis). Never a promise that a slot is free.
+ */
+export const AiNativeComputeAxisSchema = z.object({
+  profile: z.literal("analysis_v1"),
+  active: z.number().int().nonnegative().max(10_000),
+  queued: z.number().int().nonnegative().max(10_000),
+  budget: z.object({
+    analyses_remaining: z.number().int().nonnegative().max(10_000),
+    cpu_ms_remaining: z.number().int().nonnegative().max(MAX_SAFE),
+  }).strict(),
+}).strict();
+
 /** Nine axes, never one enum. ANX-01 pins every axis except task. */
 export const AiNativeSnapshotAxesSchema = z.object({
   task: AiNativeTaskStateSchema,
@@ -338,6 +373,8 @@ export const AiNativeSnapshotAxesSchema = z.object({
   review: z.literal("NOT_REQUESTED"),
   proposal: z.null(),
   draft_validation: z.literal("NOT_CHECKED"),
+  /** S3-B1 (DX-96): the analysis governor and this session's allowance; absent when the analysis flag is off. */
+  compute: AiNativeComputeAxisSchema.optional(),
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
@@ -404,6 +441,9 @@ export const AI_NATIVE_READ_GROUPS = [
   "compare_lineage",
   "reports_artifacts_metadata",
   "lexical_discovery",
+  /* S3-B1: bars of a market context binding (VENUE / DATASET / FIXTURE) and the receipts of analysis jobs. */
+  "market_context",
+  "analysis_results",
 ] as const;
 export const AiNativeReadGroupSchema = z.enum(AI_NATIVE_READ_GROUPS);
 /** A historical read and a current-source read are different operations and never merge (HF-V11-05). */
@@ -420,8 +460,8 @@ export const AiNativeReadLaneStateSchema = z.enum(["PENDING_SOURCE", "PENDING_RE
  */
 export const AiNativeReadReceiptSchema = z.object({
   kind: z.literal("READ_RECEIPT"),
-  /** The upstream openapi operationId that was read (for example `researchEvidenceHubGetV1`). */
-  operation_id: z.string().regex(/^research[A-Za-z0-9]{2,120}$/),
+  /** The upstream openapi operationId that was read (for example `researchEvidenceHubGetV1`); S3-B1: or an `aiNative…` market read. */
+  operation_id: z.string().regex(/^(research|aiNative)[A-Za-z0-9]{2,120}$/),
   group: AiNativeReadGroupSchema,
   source_kind: AiNativeEvidenceSourceKindSchema,
   ref: z.object({
@@ -430,6 +470,9 @@ export const AiNativeReadReceiptSchema = z.object({
     lane: AiNativeReadLaneSchema.optional(),
     revision: z.string().min(1).max(200).optional(),
     etag: z.string().min(1).max(200).optional(),
+    /* S3-B1: the market context binding a bars read or an analysis used. */
+    binding_ref: AiNativeRefSchema.optional(),
+    analysis_id: AiNativeRefSchema.optional(),
   }).strict(),
   read_at_utc_ms: UtcMsSchema,
   complete: z.boolean(),
@@ -447,8 +490,90 @@ export const AiNativeReadReceiptSchema = z.object({
   }
 });
 
-/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`). */
-export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema]);
+// ---------------------------------------------- S3-B1 shared analysis vocabulary
+
+/**
+ * S3-B1 (ANX-03, DX-91…DX-97): ids and enums shared by the analysis API
+ * (block at the end of this file), the worker job / result contract
+ * (`analysis/analysis.contract.ts`) and the `ANALYSIS_RECEIPT` card below.
+ * `an_` is a two-letter prefix and `ana_` a four-letter one (frozen in
+ * S3_COMMON), so these ids do not match the generic three-letter
+ * `AiNativeIdPattern`.
+ */
+export const AiNativeMarketBindingIdSchema = z.string().regex(/^mkt_[a-z2-7]{20}$/);
+export const AiNativeAnalysisIdSchema = z.string().regex(/^an_[a-z2-7]{20}$/);
+export const AiNativeAnalysisAttemptIdSchema = z.string().regex(/^ana_[a-z2-7]{20}$/);
+export const AiNativeArtifactIdSchema = z.string().regex(/^art_[a-z2-7]{20}$/);
+export const AiNativeReservationIdSchema = z.string().regex(/^rsv_[a-z2-7]{20}$/);
+/** A decimal as the source publishes it (prices, returns, feature values); never parsed for display. */
+export const AiNativeDecimalStringSchema = z.string().min(1).max(64).regex(/^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/);
+export const AiNativeAnalysisKindSchema = z.enum(["CANDLE_FEATURES", "EPISODES", "EVENT_STUDY", "FORMULA"]);
+/** Attempt status (DX-94); QUEUED until a worker or the in-process evaluator really starts it, never optimistic. */
+export const AiNativeAnalysisStatusSchema = z.enum(["QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT", "CANCELLED"]);
+export const AiNativeArtifactKindSchema = z.enum(["TABLE", "SERIES", "PLOT_SPEC", "TEXT", "CODE"]);
+export const AiNativeArtifactStateSchema = z.enum(["STAGED", "READY", "NOT_PERSISTED"]);
+export const AiNativeCoverageSchema = z.enum(["COMPLETE", "PARTIAL"]);
+const AnalysisCountSchema = z.number().int().nonnegative().max(MAX_SAFE);
+
+/** Usage of one attempt as the worker measured it (`resource.getrusage`); never an estimate. */
+export const AiNativeAnalysisUsageSchema = z.object({
+  elapsed_ms: AnalysisCountSchema,
+  cpu_ms: AnalysisCountSchema,
+  rss_peak_bytes: AnalysisCountSchema,
+  io_read_bytes: AnalysisCountSchema.nullable(),
+  io_write_bytes: AnalysisCountSchema.nullable(),
+}).strict();
+
+/** The governor's upper bound before a run (V11 §19.4: estimate ≠ actual). */
+export const AiNativeAnalysisEstimateSchema = z.object({
+  cpu_ms: AnalysisCountSchema,
+  wall_ms: AnalysisCountSchema,
+  memory_bytes: AnalysisCountSchema,
+  output_bytes: AnalysisCountSchema,
+  bars: AnalysisCountSchema.nullable(),
+}).strict();
+
+/**
+ * S3-B1 (DX-94): the card `analysis.execute` and `market.find_episodes`
+ * persist on `tool.call.completed`. It names the analysis, the attempt and
+ * its honest status (QUEUED when nothing ran yet), the binding it read and a
+ * summary of the artifact manifests; numbers stay as the worker reported them.
+ */
+export const AiNativeAnalysisReceiptSchema = z.object({
+  kind: z.literal("ANALYSIS_RECEIPT"),
+  analysis_id: AiNativeAnalysisIdSchema,
+  attempt_id: AiNativeAnalysisAttemptIdSchema,
+  analysis_kind: AiNativeAnalysisKindSchema,
+  status: AiNativeAnalysisStatusSchema,
+  terminal_reason: AiNativeReasonCodeSchema.nullable(),
+  source_kind: AiNativeEvidenceSourceKindSchema,
+  binding_ref: AiNativeMarketBindingIdSchema.nullable(),
+  coverage: AiNativeCoverageSchema.nullable(),
+  truncated: z.boolean(),
+  queue_position: z.number().int().min(1).max(10_000).nullable(),
+  artifacts: z.array(z.object({
+    artifact_id: AiNativeArtifactIdSchema,
+    kind: AiNativeArtifactKindSchema,
+    state: AiNativeArtifactStateSchema,
+    rows_count: AnalysisCountSchema.nullable(),
+  }).strict()).max(16),
+  estimate: AiNativeAnalysisEstimateSchema,
+  usage: AiNativeAnalysisUsageSchema.nullable(),
+  read_at_utc_ms: UtcMsSchema,
+}).strict().superRefine((value, context) => {
+  if (value.status === "QUEUED" && value.queue_position === null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["queue_position"], message: "a QUEUED attempt names its queue position" });
+  }
+  if (value.status !== "QUEUED" && value.queue_position !== null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["queue_position"], message: "only a QUEUED attempt has a queue position" });
+  }
+  if (value.truncated && value.coverage === "COMPLETE") {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["coverage"], message: "a truncated result is never COMPLETE" });
+  }
+});
+
+/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`). */
+export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema, AiNativeAnalysisReceiptSchema]);
 
 export const AiNativeUsageSummaryLineSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
@@ -613,6 +738,25 @@ export const AiNativeInteractionAnswerSchema = z.object({
   free_text: z.string().min(1).max(4_000).nullable(),
 }).strict();
 
+/**
+ * S3-B1 (DX-97): what an analysis approval shows. The estimate is the
+ * governor's upper bound for the one analysis the approval would create;
+ * `allowance` is the session budget it exceeds. The stored request itself
+ * stays server-side.
+ */
+export const AiNativeInteractionApprovalSchema = z.object({
+  subject: z.literal("ANALYSIS_ALLOWANCE"),
+  analysis_kind: AiNativeAnalysisKindSchema,
+  request_summary: z.string().min(1).max(300),
+  estimate: AiNativeAnalysisEstimateSchema,
+  allowance: z.object({
+    analyses_used: z.number().int().nonnegative().max(10_000),
+    analyses_limit: z.number().int().nonnegative().max(10_000),
+    cpu_ms_used: z.number().int().nonnegative().max(MAX_SAFE),
+    cpu_ms_limit: z.number().int().nonnegative().max(MAX_SAFE),
+  }).strict(),
+}).strict();
+
 /** Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it. */
 export const AiNativeInteractionSchema = z.object({
   schema_version: z.literal("ai_native.user_interaction.v1"),
@@ -621,15 +765,24 @@ export const AiNativeInteractionSchema = z.object({
   turn_id: AiNativeTurnIdSchema,
   revision: PositiveRevisionSchema,
   context_revision: RevisionSchema,
-  kind: z.enum(["clarification", "suggestion"]),
+  /* S3-B1 (DX-97): `approval` is opened by the server only, never by the bridge, when an analysis exceeds the session allowance. */
+  kind: z.enum(["clarification", "suggestion", "approval"]),
   status: z.enum(["AWAITING_USER", "ANSWERED", "SKIPPED", "SUPERSEDED"]),
   title: z.string().min(1).max(200),
   questions: z.array(AiNativeInteractionQuestionSchema).min(1).max(5),
-  effect: z.literal("CONTEXT_ONLY"),
+  /* S3-B1: an `approval` answered `approve` grants exactly the one analysis it describes (GRANT_ONE_ANALYSIS); nothing else ever grants compute. */
+  effect: z.enum(["CONTEXT_ONLY", "GRANT_ONE_ANALYSIS"]),
   answers: z.array(AiNativeInteractionAnswerSchema).min(1).max(5).nullable(),
   answered_at_utc_ms: UtcMsSchema.nullable(),
   created_at_utc_ms: UtcMsSchema,
-}).strict();
+  /** S3-B1: present exactly on an `approval`: the estimate of the one analysis it would grant and the allowance it exceeds. */
+  approval: AiNativeInteractionApprovalSchema.optional(),
+}).strict().superRefine((value, context) => {
+  const approval = value.kind === "approval";
+  if (approval !== (value.effect === "GRANT_ONE_ANALYSIS") || approval !== (value.approval !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["effect"], message: "only an approval grants one analysis and carries its estimate" });
+  }
+});
 
 export const AiNativeInteractionReplyRequestSchema = z.object({
   revision: PositiveRevisionSchema,
@@ -1062,7 +1215,8 @@ export const AiNativeProfileRevisionIdSchema = aiNativeId("prv");
 export const AiNativeExposureIdSchema = aiNativeId("exp");
 /** An alpha id as Research publishes it, kept opaque (the bridge `ref` grammar). */
 export const AiNativeAlphaIdSchema = AiNativeRefSchema;
-const ProfileReadOperationIdSchema = z.string().regex(/^research[A-Za-z0-9]{2,120}$/);
+/* S3-B1: widened like the receipt (a market or analysis receipt names an `aiNative…` operation). */
+const ProfileReadOperationIdSchema = z.string().regex(/^(research|aiNative)[A-Za-z0-9]{2,120}$/);
 const ProfileCursorSchema = z.string().min(1).max(2_048);
 
 /** The target a record cites: the same keys as a `READ_RECEIPT` ref, at least one of run_id / alpha_id resolvable on write. */
@@ -1072,6 +1226,9 @@ export const AiNativeProfileRefTargetSchema = z.object({
   lane: AiNativeReadLaneSchema.optional(),
   revision: z.string().min(1).max(200).optional(),
   etag: z.string().min(1).max(200).optional(),
+  /* S3-B1: the receipt ref keys of a market read or an analysis (same keys as `AiNativeReadReceipt.ref`). */
+  binding_ref: AiNativeRefSchema.optional(),
+  analysis_id: AiNativeRefSchema.optional(),
 }).strict();
 
 /** A ref a record cites; `receipt_read_at_utc_ms` is the `read_at_utc_ms` of the receipt it was copied from, null when it was not. */
@@ -1340,3 +1497,651 @@ export type AiNativeDecisionCreateRequest = z.infer<typeof AiNativeDecisionCreat
 export type AiNativeDecisionAcceptRequest = z.infer<typeof AiNativeDecisionAcceptRequestSchema>;
 export type AiNativeDecisionAcceptResult = z.infer<typeof AiNativeDecisionAcceptResultSchema>;
 export type AiNativeProfileConflictError = z.infer<typeof AiNativeProfileConflictErrorSchema>;
+
+// ------------------------------------------- S3-B1 · market context, analyses, governor (ANX-03)
+
+/**
+ * S3 frozen contract (S3_COMMON DX-91…DX-97, V11 §11.2, §11.4, §11.6, §15.2–15.4,
+ * §19.2): market context bindings, bounded bars pages, synchronous episode
+ * scans, analysis jobs with attempts / artifact manifests / usage, the rows
+ * pager and the list. What these shapes never do: carry a price or a return as
+ * a parsed number (decimals stay the strings the source published), expose a
+ * storage path, a worker lease or a credential, report RUNNING before a worker
+ * or the in-process evaluator really started, or call a partial or truncated
+ * result COMPLETE. The worker job / result documents live in
+ * `analysis/analysis.contract.ts`.
+ */
+export const AiNativeMarketSourceKindSchema = z.enum(["VENUE", "DATASET", "FIXTURE"]);
+export const AiNativeMarketVenueSchema = z.enum(["BINANCE", "OKX"]);
+export const AiNativeMarketTimeframeSchema = z.enum(["1m", "5m", "15m", "30m", "1h", "4h", "1d"]);
+export const AiNativeMarketSymbolSchema = z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/);
+export const AiNativeDatasetIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
+/** Bars cursor: `t:` + the open time (UTC ms) of the first bar not yet read. Opaque to the browser; documented for the worker. */
+export const AiNativeBarsCursorSchema = z.string().regex(/^t:[0-9]{1,16}$/);
+/** V1 never resamples (DX-93); a later sampling mode is an additive value. */
+export const AiNativeBarsSamplingSchema = z.enum(["NONE"]);
+
+/**
+ * candle_features.v1 (DX-91, V11 §15.3). Exact definitions, shared by the
+ * synchronous TypeScript scan and the Python worker; every value is an
+ * IEEE-754 double computed from the decimal strings and emitted as its
+ * shortest round-trip decimal string, or absent (`null`) when undefined:
+ * body = c - o; range = h - l; body_ratio = |c - o| / (h - l);
+ * upper_wick_ratio = (h - max(o, c)) / (h - l); lower_wick_ratio = (min(o, c) - l) / (h - l)
+ * (the three ratios are undefined when h = l); return = c / c_prev - 1;
+ * gap = o - c_prev; gap_pct = o / c_prev - 1; true_range = max(h, c_prev) - min(l, c_prev)
+ * (c_prev is the close of the immediately preceding bar, undefined across a gap or at the
+ * first bar of a scan; ratios over c_prev = 0 are undefined);
+ * rolling_volatility = population standard deviation (ddof 0) of `return` over the last
+ * `window` bars ending at the bar; rolling_volume_mean = mean volume over the last `window`
+ * bars ending at the bar; volume_ratio = v / mean volume of the `window` bars before the bar;
+ * range_ratio = range / mean range of the `window` bars before the bar (both undefined when the
+ * mean is 0). A rolling feature needs `window` contiguous bars inside the scan (no warmup
+ * across a cursor boundary, no window across a gap). `window` defaults to 20 (2…512).
+ */
+export const AI_NATIVE_CANDLE_FEATURES = [
+  "body",
+  "range",
+  "body_ratio",
+  "upper_wick_ratio",
+  "lower_wick_ratio",
+  "return",
+  "gap",
+  "gap_pct",
+  "true_range",
+  "rolling_volatility",
+  "rolling_volume_mean",
+  "volume_ratio",
+  "range_ratio",
+] as const;
+export const AiNativeCandleFeatureSchema = z.enum(AI_NATIVE_CANDLE_FEATURES);
+export const AiNativePredicateOpSchema = z.enum([">", "<", ">=", "<=", "=="]);
+/** DX-98: default NON_OVERLAPPING_FIRST_WINS; event overlap makes observations dependent (V11 §15.4). */
+export const AiNativeOverlapPolicySchema = z.enum(["NON_OVERLAPPING_FIRST_WINS", "ALLOW_OVERLAP"]);
+/** Versioned definitions of the four declared kinds (DX-91); the worker package version is the "image". */
+export const AI_NATIVE_ANALYSIS_DEFINITION_VERSIONS = {
+  CANDLE_FEATURES: "candle_features.v1",
+  EPISODES: "episodes.v1",
+  EVENT_STUDY: "event_study.v1",
+  FORMULA: "formula.v1",
+} as const;
+/** DX-91 FORMULA: the only callable names. */
+export const AI_NATIVE_FORMULA_FUNCTIONS = [
+  "abs", "min", "max", "mean", "std", "sum", "log", "exp", "sqrt", "pct_change", "rolling_mean", "rolling_std", "shift",
+] as const;
+/** V11 §19.2 analysis_v1 profile: hard upper bounds of one attempt. */
+export const AI_NATIVE_ANALYSIS_LIMITS = Object.freeze({
+  cpuMs: 30_000,
+  wallMs: 60_000,
+  memoryBytes: 536_870_912,
+  outputBytes: 16_777_216,
+  barsPageDefault: 512,
+  barsPageMax: 2_048,
+  scanBarsMax: 8_192,
+  eventsMax: 2_048,
+  inlineRowsMax: 2_000,
+  inlineBytesMax: 262_144,
+  tailChars: 8_192,
+});
+
+const AnalysisNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
+const BindingUtcMsSchema = z.number().int().nonnegative().max(MAX_SAFE);
+
+/** `[start_inclusive_utc_ms, end_exclusive_utc_ms)`, UTC (the selection of a binding, V11 §15.4). */
+export const AiNativeUtcRangeSchema = z.object({
+  start_inclusive_utc_ms: BindingUtcMsSchema,
+  end_exclusive_utc_ms: BindingUtcMsSchema,
+}).strict().superRefine((value, context) => {
+  if (value.end_exclusive_utc_ms <= value.start_inclusive_utc_ms) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["end_exclusive_utc_ms"], message: "a range ends after it starts" });
+  }
+});
+
+/** Missing bars inside a range; never filled (V11 §15.4 excluded gaps). */
+export const AiNativeBarGapSchema = z.object({
+  start_inclusive_utc_ms: BindingUtcMsSchema,
+  end_exclusive_utc_ms: BindingUtcMsSchema,
+  missing_bars: z.number().int().min(1).max(10_000_000),
+}).strict();
+
+/** One OHLCV bar; prices and volume stay the decimal strings the source published. */
+export const AiNativeBarSchema = z.object({
+  t_open_utc_ms: BindingUtcMsSchema,
+  open: AiNativeDecimalStringSchema,
+  high: AiNativeDecimalStringSchema,
+  low: AiNativeDecimalStringSchema,
+  close: AiNativeDecimalStringSchema,
+  volume: AiNativeDecimalStringSchema,
+  source_kind: AiNativeMarketSourceKindSchema,
+}).strict();
+
+export const AiNativeMarketAvailabilitySchema = z.object({
+  state: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE", "NOT_AVAILABLE_IN_PROCESS"]),
+  first_available_utc_ms: BindingUtcMsSchema.nullable(),
+  last_available_utc_ms: BindingUtcMsSchema.nullable(),
+  expected_bars: z.number().int().nonnegative().max(10_000_000),
+  gaps_known: z.boolean(),
+  gaps: z.array(AiNativeBarGapSchema).max(256),
+  reason_code: AiNativeReasonCodeSchema.nullable(),
+}).strict();
+
+/**
+ * DX-92: a persisted market context binding. `snapshot` names what the bars
+ * come from (`fixture-600 · seed 20261008`, a venue endpoint, a dataset id) and
+ * its digest when one exists; `resolver` lists the operations used to resolve
+ * it; `acl` is the workspace and the actor who resolved it.
+ */
+export const AiNativeMarketBindingSchema = z.object({
+  schema_version: z.literal("ai_native.market_binding.v1"),
+  binding_ref: AiNativeMarketBindingIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  source_kind: AiNativeMarketSourceKindSchema,
+  venue: AiNativeMarketVenueSchema.nullable(),
+  dataset_id: AiNativeDatasetIdSchema.nullable(),
+  symbol: AiNativeMarketSymbolSchema,
+  timeframe: AiNativeMarketTimeframeSchema,
+  interval_ms: z.number().int().min(60_000).max(86_400_000),
+  range: AiNativeUtcRangeSchema,
+  clock: z.literal("UTC"),
+  cutoff_utc_ms: BindingUtcMsSchema.nullable(),
+  selection_label: z.string().min(1).max(120).nullable(),
+  snapshot: z.object({ ref: z.string().min(1).max(200), digest: AiNativeDigestSchema.nullable() }).strict(),
+  availability: AiNativeMarketAvailabilitySchema,
+  resolver: z.object({ operation_ids: z.array(z.string().regex(/^[a-zA-Z][A-Za-z0-9]{2,120}$/)).min(1).max(8) }).strict(),
+  acl: z.object({ workspace_id: AiNativeWorkspaceIdSchema, actor_user_id: z.string().min(1).max(256) }).strict(),
+  resolved_at_utc_ms: UtcMsSchema,
+}).strict();
+
+export const AiNativeMarketResolveRequestSchema = z.object({
+  source_kind: AiNativeMarketSourceKindSchema,
+  venue: AiNativeMarketVenueSchema.optional(),
+  dataset_id: AiNativeDatasetIdSchema.optional(),
+  symbol: AiNativeMarketSymbolSchema,
+  timeframe: AiNativeMarketTimeframeSchema,
+  range: AiNativeUtcRangeSchema,
+  cutoff_utc_ms: BindingUtcMsSchema.optional(),
+  selection_label: z.string().min(1).max(120).optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict().superRefine((value, context) => {
+  if ((value.source_kind === "VENUE") !== (value.venue !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["venue"], message: "a VENUE binding names its venue and only it does" });
+  }
+  if ((value.source_kind === "DATASET") !== (value.dataset_id !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["dataset_id"], message: "a DATASET binding names its dataset and only it does" });
+  }
+});
+
+/** DX-93: one bounded page of bars (≤ 2 048, default 512); a page with a next cursor or a gap is PARTIAL. */
+export const AiNativeBarsPageSchema = z.object({
+  schema_version: z.literal("ai_native.bars_page.v1"),
+  binding_ref: AiNativeMarketBindingIdSchema,
+  source_kind: AiNativeMarketSourceKindSchema,
+  symbol: AiNativeMarketSymbolSchema,
+  timeframe: AiNativeMarketTimeframeSchema,
+  interval_ms: z.number().int().min(60_000).max(86_400_000),
+  range: AiNativeUtcRangeSchema,
+  cursor: AiNativeBarsCursorSchema.nullable(),
+  bars: z.array(AiNativeBarSchema).max(2_048),
+  coverage: AiNativeCoverageSchema,
+  next_cursor: AiNativeBarsCursorSchema.nullable(),
+  sampling: AiNativeBarsSamplingSchema,
+  gaps: z.array(AiNativeBarGapSchema).max(256),
+  reason_code: AiNativeReasonCodeSchema.nullable(),
+  as_of_utc_ms: UtcMsSchema,
+  etag: z.string().min(1).max(160),
+}).strict().superRefine((value, context) => {
+  if (value.coverage === "COMPLETE" && (value.next_cursor !== null || value.gaps.length > 0)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["coverage"], message: "a continued or gapped page is never COMPLETE" });
+  }
+});
+
+export const AiNativeEpisodePredicateSchema = z.object({
+  feature: AiNativeCandleFeatureSchema,
+  op: AiNativePredicateOpSchema,
+  value: AiNativeDecimalStringSchema,
+  /* S3-C1 note adopted: `window` is the only parameter episodes.v1 reads, so no other key is accepted (never silently ignored). */
+  params: z.object({ window: z.union([z.string().regex(/^[0-9]{1,3}$/), z.number().int().min(2).max(512)]).optional() }).strict().optional(),
+}).strict();
+
+/** V11 §15.4 predicate + scan scope; `labels_allowed` is a wish the server may narrow (causal authoring, cutoff). */
+export const AiNativeEpisodeRequestSchema = z.object({
+  predicate: AiNativeEpisodePredicateSchema,
+  scan: z.object({
+    binding_ref: AiNativeMarketBindingIdSchema,
+    cursor_from: AiNativeBarsCursorSchema.optional(),
+    max_bars: z.number().int().min(1).max(8_192).optional(),
+  }).strict(),
+  overlap_policy: AiNativeOverlapPolicySchema.default("NON_OVERLAPPING_FIRST_WINS"),
+  horizon_bars: z.number().int().min(1).max(512).optional(),
+  labels_allowed: z.boolean().default(false),
+  /** When named, the scan is persisted as an `EPISODES` analysis of that session and counts toward its allowance. */
+  session_id: AiNativeSessionIdSchema.optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+}).strict();
+
+export const AiNativeEpisodeForwardSchema = z.object({
+  horizon_bars: z.number().int().min(1).max(512),
+  price_definition: z.literal("CLOSE_TO_CLOSE"),
+  return: AiNativeDecimalStringSchema.nullable(),
+  label_available: z.boolean(),
+}).strict().superRefine((value, context) => {
+  if (value.label_available !== (value.return !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["return"], message: "a return exists exactly when its label is available" });
+  }
+});
+
+export const AiNativeEpisodeEventSchema = z.object({
+  t_utc_ms: BindingUtcMsSchema,
+  /** Bar ordinal inside the binding range: (t - range start) / interval. */
+  index: z.number().int().nonnegative().max(10_000_000),
+  feature_value: AiNativeDecimalStringSchema,
+  forward: AiNativeEpisodeForwardSchema.optional(),
+}).strict();
+
+export const AiNativeEpisodeCountsSchema = z.object({
+  candidate: AnalysisCountSchema,
+  matched: AnalysisCountSchema,
+  eligible: AnalysisCountSchema,
+  labeled: AnalysisCountSchema,
+  censored: AnalysisCountSchema,
+  overlap_dropped: AnalysisCountSchema,
+}).strict().superRefine((value, context) => {
+  if (value.matched > value.candidate || value.eligible !== value.matched - value.overlap_dropped
+    || value.censored > value.eligible || value.labeled > value.eligible - value.censored) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "matched ≤ candidate, eligible = matched - overlap_dropped, censored ≤ eligible, labeled ≤ eligible - censored" });
+  }
+});
+
+/** V11 §15.4 return set of one scan (episodes.v1). Censored events are counted, never shown as a zero return. */
+export const AiNativeEpisodeSetSchema = z.object({
+  schema_version: z.literal("ai_native.episode_set.v1"),
+  binding_ref: AiNativeMarketBindingIdSchema,
+  definition_version: z.literal("episodes.v1"),
+  predicate: AiNativeEpisodePredicateSchema,
+  overlap_policy: AiNativeOverlapPolicySchema,
+  horizon_bars: z.number().int().min(1).max(512).nullable(),
+  labels_allowed: z.boolean(),
+  counts: AiNativeEpisodeCountsSchema,
+  scanned_range: z.object({
+    start_inclusive_utc_ms: BindingUtcMsSchema,
+    end_exclusive_utc_ms: BindingUtcMsSchema,
+    bars_scanned: z.number().int().nonnegative().max(8_192),
+  }).strict(),
+  excluded_gaps: z.array(AiNativeBarGapSchema).max(256),
+  events: z.array(AiNativeEpisodeEventSchema).max(2_048),
+  coverage: AiNativeCoverageSchema,
+  next_cursor: AiNativeBarsCursorSchema.nullable(),
+  analysis_id: AiNativeAnalysisIdSchema.nullable(),
+  as_of_utc_ms: UtcMsSchema,
+}).strict().superRefine((value, context) => {
+  if (value.coverage === "COMPLETE" && (value.next_cursor !== null || value.excluded_gaps.length > 0)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["coverage"], message: "a continued or gapped scan is never COMPLETE" });
+  }
+  if (value.events.length !== value.counts.eligible) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["events"], message: "every eligible event is listed" });
+  }
+});
+
+/** One attempt's budget; each bound is capped by the analysis_v1 profile (V11 §19.2). */
+export const AiNativeAnalysisBudgetSchema = z.object({
+  cpu_ms: z.number().int().min(1).max(30_000),
+  wall_ms: z.number().int().min(1).max(60_000),
+  memory_bytes: z.number().int().min(1_048_576).max(536_870_912),
+  output_bytes: z.number().int().min(1).max(16_777_216),
+}).strict();
+
+const FormulaSeriesSchema = z.record(AnalysisNameSchema, z.array(AiNativeDecimalStringSchema).max(8_192))
+  .refine((value) => Object.keys(value).length <= 16, "at most 16 series");
+const FormulaScalarsSchema = z.record(AnalysisNameSchema, AiNativeDecimalStringSchema)
+  .refine((value) => Object.keys(value).length <= 32, "at most 32 scalars");
+
+/**
+ * Inputs of a job (V11 §15.2): the binding and the scan it will read (the
+ * bars are fetched and digested at dispatch), plus named series / scalars for
+ * FORMULA. When a FORMULA names a binding, the bar columns are also available
+ * as the series `open`, `high`, `low`, `close`, `volume`.
+ */
+export const AiNativeAnalysisInputsSchema = z.object({
+  binding_ref: AiNativeMarketBindingIdSchema.nullable(),
+  cursor_from: AiNativeBarsCursorSchema.nullable(),
+  max_bars: z.number().int().min(1).max(8_192).nullable(),
+  series: FormulaSeriesSchema,
+  scalars: FormulaScalarsSchema,
+}).strict();
+
+const SpecCommon = {
+  question: z.string().min(1).max(2_000),
+  inputs: AiNativeAnalysisInputsSchema,
+  budget: AiNativeAnalysisBudgetSchema,
+  seed: z.number().int().nonnegative().max(INT32).nullable(),
+  cutoff_utc_ms: BindingUtcMsSchema.nullable(),
+  /** A wish: the server sets the effective value false for causal authoring tasks and for horizons past the cutoff. */
+  labels_allowed: z.boolean(),
+};
+
+export const AiNativeCandleFeaturesParametersSchema = z.object({
+  features: z.array(AiNativeCandleFeatureSchema).min(1).max(AI_NATIVE_CANDLE_FEATURES.length)
+    .refine((items) => new Set(items).size === items.length, "features must be distinct"),
+  window: z.number().int().min(2).max(512),
+  events: z.array(z.object({
+    name: AnalysisNameSchema,
+    feature: AiNativeCandleFeatureSchema,
+    op: AiNativePredicateOpSchema,
+    value: AiNativeDecimalStringSchema,
+  }).strict()).max(8),
+}).strict();
+
+export const AiNativeEpisodesParametersSchema = z.object({
+  predicate: AiNativeEpisodePredicateSchema,
+  overlap_policy: AiNativeOverlapPolicySchema,
+  horizon_bars: z.number().int().min(1).max(512).nullable(),
+}).strict();
+
+export const AiNativeEventStudyParametersSchema = z.object({
+  predicate: AiNativeEpisodePredicateSchema,
+  overlap_policy: AiNativeOverlapPolicySchema,
+  horizon_bars: z.number().int().min(1).max(512),
+  pre_bars: z.number().int().min(0).max(512),
+  price_definition: z.literal("CLOSE_TO_CLOSE"),
+}).strict();
+
+export const AiNativeFormulaParametersSchema = z.object({
+  expression: z.string().min(1).max(2_000),
+  output_name: AnalysisNameSchema,
+}).strict();
+
+const CandleFeaturesSpecSchema = z.object({
+  ...SpecCommon,
+  kind: z.literal("CANDLE_FEATURES"),
+  definition_version: z.literal("candle_features.v1"),
+  parameters: AiNativeCandleFeaturesParametersSchema,
+}).strict();
+const EpisodesSpecSchema = z.object({
+  ...SpecCommon,
+  kind: z.literal("EPISODES"),
+  definition_version: z.literal("episodes.v1"),
+  parameters: AiNativeEpisodesParametersSchema,
+}).strict();
+const EventStudySpecSchema = z.object({
+  ...SpecCommon,
+  kind: z.literal("EVENT_STUDY"),
+  definition_version: z.literal("event_study.v1"),
+  parameters: AiNativeEventStudyParametersSchema,
+}).strict();
+const FormulaSpecSchema = z.object({
+  ...SpecCommon,
+  kind: z.literal("FORMULA"),
+  definition_version: z.literal("formula.v1"),
+  parameters: AiNativeFormulaParametersSchema,
+}).strict();
+
+/**
+ * V11 §11.5 `AnalysisSpec` for the four declared kinds (DX-91). V11 §11.4
+ * minimum binding: a candle kind needs a binding (data snapshot, range,
+ * clock, selection, cutoff); FORMULA needs none and never a registered alpha.
+ */
+export const AiNativeAnalysisSpecSchema = z.discriminatedUnion("kind", [
+  CandleFeaturesSpecSchema,
+  EpisodesSpecSchema,
+  EventStudySpecSchema,
+  FormulaSpecSchema,
+]).superRefine((value, context) => {
+  if (value.kind !== "FORMULA" && value.inputs.binding_ref === null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["inputs", "binding_ref"], message: "a candle analysis needs a market binding" });
+  }
+  if (value.kind !== "FORMULA" && (Object.keys(value.inputs.series).length > 0 || Object.keys(value.inputs.scalars).length > 0)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["inputs"], message: "named series and scalars belong to FORMULA" });
+  }
+});
+
+export const AiNativeAnalysisReproducibilitySchema = z.object({
+  worker_package: z.string().min(1).max(64),
+  worker_version: z.string().min(1).max(64),
+  worker_digest: AiNativeDigestSchema,
+  job_digest: AiNativeDigestSchema,
+  code_digest: AiNativeDigestSchema,
+  definitions_version: z.string().min(1).max(64),
+  seed: z.number().int().nonnegative().max(INT32).nullable(),
+  python_version: z.string().min(1).max(64),
+  numpy: z.string().min(1).max(64).nullable(),
+}).strict();
+
+export const AiNativeAnalysisTransitionSchema = z.object({
+  status: AiNativeAnalysisStatusSchema,
+  at_utc_ms: UtcMsSchema,
+  reason_code: AiNativeReasonCodeSchema.nullable(),
+}).strict();
+
+/** One attempt: a rerun is a new attempt and never replaces an old one's artifacts (DX-94). */
+export const AiNativeAnalysisAttemptSchema = z.object({
+  attempt_id: AiNativeAnalysisAttemptIdSchema,
+  ordinal: z.number().int().min(1).max(1_000),
+  runner: z.enum(["WORKER", "IN_PROCESS_TS"]),
+  status: AiNativeAnalysisStatusSchema,
+  terminal_reason: AiNativeReasonCodeSchema.nullable(),
+  queue_position: z.number().int().min(1).max(10_000).nullable(),
+  reservation_ref: AiNativeReservationIdSchema.nullable(),
+  transitions: z.array(AiNativeAnalysisTransitionSchema).min(1).max(32),
+  stdout_tail: z.string().max(8_192).nullable(),
+  stderr_tail: z.string().max(8_192).nullable(),
+  usage: AiNativeAnalysisUsageSchema.nullable(),
+  reproducibility: AiNativeAnalysisReproducibilitySchema.nullable(),
+  coverage: z.object({
+    state: AiNativeCoverageSchema,
+    bars_scanned: AnalysisCountSchema.nullable(),
+    next_cursor: AiNativeBarsCursorSchema.nullable(),
+  }).strict().nullable(),
+  bars_digest: AiNativeDigestSchema.nullable(),
+  created_at_utc_ms: UtcMsSchema,
+  started_at_utc_ms: UtcMsSchema.nullable(),
+  ended_at_utc_ms: UtcMsSchema.nullable(),
+}).strict();
+
+const ArtifactCellSchema = z.union([z.string().max(4_096), z.number().int().min(-MAX_SAFE).max(MAX_SAFE), z.boolean(), z.null()]);
+/** One artifact row: strings (decimals stay strings), integers, booleans or null; at most 64 columns. */
+export const AiNativeArtifactRowSchema = z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/), ArtifactCellSchema)
+  .refine((value) => Object.keys(value).length <= 64, "at most 64 columns");
+
+/** V11 §10.2 artifact manifest: READY only after the bytes are hashed and finalized; NOT_PERSISTED is typed. */
+export const AiNativeArtifactManifestSchema = z.object({
+  artifact_id: AiNativeArtifactIdSchema,
+  attempt_id: AiNativeAnalysisAttemptIdSchema,
+  artifact_key: AnalysisNameSchema,
+  kind: AiNativeArtifactKindSchema,
+  schema_version: z.string().regex(/^[a-z][a-z0-9_.]{2,63}$/),
+  title: z.string().min(1).max(200),
+  state: AiNativeArtifactStateSchema,
+  columns: z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/)).max(64).nullable(),
+  rows_count: AnalysisCountSchema.nullable(),
+  digest: AiNativeDigestSchema.nullable(),
+  size_bytes: AnalysisCountSchema.nullable(),
+  inline_rows: z.array(AiNativeArtifactRowSchema).max(2_000).nullable(),
+  next_cursor: z.string().min(1).max(512).nullable(),
+  coverage: AiNativeCoverageSchema,
+  truncated: z.boolean(),
+  not_persisted_reason: AiNativeReasonCodeSchema.nullable(),
+  created_at_utc_ms: UtcMsSchema,
+}).strict().superRefine((value, context) => {
+  if ((value.state === "NOT_PERSISTED") !== (value.not_persisted_reason !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["not_persisted_reason"], message: "NOT_PERSISTED exactly when a reason is given" });
+  }
+  if (value.state === "NOT_PERSISTED" && (value.digest !== null || value.inline_rows !== null || value.next_cursor !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "a NOT_PERSISTED artifact has no digest, rows or cursor" });
+  }
+  if (value.truncated && value.coverage === "COMPLETE") {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["coverage"], message: "a truncated artifact is never COMPLETE" });
+  }
+});
+
+/** DX-94 `GET analyses/{aid}`: spec, attempts (old ones kept), artifact manifests of every attempt, usage vs estimate. */
+export const AiNativeAnalysisSchema = z.object({
+  schema_version: z.literal("ai_native.analysis.v1"),
+  analysis_id: AiNativeAnalysisIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  session_id: AiNativeSessionIdSchema,
+  task_id: AiNativeTaskIdSchema.nullable(),
+  origin: z.enum(["USER", "AGENT", "APPROVAL"]),
+  spec: AiNativeAnalysisSpecSchema,
+  spec_digest: AiNativeDigestSchema,
+  code: z.object({
+    definition_version: z.string().min(1).max(64),
+    digest: AiNativeDigestSchema,
+    image: z.string().min(1).max(120),
+  }).strict(),
+  source_kind: AiNativeEvidenceSourceKindSchema,
+  labels_allowed: z.boolean(),
+  status: AiNativeAnalysisStatusSchema,
+  attempts: z.array(AiNativeAnalysisAttemptSchema).min(1).max(50),
+  artifacts: z.array(AiNativeArtifactManifestSchema).max(256),
+  estimate: AiNativeAnalysisEstimateSchema,
+  usage: AiNativeAnalysisUsageSchema.nullable(),
+  coverage: AiNativeCoverageSchema.nullable(),
+  episode_set: AiNativeEpisodeSetSchema.nullable(),
+  /** Rows cursor of the latest attempt's first artifact with persisted rows beyond its inline rows (`GET analyses/{aid}/rows`). */
+  cursor: z.string().min(1).max(512).nullable(),
+  created_at_utc_ms: UtcMsSchema,
+  updated_at_utc_ms: UtcMsSchema,
+  etag: z.string().min(1).max(160),
+}).strict();
+
+export const AiNativeAnalysisCreateRequestSchema = z.object({
+  session_id: AiNativeSessionIdSchema,
+  spec: AiNativeAnalysisSpecSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+export const AiNativeAnalysisRerunRequestSchema = z.object({
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+export const AiNativeAnalysisSummarySchema = z.object({
+  analysis_id: AiNativeAnalysisIdSchema,
+  kind: AiNativeAnalysisKindSchema,
+  question: z.string().min(1).max(2_000),
+  status: AiNativeAnalysisStatusSchema,
+  attempts: z.number().int().min(1).max(1_000),
+  binding_ref: AiNativeMarketBindingIdSchema.nullable(),
+  created_at_utc_ms: UtcMsSchema,
+  updated_at_utc_ms: UtcMsSchema,
+}).strict();
+
+export const AiNativeAnalysisListPageSchema = z.object({
+  schema_version: z.literal("ai_native.analysis_list.v1"),
+  session_id: AiNativeSessionIdSchema,
+  items: z.array(AiNativeAnalysisSummarySchema).max(50),
+  as_of_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: z.string().min(1).max(512).nullable(),
+  etag: z.string().min(1).max(160),
+}).strict().superRefine((value, context) => {
+  if (value.complete && value.continuation !== null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
+  }
+});
+
+/** Persisted rows beyond the inline rows of one READY artifact (spec 02 `Next page`). */
+export const AiNativeArtifactRowsPageSchema = z.object({
+  schema_version: z.literal("ai_native.artifact_rows.v1"),
+  analysis_id: AiNativeAnalysisIdSchema,
+  artifact_id: AiNativeArtifactIdSchema,
+  offset: AnalysisCountSchema,
+  rows: z.array(AiNativeArtifactRowSchema).max(2_000),
+  rows_count: AnalysisCountSchema,
+  next_cursor: z.string().min(1).max(512).nullable(),
+  coverage: AiNativeCoverageSchema,
+  etag: z.string().min(1).max(160),
+}).strict();
+
+/**
+ * V11 §11.6 error envelope of the analysis routes: the module envelope plus
+ * typed `details` (queue position and retry time on 503, the available range
+ * on 409 MARKET_RANGE_UNAVAILABLE, the approval interaction on 409
+ * ANALYSIS_ALLOWANCE_EXHAUSTED). Never a database text or a path.
+ */
+export const AiNativeAnalysisErrorSchema = z.object({
+  error: z.object({ code: z.string().min(1).max(160), message: z.string().min(1).max(1_024) }).strict(),
+  request_id: z.string().min(1).max(128),
+  details: z.object({
+    queue_position: z.number().int().min(1).max(10_000).optional(),
+    retry_after_ms: z.number().int().nonnegative().max(86_400_000).optional(),
+    available_range: AiNativeUtcRangeSchema.nullable().optional(),
+    interaction_id: AiNativeInteractionIdSchema.nullable().optional(),
+    next_action_id: z.enum(["conversation.send", "interactions.reply", "analysis.rescope"]).optional(),
+    estimate: AiNativeAnalysisEstimateSchema.optional(),
+  }).strict().optional(),
+}).strict();
+
+/** `POST /market-context/resolve`. */
+export const AiNativeMarketContextResolveV1RequestSchema = AiNativeMarketResolveRequestSchema;
+export const AiNativeMarketContextResolveV1ResponseSchema = AiNativeMarketBindingSchema;
+/** `GET /market-context/{binding_ref}` takes no query. */
+export const AiNativeMarketContextGetV1RequestSchema = z.object({}).strict();
+export const AiNativeMarketContextGetV1ResponseSchema = AiNativeMarketBindingSchema;
+/** `GET /market-context/{binding_ref}/bars` query. */
+export const AiNativeMarketContextBarsV1RequestSchema = z.object({
+  cursor: AiNativeBarsCursorSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(2_048).default(512),
+}).strict();
+export const AiNativeMarketContextBarsV1ResponseSchema = AiNativeBarsPageSchema;
+/** `POST /market-context/{binding_ref}/episodes`. */
+export const AiNativeMarketContextEpisodesV1RequestSchema = AiNativeEpisodeRequestSchema;
+export const AiNativeMarketContextEpisodesV1ResponseSchema = AiNativeEpisodeSetSchema;
+/** `POST /analyses`. */
+export const AiNativeAnalysisCreateV1RequestSchema = AiNativeAnalysisCreateRequestSchema;
+export const AiNativeAnalysisCreateV1ResponseSchema = AiNativeAnalysisSchema;
+/** `GET /analyses/{analysis_id}` takes no query. */
+export const AiNativeAnalysisGetV1RequestSchema = z.object({}).strict();
+export const AiNativeAnalysisGetV1ResponseSchema = AiNativeAnalysisSchema;
+/** `GET /analyses?session_id=` query. */
+export const AiNativeAnalysisListV1RequestSchema = z.object({
+  session_id: AiNativeSessionIdSchema,
+  cursor: z.string().min(1).max(512).optional(),
+}).strict();
+export const AiNativeAnalysisListV1ResponseSchema = AiNativeAnalysisListPageSchema;
+/** `POST /analyses/{analysis_id}/attempts` (Rerun · same binding). */
+export const AiNativeAnalysisRerunV1RequestSchema = AiNativeAnalysisRerunRequestSchema;
+export const AiNativeAnalysisRerunV1ResponseSchema = AiNativeAnalysisSchema;
+/** `GET /analyses/{analysis_id}/rows?cursor=`. */
+export const AiNativeAnalysisRowsV1RequestSchema = z.object({ cursor: z.string().min(1).max(512) }).strict();
+export const AiNativeAnalysisRowsV1ResponseSchema = AiNativeArtifactRowsPageSchema;
+
+export type AiNativeMarketSourceKind = z.infer<typeof AiNativeMarketSourceKindSchema>;
+export type AiNativeMarketTimeframe = z.infer<typeof AiNativeMarketTimeframeSchema>;
+export type AiNativeCandleFeature = z.infer<typeof AiNativeCandleFeatureSchema>;
+export type AiNativePredicateOp = z.infer<typeof AiNativePredicateOpSchema>;
+export type AiNativeOverlapPolicy = z.infer<typeof AiNativeOverlapPolicySchema>;
+export type AiNativeUtcRange = z.infer<typeof AiNativeUtcRangeSchema>;
+export type AiNativeBarGap = z.infer<typeof AiNativeBarGapSchema>;
+export type AiNativeBar = z.infer<typeof AiNativeBarSchema>;
+export type AiNativeMarketAvailability = z.infer<typeof AiNativeMarketAvailabilitySchema>;
+export type AiNativeMarketBinding = z.infer<typeof AiNativeMarketBindingSchema>;
+export type AiNativeMarketResolveRequest = z.infer<typeof AiNativeMarketResolveRequestSchema>;
+export type AiNativeBarsPage = z.infer<typeof AiNativeBarsPageSchema>;
+export type AiNativeEpisodePredicate = z.infer<typeof AiNativeEpisodePredicateSchema>;
+export type AiNativeEpisodeRequest = z.infer<typeof AiNativeEpisodeRequestSchema>;
+export type AiNativeEpisodeEvent = z.infer<typeof AiNativeEpisodeEventSchema>;
+export type AiNativeEpisodeCounts = z.infer<typeof AiNativeEpisodeCountsSchema>;
+export type AiNativeEpisodeSet = z.infer<typeof AiNativeEpisodeSetSchema>;
+export type AiNativeAnalysisKind = z.infer<typeof AiNativeAnalysisKindSchema>;
+export type AiNativeAnalysisStatus = z.infer<typeof AiNativeAnalysisStatusSchema>;
+export type AiNativeArtifactKind = z.infer<typeof AiNativeArtifactKindSchema>;
+export type AiNativeArtifactState = z.infer<typeof AiNativeArtifactStateSchema>;
+export type AiNativeAnalysisBudget = z.infer<typeof AiNativeAnalysisBudgetSchema>;
+export type AiNativeAnalysisInputs = z.infer<typeof AiNativeAnalysisInputsSchema>;
+export type AiNativeAnalysisSpec = z.infer<typeof AiNativeAnalysisSpecSchema>;
+export type AiNativeAnalysisUsage = z.infer<typeof AiNativeAnalysisUsageSchema>;
+export type AiNativeAnalysisEstimate = z.infer<typeof AiNativeAnalysisEstimateSchema>;
+export type AiNativeAnalysisReproducibility = z.infer<typeof AiNativeAnalysisReproducibilitySchema>;
+export type AiNativeAnalysisTransition = z.infer<typeof AiNativeAnalysisTransitionSchema>;
+export type AiNativeAnalysisAttempt = z.infer<typeof AiNativeAnalysisAttemptSchema>;
+export type AiNativeArtifactRow = z.infer<typeof AiNativeArtifactRowSchema>;
+export type AiNativeArtifactManifest = z.infer<typeof AiNativeArtifactManifestSchema>;
+export type AiNativeAnalysis = z.infer<typeof AiNativeAnalysisSchema>;
+export type AiNativeAnalysisCreateRequest = z.infer<typeof AiNativeAnalysisCreateRequestSchema>;
+export type AiNativeAnalysisSummary = z.infer<typeof AiNativeAnalysisSummarySchema>;
+export type AiNativeAnalysisListPage = z.infer<typeof AiNativeAnalysisListPageSchema>;
+export type AiNativeArtifactRowsPage = z.infer<typeof AiNativeArtifactRowsPageSchema>;
+export type AiNativeAnalysisReceipt = z.infer<typeof AiNativeAnalysisReceiptSchema>;
+export type AiNativeComputeAxis = z.infer<typeof AiNativeComputeAxisSchema>;
+export type AiNativeInteractionApproval = z.infer<typeof AiNativeInteractionApprovalSchema>;
+export type AiNativeAnalysisErrorBody = z.infer<typeof AiNativeAnalysisErrorSchema>;

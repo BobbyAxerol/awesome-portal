@@ -1,0 +1,200 @@
+{
+  "schema_version": "ai_native.analysis_result.v1",
+  "analysis_id": "an_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_id": "ana_aaaaaaaaaaaaaaaaaaaa",
+  "fencing_token": 1,
+  "status": "SUCCEEDED",
+  "terminal_reason": null,
+  "artifacts": [
+    {
+      "artifact_key": "events",
+      "kind": "TABLE",
+      "schema_version": "ai_native.artifact.table.v1",
+      "title": "Matched events",
+      "storage": "INLINE",
+      "columns": [
+        "t_utc_ms",
+        "index",
+        "feature_value",
+        "forward_return",
+        "label_available"
+      ],
+      "rows_count": 6,
+      "inline_rows": [
+        {
+          "t_utc_ms": 1708387200000,
+          "index": 0,
+          "feature_value": "0.8236427427041721",
+          "forward_return": "-0.0012801431036848498",
+          "label_available": true
+        },
+        {
+          "t_utc_ms": 1708408800000,
+          "index": 6,
+          "feature_value": "0.8837060247827806",
+          "forward_return": "-0.014421580571936321",
+          "label_available": true
+        },
+        {
+          "t_utc_ms": 1708484400000,
+          "index": 27,
+          "feature_value": "0.9401121549079802",
+          "forward_return": "-0.0029081712637319956",
+          "label_available": true
+        },
+        {
+          "t_utc_ms": 1708509600000,
+          "index": 34,
+          "feature_value": "0.8156926297309292",
+          "forward_return": "0.010836182432089725",
+          "label_available": true
+        },
+        {
+          "t_utc_ms": 1708542000000,
+          "index": 43,
+          "feature_value": "0.9596317121799395",
+          "forward_return": "0.020865711431202083",
+          "label_available": true
+        },
+        {
+          "t_utc_ms": 1708660800000,
+          "index": 76,
+          "feature_value": "0.830080414618577",
+          "forward_return": "-0.008869529487196215",
+          "label_available": true
+        }
+      ],
+      "staged_ref": null,
+      "digest": "sha256:b527bb789e1743a0f063d7ba880574c8be609f1d24ba9346a1fd8d9dcb408183",
+      "size_bytes": 832,
+      "coverage": "COMPLETE",
+      "truncated": false,
+      "not_persisted_reason": null
+    }
+  ],
+  "stdout_tail": "",
+  "stderr_tail": "",
+  "usage": {
+    "elapsed_ms": 41,
+    "cpu_ms": 37,
+    "rss_peak_bytes": 21233664,
+    "io_read_bytes": null,
+    "io_write_bytes": null
+  },
+  "reproducibility": {
+    "worker_package": "ai_native_analysis",
+    "worker_version": "0.1.0",
+    "worker_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "job_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "code_digest": "sha256:22604960ec36065d04643cc62ae1de89ffdb3225ae094855d5ac77d57da96a43",
+    "definitions_version": "episodes.v1",
+    "seed": null,
+    "python_version": "3.10.12",
+    "numpy": null
+  },
+  "coverage": {
+    "state": "COMPLETE",
+    "bars_scanned": 96,
+    "next_cursor": null
+  },
+  "episode_set": {
+    "schema_version": "ai_native.episode_set.v1",
+    "binding_ref": "mkt_aaaaaaaaaaaaaaaaaaaa",
+    "definition_version": "episodes.v1",
+    "predicate": {
+      "feature": "body_ratio",
+      "op": ">",
+      "value": "0.8"
+    },
+    "overlap_policy": "NON_OVERLAPPING_FIRST_WINS",
+    "horizon_bars": 4,
+    "labels_allowed": true,
+    "counts": {
+      "candidate": 96,
+      "matched": 8,
+      "eligible": 6,
+      "labeled": 6,
+      "censored": 0,
+      "overlap_dropped": 2
+    },
+    "scanned_range": {
+      "start_inclusive_utc_ms": 1708387200000,
+      "end_exclusive_utc_ms": 1708732800000,
+      "bars_scanned": 96
+    },
+    "excluded_gaps": [],
+    "events": [
+      {
+        "t_utc_ms": 1708387200000,
+        "index": 0,
+        "feature_value": "0.8236427427041721",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": "-0.0012801431036848498",
+          "label_available": true
+        }
+      },
+      {
+        "t_utc_ms": 1708408800000,
+        "index": 6,
+        "feature_value": "0.8837060247827806",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": "-0.014421580571936321",
+          "label_available": true
+        }
+      },
+      {
+        "t_utc_ms": 1708484400000,
+        "index": 27,
+        "feature_value": "0.9401121549079802",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": "-0.0029081712637319956",
+          "label_available": true
+        }
+      },
+      {
+        "t_utc_ms": 1708509600000,
+        "index": 34,
+        "feature_value": "0.8156926297309292",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": "0.010836182432089725",
+          "label_available": true
+        }
+      },
+      {
+        "t_utc_ms": 1708542000000,
+        "index": 43,
+        "feature_value": "0.9596317121799395",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": "0.020865711431202083",
+          "label_available": true
+        }
+      },
+      {
+        "t_utc_ms": 1708660800000,
+        "index": 76,
+        "feature_value": "0.830080414618577",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": "-0.008869529487196215",
+          "label_available": true
+        }
+      }
+    ],
+    "coverage": "COMPLETE",
+    "next_cursor": null,
+    "analysis_id": "an_aaaaaaaaaaaaaaaaaaaa",
+    "as_of_utc_ms": 1790000001000
+  },
+  "failure": null
+}

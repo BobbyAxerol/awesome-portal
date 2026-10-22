@@ -1,0 +1,1079 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.primusspark.com/portal/ai-native/analysis/job.schema.json",
+  "title": "ai_native.analysis_job.v1",
+  "description": "S3-B1 (ANX-03, DX-94/DX-98): the job document the analysis worker reads on --job FILE. Mirror of AiNativeAnalysisJobSchema in apps/control-api/src/ai-native/analysis/analysis.contract.ts. Hand-written; status PROPOSED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "analysis_id",
+    "attempt_id",
+    "attempt_ordinal",
+    "bars",
+    "budget",
+    "code",
+    "cutoff_utc_ms",
+    "fencing_token",
+    "issued_at_utc_ms",
+    "labels_allowed",
+    "schema_version",
+    "seed",
+    "spec",
+    "workspace_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ai_native.analysis_job.v1"
+    },
+    "analysis_id": {
+      "$ref": "#/$defs/AnalysisId"
+    },
+    "attempt_id": {
+      "$ref": "#/$defs/AttemptId"
+    },
+    "attempt_ordinal": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "fencing_token": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "workspace_id": {
+      "$ref": "#/$defs/WorkspaceId"
+    },
+    "spec": {
+      "$ref": "#/$defs/Spec"
+    },
+    "labels_allowed": {
+      "type": "boolean"
+    },
+    "cutoff_utc_ms": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UtcMs"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bars": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JobBars"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "budget": {
+      "$ref": "#/$defs/JobBudget"
+    },
+    "code": {
+      "$ref": "#/$defs/Code"
+    },
+    "issued_at_utc_ms": {
+      "$ref": "#/$defs/UtcMs"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "spec": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "CANDLE_FEATURES",
+                  "EPISODES",
+                  "EVENT_STUDY"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "bars": {
+            "$ref": "#/$defs/JobBars"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "$defs": {
+    "UtcMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "ReasonCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,159}$"
+    },
+    "Decimal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+    },
+    "AnalysisId": {
+      "type": "string",
+      "pattern": "^an_[a-z2-7]{20}$"
+    },
+    "AttemptId": {
+      "type": "string",
+      "pattern": "^ana_[a-z2-7]{20}$"
+    },
+    "BindingRef": {
+      "type": "string",
+      "pattern": "^mkt_[a-z2-7]{20}$"
+    },
+    "WorkspaceId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,128}$"
+    },
+    "BarsCursor": {
+      "type": "string",
+      "pattern": "^t:[0-9]{1,16}$",
+      "description": "`t:` + the open time (UTC ms) of the first bar not yet read."
+    },
+    "Coverage": {
+      "enum": [
+        "COMPLETE",
+        "PARTIAL"
+      ]
+    },
+    "MarketSourceKind": {
+      "enum": [
+        "VENUE",
+        "DATASET",
+        "FIXTURE"
+      ]
+    },
+    "Timeframe": {
+      "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "4h",
+        "1d"
+      ]
+    },
+    "Symbol": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "CandleFeature": {
+      "enum": [
+        "body",
+        "range",
+        "body_ratio",
+        "upper_wick_ratio",
+        "lower_wick_ratio",
+        "return",
+        "gap",
+        "gap_pct",
+        "true_range",
+        "rolling_volatility",
+        "rolling_volume_mean",
+        "volume_ratio",
+        "range_ratio"
+      ],
+      "description": "candle_features.v1; exact definitions in apps/control-api/src/ai-native/session.contract.ts (AI_NATIVE_CANDLE_FEATURES doc comment)."
+    },
+    "PredicateOp": {
+      "enum": [
+        ">",
+        "<",
+        ">=",
+        "<=",
+        "=="
+      ]
+    },
+    "OverlapPolicy": {
+      "enum": [
+        "NON_OVERLAPPING_FIRST_WINS",
+        "ALLOW_OVERLAP"
+      ]
+    },
+    "Gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "end_exclusive_utc_ms",
+        "missing_bars",
+        "start_inclusive_utc_ms"
+      ],
+      "properties": {
+        "start_inclusive_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "end_exclusive_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "missing_bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        }
+      }
+    },
+    "Bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "close",
+        "high",
+        "low",
+        "open",
+        "source_kind",
+        "t_open_utc_ms",
+        "volume"
+      ],
+      "properties": {
+        "t_open_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "open": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "high": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "low": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "close": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "volume": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/MarketSourceKind"
+        }
+      }
+    },
+    "Predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature",
+        "op",
+        "value"
+      ],
+      "properties": {
+        "feature": {
+          "$ref": "#/$defs/CandleFeature"
+        },
+        "op": {
+          "$ref": "#/$defs/PredicateOp"
+        },
+        "value": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "window": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,3}$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 512
+                }
+              ]
+            }
+          },
+          "description": "Only `window` (rolling window of the feature, default 20, 2..512)."
+        }
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_ms",
+        "elapsed_ms",
+        "io_read_bytes",
+        "io_write_bytes",
+        "rss_peak_bytes"
+      ],
+      "properties": {
+        "elapsed_ms": {
+          "$ref": "#/$defs/Count"
+        },
+        "cpu_ms": {
+          "$ref": "#/$defs/Count"
+        },
+        "rss_peak_bytes": {
+          "$ref": "#/$defs/Count"
+        },
+        "io_read_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "io_write_bytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Reproducibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code_digest",
+        "definitions_version",
+        "job_digest",
+        "numpy",
+        "python_version",
+        "seed",
+        "worker_digest",
+        "worker_package",
+        "worker_version"
+      ],
+      "properties": {
+        "worker_package": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "worker_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "worker_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "job_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "code_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "definitions_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "python_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "numpy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "binding_ref",
+        "cursor_from",
+        "max_bars",
+        "scalars",
+        "series"
+      ],
+      "properties": {
+        "binding_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BindingRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cursor_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BarsCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_bars": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8192
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "series": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 8192,
+            "items": {
+              "$ref": "#/$defs/Decimal"
+            }
+          }
+        },
+        "scalars": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Decimal"
+          }
+        }
+      }
+    },
+    "Budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_ms",
+        "memory_bytes",
+        "output_bytes",
+        "wall_ms"
+      ],
+      "properties": {
+        "cpu_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30000
+        },
+        "wall_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 1048576,
+          "maximum": 536870912
+        },
+        "output_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        }
+      }
+    },
+    "Spec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "budget",
+            "cutoff_utc_ms",
+            "definition_version",
+            "inputs",
+            "kind",
+            "labels_allowed",
+            "parameters",
+            "question",
+            "seed"
+          ],
+          "properties": {
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "inputs": {
+              "$ref": "#/$defs/Inputs"
+            },
+            "budget": {
+              "$ref": "#/$defs/Budget"
+            },
+            "seed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cutoff_utc_ms": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/UtcMs"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "labels_allowed": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "CANDLE_FEATURES"
+            },
+            "definition_version": {
+              "const": "candle_features.v1"
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "events",
+                "features",
+                "window"
+              ],
+              "properties": {
+                "features": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 13,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/$defs/CandleFeature"
+                  }
+                },
+                "window": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 512
+                },
+                "events": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "feature",
+                      "name",
+                      "op",
+                      "value"
+                    ],
+                    "properties": {
+                      "name": {
+                        "$ref": "#/$defs/Name"
+                      },
+                      "feature": {
+                        "$ref": "#/$defs/CandleFeature"
+                      },
+                      "op": {
+                        "$ref": "#/$defs/PredicateOp"
+                      },
+                      "value": {
+                        "$ref": "#/$defs/Decimal"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "budget",
+            "cutoff_utc_ms",
+            "definition_version",
+            "inputs",
+            "kind",
+            "labels_allowed",
+            "parameters",
+            "question",
+            "seed"
+          ],
+          "properties": {
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "inputs": {
+              "$ref": "#/$defs/Inputs"
+            },
+            "budget": {
+              "$ref": "#/$defs/Budget"
+            },
+            "seed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cutoff_utc_ms": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/UtcMs"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "labels_allowed": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "EPISODES"
+            },
+            "definition_version": {
+              "const": "episodes.v1"
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "horizon_bars",
+                "overlap_policy",
+                "predicate"
+              ],
+              "properties": {
+                "predicate": {
+                  "$ref": "#/$defs/Predicate"
+                },
+                "overlap_policy": {
+                  "$ref": "#/$defs/OverlapPolicy"
+                },
+                "horizon_bars": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 512
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "budget",
+            "cutoff_utc_ms",
+            "definition_version",
+            "inputs",
+            "kind",
+            "labels_allowed",
+            "parameters",
+            "question",
+            "seed"
+          ],
+          "properties": {
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "inputs": {
+              "$ref": "#/$defs/Inputs"
+            },
+            "budget": {
+              "$ref": "#/$defs/Budget"
+            },
+            "seed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cutoff_utc_ms": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/UtcMs"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "labels_allowed": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "EVENT_STUDY"
+            },
+            "definition_version": {
+              "const": "event_study.v1"
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "horizon_bars",
+                "overlap_policy",
+                "pre_bars",
+                "predicate",
+                "price_definition"
+              ],
+              "properties": {
+                "predicate": {
+                  "$ref": "#/$defs/Predicate"
+                },
+                "overlap_policy": {
+                  "$ref": "#/$defs/OverlapPolicy"
+                },
+                "horizon_bars": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 512
+                },
+                "pre_bars": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 512
+                },
+                "price_definition": {
+                  "const": "CLOSE_TO_CLOSE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "budget",
+            "cutoff_utc_ms",
+            "definition_version",
+            "inputs",
+            "kind",
+            "labels_allowed",
+            "parameters",
+            "question",
+            "seed"
+          ],
+          "properties": {
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "inputs": {
+              "$ref": "#/$defs/Inputs"
+            },
+            "budget": {
+              "$ref": "#/$defs/Budget"
+            },
+            "seed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cutoff_utc_ms": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/UtcMs"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "labels_allowed": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "FORMULA"
+            },
+            "definition_version": {
+              "const": "formula.v1"
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "expression",
+                "output_name"
+              ],
+              "properties": {
+                "expression": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "output_name": {
+                  "$ref": "#/$defs/Name"
+                }
+              },
+              "description": "formula.v1: numbers, + - * / **, parentheses, names of declared series/scalars, and calls of abs min max mean std sum log exp sqrt pct_change rolling_mean rolling_std shift only."
+            }
+          }
+        }
+      ],
+      "description": "AiNativeAnalysisSpec: a candle kind needs inputs.binding_ref; series/scalars belong to FORMULA only (checked by the control-api)."
+    },
+    "JobBars": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bars",
+        "binding_ref",
+        "coverage",
+        "digest",
+        "gaps",
+        "interval_ms",
+        "next_cursor",
+        "range_end_exclusive_utc_ms",
+        "range_start_utc_ms",
+        "scan_start_utc_ms",
+        "source_kind",
+        "symbol",
+        "timeframe"
+      ],
+      "properties": {
+        "binding_ref": {
+          "$ref": "#/$defs/BindingRef"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/MarketSourceKind"
+        },
+        "symbol": {
+          "$ref": "#/$defs/Symbol"
+        },
+        "timeframe": {
+          "$ref": "#/$defs/Timeframe"
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 60000,
+          "maximum": 86400000
+        },
+        "range_start_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "range_end_exclusive_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "scan_start_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "bars": {
+          "type": "array",
+          "maxItems": 8192,
+          "items": {
+            "$ref": "#/$defs/Bar"
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/Gap"
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BarsCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "description": "Bars fetched and digested by the control-api (sha256 of canonical JSON of `bars`: sorted keys, no whitespace, UTF-8). Event index = (t - range_start_utc_ms) / interval_ms."
+    },
+    "JobBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu_ms",
+        "inline_bytes_max",
+        "inline_rows_max",
+        "memory_bytes",
+        "output_bytes",
+        "stderr_bytes",
+        "stdout_bytes",
+        "wall_ms"
+      ],
+      "properties": {
+        "cpu_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30000
+        },
+        "wall_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 1048576,
+          "maximum": 536870912
+        },
+        "output_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "inline_rows_max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "inline_bytes_max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 262144
+        },
+        "stdout_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8192
+        },
+        "stderr_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8192
+        }
+      }
+    },
+    "Code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "definition_version",
+        "digest",
+        "rendered"
+      ],
+      "properties": {
+        "definition_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "rendered": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      }
+    }
+  }
+}

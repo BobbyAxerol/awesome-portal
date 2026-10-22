@@ -328,6 +328,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/market-context/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a market context binding (VENUE, DATASET or FIXTURE)
+         * @description DX-92: persists one mkt_ binding (symbol, timeframe, UTC range, clock, cutoff, selection, snapshot, bar availability, resolver operation ids, ACL). VENUE reads bounded venue history through the execution candles service; DATASET reads dataset metadata with the Portal user (its bars are not readable in this wave); FIXTURE (fixture-600 · seed 20261008) only with FEATURE_AI_NATIVE_FIXTURE_EVIDENCE. 409 MARKET_RANGE_UNAVAILABLE carries the available range; 422 MARKET_BINDING_NOT_RESOLVABLE; 503 with retry_after_ms when the source is unavailable. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeMarketContextResolveV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/market-context/{bindingRef}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a market context binding
+         * @description The binding as resolved; never re-resolved on read. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeMarketContextGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/market-context/{bindingRef}/bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one bounded page of bars
+         * @description DX-93: at most 2048 bars (default 512) from the cursor, values verbatim; coverage PARTIAL with next_cursor or gaps; gaps are listed, never filled. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeMarketContextBarsV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/market-context/{bindingRef}/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a market context for episodes (synchronous, bounded)
+         * @description V11 §15.4: evaluates the predicate over backend-computed candle features (episodes.v1) on at most 8192 bars from cursor_from, with the overlap policy, horizon and censoring at the scanned range end; next_cursor continues. Forward returns only when labels are allowed (never for a causal authoring task nor past the cutoff). With session_id the scan is persisted as an EPISODES analysis (runner IN_PROCESS_TS) and counts toward the session allowance (409 ANALYSIS_ALLOWANCE_EXHAUSTED opens an approval). 422 ANALYSIS_INPUT_BARS_INVALID when the source published an inconsistent bar. Effect ANALYZE_BOUNDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeMarketContextEpisodesV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the analyses of a session
+         * @description Newest first, at most 50 per page. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeAnalysisListV1"];
+        put?: never;
+        /**
+         * Create a bounded analysis job
+         * @description DX-94: one declared kind (CANDLE_FEATURES, EPISODES, EVENT_STUDY, FORMULA) with its versioned definition; the first attempt is QUEUED with its job_outbox row in the same transaction and RUNNING only when the worker really starts. Beyond the session allowance: 409 ANALYSIS_ALLOWANCE_EXHAUSTED with an approval interaction. 503 ANALYSIS_RESOURCE_UNAVAILABLE when no runner is configured. Never arbitrary code, network or a registered alpha. Effect ANALYZE_BOUNDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeAnalysisCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an analysis
+         * @description Spec, attempts, artifact manifests (NOT_PERSISTED typed), stdout/stderr tails, usage vs estimate, coverage and the rows cursor. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeAnalysisGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rerun · same binding (new attempt)
+         * @description Adds one QUEUED attempt of the same spec; earlier attempts and their artifacts stay. Counts toward the allowance. Effect ANALYZE_BOUNDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeAnalysisRerunV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read persisted artifact rows beyond the inline cap
+         * @description One page of a READY staged artifact's rows; the cursor comes from the manifest. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeAnalysisRowsV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -387,10 +551,10 @@ export interface components {
         /** @enum {unknown} */
         TaskControl: "STOP" | "PAUSE" | "RESUME" | "BRANCH" | "STEER";
         /**
-         * @description ANX-01 subset of the effect classes (01_IA §18.1); later phases append values.
+         * @description ANX-01 subset of the effect classes (01_IA §18.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes).
          * @enum {unknown}
          */
-        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE";
+        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED";
         /**
          * @description REPORTED = every counter came from the provider. PARTIAL = some buckets missing (totals null). NOT_REPORTED = the provider reported nothing. UNKNOWN = no receipt yet.
          * @enum {unknown}
@@ -406,10 +570,10 @@ export interface components {
         /** @enum {unknown} */
         ContextComponentState: "UNBOUND" | "BOUND" | "STALE" | "DENIED";
         /**
-         * @description Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32).
+         * @description Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32). S3-B1: MARKET pins a market context binding (mkt_) and binds the data component.
          * @enum {unknown}
          */
-        ContextRefKind: "DATASET" | "SYMBOL" | "RUN" | "EVIDENCE" | "ALPHA" | "ALPHA_VERSION" | "DRAFT" | "ARTIFACT" | "UI_SELECTION" | "CLOCK" | "RANGE";
+        ContextRefKind: "DATASET" | "SYMBOL" | "RUN" | "EVIDENCE" | "ALPHA" | "ALPHA_VERSION" | "DRAFT" | "ARTIFACT" | "UI_SELECTION" | "MARKET" | "CLOCK" | "RANGE";
         ContextRef: {
             ref_kind: components["schemas"]["ContextRefKind"];
             ref: components["schemas"]["Ref"];
@@ -530,7 +694,7 @@ export interface components {
             lane: string | null;
             revision: string | null;
         };
-        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. */
+        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). */
         SnapshotAxes: {
             task: components["schemas"]["TaskState"];
             /** @constant */
@@ -545,6 +709,7 @@ export interface components {
             proposal: null;
             /** @constant */
             draft_validation: "NOT_CHECKED";
+            compute?: components["schemas"]["AiNativeComputeAxis"];
         };
         PendingAttention: {
             /** @enum {unknown} */
@@ -587,10 +752,10 @@ export interface components {
             open_path: string;
         };
         /**
-         * @description S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group.
+         * @description S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results.
          * @enum {unknown}
          */
-        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery";
+        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery" | "market_context" | "analysis_results";
         /**
          * @description A historical read and a current-source read are different operations with different receipts and are never merged.
          * @enum {unknown}
@@ -605,7 +770,7 @@ export interface components {
         AiNativeReadReceipt: {
             /** @constant */
             kind: "READ_RECEIPT";
-            /** @description The upstream openapi operationId that was read. */
+            /** @description The upstream openapi operationId that was read (S3-B1: or an aiNative market / analysis read). */
             operation_id: string;
             group: components["schemas"]["ReadGroup"];
             source_kind: components["schemas"]["EvidenceSourceKind"];
@@ -615,6 +780,8 @@ export interface components {
                 lane?: components["schemas"]["ReadLane"];
                 revision?: string;
                 etag?: string;
+                binding_ref?: components["schemas"]["Ref"];
+                analysis_id?: components["schemas"]["Ref"];
             };
             read_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             complete: boolean;
@@ -627,8 +794,8 @@ export interface components {
                 lane_state?: components["schemas"]["ReadLaneState"];
             };
         };
-        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). */
-        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"];
+        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. */
+        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"] | components["schemas"]["AiNativeAnalysisReceipt"];
         /** @description Missing counters are null with availability, never 0. */
         UsageSummaryLine: {
             availability: components["schemas"]["UsageAvailability"];
@@ -771,7 +938,7 @@ export interface components {
             option_ids: components["schemas"]["Ref"][];
             free_text: string | null;
         };
-        /** @description Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. */
+        /** @description Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. */
         Interaction: {
             /** @constant */
             schema_version: "ai_native.user_interaction.v1";
@@ -781,17 +948,21 @@ export interface components {
             revision: number;
             context_revision: components["schemas"]["Revision"];
             /** @enum {unknown} */
-            kind: "clarification" | "suggestion";
+            kind: "clarification" | "suggestion" | "approval";
             /** @enum {unknown} */
             status: "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED";
             title: string;
             questions: components["schemas"]["InteractionQuestion"][];
-            /** @constant */
-            effect: "CONTEXT_ONLY";
+            /**
+             * @description CONTEXT_ONLY for clarification and suggestion; GRANT_ONE_ANALYSIS exactly for an approval, whose approve answer runs exactly the analysis described and nothing else.
+             * @enum {unknown}
+             */
+            effect: "CONTEXT_ONLY" | "GRANT_ONE_ANALYSIS";
             /** @description Recorded answers once ANSWERED; null otherwise. */
             answers: components["schemas"]["InteractionAnswer"][] | null;
             answered_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            approval?: components["schemas"]["AiNativeInteractionApproval"];
         };
         /** @description Either answers (one per question id, no repeats; each with at least one option id or free text) or skipped=true with no answers. A stale revision is 409 AI_NATIVE_INTERACTION_SUPERSEDED. */
         InteractionReplyRequest: {
@@ -856,7 +1027,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -1192,10 +1363,12 @@ export interface components {
             lane?: components["schemas"]["ReadLane"];
             revision?: string;
             etag?: string;
+            binding_ref?: components["schemas"]["Ref"];
+            analysis_id?: components["schemas"]["Ref"];
         };
         /** @description A ref a record cites; receipt_read_at_utc_ms is the read_at_utc_ms of the READ_RECEIPT it was copied from, null when it was not copied from a receipt. */
         AiNativeProfileRef: {
-            /** @description The upstream openapi operationId that was read. */
+            /** @description The upstream openapi operationId that was read (S3-B1: or an aiNative market / analysis read). */
             operation_id: string;
             ref: components["schemas"]["AiNativeProfileRefTarget"];
             receipt_read_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
@@ -1313,7 +1486,7 @@ export interface components {
             turn_id: components["schemas"]["TurnId"] | null;
             tool_call_id: components["schemas"]["Ref"] | null;
             channel: components["schemas"]["ExposureChannel"];
-            /** @description The upstream openapi operationId that was read. */
+            /** @description The upstream openapi operationId that was read (S3-B1: or an aiNative market / analysis read). */
             operation_id: string;
             group: components["schemas"]["ReadGroup"];
             source_kind: components["schemas"]["EvidenceSourceKind"];
@@ -1408,6 +1581,498 @@ export interface components {
                 accepted_since: components["schemas"]["AiNativeDecision"][];
             };
         };
+        AiNativeMarketBindingId: string;
+        AiNativeAnalysisId: string;
+        AiNativeAnalysisAttemptId: string;
+        AiNativeArtifactId: string;
+        AiNativeReservationId: string;
+        AiNativeDecimalString: string;
+        AiNativeBarsCursor: string;
+        /** @enum {unknown} */
+        AiNativeMarketSourceKind: "VENUE" | "DATASET" | "FIXTURE";
+        /** @enum {unknown} */
+        AiNativeMarketVenue: "BINANCE" | "OKX";
+        /** @enum {unknown} */
+        AiNativeMarketTimeframe: "1m" | "5m" | "15m" | "30m" | "1h" | "4h" | "1d";
+        /** @enum {unknown} */
+        AiNativeBarsSampling: "NONE";
+        /** @enum {unknown} */
+        AiNativeCandleFeature: "body" | "range" | "body_ratio" | "upper_wick_ratio" | "lower_wick_ratio" | "return" | "gap" | "gap_pct" | "true_range" | "rolling_volatility" | "rolling_volume_mean" | "volume_ratio" | "range_ratio";
+        /** @enum {unknown} */
+        AiNativePredicateOp: ">" | "<" | ">=" | "<=" | "==";
+        /** @enum {unknown} */
+        AiNativeOverlapPolicy: "NON_OVERLAPPING_FIRST_WINS" | "ALLOW_OVERLAP";
+        /** @enum {unknown} */
+        AiNativeAnalysisKind: "CANDLE_FEATURES" | "EPISODES" | "EVENT_STUDY" | "FORMULA";
+        /** @enum {unknown} */
+        AiNativeAnalysisStatus: "QUEUED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "TIMED_OUT" | "CANCELLED";
+        /** @enum {unknown} */
+        AiNativeArtifactKind: "TABLE" | "SERIES" | "PLOT_SPEC" | "TEXT" | "CODE";
+        /** @enum {unknown} */
+        AiNativeArtifactState: "STAGED" | "READY" | "NOT_PERSISTED";
+        /** @enum {unknown} */
+        AiNativeCoverage: "COMPLETE" | "PARTIAL";
+        AiNativeUtcRange: {
+            start_inclusive_utc_ms: number;
+            end_exclusive_utc_ms: number;
+        };
+        AiNativeBarGap: {
+            start_inclusive_utc_ms: number;
+            end_exclusive_utc_ms: number;
+            missing_bars: number;
+        };
+        AiNativeBar: {
+            t_open_utc_ms: number;
+            open: components["schemas"]["AiNativeDecimalString"];
+            high: components["schemas"]["AiNativeDecimalString"];
+            low: components["schemas"]["AiNativeDecimalString"];
+            close: components["schemas"]["AiNativeDecimalString"];
+            volume: components["schemas"]["AiNativeDecimalString"];
+            source_kind: components["schemas"]["AiNativeMarketSourceKind"];
+        };
+        AiNativeMarketAvailability: {
+            /** @enum {unknown} */
+            state: "AVAILABLE" | "PARTIAL" | "UNAVAILABLE" | "NOT_AVAILABLE_IN_PROCESS";
+            first_available_utc_ms: number | null;
+            last_available_utc_ms: number | null;
+            expected_bars: number;
+            gaps_known: boolean;
+            gaps: components["schemas"]["AiNativeBarGap"][];
+            reason_code: components["schemas"]["ReasonCode"] | null;
+        };
+        AiNativeMarketBinding: {
+            /** @constant */
+            schema_version: "ai_native.market_binding.v1";
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            source_kind: components["schemas"]["AiNativeMarketSourceKind"];
+            venue: components["schemas"]["AiNativeMarketVenue"] | null;
+            dataset_id: string | null;
+            symbol: string;
+            timeframe: components["schemas"]["AiNativeMarketTimeframe"];
+            interval_ms: number;
+            range: components["schemas"]["AiNativeUtcRange"];
+            /** @constant */
+            clock: "UTC";
+            cutoff_utc_ms: number | null;
+            selection_label: string | null;
+            snapshot: {
+                ref: string;
+                digest: components["schemas"]["Digest"] | null;
+            };
+            availability: components["schemas"]["AiNativeMarketAvailability"];
+            resolver: {
+                operation_ids: string[];
+            };
+            acl: {
+                workspace_id: components["schemas"]["WorkspaceId"];
+                actor_user_id: string;
+            };
+            resolved_at_utc_ms: number;
+        };
+        AiNativeMarketResolveRequest: {
+            source_kind: components["schemas"]["AiNativeMarketSourceKind"];
+            venue?: components["schemas"]["AiNativeMarketVenue"];
+            dataset_id?: string;
+            symbol: string;
+            timeframe: components["schemas"]["AiNativeMarketTimeframe"];
+            range: components["schemas"]["AiNativeUtcRange"];
+            cutoff_utc_ms?: number;
+            selection_label?: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description DX-93: one bounded page of bars (at most 2048, default 512), values as the source publishes them; a page with a next cursor or a gap is PARTIAL; gaps are never filled. */
+        AiNativeBarsPage: {
+            /** @constant */
+            schema_version: "ai_native.bars_page.v1";
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+            source_kind: components["schemas"]["AiNativeMarketSourceKind"];
+            symbol: string;
+            timeframe: components["schemas"]["AiNativeMarketTimeframe"];
+            interval_ms: number;
+            range: components["schemas"]["AiNativeUtcRange"];
+            cursor: components["schemas"]["AiNativeBarsCursor"] | null;
+            bars: components["schemas"]["AiNativeBar"][];
+            coverage: components["schemas"]["AiNativeCoverage"];
+            next_cursor: components["schemas"]["AiNativeBarsCursor"] | null;
+            sampling: components["schemas"]["AiNativeBarsSampling"];
+            gaps: components["schemas"]["AiNativeBarGap"][];
+            reason_code: components["schemas"]["ReasonCode"] | null;
+            as_of_utc_ms: number;
+            etag: string;
+        };
+        AiNativeEpisodePredicate: {
+            feature: components["schemas"]["AiNativeCandleFeature"];
+            op: components["schemas"]["AiNativePredicateOp"];
+            value: components["schemas"]["AiNativeDecimalString"];
+            params?: {
+                window?: string | number;
+            };
+        };
+        AiNativeEpisodeRequest: {
+            predicate: components["schemas"]["AiNativeEpisodePredicate"];
+            scan: {
+                binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+                cursor_from?: components["schemas"]["AiNativeBarsCursor"];
+                max_bars?: number;
+            };
+            /** @default NON_OVERLAPPING_FIRST_WINS */
+            overlap_policy: components["schemas"]["AiNativeOverlapPolicy"];
+            horizon_bars?: number;
+            /** @default false */
+            labels_allowed: boolean;
+            session_id?: components["schemas"]["SessionId"];
+            idempotency_key?: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeEpisodeForward: {
+            horizon_bars: number;
+            /** @constant */
+            price_definition: "CLOSE_TO_CLOSE";
+            return: components["schemas"]["AiNativeDecimalString"] | null;
+            label_available: boolean;
+        };
+        AiNativeEpisodeEvent: {
+            t_utc_ms: number;
+            index: number;
+            feature_value: components["schemas"]["AiNativeDecimalString"];
+            forward?: components["schemas"]["AiNativeEpisodeForward"];
+        };
+        AiNativeEpisodeCounts: {
+            candidate: number;
+            matched: number;
+            eligible: number;
+            labeled: number;
+            censored: number;
+            overlap_dropped: number;
+        };
+        AiNativeEpisodeSet: {
+            /** @constant */
+            schema_version: "ai_native.episode_set.v1";
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"];
+            /** @constant */
+            definition_version: "episodes.v1";
+            predicate: components["schemas"]["AiNativeEpisodePredicate"];
+            overlap_policy: components["schemas"]["AiNativeOverlapPolicy"];
+            horizon_bars: number | null;
+            labels_allowed: boolean;
+            counts: components["schemas"]["AiNativeEpisodeCounts"];
+            scanned_range: {
+                start_inclusive_utc_ms: number;
+                end_exclusive_utc_ms: number;
+                bars_scanned: number;
+            };
+            excluded_gaps: components["schemas"]["AiNativeBarGap"][];
+            events: components["schemas"]["AiNativeEpisodeEvent"][];
+            coverage: components["schemas"]["AiNativeCoverage"];
+            next_cursor: components["schemas"]["AiNativeBarsCursor"] | null;
+            analysis_id: components["schemas"]["AiNativeAnalysisId"] | null;
+            as_of_utc_ms: number;
+        };
+        AiNativeAnalysisBudget: {
+            cpu_ms: number;
+            wall_ms: number;
+            memory_bytes: number;
+            output_bytes: number;
+        };
+        AiNativeAnalysisInputs: {
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"] | null;
+            cursor_from: components["schemas"]["AiNativeBarsCursor"] | null;
+            max_bars: number | null;
+            series: {
+                [key: string]: components["schemas"]["AiNativeDecimalString"][];
+            };
+            scalars: {
+                [key: string]: components["schemas"]["AiNativeDecimalString"];
+            };
+        };
+        AiNativeCandleFeaturesParameters: {
+            features: components["schemas"]["AiNativeCandleFeature"][];
+            window: number;
+            events: {
+                name: string;
+                feature: components["schemas"]["AiNativeCandleFeature"];
+                op: components["schemas"]["AiNativePredicateOp"];
+                value: components["schemas"]["AiNativeDecimalString"];
+            }[];
+        };
+        AiNativeEpisodesParameters: {
+            predicate: components["schemas"]["AiNativeEpisodePredicate"];
+            overlap_policy: components["schemas"]["AiNativeOverlapPolicy"];
+            horizon_bars: number | null;
+        };
+        AiNativeEventStudyParameters: {
+            predicate: components["schemas"]["AiNativeEpisodePredicate"];
+            overlap_policy: components["schemas"]["AiNativeOverlapPolicy"];
+            horizon_bars: number;
+            pre_bars: number;
+            /** @constant */
+            price_definition: "CLOSE_TO_CLOSE";
+        };
+        AiNativeFormulaParameters: {
+            expression: string;
+            output_name: string;
+        };
+        AiNativeAnalysisSpec: {
+            question: string;
+            inputs: components["schemas"]["AiNativeAnalysisInputs"];
+            budget: components["schemas"]["AiNativeAnalysisBudget"];
+            seed: number | null;
+            cutoff_utc_ms: number | null;
+            labels_allowed: boolean;
+            /** @constant */
+            kind: "CANDLE_FEATURES";
+            /** @constant */
+            definition_version: "candle_features.v1";
+            parameters: components["schemas"]["AiNativeCandleFeaturesParameters"];
+        } | {
+            question: string;
+            inputs: components["schemas"]["AiNativeAnalysisInputs"];
+            budget: components["schemas"]["AiNativeAnalysisBudget"];
+            seed: number | null;
+            cutoff_utc_ms: number | null;
+            labels_allowed: boolean;
+            /** @constant */
+            kind: "EPISODES";
+            /** @constant */
+            definition_version: "episodes.v1";
+            parameters: components["schemas"]["AiNativeEpisodesParameters"];
+        } | {
+            question: string;
+            inputs: components["schemas"]["AiNativeAnalysisInputs"];
+            budget: components["schemas"]["AiNativeAnalysisBudget"];
+            seed: number | null;
+            cutoff_utc_ms: number | null;
+            labels_allowed: boolean;
+            /** @constant */
+            kind: "EVENT_STUDY";
+            /** @constant */
+            definition_version: "event_study.v1";
+            parameters: components["schemas"]["AiNativeEventStudyParameters"];
+        } | {
+            question: string;
+            inputs: components["schemas"]["AiNativeAnalysisInputs"];
+            budget: components["schemas"]["AiNativeAnalysisBudget"];
+            seed: number | null;
+            cutoff_utc_ms: number | null;
+            labels_allowed: boolean;
+            /** @constant */
+            kind: "FORMULA";
+            /** @constant */
+            definition_version: "formula.v1";
+            parameters: components["schemas"]["AiNativeFormulaParameters"];
+        };
+        AiNativeAnalysisUsage: {
+            elapsed_ms: number;
+            cpu_ms: number;
+            rss_peak_bytes: number;
+            io_read_bytes: number | null;
+            io_write_bytes: number | null;
+        };
+        AiNativeAnalysisEstimate: {
+            cpu_ms: number;
+            wall_ms: number;
+            memory_bytes: number;
+            output_bytes: number;
+            bars: number | null;
+        };
+        AiNativeAnalysisReproducibility: {
+            worker_package: string;
+            worker_version: string;
+            worker_digest: components["schemas"]["Digest"];
+            job_digest: components["schemas"]["Digest"];
+            code_digest: components["schemas"]["Digest"];
+            definitions_version: string;
+            seed: number | null;
+            python_version: string;
+            numpy: string | null;
+        };
+        AiNativeAnalysisTransition: {
+            status: components["schemas"]["AiNativeAnalysisStatus"];
+            at_utc_ms: number;
+            reason_code: components["schemas"]["ReasonCode"] | null;
+        };
+        AiNativeAnalysisAttempt: {
+            attempt_id: components["schemas"]["AiNativeAnalysisAttemptId"];
+            ordinal: number;
+            /** @enum {unknown} */
+            runner: "WORKER" | "IN_PROCESS_TS";
+            status: components["schemas"]["AiNativeAnalysisStatus"];
+            terminal_reason: components["schemas"]["ReasonCode"] | null;
+            queue_position: number | null;
+            reservation_ref: components["schemas"]["AiNativeReservationId"] | null;
+            transitions: components["schemas"]["AiNativeAnalysisTransition"][];
+            stdout_tail: string | null;
+            stderr_tail: string | null;
+            usage: components["schemas"]["AiNativeAnalysisUsage"] | null;
+            reproducibility: components["schemas"]["AiNativeAnalysisReproducibility"] | null;
+            coverage: {
+                state: components["schemas"]["AiNativeCoverage"];
+                bars_scanned: number | null;
+                next_cursor: components["schemas"]["AiNativeBarsCursor"] | null;
+            } | null;
+            bars_digest: components["schemas"]["Digest"] | null;
+            created_at_utc_ms: number;
+            started_at_utc_ms: number | null;
+            ended_at_utc_ms: number | null;
+        };
+        AiNativeArtifactRow: {
+            [key: string]: string | number | boolean | null;
+        };
+        AiNativeArtifactManifest: {
+            artifact_id: components["schemas"]["AiNativeArtifactId"];
+            attempt_id: components["schemas"]["AiNativeAnalysisAttemptId"];
+            artifact_key: string;
+            kind: components["schemas"]["AiNativeArtifactKind"];
+            schema_version: string;
+            title: string;
+            state: components["schemas"]["AiNativeArtifactState"];
+            columns: string[] | null;
+            rows_count: number | null;
+            digest: components["schemas"]["Digest"] | null;
+            size_bytes: number | null;
+            inline_rows: components["schemas"]["AiNativeArtifactRow"][] | null;
+            next_cursor: string | null;
+            coverage: components["schemas"]["AiNativeCoverage"];
+            truncated: boolean;
+            not_persisted_reason: components["schemas"]["ReasonCode"] | null;
+            created_at_utc_ms: number;
+        };
+        /** @description DX-94: an analysis with its spec, every attempt (older attempts and their artifacts are kept on rerun), artifact manifests, usage vs estimate and coverage. QUEUED until a worker or the in-process evaluator really starts it. */
+        AiNativeAnalysis: {
+            /** @constant */
+            schema_version: "ai_native.analysis.v1";
+            analysis_id: components["schemas"]["AiNativeAnalysisId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            session_id: components["schemas"]["SessionId"];
+            task_id: components["schemas"]["TaskId"] | null;
+            /** @enum {unknown} */
+            origin: "USER" | "AGENT" | "APPROVAL";
+            spec: components["schemas"]["AiNativeAnalysisSpec"];
+            spec_digest: components["schemas"]["Digest"];
+            code: {
+                definition_version: string;
+                digest: components["schemas"]["Digest"];
+                image: string;
+            };
+            source_kind: components["schemas"]["EvidenceSourceKind"];
+            labels_allowed: boolean;
+            status: components["schemas"]["AiNativeAnalysisStatus"];
+            attempts: components["schemas"]["AiNativeAnalysisAttempt"][];
+            artifacts: components["schemas"]["AiNativeArtifactManifest"][];
+            estimate: components["schemas"]["AiNativeAnalysisEstimate"];
+            usage: components["schemas"]["AiNativeAnalysisUsage"] | null;
+            coverage: components["schemas"]["AiNativeCoverage"] | null;
+            episode_set: components["schemas"]["AiNativeEpisodeSet"] | null;
+            cursor: string | null;
+            created_at_utc_ms: number;
+            updated_at_utc_ms: number;
+            etag: string;
+        };
+        AiNativeAnalysisCreateRequest: {
+            session_id: components["schemas"]["SessionId"];
+            spec: components["schemas"]["AiNativeAnalysisSpec"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeAnalysisRerunRequest: {
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeAnalysisSummary: {
+            analysis_id: components["schemas"]["AiNativeAnalysisId"];
+            kind: components["schemas"]["AiNativeAnalysisKind"];
+            question: string;
+            status: components["schemas"]["AiNativeAnalysisStatus"];
+            attempts: number;
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"] | null;
+            created_at_utc_ms: number;
+            updated_at_utc_ms: number;
+        };
+        AiNativeAnalysisListPage: {
+            /** @constant */
+            schema_version: "ai_native.analysis_list.v1";
+            session_id: components["schemas"]["SessionId"];
+            items: components["schemas"]["AiNativeAnalysisSummary"][];
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        AiNativeArtifactRowsPage: {
+            /** @constant */
+            schema_version: "ai_native.artifact_rows.v1";
+            analysis_id: components["schemas"]["AiNativeAnalysisId"];
+            artifact_id: components["schemas"]["AiNativeArtifactId"];
+            offset: number;
+            rows: components["schemas"]["AiNativeArtifactRow"][];
+            rows_count: number;
+            next_cursor: string | null;
+            coverage: components["schemas"]["AiNativeCoverage"];
+            etag: string;
+        };
+        /** @description The module refusal plus the typed details of an analysis error: queue_position / retry_after_ms for 503 ANALYSIS_RESOURCE_UNAVAILABLE, available_range for 409 MARKET_RANGE_UNAVAILABLE, interaction_id / next_action_id / estimate for 409 ANALYSIS_ALLOWANCE_EXHAUSTED. */
+        AiNativeAnalysisError: {
+            error: {
+                code: string;
+                message: string;
+            };
+            request_id: string;
+            details?: {
+                queue_position?: number;
+                retry_after_ms?: number;
+                available_range?: components["schemas"]["AiNativeUtcRange"] | null;
+                interaction_id?: components["schemas"]["InteractionId"] | null;
+                /** @enum {unknown} */
+                next_action_id?: "conversation.send" | "interactions.reply" | "analysis.rescope";
+                estimate?: components["schemas"]["AiNativeAnalysisEstimate"];
+            };
+        };
+        /** @description S3-B1: the card of an analysis tool call: analysis, latest attempt, status (QUEUED names its queue position), coverage, artifact summary, estimate and usage. */
+        AiNativeAnalysisReceipt: {
+            /** @constant */
+            kind: "ANALYSIS_RECEIPT";
+            analysis_id: components["schemas"]["AiNativeAnalysisId"];
+            attempt_id: components["schemas"]["AiNativeAnalysisAttemptId"];
+            analysis_kind: components["schemas"]["AiNativeAnalysisKind"];
+            status: components["schemas"]["AiNativeAnalysisStatus"];
+            terminal_reason: components["schemas"]["ReasonCode"] | null;
+            source_kind: components["schemas"]["EvidenceSourceKind"];
+            binding_ref: components["schemas"]["AiNativeMarketBindingId"] | null;
+            coverage: components["schemas"]["AiNativeCoverage"] | null;
+            truncated: boolean;
+            queue_position: number | null;
+            artifacts: {
+                artifact_id: components["schemas"]["AiNativeArtifactId"];
+                kind: components["schemas"]["AiNativeArtifactKind"];
+                state: components["schemas"]["AiNativeArtifactState"];
+                rows_count: number | null;
+            }[];
+            estimate: components["schemas"]["AiNativeAnalysisEstimate"];
+            usage: components["schemas"]["AiNativeAnalysisUsage"] | null;
+            read_at_utc_ms: number;
+        };
+        /** @description DX-96: compute axis of the session snapshot: active and queued analysis_v1 attempts in this cell and what is left of this session's allowance. */
+        AiNativeComputeAxis: {
+            /** @constant */
+            profile: "analysis_v1";
+            active: number;
+            queued: number;
+            budget: {
+                analyses_remaining: number;
+                cpu_ms_remaining: number;
+            };
+        };
+        AiNativeInteractionApproval: {
+            /** @constant */
+            subject: "ANALYSIS_ALLOWANCE";
+            analysis_kind: components["schemas"]["AiNativeAnalysisKind"];
+            request_summary: string;
+            estimate: components["schemas"]["AiNativeAnalysisEstimate"];
+            allowance: {
+                analyses_used: number;
+                analyses_limit: number;
+                cpu_ms_used: number;
+                cpu_ms_limit: number;
+            };
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -1417,6 +2082,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AiNativeError"];
+            };
+        };
+        /** @description Typed analysis refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_ANALYSIS_NOT_ENABLED when the analysis flag is off), 409 range unavailable / allowance exhausted (approval opened) / idempotency conflict, 422 binding not resolvable / kind unsupported / formula invalid / inconsistent input bars, 503 no runner or source unavailable (Retry-After). */
+        AiNativeAnalysisError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AiNativeAnalysisError"];
             };
         };
     };
@@ -1443,6 +2117,16 @@ export interface components {
         DecisionId: components["schemas"]["DecisionId"];
         /** @description Opaque continuation of the previous page (bound to the alpha or the session); absent on the first page. */
         ProfileCursor: string;
+        MarketBindingRef: components["schemas"]["AiNativeMarketBindingId"];
+        AnalysisId: components["schemas"]["AiNativeAnalysisId"];
+        /** @description `t:` + the open time of the first bar not yet read; absent on the first page. */
+        BarsCursor: components["schemas"]["AiNativeBarsCursor"];
+        BarsLimit: number;
+        AnalysisSessionIdQuery: components["schemas"]["SessionId"];
+        /** @description Opaque continuation bound to the session; absent on the first page. */
+        AnalysisListCursor: string;
+        /** @description The rows cursor of an artifact manifest (next_cursor) or of the analysis (cursor). */
+        AnalysisRowsCursor: string;
     };
     requestBodies: never;
     headers: never;
@@ -2089,6 +2773,382 @@ export interface operations {
             403: components["responses"]["AiNativeError"];
             404: components["responses"]["AiNativeError"];
             503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeMarketContextResolveV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeMarketResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeMarketBinding"];
+                };
+            };
+            /** @description Resolved binding */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeMarketBinding"];
+                };
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            409: components["responses"]["AiNativeAnalysisError"];
+            422: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeMarketContextGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                bindingRef: components["parameters"]["MarketBindingRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Market context binding */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeMarketBinding"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeMarketContextBarsV1: {
+        parameters: {
+            query?: {
+                /** @description `t:` + the open time of the first bar not yet read; absent on the first page. */
+                cursor?: components["parameters"]["BarsCursor"];
+                limit?: components["parameters"]["BarsLimit"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                bindingRef: components["parameters"]["MarketBindingRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bars page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeBarsPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeMarketContextEpisodesV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                bindingRef: components["parameters"]["MarketBindingRef"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeEpisodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Episode set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeEpisodeSet"];
+                };
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            409: components["responses"]["AiNativeAnalysisError"];
+            422: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeAnalysisListV1: {
+        parameters: {
+            query: {
+                session_id: components["parameters"]["AnalysisSessionIdQuery"];
+                /** @description Opaque continuation bound to the session; absent on the first page. */
+                cursor?: components["parameters"]["AnalysisListCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Analysis list page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysisListPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeAnalysisCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeAnalysisCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysis"];
+                };
+            };
+            /** @description Accepted analysis (QUEUED) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysis"];
+                };
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            409: components["responses"]["AiNativeAnalysisError"];
+            422: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeAnalysisGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                analysisId: components["parameters"]["AnalysisId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Analysis */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysis"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeAnalysisRerunV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                analysisId: components["parameters"]["AnalysisId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeAnalysisRerunRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysis"];
+                };
+            };
+            /** @description Accepted attempt (QUEUED) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysis"];
+                };
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            409: components["responses"]["AiNativeAnalysisError"];
+            422: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeAnalysisRowsV1: {
+        parameters: {
+            query: {
+                /** @description The rows cursor of an artifact manifest (next_cursor) or of the analysis (cursor). */
+                cursor: components["parameters"]["AnalysisRowsCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                analysisId: components["parameters"]["AnalysisId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Artifact rows page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeArtifactRowsPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
         };
     };
 }

@@ -3,7 +3,7 @@
   "info": {
     "title": "Portal AI Native Session API",
     "version": "1.0.0-proposed",
-    "description": "ANX-01 same-origin AI Native session, task, turn, event, interaction, context and usage contracts (status PROPOSED, PENDING_BOBBY_BASELINE). The browser receives named operations only: no provider payload, provider continuation, raw tool arguments or output, secret, relation name or SQL. Model turns run through the in-process AgentBridgePort; nothing here starts, cancels or approves a QuantBT run."
+    "description": "ANX-01 same-origin AI Native session, task, turn, event, interaction, context and usage contracts (status PROPOSED, BASELINE_RECEIVED 7818d563). The browser receives named operations only: no provider payload, provider continuation, raw tool arguments or output, secret, relation name or SQL. Model turns run through the in-process AgentBridgePort; nothing here starts, cancels or approves a QuantBT run."
   },
   "servers": [
     {
@@ -433,7 +433,7 @@
       "post": {
         "operationId": "aiNativeTaskControlV1",
         "summary": "Stop, pause, resume, branch or steer a task",
-        "description": "Task control (01_IA §18.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "description": "Task control (01_IA \u00a718.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TaskId"
@@ -974,7 +974,7 @@
       "get": {
         "operationId": "aiNativeExposureListV1",
         "summary": "Read one page of a session's exposure ledger",
-        "description": "Rows written by the server when a persisted tool.call.completed carried a card (V11 §17.6); the browser only reads them. Owner and current membership only. Newest first, at most 50; complete=false with continuation when cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "description": "Rows written by the server when a persisted tool.call.completed carried a card (V11 \u00a717.6); the browser only reads them. Owner and current membership only. Newest first, at most 50; complete=false with continuation when cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
         "parameters": [
           {
             "$ref": "#/components/parameters/SessionId"
@@ -1034,6 +1034,597 @@
           },
           "503": {
             "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/market-context/resolve": {
+      "post": {
+        "operationId": "aiNativeMarketContextResolveV1",
+        "summary": "Resolve a market context binding (VENUE, DATASET or FIXTURE)",
+        "description": "DX-92: persists one mkt_ binding (symbol, timeframe, UTC range, clock, cutoff, selection, snapshot, bar availability, resolver operation ids, ACL). VENUE reads bounded venue history through the execution candles service; DATASET reads dataset metadata with the Portal user (its bars are not readable in this wave); FIXTURE (fixture-600 \u00b7 seed 20261008) only with FEATURE_AI_NATIVE_FIXTURE_EVIDENCE. 409 MARKET_RANGE_UNAVAILABLE carries the available range; 422 MARKET_BINDING_NOT_RESOLVABLE; 503 with retry_after_ms when the source is unavailable. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeMarketResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Resolved binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeMarketBinding"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeMarketBinding"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/market-context/{bindingRef}": {
+      "get": {
+        "operationId": "aiNativeMarketContextGetV1",
+        "summary": "Read a market context binding",
+        "description": "The binding as resolved; never re-resolved on read. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketBindingRef"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Market context binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeMarketBinding"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/market-context/{bindingRef}/bars": {
+      "get": {
+        "operationId": "aiNativeMarketContextBarsV1",
+        "summary": "Read one bounded page of bars",
+        "description": "DX-93: at most 2048 bars (default 512) from the cursor, values verbatim; coverage PARTIAL with next_cursor or gaps; gaps are listed, never filled. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketBindingRef"
+          },
+          {
+            "$ref": "#/components/parameters/BarsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/BarsLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bars page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBarsPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/market-context/{bindingRef}/episodes": {
+      "post": {
+        "operationId": "aiNativeMarketContextEpisodesV1",
+        "summary": "Scan a market context for episodes (synchronous, bounded)",
+        "description": "V11 \u00a715.4: evaluates the predicate over backend-computed candle features (episodes.v1) on at most 8192 bars from cursor_from, with the overlap policy, horizon and censoring at the scanned range end; next_cursor continues. Forward returns only when labels are allowed (never for a causal authoring task nor past the cutoff). With session_id the scan is persisted as an EPISODES analysis (runner IN_PROCESS_TS) and counts toward the session allowance (409 ANALYSIS_ALLOWANCE_EXHAUSTED opens an approval). 422 ANALYSIS_INPUT_BARS_INVALID when the source published an inconsistent bar. Effect ANALYZE_BOUNDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MarketBindingRef"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeEpisodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Episode set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEpisodeSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/analyses": {
+      "post": {
+        "operationId": "aiNativeAnalysisCreateV1",
+        "summary": "Create a bounded analysis job",
+        "description": "DX-94: one declared kind (CANDLE_FEATURES, EPISODES, EVENT_STUDY, FORMULA) with its versioned definition; the first attempt is QUEUED with its job_outbox row in the same transaction and RUNNING only when the worker really starts. Beyond the session allowance: 409 ANALYSIS_ALLOWANCE_EXHAUSTED with an approval interaction. 503 ANALYSIS_RESOURCE_UNAVAILABLE when no runner is configured. Never arbitrary code, network or a registered alpha. Effect ANALYZE_BOUNDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeAnalysisCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted analysis (QUEUED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysis"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "aiNativeAnalysisListV1",
+        "summary": "List the analyses of a session",
+        "description": "Newest first, at most 50 per page. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalysisSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/AnalysisListCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis list page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysisListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}": {
+      "get": {
+        "operationId": "aiNativeAnalysisGetV1",
+        "summary": "Read an analysis",
+        "description": "Spec, attempts, artifact manifests (NOT_PERSISTED typed), stdout/stderr tails, usage vs estimate, coverage and the rows cursor. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalysisId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Analysis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysis"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}/attempts": {
+      "post": {
+        "operationId": "aiNativeAnalysisRerunV1",
+        "summary": "Rerun \u00b7 same binding (new attempt)",
+        "description": "Adds one QUEUED attempt of the same spec; earlier attempts and their artifacts stay. Counts toward the allowance. Effect ANALYZE_BOUNDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalysisId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeAnalysisRerunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted attempt (QUEUED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysis"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}/rows": {
+      "get": {
+        "operationId": "aiNativeAnalysisRowsV1",
+        "summary": "Read persisted artifact rows beyond the inline cap",
+        "description": "One page of a READY staged artifact's rows; the cursor comes from the manifest. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalysisId"
+          },
+          {
+            "$ref": "#/components/parameters/AnalysisRowsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artifact rows page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeArtifactRowsPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
           }
         }
       }
@@ -1199,6 +1790,72 @@
           "minLength": 1,
           "maxLength": 2048
         }
+      },
+      "MarketBindingRef": {
+        "name": "bindingRef",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeMarketBindingId"
+        }
+      },
+      "AnalysisId": {
+        "name": "analysisId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeAnalysisId"
+        }
+      },
+      "BarsCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "`t:` + the open time of the first bar not yet read; absent on the first page.",
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeBarsCursor"
+        }
+      },
+      "BarsLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2048,
+          "default": 512
+        }
+      },
+      "AnalysisSessionIdQuery": {
+        "name": "session_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/SessionId"
+        }
+      },
+      "AnalysisListCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque continuation bound to the session; absent on the first page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "AnalysisRowsCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": true,
+        "description": "The rows cursor of an artifact manifest (next_cursor) or of the analysis (cursor).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
       }
     },
     "responses": {
@@ -1208,6 +1865,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/AiNativeError"
+            }
+          }
+        }
+      },
+      "AiNativeAnalysisError": {
+        "description": "Typed analysis refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_ANALYSIS_NOT_ENABLED when the analysis flag is off), 409 range unavailable / allowance exhausted (approval opened) / idempotency conflict, 422 binding not resolvable / kind unsupported / formula invalid / inconsistent input bars, 503 no runner or source unavailable (Retry-After).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AiNativeAnalysisError"
             }
           }
         }
@@ -1369,7 +2036,7 @@
         ]
       },
       "TaskState": {
-        "description": "Task axis (01_IA §17.1). Never merged with the run, approval or evidence axes.",
+        "description": "Task axis (01_IA \u00a717.1). Never merged with the run, approval or evidence axes.",
         "enum": [
           "IDLE",
           "RUNNING",
@@ -1418,13 +2085,14 @@
         ]
       },
       "EffectClass": {
-        "description": "ANX-01 subset of the effect classes (01_IA §18.1); later phases append values.",
+        "description": "ANX-01 subset of the effect classes (01_IA \u00a718.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes).",
         "enum": [
           "CHAT",
           "READ_AUTHORIZED",
           "CONTEXT_ONLY",
           "TASK_CONTROL",
-          "APPLY_WORKSPACE"
+          "APPLY_WORKSPACE",
+          "ANALYZE_BOUNDED"
         ]
       },
       "UsageAvailability": {
@@ -1467,7 +2135,7 @@
         ]
       },
       "ContextRefKind": {
-        "description": "Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32).",
+        "description": "Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32). S3-B1: MARKET pins a market context binding (mkt_) and binds the data component.",
         "enum": [
           "DATASET",
           "SYMBOL",
@@ -1478,6 +2146,7 @@
           "DRAFT",
           "ARTIFACT",
           "UI_SELECTION",
+          "MARKET",
           "CLOCK",
           "RANGE"
         ]
@@ -1500,7 +2169,7 @@
       },
       "ContextComponent": {
         "type": "object",
-        "description": "One ContextManifest component (01_IA §16.4). UNBOUND carries null ref/digest; summary is display text, never an instruction.",
+        "description": "One ContextManifest component (01_IA \u00a716.4). UNBOUND carries null ref/digest; summary is display text, never an instruction.",
         "additionalProperties": false,
         "required": [
           "state",
@@ -1548,7 +2217,7 @@
       },
       "ContextManifest": {
         "type": "object",
-        "description": "The ten components, each always typed (01_IA §16.4).",
+        "description": "The ten components, each always typed (01_IA \u00a716.4).",
         "additionalProperties": false,
         "required": [
           "actor",
@@ -1842,7 +2511,7 @@
         }
       },
       "ActionId": {
-        "description": "ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt.",
+        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt.",
         "enum": [
           "conversation.send",
           "context.update",
@@ -1895,7 +2564,7 @@
       },
       "ActionAffordance": {
         "type": "object",
-        "description": "01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check.",
+        "description": "01_IA \u00a717.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check.",
         "additionalProperties": false,
         "required": [
           "action_id",
@@ -2048,7 +2717,7 @@
       },
       "SnapshotAxes": {
         "type": "object",
-        "description": "Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively.",
+        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance).",
         "additionalProperties": false,
         "required": [
           "task",
@@ -2088,6 +2757,9 @@
           },
           "draft_validation": {
             "const": "NOT_CHECKED"
+          },
+          "compute": {
+            "$ref": "#/components/schemas/AiNativeComputeAxis"
           }
         }
       },
@@ -2291,7 +2963,7 @@
         }
       },
       "ReadGroup": {
-        "description": "S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group.",
+        "description": "S2 (ANX-02): the V11 \u00a712 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results.",
         "enum": [
           "alpha_source_version",
           "runtime_capabilities",
@@ -2305,7 +2977,9 @@
           "series_episodes",
           "compare_lineage",
           "reports_artifacts_metadata",
-          "lexical_discovery"
+          "lexical_discovery",
+          "market_context",
+          "analysis_results"
         ]
       },
       "ReadLane": {
@@ -2345,8 +3019,8 @@
           },
           "operation_id": {
             "type": "string",
-            "description": "The upstream openapi operationId that was read.",
-            "pattern": "^research[A-Za-z0-9]{2,120}$"
+            "description": "The upstream openapi operationId that was read (S3-B1: or an aiNative market / analysis read).",
+            "pattern": "^(research|aiNative)[A-Za-z0-9]{2,120}$"
           },
           "group": {
             "$ref": "#/components/schemas/ReadGroup"
@@ -2376,6 +3050,12 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
+              },
+              "binding_ref": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "analysis_id": {
+                "$ref": "#/components/schemas/Ref"
               }
             }
           },
@@ -2449,13 +3129,16 @@
         }
       },
       "AiNativeToolCard": {
-        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind).",
+        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool.",
         "oneOf": [
           {
             "$ref": "#/components/schemas/AiNativeEvidenceCard"
           },
           {
             "$ref": "#/components/schemas/AiNativeReadReceipt"
+          },
+          {
+            "$ref": "#/components/schemas/AiNativeAnalysisReceipt"
           }
         ]
       },
@@ -2496,7 +3179,7 @@
       },
       "SessionSnapshot": {
         "type": "object",
-        "description": "One read model per session + view context (API_AND_TOOL §4, fixture shape C05 trimmed). A projection of the authorities' facts, not a second authority.",
+        "description": "One read model per session + view context (API_AND_TOOL \u00a74, fixture shape C05 trimmed). A projection of the authorities' facts, not a second authority.",
         "additionalProperties": false,
         "required": [
           "schema_version",
@@ -2900,7 +3583,7 @@
             ]
           },
           "prefix_fingerprint": {
-            "description": "sha256 of the stable context blocks in order (API_AND_TOOL §7); null before the plan is compiled.",
+            "description": "sha256 of the stable context blocks in order (API_AND_TOOL \u00a77); null before the plan is compiled.",
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Digest"
@@ -2977,7 +3660,7 @@
       },
       "TaskControlRequest": {
         "type": "object",
-        "description": "STOP cancels the model attempt only, never a QuantBT run (01_IA §18.3).",
+        "description": "STOP cancels the model attempt only, never a QuantBT run (01_IA \u00a718.3).",
         "additionalProperties": false,
         "required": [
           "control",
@@ -3131,7 +3814,7 @@
       },
       "Interaction": {
         "type": "object",
-        "description": "Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval.",
+        "description": "Handoff \u00a710.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance.",
         "additionalProperties": false,
         "required": [
           "schema_version",
@@ -3173,7 +3856,8 @@
           "kind": {
             "enum": [
               "clarification",
-              "suggestion"
+              "suggestion",
+              "approval"
             ]
           },
           "status": {
@@ -3198,7 +3882,11 @@
             }
           },
           "effect": {
-            "const": "CONTEXT_ONLY"
+            "description": "CONTEXT_ONLY for clarification and suggestion; GRANT_ONE_ANALYSIS exactly for an approval, whose approve answer runs exactly the analysis described and nothing else.",
+            "enum": [
+              "CONTEXT_ONLY",
+              "GRANT_ONE_ANALYSIS"
+            ]
           },
           "answers": {
             "description": "Recorded answers once ANSWERED; null otherwise.",
@@ -3228,6 +3916,9 @@
           },
           "created_at_utc_ms": {
             "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/AiNativeInteractionApproval"
           }
         }
       },
@@ -3536,7 +4227,21 @@
           "OBSERVATION_VALUE_UNSOURCED",
           "ASSESSMENT_EVIDENCE_INSUFFICIENT",
           "PROFILE_REVISION_CONFLICT",
-          "DECISION_NOT_PROPOSED"
+          "DECISION_NOT_PROPOSED",
+          "AI_NATIVE_ANALYSIS_NOT_ENABLED",
+          "AI_NATIVE_ANALYSIS_INVALID",
+          "MARKET_BINDING_NOT_RESOLVABLE",
+          "MARKET_RANGE_UNAVAILABLE",
+          "ANALYSIS_KIND_UNSUPPORTED",
+          "ANALYSIS_FORMULA_INVALID",
+          "ANALYSIS_RESOURCE_UNAVAILABLE",
+          "ANALYSIS_ALLOWANCE_EXHAUSTED",
+          "ANALYSIS_NOT_READABLE",
+          "ANALYSIS_RESULT_INVALID",
+          "ANALYSIS_RESULT_CONFLICT",
+          "ANALYSIS_INGRESS_FORBIDDEN",
+          "ANALYSIS_INGRESS_UNAVAILABLE",
+          "ANALYSIS_INPUT_BARS_INVALID"
         ]
       },
       "AiNativeError": {
@@ -4549,7 +5254,7 @@
         ]
       },
       "AiNativeEvent": {
-        "description": "Typed event union (API_AND_TOOL §5). The browser narrows by `type`; unknown types are rendered as a typed unknown row, never parsed.",
+        "description": "Typed event union (API_AND_TOOL \u00a75). The browser narrows by `type`; unknown types are rendered as a typed unknown row, never parsed.",
         "oneOf": [
           {
             "$ref": "#/components/schemas/TurnAcceptedEvent"
@@ -4679,6 +5384,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "analysis_id": {
+            "$ref": "#/components/schemas/Ref"
           }
         }
       },
@@ -4694,8 +5405,8 @@
         "properties": {
           "operation_id": {
             "type": "string",
-            "description": "The upstream openapi operationId that was read.",
-            "pattern": "^research[A-Za-z0-9]{2,120}$"
+            "description": "The upstream openapi operationId that was read (S3-B1: or an aiNative market / analysis read).",
+            "pattern": "^(research|aiNative)[A-Za-z0-9]{2,120}$"
           },
           "ref": {
             "$ref": "#/components/schemas/AiNativeProfileRefTarget"
@@ -4713,7 +5424,7 @@
         }
       },
       "AiNativeEvidenceValue": {
-        "description": "V11 §27.7 C06 evidence value: PRESENT with a sourced decimal string (never a parsed number; \"0\" is valid), or a typed absence with no value field.",
+        "description": "V11 \u00a727.7 C06 evidence value: PRESENT with a sourced decimal string (never a parsed number; \"0\" is valid), or a typed absence with no value field.",
         "oneOf": [
           {
             "type": "object",
@@ -4855,7 +5566,7 @@
         }
       },
       "RecordReviewStatus": {
-        "description": "RECORDED for a user-authored record; PROPOSED for an agent record not yet reviewed (V11 §17.4).",
+        "description": "RECORDED for a user-authored record; PROPOSED for an agent record not yet reviewed (V11 \u00a717.4).",
         "enum": [
           "RECORDED",
           "PROPOSED"
@@ -4880,7 +5591,7 @@
         ]
       },
       "DecisionState": {
-        "description": "Monotonic PROPOSED → ACCEPTED → SUPERSEDED, one append-only state row each.",
+        "description": "Monotonic PROPOSED \u2192 ACCEPTED \u2192 SUPERSEDED, one append-only state row each.",
         "enum": [
           "PROPOSED",
           "ACCEPTED",
@@ -4905,7 +5616,7 @@
       "AiNativeObservation": {
         "type": "object",
         "additionalProperties": false,
-        "description": "V11 §17.4 Observation, append-only. A PRESENT value must cite at least one receipt-backed ref (422 OBSERVATION_VALUE_UNSOURCED).",
+        "description": "V11 \u00a717.4 Observation, append-only. A PRESENT value must cite at least one receipt-backed ref (422 OBSERVATION_VALUE_UNSOURCED).",
         "required": [
           "kind",
           "record_id",
@@ -5007,7 +5718,7 @@
       "AiNativeAssessment": {
         "type": "object",
         "additionalProperties": false,
-        "description": "V11 §17.4 Assessment, append-only; evidence_status and review_status are separate axes.",
+        "description": "V11 \u00a717.4 Assessment, append-only; evidence_status and review_status are separate axes.",
         "required": [
           "kind",
           "record_id",
@@ -5092,7 +5803,7 @@
       "AiNativeDecision": {
         "type": "object",
         "additionalProperties": false,
-        "description": "V11 §17.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it.",
+        "description": "V11 \u00a717.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it.",
         "required": [
           "kind",
           "record_id",
@@ -5225,7 +5936,7 @@
       "AiNativeExposure": {
         "type": "object",
         "additionalProperties": false,
-        "description": "V11 §17.6 exposure ledger row: one delivery of a read into a model context, written server-side in the transaction that persists the tool.call.completed card; never written from the UI.",
+        "description": "V11 \u00a717.6 exposure ledger row: one delivery of a read into a model context, written server-side in the transaction that persists the tool.call.completed card; never written from the UI.",
         "required": [
           "exposure_id",
           "workspace_id",
@@ -5289,8 +6000,8 @@
           },
           "operation_id": {
             "type": "string",
-            "description": "The upstream openapi operationId that was read.",
-            "pattern": "^research[A-Za-z0-9]{2,120}$"
+            "description": "The upstream openapi operationId that was read (S3-B1: or an aiNative market / analysis read).",
+            "pattern": "^(research|aiNative)[A-Za-z0-9]{2,120}$"
           },
           "group": {
             "$ref": "#/components/schemas/ReadGroup"
@@ -5719,7 +6430,7 @@
         "required": [
           "expected_profile_revision"
         ],
-        "description": "V11 §17.5: the profile revision the user decided against; null when the alpha has no accepted decision yet.",
+        "description": "V11 \u00a717.5: the profile revision the user decided against; null when the alpha has no accepted decision yet.",
         "properties": {
           "expected_profile_revision": {
             "anyOf": [
@@ -5849,6 +6560,2709 @@
                 ]
               }
             ]
+          }
+        }
+      },
+      "AiNativeMarketBindingId": {
+        "type": "string",
+        "pattern": "^mkt_[a-z2-7]{20}$"
+      },
+      "AiNativeAnalysisId": {
+        "type": "string",
+        "pattern": "^an_[a-z2-7]{20}$"
+      },
+      "AiNativeAnalysisAttemptId": {
+        "type": "string",
+        "pattern": "^ana_[a-z2-7]{20}$"
+      },
+      "AiNativeArtifactId": {
+        "type": "string",
+        "pattern": "^art_[a-z2-7]{20}$"
+      },
+      "AiNativeReservationId": {
+        "type": "string",
+        "pattern": "^rsv_[a-z2-7]{20}$"
+      },
+      "AiNativeDecimalString": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+      },
+      "AiNativeBarsCursor": {
+        "type": "string",
+        "pattern": "^t:[0-9]{1,16}$"
+      },
+      "AiNativeMarketSourceKind": {
+        "enum": [
+          "VENUE",
+          "DATASET",
+          "FIXTURE"
+        ]
+      },
+      "AiNativeMarketVenue": {
+        "enum": [
+          "BINANCE",
+          "OKX"
+        ]
+      },
+      "AiNativeMarketTimeframe": {
+        "enum": [
+          "1m",
+          "5m",
+          "15m",
+          "30m",
+          "1h",
+          "4h",
+          "1d"
+        ]
+      },
+      "AiNativeBarsSampling": {
+        "enum": [
+          "NONE"
+        ]
+      },
+      "AiNativeCandleFeature": {
+        "enum": [
+          "body",
+          "range",
+          "body_ratio",
+          "upper_wick_ratio",
+          "lower_wick_ratio",
+          "return",
+          "gap",
+          "gap_pct",
+          "true_range",
+          "rolling_volatility",
+          "rolling_volume_mean",
+          "volume_ratio",
+          "range_ratio"
+        ]
+      },
+      "AiNativePredicateOp": {
+        "enum": [
+          ">",
+          "<",
+          ">=",
+          "<=",
+          "=="
+        ]
+      },
+      "AiNativeOverlapPolicy": {
+        "enum": [
+          "NON_OVERLAPPING_FIRST_WINS",
+          "ALLOW_OVERLAP"
+        ]
+      },
+      "AiNativeAnalysisKind": {
+        "enum": [
+          "CANDLE_FEATURES",
+          "EPISODES",
+          "EVENT_STUDY",
+          "FORMULA"
+        ]
+      },
+      "AiNativeAnalysisStatus": {
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "SUCCEEDED",
+          "PARTIAL",
+          "FAILED",
+          "TIMED_OUT",
+          "CANCELLED"
+        ]
+      },
+      "AiNativeArtifactKind": {
+        "enum": [
+          "TABLE",
+          "SERIES",
+          "PLOT_SPEC",
+          "TEXT",
+          "CODE"
+        ]
+      },
+      "AiNativeArtifactState": {
+        "enum": [
+          "STAGED",
+          "READY",
+          "NOT_PERSISTED"
+        ]
+      },
+      "AiNativeCoverage": {
+        "enum": [
+          "COMPLETE",
+          "PARTIAL"
+        ]
+      },
+      "AiNativeUtcRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_inclusive_utc_ms",
+          "end_exclusive_utc_ms"
+        ],
+        "properties": {
+          "start_inclusive_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "end_exclusive_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBarGap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_inclusive_utc_ms",
+          "end_exclusive_utc_ms",
+          "missing_bars"
+        ],
+        "properties": {
+          "start_inclusive_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "end_exclusive_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "missing_bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000
+          }
+        }
+      },
+      "AiNativeBar": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "t_open_utc_ms",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "source_kind"
+        ],
+        "properties": {
+          "t_open_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "open": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "high": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "low": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "close": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "volume": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/AiNativeMarketSourceKind"
+          }
+        }
+      },
+      "AiNativeMarketAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "first_available_utc_ms",
+          "last_available_utc_ms",
+          "expected_bars",
+          "gaps_known",
+          "gaps",
+          "reason_code"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "AVAILABLE",
+              "PARTIAL",
+              "UNAVAILABLE",
+              "NOT_AVAILABLE_IN_PROCESS"
+            ]
+          },
+          "first_available_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_available_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_bars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "gaps_known": {
+            "type": "boolean"
+          },
+          "gaps": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBarGap"
+            }
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeMarketBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "binding_ref",
+          "workspace_id",
+          "source_kind",
+          "venue",
+          "dataset_id",
+          "symbol",
+          "timeframe",
+          "interval_ms",
+          "range",
+          "clock",
+          "cutoff_utc_ms",
+          "selection_label",
+          "snapshot",
+          "availability",
+          "resolver",
+          "acl",
+          "resolved_at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.market_binding.v1"
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/AiNativeMarketSourceKind"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeMarketVenue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/AiNativeMarketTimeframe"
+          },
+          "interval_ms": {
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 86400000
+          },
+          "range": {
+            "$ref": "#/components/schemas/AiNativeUtcRange"
+          },
+          "clock": {
+            "const": "UTC"
+          },
+          "cutoff_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selection_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "digest"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "digest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Digest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "availability": {
+            "$ref": "#/components/schemas/AiNativeMarketAvailability"
+          },
+          "resolver": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "operation_ids"
+            ],
+            "properties": {
+              "operation_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][A-Za-z0-9]{2,120}$"
+                }
+              }
+            }
+          },
+          "acl": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "workspace_id",
+              "actor_user_id"
+            ],
+            "properties": {
+              "workspace_id": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              },
+              "actor_user_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          },
+          "resolved_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeMarketResolveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_kind",
+          "symbol",
+          "timeframe",
+          "range",
+          "idempotency_key"
+        ],
+        "properties": {
+          "source_kind": {
+            "$ref": "#/components/schemas/AiNativeMarketSourceKind"
+          },
+          "venue": {
+            "$ref": "#/components/schemas/AiNativeMarketVenue"
+          },
+          "dataset_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/AiNativeMarketTimeframe"
+          },
+          "range": {
+            "$ref": "#/components/schemas/AiNativeUtcRange"
+          },
+          "cutoff_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "selection_label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeBarsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "binding_ref",
+          "source_kind",
+          "symbol",
+          "timeframe",
+          "interval_ms",
+          "range",
+          "cursor",
+          "bars",
+          "coverage",
+          "next_cursor",
+          "sampling",
+          "gaps",
+          "reason_code",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.bars_page.v1"
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/AiNativeMarketSourceKind"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/AiNativeMarketTimeframe"
+          },
+          "interval_ms": {
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 86400000
+          },
+          "range": {
+            "$ref": "#/components/schemas/AiNativeUtcRange"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBarsCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bars": {
+            "type": "array",
+            "maxItems": 2048,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBar"
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AiNativeCoverage"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBarsCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampling": {
+            "$ref": "#/components/schemas/AiNativeBarsSampling"
+          },
+          "gaps": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBarGap"
+            }
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "description": "DX-93: one bounded page of bars (at most 2048, default 512), values as the source publishes them; a page with a next cursor or a gap is PARTIAL; gaps are never filled."
+      },
+      "AiNativeEpisodePredicate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feature",
+          "op",
+          "value"
+        ],
+        "properties": {
+          "feature": {
+            "$ref": "#/components/schemas/AiNativeCandleFeature"
+          },
+          "op": {
+            "$ref": "#/components/schemas/AiNativePredicateOp"
+          },
+          "value": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "window": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,3}$"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 512
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativeEpisodeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "predicate",
+          "scan"
+        ],
+        "properties": {
+          "predicate": {
+            "$ref": "#/components/schemas/AiNativeEpisodePredicate"
+          },
+          "scan": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "binding_ref"
+            ],
+            "properties": {
+              "binding_ref": {
+                "$ref": "#/components/schemas/AiNativeMarketBindingId"
+              },
+              "cursor_from": {
+                "$ref": "#/components/schemas/AiNativeBarsCursor"
+              },
+              "max_bars": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8192
+              }
+            }
+          },
+          "overlap_policy": {
+            "$ref": "#/components/schemas/AiNativeOverlapPolicy",
+            "default": "NON_OVERLAPPING_FIRST_WINS"
+          },
+          "horizon_bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 512
+          },
+          "labels_allowed": {
+            "type": "boolean",
+            "default": false
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeEpisodeForward": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "horizon_bars",
+          "price_definition",
+          "return",
+          "label_available"
+        ],
+        "properties": {
+          "horizon_bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 512
+          },
+          "price_definition": {
+            "const": "CLOSE_TO_CLOSE"
+          },
+          "return": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label_available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeEpisodeEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "t_utc_ms",
+          "index",
+          "feature_value"
+        ],
+        "properties": {
+          "t_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "feature_value": {
+            "$ref": "#/components/schemas/AiNativeDecimalString"
+          },
+          "forward": {
+            "$ref": "#/components/schemas/AiNativeEpisodeForward"
+          }
+        }
+      },
+      "AiNativeEpisodeCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "candidate",
+          "matched",
+          "eligible",
+          "labeled",
+          "censored",
+          "overlap_dropped"
+        ],
+        "properties": {
+          "candidate": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "eligible": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "labeled": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "censored": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "overlap_dropped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeEpisodeSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "binding_ref",
+          "definition_version",
+          "predicate",
+          "overlap_policy",
+          "horizon_bars",
+          "labels_allowed",
+          "counts",
+          "scanned_range",
+          "excluded_gaps",
+          "events",
+          "coverage",
+          "next_cursor",
+          "analysis_id",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.episode_set.v1"
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "definition_version": {
+            "const": "episodes.v1"
+          },
+          "predicate": {
+            "$ref": "#/components/schemas/AiNativeEpisodePredicate"
+          },
+          "overlap_policy": {
+            "$ref": "#/components/schemas/AiNativeOverlapPolicy"
+          },
+          "horizon_bars": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels_allowed": {
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AiNativeEpisodeCounts"
+          },
+          "scanned_range": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start_inclusive_utc_ms",
+              "end_exclusive_utc_ms",
+              "bars_scanned"
+            ],
+            "properties": {
+              "start_inclusive_utc_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "end_exclusive_utc_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "bars_scanned": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8192
+              }
+            }
+          },
+          "excluded_gaps": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBarGap"
+            }
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 2048,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEpisodeEvent"
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AiNativeCoverage"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBarsCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analysis_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeAnalysisBudget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cpu_ms",
+          "wall_ms",
+          "memory_bytes",
+          "output_bytes"
+        ],
+        "properties": {
+          "cpu_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30000
+          },
+          "wall_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "minimum": 1048576,
+            "maximum": 536870912
+          },
+          "output_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16777216
+          }
+        }
+      },
+      "AiNativeAnalysisInputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "binding_ref",
+          "cursor_from",
+          "max_bars",
+          "series",
+          "scalars"
+        ],
+        "properties": {
+          "binding_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeMarketBindingId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cursor_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBarsCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_bars": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8192
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "maxItems": 8192,
+              "items": {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            }
+          },
+          "scalars": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AiNativeDecimalString"
+            },
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            }
+          }
+        }
+      },
+      "AiNativeCandleFeaturesParameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "features",
+          "window",
+          "events"
+        ],
+        "properties": {
+          "features": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 13,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCandleFeature"
+            }
+          },
+          "window": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 512
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "feature",
+                "op",
+                "value"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                },
+                "feature": {
+                  "$ref": "#/components/schemas/AiNativeCandleFeature"
+                },
+                "op": {
+                  "$ref": "#/components/schemas/AiNativePredicateOp"
+                },
+                "value": {
+                  "$ref": "#/components/schemas/AiNativeDecimalString"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AiNativeEpisodesParameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "predicate",
+          "overlap_policy",
+          "horizon_bars"
+        ],
+        "properties": {
+          "predicate": {
+            "$ref": "#/components/schemas/AiNativeEpisodePredicate"
+          },
+          "overlap_policy": {
+            "$ref": "#/components/schemas/AiNativeOverlapPolicy"
+          },
+          "horizon_bars": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeEventStudyParameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "predicate",
+          "overlap_policy",
+          "horizon_bars",
+          "pre_bars",
+          "price_definition"
+        ],
+        "properties": {
+          "predicate": {
+            "$ref": "#/components/schemas/AiNativeEpisodePredicate"
+          },
+          "overlap_policy": {
+            "$ref": "#/components/schemas/AiNativeOverlapPolicy"
+          },
+          "horizon_bars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 512
+          },
+          "pre_bars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 512
+          },
+          "price_definition": {
+            "const": "CLOSE_TO_CLOSE"
+          }
+        }
+      },
+      "AiNativeFormulaParameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expression",
+          "output_name"
+        ],
+        "properties": {
+          "expression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "output_name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          }
+        }
+      },
+      "AiNativeAnalysisSpec": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "question",
+              "inputs",
+              "budget",
+              "seed",
+              "cutoff_utc_ms",
+              "labels_allowed",
+              "kind",
+              "definition_version",
+              "parameters"
+            ],
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "inputs": {
+                "$ref": "#/components/schemas/AiNativeAnalysisInputs"
+              },
+              "budget": {
+                "$ref": "#/components/schemas/AiNativeAnalysisBudget"
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cutoff_utc_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "labels_allowed": {
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "CANDLE_FEATURES"
+              },
+              "definition_version": {
+                "const": "candle_features.v1"
+              },
+              "parameters": {
+                "$ref": "#/components/schemas/AiNativeCandleFeaturesParameters"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "question",
+              "inputs",
+              "budget",
+              "seed",
+              "cutoff_utc_ms",
+              "labels_allowed",
+              "kind",
+              "definition_version",
+              "parameters"
+            ],
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "inputs": {
+                "$ref": "#/components/schemas/AiNativeAnalysisInputs"
+              },
+              "budget": {
+                "$ref": "#/components/schemas/AiNativeAnalysisBudget"
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cutoff_utc_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "labels_allowed": {
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "EPISODES"
+              },
+              "definition_version": {
+                "const": "episodes.v1"
+              },
+              "parameters": {
+                "$ref": "#/components/schemas/AiNativeEpisodesParameters"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "question",
+              "inputs",
+              "budget",
+              "seed",
+              "cutoff_utc_ms",
+              "labels_allowed",
+              "kind",
+              "definition_version",
+              "parameters"
+            ],
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "inputs": {
+                "$ref": "#/components/schemas/AiNativeAnalysisInputs"
+              },
+              "budget": {
+                "$ref": "#/components/schemas/AiNativeAnalysisBudget"
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cutoff_utc_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "labels_allowed": {
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "EVENT_STUDY"
+              },
+              "definition_version": {
+                "const": "event_study.v1"
+              },
+              "parameters": {
+                "$ref": "#/components/schemas/AiNativeEventStudyParameters"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "question",
+              "inputs",
+              "budget",
+              "seed",
+              "cutoff_utc_ms",
+              "labels_allowed",
+              "kind",
+              "definition_version",
+              "parameters"
+            ],
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "inputs": {
+                "$ref": "#/components/schemas/AiNativeAnalysisInputs"
+              },
+              "budget": {
+                "$ref": "#/components/schemas/AiNativeAnalysisBudget"
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cutoff_utc_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "labels_allowed": {
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "FORMULA"
+              },
+              "definition_version": {
+                "const": "formula.v1"
+              },
+              "parameters": {
+                "$ref": "#/components/schemas/AiNativeFormulaParameters"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeAnalysisUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "elapsed_ms",
+          "cpu_ms",
+          "rss_peak_bytes",
+          "io_read_bytes",
+          "io_write_bytes"
+        ],
+        "properties": {
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "cpu_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rss_peak_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "io_read_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "io_write_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeAnalysisEstimate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cpu_ms",
+          "wall_ms",
+          "memory_bytes",
+          "output_bytes",
+          "bars"
+        ],
+        "properties": {
+          "cpu_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "wall_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "output_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "bars": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeAnalysisReproducibility": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "worker_package",
+          "worker_version",
+          "worker_digest",
+          "job_digest",
+          "code_digest",
+          "definitions_version",
+          "seed",
+          "python_version",
+          "numpy"
+        ],
+        "properties": {
+          "worker_package": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "worker_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "worker_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "job_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "code_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "definitions_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "python_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "numpy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeAnalysisTransition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "at_utc_ms",
+          "reason_code"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/AiNativeAnalysisStatus"
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeAnalysisAttempt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt_id",
+          "ordinal",
+          "runner",
+          "status",
+          "terminal_reason",
+          "queue_position",
+          "reservation_ref",
+          "transitions",
+          "stdout_tail",
+          "stderr_tail",
+          "usage",
+          "reproducibility",
+          "coverage",
+          "bars_digest",
+          "created_at_utc_ms",
+          "started_at_utc_ms",
+          "ended_at_utc_ms"
+        ],
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisAttemptId"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "runner": {
+            "enum": [
+              "WORKER",
+              "IN_PROCESS_TS"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativeAnalysisStatus"
+          },
+          "terminal_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reservation_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeReservationId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transitions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeAnalysisTransition"
+            }
+          },
+          "stdout_tail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8192
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stderr_tail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8192
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reproducibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisReproducibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "bars_scanned",
+                  "next_cursor"
+                ],
+                "properties": {
+                  "state": {
+                    "$ref": "#/components/schemas/AiNativeCoverage"
+                  },
+                  "bars_scanned": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "next_cursor": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/AiNativeBarsCursor"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bars_digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "started_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeArtifactRow": {
+        "type": "object",
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4096
+            },
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "propertyNames": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        }
+      },
+      "AiNativeArtifactManifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "artifact_id",
+          "attempt_id",
+          "artifact_key",
+          "kind",
+          "schema_version",
+          "title",
+          "state",
+          "columns",
+          "rows_count",
+          "digest",
+          "size_bytes",
+          "inline_rows",
+          "next_cursor",
+          "coverage",
+          "truncated",
+          "not_persisted_reason",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "artifact_id": {
+            "$ref": "#/components/schemas/AiNativeArtifactId"
+          },
+          "attempt_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisAttemptId"
+          },
+          "artifact_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiNativeArtifactKind"
+          },
+          "schema_version": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.]{2,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeArtifactState"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inline_rows": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 2000,
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeArtifactRow"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AiNativeCoverage"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "not_persisted_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeAnalysis": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "analysis_id",
+          "workspace_id",
+          "session_id",
+          "task_id",
+          "origin",
+          "spec",
+          "spec_digest",
+          "code",
+          "source_kind",
+          "labels_allowed",
+          "status",
+          "attempts",
+          "artifacts",
+          "estimate",
+          "usage",
+          "coverage",
+          "episode_set",
+          "cursor",
+          "created_at_utc_ms",
+          "updated_at_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.analysis.v1"
+          },
+          "analysis_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "enum": [
+              "USER",
+              "AGENT",
+              "APPROVAL"
+            ]
+          },
+          "spec": {
+            "$ref": "#/components/schemas/AiNativeAnalysisSpec"
+          },
+          "spec_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "code": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "definition_version",
+              "digest",
+              "image"
+            ],
+            "properties": {
+              "definition_version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "image": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/EvidenceSourceKind"
+          },
+          "labels_allowed": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativeAnalysisStatus"
+          },
+          "attempts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeAnalysisAttempt"
+            }
+          },
+          "artifacts": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeArtifactManifest"
+            }
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/AiNativeAnalysisEstimate"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "episode_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeEpisodeSet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updated_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "description": "DX-94: an analysis with its spec, every attempt (older attempts and their artifacts are kept on rerun), artifact manifests, usage vs estimate and coverage. QUEUED until a worker or the in-process evaluator really starts it."
+      },
+      "AiNativeAnalysisCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "spec",
+          "idempotency_key"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/AiNativeAnalysisSpec"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeAnalysisRerunRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeAnalysisSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "analysis_id",
+          "kind",
+          "question",
+          "status",
+          "attempts",
+          "binding_ref",
+          "created_at_utc_ms",
+          "updated_at_utc_ms"
+        ],
+        "properties": {
+          "analysis_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiNativeAnalysisKind"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativeAnalysisStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "binding_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeMarketBindingId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updated_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeAnalysisListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "items",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.analysis_list.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeAnalysisSummary"
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeArtifactRowsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "analysis_id",
+          "artifact_id",
+          "offset",
+          "rows",
+          "rows_count",
+          "next_cursor",
+          "coverage",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.artifact_rows.v1"
+          },
+          "analysis_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisId"
+          },
+          "artifact_id": {
+            "$ref": "#/components/schemas/AiNativeArtifactId"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeArtifactRow"
+            }
+          },
+          "rows_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AiNativeCoverage"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeAnalysisError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "queue_position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "retry_after_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400000
+              },
+              "available_range": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeUtcRange"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "interaction_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/InteractionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "next_action_id": {
+                "enum": [
+                  "conversation.send",
+                  "interactions.reply",
+                  "analysis.rescope"
+                ]
+              },
+              "estimate": {
+                "$ref": "#/components/schemas/AiNativeAnalysisEstimate"
+              }
+            }
+          }
+        },
+        "description": "The module refusal plus the typed details of an analysis error: queue_position / retry_after_ms for 503 ANALYSIS_RESOURCE_UNAVAILABLE, available_range for 409 MARKET_RANGE_UNAVAILABLE, interaction_id / next_action_id / estimate for 409 ANALYSIS_ALLOWANCE_EXHAUSTED."
+      },
+      "AiNativeAnalysisReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "analysis_id",
+          "attempt_id",
+          "analysis_kind",
+          "status",
+          "terminal_reason",
+          "source_kind",
+          "binding_ref",
+          "coverage",
+          "truncated",
+          "queue_position",
+          "artifacts",
+          "estimate",
+          "usage",
+          "read_at_utc_ms"
+        ],
+        "properties": {
+          "kind": {
+            "const": "ANALYSIS_RECEIPT"
+          },
+          "analysis_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisId"
+          },
+          "attempt_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisAttemptId"
+          },
+          "analysis_kind": {
+            "$ref": "#/components/schemas/AiNativeAnalysisKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiNativeAnalysisStatus"
+          },
+          "terminal_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/EvidenceSourceKind"
+          },
+          "binding_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeMarketBindingId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "artifact_id",
+                "kind",
+                "state",
+                "rows_count"
+              ],
+              "properties": {
+                "artifact_id": {
+                  "$ref": "#/components/schemas/AiNativeArtifactId"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/AiNativeArtifactKind"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/AiNativeArtifactState"
+                },
+                "rows_count": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/AiNativeAnalysisEstimate"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAnalysisUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "description": "S3-B1: the card of an analysis tool call: analysis, latest attempt, status (QUEUED names its queue position), coverage, artifact summary, estimate and usage."
+      },
+      "AiNativeComputeAxis": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profile",
+          "active",
+          "queued",
+          "budget"
+        ],
+        "properties": {
+          "profile": {
+            "const": "analysis_v1"
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "queued": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "budget": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analyses_remaining",
+              "cpu_ms_remaining"
+            ],
+            "properties": {
+              "analyses_remaining": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "cpu_ms_remaining": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "description": "DX-96: compute axis of the session snapshot: active and queued analysis_v1 attempts in this cell and what is left of this session's allowance."
+      },
+      "AiNativeInteractionApproval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject",
+          "analysis_kind",
+          "request_summary",
+          "estimate",
+          "allowance"
+        ],
+        "properties": {
+          "subject": {
+            "const": "ANALYSIS_ALLOWANCE"
+          },
+          "analysis_kind": {
+            "$ref": "#/components/schemas/AiNativeAnalysisKind"
+          },
+          "request_summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/AiNativeAnalysisEstimate"
+          },
+          "allowance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analyses_used",
+              "analyses_limit",
+              "cpu_ms_used",
+              "cpu_ms_limit"
+            ],
+            "properties": {
+              "analyses_used": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "analyses_limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "cpu_ms_used": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cpu_ms_limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
           }
         }
       }
