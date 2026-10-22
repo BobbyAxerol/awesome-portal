@@ -47,7 +47,7 @@ SCHEMA_FOR_VERSION = {
     "ai_native.agent_bridge.tool_result.v1": "tool_result.v1.json",
     "ai_native.agent_bridge.interaction_result.v1": "interaction_result.v1.json",
 }
-TRANSCRIPT_CASES = ["plain_text", "read_tool", "write_proposal", "question_reply", "cancel",
+TRANSCRIPT_CASES = ["plain_text", "read_tool", "read_evidence", "write_proposal", "question_reply", "cancel",
                     "timeout", "quota", "malformed_tool", "reconnect"]
 CACHE_CASES = ["NO_CACHE_SUPPORT", "USAGE_NOT_REPORTED", "COLD_WRITE", "PARTIAL_READ", "WARM_READ",
                "CACHE_OPTION_REJECTED"]
@@ -367,7 +367,7 @@ def case_expectations(case: str, info: dict[str, Any]) -> list[str]:
     end_turn = last["type"] == "turn.completed" and last["payload"].get("terminal_reason") == "END_TURN"
     if case == "plain_text":
         need("tool.call.completed" not in types and end_turn, "plain text must end END_TURN without tools")
-    elif case == "read_tool":
+    elif case in ("read_tool", "read_evidence"):
         need(any(e["payload"].get("name", "").startswith("research.read") for e in ev if e["type"] == "tool.call.completed"), "read tool call missing")
         need(trs and all(t["outcome"] == "SUCCEEDED" and t["operation_receipt_ref"] for t in trs) and end_turn, "read tool result with receipt then END_TURN")
     elif case == "write_proposal":
