@@ -26,6 +26,7 @@ import { AiNativeClock } from "./clock";
 import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "./commands";
 import { sha256Digest } from "./context/canonical";
 import { buildManifest, changedComponents, markStale, normalizePins, refKey, staleComponents } from "./context/manifest";
+import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./context/evidence-reader";
 import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { newAiNativeId } from "./ids";
@@ -38,6 +39,7 @@ import type {
   AiNativeContextRef,
   AiNativeContextPatchResult,
   AiNativeEvent,
+  AiNativeEvidenceSourceKind,
   AiNativeSessionCreateRequest,
   AiNativeSessionCreateResult,
   AiNativeSessionListPage,
@@ -83,11 +85,15 @@ export class AiNativeSessionService {
     @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Optional() @Inject(AI_NATIVE_REF_ACCESS) access?: AiNativeRefAccess | null,
+    @Optional() @Inject(AI_NATIVE_EVIDENCE_READER) evidence?: AiNativeEvidenceReader | null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
+    this.evidenceSource = evidence?.kind ?? null;
   }
 
   private readonly access: AiNativeRefAccess;
+  /** NA-05: the bound evidence reader's kind, published on every snapshot as `evidence_source`. */
+  private readonly evidenceSource: AiNativeEvidenceSourceKind | null;
 
   /**
    * `workspace_id` absent → the Portal session's workspace (DX-28), the same
@@ -187,11 +193,12 @@ export class AiNativeSessionService {
         usage: await tx.sessionUsage(sessionId),
         viewContextId,
         now: this.clock.now(),
+        evidenceSource: this.evidenceSource,
       });
     });
     return {
       body,
-      etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId]),
+      etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null]),
     };
   }
 

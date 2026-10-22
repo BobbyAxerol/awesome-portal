@@ -5,6 +5,12 @@
  * provider connection while the flag is off. The fixture bridge is selected
  * only by `FEATURE_AI_NATIVE_FIXTURE_BRIDGE`; otherwise every turn fails typed
  * with `PROVIDER_UNAVAILABLE` until a Bobby-owned provider adapter exists.
+ *
+ * NA-05: exactly one evidence reader is bound for `research.read_evidence`.
+ * `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` "true" binds the labelled
+ * `FixtureEvidenceReader`; otherwise `ResearchEvidenceReader` reads the
+ * Research Evidence Hub through the already-provided `ResearchEvidenceService`
+ * (read-only), so a session never mixes REAL and FIXTURE evidence.
  */
 
 import type { Provider, Type } from "@nestjs/common";
@@ -17,6 +23,7 @@ import type { AgentBridgePort } from "./bridge/contract";
 import { FixtureBridge } from "./bridge/fixture-bridge";
 import { UnavailableBridge } from "./bridge/port";
 import { AiNativeClock } from "./clock";
+import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader, FixtureEvidenceReader, ResearchEvidenceReader } from "./context/evidence-reader";
 import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS } from "./context/ref-access";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
@@ -45,6 +52,13 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   },
   /* F2-07: ANX-01 resolves no pin against Research; a real resolver replaces this binding. */
   { provide: AI_NATIVE_REF_ACCESS, useClass: AdmitAllRefAccess },
+  ResearchEvidenceReader,
+  {
+    provide: AI_NATIVE_EVIDENCE_READER,
+    useFactory: (config: ControlApiConfig, research: ResearchEvidenceReader): AiNativeEvidenceReader =>
+      config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? new FixtureEvidenceReader() : research,
+    inject: [CONTROL_API_CONFIG, ResearchEvidenceReader],
+  },
   AiNativeToolExecutor,
   AgentGateway,
   AiNativeTurnWorker,

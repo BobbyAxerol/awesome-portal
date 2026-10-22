@@ -337,6 +337,44 @@ export const AiNativePendingAttentionSchema = z.object({
   ref: AiNativeRefSchema,
 }).strict();
 
+// ------------------------------------------------------------------ evidence
+
+/** Where the evidence of a session comes from (NA-05 slice): one QuantBT run read, or a labelled fixture. */
+export const AiNativeEvidenceSourceKindSchema = z.enum(["REAL", "FIXTURE"]);
+/** The only run id grammar `research.read_evidence` accepts (`rrun_` + 32 lowercase hex). */
+export const AiNativeEvidenceRunIdSchema = z.string().regex(/^rrun_[a-f0-9]{32}$/);
+export const AiNativeEvidenceAvailabilitySchema = z.object({
+  state: z.enum(["AVAILABLE", "NOT_PUBLISHED", "PENDING_SOURCE_CALLBACK", "LEGACY_METADATA_ONLY", "NOT_APPLICABLE"]),
+  reason_code: AiNativeReasonCodeSchema.nullable(),
+}).strict();
+const EvidenceLabelSchema = z.string().min(1).max(191);
+
+/**
+ * The evidence card a successful `research.read_evidence` call persists on its
+ * `tool.call.completed` event. Values are the Hub's, verbatim: nulls stay
+ * null, nothing is rounded, and methodology claims are not read in this slice.
+ */
+export const AiNativeEvidenceCardSchema = z.object({
+  kind: z.literal("EVIDENCE"),
+  source_kind: AiNativeEvidenceSourceKindSchema,
+  run_id: AiNativeEvidenceRunIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  revision: z.string().regex(/^p13r1_[0-9a-f]{64}$/).nullable(),
+  etag: z.string().regex(/^W\/"p13h1_[0-9a-f]{64}"$/).nullable(),
+  readiness: z.enum(["COMPLETE", "PARTIAL", "NOT_READY"]),
+  availability: AiNativeEvidenceAvailabilitySchema,
+  as_of_utc_ms: UtcMsSchema,
+  read_at_utc_ms: UtcMsSchema,
+  data: z.object({
+    dataset_id: EvidenceLabelSchema.nullable(),
+    symbol: EvidenceLabelSchema.nullable(),
+    timeframe: EvidenceLabelSchema.nullable(),
+    oos_observation_count: z.number().int().positive().max(2_000_000).nullable(),
+  }).strict(),
+  claims: z.literal("NOT_READ"),
+  open_path: z.string().regex(/^\/research\/quantbt\/runs\/rrun_[a-f0-9]{32}\/evidence$/),
+}).strict();
+
 export const AiNativeUsageSummaryLineSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
   input_total_tokens: TokenCountSchema.nullable(),
@@ -360,6 +398,8 @@ export const AiNativeSessionSnapshotSchema = z.object({
   pending_attention: z.array(AiNativePendingAttentionSchema).max(32),
   artifact_refs: z.array(AiNativeRefSchema).max(64),
   usage_summary: AiNativeUsageSummaryLineSchema,
+  /** NA-05: the evidence reader this deployment binds; absent when no reader is bound. */
+  evidence_source: AiNativeEvidenceSourceKindSchema.optional(),
 }).strict();
 
 // ------------------------------------------------------------- context patch
@@ -628,6 +668,8 @@ export const AiNativeToolCallCompletedPayloadSchema = z.object({
   truncated: z.boolean(),
   failure_code: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).nullable(),
   summary: z.string().min(1).max(500).nullable(),
+  /** NA-05: present only on a SUCCEEDED `research.read_evidence`; a reload rebuilds the card from this event. */
+  card: AiNativeEvidenceCardSchema.optional(),
 }).strict();
 
 export const AiNativeInteractionRequestedPayloadSchema = z.object({
@@ -911,6 +953,8 @@ export type AiNativeInteractionReplyResult = z.infer<typeof AiNativeInteractionR
 export type AiNativeUsageCounters = z.infer<typeof AiNativeUsageCountersSchema>;
 export type AiNativeUsageSummary = z.infer<typeof AiNativeUsageSummarySchema>;
 export type AiNativeEvent = z.infer<typeof AiNativeEventSchema>;
+export type AiNativeEvidenceSourceKind = z.infer<typeof AiNativeEvidenceSourceKindSchema>;
+export type AiNativeEvidenceCard = z.infer<typeof AiNativeEvidenceCardSchema>;
 export type AiNativeEventType = z.infer<typeof AiNativeEventTypeSchema>;
 export type AiNativeStreamTerminalFrame = z.infer<typeof AiNativeStreamTerminalFrameSchema>;
 export type AiNativeStreamHeartbeat = z.infer<typeof AiNativeStreamHeartbeatSchema>;

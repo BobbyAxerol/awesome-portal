@@ -47,6 +47,8 @@ export const FIXTURE_TRANSCRIPTS = [
   "quota",
   "malformed_tool",
   "reconnect",
+  /* NA-05 slice: the model reads one pinned run's evidence, then answers citing its run id. */
+  "read_evidence",
 ] as const;
 export type FixtureTranscriptName = (typeof FIXTURE_TRANSCRIPTS)[number];
 

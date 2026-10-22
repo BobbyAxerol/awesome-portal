@@ -1,6 +1,7 @@
 /**
  * AI Native policy v0: permission by effect class, not by screen
- * (01_IA §18.1, handoff §8.2), the ANX-01 tool catalog, and the
+ * (01_IA §18.1, handoff §8.2), the ANX-01 tool catalog (plus the NA-05
+ * `research.read_evidence` READ tool), and the
  * `available_actions` affordances of a session snapshot (01_IA §17.3).
  *
  * What it never does: it never lets the model grant itself approval,
@@ -19,7 +20,7 @@ import type {
   AiNativeSessionMode,
   AiNativeTaskState,
 } from "../session.contract";
-import { AI_NATIVE_CONTEXT_COMPONENT_KEYS } from "../session.contract";
+import { AI_NATIVE_CONTEXT_COMPONENT_KEYS, AiNativeEvidenceRunIdSchema } from "../session.contract";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -76,6 +77,8 @@ export interface ToolDefinition<A extends z.ZodTypeAny = z.ZodTypeAny> {
   effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED">;
   arguments: A;
   arguments_schema_ref: string;
+  /** The `tool.call.requested` summary the reader sees; never echoes arguments. */
+  request_summary: string;
 }
 
 const ReadSessionContextArgumentsSchema = z.object({
@@ -84,13 +87,39 @@ const ReadSessionContextArgumentsSchema = z.object({
 
 export type ReadSessionContextArguments = { components?: AiNativeContextComponentKey[] };
 
-/** ANX-01 registers one READ tool; later phases append through this table only. */
+/** Sections of one Evidence Hub read the model may ask for (NA-05). */
+export const READ_EVIDENCE_SECTIONS = ["core", "availability", "summary"] as const;
+export type ReadEvidenceSection = (typeof READ_EVIDENCE_SECTIONS)[number];
+
+/**
+ * `ai_native.tool.read_evidence.args.v1`: one run id, never a path, a
+ * workspace or an actor (the gateway supplies both from the session). The
+ * executor reads it only when it equals a pinned `RUN` ref of the session.
+ */
+const ReadEvidenceArgumentsSchema = z.object({
+  run_id: AiNativeEvidenceRunIdSchema,
+  sections: z.array(z.enum(READ_EVIDENCE_SECTIONS)).min(1).max(3)
+    .refine((items) => new Set(items).size === items.length, "sections must be distinct")
+    .optional(),
+}).strict();
+
+export type ReadEvidenceArguments = { run_id: string; sections?: ReadEvidenceSection[] };
+
+/** ANX-01 READ tools; later phases append through this table only (NA-05 adds `research.read_evidence`). */
 export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
   {
     name: "research.read_session_context",
     effect_class: "READ_AUTHORIZED",
     arguments: ReadSessionContextArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.read_session_context.args.v1",
+    request_summary: "Read the session context",
+  },
+  {
+    name: "research.read_evidence",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadEvidenceArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_evidence.args.v1",
+    request_summary: "Read the evidence of a pinned run",
   },
 ]);
 

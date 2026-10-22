@@ -210,6 +210,7 @@ const EnvSchema = z.object({
   FEATURE_AI_NATIVE: z.enum(["true", "false"]).default("false"),
   // Dev only: replay the bridge contract fixtures instead of a provider.
   FEATURE_AI_NATIVE_FIXTURE_BRIDGE: z.enum(["true", "false"]).default("false"),
+  FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: z.enum(["true", "false"]).default("false"),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

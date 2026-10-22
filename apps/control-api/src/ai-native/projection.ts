@@ -16,6 +16,7 @@ import type {
   AiNativeTask,
   AiNativeTurn,
   AiNativeTurnAttempt,
+  AiNativeEvidenceSourceKind,
 } from "./session.contract";
 import { availableActions } from "./gateway/policy";
 import type {
@@ -149,6 +150,8 @@ export interface SnapshotFacts {
   usage: SessionUsageRow[];
   viewContextId: string | null;
   now: number;
+  /** NA-05: the kind of the bound evidence reader; null/absent when none is bound. */
+  evidenceSource?: AiNativeEvidenceSourceKind | null;
 }
 
 export function buildSnapshot(facts: SnapshotFacts): AiNativeSessionSnapshot {
@@ -214,6 +217,7 @@ export function buildSnapshot(facts: SnapshotFacts): AiNativeSessionSnapshot {
       input_total_tokens: usage.counters.input_total_tokens,
       output_tokens: usage.counters.output_tokens,
     },
+    ...(facts.evidenceSource ? { evidence_source: facts.evidenceSource } : {}),
   };
 }
 

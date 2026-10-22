@@ -18,6 +18,12 @@
  * another provider or account; never sends provider continuation, raw tool
  * output or a request key to the browser; and Stop cancels the model attempt
  * only, never a QuantBT run.
+ *
+ * NA-05: a tool's typed refusal (`ToolRefusal`) is answered DENIED and a typed
+ * failure (`ToolFailure`) FAILED with its own code; the evidence card of a
+ * `research.read_evidence` read rides on the persisted `tool.call.completed`
+ * event and in its TOOL_RESULT checkpoint, so Activity, SSE and a retry that
+ * reuses the receipt all carry the same card.
  */
 
 import { Inject, Injectable } from "@nestjs/common";
@@ -43,7 +49,7 @@ import { CORE_POLICY_PACK } from "../context/manifest";
 import { AiNativeEventsFanout } from "../events.fanout";
 import { newAiNativeId } from "../ids";
 import { toPublicEvent, toPublicInteraction } from "../projection";
-import { AiNativeInteractionQuestionSchema, type AiNativeTaskState } from "../session.contract";
+import { AiNativeEvidenceCardSchema, AiNativeInteractionQuestionSchema, type AiNativeEvidenceCard, type AiNativeTaskState } from "../session.contract";
 import {
   TERMINAL_ATTEMPT_STATUSES,
   type AiNativeStore,
@@ -59,7 +65,7 @@ import {
 } from "../session.store";
 import { AiNativeUsageConsumer, receiptCounters } from "../usage/usage-consumer";
 import { checkToolCall, modelMayInvoke } from "./policy";
-import { AiNativeToolExecutor } from "./tools";
+import { AiNativeToolExecutor, ToolOutcomeError } from "./tools";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -428,7 +434,7 @@ export class AgentGateway {
     // A retry (DX-30): an earlier attempt of this turn already answered this call; reuse its receipt, never run it again.
     const earlier = await this.store.withSystem((tx) => tx.findTurnCheckpoint(ctx.agentTurn.turn_id, "TOOL_RESULT", toolCallId));
     if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id) {
-      return this.reuseToolResult(ctx, run, event, toolCallId, publicName, requestKey, earlier.checkpoint_id, earlier.payload.result as ToolResult);
+      return this.reuseToolResult(ctx, run, event, toolCallId, publicName, requestKey, earlier.checkpoint_id, earlier.payload.result as ToolResult, earlier.payload.card);
     }
     const check = checkToolCall(call, ctx.task.binding.mode);
     if (!check.ok) {
@@ -472,7 +478,7 @@ export class AgentGateway {
       effect_class: check.tool.effect_class,
       arguments_complete: true,
       checkpoint_id: requestCheckpointId,
-      summary: "Read the session context",
+      summary: check.tool.request_summary,
     })], async (tx, now) => {
       await tx.insertCheckpoint({
         checkpoint_id: requestCheckpointId, task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
@@ -486,13 +492,19 @@ export class AgentGateway {
 
     let result: ToolResult;
     let summary: string | null;
+    let card: AiNativeEvidenceCard | null = null;
     try {
       const output = await this.tools.execute(check.tool.name, check.arguments, {
         contextRevision: ctx.context.context_revision,
         manifest: ctx.context.manifest,
         pinnedRefs: ctx.context.pinned_refs,
+        actorUserId: ctx.session.owner_user_id,
+        workspaceId: ctx.session.workspace_id,
+        nowUtcMs: this.clock.now(),
+        signal: run.abort.signal,
       });
       summary = output.summary;
+      card = output.card ?? null;
       result = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
         turn_id: ctx.agentTurn.turn_id,
@@ -503,8 +515,10 @@ export class AgentGateway {
         outcome: "SUCCEEDED",
         output: { kind: "INLINE_BOUNDED", content: output.content, artifact_ref: null, truncated: output.truncated, content_trust: "UNTRUSTED_TOOL_OUTPUT" },
       };
-    } catch {
-      summary = "The tool failed; no data was returned.";
+    } catch (error) {
+      // NA-05: a typed refusal is DENIED, a typed failure keeps its code; anything else is TOOL_EXECUTION_FAILED.
+      const typed = error instanceof ToolOutcomeError ? error : null;
+      summary = typed?.messageSafe ?? "The tool failed; no data was returned.";
       result = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
         turn_id: ctx.agentTurn.turn_id,
@@ -512,8 +526,8 @@ export class AgentGateway {
         tool_call_id: toolCallId,
         request_key: requestKey,
         operation_receipt_ref: requestCheckpointId,
-        outcome: "FAILED",
-        failure: { code: "TOOL_EXECUTION_FAILED", message_safe: summary, retryable: false },
+        outcome: typed?.outcome ?? "FAILED",
+        failure: { code: typed?.failureCode ?? "TOOL_EXECUTION_FAILED", message_safe: summary, retryable: false },
       };
     }
     const finished = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
@@ -524,11 +538,12 @@ export class AgentGateway {
       truncated: result.outcome === "SUCCEEDED" ? result.output.truncated : false,
       failure_code: result.outcome === "SUCCEEDED" ? null : result.failure.code,
       summary,
+      ...(card ? { card } : {}),
     })], async (tx, now) => {
       await tx.insertCheckpoint({
         checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
         attempt_id: ctx.attempt.attempt_id, kind: "TOOL_RESULT", tool_call_id: toolCallId,
-        payload: { result, dispatched: true }, created_at: now,
+        payload: { result, dispatched: true, ...(card ? { card } : {}) }, created_at: now,
       });
       return [];
     });
@@ -547,8 +562,12 @@ export class AgentGateway {
     requestKey: string,
     earlierCheckpointId: string,
     earlier: ToolResult,
+    earlierCard: unknown,
   ): Promise<StepOutcome | null> {
     const result = { ...earlier, turn_id: ctx.agentTurn.turn_id, attempt_id: ctx.attempt.attempt_id, tool_call_id: toolCallId, request_key: requestKey } as ToolResult;
+    // The earlier attempt's evidence card (NA-05) travels with its receipt; a card that no longer parses is dropped, never repaired.
+    const parsedCard = result.outcome === "SUCCEEDED" && earlierCard !== undefined ? AiNativeEvidenceCardSchema.safeParse(earlierCard) : null;
+    const card = parsedCard?.success ? parsedCard.data : null;
     const ok = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
       tool_call_id: toolCallId,
       name: publicName,
@@ -557,11 +576,12 @@ export class AgentGateway {
       truncated: result.outcome === "SUCCEEDED" ? result.output.truncated : false,
       failure_code: result.outcome === "SUCCEEDED" ? null : result.failure.code,
       summary: "Reused the result of an earlier attempt; the tool did not run again.",
+      ...(card ? { card } : {}),
     })], async (tx, now) => {
       await tx.insertCheckpoint({
         checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
         attempt_id: ctx.attempt.attempt_id, kind: "TOOL_RESULT", tool_call_id: toolCallId,
-        payload: { result, dispatched: false, reused_checkpoint_id: earlierCheckpointId }, created_at: now,
+        payload: { result, dispatched: false, reused_checkpoint_id: earlierCheckpointId, ...(card ? { card } : {}) }, created_at: now,
       });
       return [];
     }, event.sequence);
