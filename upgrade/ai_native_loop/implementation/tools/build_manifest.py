@@ -9,8 +9,19 @@ Optional arguments (R2 re-diff 2026-10-22; with none of them the output is the
   --source-commit SHA     value written to manifest.source_commit; default d3d99f26
   --mapping-version VER   value written to manifest.mapping_version; default 0.1.0
   --expect-files N        assert this many research openapi files; default 17; 0 disables the check
+  --keep-evaluation-cases PATH
+                          S2-D1 (2026-10-22): carry the hand-curated layer of an existing manifest
+                          into the new build: `status_detail`, `generated_by`, every group's
+                          `evaluation_cases` (DX-73), and the derived per-field `evaluation_cases`
+                          back-references (case ids whose expected_refs / expected_absence /
+                          manifest_fields name the field). A case that names a field_id absent
+                          from the new build stops the run (exit 3) and nothing is written.
+                          Without this option the output is unchanged (0.1.0 / 0.2.0 bytes).
 Baseline build: python3 -I build_manifest.py <pristine7818> quantbt_rag_field_manifest.json \
   --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.2.0 --expect-files 23
+Eval-preserving build (0.3.0): python3 -I build_manifest.py <pristine7818> <out> \
+  --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.3.0 --expect-files 23 \
+  --keep-evaluation-cases quantbt_rag_field_manifest.json
 """
 import json
 import re
@@ -31,6 +42,10 @@ OPENAPI_DIR = _opt("--openapi-dir", None)
 SOURCE_COMMIT = _opt("--source-commit", "d3d99f26")
 MAPPING_VERSION = _opt("--mapping-version", "0.1.0")
 EXPECT_FILES = int(_opt("--expect-files", "17"))
+KEEP_EVAL = _opt("--keep-evaluation-cases", None)
+if "--help" in sys.argv or "-h" in sys.argv or len(sys.argv) < 3:
+    print(__doc__)
+    sys.exit(0 if ("--help" in sys.argv or "-h" in sys.argv) else 2)
 SNAP = Path(sys.argv[1])
 OUT = Path(sys.argv[2])
 OAPI = Path(OPENAPI_DIR) if OPENAPI_DIR else SNAP / "packages/contracts/openapi"
@@ -996,6 +1011,46 @@ manifest = {
     "groups": [{"group": g, "v11_label": GROUP_LABEL[g], "fields": fields_by_group[g]} for g, _ in GROUPS],
     "unresolved": unresolved,
 }
+
+
+def case_field_refs(case):
+    """Manifest field_ids a DX-73 evaluation case names."""
+    if case.get("kind") == "DETERMINISTIC":
+        return list(case.get("expected_refs") or []) + list(case.get("expected_absence") or [])
+    return list(case.get("manifest_fields") or [])
+
+
+def attach_evaluation_cases(m, cases_by_group):
+    """Set group `evaluation_cases` and per-field back-references; return dangling (case_id, field_id)."""
+    index = {f["field_id"]: f for g in m["groups"] for f in g["fields"]}
+    for f in index.values():
+        f["evaluation_cases"] = []
+    dangling = []
+    for g in m["groups"]:
+        cases = cases_by_group.get(g["group"])
+        if cases is None:
+            continue
+        g["evaluation_cases"] = cases
+        for case in cases:
+            for fid in case_field_refs(case):
+                if fid not in index:
+                    dangling.append((case["id"], fid))
+                elif case["id"] not in index[fid]["evaluation_cases"]:
+                    index[fid]["evaluation_cases"].append(case["id"])
+    return dangling
+
+
+if KEEP_EVAL:
+    _old = json.loads(Path(KEEP_EVAL).read_text())
+    manifest["status_detail"] = _old.get("status_detail", manifest["status_detail"])
+    manifest["generated_by"] = _old.get("generated_by", manifest["generated_by"])
+    _dangling = attach_evaluation_cases(manifest, {g["group"]: g["evaluation_cases"] for g in _old["groups"] if "evaluation_cases" in g})
+    if _dangling:
+        for _cid, _fid in _dangling:
+            print(f"dangling evaluation case ref {_cid} -> {_fid}", file=sys.stderr)
+        sys.exit(3)
+
+
 def dump(m):
     parts = ["{"]
     keys = list(m)
@@ -1007,6 +1062,10 @@ def dump(m):
                 parts.append('  {"group": %s, "v11_label": %s, "fields": [' % (json.dumps(g["group"]), json.dumps(g["v11_label"], ensure_ascii=False)))
                 for fi, fld in enumerate(g["fields"]):
                     parts.append("   " + json.dumps(fld, ensure_ascii=False) + ("," if fi < len(g["fields"]) - 1 else ""))
+                if "evaluation_cases" in g:
+                    parts.append('  ], "evaluation_cases": [')
+                    for ci, case in enumerate(g["evaluation_cases"]):
+                        parts.append("   " + json.dumps(case, ensure_ascii=False) + ("," if ci < len(g["evaluation_cases"]) - 1 else ""))
                 parts.append("  ]}" + ("," if gi < len(m["groups"]) - 1 else ""))
             parts.append(" ]" + comma)
         elif k in ("unresolved", "metric_vocabulary"):

@@ -439,3 +439,37 @@ Các mục V11 §7.2 còn lại đã kiểm và không lệch: `Apply` ở 02-pr
 
 - Locators not resolved in SNAP: the `catalog-v2` dataset route; the `PROFILE_NOT_OPENED` token; any Research OHLCV viewport operation; the session-list read behind the 00 Resume table, which PACK:docs/screens/00_loop_map.md §7 already flags as a T-owned Backend request.
 - For Bobby: 1. may the AI Native backend call `researchPreflightCreateV1` and `researchRunCreateV1` server-side as the signed-in actor, given that both are browser same-origin contracts with a CSRF parameter and that impersonation by a service account is forbidden; 2. which key lets `commands.reconcile` find an intent that `researchRunCreateV1` already persisted; 3. who triggers the single quota retry of D-08; 4. the Research OHLCV viewport of D-12; 5. the `cancel run` wording after D-09.
+
+## 7. ANX-02 S2 wave 1 addendum (2026-10-23)
+
+Wave 1 adds model READ tools, not screen actions: no row of §2 changes and no new `action_id` is dispatched by the browser. The tools serve the data behind the 05 Read results rows that §2.5 places in ANX-02; screen 05 itself is wave 2 (S2-A1). Catalog: `API_AND_TOOL.md` §13.1.
+
+### 7.1 §2.5 rows and the tools that read their data
+
+| §2.5 row (spec action) | upstream named in §2.5 | S2 tool reading it | note |
+|---|---|---|---|
+| `Open in Evidence Hub` | `researchEvidenceHubGetV1` | `research.read_evidence` (sections incl. `metrics`, `oos_performance`, `claims`), `research.read_evidence_bundle` lane HISTORICAL | navigation itself stays `navigation.resolve` |
+| Dock `QuantBT Results` tabs and metric cells | none | `research.read_evidence` C06 cells | view state stays in the browser |
+| Lane select `historical` / `current-source`, `Read historical lane` | `researchEvidenceHubGetV1`, `researchCurrentSourceEvidenceGetV1` | `research.read_evidence_bundle` with explicit `lane`; separate receipts, never merged | 409 lane refusal → `READ_LANE_CONFLICT` with `lane_state` |
+| `Open in Compare` | `researchCompareGetV1` | `research.read_compare` (pair needs both runs pinned) | |
+| `Open replay` | `researchReplayDetailGetV1` | `research.read_replay` view HISTORICAL / CURRENT_SOURCE / TRANSITIONS / CHILD_AUDIT / window views | |
+| `Retry review` | `researchEvidenceHubGetV1` | `research.read_evidence`, `research.read_series` `[SUY RA]` | the review attempt itself is ANX-07 / ANX-08; which tools it calls is decided there |
+| `Save lesson` | none | none in wave 1 | `observations.create` is wave 2 S2-B3 |
+
+### 7.2 Upstream operationIds now read in-process (addition to §4.2)
+
+`researchAlphaRegistryListV1` (FIXTURE only; REAL needs a PortalUser, BR-20), `researchJourneyGetV1`, `researchRunRequestedSpecGetV1`, `researchRunLibraryListV1`, `researchEvidenceHubGetV1`, `researchCurrentSourceEvidenceGetV1`, `researchEvidenceSeriesGetV1`, `researchCurrentSourceEvidenceSeriesGetV1`, `researchSplitDetailGetV1`, `researchCurrentSourceSplitGetV1`, `researchSearchDetailGetV1`, `researchCurrentSourceSearchGetV1`, `researchFreezeDetailGetV1`, `researchCurrentSourceFreezeGetV1`, `researchReplayDetailGetV1`, `researchCurrentSourceReplayGetV1`, `researchCurrentSourceReplayTransitionsGetV1`, `researchCurrentSourceReplayChildAuditGetV1`, `researchWindowObservationsGetV1`, `researchNativeExecutionRecordsGetV1`, `researchCompareGetV1`, `researchAttemptLineageGetV1`, `researchReportDetailGetV1` (upstream-internal repair side effect, DX-77), `researchReleaseCandidateComposeGetV1`, `researchReleaseCandidatePackGetV1`. Still unused by the AI side: every command operation, and the read operations of BR-27.
+
+### 7.3 New docs and tests of the wave
+
+| File | What it is |
+|---|---|
+| `phase-reports/ANX-02.md` | V11 §18.1 report of wave 1 |
+| `ACCEPTANCE_UPDATE_ANX02.md` | HF-V11-02…09, 11, 12, 13, 19 rows |
+| `API_AND_TOOL.md` §13 | S2 tool catalog, receipt contract, lexical index, `read_evidence` extension |
+| `INTEGRATION_GAPS.md` BR-20…BR-27 | PortalUser-only reads, report side effect, WhatIfBasis zod, Run Library revision, index retention, fixtures, double cursor, uncovered operations |
+| `ANX-00_DECISIONS.md` DX-69…DX-78, DX-S2-B1-1…10, DX-S2-B2-1…15, DX-S2-D1-1…6 | decisions of the wave |
+| `QUANTBT_RAG_DATA_COVERAGE.md` §4 GAP-A2-19, GAP-A2-20, §5.5 | gaps and the generated report |
+| `RAG_COVERAGE_REPORT.md`, `tools/gen_coverage_report.py`, manifest 0.3.0 | generated coverage view and evaluation cases |
+| `F5_TODO.md`, `COMMIT_PLAN.md` "S2 wave 1" | follow-ups and commit order |
+| `apps/control-api/test/ai-native-readers-1.spec.ts` (22), `ai-native-readers-2.spec.ts` (38), `ai-native-rag-eval.spec.ts` (56), `ai-native-rag.db.spec.ts` (4, server cell) | control-api lane of the wave |

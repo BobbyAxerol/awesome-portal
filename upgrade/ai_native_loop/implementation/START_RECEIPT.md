@@ -2,6 +2,8 @@
 
 status: **READY** · prepared 2026-10-19 by thanhvuong · baseline received 2026-10-22 (Bobby via Vuong) · bootstrap run on the server workspace 2026-10-22: branch `feat/ai-native/anx-00-01-thanhvuong` exists from `7818d563`, 15 commits `15c1d128..f7a5f592` (ANX-00 docs, pack import, ANX-01 code), scope guard PASS on the committed range.
 
+S2 wave 1 (ANX-02 readers, receipts, lexical index, evaluation cases, 2026-10-23): patch `patches/s2w1-over-bb6d3165.patch` (sha256-16 `a54b6c232494c0e0`, 37 files) over `bb6d3165`, landing on the server as 5 commits from `commit_plan_s2.py`; commit SHAs pending; status stays READY.
+
 ```yaml
 schema_version: ai_native.start_receipt.v1
 status: READY

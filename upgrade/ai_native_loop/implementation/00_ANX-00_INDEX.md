@@ -29,3 +29,15 @@ Day-N steps: bootstrap (START_RECEIPT), copy this folder to `upgrade/ai_native_l
 | `phase-reports/ANX-00.md`, `phase-reports/ANX-01.md`, `ACCEPTANCE_UPDATE_ANX01.md`, `F4_TODO.md`, `COMMIT_PLAN.md` | PD, Fable | §18.1 reports, acceptance rows for 05_ACC, day-N leftovers, commit order | — |
 
 Decisions taken under Bobby's delegation: `ANX-00_DECISIONS.md` DX-01…DX-54. Gaps for Bobby: `INTEGRATION_GAPS.md` BR-00…BR-18 (only BR-00 blocks).
+
+## ANX-02 S2 wave 1 · added 2026-10-23 · readers, receipts, lexical index, evaluation cases
+
+| File | Package | What it is | Checks run |
+|---|---|---|---|
+| `patches/s2w1-over-bb6d3165.patch` | Fable (merge of S2-B1, S2-B2, S2-D1) | 37 files over `bb6d3165`: 15 readers, 5 gateway files, migration 101, 4 new specs, 2 specs changed, 6 shared ai-native files additive, `config.ts` comment, 3 contracts files; sha256-16 `a54b6c232494c0e0` | `git apply --check -p1` clean on `bb6d3165`; scope guard 37 rows / 0 FAIL |
+| control-api `src/ai-native/context/readers/*.ts`, `gateway/tool-registry.ts`, `gateway/read-tools-{1,2}{,.args}.ts`, `migrations/1723680000101_ai-native-rag-v1.sql` | S2-B1, S2-B2 | one reader per V11 group, `ReadReceipt`, 16 QuantBT read tools, lexical index | build exit 0; ai-native lane 203 passed / 10 skipped |
+| `test/ai-native-readers-1.spec.ts`, `ai-native-readers-2.spec.ts`, `ai-native-rag-eval.spec.ts`, `ai-native-rag.db.spec.ts` | S2-B1, S2-B2, S2-D1 | 22 + 38 + 56 tests; DB spec 4 tests | DB spec NOT_RUN until the server cell |
+| `quantbt_rag_field_manifest.json` 0.3.0, `RAG_COVERAGE_REPORT.md`, `tools/gen_coverage_report.py`, `tools/build_manifest.py` (`--keep-evaluation-cases`) | S2-D1 | 52 evaluation cases, generated coverage view | `gen_coverage_report.py --check` OK; manifest sha256-16 `3bfccbd0f7369fc1` |
+| `phase-reports/ANX-02.md`, `ACCEPTANCE_UPDATE_ANX02.md`, `API_AND_TOOL.md` §13, `QUANTBT_RAG_DATA_COVERAGE.md` §5.5, `ACTION_TRACEABILITY.md` §7, `F5_TODO.md`, `COMMIT_PLAN.md` "S2 wave 1", `commit_plan_s2.py` | S2-PD, Fable | phase report, acceptance rows, tool catalog, coverage receipts, follow-ups, commit order | — |
+
+Decisions: `ANX-00_DECISIONS.md` DX-01…DX-78 plus DX-S1B-*, DX-S2-B1-1…10, DX-S2-B2-1…15, DX-S2-D1-1…6. Gaps for Bobby: `INTEGRATION_GAPS.md` BR-00…BR-27 (BR-20…BR-27 OPEN; none blocks wave 2).

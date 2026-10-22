@@ -5,7 +5,7 @@ status:            PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22)
 package:           A2 (re-diffed by R2)
 source_commit:     7818d5631e0da37563bca5715fd46d40b66ef1de (SNAP = primus-origin/docs/research-loop-plan)
 previous_build:    d3d99f26 · mapping_version 0.1.0 · 5158 fields
-mapping_version:   0.2.0
+mapping_version:   0.2.0 (this build) · current 0.3.0 with evaluation_cases, sha256-16 3bfccbd0f7369fc1, 12650 lines (S2-D1, §5.5)
 manifest:          tmp/ai-native-impl/quantbt_rag_field_manifest.json (sha256-16 88e9f83cbc485944, 12586 lines)
 builder:           tmp/ai-native-impl/tools/build_manifest.py <pristine 7818d563 root> <out> --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.2.0 --expect-files 23
 authority:         V11 §12.6 · §12.7 · §12.8 ; PACK:docs/screens/05_read_results.md §6 ; PACK:docs/03_BACKEND_DEPENDENCIES.md §6
@@ -202,6 +202,8 @@ Owner T thanhvuong, P Bobby provider bridge, Q Bobby QuantBT/platform. Category 
 | GAP-A2-16 | T | T_IN_SCOPE | `quantbt_summary.py` contributes to the portal summary outside the 23 contracts | `SNAP:apps/portal/backend/src/portal_api/adapters/quantbt_summary.py` | inventory with the registry contracts in a later package |
 | GAP-A2-17 | T | T_IN_SCOPE | the A2 brief says 11 groups, V11 §12.6 lists 12 | V11 §12.6 table | none, 12 kept |
 | GAP-A2-18 | Q | Q_UPSTREAM_REQUEST | `scope` and `policy_scope` are inferred [SUY RA] | manifest | confirm aggregation level per V11 §12.2 |
+| GAP-A2-19 | T | T_IN_SCOPE | read operations without an S2 tool: 20 in the regenerated `RAG_COVERAGE_REPORT.md` §3.1 (the first generator map listed 21; corrected against the executors 2026-10-23), 20 in code once the generator's tool map is aligned with the executors (two window reads are covered by `research.read_replay`, the Run Library sparkline is not read by `research.list_runs`) | `RAG_COVERAGE_REPORT.md` §3.1; `tools/gen_coverage_report.py` `TOOL_OPERATIONS`; INTEGRATION_GAPS BR-27 | fields of those operations are not reachable by the agent; candidate tools for a later wave |
+| GAP-A2-20 | Q | Q_UPSTREAM_REQUEST | PortalUser-only reads: alpha registry `list`/`listPage`, progress `read`, engine `atlas`, methodology `claims[]` of the evidence hub, final audit `read`; the in-process readers never fabricate a user | `SNAP:apps/control-api/src/research/alpha-import.service.ts:240`, `:248`; `progress.service.ts:362`; `foundation.service.ts:69`; `evidence.service.ts:391`; `final-audit.service.ts:57`; INTEGRATION_GAPS BR-20 | `research.read_alpha`, atlas half of `research.read_capabilities`, live progress, methodology claims answer `NOT_AVAILABLE_IN_PROCESS` |
 
 No row is `P_CONTRACT_DEPENDENCY`: Research data does not pass through the provider bridge. No row is `OPTIONAL_DISABLED`.
 
@@ -216,3 +218,18 @@ No row is `P_CONTRACT_DEPENDENCY`: Research data does not pass through the provi
 5. The receipt column is filled only with a Start Receipt and a real runtime receipt per V11 §3.1; before that it prints `NO_RECEIPT · PENDING_BOBBY_BASELINE`.
 6. When Bobby publishes new fields per V11 §11.3: rerun the builder, raise `mapping_version`, regenerate the report; CI compares the committed report with the regenerated one and fails on any difference.
 7. The report never says "complete" while placeholders or unexpanded external refs remain; it prints the classified ratio next to the count of missing families, per the V11 §12.6 exit gate.
+
+### 5.5 Receipts and the generated report (S2 wave 1, 2026-10-23)
+
+Rule 5 above is now implemented by the generated `RAG_COVERAGE_REPORT.md`; this file keeps the classification rules and the gaps, the report carries every count.
+
+| Item | State |
+|---|---|
+| Report | `RAG_COVERAGE_REPORT.md`, 526 lines, generated from `quantbt_rag_field_manifest.json` mapping_version 0.3.0, sha256-16 `3bfccbd0f7369fc1`, 12 650 lines; header prints both, no timestamp |
+| Regenerate | `python3 -I tools/gen_coverage_report.py` from this folder (default manifest and output next to `tools/`); after a manifest rebuild with `python3 -I tools/build_manifest.py … --keep-evaluation-cases <previous manifest>` so cases survive the rebuild (exit 3 when a case names a vanished field) |
+| Check | `python3 -I tools/gen_coverage_report.py --check` exits 1 when the committed report differs from the regenerated one (rule 6); S2-PD rerun 2026-10-23: `Check OK`, exit 0 |
+| Receipts column | §6 of the report prints `NOT_RUN`: no real runtime receipt exists yet (BR-04); retrieval and prompt coverage stay `NOT_RUN` until real `READ_RECEIPT` cards are collected from a REAL session |
+| Evaluation cases | 52 in `evaluation_cases` per group: 23 DETERMINISTIC, 29 RETRIEVAL; per group DETERMINISTIC / RETRIEVAL: alpha_source_version 1 / 3, runtime_capabilities 2 / 2, data_requested_spec 1 / 2, run_library_progress 3 / 1, evidence_claims 4 / 3, split_folds 2 / 2, search_trials 2 / 2, freeze_selection 1 / 2, execution_replay_native 1 / 3, series_episodes 2 / 3, compare_lineage 2 / 3, reports_artifacts_metadata 2 / 3; 275 fields carry back-references; executed by `apps/control-api/test/ai-native-rag-eval.spec.ts` (56 tests PASS). GAP-A2-15 is addressed by 0.3.0 |
+| Business questions | BQ-1 EV-CMP-03, BQ-2 EV-ERN-02, BQ-3 EV-SRT-03, BQ-4 EV-SPF-03, BQ-5 EV-CMP-05, each with a must-not-conclude note (report §5.3) |
+| Uncovered read operations | 21 listed by the first report (20 after the 2026-10-23 map correction: the two window reads are read by `research.read_replay`, `researchRunLibrarySparklineV1` is not read by `research.list_runs`): `researchAlphaVersionPublicationGetV1`, `researchChildAuditCompanionGetV1`, `researchDatasetBarMetadataGetV1`, `researchDatasetCatalogGetV1`, `researchDatasetCatalogGetV2`, `researchDatasetSymbolsGetV1`, `researchDeclarationEstimatePostV1`, `researchFixedReplayObservationsGetV1`, `researchNativeExecutionRecordsGetV1`, `researchPreflightGetV1`, `researchProgressConsoleGetV1`, `researchProgressStreamV1`, `researchReleaseCandidatePublicationGetV1`, `researchReportExportDownloadGetV1`, `researchReportExportStatusGetV1`, `researchRunSetupOptionsGetV1`, `researchRunVersionOptionsGetV1`, `researchRunWindowSuggestionPostV1`, `researchWindowAnalyticsGetV1`, `researchWindowCompareGetV1`, `researchWindowObservationsGetV1`. Correction from the executors (GAP-A2-19, BR-27): `researchWindowObservationsGetV1` and `researchNativeExecutionRecordsGetV1` are read by `research.read_replay`; `researchRunLibrarySparklineV1` is not read by any tool; 20 uncovered in code. The report changes only after `TOOL_OPERATIONS` is aligned and regenerated (F5-07) |
+| Reachable share | lowest `data_requested_spec` 3.7 % and `runtime_capabilities` 5.1 %, highest `search_trials` 99.4 %; no group unreachable (report §3, `[SUY RA]` map) |
