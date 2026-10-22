@@ -28,11 +28,19 @@ import type {
   AiNativeContextManifest,
   AiNativeContextRef,
   AiNativeEvidenceCard,
+  AiNativeReadReceipt,
+  AiNativeToolCard,
 } from "../session.contract";
 import { AI_NATIVE_CONTEXT_COMPONENT_KEYS, AiNativeEvidenceCardSchema } from "../session.contract";
 import type { ReadEvidenceArguments, ReadEvidenceSection, ReadSessionContextArguments } from "./policy";
+import { assertToolPinned, toolRegistryEntry, ToolPinRefusal, type ToolReaderResolver } from "./tool-registry";
+import { hubClaims, hubMetricCells, hubOosPerformance } from "../context/readers/evidence";
 
 export const MAXIMUM_INLINE_TOOL_OUTPUT_CHARS = 8_192;
+
+/** S2: DI token of the `ToolReaderResolver` the registry tools read through (bound in `ai-native.module.ts`). */
+export const AI_NATIVE_TOOL_READERS = Symbol("AI_NATIVE_TOOL_READERS");
+const NO_READERS: ToolReaderResolver = { get: () => null };
 
 export const TOOL_REF_NOT_PINNED_MESSAGE = "Pin the run in Context before reading its evidence.";
 /** One neutral message for a missing and a forbidden run (F-04). */
@@ -41,6 +49,12 @@ export const EVIDENCE_UNAVAILABLE_MESSAGE = "Evidence is unavailable right now; 
 
 /** Content order when the model asks for several sections: the smallest facts first, so a truncation cuts `core`. */
 const SECTION_ORDER: readonly ReadEvidenceSection[] = ["availability", "summary", "core"];
+/**
+ * S2: write order of every section (the default request stays SECTION_ORDER):
+ * the C06 metric cells, the registry v3 OOS cells and the claims come before
+ * the larger `summary` and `core`, so a truncation cuts those first.
+ */
+const WRITE_ORDER: readonly ReadEvidenceSection[] = ["availability", "metrics", "oos_performance", "claims", "summary", "core"];
 
 export interface ToolExecutionContext {
   contextRevision: number;
@@ -58,8 +72,8 @@ export interface ToolExecutionOutput {
   content: string;
   truncated: boolean;
   summary: string;
-  /** NA-05: the evidence card persisted on `tool.call.completed`; only `research.read_evidence` sets it. */
-  card?: AiNativeEvidenceCard;
+  /** NA-05: the evidence card persisted on `tool.call.completed`; S2: or the `READ_RECEIPT` of a registry tool (DX-70). */
+  card?: AiNativeToolCard;
 }
 
 /** A typed tool outcome other than SUCCEEDED, carried to the gateway. */
@@ -86,15 +100,39 @@ export class ToolFailure extends ToolOutcomeError {
   }
 }
 
+/**
+ * S2: a typed research read failure that still carries its `READ_RECEIPT`
+ * (for example a current-source lane conflict with its `lane_state`), so the
+ * typed absence is persisted as data on `tool.call.completed` (HF-V11-05).
+ */
+export class ToolReadFailure extends ToolFailure {
+  constructor(failureCode: string, messageSafe: string, readonly receipt: AiNativeReadReceipt) {
+    super(failureCode, messageSafe);
+    this.name = "ToolReadFailure";
+  }
+}
+
 @Injectable()
 export class AiNativeToolExecutor {
   constructor(
     @Optional() @Inject(AI_NATIVE_EVIDENCE_READER) private readonly evidence: AiNativeEvidenceReader | null = null,
+    /** S2: per-call reader lookup for the registry tools; without it every registry tool answers its UNAVAILABLE failure. */
+    @Optional() @Inject(AI_NATIVE_TOOL_READERS) private readonly readers: ToolReaderResolver | null = null,
   ) {}
 
   async execute(name: string, args: Record<string, unknown>, context: ToolExecutionContext): Promise<ToolExecutionOutput> {
     if (name === "research.read_session_context") return this.readSessionContext(args as ReadSessionContextArguments, context);
     if (name === "research.read_evidence") return this.readEvidence(args as ReadEvidenceArguments, context);
+    const entry = toolRegistryEntry(name);
+    if (entry) {
+      try {
+        assertToolPinned(entry, args, context.pinnedRefs);
+      } catch (error) {
+        if (error instanceof ToolPinRefusal) throw new ToolRefusal("TOOL_REF_NOT_PINNED", error.messageSafe);
+        throw error;
+      }
+      return entry.execute(args, context, this.readers ?? NO_READERS);
+    }
     throw new Error(`no executor for ${name}`);
   }
 
@@ -160,9 +198,16 @@ export class AiNativeToolExecutor {
       etag: hub.etag,
       claims: "NOT_READ",
     };
-    for (const section of SECTION_ORDER) {
+    for (const section of WRITE_ORDER) {
       if (!requested.has(section)) continue;
-      if (section === "availability") {
+      if (section === "metrics") {
+        document.metrics = { metric_registry_version: hub.metric_registry_version, cells: hubMetricCells(hub) };
+      } else if (section === "oos_performance") {
+        document.oos_performance = hubOosPerformance(hub);
+      } else if (section === "claims") {
+        // The run claim; `claims: "NOT_READ"` above keeps saying methodology claims were not read (no PortalUser, BR-20).
+        document.claim = hubClaims(hub).claim;
+      } else if (section === "availability") {
         document.availability = {
           availability: hub.availability,
           readiness: hub.readiness,

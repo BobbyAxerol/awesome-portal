@@ -10,7 +10,9 @@ import { randomBytes } from "node:crypto";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
-export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "ctx" | "chk" | "usg" | "obx" | "aud";
+export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "ctx" | "chk" | "usg" | "obx" | "aud"
+  /* S2-B2: lexical index build (DX-71). */
+  | "lxb";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

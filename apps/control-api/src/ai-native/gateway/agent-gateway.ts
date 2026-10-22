@@ -49,7 +49,8 @@ import { CORE_POLICY_PACK } from "../context/manifest";
 import { AiNativeEventsFanout } from "../events.fanout";
 import { newAiNativeId } from "../ids";
 import { toPublicEvent, toPublicInteraction } from "../projection";
-import { AiNativeEvidenceCardSchema, AiNativeInteractionQuestionSchema, type AiNativeEvidenceCard, type AiNativeTaskState } from "../session.contract";
+import { AiNativeInteractionQuestionSchema, type AiNativeTaskState } from "../session.contract";
+import { AiNativeToolCardSchema, type AiNativeToolCard } from "../session.contract";
 import {
   TERMINAL_ATTEMPT_STATUSES,
   type AiNativeStore,
@@ -65,7 +66,7 @@ import {
 } from "../session.store";
 import { AiNativeUsageConsumer, receiptCounters } from "../usage/usage-consumer";
 import { checkToolCall, modelMayInvoke } from "./policy";
-import { AiNativeToolExecutor, ToolOutcomeError } from "./tools";
+import { AiNativeToolExecutor, ToolOutcomeError, ToolReadFailure } from "./tools";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -492,7 +493,7 @@ export class AgentGateway {
 
     let result: ToolResult;
     let summary: string | null;
-    let card: AiNativeEvidenceCard | null = null;
+    let card: AiNativeToolCard | null = null;
     try {
       const output = await this.tools.execute(check.tool.name, check.arguments, {
         contextRevision: ctx.context.context_revision,
@@ -518,6 +519,8 @@ export class AgentGateway {
     } catch (error) {
       // NA-05: a typed refusal is DENIED, a typed failure keeps its code; anything else is TOOL_EXECUTION_FAILED.
       const typed = error instanceof ToolOutcomeError ? error : null;
+      // S2: a typed read failure keeps its READ_RECEIPT (lane conflict and its lane_state) as the event card.
+      if (error instanceof ToolReadFailure) card = error.receipt;
       summary = typed?.messageSafe ?? "The tool failed; no data was returned.";
       result = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
@@ -566,8 +569,9 @@ export class AgentGateway {
   ): Promise<StepOutcome | null> {
     const result = { ...earlier, turn_id: ctx.agentTurn.turn_id, attempt_id: ctx.attempt.attempt_id, tool_call_id: toolCallId, request_key: requestKey } as ToolResult;
     // The earlier attempt's evidence card (NA-05) travels with its receipt; a card that no longer parses is dropped, never repaired.
-    const parsedCard = result.outcome === "SUCCEEDED" && earlierCard !== undefined ? AiNativeEvidenceCardSchema.safeParse(earlierCard) : null;
-    const card = parsedCard?.success ? parsedCard.data : null;
+    // S2: a READ_RECEIPT card also travels with a FAILED receipt (lane conflict); an EVIDENCE card only with SUCCEEDED.
+    const parsedCard = earlierCard === undefined ? null : AiNativeToolCardSchema.safeParse(earlierCard);
+    const card = parsedCard?.success && (result.outcome === "SUCCEEDED" || parsedCard.data.kind === "READ_RECEIPT") ? parsedCard.data : null;
     const ok = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
       tool_call_id: toolCallId,
       name: publicName,

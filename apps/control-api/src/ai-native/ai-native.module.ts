@@ -11,9 +11,15 @@
  * `FixtureEvidenceReader`; otherwise `ResearchEvidenceReader` reads the
  * Research Evidence Hub through the already-provided `ResearchEvidenceService`
  * (read-only), so a session never mixes REAL and FIXTURE evidence.
+ *
+ * S2 (ANX-02): the same flag picks REAL or FIXTURE for every research reader
+ * of the registry tools (DX-72, DX-75); readers are resolved per call through
+ * `AI_NATIVE_TOOL_READERS`, a `ModuleRef` lookup that answers null for a
+ * token nothing binds.
  */
 
 import type { Provider, Type } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 
 import type { ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
@@ -28,6 +34,39 @@ import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS } from "./context/ref-access";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
 import { AiNativeToolExecutor } from "./gateway/tools";
+import { AI_NATIVE_TOOL_READERS } from "./gateway/tools";
+import type { ToolReaderResolver } from "./gateway/tool-registry";
+import { AI_NATIVE_ALPHA_READER, FixtureAlphaReader, ResearchAlphaReader } from "./context/readers/alpha";
+import { AI_NATIVE_CAPABILITIES_READER, FixtureCapabilitiesReader, ResearchCapabilitiesReader } from "./context/readers/capabilities";
+import { AI_NATIVE_EVIDENCE_BUNDLE_READER, FixtureEvidenceBundleReader, ResearchEvidenceBundleReader } from "./context/readers/evidence";
+import { AI_NATIVE_RUN_LIBRARY_READER, FixtureRunLibraryReader, ResearchRunLibraryReader } from "./context/readers/run-library";
+import { AI_NATIVE_RUN_SPEC_READER, FixtureRunSpecReader, ResearchRunSpecReader } from "./context/readers/run-spec";
+import { AI_NATIVE_SPLIT_READER, FixtureSplitReader, ResearchSplitReader } from "./context/readers/split";
+// S2-B2 readers (V11 §12 groups 7-12, lexical discovery).
+import { AI_NATIVE_COMPARE_READER, AI_NATIVE_LINEAGE_READER, FixtureCompareReader, FixtureLineageReader, ResearchCompareReader, ResearchLineageReader } from "./context/readers/compare-lineage";
+import { AI_NATIVE_FREEZE_READER, FixtureFreezeReader, ResearchFreezeReader } from "./context/readers/freeze";
+import {
+  AI_NATIVE_LEXICAL_INDEX,
+  AI_NATIVE_LEXICAL_SOURCE,
+  AI_NATIVE_LEXICAL_STORE,
+  AiNativeLexicalIndex,
+  AiNativeLexicalIndexRepository,
+  AiNativeLexicalMemoryStore,
+  FixtureLexicalSource,
+  RunLibraryLexicalSource,
+  type LexicalIndexStore,
+} from "./context/readers/lexical-index";
+import { AI_NATIVE_REPLAY_READER, FixtureReplayReader, ResearchReplayReader } from "./context/readers/replay";
+import {
+  AI_NATIVE_RELEASE_CANDIDATE_READER,
+  AI_NATIVE_REPORT_READER,
+  FixtureReleaseCandidateReader,
+  FixtureReportReader,
+  ResearchReleaseCandidateReader,
+  ResearchReportReader,
+} from "./context/readers/reports";
+import { AI_NATIVE_SEARCH_READER, FixtureSearchReader, ResearchSearchReader } from "./context/readers/search";
+import { AI_NATIVE_SERIES_READER, FixtureSeriesReader, ResearchSeriesReader } from "./context/readers/series";
 import { AiNativeTurnWorker } from "./gateway/turn-worker";
 import { AiNativeMessageService } from "./message.service";
 import { AiNativeSessionController } from "./session.controller";
@@ -59,9 +98,70 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
       config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? new FixtureEvidenceReader() : research,
     inject: [CONTROL_API_CONFIG, ResearchEvidenceReader],
   },
+  // S2-B1 readers (V11 §12 groups 1-6): REAL class registered, token bound to REAL or FIXTURE by the flag.
+  ...fixtureOrReal(AI_NATIVE_ALPHA_READER, ResearchAlphaReader, () => new FixtureAlphaReader()),
+  ...fixtureOrReal(AI_NATIVE_CAPABILITIES_READER, ResearchCapabilitiesReader, () => new FixtureCapabilitiesReader()),
+  ...fixtureOrReal(AI_NATIVE_RUN_SPEC_READER, ResearchRunSpecReader, () => new FixtureRunSpecReader()),
+  ...fixtureOrReal(AI_NATIVE_RUN_LIBRARY_READER, ResearchRunLibraryReader, () => new FixtureRunLibraryReader()),
+  ...fixtureOrReal(AI_NATIVE_EVIDENCE_BUNDLE_READER, ResearchEvidenceBundleReader, () => new FixtureEvidenceBundleReader()),
+  ...fixtureOrReal(AI_NATIVE_SPLIT_READER, ResearchSplitReader, () => new FixtureSplitReader()),
+  // S2-B2 readers below this line.
+  ...fixtureOrReal(AI_NATIVE_SEARCH_READER, ResearchSearchReader, () => new FixtureSearchReader()),
+  ...fixtureOrReal(AI_NATIVE_FREEZE_READER, ResearchFreezeReader, () => new FixtureFreezeReader()),
+  ...fixtureOrReal(AI_NATIVE_REPLAY_READER, ResearchReplayReader, () => new FixtureReplayReader()),
+  ...fixtureOrReal(AI_NATIVE_SERIES_READER, ResearchSeriesReader, () => new FixtureSeriesReader()),
+  ...fixtureOrReal(AI_NATIVE_COMPARE_READER, ResearchCompareReader, () => new FixtureCompareReader()),
+  ...fixtureOrReal(AI_NATIVE_LINEAGE_READER, ResearchLineageReader, () => new FixtureLineageReader()),
+  ...fixtureOrReal(AI_NATIVE_REPORT_READER, ResearchReportReader, () => new FixtureReportReader()),
+  ...fixtureOrReal(AI_NATIVE_RELEASE_CANDIDATE_READER, ResearchReleaseCandidateReader, () => new FixtureReleaseCandidateReader()),
+  // Lexical index (DX-71): REAL builds from the run library into migration 101; FIXTURE builds from two fixtures in memory only.
+  ...fixtureOrReal(AI_NATIVE_LEXICAL_SOURCE, RunLibraryLexicalSource, () => new FixtureLexicalSource()),
+  AiNativeLexicalIndexRepository,
+  {
+    provide: AI_NATIVE_LEXICAL_STORE,
+    useFactory: (config: ControlApiConfig, repository: AiNativeLexicalIndexRepository): LexicalIndexStore =>
+      config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? new AiNativeLexicalMemoryStore() : repository,
+    inject: [CONTROL_API_CONFIG, AiNativeLexicalIndexRepository],
+  },
+  { provide: AI_NATIVE_LEXICAL_INDEX, useClass: AiNativeLexicalIndex },
+  {
+    provide: AI_NATIVE_TOOL_READERS,
+    useFactory: (moduleRef: ModuleRef): ToolReaderResolver => moduleRefReaders(moduleRef),
+    inject: [ModuleRef],
+  },
   AiNativeToolExecutor,
   AgentGateway,
   AiNativeTurnWorker,
   AiNativeSessionService,
   AiNativeMessageService,
 ];
+
+/**
+ * S2: register the REAL reader class and bind `token` to it, or to the
+ * labelled fixture reader when `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` is "true"
+ * (DX-72, DX-75).
+ */
+export function fixtureOrReal(token: symbol, real: Type<unknown>, fixture: () => unknown): Provider[] {
+  return [
+    real,
+    {
+      provide: token,
+      useFactory: (config: ControlApiConfig, research: unknown): unknown =>
+        config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? fixture() : research,
+      inject: [CONTROL_API_CONFIG, real],
+    },
+  ];
+}
+
+/** S2: per-call reader lookup by token through Nest; a token nothing binds answers null. */
+export function moduleRefReaders(moduleRef: Pick<ModuleRef, "get">): ToolReaderResolver {
+  return {
+    get<T>(token: symbol): T | null {
+      try {
+        return moduleRef.get<T>(token, { strict: false });
+      } catch {
+        return null;
+      }
+    },
+  };
+}

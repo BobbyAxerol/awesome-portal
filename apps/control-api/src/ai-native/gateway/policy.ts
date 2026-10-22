@@ -21,6 +21,25 @@ import type {
   AiNativeTaskState,
 } from "../session.contract";
 import { AI_NATIVE_CONTEXT_COMPONENT_KEYS, AiNativeEvidenceRunIdSchema } from "../session.contract";
+import {
+  ListRunsArgumentsSchema,
+  ReadAlphaArgumentsSchema,
+  ReadCapabilitiesArgumentsSchema,
+  ReadEvidenceBundleArgumentsSchema,
+  ReadRunSpecArgumentsSchema,
+  ReadSplitArgumentsSchema,
+} from "./read-tools-1.args";
+import {
+  ReadCompareArgumentsSchema,
+  ReadFreezeArgumentsSchema,
+  ReadLineageArgumentsSchema,
+  ReadReleaseCandidateArgumentsSchema,
+  ReadReplayArgumentsSchema,
+  ReadReportArgumentsSchema,
+  ReadSearchArgumentsSchema,
+  ReadSeriesArgumentsSchema,
+  SearchLexicalArgumentsSchema,
+} from "./read-tools-2.args";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -87,8 +106,11 @@ const ReadSessionContextArgumentsSchema = z.object({
 
 export type ReadSessionContextArguments = { components?: AiNativeContextComponentKey[] };
 
-/** Sections of one Evidence Hub read the model may ask for (NA-05). */
-export const READ_EVIDENCE_SECTIONS = ["core", "availability", "summary"] as const;
+/**
+ * Sections of one Evidence Hub read the model may ask for (NA-05). S2 appends
+ * the C06 `metrics`, the registry v3 `oos_performance` and `claims`.
+ */
+export const READ_EVIDENCE_SECTIONS = ["core", "availability", "summary", "metrics", "claims", "oos_performance"] as const;
 export type ReadEvidenceSection = (typeof READ_EVIDENCE_SECTIONS)[number];
 
 /**
@@ -98,7 +120,7 @@ export type ReadEvidenceSection = (typeof READ_EVIDENCE_SECTIONS)[number];
  */
 const ReadEvidenceArgumentsSchema = z.object({
   run_id: AiNativeEvidenceRunIdSchema,
-  sections: z.array(z.enum(READ_EVIDENCE_SECTIONS)).min(1).max(3)
+  sections: z.array(z.enum(READ_EVIDENCE_SECTIONS)).min(1).max(READ_EVIDENCE_SECTIONS.length)
     .refine((items) => new Set(items).size === items.length, "sections must be distinct")
     .optional(),
 }).strict();
@@ -120,6 +142,114 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments: ReadEvidenceArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.read_evidence.args.v1",
     request_summary: "Read the evidence of a pinned run",
+  },
+  // S2-B1 (ANX-02, V11 §12 groups 1-6): one tool per read surface (DX-69); executors in read-tools-1.ts.
+  {
+    name: "research.read_alpha",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadAlphaArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_alpha.args.v1",
+    request_summary: "Read the registry versions of a pinned alpha; source text is not readable",
+  },
+  {
+    name: "research.read_capabilities",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadCapabilitiesArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_capabilities.args.v1",
+    request_summary: "Read the Research journey of this workspace; the engine atlas is not read",
+  },
+  {
+    name: "research.read_run_spec",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadRunSpecArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_run_spec.args.v1",
+    request_summary: "Read the requested spec of a pinned run; live progress is not read",
+  },
+  {
+    name: "research.list_runs",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ListRunsArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.list_runs.args.v1",
+    request_summary: "List one page of the Run Library; one page is not all runs",
+  },
+  {
+    name: "research.read_evidence_bundle",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadEvidenceBundleArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_evidence_bundle.args.v1",
+    request_summary: "Read the evidence of a pinned run in one lane; series values are not inlined",
+  },
+  {
+    name: "research.read_split",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadSplitArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_split.args.v1",
+    request_summary: "Read the split of a pinned run in one lane",
+  },
+  // S2-B2 rows below this line.
+  // S2-B2 (ANX-02, V11 §12 groups 7-12 + lexical discovery, DX-69/DX-71); executors in read-tools-2.ts.
+  {
+    name: "research.read_search",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadSearchArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_search.args.v1",
+    request_summary: "Read one page of search trials of a pinned run in one lane; one page is not the whole ledger",
+  },
+  {
+    name: "research.read_freeze",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadFreezeArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_freeze.args.v1",
+    request_summary: "Read the frozen selection of a pinned run in one lane; bytes are not re-verified",
+  },
+  {
+    name: "research.read_replay",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadReplayArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_replay.args.v1",
+    request_summary: "Read one window of one replay view of a pinned run; transitions are not fills",
+  },
+  {
+    name: "research.read_series",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadSeriesArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_series.args.v1",
+    request_summary: "Read one page of points of one series of a pinned run; sampled series stay sampled",
+  },
+  {
+    name: "research.read_compare",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadCompareArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_compare.args.v1",
+    request_summary: "Read one compare mode of a pinned alpha; a pair needs both runs pinned",
+  },
+  {
+    name: "research.read_lineage",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadLineageArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_lineage.args.v1",
+    request_summary: "Read one page of attempt lineage of a pinned alpha, newest first; one page is not all attempts",
+  },
+  {
+    name: "research.read_report",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadReportArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_report.args.v1",
+    request_summary: "Read the sealed report of a pinned run or its typed absence; nothing is exported (the upstream read may run its bounded local repair of a missing WFO report, never QuantBT; DX-77)",
+  },
+  {
+    name: "research.read_release_candidate",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadReleaseCandidateArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_release_candidate.args.v1",
+    request_summary: "Read the release candidate composition or sealed pack of a pinned run; nothing is sealed",
+  },
+  {
+    name: "research.search_lexical",
+    effect_class: "READ_AUTHORIZED",
+    arguments: SearchLexicalArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.search_lexical.args.v1",
+    request_summary: "Search identifiers of this workspace by token prefix (at most 50 hits); not a semantic search",
   },
 ]);
 
