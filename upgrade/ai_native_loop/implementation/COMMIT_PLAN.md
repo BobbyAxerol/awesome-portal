@@ -114,3 +114,15 @@ Input: `patches/s4w1-over-5342fed6.patch`, sha256-16 `8fbee17e953dd5c5`, 109 `di
 | S4W1-7 | `docs(ai-native): ANX-04 wave 1 report, decisions DX-111..134, gaps BR-50..58` | `e758a1b9` |
 
 Ran on the server 2026-10-23: 7 commits `deeddf49..e758a1b9` over `5342fed6`, scope guard over the range 117 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
+
+## S4 wave 2 (ANX-04 screen 02 Path A, screen 03 Refine, 2026-10-23)
+
+Input: `patches/s4w2-over-a8494f10.patch`, sha256-16 `488f3a556182f245`, 29 `diff` headers (+7 844 −127), frontend feature folder only, over `a8494f10`. On the server: apply, copy the docs, scope guard, `commit_plan_s4w2.py --dry-run`, then without the flag; trailer Opus 5.5.
+
+| # | Commit subject (from `commit_plan_s4w2.py`) | SHA |
+|---|---|---|
+| S4W2-1 | `feat(ai-native): screen 03 Refine candidate, Check candidate, gates, Problems and Register DRAFT (ANX-04)` | pending |
+| S4W2-2 | `feat(ai-native): screen 02 Path A source editor, diff, proposal Apply/Reject/Undo and preview layers (ANX-04)` | pending |
+| S4W2-3 | `test(ai-native): screens 02 Path A and 03 Refine lanes and fixture contract tests (ANX-04)` | pending |
+| S4W2-4 | `docs(ai-native): ANX-04 wave 2 report, PV8 browser rounds, decisions DX-135..138, gaps BR-59..62` | pending |
+

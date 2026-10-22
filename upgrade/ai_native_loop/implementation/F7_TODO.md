@@ -14,5 +14,16 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 · opened 2026-10-23 by the lead.
 | F7-08 | `snapshot.py` tracks `packages/contracts/ai-native/{analysis,preview,templates}` | BR-44 family, S4-B2 | OPEN |
 | F7-09 | The compute axis queued count includes previews (shared slot); decide whether to split it | S4-B2 lead condition residual | OPEN |
 | F7-10 | Real Import parse / gates / register / listPage on a dev cell | BR-04 | OPEN · Q |
-| F7-11 | Wave 2: S4-A1 screen 02 Path A, S4-A2 screen 03, PV8, fixes, docs | S4 plan | IN_PROGRESS |
+| F7-11 | Wave 2: S4-A1 screen 02 Path A, S4-A2 screen 03, PV8, fixes, docs | S4 plan | DONE S4 wave 2 |
 | F7-12 | Preview samples duplicated in contracts and worker tests (~34 000 lines); let the worker tests read the published samples | lead review | OPEN |
+| F7-13 | Backend request: `version_label` parsed from ALPHA_CONTRACT on `AiNativeDraftRevisionHeader` (or the `draft` axis), so screen 02 shows the version without a preview | S4-A1 BR-a → BR-59 | OPEN · B (ours) |
+| F7-14 | Backend request: default pins or a per-revision contract read (`GET drafts/{id}/revisions/{rid}/contract`), so the first preview does not send `{}` and Inputs are not NOT_EVALUATED before a preview | S4-A1 BR-b → BR-60 | OPEN · B (ours) |
+| F7-15 | Path B `Draft a source from this` still reads `arrive in S4` (`DRAFTS_IN_S4`); reword or wire it to drafts.create | S4-A1 gap | OPEN |
+
+| F7-16 | R2 ledger rows of the 19 S4 routes stay `unused_capability: true` although screens 02/03 consume them since S4 wave 2: the scope manifest allows the ledger append-only (`max_deleted_lines: 2`), so flipping existing rows needs a manifest change approved by Bobby/Q or Bobby re-homing the rows (BR-19) | S4 wave 2 lead, guard row FAIL "deletes 38 lines > cap 2" | OPEN · Q |
+| F7-17 | Backend request: read the latest validation of a revision (`GET authoring/validations?draft_id&revision_id`, or `validation_id` on the `draft_validation` axis / `authoring.validate` target_ref), so screen 03 re-reads a FAIL or EXPIRED record after a reload | S4-A2 BR-S4-A2-1 → BR-61 | OPEN · B (ours) |
+| F7-18 | Analyser line/span on a FAIL gate for a Problems line marker | S4-A2 BR-S4-A2-2 → BR-62 | OPEN · Q (Bobby) |
+| F7-19 | Conversation projection of `PREVIEW_RECEIPT` cards (the agent's `vt_` reaches 03 only through the preview list) | S4-A2 | OPEN |
+| F7-20 | Screen 03 step-strip link in the shell is still `to: null`; wire it to `ai_native_refine` | S4-A2 discrepancy 9 | DONE F-05a |
+| F7-21 | At 1280 the screen 02/03 chart area leaves a 60–66 px scrolling plot body (dock and header heights); give the chart more room at that width (layout decision) | PV8 round 3 | OPEN |
+| F7-22 | Confirm with codex whether a preview requested right after Apply should reuse the proposal preview (`preview.service.ts:224` reuse key) — the hi-fi draws a `running` state | PV8 round 2 | OPEN · B |

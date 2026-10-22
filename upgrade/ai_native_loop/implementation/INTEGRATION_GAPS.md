@@ -63,6 +63,10 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-56 | Drafts headGate read the registration outside its locked transaction | before ANX-04 is accepted | S4 authoring | **CLOSED in code · T_IN_SCOPE** (thanhvuong): draft writes re-check the registered head inside the same advisory lock (B1-F1) |
 | BR-57 | Scope-only read of the registered version's analysis digest, for the long Q-08 sentence `structural validation passed; registry already contains these bytes` | before ANX-04 is accepted | S4 authoring | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the short form `registry already contains these bytes` always (DX-S4-B2-3) |
 | BR-58 | `AiNativeErrorStatus` has no 502, so an upstream bad gateway is mapped to 503 | before ANX-04 is accepted | S4 authoring | **OPEN · T_IN_SCOPE** (thanhvuong): 503 with `details.native_status` carrying the real code (DX-S4-B2-8) |
+| BR-59 | `version_label` parsed from ALPHA_CONTRACT on `AiNativeDraftRevisionHeader` (or the draft axis), so screen 02 shows the version without a preview | before ANX-04 is accepted | screens 02/03 | **OPEN · B_CONTRACT** (thanhvuong): identity shows `version not read` unless a preview contract was read on the head bytes |
+| BR-60 | Default pins or a per-revision contract read (`GET drafts/{id}/revisions/{rid}/contract`), so the first preview does not send `{}` and Inputs are evaluated before a preview | before ANX-04 is accepted | screens 02/03 | **OPEN · B_CONTRACT** (thanhvuong): first preview sends `{}`; Inputs NOT_EVALUATED before any preview |
+| BR-61 | Read the latest validation of a revision (`GET authoring/validations?draft_id&revision_id`, or `validation_id` on the draft_validation axis) | before ANX-04 is accepted | screens 02/03 | **OPEN · B_CONTRACT** (thanhvuong): after a reload a FAIL / EXPIRED record shows a typed absence plus the server reason |
+| BR-62 | Structured line/span on a FAIL gate from the analyser | before ANX-04 is accepted | screens 02/03 | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the line appears only inside the verbatim upstream message |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -759,4 +763,64 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: "503 with `details.native_status` carrying the real code (DX-S4-B2-8)"
   acceptance_test_ref: S4 wave 1 specs
+- gap_id: BR-59
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: B_CONTRACT
+  upstream_contract_ref:
+    - S4W2: see phase-reports/ANX-04.md wave 2
+  consumer_operation: screens 02 Path A / 03 Refine
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md wave 2
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: see the table row
+  acceptance_test_ref: S4 wave 2 frontend tests
+- gap_id: BR-60
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: B_CONTRACT
+  upstream_contract_ref:
+    - S4W2: see phase-reports/ANX-04.md wave 2
+  consumer_operation: screens 02 Path A / 03 Refine
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md wave 2
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: see the table row
+  acceptance_test_ref: S4 wave 2 frontend tests
+- gap_id: BR-61
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: B_CONTRACT
+  upstream_contract_ref:
+    - S4W2: see phase-reports/ANX-04.md wave 2
+  consumer_operation: screens 02 Path A / 03 Refine
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md wave 2
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: see the table row
+  acceptance_test_ref: S4 wave 2 frontend tests
+- gap_id: BR-62
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S4W2: see phase-reports/ANX-04.md wave 2
+  consumer_operation: screens 02 Path A / 03 Refine
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-04.md wave 2
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: see the table row
+  acceptance_test_ref: S4 wave 2 frontend tests
 ```

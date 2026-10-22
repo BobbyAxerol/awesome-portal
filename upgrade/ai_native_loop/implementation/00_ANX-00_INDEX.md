@@ -94,3 +94,13 @@ Decisions: DX-01…DX-110 plus the package rows. Gaps: BR-00…BR-49.
 
 Decisions: DX-01…DX-134 plus the package rows. Gaps: BR-00…BR-58 (BR-55/56 closed in code).
 
+## ANX-04 S4 wave 2 · added 2026-10-23 · screen 02 Path A, screen 03 Refine
+
+| File | Package | What it is | Checks run |
+|---|---|---|---|
+| `patches/s4w2-over-a8494f10.patch` | Opus 5.5 (S4-A1 + F-05a + F-06, S4-A2 + F-05b, lead DX-138) | 29 frontend files over `a8494f10`, +7 844 −127; sha256-16 `488f3a556182f245` | scope guard 29 rows PASS; 333 tests |
+| frontend `screens/{SourceEditor, DiffView, WritePathA, RefineCandidate}.tsx`, `state/{drafts, refine}.ts`, `api/{draftsClient, authoringClient}.ts`, `chart/fit.ts`, shared edits | S4-A1, S4-A2 | screens 02 Path A and 03 Refine | PV8 rounds 1–3 |
+| `phase-reports/ANX-04.md` wave 2, `ANX-00_DECISIONS.md` DX-135…DX-138, `INTEGRATION_GAPS.md` BR-59…BR-62, `F7_TODO.md` F7-13…F7-22, `COMMIT_PLAN.md` "S4 wave 2", `commit_plan_s4w2.py` | lead | wave 2 documentation | — |
+
+Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
+

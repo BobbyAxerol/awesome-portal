@@ -44,3 +44,35 @@ Mac: control-api 329 passed / 29 skipped (DB), contracts 1 147, frontend 257, ts
 **NOT_RUN:** every real Import call; RESEARCH_CHILD multi-definition through the backend runtime; container enforcement; browser rounds (wave 2).
 
 **Next:** wave 2 — S4-A1 screen 02 Path A (editor, diff, proposal, Apply/Reject/Undo, Update chart, chart wiring) and S4-A2 screen 03 Refine (Check candidate, gates, Problems, E2, Register DRAFT), then PV8 browser round, fixes and docs.
+
+---
+
+# Phase report ANX-04 · V11 §18.1 template · S4 wave 2 · screen 02 Path A and screen 03 Refine
+
+status: PROPOSED · BASELINE_RECEIVED 7818d563 · 2026-10-23 · written by the lead from the S4-A1 and S4-A2 reports, their F-05a / F-05b fix rounds, the PV8 browser rounds and the lead's lane facts. Frontend only; the backend is wave 1.
+
+**Phase / title:**
+ANX-04 · wave 2 · screen 02 Path A: SourceEditor (CAS save, read-only registered bytes, Branch to edit), DiffView (in-house LCS, context 0), proposal card with Review diff / Apply / Reject / Undo, Update chart with latest-request-wins and the last good preview kept, chart through the ChartAdapter, 02 → 03 handoff; screen 03 Refine: route `ai-native/refine`, Check candidate, gate chips and counts only from the upstream receipt, Problems with native codes, review card with the acknowledged digest, Register DRAFT, registered receipt card, Branch to edit, E2 parity card, sources picker.
+
+**Base / HEAD:** pushed head `a8494f10` before this wave. `patches/s4w2-over-a8494f10.patch` (sha256-16 `488f3a556182f245`, 29 `diff` headers, +7 844 −127), frontend feature folder only. Lands as 4 commits from `commit_plan_s4w2.py`. HEAD after this wave: recorded in `COMMIT_PLAN.md`.
+
+**Lanes:** frontend ai-native + r2Ledger 21 files, 333 passed on the Mac and twice on the server; tsc 0 in ai-native; static scan clean (no raw hex, tabindex, scrollIntoView, FE number formatting, chart product names); scope guard 29 rows PASS; vite build on the server.
+
+**Browser evidence (PV8, stub API on 127.0.0.1:4418, headless Chrome):**
+- Round 1 (dist9): 143 steps, 123 PASS, 8 BUGs (STALE badge on the head's own preview after Apply; chart panes clipped at 1280/1440; review Cancel focus to body; no live announcements on 03 and none for Apply/preview on 02; 02 → 03 handoff not wired; 03 gate row squeezed at ≤ 1440; misleading flag-off copy on 03; revision id uppercased in a table header). Every served or received body parsed with the session / drafts / authoring zod (1 093 ok, 0 fail); double clicks on Apply and Register sent one POST each; a late older preview never became current; no `7/7` without a receipt; no JS exceptions.
+- F-05a (A1) and F-05b (A2) fixed all eight plus the hi-fi alignments (header chip `awaiting approval`, CTA reason text, preview after Undo for reuse) and the 503 retry hint on 03.
+- Round 2 (dist10): 6 of 8 fixed, all four alignments PASS, 0 zod failures, no JS exceptions; left: chart target pane cut to 19 of 40 px at 1280 on 02 (no scroll fallback), a second `aria-live` on the 02 Activity list, one flag-off line on 03 (identity row and Next line), and an old preview re-announced once after Apply/Undo → F-06 (A1) and DX-138 (lead).
+- Round 3 (dist11): all PASS — panes never below 72 / 40 px on 02 and 03 at 1280 / 1440 / 1680 (scroll mode at 1280 everywhere and at 1440 on 02, the legend and cursor buttons outside the scrolling body, the target pane reachable by scrolling); exactly one `[aria-live]` per screen on every tab; after Apply exactly three announcements and after Undo one, no old preview repeated; no `pick a draft…` / `the no revision bytes` with authoring or drafts off; regression at 1440 PASS; 0 zod failures, no JS exceptions. At 1280 the scrolling plot body is only 60–66 px tall (F7-21).
+- Question for codex: by the backend reuse key (`authoring/preview.service.ts:224`) the preview requested right after Apply has the same bytes, pins and window as the proposal preview, so a real server returns the reused preview at once (200) instead of the `running` state the hi-fi draws; the frontend handles both.
+
+**Lead decisions of the wave:** DX-138 03 flag-off copy; DX-135 R2 ledger rows not flipped (append-only manifest rule, F7-16); DX-136 one live region per screen, Activity lists not live; DX-137 chart legend as one compact row above the plot, not overlaid (data never covered), plot scrolls below the readable pane minimum.
+
+**Discrepancies vs hi-fi (accepted):** A1 — candidate dashed (dotted reserved for baseline), Undo checkpoint id only after the receipt, `version not read` without a preview contract (BR-59), helper plots one NOT_COMPUTED row (BR-51), one Inputs pin column, STALE regenerate copy `[SUY RA]`, both bar inspectors kept, legend not overlaid. A2 — no line field on gates (line only inside the verbatim message, BR-62), no local syntax chip, runtime pack label only with both receipts, review card inline, one preview on the 03 chart, no built-in Delta row, hypothesis / CONFOUNDED / Update chart on 03 not built.
+
+**Reuse report:** A1 — shell Kv / ToolbarAbsent / ActionRow, S3 cold-entry panel, resolver and range bar, Polled / pollDelay / newClientKey / toAiNativeRefusal, A3 scene builders and adapter; A2 — A1's SourceEditor, DiffView, drafts client and hooks, A3 adapter, S3 shell, cards, composer, refusal mapper; no new dependency.
+
+**Gaps and follow-ups:** BR-59 (version label on a revision), BR-60 (default pins / per-revision contract read), BR-61 (latest validation of a revision), BR-62 (analyser line on a FAIL gate, Bobby); F7-13…F7-20.
+
+**NOT_RUN:** real backend calls (BR-04), real loader parity, Ask Actions menu propose rows, duplicate Apply after a dropped connection (unit-tested only), preview FAILED with last good kept in the browser.
+
+**Next:** S5 = ANX-05 Quick Probe (plan v2).
