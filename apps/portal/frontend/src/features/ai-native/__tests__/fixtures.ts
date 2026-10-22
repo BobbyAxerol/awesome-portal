@@ -1284,3 +1284,563 @@ export function writeFixture(view: WriteView): WriteFixture {
       };
   }
 }
+
+/* ------------------------------------------------------------ S4-A1 · Path A
+ *
+ * Screen 02 Path A business states (spec 02 §8.3 `proposal`, `applied`,
+ * `example`) as S4-B1/B2 server payloads: a workspace draft with immutable
+ * revisions, the open proposal (base refs + payload digest + candidate
+ * text), TARGET previews with WARMUP points as null (never 0) and the
+ * snapshot axes `proposal`, `draft`, `preview`. Digests are the sha256 of
+ * the exact bytes.
+ */
+import type {
+  AiNativeDraft as S4Draft,
+  AiNativeDraftRevision as S4Revision,
+  AiNativeDraftRevisionHeader as S4RevisionHeader,
+  AiNativeDraftWriteReceipt as S4WriteReceipt,
+  AiNativePlotBinding as S4PlotBinding,
+  AiNativePreview as S4Preview,
+  AiNativePreviewListPage as S4PreviewList,
+  AiNativeProposalCard as S4ProposalCard,
+  AiNativeProposalDetail as S4ProposalDetail,
+} from "../api/types";
+
+export const DFT = `dft_${idBody(1)}`;
+export const DR = (n: number) => `dr_${idBody(n)}`;
+export const PP = `pp_${idBody(1)}`;
+export const PV = (n: number) => `pv_${idBody(n)}`;
+export const S4_SOURCE_BASE = [
+  'ALPHA_CONTRACT = {"schema_version": "research.alpha-source.v1", "version": "1.0.0"}',
+  "",
+  "def generate_signals(context):",
+  '    close = context["history"]["close"]',
+  "    known = close[:-1]",
+  "    slow = 48",
+  "    return {\"signal_notional\": 0.0}",
+  "",
+].join("\n");
+export const S4_SOURCE_CANDIDATE = S4_SOURCE_BASE.replace('"version": "1.0.0"', '"version": "1.1.0"').replace("    slow = 48", "    slow = 48\n    vol_len = 24");
+
+export function sha(text: string): string {
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+}
+
+export const S4_BINDING_DIGEST = `sha256:${"b1d0".repeat(16)}`;
+export const S4_PAYLOAD_DIGEST = `sha256:5e1f${"0".repeat(60)}`;
+export const S4_PINS_DIGEST = `sha256:${"9a1e".repeat(16)}`;
+
+export function plotBindingDoc(): S4PlotBinding {
+  return {
+    schema_version: "ai_native.plot_binding.v1",
+    layers: [
+      {
+        layer_id: "target",
+        kind: "TARGET_PREVIEW",
+        call_site: "entrypoint",
+        output_field: "signal_notional",
+        pane: 2,
+        unit: "notional",
+        timestamp_rule: "BAR_CLOSE",
+        alignment: "SAME_BAR",
+        presentation: { stroke: "solid", label: "signal_notional — target preview" },
+      },
+    ],
+  };
+}
+
+export function revisionHeader(patch: Partial<S4RevisionHeader> = {}, text = S4_SOURCE_BASE): S4RevisionHeader {
+  return {
+    revision_id: DR(1),
+    seq: 1,
+    kind: "CREATE",
+    source_digest: sha(text),
+    byte_length: Buffer.byteLength(text, "utf8"),
+    line_count: text.split("\n").length - 1,
+    binding_digest: S4_BINDING_DIGEST,
+    parent_revision_id: null,
+    proposal_id: null,
+    restored_from_revision_id: null,
+    author: "USER",
+    author_note: null,
+    created_at_utc_ms: 1760000100000,
+    ...patch,
+  };
+}
+
+export function draftRevision(patch: Partial<S4RevisionHeader> = {}, text = S4_SOURCE_BASE): S4Revision {
+  return { ...revisionHeader(patch, text), source_text: text, plot_binding: plotBindingDoc() };
+}
+
+export function draftDoc(head: S4RevisionHeader = revisionHeader(), patch: Partial<S4Draft> = {}): S4Draft {
+  return {
+    schema_version: "ai_native.draft.v1",
+    draft_id: DFT,
+    workspace_id: "ws1",
+    owner_actor_user_id: "usr_1",
+    alpha_id: "sma-regime-example",
+    origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0", template_digest: sha(S4_SOURCE_BASE) },
+    session_id: SID,
+    head,
+    registration: { state: "NOT_REGISTERED", alpha_version_id: null, registration_id: null },
+    created_at_utc_ms: 1760000100000,
+    etag: `"draft-${head.revision_id}"`,
+    ...patch,
+  };
+}
+
+export function proposalDetail(patch: Partial<S4ProposalDetail> = {}): S4ProposalDetail {
+  return {
+    schema_version: "ai_native.proposal.v1",
+    proposal_id: PP,
+    draft_id: DFT,
+    base_revision_id: DR(1),
+    base_digest: sha(S4_SOURCE_BASE),
+    edits: [{ start_line: 6, end_line: 6, replacement: "    slow = 48\n    vol_len = 24\n" }],
+    candidate_digest: sha(S4_SOURCE_CANDIDATE),
+    payload_digest: S4_PAYLOAD_DIGEST,
+    plot_binding_patch: null,
+    summary: { title: "Own window for the gate", adds: ["vol_len · int_range 24–80 step 2"], keeps: ["SMA logic · notional 1000 · close[:-1]"] },
+    supersedes_proposal_id: null,
+    state: "PROPOSED",
+    derived_stale: false,
+    resulting_revision_id: null,
+    created_by: { kind: "AGENT", task_id: TID, turn_id: AGENT_TRN },
+    created_at_utc_ms: 1760000200000,
+    candidate_text: S4_SOURCE_CANDIDATE,
+    ...patch,
+  };
+}
+
+export function proposalCard(patch: Partial<S4ProposalCard> = {}): S4ProposalCard {
+  return {
+    kind: "PROPOSAL",
+    proposal_id: PP,
+    draft_id: DFT,
+    base_revision_id: DR(1),
+    payload_digest: S4_PAYLOAD_DIGEST,
+    title: "Own window for the gate",
+    adds: ["vol_len · int_range 24–80 step 2"],
+    keeps: ["SMA logic · notional 1000 · close[:-1]"],
+    state: "PROPOSED",
+    ...patch,
+  };
+}
+
+/** Points on the fixture bars: the first `warmup` bars are WARMUP (value null, never 0). */
+export function previewPoints(warmup: number, value: string) {
+  return fixtureBarsList().map((bar, index) =>
+    index < warmup
+      ? { t_open_utc_ms: bar.t_open_utc_ms, index, value: null, state: "WARMUP" as const, history_spans_gap: null }
+      : { t_open_utc_ms: bar.t_open_utc_ms, index, value, state: "VALUE" as const, history_spans_gap: false },
+  );
+}
+
+export function previewDoc(
+  n: number,
+  target: { kind: "WORKSPACE_REVISION"; revision: number; text: string } | { kind: "PROPOSAL" },
+  patch: Partial<S4Preview> = {},
+): S4Preview {
+  const terminal = (patch.status ?? "SUCCEEDED") === "SUCCEEDED";
+  const spec: S4Preview["spec"] = {
+    target: target.kind === "PROPOSAL" ? { kind: "PROPOSAL", proposal_id: PP, candidate_digest: sha(S4_SOURCE_CANDIDATE) } : { kind: "WORKSPACE_REVISION", draft_id: DFT, revision_id: DR(target.revision), digest: sha(target.text) },
+    mode: "TARGET",
+    baseline: null,
+    pins: { fast: 12, slow: 48, gate: { decimal: "0.006" }, notional: 1000 },
+    baseline_pins: null,
+    binding_ref: MKT,
+    window: { cursor_from: null, max_bars: 21, lead_in_bars: 0 },
+    second_window: null,
+    perturbation: null,
+    seed: null,
+    plot_binding_digest: S4_BINDING_DIGEST,
+  };
+  return {
+    schema_version: "ai_native.preview.v1",
+    preview_id: PV(n),
+    draft_id: DFT,
+    session_id: SID,
+    origin: "USER",
+    request_seq: n,
+    mode: "TARGET",
+    spec,
+    source_digest: target.kind === "PROPOSAL" ? sha(S4_SOURCE_CANDIDATE) : sha(target.text),
+    baseline_digest: null,
+    pins_digest: S4_PINS_DIGEST,
+    analysis_id: `an_${idBody(40 + n)}`,
+    attempt_id: `ana_${idBody(40 + n)}`,
+    reused_from_preview_id: null,
+    status: "SUCCEEDED",
+    terminal_reason: null,
+    current: true,
+    queue_position: null,
+    contract: terminal
+      ? {
+          schema_version: "research.alpha-source.v1",
+          version: target.kind === "WORKSPACE_REVISION" && target.text === S4_SOURCE_BASE ? "1.0.0" : "1.1.0",
+          entrypoint: "generate_signals",
+          parameter_space: {
+            fast: { kind: "int_range", low: 5, high: 20, step: 1 },
+            slow: { kind: "int_range", low: 24, high: 80, step: 2 },
+            gate: { kind: "float_range", low: 0.002, high: 0.02, step: 0.002 },
+            notional: { kind: "fixed", value: 1000 },
+          },
+        }
+      : null,
+    loader: terminal ? { strategy: "DEFINITION_FILE", files: [{ path: "services/research_alpha_definition.py", sha256: DIGEST }], python: "3.11" } : null,
+    series: [
+      {
+        role: "CANDIDATE",
+        state: terminal ? "READY" : "NOT_COMPUTED",
+        points_page: terminal
+          ? { points: previewPoints(4, n % 2 === 0 ? "1000.0" : "-1000.0"), offset: 0, rows_count: 21, next_cursor: null, coverage: "COMPLETE" }
+          : { points: [], offset: 0, rows_count: null, next_cursor: null, coverage: "PARTIAL" },
+      },
+    ],
+    e2: null,
+    failure: null,
+    usage: null,
+    enforcement: null,
+    label: "Preview — not a QuantBT result",
+    created_at_utc_ms: 1760000300000 + n * 1000,
+    updated_at_utc_ms: 1760000300000 + n * 1000,
+    etag: `"pv-${n}-${patch.status ?? "SUCCEEDED"}"`,
+    ...patch,
+  };
+}
+
+export function previewList(items: S4Preview[], current: string | null, running: string | null): S4PreviewList {
+  return {
+    schema_version: "ai_native.preview_list.v1",
+    draft_id: DFT,
+    mode: "TARGET",
+    items: [...items]
+      .sort((a, b) => b.request_seq - a.request_seq)
+      .map((item) => ({
+        preview_id: item.preview_id,
+        mode: item.mode,
+        request_seq: item.request_seq,
+        status: item.status,
+        current: item.preview_id === current,
+        target: item.spec.target,
+        source_digest: item.source_digest,
+        reused_from_preview_id: item.reused_from_preview_id,
+        label: item.label,
+        created_at_utc_ms: item.created_at_utc_ms,
+      })),
+    current_preview_id: current,
+    running_preview_id: running,
+    as_of_utc_ms: 1760000400000,
+    complete: true,
+    continuation: null,
+    etag: `"pvlist-${current ?? "none"}-${running ?? "none"}-${items.length}"`,
+  };
+}
+
+export function writeReceipt(revision: S4RevisionHeader, patch: Partial<S4WriteReceipt> = {}): S4WriteReceipt {
+  return { draft_id: DFT, revision, replayed: false, ...patch };
+}
+
+export type PathAView = "proposal" | "applied" | "example";
+
+export interface PathAFixture extends WriteFixture {
+  draft: S4Draft;
+  revisions: S4Revision[];
+  proposal: S4ProposalDetail | null;
+  previews: S4Preview[];
+  list: S4PreviewList;
+}
+
+/** The snapshot of a Path A view: BUILD mode, MARKET pinned, the S4 affordances and the three axes. */
+export function pathASnapshot(axes: Pick<SessionSnapshot["axes"], "proposal" | "draft" | "preview">, patch: Partial<SessionSnapshot> = {}): SessionSnapshot {
+  const base = writeFixture("study").snapshot;
+  return {
+    ...base,
+    context: { ...base.context, mode: "BUILD", pinned_refs: [{ ref_kind: "MARKET", ref: MKT }, { ref_kind: "DRAFT", ref: DFT }] },
+    axes: { ...base.axes, ...axes },
+    available_actions: [
+      ...base.available_actions,
+      affordance({ action_id: "drafts.create", effect_class: "APPLY_WORKSPACE" }),
+      affordance({ action_id: "drafts.save_revision", target_ref: DFT, effect_class: "APPLY_WORKSPACE" }),
+      affordance({ action_id: "draft.restore", target_ref: DFT, effect_class: "APPLY_WORKSPACE" }),
+      affordance({ action_id: "proposal.apply", target_ref: axes.proposal?.proposal_id ?? null, effect_class: "APPLY_WORKSPACE", enabled: axes.proposal?.state === "PROPOSED", reason_code: axes.proposal?.state === "PROPOSED" ? "AI_NATIVE_REASON_NONE" : "AI_NATIVE_REASON_ALREADY_APPLIED" }),
+      affordance({ action_id: "proposal.reject", target_ref: axes.proposal?.proposal_id ?? null, effect_class: "APPLY_WORKSPACE" }),
+      affordance({ action_id: "preview.request", target_ref: DFT, effect_class: "PREVIEW_CANDIDATE" }),
+    ],
+    ...patch,
+  };
+}
+
+function draftAxis(head: S4RevisionHeader, text: string) {
+  return { draft_id: DFT, head_revision_id: head.revision_id, head_seq: head.seq, head_digest: sha(text), registration: { state: "NOT_REGISTERED" as const, alpha_version_id: null } };
+}
+
+/** `proposal`: pp on dr1 PROPOSED, its preview pv1 current (proposal digest); `applied`: dr2 head (APPLY), pv2 current; `example`: like `proposal`, the card's Apply drawn. */
+export function pathAFixture(view: PathAView): PathAFixture {
+  const s3 = writeFixture("study");
+  const dr1 = draftRevision();
+  if (view === "applied") {
+    const dr2 = draftRevision({ revision_id: DR(2), seq: 2, kind: "APPLY", parent_revision_id: DR(1), proposal_id: PP, author: "AGENT_PROPOSAL", created_at_utc_ms: 1760000250000 }, S4_SOURCE_CANDIDATE);
+    const { source_text: _t, plot_binding: _p, ...head } = dr2;
+    const pv1 = previewDoc(1, { kind: "PROPOSAL" }, { current: false });
+    const pv2 = previewDoc(2, { kind: "WORKSPACE_REVISION", revision: 2, text: S4_SOURCE_CANDIDATE });
+    return {
+      ...s3,
+      analyses: [],
+      snapshot: pathASnapshot({ proposal: { proposal_id: PP, state: "ACCEPTED" }, draft: draftAxis(head, S4_SOURCE_CANDIDATE), preview: { current_preview_id: PV(2), running_preview_id: null, state: "SUCCEEDED" } }),
+      draft: draftDoc(head),
+      revisions: [dr1, dr2],
+      proposal: proposalDetail({ state: "ACCEPTED", resulting_revision_id: DR(2) }),
+      previews: [pv1, pv2],
+      list: previewList([pv1, pv2], PV(2), null),
+    };
+  }
+  const { source_text: _t, plot_binding: _p, ...head } = dr1;
+  const pv1 = previewDoc(1, { kind: "PROPOSAL" });
+  return {
+    ...s3,
+    analyses: [],
+    snapshot: pathASnapshot({ proposal: { proposal_id: PP, state: "PROPOSED" }, draft: draftAxis(head, S4_SOURCE_BASE), preview: { current_preview_id: PV(1), running_preview_id: null, state: "SUCCEEDED" } }),
+    draft: draftDoc(head),
+    revisions: [dr1],
+    proposal: proposalDetail(),
+    previews: [pv1],
+    list: previewList([pv1], PV(1), null),
+  };
+}
+/* end S4-A1 */
+
+/* ------------------------------------------------------------ S4-A2 · 03
+ *
+ * Screen 03 Refine candidate as S4-B2 server payloads, on top of the S4-A1
+ * `applied` draft (head DR(2) APPLY on parent DR(1), PV(2) current, MARKET
+ * pinned, BUILD): Check candidate records (PASS, FAIL at gate 2 with five
+ * SKIPPED, REGISTERED_BYTES, expired PASS), upstream gate receipts verbatim,
+ * Register DRAFT receipts (NEW / REUSED_EXISTING), the E2 refactor parity
+ * `vt_`, the picker read and the snapshot axes / affordances.
+ */
+// S4-A2
+import type {
+  AiNativeAuthoringSources as R3Sources,
+  AiNativeRegistrationReceipt as R3Receipt,
+  AiNativeUpstreamGates as R3Gates,
+  AiNativeValidation as R3Validation,
+} from "../api/types";
+
+export const R3_VAL = (n: number) => `val_${idBody(n)}`;
+export const R3_REG = `reg_${idBody(1)}`;
+export const R3_VT = `vt_${idBody(1)}`;
+export const R3_GATE_RECEIPT = "rgate_7c41e9a0";
+export const R3_SOURCE_REF = "rasrc_7c41e9a0";
+export const R3_ALPHA_VERSION = "av_sma-regime-example_1.1.0";
+export const R3_EXPIRES = 1760000700000;
+export const R3_GATE_NAMES = [
+  "contract-complete",
+  "entrypoint-importable",
+  "digest-unique",
+  "parameter-space-sane",
+  "determinism-declared",
+  "data-contract-known",
+  "no-lookahead-static-scan",
+] as const;
+export const R3_FAIL_MESSAGE = "restricted loader: Import is not allowed (line 3)";
+const R3_SKIPPED_MESSAGE = "SKIPPED because a prior gate failed; no provisional registration is available.";
+
+function r3Hex(text: string): string {
+  return sha(text).slice(7);
+}
+
+/** An upstream gate receipt: names and order of `GATE_NAMES`, fail-closed after the first FAIL. */
+export function r3Gates(states: readonly ("PASS" | "FAIL" | "SKIPPED")[], text = S4_SOURCE_CANDIDATE, patch: Partial<R3Gates> = {}): R3Gates {
+  return {
+    schema_version: "research.alpha-import-gates.v1",
+    gate_receipt_id: R3_GATE_RECEIPT,
+    source_file_ref: R3_SOURCE_REF,
+    source_digest: r3Hex(text),
+    analysis_digest: "a1".repeat(32),
+    gates: states.map((state, index) => ({
+      n: index + 1,
+      name: R3_GATE_NAMES[index],
+      state,
+      message: state === "FAIL" ? R3_FAIL_MESSAGE : state === "SKIPPED" ? R3_SKIPPED_MESSAGE : "ok",
+      ms: state === "SKIPPED" ? 0 : 3,
+      ...(state === "FAIL" ? { quarantine_code: "QUARANTINED_ENTRYPOINT" } : {}),
+    })),
+    all_pass: states.every((state) => state === "PASS"),
+    expires_at_utc_ms: R3_EXPIRES,
+    static_scan_disclosure: "Static scan — runtime causality is proven per run at Stage 3/4.",
+    ...patch,
+  };
+}
+
+const R3_ALL_PASS = ["PASS", "PASS", "PASS", "PASS", "PASS", "PASS", "PASS"] as const;
+const R3_FAIL_AT_2 = ["PASS", "FAIL", "SKIPPED", "SKIPPED", "SKIPPED", "SKIPPED", "SKIPPED"] as const;
+
+export function r3Validation(outcome: R3Validation["outcome"], patch: Partial<R3Validation> = {}, text = S4_SOURCE_CANDIDATE, revision = DR(2)): R3Validation {
+  const gates = outcome === "PASS" ? r3Gates(R3_ALL_PASS, text) : outcome === "FAIL" ? r3Gates(R3_FAIL_AT_2, text) : null;
+  const statement =
+    outcome === "REGISTERED_BYTES"
+      ? "registry already contains these bytes"
+      : outcome === "PARSE_FAILED"
+        ? "the source did not parse · no gate ran"
+        : outcome === "FAIL"
+          ? `gate 2 FAIL · ${R3_FAIL_MESSAGE}`
+          : `gates pass · ${R3_GATE_RECEIPT} on these bytes`;
+  return {
+    schema_version: "ai_native.validation.v1",
+    validation_id: R3_VAL(outcome === "PASS" ? 1 : outcome === "FAIL" ? 2 : outcome === "REGISTERED_BYTES" ? 3 : 4),
+    draft_id: DFT,
+    revision_id: revision,
+    source_digest: sha(text),
+    outcome,
+    statement,
+    upstream_parse: {
+      schema_version: "research.alpha-source.v1",
+      source_file_ref: R3_SOURCE_REF,
+      source_digest: r3Hex(text),
+      analysis_digest: "a1".repeat(32),
+      parse_ok: outcome !== "PARSE_FAILED",
+      expires_at_utc_ms: R3_EXPIRES,
+      mirror: [
+        { field: "version", state: "parsed", value: "1.1.0", check: "PASS", gate: "contract-complete", note: "declared in ALPHA_CONTRACT" },
+        ...(outcome === "PARSE_FAILED" ? [{ field: "entrypoint", state: "missing", check: "FAIL", gate: "contract-complete", note: "no generate_signals definition" }] : []),
+      ],
+    },
+    upstream_gates: gates,
+    registry_match: outcome === "REGISTERED_BYTES" ? { alpha_version_id: R3_ALPHA_VERSION } : null,
+    e2_preview_ids: [],
+    expires_at_utc_ms: outcome === "REGISTERED_BYTES" ? null : R3_EXPIRES,
+    expired: false,
+    created_at_utc_ms: 1760000500000,
+    etag: `"val-${outcome}"`,
+    ...patch,
+  };
+}
+
+export function r3Registration(patch: Partial<R3Receipt> = {}, text = S4_SOURCE_CANDIDATE): R3Receipt {
+  const mode = patch.mode ?? "NEW";
+  return {
+    schema_version: "ai_native.registration.v1",
+    registration_id: R3_REG,
+    mode,
+    alpha_id: "sma-regime-example",
+    alpha_version_id: R3_ALPHA_VERSION,
+    version_label: "1.1.0",
+    lifecycle_state: "DRAFT",
+    activation: "NOT_REQUESTED",
+    source_digest: sha(text),
+    validation_id: R3_VAL(1),
+    gate_receipt_id: mode === "NEW" ? R3_GATE_RECEIPT : null,
+    draft_id: DFT,
+    revision_id: DR(2),
+    replayed: false,
+    recovered: false,
+    upstream:
+      mode === "NEW"
+        ? {
+            schema_version: "research.alpha-registration.v1",
+            alpha_id: "sma-regime-example",
+            alpha_version_id: R3_ALPHA_VERSION,
+            version_label: "1.1.0",
+            source_digest: r3Hex(text),
+            lifecycle_state: "DRAFT",
+            replayed: false,
+          }
+        : null,
+    registered_at_utc_ms: 1760000600000,
+    ...patch,
+  };
+}
+
+/** The E2 refactor parity of DR(2) against DR(1) at the chart's pins: exact, 17 bars compared, 0 differ. */
+export function r3Parity(patch: Partial<S4Preview> = {}): S4Preview {
+  const base = previewDoc(3, { kind: "WORKSPACE_REVISION", revision: 2, text: S4_SOURCE_CANDIDATE });
+  return {
+    ...base,
+    preview_id: R3_VT,
+    mode: "REFACTOR_PARITY",
+    current: false,
+    spec: {
+      ...base.spec,
+      mode: "REFACTOR_PARITY",
+      baseline: { kind: "WORKSPACE_REVISION", draft_id: DFT, revision_id: DR(1), digest: sha(S4_SOURCE_BASE) },
+      baseline_pins: base.spec.pins,
+    },
+    baseline_digest: sha(S4_SOURCE_BASE),
+    series: [
+      { ...base.series[0], role: "BASELINE" },
+      { ...base.series[0], role: "CANDIDATE" },
+    ],
+    e2: {
+      mode: "REFACTOR_PARITY",
+      scope: `${DR(1)} vs ${DR(2)} at the same pins · fixture bars · BTCUSDT 1h`,
+      compared_bars: 17,
+      differing_bars: 0,
+      warmup_excluded: 4,
+      first_difference: null,
+      tolerance: "exact",
+      inputs_identical: true,
+      changed_after_cutoff: null,
+      property: null,
+      not_covered: ["HTF alignment", "hard-coded future knowledge", "selection leakage"],
+    },
+    etag: `"vt-1-${patch.status ?? "SUCCEEDED"}"`,
+    ...patch,
+  };
+}
+
+export function r3ParityList(items: S4Preview[]): S4PreviewList {
+  return { ...previewList(items, null, null), mode: "REFACTOR_PARITY", etag: `"vtlist-${items.length}"` };
+}
+
+export function r3Sources(drafts: S4Draft[], registered: Record<string, unknown>[] = []): R3Sources {
+  return {
+    schema_version: "ai_native.authoring_sources.v1",
+    workspace_id: "ws1",
+    registered: { availability: "AVAILABLE", entries: registered, total: registered.length, next_cursor: null, absence: null },
+    drafts: { entries: drafts, next_cursor: null },
+    as_of_utc_ms: 1760000400000,
+    etag: `"src-${drafts.length}-${registered.length}"`,
+  };
+}
+
+/** The `applied` Path A snapshot with the 03 axis and the two S4-B2 affordances as the server words them. */
+export function r3Snapshot(axis: SessionSnapshot["axes"]["draft_validation"], options: { validationId?: string | null; registered?: boolean; head?: S4RevisionHeader } = {}): SessionSnapshot {
+  const base = pathAFixture("applied").snapshot;
+  const head = options.head ?? pathAFixture("applied").draft.head;
+  const registered = options.registered === true;
+  const register =
+    registered
+      ? affordance({ action_id: "alpha.register_draft", target_ref: null, enabled: false, reason_code: "AI_NATIVE_REASON_HEAD_REGISTERED", reason_detail: `already registered · ${R3_ALPHA_VERSION}`, effect_class: "REGISTER_DRAFT", approval_requirement: "CONFIRMATION" })
+      : axis === "PASS"
+        ? affordance({ action_id: "alpha.register_draft", target_ref: options.validationId ?? R3_VAL(1), effect_class: "REGISTER_DRAFT", approval_requirement: "CONFIRMATION" })
+        : affordance({
+            action_id: "alpha.register_draft",
+            target_ref: null,
+            enabled: false,
+            reason_code: axis === "STALE" ? "AI_NATIVE_REASON_VALIDATION_STALE" : "AI_NATIVE_REASON_VALIDATION_REQUIRED",
+            reason_detail: axis === "FAIL" ? `gate 2 FAIL · ${R3_FAIL_MESSAGE}` : "gates required · Check candidate first",
+            effect_class: "REGISTER_DRAFT",
+            approval_requirement: "CONFIRMATION",
+          });
+  const check =
+    axis === "PASS" || axis === "FAIL"
+      ? affordance({ action_id: "authoring.validate", target_ref: head.revision_id, enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: `already checked · ${R3_GATE_RECEIPT} on these bytes`, effect_class: "PREVIEW_CANDIDATE" })
+      : affordance({ action_id: "authoring.validate", target_ref: head.revision_id, effect_class: "PREVIEW_CANDIDATE" });
+  return {
+    ...base,
+    axes: {
+      ...base.axes,
+      draft_validation: axis,
+      draft: {
+        draft_id: DFT,
+        head_revision_id: head.revision_id,
+        head_seq: head.seq,
+        head_digest: head.source_digest,
+        registration: registered ? { state: "DRAFT", alpha_version_id: R3_ALPHA_VERSION } : { state: "NOT_REGISTERED", alpha_version_id: null },
+      },
+    },
+    available_actions: [...base.available_actions, check, register],
+  };
+}
+// end S4-A2

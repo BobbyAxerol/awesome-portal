@@ -94,3 +94,51 @@ describe.skipIf(contract === null)("screen 02 fixtures follow the S3-B1-F1 contr
     expect(C.AiNativeAnalysisSchema.safeParse(bad).success).toBe(false);
   });
 });
+
+/* ------------------------------------------------------------ S4-A1 · Path A
+ * The screen 02 Path A fixtures parsed by the S4-B1 / S4-B2 zod schemas
+ * (drafts.contract.ts, authoring.contract.ts, session.contract.ts): draft,
+ * revisions, proposal detail, previews, preview list, write receipts, the
+ * PROPOSAL card and the snapshot with the `proposal` / `draft` / `preview`
+ * axes. Skipped (never passed) when control-api's dependencies are absent.
+ */
+type DraftsContract = typeof import("../../../../../../control-api/src/ai-native/drafts/drafts.contract");
+type AuthoringContract = typeof import("../../../../../../control-api/src/ai-native/authoring/authoring.contract");
+let drafts: DraftsContract | null = null;
+let authoring: AuthoringContract | null = null;
+try {
+  drafts = await import("../../../../../../control-api/src/ai-native/drafts/drafts.contract");
+  authoring = await import("../../../../../../control-api/src/ai-native/authoring/authoring.contract");
+} catch {
+  drafts = null;
+  authoring = null;
+}
+import { DR, draftRevision, pathAFixture, proposalCard, revisionHeader, S4_SOURCE_BASE, writeReceipt } from "./fixtures";
+
+describe.skipIf(contract === null || drafts === null || authoring === null)("screen 02 Path A fixtures follow the S4-B1/B2 contract", () => {
+  for (const view of ["proposal", "applied", "example"] as const) {
+    it(`${view}: draft, revisions, proposal, previews, preview list and snapshot parse`, () => {
+      const D = drafts as DraftsContract;
+      const A = authoring as AuthoringContract;
+      const fixture = pathAFixture(view);
+      expect(issues(D.AiNativeDraftSchema.safeParse(fixture.draft))).toBe("");
+      for (const revision of fixture.revisions) expect(issues(D.AiNativeDraftRevisionSchema.safeParse(revision)), revision.revision_id).toBe("");
+      expect(issues(D.AiNativeProposalDetailSchema.safeParse(fixture.proposal))).toBe("");
+      for (const preview of fixture.previews) expect(issues(A.AiNativePreviewSchema.safeParse(preview)), preview.preview_id).toBe("");
+      expect(issues(A.AiNativePreviewListPageSchema.safeParse(fixture.list))).toBe("");
+      expect(issues(C.AiNativeSessionSnapshotSchema.safeParse(fixture.snapshot))).toBe("");
+    });
+  }
+
+  it("write receipts, the PROPOSAL card and a RESTORE header parse; a warmup 0 is refused", () => {
+    const D = drafts as DraftsContract;
+    const A = authoring as AuthoringContract;
+    expect(issues(D.AiNativeDraftWriteReceiptSchema.safeParse(writeReceipt(revisionHeader({ revision_id: DR(5), seq: 3, kind: "RESTORE", parent_revision_id: DR(2), restored_from_revision_id: DR(1) }, S4_SOURCE_BASE))))).toBe("");
+    expect(issues(C.AiNativeProposalCardSchema.safeParse(proposalCard()))).toBe("");
+    expect(issues(D.AiNativeDraftRevisionSchema.safeParse(draftRevision()))).toBe("");
+    const preview = pathAFixture("applied").previews[1];
+    const zeroWarmup = { ...preview, series: [{ ...preview.series[0], points_page: { ...preview.series[0].points_page, points: [{ ...preview.series[0].points_page.points[0], value: "0.0" }] } }] };
+    expect(A.AiNativePreviewSchema.safeParse(zeroWarmup).success).toBe(false);
+  });
+});
+/* end S4-A1 */

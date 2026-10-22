@@ -1,0 +1,714 @@
+/**
+ * S4-A2 · screen 03 Refine candidate: the business states of spec 03 §4 / §9
+ * as server payloads (clean → Check → PASS → review → Register DRAFT →
+ * registered; FAIL at gate 2 with five SKIPPED from the receipt; STALE after
+ * the head moves; EXPIRED → re-check the same bytes; bytes already
+ * registered; no source with the inline picker; E2 refactor parity), the
+ * acknowledged digest on Register, one idempotency key per Register intent,
+ * native codes verbatim, `Prepare experiment` disabled with its reason, and
+ * the text guards (no gate total without a receipt, no performance words).
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { AiNativeModule } from "../AiNativeModule";
+import { AI_NATIVE_COPY, retryHint, toAiNativeRefusal } from "../api/aiNativeRefusal";
+import type { AiNativeEvent } from "../api/types";
+import { refinePath, resolveNavigationTarget } from "../routes";
+import {
+  CONFIRM_IN_CARD,
+  ctaModel,
+  EXPIRED_NOTE,
+  gateCounts,
+  gateLine,
+  parityModel,
+  PREPARE_REASON,
+  refineView,
+  REGISTER_TITLE,
+  reviewTitle,
+  utcTime,
+} from "../state/refine";
+import {
+  barsPage,
+  DFT,
+  DR,
+  draftDoc,
+  draftRevision,
+  json,
+  listPage,
+  marketBinding,
+  MKT,
+  pathAFixture,
+  PV,
+  r3Parity,
+  r3ParityList,
+  r3Registration,
+  r3Snapshot,
+  r3Sources,
+  r3Validation,
+  R3_ALPHA_VERSION,
+  R3_EXPIRES,
+  R3_FAIL_MESSAGE,
+  R3_GATE_RECEIPT,
+  R3_VAL,
+  R3_VT,
+  S4_SOURCE_CANDIDATE,
+  session,
+  sha,
+  SID,
+} from "./fixtures";
+
+type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
+let calls: Call[] = [];
+
+const API = "/api/v1/quantbt/ai-native";
+const REFINE = refinePath(SID);
+const EDITED = `${S4_SOURCE_CANDIDATE}# edited after the check\n`;
+const CHILD = `dft_${"a".repeat(19)}z`;
+
+type Body = Record<string, unknown> | undefined;
+
+interface Server {
+  snapshot: ReturnType<typeof r3Snapshot>;
+  draft: ReturnType<typeof draftDoc>;
+  revisions: ReturnType<typeof draftRevision>[];
+  validations: Record<string, ReturnType<typeof r3Validation>>;
+  registrations: Record<string, ReturnType<typeof r3Registration>>;
+  parity: ReturnType<typeof r3Parity>[];
+  onValidate: (body: Body) => Response;
+  onRegister: (body: Body) => Response;
+  onPreview: (body: Body) => Response;
+  onDraftCreate: (body: Body) => Response;
+  onSave: (body: Body) => Response;
+  draftRead?: () => Response | undefined;
+  created: ReturnType<typeof draftDoc>[];
+}
+
+let server: Server;
+
+function activityPage(items: AiNativeEvent[] = []) {
+  return { schema_version: "ai_native.activity_page.v1", session_id: SID, items, next_after_seq: null, has_more: false, event_cursor: 0, as_of_utc_ms: 1 };
+}
+
+function baseServer(axis: Parameters<typeof r3Snapshot>[0] = "NOT_CHECKED"): Server {
+  const applied = pathAFixture("applied");
+  const state: Server = {
+    snapshot: r3Snapshot(axis),
+    draft: applied.draft,
+    revisions: applied.revisions,
+    validations: {},
+    registrations: {},
+    parity: [],
+    onValidate: () => {
+      const record = r3Validation("PASS");
+      state.validations[record.validation_id] = record;
+      state.snapshot = r3Snapshot("PASS", { validationId: record.validation_id });
+      return json(201, record);
+    },
+    onRegister: () => {
+      const receipt = r3Registration();
+      state.registrations[receipt.registration_id] = receipt;
+      state.draft = { ...state.draft, registration: { state: "DRAFT", alpha_version_id: receipt.alpha_version_id, registration_id: receipt.registration_id } };
+      state.snapshot = r3Snapshot("PASS", { registered: true });
+      return json(201, receipt);
+    },
+    onPreview: () => {
+      const parity = r3Parity();
+      state.parity = [parity];
+      return json(202, parity);
+    },
+    created: [],
+    onDraftCreate: (body) => {
+      const child = draftDoc(draftRevision({ revision_id: DR(9), seq: 1, kind: "CREATE", parent_revision_id: (body?.origin as { parent_revision_id?: string })?.parent_revision_id ?? null }, S4_SOURCE_CANDIDATE), {
+        draft_id: CHILD,
+      });
+      state.created.push(child);
+      return json(201, child);
+    },
+    onSave: (body) => {
+      const dr3 = draftRevision({ revision_id: DR(3), seq: 3, kind: "SAVE", parent_revision_id: DR(2), author: "USER", created_at_utc_ms: 1760000650000 }, String(body?.source_text ?? EDITED));
+      const { source_text: _t, plot_binding: _p, ...head } = dr3;
+      state.revisions = [...state.revisions, dr3];
+      state.draft = { ...state.draft, head, etag: `"draft-${DR(3)}"` };
+      state.snapshot = r3Snapshot("STALE", { head });
+      return json(201, { draft_id: DFT, revision: head, replayed: false });
+    },
+  };
+  return state;
+}
+
+function serve(state: Server) {
+  server = state;
+  calls = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+      calls.push({ url, method, body });
+      const s = server;
+      if (url.includes("/snapshot")) return json(200, s.snapshot);
+      if (url.includes("/activity")) return json(200, activityPage());
+      if (url.startsWith(`${API}/market-context/${MKT}/bars`)) return json(200, barsPage());
+      if (url.startsWith(`${API}/market-context/${MKT}`)) return json(200, marketBinding());
+      if (url === `${API}/authoring/validations` && method === "POST") return s.onValidate(body);
+      if (url.startsWith(`${API}/authoring/validations/`)) {
+        const id = decodeURIComponent(url.slice(`${API}/authoring/validations/`.length));
+        return s.validations[id] ? json(200, s.validations[id]) : json(404, { error: { code: "AI_NATIVE_NOT_READABLE", message: "not readable" }, request_id: "r1" });
+      }
+      if (url === `${API}/authoring/registrations` && method === "POST") return s.onRegister(body);
+      if (url.startsWith(`${API}/authoring/registrations/`)) {
+        const id = decodeURIComponent(url.slice(`${API}/authoring/registrations/`.length));
+        return s.registrations[id] ? json(200, s.registrations[id]) : json(404, { error: { code: "AI_NATIVE_NOT_READABLE", message: "not readable" }, request_id: "r1" });
+      }
+      if (url.startsWith(`${API}/authoring/sources`)) {
+        return json(200, r3Sources([s.draft], [{ alpha_id: "sma-regime-example", alpha_version_id: "av_sma-regime-example_1.0.0", version_label: "1.0.0", lifecycle_state: "DRAFT" }]));
+      }
+      if (url === `${API}/previews` && method === "POST") return s.onPreview(body);
+      if (url.startsWith(`${API}/previews/`)) {
+        const id = decodeURIComponent(url.slice(`${API}/previews/`.length).split("?")[0]);
+        const doc = [...pathAFixture("applied").previews, ...s.parity].find((item) => item.preview_id === id);
+        return doc ? json(200, doc, { ETag: doc.etag }) : json(404, { error: { code: "PREVIEW_NOT_READABLE", message: "x" }, request_id: "r" });
+      }
+      if (url.startsWith(`${API}/drafts/${DFT}/previews`)) {
+        if (url.includes("mode=REFACTOR_PARITY")) return json(200, r3ParityList(s.parity));
+        return json(200, pathAFixture("applied").list);
+      }
+      if (url.startsWith(`${API}/drafts/${DFT}/revisions/`)) {
+        const id = decodeURIComponent(url.slice(`${API}/drafts/${DFT}/revisions/`.length));
+        const doc = s.revisions.find((item) => item.revision_id === id);
+        return doc ? json(200, doc) : json(404, { error: { code: "DRAFT_NOT_READABLE", message: "x" }, request_id: "r" });
+      }
+      if (url === `${API}/drafts/${DFT}/revisions` && method === "POST") return s.onSave(body);
+      if (url === `${API}/drafts` && method === "POST") return s.onDraftCreate(body);
+      const child = s.created.find((item) => url.startsWith(`${API}/drafts/${item.draft_id}`));
+      if (child) {
+        if (url.includes("/revisions/")) return json(200, draftRevision({ revision_id: DR(9), seq: 1, kind: "CREATE" }, S4_SOURCE_CANDIDATE));
+        if (url.includes("/previews")) return json(200, { ...r3ParityList([]), draft_id: child.draft_id });
+        return json(200, child);
+      }
+      if (url.startsWith(`${API}/drafts/${DFT}`)) return s.draftRead?.() ?? json(200, s.draft, { ETag: s.draft.etag });
+      return json(200, listPage([session()]));
+    }),
+  );
+}
+
+function renderAt(path: string, state?: unknown) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[state ? { pathname: path, state } : path]}>
+        <Routes>
+          <Route path="/research/quantbt/ai-native/*" element={<AiNativeModule />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function cta(): HTMLButtonElement {
+  const button = document.querySelector("[data-header-cta] button");
+  if (!button) throw new Error("no header CTA");
+  return button as HTMLButtonElement;
+}
+
+function ctaReason(): string {
+  return document.querySelector("[data-header-cta] [data-reason]")?.textContent ?? "";
+}
+
+function gateLineText(): string {
+  return document.querySelector("[data-gate-line]")?.textContent ?? "";
+}
+
+function chipLabels(): string[] {
+  return [...document.querySelectorAll("[data-gate-strip] button")].map((item) => item.textContent ?? "");
+}
+
+function rowOf(scope: HTMLElement, key: string): string {
+  const row = within(scope).getByText(key, { selector: ".k" }).parentElement as HTMLElement;
+  return (row.querySelector(".v") as HTMLElement).textContent ?? "";
+}
+
+/** Waits until the element exists (a `waitFor` callback that throws while it is missing). */
+async function found(selector: string): Promise<HTMLElement> {
+  return waitFor(() => {
+    const element = document.querySelector(selector);
+    if (!element) throw new Error(`no ${selector}`);
+    return element as HTMLElement;
+  });
+}
+
+function posts(fragment: string): Call[] {
+  return calls.filter((call) => call.method === "POST" && call.url.endsWith(fragment));
+}
+
+function openDock(tab: string) {
+  fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${tab}`) }));
+}
+
+async function openRefine(state: Server, entry?: unknown) {
+  serve(state);
+  const utils = renderAt(REFINE, entry);
+  await waitFor(() => expect(cta().textContent).not.toBe(""));
+  await waitFor(() => expect(document.querySelector("[data-refine-card='checkpoint']")).not.toBeNull());
+  return utils;
+}
+
+const PERFORMANCE_WORDS = /PnL|Sharpe|profit factor|drawdown|win rate|trade count/i;
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/* ------------------------------------------------------------ pure parts */
+
+describe("03 selectors", () => {
+  const draft = pathAFixture("applied").draft;
+  const base = { draft, entryRevisionId: null, validation: null, axis: null, checking: false, registration: null };
+
+  it("derives one business state from the read models", () => {
+    expect(refineView({ ...base, draft: null })).toBe("no_source");
+    expect(refineView(base)).toBe("clean");
+    expect(refineView({ ...base, checking: true })).toBe("checking");
+    expect(refineView({ ...base, validation: r3Validation("PASS") })).toBe("checked");
+    expect(refineView({ ...base, validation: r3Validation("FAIL") })).toBe("problems");
+    expect(refineView({ ...base, validation: r3Validation("PARSE_FAILED") })).toBe("problems");
+    expect(refineView({ ...base, validation: r3Validation("REGISTERED_BYTES") })).toBe("registered_bytes");
+    expect(refineView({ ...base, validation: r3Validation("PASS", { expired: true }) })).toBe("expired");
+    expect(refineView({ ...base, validation: r3Validation("PASS", { source_digest: sha("other bytes") }) })).toBe("recover");
+    expect(refineView({ ...base, axis: "STALE" })).toBe("recover");
+    expect(refineView({ ...base, entryRevisionId: DR(1) })).toBe("recover");
+    expect(refineView({ ...base, registration: r3Registration() })).toBe("registered");
+  });
+
+  it("prints only the states the receipt carries, and never a total of its own", () => {
+    expect(gateCounts(r3Validation("FAIL").upstream_gates!.gates)).toBe("1 PASS · 1 FAIL · 5 SKIPPED");
+    expect(gateCounts(r3Validation("PASS").upstream_gates!.gates)).toBe("7 PASS");
+    const line = gateLine({ view: "checked", validation: r3Validation("PASS"), dr: DR(2), selected: null, checkedRevisionId: null });
+    expect(line.text).toBe(`${R3_GATE_RECEIPT} · ${DR(2)} bytes ${sha(S4_SOURCE_CANDIDATE).slice(0, 15)}… · 7 PASS · all_pass true · expires ${utcTime(R3_EXPIRES)} · gate 7 heuristic`);
+    expect(line.text).not.toMatch(/7\/7/);
+  });
+
+  it("labels parity PASS only for a finished exact comparison with zero differing bars", () => {
+    expect(parityModel(r3Parity()).verdict).toBe("PASS");
+    expect(parityModel(r3Parity({ e2: { ...r3Parity().e2!, differing_bars: 2 } })).verdict).toBe("DIFFERS");
+    expect(parityModel(r3Parity({ status: "RUNNING", e2: null })).verdict).toBe("RUNNING");
+  });
+
+  it("keeps Prepare experiment disabled in this wave with the NOT_AVAILABLE_IN_WAVE reason", () => {
+    const model = ctaModel({ view: "registered", draft, validation: null, reviewOpen: false, checkBlocked: null, registerBlocked: null, failDetail: null, registeredVersion: R3_ALPHA_VERSION });
+    expect(model).toMatchObject({ label: "Prepare experiment", enabled: false, reason: PREPARE_REASON, title: `experiments.prepare · draft plan for ${R3_ALPHA_VERSION} · you approve compute on 04` });
+  });
+
+  it("resolves the allowlisted target key ai_native_refine only", () => {
+    expect(resolveNavigationTarget("ai_native_refine", SID)).toBe(REFINE);
+    expect(resolveNavigationTarget("ai_native_refine", null)).toBe("/research/quantbt/ai-native/refine");
+  });
+});
+
+/* ---------------------------------------------------------------- screen */
+
+describe("03 Refine candidate", () => {
+  it("clean → Check candidate → PASS → Review registration → Register DRAFT → registered", async () => {
+    await openRefine(baseServer());
+    expect(cta().textContent).toBe("Check candidate");
+    expect(cta().title).toBe(`authoring.validate · parse + gates on the ${DR(2)} bytes · no source write`);
+    expect(chipLabels()).toEqual(["NOT_RUN"]);
+    expect(screen.getByRole("button", { name: "gates not run · no receipt" })).toBeTruthy();
+    expect(gateLineText()).toBe(`not checked · gates NOT_RUN · no receipt for the ${DR(2)} bytes`);
+    openDock("Problems");
+    expect(document.querySelector("[data-problem='PENDING_CHECK']")?.textContent).toContain(`Check has not run on ${DR(2)}`);
+    expect(document.body.textContent).not.toMatch(/7\/7/);
+    expect(document.body.textContent).not.toMatch(PERFORMANCE_WORDS);
+
+    fireEvent.click(cta());
+    await waitFor(() => expect(chipLabels()).toEqual(["1✓", "2✓", "3✓", "4✓", "5✓", "6✓", "7✓"]));
+    const [check] = posts("/authoring/validations");
+    expect(check.body).toMatchObject({ draft_id: DFT, revision_id: DR(2), expected_source_digest: sha(S4_SOURCE_CANDIDATE), session_id: SID });
+    expect(typeof check.body?.idempotency_key).toBe("string");
+    expect(screen.getByRole("button", { name: "gate 7 no-lookahead-static-scan PASS" }).getAttribute("title")).toBe(
+      `gate 7 · no-lookahead-static-scan · PASS · receipt ${R3_GATE_RECEIPT}`,
+    );
+    expect(gateLineText()).toContain(`${R3_GATE_RECEIPT} · ${DR(2)} bytes sha256:`);
+    expect(gateLineText()).toContain("· 7 PASS · all_pass true · expires");
+    expect(document.querySelector("[data-problem='PASS']")?.textContent).toContain(`no problems · ${R3_GATE_RECEIPT} · 7 PASS on the ${DR(2)} bytes`);
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    expect(cta().title).toBe(reviewTitle(DR(2), R3_GATE_RECEIPT));
+
+    fireEvent.click(screen.getByRole("button", { name: "gate 7 no-lookahead-static-scan PASS" }));
+    expect(gateLineText()).toBe(`gate 7 · no-lookahead-static-scan · PASS · heuristic, not a causality certificate · ${R3_GATE_RECEIPT}`);
+
+    fireEvent.click(cta());
+    const review = await waitFor(() => {
+      const card = document.querySelector("[data-refine-card='review']");
+      if (!card) throw new Error("no review card");
+      return card as HTMLElement;
+    });
+    expect(document.body.textContent).toContain(
+      `Registration review for the ${DR(2)} bytes. Gates passed on these exact bytes and a DRAFT needs no evidence. Register only if this is the version you want.`,
+    );
+    expect(cta().disabled).toBe(true);
+    expect(ctaReason()).toBe(CONFIRM_IN_CARD);
+    expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("awaiting approval");
+    expect(rowOf(review, "parity")).toBe("NOT_RUN · optional for a DRAFT");
+    expect(rowOf(review, "evidence")).toBe("none required for a DRAFT");
+    expect(rowOf(review, "scope")).toBe("registration only · no run, no activation");
+    expect(rowOf(review, "version")).toBe("1.1.0 · declared in the source");
+    const register = within(review).getByRole("button", { name: "Register DRAFT" });
+    expect(register.getAttribute("title")).toBe(REGISTER_TITLE);
+    expect(document.activeElement).toBe(register);
+    expect(document.body.textContent).not.toMatch(/av_/);
+
+    fireEvent.click(register);
+    await waitFor(() => expect(document.querySelector("[data-refine-card='registered']")).not.toBeNull());
+    const [registration] = posts("/authoring/registrations");
+    expect(registration.body).toMatchObject({ validation_id: R3_VAL(1), acknowledged_source_digest: sha(S4_SOURCE_CANDIDATE) });
+    const card = document.querySelector("[data-refine-card='registered']") as HTMLElement;
+    expect(card.textContent).toContain(R3_ALPHA_VERSION);
+    expect(rowOf(card, "receipt")).toBe("Import receipt · replayed false");
+    expect(rowOf(card, "activation")).toBe("not on this screen");
+    expect(rowOf(card, "version")).toBe("1.1.0 · registered");
+    await waitFor(() => expect(cta().textContent).toBe("Prepare experiment"));
+    expect(cta().disabled).toBe(true);
+    expect(ctaReason()).toBe(PREPARE_REASON);
+    expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("registered");
+    openDock("Source");
+    await waitFor(() => expect(document.querySelector("[data-read-only-banner]")).not.toBeNull());
+    expect(document.body.textContent).not.toMatch(/7\/7/);
+    expect(document.body.textContent).not.toMatch(PERFORMANCE_WORDS);
+
+    fireEvent.click(within(card).getByRole("button", { name: "Branch to edit" }));
+    await waitFor(() => expect(posts("/drafts")).toHaveLength(1));
+    expect(posts("/drafts")[0].body).toMatchObject({ origin: { kind: "PARENT_REVISION", parent_revision_id: DR(2) }, session_id: SID });
+    await waitFor(() => expect(document.querySelector("[data-branched]")?.textContent).toContain("02 Write"));
+  });
+
+  it("FAIL at gate 2: chips, counts, Problems and the CTA read the receipt; five gates SKIPPED", async () => {
+    const state = baseServer();
+    state.onValidate = () => {
+      const record = r3Validation("FAIL");
+      state.validations[record.validation_id] = record;
+      state.snapshot = r3Snapshot("FAIL");
+      return json(201, record);
+    };
+    await openRefine(state);
+    fireEvent.click(cta());
+    await waitFor(() => expect(chipLabels()).toEqual(["1✓", "2✗", "3–", "4–", "5–", "6–", "7–"]));
+    expect(gateLineText()).toBe(`${R3_GATE_RECEIPT} · ${DR(2)} · 1 PASS · 1 FAIL · 5 SKIPPED · all_pass false`);
+    expect(screen.getByRole("button", { name: "gate 3 digest-unique SKIPPED (fail-closed)" })).toBeTruthy();
+    expect(cta().textContent).toBe("Fix problems");
+    expect(cta().disabled).toBe(true);
+    expect(ctaReason()).toBe(`gate 2 FAIL · ${R3_FAIL_MESSAGE}`);
+    expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("blocked by contract");
+    openDock("Problems");
+    expect(screen.getByRole("tab", { name: "Problems · 1" })).toBeTruthy();
+    const fail = document.querySelector("[data-problem='FAIL']") as HTMLElement;
+    expect(fail.textContent).toContain(`gate 2 · entrypoint-importable · ${R3_FAIL_MESSAGE}`);
+    expect(fail.querySelector("[data-native-code]")?.textContent).toBe("QUARANTINED_ENTRYPOINT");
+    expect(document.querySelector("[data-problem='SKIPPED']")?.textContent).toContain("gates 3–7 SKIPPED (fail-closed) · register blocked → 409 RESEARCH_ALPHA_IMPORT_GATES_REQUIRED");
+    fireEvent.click(screen.getByRole("button", { name: "gate 2 entrypoint-importable FAIL" }));
+    expect(gateLineText()).toBe(`gate 2 · entrypoint-importable · FAIL · ${R3_FAIL_MESSAGE} · QUARANTINED_ENTRYPOINT · ${R3_GATE_RECEIPT}`);
+    expect(document.body.textContent).not.toMatch(/7\/7/);
+    expect(document.body.textContent).not.toMatch(/av_/);
+  });
+
+  it("STALE: a save after the check moves the head; the old receipt never carries to the new bytes", async () => {
+    await openRefine(baseServer());
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    openDock("Source");
+    const textarea = (await screen.findByRole("textbox", { name: "Source" })) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: EDITED } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`)).toHaveLength(1));
+    expect(posts(`/drafts/${DFT}/revisions`)[0].body).toMatchObject({ expected_head_revision_id: DR(2), source_text: EDITED });
+    await waitFor(() => expect(gateLineText()).toBe(`${R3_GATE_RECEIPT} · ${DR(2)} · superseded · source changed · nothing ran on the ${DR(3)} bytes`));
+    expect(cta().textContent).toBe("Check candidate");
+    expect(cta().disabled).toBe(false);
+    expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("context stale");
+    openDock("Problems");
+    expect(document.querySelector("[data-problem='STALE']")?.textContent).toContain(`the check ran on ${DR(2)} · nothing carries to the ${DR(3)} bytes`);
+  });
+
+  it("STALE since entry: 02 handed over dr 1, the head is dr 2 and nothing was checked", async () => {
+    await openRefine(baseServer(), { source_ref: { kind: "WORKSPACE_REVISION", draft_id: DFT, revision_id: DR(1), digest: sha("x") } });
+    expect(gateLineText()).toBe(`superseded · source changed · not checked · gates NOT_RUN · no receipt for the ${DR(2)} bytes`);
+    expect(cta().textContent).toBe("Check candidate");
+  });
+
+  it("EXPIRED: the gate receipt's TTL passed; Check re-parses the same bytes", async () => {
+    const state = baseServer("PASS");
+    state.validations[R3_VAL(1)] = r3Validation("PASS", { expired: true });
+    state.snapshot = r3Snapshot("PASS", { validationId: R3_VAL(1) });
+    state.onValidate = () => {
+      const fresh = r3Validation("PASS", { validation_id: R3_VAL(5) });
+      state.validations[fresh.validation_id] = fresh;
+      state.snapshot = r3Snapshot("PASS", { validationId: fresh.validation_id });
+      return json(201, fresh);
+    };
+    await openRefine(state);
+    await waitFor(() => expect(gateLineText()).toContain(`expired ${utcTime(R3_EXPIRES)}`));
+    expect(cta().textContent).toBe("Check candidate");
+    expect(cta().disabled).toBe(false);
+    expect(document.querySelector("[data-expired-note]")?.textContent).toBe(EXPIRED_NOTE);
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    expect(posts("/authoring/validations")[0].body).toMatchObject({ revision_id: DR(2), expected_source_digest: sha(S4_SOURCE_CANDIDATE) });
+  });
+
+  it("bytes already registered: no gate ran; the review and the receipt resolve to the version the registry holds", async () => {
+    const state = baseServer();
+    state.onValidate = () => {
+      const record = r3Validation("REGISTERED_BYTES");
+      state.validations[record.validation_id] = record;
+      return json(201, record);
+    };
+    state.onRegister = () => {
+      const receipt = r3Registration({ mode: "REUSED_EXISTING", validation_id: R3_VAL(3), replayed: true });
+      state.registrations[receipt.registration_id] = receipt;
+      state.draft = { ...state.draft, registration: { state: "DRAFT", alpha_version_id: receipt.alpha_version_id, registration_id: receipt.registration_id } };
+      return json(200, receipt);
+    };
+    await openRefine(state);
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    expect(chipLabels()).toEqual(["NOT_RUN"]);
+    expect(screen.getByRole("button", { name: "gates not run · no receipt" }).getAttribute("title")).toBe(`registry already contains these bytes · no gate ran on the ${DR(2)} bytes`);
+    expect(gateLineText()).toBe(`registry already contains these bytes · ${R3_ALPHA_VERSION} · no gate ran on the ${DR(2)} bytes`);
+    openDock("Problems");
+    expect(document.querySelector("[data-problem='IN_REGISTRY']")?.textContent).toContain(`registry already contains these bytes · ${R3_ALPHA_VERSION}`);
+    fireEvent.click(cta());
+    const review = await found("[data-refine-card='review']");
+    expect(rowOf(review, "gates")).toBe("NOT_RUN · registry already contains these bytes");
+    fireEvent.click(within(review).getByRole("button", { name: "Register DRAFT" }));
+    await waitFor(() => expect(document.querySelector("[data-refine-card='registered']")).not.toBeNull());
+    const card = document.querySelector("[data-refine-card='registered']") as HTMLElement;
+    expect(rowOf(card, "registry")).toBe("registry already contains these bytes");
+    expect(rowOf(card, "gates")).toBe("NOT_RUN · registry already contains these bytes");
+    expect(rowOf(card, "receipt")).toBe("Import receipt · replayed true");
+  });
+
+  it("a duplicate Register click sends one request, and a retry after a transient failure reuses the key", async () => {
+    const state = baseServer();
+    let answers = 0;
+    state.onRegister = () => {
+      answers += 1;
+      if (answers === 1) return json(503, { error: { code: "VALIDATION_UNAVAILABLE", message: "busy" }, request_id: "r", details: { retry_after_ms: 1000 } });
+      const receipt = r3Registration();
+      state.registrations[receipt.registration_id] = receipt;
+      state.draft = { ...state.draft, registration: { state: "DRAFT", alpha_version_id: receipt.alpha_version_id, registration_id: receipt.registration_id } };
+      return json(201, receipt);
+    };
+    await openRefine(state);
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    const review = await found("[data-refine-card='review']");
+    const register = within(review).getByRole("button", { name: "Register DRAFT" });
+    fireEvent.click(register);
+    fireEvent.click(register);
+    await waitFor(() => expect(document.querySelector("[data-refine-refusal]")).not.toBeNull());
+    expect(posts("/authoring/registrations")).toHaveLength(1);
+    fireEvent.click(within(document.querySelector("[data-refine-card='review']") as HTMLElement).getByRole("button", { name: "Register DRAFT" }));
+    await waitFor(() => expect(document.querySelector("[data-refine-card='registered']")).not.toBeNull());
+    const keys = posts("/authoring/registrations").map((call) => call.body?.idempotency_key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("an upstream refusal keeps the native code and status verbatim in Problems", async () => {
+    const state = baseServer();
+    state.onRegister = () =>
+      json(409, {
+        error: { code: "REGISTRATION_UPSTREAM_REFUSED", message: "upstream said no" },
+        request_id: "r",
+        details: { native_code: "RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT", native_status: 409 },
+      });
+    await openRefine(state);
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    const review = await found("[data-refine-card='review']");
+    fireEvent.click(within(review).getByRole("button", { name: "Register DRAFT" }));
+    await waitFor(() => expect(document.querySelector("[data-refine-refusal]")?.textContent).toContain("409 RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT"));
+    openDock("Problems");
+    const refused = document.querySelector("[data-problem='REFUSED']") as HTMLElement;
+    expect(refused.textContent).toContain("alpha.register_draft · 409 RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT");
+    expect(refused.querySelector("[data-native-code]")?.textContent).toBe("RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT");
+    expect(document.querySelector("[data-refine-card='registered']")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/av_/);
+  });
+
+  it("E2 refactor parity: the parent against the head at the chart's pins, exact, from the vt_ receipt", async () => {
+    await openRefine(baseServer());
+    const checkpoint = document.querySelector("[data-refine-card='checkpoint']") as HTMLElement;
+    const test = await waitFor(() => {
+      const button = within(checkpoint).getByRole("button", { name: "Test parity" }) as HTMLButtonElement;
+      if (button.disabled) throw new Error("parity not offered yet");
+      return button;
+    });
+    fireEvent.click(test);
+    await waitFor(() => expect(posts("/previews")).toHaveLength(1));
+    expect(posts("/previews")[0].body).toMatchObject({
+      draft_id: DFT,
+      mode: "REFACTOR_PARITY",
+      target: { kind: "WORKSPACE_REVISION", revision_id: DR(2) },
+      baseline_revision_id: DR(1),
+      binding_ref: MKT,
+      pins: pathAFixture("applied").previews.find((item) => item.preview_id === PV(2))?.spec.pins,
+    });
+    const parity = await waitFor(() => {
+      const card = document.querySelector("[data-refine-card='parity']");
+      if (!card) throw new Error("no parity card");
+      return card as HTMLElement;
+    });
+    expect(parity.textContent).toContain(R3_VT);
+    expect(parity.querySelector("[data-card-status]")?.textContent).toBe("PASS");
+    expect(rowOf(parity, "compared")).toBe("17 bars · target notional · 0 differ");
+    expect(rowOf(parity, "tolerance")).toBe("exact · bar for bar");
+    expect(rowOf(parity, "lane")).toBe("preview lane · not a QuantBT result");
+    expect(rowOf(parity, "not covered")).toBe("HTF alignment · hard-coded future knowledge · selection leakage");
+    expect(document.body.textContent).not.toMatch(PERFORMANCE_WORDS);
+  });
+
+  it("no source: the inline picker lists drafts and registered versions; chat stays usable", async () => {
+    serve(baseServer());
+    renderAt("/research/quantbt/ai-native/refine");
+    await waitFor(() => expect(document.querySelector("[data-refine-picker]")).not.toBeNull());
+    expect(cta().textContent).toBe("Check candidate");
+    expect(cta().disabled).toBe(true);
+    expect(ctaReason()).toBe("no source · pick a draft or create a candidate");
+    await waitFor(() => expect(document.querySelector(`[data-pick-draft='${DFT}']`)).not.toBeNull());
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
+    fireEvent.click(within(document.querySelector("[data-pick-version='av_sma-regime-example_1.0.0']") as HTMLElement).getByRole("button", { name: "opens a child draft" }));
+    await waitFor(() => expect(posts("/drafts")).toHaveLength(1));
+    expect(posts("/drafts")[0].body).toMatchObject({ origin: { kind: "REGISTERED_VERSION", alpha_version_id: "av_sma-regime-example_1.0.0" } });
+  });
+
+  it("opening a workspace draft from the picker binds 03 to its head", async () => {
+    serve(baseServer());
+    renderAt("/research/quantbt/ai-native/refine");
+    const row = await found(`[data-pick-draft='${DFT}']`);
+    fireEvent.click(within(row).getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(cta().disabled).toBe(false));
+    expect(cta().title).toBe(`authoring.validate · parse + gates on the ${DR(2)} bytes · no source write`);
+  });
+
+  it("a draft that cannot be read answers one neutral notice", async () => {
+    const state = baseServer();
+    state.draftRead = () => json(404, { error: { code: "DRAFT_NOT_READABLE", message: "nope" }, request_id: "r" });
+    serve(state);
+    renderAt(REFINE);
+    await waitFor(() => expect(document.body.textContent).toMatch(/You don't have access to this in your current workspace, or it doesn't exist\./));
+    expect(document.querySelector("[data-refine-card='checkpoint']")).toBeNull();
+  });
+});
+
+/* ------------------------------------------------- S4-A2 F-05b (PV8 fixes) */
+
+describe("03 F-05b", () => {
+  async function toReview() {
+    await openRefine(baseServer());
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    return found("[data-refine-card='review']");
+  }
+
+  it("1 · Cancel returns focus to the CTA once it is enabled again", async () => {
+    const review = await toReview();
+    expect(cta().disabled).toBe(true);
+    fireEvent.click(within(review).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.activeElement).toBe(cta()));
+    expect(cta().disabled).toBe(false);
+    expect(document.querySelector("[data-refine-card='review']")).toBeNull();
+  });
+
+  it("2 · one always-mounted polite live region says Check, the outcome, the receipt and parity verbatim", async () => {
+    await openRefine(baseServer());
+    const live = () => document.querySelectorAll("[aria-live]");
+    expect(live()).toHaveLength(1);
+    const region = document.querySelector("[data-live-region]") as HTMLElement;
+    expect(region.getAttribute("aria-live")).toBe("polite");
+    fireEvent.click(cta());
+    await waitFor(() => expect(region.textContent).toContain(`${R3_VAL(1)} · PASS · gates pass · ${R3_GATE_RECEIPT} on these bytes`));
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    const review = await found("[data-refine-card='review']");
+    fireEvent.click(within(review).getByRole("button", { name: "Register DRAFT" }));
+    await waitFor(() => expect(region.textContent).toContain(`reg_${"a".repeat(19)}b · ${R3_ALPHA_VERSION} · DRAFT · replayed false`));
+    expect(live()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    expect(live()).toHaveLength(1);
+  });
+
+  it("2 · E2 parity transitions are announced from the vt_ receipt", async () => {
+    await openRefine(baseServer());
+    const checkpoint = document.querySelector("[data-refine-card='checkpoint']") as HTMLElement;
+    const test = await waitFor(() => {
+      const button = within(checkpoint).getByRole("button", { name: "Test parity" }) as HTMLButtonElement;
+      if (button.disabled) throw new Error("not yet");
+      return button;
+    });
+    fireEvent.click(test);
+    await waitFor(() => expect(document.querySelector("[data-live-region]")?.textContent).toContain(`${R3_VT} · E2 parity · SUCCEEDED · 0 of 17 bars differ`));
+  });
+
+  it("3 · the gate row wraps as a whole: chips on one line, the gate line on its own full-width line at ≤ 1440", () => {
+    const css = readFileSync(join(process.cwd(), "src", "features", "ai-native", "aiNative.css"), "utf8");
+    const block = css.slice(css.indexOf("/* S4-A2 F-05b"), css.indexOf("/* end S4-A2 F-05b */"));
+    expect(block).toMatch(/\.an-refine-gates \{\s*flex-wrap: wrap;/);
+    expect(block).toMatch(/@media \(max-width: 1440px\) \{\s*\.an-gate-line \{\s*flex: 1 0 100%;/);
+    expect(block).toMatch(/\.an-gate-chip \{\s*flex: none;/);
+  });
+
+  it("4 · authoring off: the neutral flag-off notice, the CTA disabled with it, no `no revision` phrase", async () => {
+    const state = baseServer();
+    state.onValidate = () => json(404, { error: { code: "AI_NATIVE_AUTHORING_NOT_ENABLED", message: "off" }, request_id: "r" });
+    await openRefine(state);
+    fireEvent.click(cta());
+    await waitFor(() => expect(ctaReason()).toBe(AI_NATIVE_COPY.notEnabled));
+    expect(cta().disabled).toBe(true);
+    expect((await found("[data-flag-off]")).textContent).toContain(AI_NATIVE_COPY.notEnabled);
+    expect(document.body.textContent).not.toMatch(/no revision/);
+  });
+
+  it("4 · drafts off: the draft read's flag-off answer is the notice and the CTA reason, never `no source`", async () => {
+    const state = baseServer();
+    state.draftRead = () => json(404, { error: { code: "AI_NATIVE_DRAFTS_NOT_ENABLED", message: "off" }, request_id: "r" });
+    serve(state);
+    renderAt(REFINE);
+    await found("[data-flag-off]");
+    expect(ctaReason()).toBe(AI_NATIVE_COPY.notEnabled);
+    expect(cta().disabled).toBe(true);
+    expect(document.body.textContent).not.toMatch(/no revision|pick a draft or (create|start) a candidate/);
+    expect(gateLineText()).toBe("not checked · gates NOT_RUN · no source selected");
+  });
+
+  it("5 · a 503 on Check keeps the generic sentence and adds the code and the Retry-After hint on 03 only", async () => {
+    const state = baseServer();
+    state.onValidate = () =>
+      json(503, { error: { code: "VALIDATION_UNAVAILABLE", message: "busy" }, request_id: "r", details: { retry_after_ms: 2000 } }, { "Retry-After": "2" });
+    await openRefine(state);
+    fireEvent.click(cta());
+    const line = await found("[data-refine-refusal]");
+    expect(line.textContent).toContain(`authoring.validate · not done · VALIDATION_UNAVAILABLE · ${AI_NATIVE_COPY.unavailable} · try again in 2 s`);
+  });
+
+  it("5 · retryHint is additive: header seconds first, then details.retry_after_ms; the shared sentence is unchanged", () => {
+    expect(retryHint({ retryAfterSeconds: "3", details: { retry_after_ms: 9000 } })).toBe("try again in 3 s");
+    expect(retryHint({ retryAfterSeconds: null, details: { retry_after_ms: 1500 } })).toBe("try again in 2 s");
+    expect(retryHint(new Error("x"))).toBeNull();
+    expect(toAiNativeRefusal(new Error("x")).message).not.toContain("try again in");
+  });
+});

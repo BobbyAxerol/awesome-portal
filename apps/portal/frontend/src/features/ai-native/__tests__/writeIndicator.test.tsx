@@ -301,25 +301,26 @@ describe("02 selectors", () => {
 /* ----------------------------------------------------------- the views */
 
 describe("02 study (cold entry, source UNBOUND, E1 analysis)", () => {
-  it("draws the cold-entry panel with Path A disabled and their reasons in text", async () => {
+  /* S4-A1: Path A's cold-entry controls are enabled in S4 (drafts.create / authoring sources); see writeIndicatorPathA.test.tsx. */
+  it("draws the cold-entry panel with Path A create / pick enabled", async () => {
     await openView("study");
     const cold = document.querySelector("[data-cold-entry]") as HTMLElement;
     expect(within(cold).getByText("source UNBOUND · no source pinned · chat and analysis work without one")).toBeTruthy();
     for (const label of ["Blank study", "Start from template", "Pick a source"]) {
-      expect((within(cold).getByRole("button", { name: label }) as HTMLButtonElement).disabled).toBe(true);
+      expect((within(cold).getByRole("button", { name: label }) as HTMLButtonElement).disabled).toBe(false);
     }
-    expect(within(cold).getByText(/Blank study · Start from template · Pick a source · NOT_AVAILABLE_IN_WAVE/)).toBeTruthy();
+    expect(within(cold).queryByText(/NOT_AVAILABLE_IN_WAVE/)).toBeNull();
     expect(within(cold).getByText("an E1 analysis needs data only · no alpha, no registry entry, no signal_notional")).toBeTruthy();
     expect(within(cold).getByText("nothing is written until you pick or create a source")).toBeTruthy();
     expect(screen.getByText("source UNBOUND · no draft")).toBeTruthy();
     /* Header CTA: disabled with its inline reason. */
-    expect(screen.getByText("Apply change · nothing to apply · analysis only")).toBeTruthy();
+    expect(within(document.querySelector("[data-header-cta]") as HTMLElement).getByText("nothing to apply · analysis only")).toBeTruthy(); // S4-A1 F-05a #6b: spec text, no label prefix
   });
 
   it("renders the bars with the FIXTURE badge, the gap listed and the analysis card rows verbatim", async () => {
     await openView("study");
     expect(screen.getAllByText("FIXTURE BARS · synthetic").length).toBeGreaterThan(0);
-    expect(document.querySelectorAll("[data-bar-index]").length).toBe(21);
+    expect(document.querySelectorAll("[data-candle]").length).toBe(21); // S4-A1: drawn through the A3 ChartAdapter
     expect(document.querySelectorAll("[data-gap]").length).toBe(1);
     const scope = await cardReady(AN_STUDY);
     expect(within(scope).getByText("SUCCEEDED")).toBeTruthy();
@@ -376,15 +377,16 @@ describe("02 ask-region (range asked, WAITING_INPUT)", () => {
     expect(chip.textContent).toBe("@selected-range · 02-01 02:00Z → 02-01 06:00Z · 4 bars");
     expect(chip.getAttribute("title")).toBe("@selected-range → [2024-02-01T02:00Z, 2024-02-01T06:00Z) · 4 bars · snapshot fixture-600 · seed 20261008 · display only");
     expect(screen.getByText("Ask about a range")).toBeTruthy();
-    expect(document.querySelector("[data-range-overlay]")).not.toBeNull();
+    expect(document.querySelector("[data-chart-selection]")).not.toBeNull(); // S4-A1: the scene selection
   });
 
   it("picks a range with the Rectangle and pins it as UTC refs through context.update", async () => {
     await openView("study");
     fireEvent.click(screen.getByRole("button", { name: "Rectangle" }));
-    const bars = document.querySelectorAll("[data-bar-index]");
-    fireEvent.click(bars[1]);
-    fireEvent.click(bars[3]);
+    /* S4-A1: the A3 brush — press on bar 1, release on bar 3 of the market pane. */
+    const pane = document.querySelector('[data-chart-pane="price"]') as HTMLElement;
+    fireEvent.mouseDown(pane.querySelector('[data-hit="1"]') as Element);
+    fireEvent.mouseUp(pane.querySelector('[data-hit="3"]') as Element);
     fireEvent.click(await screen.findByRole("button", { name: "Ask this range" }));
     await waitFor(() => expect(posts("/context").length).toBe(1));
     expect(posts("/context")[0].body).toMatchObject({ pin: [{ ref_kind: "UI_SELECTION", ref: `range:${MKT}:${ANCHOR + HOUR}:${ANCHOR + 4 * HOUR}` }] });
@@ -969,21 +971,29 @@ describe("02 data resolver and flags", () => {
 describe("02 accessibility facts", () => {
   it("names the chart as an image with a text alternative and keeps disabled reasons as text", async () => {
     await openView("study");
-    expect(screen.getByRole("img", { name: /BTCUSDT 1h · 21 bars · \[2024-02-01T00:00Z, 2024-02-02T00:00Z\) · 1 gaps listed · FIXTURE · coverage PARTIAL/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^chart · 1 panes: BTCUSDT 1h candles \(price\) · layers: BTCUSDT 1h candles · market · solid · current/ })).toBeTruthy(); // S4-A1: A3 sceneText
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     const list = screen.getByRole("group", { name: "Actions list" });
     expect(within(list).getByText("Quick QuantBT probe · SOURCE_UNBOUND · no source pinned")).toBeTruthy();
     expect(within(list).getByText("Send to full verification · needs a registered version")).toBeTruthy();
   });
 
-  it("has the shell landmarks, a polite Activity list and no unnamed button", async () => {
+  it("has the shell landmarks, one live region on every agent tab (DX-136) and no unnamed button", async () => {
     await openView("agent");
     await cardReady(AN_AGENT);
     expect(screen.getByRole("banner")).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "AI Native focus" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Chart and dock" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
-    expect(document.querySelector('[data-activity-list][aria-live="polite"]')).not.toBeNull();
+    /* S4-A1 F-06: the Activity list is not live; the screen's one live region is the overlay status. */
+    expect(document.querySelector("[data-activity-list]")).not.toBeNull();
+    expect(document.querySelector("[data-activity-list]")?.hasAttribute("aria-live")).toBe(false);
+    expect(document.querySelectorAll("[aria-live]").length).toBe(1);
+    expect(document.querySelector("[aria-live]")?.hasAttribute("data-live-region")).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    expect(document.querySelectorAll("[aria-live]").length).toBe(1);
+    fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
+    expect(document.querySelectorAll("[aria-live]").length).toBe(1);
     const unnamed = screen.getAllByRole("button").filter((button) => (button.textContent ?? "").trim() === "" && !button.getAttribute("aria-label"));
     expect(unnamed).toEqual([]);
   });
