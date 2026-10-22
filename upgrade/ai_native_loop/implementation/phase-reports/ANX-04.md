@@ -54,7 +54,7 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 · 2026-10-23 · written by the l
 **Phase / title:**
 ANX-04 · wave 2 · screen 02 Path A: SourceEditor (CAS save, read-only registered bytes, Branch to edit), DiffView (in-house LCS, context 0), proposal card with Review diff / Apply / Reject / Undo, Update chart with latest-request-wins and the last good preview kept, chart through the ChartAdapter, 02 → 03 handoff; screen 03 Refine: route `ai-native/refine`, Check candidate, gate chips and counts only from the upstream receipt, Problems with native codes, review card with the acknowledged digest, Register DRAFT, registered receipt card, Branch to edit, E2 parity card, sources picker.
 
-**Base / HEAD:** pushed head `a8494f10` before this wave. `patches/s4w2-over-a8494f10.patch` (sha256-16 `488f3a556182f245`, 29 `diff` headers, +7 844 −127), frontend feature folder only. Lands as 4 commits from `commit_plan_s4w2.py`. HEAD after this wave: recorded in `COMMIT_PLAN.md`.
+**Base / HEAD:** pushed head `a8494f10` before this wave. `patches/s4w2-over-a8494f10.patch` (sha256-16 `488f3a556182f245`, 29 `diff` headers, +7 844 −127), frontend feature folder only. Lands as 4 commits from `commit_plan_s4w2.py`. HEAD after this wave: `f889f3c5` (commits `35247ee3`, `7025a020`, `6ef6f71a`, `f889f3c5` over `a8494f10`; scope guard over the range 36 rows PASS).
 
 **Lanes:** frontend ai-native + r2Ledger 21 files, 333 passed on the Mac and twice on the server; tsc 0 in ai-native; static scan clean (no raw hex, tabindex, scrollIntoView, FE number formatting, chart product names); scope guard 29 rows PASS; vite build on the server.
 

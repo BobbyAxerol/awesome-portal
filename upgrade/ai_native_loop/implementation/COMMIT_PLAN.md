@@ -121,8 +121,9 @@ Input: `patches/s4w2-over-a8494f10.patch`, sha256-16 `488f3a556182f245`, 29 `dif
 
 | # | Commit subject (from `commit_plan_s4w2.py`) | SHA |
 |---|---|---|
-| S4W2-1 | `feat(ai-native): screen 03 Refine candidate, Check candidate, gates, Problems and Register DRAFT (ANX-04)` | pending |
-| S4W2-2 | `feat(ai-native): screen 02 Path A source editor, diff, proposal Apply/Reject/Undo and preview layers (ANX-04)` | pending |
-| S4W2-3 | `test(ai-native): screens 02 Path A and 03 Refine lanes and fixture contract tests (ANX-04)` | pending |
-| S4W2-4 | `docs(ai-native): ANX-04 wave 2 report, PV8 browser rounds, decisions DX-135..138, gaps BR-59..62` | pending |
+| S4W2-1 | `feat(ai-native): screen 03 Refine candidate, Check candidate, gates, Problems and Register DRAFT (ANX-04)` | `35247ee3` |
+| S4W2-2 | `feat(ai-native): screen 02 Path A source editor, diff, proposal Apply/Reject/Undo and preview layers (ANX-04)` | `7025a020` |
+| S4W2-3 | `test(ai-native): screens 02 Path A and 03 Refine lanes and fixture contract tests (ANX-04)` | `6ef6f71a` |
+| S4W2-4 | `docs(ai-native): ANX-04 wave 2 report, PV8 browser rounds, decisions DX-135..138, gaps BR-59..62` | `f889f3c5` |
 
+Ran on the server 2026-10-23: 4 commits `35247ee3..f889f3c5` over `a8494f10`, scope guard over the range 36 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.

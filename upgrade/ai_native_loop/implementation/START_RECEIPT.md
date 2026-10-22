@@ -12,7 +12,7 @@ S3 wave 2 (ANX-03 read model enforcement / rendered code / PLOT_SPEC, screen 02 
 
 S4 wave 1 (ANX-04 drafts, previews, authoring, preview sandbox, ChartAdapter, 2026-10-23): patch `patches/s4w1-over-5342fed6.patch` (sha256-16 `8fbee17e953dd5c5`, 109 files) over `5342fed6` + DX-134, 7 commits from `commit_plan_s4w1.py`, commits `deeddf49..e758a1b9` pushed 2026-10-23, guard over the range 117 rows PASS; server DB lane 17 files 358 passed 0 skipped, worker suites Ran 83 / Ran 52 on python3 and 3.10, frontend 257, contracts 516 match, scope guard 109 rows PASS; status stays READY.
 
-S4 wave 2 (ANX-04 screen 02 Path A, screen 03 Refine, 2026-10-23): patch `patches/s4w2-over-a8494f10.patch` (sha256-16 `488f3a556182f245`, 29 files) over `a8494f10`, 4 commits from `commit_plan_s4w2.py`; frontend 21 files 333 passed on the Mac and the server, scope guard 29 rows PASS; PV8 browser rounds 1–3 over a stub API; status stays READY.
+S4 wave 2 (ANX-04 screen 02 Path A, screen 03 Refine, 2026-10-23): patch `patches/s4w2-over-a8494f10.patch` (sha256-16 `488f3a556182f245`, 29 files) over `a8494f10`, 4 commits from `commit_plan_s4w2.py`, commits `35247ee3..f889f3c5` pushed 2026-10-23, guard over the range 36 rows PASS; frontend 21 files 333 passed on the Mac and the server, scope guard 29 rows PASS; PV8 browser rounds 1–3 over a stub API; status stays READY.
 
 ```yaml
 schema_version: ai_native.start_receipt.v1
