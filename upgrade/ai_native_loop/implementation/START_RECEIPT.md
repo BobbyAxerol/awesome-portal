@@ -8,7 +8,7 @@ S2 wave 2 (ANX-02 profile records, exposure ledger, screen 05, migrations renumb
 
 S3 wave 1 (ANX-03 market context, analysis jobs, governor, Python worker, 2026-10-23): patch `patches/s3w1-over-f17ab8e4.patch` (sha256-16 `8847db0e6ec90b27`, 90 files) over `f17ab8e4`, 5 commits from `commit_plan_s3w1.py`, commits `cf298d2a..4a8980e6` (5) pushed 2026-10-23, guard 99 rows PASS; Mac lane 269 passed / 19 skipped, server DB lane 13 files 288 passed 0 skipped, worker unittest 83 on four Pythons, scope guard 90 rows PASS; screen 02 Path B is wave 2; status stays READY.
 
-S3 wave 2 (ANX-03 read model enforcement / rendered code / PLOT_SPEC, screen 02 Write Indicator Path B, 2026-10-23): patch `patches/s3w2-over-4010ed90.patch` (sha256-16 `aba61486453d1530`, 33 files) over `4010ed90`, 5 commits from `commit_plan_s3w2.py`; server DB lane 13 files 292 passed 0 skipped, frontend 15 files 240 passed, contracts 516 files match, scope guard 33 rows PASS; PV7 browser rounds 1–3 over a stub API; status stays READY.
+S3 wave 2 (ANX-03 read model enforcement / rendered code / PLOT_SPEC, screen 02 Write Indicator Path B, 2026-10-23): patch `patches/s3w2-over-4010ed90.patch` (sha256-16 `aba61486453d1530`, 33 files) over `4010ed90`, 5 commits from `commit_plan_s3w2.py`, commits `17dc85a7..c2f91cf5` (5) pushed 2026-10-23, guard over the range 41 rows PASS; server DB lane 13 files 292 passed 0 skipped, frontend 15 files 240 passed, contracts 516 files match, scope guard 33 rows PASS; PV7 browser rounds 1–3 over a stub API; status stays READY.
 
 ```yaml
 schema_version: ai_native.start_receipt.v1

@@ -243,7 +243,7 @@ ANX-03 · wave 2 · analysis read model completed (attempt enforcement, rendered
 **Base approved SHA / current branch / HEAD SHA:**
 - Base approved SHA: 7818d5631e0da37563bca5715fd46d40b66ef1de (BR-00 ANSWERED).
 - Branch `feat/ai-native/anx-00-01-thanhvuong`, pushed head `4010ed90` before this wave.
-- `patches/s3w2-over-4010ed90.patch` (sha256-16 `aba61486453d1530`, 33 `diff` headers, 9 new and 24 modified files, +6 517 −32 by `git apply --numstat -p1`) lands as 5 commits from `commit_plan_s3w2.py`. HEAD after this wave: recorded in `COMMIT_PLAN.md` by the SHA-record commit.
+- `patches/s3w2-over-4010ed90.patch` (sha256-16 `aba61486453d1530`, 33 `diff` headers, 9 new and 24 modified files, +6 517 −32 by `git apply --numstat -p1`) lands as 5 commits from `commit_plan_s3w2.py`. HEAD after this wave: `c2f91cf5` (commits `17dc85a7`, `9f37da4e`, `7bfa2463`, `04b97fc5`, `c2f91cf5` over `4010ed90`; scope guard over the range 41 rows PASS; SHAs recorded by a follow-up docs commit).
 
 **Scope:**
 

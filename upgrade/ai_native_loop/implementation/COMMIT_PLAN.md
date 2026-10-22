@@ -89,10 +89,12 @@ Input: `patches/s3w2-over-4010ed90.patch`, sha256-16 `aba61486453d1530`, 33 `dif
 
 | # | Commit subject (from `commit_plan_s3w2.py`) | Files from the patch | SHA |
 |---|---|---|---|
-| S3W2-1 | `feat(ai-native): analysis read model carries enforcement, rendered code and a typed PLOT_SPEC (ANX-03)` | 9: 4 contracts + 5 `apps/control-api/src/ai-native/**` | pending |
-| S3W2-2 | `test(ai-native): enforcement, rendered code and PLOT_SPEC lanes, real worker event study (ANX-03)` | 1: `test/ai-native-analysis.spec.ts` | pending |
-| S3W2-3 | `feat(ai-native): screen 02 Write Indicator analysis path (ANX-03)` | 19: FE product files | pending |
-| S3W2-4 | `test(ai-native): screen 02 frontend lane and fixture contract test (ANX-03)` | 4: `fixtures.ts`, `readResults.test.tsx`, `writeIndicator.test.tsx`, `writeContract.test.ts` | pending |
-| S3W2-5 | `docs(ai-native): ANX-03 wave 2 report, PV7 browser round, decisions DX-104..108` | the docs copy only | pending |
+| S3W2-1 | `feat(ai-native): analysis read model carries enforcement, rendered code and a typed PLOT_SPEC (ANX-03)` | 9: 4 contracts + 5 `apps/control-api/src/ai-native/**` | `17dc85a7` |
+| S3W2-2 | `test(ai-native): enforcement, rendered code and PLOT_SPEC lanes, real worker event study (ANX-03)` | 1: `test/ai-native-analysis.spec.ts` | `9f37da4e` |
+| S3W2-3 | `feat(ai-native): screen 02 Write Indicator analysis path (ANX-03)` | 19: FE product files | `7bfa2463` |
+| S3W2-4 | `test(ai-native): screen 02 frontend lane and fixture contract test (ANX-03)` | 4: `fixtures.ts`, `readResults.test.tsx`, `writeIndicator.test.tsx`, `writeContract.test.ts` | `04b97fc5` |
+| S3W2-5 | `docs(ai-native): ANX-03 wave 2 report, PV7 browser round, decisions DX-104..108` | the docs copy only | `c2f91cf5` |
 
 Glob check (lead, the script's own `match()` over the 33 paths): 9 + 1 + 19 + 4 = 33, every path in exactly one commit. S3W2-5's subject names DX-104..108; the docs also carry DX-109/110 and BR-49 (same subject-wording rule as F6-19).
+
+Ran on the server 2026-10-23: 5 commits `17dc85a7..c2f91cf5` over `4010ed90`, scope guard over the range 41 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
