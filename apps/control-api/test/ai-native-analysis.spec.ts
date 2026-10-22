@@ -874,6 +874,88 @@ describe("S3-B1 · analysis tools", () => {
   });
 });
 
+// ------------------------------------------------------- S3-B1-F1 read model
+
+/** The PLOT_SPEC row the worker writes for EVENT_STUDY (`run_job.py`, `mean_path_plot`), verbatim. */
+const WORKER_PLOT_ROW = {
+  spec_version: "ai_native.plot.v1", mark: "line", data_ref: "mean_path", x_field: "k",
+  x_title: "bars from event", y_field: "mean_rel_close", y_title: "mean close / event close - 1",
+  rule_x: 0, null_policy: "gap", title: "Mean close path around matched events",
+};
+
+describe("S3-B1-F1 · enforcement, rendered code and the PLOT_SPEC row on the public analysis", () => {
+  async function dispatchedFormula() {
+    const transport = new RecordingTransport();
+    const h = harness({ transport });
+    const sessionId = await session(h);
+    const analysis = (await h.service.create(h.actor, { session_id: sessionId, spec: FORMULA_SPEC, idempotency_key: "create-f1-00001" }, { origin: "USER", taskId: null, taskKind: null })).analysis;
+    await h.outbox.flush();
+    return { h, analysis, job: transport.jobs[0]! };
+  }
+
+  it("persists the worker's enforcement record on the terminal attempt and exposes it; null when the worker did not report it", async () => {
+    const { h, analysis, job } = await dispatchedFormula();
+    const enforcement = { rlimit_as: "NOT_ENFORCED", rlimit_cpu: "ENFORCED", wall_alarm: "ENFORCED", network: "BEST_EFFORT", container: "NOT_ENFORCED" } as const;
+    const queued = await h.service.get(h.actor, analysis.analysis_id);
+    expect(queued.attempts[0]!.enforcement).toBeNull();
+    await h.ingest.ingest(succeededOf(job, [{ value: "1" }], { enforcement }));
+    const view = await h.service.get(h.actor, analysis.analysis_id);
+    expect(view.attempts[0]!.enforcement).toEqual(enforcement);
+    expect(contract.AiNativeAnalysisSchema.safeParse(view).success).toBe(true);
+    openApiValidator(DOCUMENT, "AiNativeAnalysis").assert(view);
+    // A rerun whose worker reports nothing, and a control-side terminal, carry null; the first attempt keeps its record.
+    const rerun = await h.service.rerun(h.actor, analysis.analysis_id, "rerun-f1-000001", { origin: "USER", taskId: null, taskKind: null });
+    await h.ingest.failByControl(rerun.analysis.attempts[1]!.attempt_id, "FAILED", "WORKER_RESULT_MISSING", "no result");
+    const after = await h.service.get(h.actor, analysis.analysis_id);
+    expect(after.attempts.map((item) => item.enforcement)).toEqual([enforcement, null]);
+    // An attempt document from before B1-F1 (no key) still parses.
+    const { enforcement: _omit, ...legacy } = after.attempts[0]!;
+    expect(contract.AiNativeAnalysisAttemptSchema.safeParse(legacy).success).toBe(true);
+    expect(contract.AiNativeAnalysisAttemptSchema.safeParse({ ...legacy, enforcement: { rlimit_as: "MAYBE" } }).success).toBe(false);
+  });
+
+  it("returns code.rendered: exactly the string the job carried, whose sha256 is code.digest", async () => {
+    const { h, analysis, job } = await dispatchedFormula();
+    const view = await h.service.get(h.actor, analysis.analysis_id);
+    expect(view.code.rendered).toBe(job.code.rendered);
+    expect(sha256Digest(view.code.rendered!)).toBe(view.code.digest);
+    expect(JSON.parse(view.code.rendered!)).toEqual({ kind: "FORMULA", definition_version: "formula.v1", parameters: FORMULA_SPEC.parameters });
+    openApiValidator(DOCUMENT, "AiNativeAnalysis").assert(view);
+    // The in-process episode analysis renders its code the same way.
+    const binding = await bind(h);
+    const sessionId = view.session_id;
+    const set = await h.service.episodes(h.actor, binding.binding_ref, contract.AiNativeEpisodeRequestSchema.parse({ predicate: PREDICATE, scan: { binding_ref: binding.binding_ref }, horizon_bars: 4, session_id: sessionId, idempotency_key: "scan-f1-000001" }), { origin: "USER", taskId: null, taskKind: null });
+    const scanned = await h.service.get(h.actor, set.analysis_id!);
+    expect(sha256Digest(scanned.code.rendered!)).toBe(scanned.code.digest);
+  });
+
+  it("types the worker's PLOT_SPEC row in zod and OpenAPI, and stores a PLOT_SPEC of any other shape NOT_PERSISTED (PLOT_SPEC_INVALID)", async () => {
+    expect(contract.AiNativePlotSpecRowSchema.safeParse(WORKER_PLOT_ROW).success).toBe(true);
+    openApiValidator(DOCUMENT, "AiNativePlotSpecRow").assert(WORKER_PLOT_ROW);
+    for (const bad of [{ bucket: "0.4", count: 3 }, { ...WORKER_PLOT_ROW, mark: "area" }, { ...WORKER_PLOT_ROW, script: "x" }, { ...WORKER_PLOT_ROW, null_policy: "zero" }]) {
+      expect(contract.AiNativePlotSpecRowSchema.safeParse(bad).success).toBe(false);
+      expect(openApiValidator(DOCUMENT, "AiNativePlotSpecRow").check(bad)).toBe(false);
+    }
+    const { h, analysis, job } = await dispatchedFormula();
+    const inline = (key: string, rows: Record<string, string | number | null>[]) => {
+      const text = canonicalJson(rows);
+      return { artifact_key: key, kind: "PLOT_SPEC" as const, schema_version: "ai_native.artifact.plot_spec.v1", title: key, storage: "INLINE" as const,
+        columns: Object.keys(rows[0]!), rows_count: rows.length, inline_rows: rows, staged_ref: null, digest: sha256Digest(text), size_bytes: Buffer.byteLength(text, "utf8"),
+        coverage: "COMPLETE" as const, truncated: false, not_persisted_reason: null };
+    };
+    const result = succeededOf(job, [{ value: "1" }]);
+    result.artifacts.push(inline("good_plot", [WORKER_PLOT_ROW]), inline("loose_plot", [{ bucket: "0.4", count: 3 }]));
+    await h.ingest.ingest(result);
+    const view = await h.service.get(h.actor, analysis.analysis_id);
+    const byKey = Object.fromEntries(view.artifacts.map((item) => [item.artifact_key, item]));
+    expect(byKey.good_plot).toMatchObject({ kind: "PLOT_SPEC", state: "READY", inline_rows: [WORKER_PLOT_ROW] });
+    expect(byKey.loose_plot).toMatchObject({ kind: "PLOT_SPEC", state: "NOT_PERSISTED", not_persisted_reason: "PLOT_SPEC_INVALID", inline_rows: null });
+    expect(contract.AiNativeAnalysisSchema.safeParse(view).success).toBe(true);
+    // The public manifest never carries a READY PLOT_SPEC with loose rows.
+    expect(contract.AiNativeArtifactManifestSchema.safeParse({ ...byKey.good_plot, inline_rows: [{ bucket: "0.4", count: 3 }] }).success).toBe(false);
+  });
+});
+
 // -------------------------------------------------------------------- routes
 
 const ROUTES: Array<[method: "GET" | "POST", url: string]> = [
@@ -951,10 +1033,10 @@ describe.skipIf(!PYTHON)("S3-B1 · LocalSubprocessRunner runs the real S3-C1 wor
     return { h, runner: h.transport as LocalSubprocessRunner };
   }
 
-  it("launches python3 -I <worker>/worker.py --job --out --artifact-dir with the documented argv", () => {
+  it("launches python3 -I -B <worker>/worker.py --job --out --artifact-dir with the documented argv", () => {
     const command = localRunnerCommand({ AI_NATIVE_ANALYSIS_WORKER_DIR: "apps/portal/backend/src/portal_api/ai_native", AI_NATIVE_ANALYSIS_PYTHON: "python3", AI_NATIVE_ARTIFACT_ROOT: "" },
       { job: "/s/job.json", out: "/s/result.json", artifactDir: "/s/artifacts" });
-    expect(command).toEqual({ command: "python3", args: ["-I", join(WORKER_DIR, "worker.py"), "--job", "/s/job.json", "--out", "/s/result.json", "--artifact-dir", "/s/artifacts"], cwd: WORKER_DIR });
+    expect(command).toEqual({ command: "python3", args: ["-I", "-B", join(WORKER_DIR, "worker.py"), "--job", "/s/job.json", "--out", "/s/result.json", "--artifact-dir", "/s/artifacts"], cwd: WORKER_DIR });
     expect(existsSync(join(WORKER_DIR, "worker.py"))).toBe(true);
   });
 
@@ -976,6 +1058,28 @@ describe.skipIf(!PYTHON)("S3-B1 · LocalSubprocessRunner runs the real S3-C1 wor
     expect(view.artifacts.every((item) => item.state === "READY")).toBe(true);
     openApiValidator(DOCUMENT, "AiNativeAnalysis").assert(view);
     expect(h.store.state.reservations[0]).toMatchObject({ state: "RELEASED", release_reason: "TERMINAL_RESULT" });
+  }, 60_000);
+
+  it("runs an EVENT_STUDY job and persists the worker's PLOT_SPEC row READY with its data artifact (S3-B1-F1)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ai-native-runner-"));
+    const { h, runner } = runnerHarness(root);
+    const binding = await bind(h);
+    const sessionId = await session(h);
+    const spec = episodesSpec(binding, { kind: "EVENT_STUDY", definition_version: "event_study.v1", labels_allowed: false,
+      parameters: { predicate: PREDICATE, overlap_policy: "NON_OVERLAPPING_FIRST_WINS", horizon_bars: 4, pre_bars: 2, price_definition: "CLOSE_TO_CLOSE" } } as Partial<AiNativeAnalysisSpec>);
+    const created = (await h.service.create(h.actor, { session_id: sessionId, spec, idempotency_key: "create-run-study1" }, { origin: "USER", taskId: null, taskKind: null })).analysis;
+    await h.outbox.flush();
+    await runner.whenIdle();
+    const view = await h.service.get(h.actor, created.analysis_id);
+    expect(view.status).toBe("SUCCEEDED");
+    const plot = view.artifacts.find((item) => item.kind === "PLOT_SPEC")!;
+    expect(plot).toMatchObject({ state: "READY", schema_version: contract.AI_NATIVE_PLOT_SPEC_SCHEMA_VERSION });
+    expect(plot.inline_rows).toEqual([WORKER_PLOT_ROW]);
+    const data = view.artifacts.find((item) => item.artifact_key === (plot.inline_rows![0] as typeof WORKER_PLOT_ROW).data_ref)!;
+    expect(data).toMatchObject({ kind: "SERIES", state: "READY" });
+    expect(data.columns).toEqual(expect.arrayContaining(["k", "mean_rel_close"]));
+    expect(view.code.rendered).toBe(JSON.stringify(JSON.parse(view.code.rendered!)));
+    openApiValidator(DOCUMENT, "AiNativeAnalysis").assert(view);
   }, 60_000);
 
   it("runs a FORMULA job (no binding) and returns the output series verbatim", async () => {
