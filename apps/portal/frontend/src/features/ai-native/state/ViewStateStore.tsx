@@ -14,7 +14,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type AgentTab = "conversation" | "activity" | "context";
-export type DockTab = "source" | "inputs" | "problems" | "plots" | "console";
+/** `results` is 05's `QuantBT Results`; a screen draws only the dock tabs it has (the shell falls back to its first). */
+export type DockTab = "results" | "source" | "inputs" | "problems" | "plots" | "console";
 export type LeftTab = "layers" | "tools";
 
 export interface ViewState {
@@ -40,7 +41,7 @@ export const DEFAULT_VIEW: ViewState = {
 };
 
 const AGENT_TABS: readonly AgentTab[] = ["conversation", "activity", "context"];
-const DOCK_TABS: readonly DockTab[] = ["source", "inputs", "problems", "plots", "console"];
+const DOCK_TABS: readonly DockTab[] = ["results", "source", "inputs", "problems", "plots", "console"];
 const LEFT_TABS: readonly LeftTab[] = ["layers", "tools"];
 
 export function viewStorageKey(actor: string): string {

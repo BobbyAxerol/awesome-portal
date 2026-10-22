@@ -1,0 +1,217 @@
+/**
+ * AI Native Loop — 05 metric cells from the browser's own Research reads
+ * (spec 05 §6, F-01 follow-up of S2-A1).
+ *
+ * The authority of a metric cell is the Research evidence read the reader is
+ * allowed to make under their own ACL: `GET /api/v1/quantbt/runs/{id}/evidence`
+ * (historical, the Evidence Hub) or `…/current-source/evidence` (the retained
+ * lane), read through the existing Research clients, and the admitted
+ * requested spec (`GET /api/v1/research/runs/{id}/requested-spec`) for the
+ * window. This module turns those payloads into C06 cells:
+ *
+ *  - PRESENT `{ metric_id, value_decimal, unit, evidence_ref }`: the Hub's
+ *    `value` string untouched, its `unit` as published, and an evidence ref in
+ *    the wave-1 grammar `<run>@<revision>#<lane>/<registry>/<metric>`
+ *    (`context/readers/evidence.ts` `evidenceRef`), so the browser and the
+ *    agent name one value alike;
+ *  - a typed absence `{ metric_id, native_reason_code, source_ref }` with the
+ *    Hub's own availability state and reason (`PENDING_RUN_EVIDENCE`,
+ *    `NOT_PUBLISHED`, `NOT_APPLICABLE` + its native reason), never a zero.
+ *
+ * What it never does: parse a decimal, convert a unit, sample or recompute a
+ * series, or read one lane's payload as the other's.
+ */
+
+import type { CurrentSourceEvidence, CurrentSourceNotApplicable, EvidenceHub } from "../../../research/evidenceClient";
+import type { AiNativeC06Value, ReadLane } from "../api/types";
+
+/** One row of the dock's `QuantBT Results` panel. */
+export interface ResultRow {
+  key: string;
+  label: string;
+  value: string;
+  /** A typed absence (drawn in the absent style), not a published value. */
+  absent: boolean;
+  title: string;
+  /** The status row of a lane conflict (drawn in the bad tone, with its text). */
+  conflict?: boolean;
+  /** A PRESENT cell's evidence ref, drawn on its own full-width line under the value (BUG-1). */
+  ref?: string;
+  /**
+   * The C06 value behind a metric cell, as read: `Save lesson` may cite it.
+   * `null` on a metric cell that was not read (it cannot be cited); absent on
+   * rows that are not metric cells.
+   */
+  c06?: AiNativeC06Value | null;
+}
+
+type HubAvailability = EvidenceHub["availability"];
+
+/** Wave-1 grammar: which run, revision and lane a value came from. */
+export function evidenceRefOf(runId: string, revision: string | null, lane: ReadLane, path: string): string {
+  return `${runId}@${revision ?? "UNREVISIONED"}#${lane}/${path}`;
+}
+
+/** A Hub availability as a C06 absence: PENDING when the source says pending, NOT_APPLICABLE kept, otherwise NOT_PUBLISHED. */
+function absenceOf(metricId: string, availability: HubAvailability, sourceRef: string): AiNativeC06Value {
+  const reason = availability.reason_code;
+  const state =
+    availability.state === "NOT_APPLICABLE"
+      ? "NOT_APPLICABLE"
+      : availability.state === "PENDING_SOURCE_CALLBACK" || (reason !== null && reason.startsWith("PENDING"))
+        ? "PENDING"
+        : "NOT_PUBLISHED";
+  return { state, metric_id: metricId, native_reason_code: reason ?? availability.state, source_ref: sourceRef };
+}
+
+/** One published metric (registry v1/v2 `metrics[]` or v3 `oos_performance.metrics[]`) as a C06 value. */
+export function metricC06(
+  metric: { key: string; unit: string; value: string | null; availability: HubAvailability },
+  runId: string,
+  revision: string | null,
+  lane: ReadLane,
+  registry: string,
+): AiNativeC06Value {
+  const ref = evidenceRefOf(runId, revision, lane, `${registry}/${metric.key}`);
+  if (metric.availability.state === "AVAILABLE" && metric.value !== null) {
+    return { state: "PRESENT", metric_id: metric.key, value_decimal: metric.value, unit: metric.unit, evidence_ref: ref };
+  }
+  return absenceOf(metric.key, metric.availability, ref);
+}
+
+/**
+ * A C06 value as cell words, verbatim. PRESENT: `PRESENT · <value_decimal>
+ * <unit> · <evidence_ref>`. PENDING: the native reason alone
+ * (`PENDING_RUN_EVIDENCE`). NOT_PUBLISHED: `NOT_PUBLISHED`, plus the native
+ * reason when it says more. NOT_APPLICABLE: `NOT_APPLICABLE · <native reason>`.
+ */
+export function c06Text(value: AiNativeC06Value): string {
+  if (value.state === "PRESENT") return `PRESENT · ${value.value_decimal} ${value.unit} · ${value.evidence_ref}`;
+  if (value.state === "PENDING") return value.native_reason_code;
+  if (value.state === "NOT_PUBLISHED") return value.native_reason_code === "NOT_PUBLISHED" ? "NOT_PUBLISHED" : `NOT_PUBLISHED · ${value.native_reason_code}`;
+  return `NOT_APPLICABLE · ${value.native_reason_code}`;
+}
+
+/** The cell's first line: `PRESENT · <value_decimal> <unit>` (the ref goes on its own line) or the absence words. */
+export function c06CellText(value: AiNativeC06Value): string {
+  return value.state === "PRESENT" ? `PRESENT · ${value.value_decimal} ${value.unit}` : c06Text(value);
+}
+
+function c06Row(key: string, label: string, value: AiNativeC06Value): ResultRow {
+  return {
+    key,
+    label,
+    value: c06CellText(value),
+    ...(value.state === "PRESENT" ? { ref: value.evidence_ref } : {}),
+    absent: value.state !== "PRESENT",
+    title: value.state === "PRESENT" ? `C06 PRESENT · ${value.metric_id} · as the evidence read published it` : `native reason · ${value.native_reason_code} · ${value.source_ref}`,
+    c06: value,
+  };
+}
+
+/** A metric the read does not carry at all: `NOT_PUBLISHED`, no reason code invented. */
+function missing(metricId: string, sourceRef: string): AiNativeC06Value {
+  return { state: "NOT_PUBLISHED", metric_id: metricId, native_reason_code: "NOT_PUBLISHED", source_ref: sourceRef };
+}
+
+/** A missing metric's row, with why in the title (the read carries no such field). */
+function missingRow(key: string, label: string, metricId: string, sourceRef: string, why: string): ResultRow {
+  return { ...c06Row(key, label, missing(metricId, sourceRef)), title: why };
+}
+
+/** The metric cells of spec 05 §6 and the read they come from. */
+export const HUB_CELLS: readonly { key: string; label: string; metric: string; registry: "metrics" | "oos_performance" }[] = [
+  { key: "sharpe", label: "sharpe", metric: "OOS_SHARPE", registry: "oos_performance" },
+  { key: "max_drawdown_fraction", label: "max_drawdown_fraction", metric: "MAX_DRAWDOWN_FRACTION", registry: "metrics" },
+  { key: "TRADE_COUNT", label: "TRADE_COUNT · regimes", metric: "TRADE_COUNT", registry: "metrics" },
+  { key: "decay", label: "decay", metric: "OOS_SHARPE_DECAY", registry: "oos_performance" },
+];
+
+/** The historical lane's rows from one Evidence Hub read (spec 05 §6, §8.4 dock). */
+export function hubRows(hub: EvidenceHub, runId: string): ResultRow[] {
+  const revision = hub.revision;
+  const rows: ResultRow[] = HUB_CELLS.map((cell) => {
+    const source = cell.registry === "metrics" ? hub.metrics : hub.oos_performance?.metrics ?? null;
+    const ref = evidenceRefOf(runId, revision, "HISTORICAL", `${cell.registry}/${cell.metric}`);
+    if (source === null) {
+      return missingRow(cell.key, cell.label, cell.metric, ref, "this Hub publishes no oos_performance block");
+    }
+    const metric = (source as readonly { key: string; unit: string; value: string | null; availability: HubAvailability }[]).find((item) => item.key === cell.metric);
+    if (!metric) return missingRow(cell.key, cell.label, cell.metric, ref, `the Hub registry carries no ${cell.metric}`);
+    const row = c06Row(cell.key, cell.label, metricC06(metric, runId, revision, "HISTORICAL", cell.registry));
+    /* TRADE_COUNT counts position regimes, never fills (UXB-T067): the Hub says so in count_semantics. */
+    if (cell.key === "TRADE_COUNT" && metric && "count_semantics" in metric && metric.count_semantics) {
+      row.title = `${row.title} · ${String(metric.count_semantics)}`;
+    }
+    return row;
+  });
+
+  /* WFO equity: the Hub's sampled OOS equity series link. Rendered by the Hub, never recomputed here (UXB-T068). */
+  const equity = hub.series.find((link) => link.kind === "EQUITY_OOS") ?? null;
+  const equityRef = evidenceRefOf(runId, revision, "HISTORICAL", "series/EQUITY_OOS");
+  if (equity && equity.availability.state === "AVAILABLE") {
+    rows.push({ key: "wfo_equity", label: "WFO equity", value: "series EQUITY_OOS · ≤ 192 · sampled · opens in Evidence Hub", absent: false, title: "render only · never recomputed from a sampled series" });
+  } else {
+    const absence = equity ? absenceOf("EQUITY_OOS", equity.availability, equityRef) : missing("EQUITY_OOS", equityRef);
+    rows.push({ ...c06Row("wfo_equity", "WFO equity", absence), c06: undefined });
+  }
+
+  /* Claims: the native claim family and certificate, never upgraded. */
+  const claim = hub.claim;
+  rows.push({
+    key: "claim_family",
+    label: "claim_family",
+    value: claim.availability.state === "AVAILABLE" ? claim.state : claim.availability.reason_code ?? claim.availability.state,
+    absent: claim.availability.state !== "AVAILABLE" || claim.state === "NOT_PUBLISHED",
+    title: "native claim state · never upgraded here",
+  });
+  const certificate = claim.methodology_certificate;
+  rows.push({
+    key: "certification",
+    label: "certification",
+    value: certificate.grade ? `${certificate.state} · grade ${certificate.grade}` : certificate.reason_code ? `${certificate.state} · ${certificate.reason_code}` : certificate.state,
+    absent: certificate.state !== "ISSUED",
+    title: "methodology certificate as the Hub published it",
+  });
+  rows.push(
+    { key: "notional_unit", label: "notional unit", value: "not measured · inferred", absent: true, title: "source basis · not a verified fact (spec 05 §6)" },
+    { key: "fill_timing", label: "fill timing", value: "not measured · inferred", absent: true, title: "source basis · not a verified fact (spec 05 §6)" },
+  );
+  return rows;
+}
+
+/** The current-source lane's rows from one retained-lane read: the passport, or the typed not-applicable answer. */
+export function currentSourceRows(answer: CurrentSourceEvidence | CurrentSourceNotApplicable, runId: string): ResultRow[] {
+  if (answer.schema_version === "research.current-source-not-applicable.v1") {
+    const reason = answer.availability.reason_code;
+    return HUB_CELLS.map((cell) =>
+      c06Row(cell.key, cell.label, {
+        state: "NOT_APPLICABLE",
+        metric_id: cell.metric,
+        native_reason_code: reason,
+        source_ref: evidenceRefOf(runId, answer.revision, "CURRENT_SOURCE", cell.metric),
+      }),
+    );
+  }
+  const evidence = answer as CurrentSourceEvidence;
+  const ref = (path: string) => evidenceRefOf(runId, evidence.revision, "CURRENT_SOURCE", path);
+  return [
+    missingRow("sharpe", "sharpe", "OOS_SHARPE", ref("passport"), "the current-source passport carries no Sharpe"),
+    c06Row("max_drawdown_fraction", "max_drawdown_fraction", {
+      state: "PRESENT",
+      metric_id: "max_drawdown_fraction",
+      value_decimal: evidence.passport.max_drawdown_fraction,
+      /* The passport names the field a fraction and publishes no separate unit. */
+      unit: "FRACTION",
+      evidence_ref: ref("passport/max_drawdown_fraction"),
+    }),
+    missingRow("TRADE_COUNT", "TRADE_COUNT · regimes", "TRADE_COUNT", ref("passport"), "the current-source passport carries no trade count"),
+    {
+      key: "claim_family",
+      label: "claim_family",
+      value: "see the current-source claim strip in Evidence Hub",
+      absent: true,
+      title: "the retained lane publishes a claim strip, not a claim family",
+    },
+  ];
+}

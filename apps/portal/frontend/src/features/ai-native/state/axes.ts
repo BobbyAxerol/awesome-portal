@@ -165,6 +165,8 @@ export function reasonText(reasonCode: ActionReasonCode | string | null): string
 
 export interface ActivityRow {
   sequence: number;
+  /** The event type the row was read from (`tool.call.completed`…): lets 05's Details audit group rows without reading the words. */
+  type: string;
   atUtcMs: number | null;
   /** A lowercase Task label (spec 01 §4, DX-44): never a raw enum, never an approval or review word. */
   label: string;
@@ -251,7 +253,7 @@ function taskReasonWords(to: string, from: string | null, reason: string | null)
  * conversation, usage to the Context row, snapshot invalidation to the store).
  */
 export function activityRow(event: AiNativeEvent): ActivityRow | null {
-  const base = { sequence: event.sequence, atUtcMs: event.created_at_utc_ms };
+  const base = { sequence: event.sequence, type: event.type, atUtcMs: event.created_at_utc_ms };
   switch (event.type) {
     case "turn.started": {
       const continued = event.payload.continuation_of !== "NONE";
@@ -360,7 +362,7 @@ export function activityRow(event: AiNativeEvent): ActivityRow | null {
 
 /** A row for an event type the client does not know (kept, never parsed). */
 export function unknownActivityRow(sequence: number, type: string): ActivityRow {
-  return { sequence, atUtcMs: null, label: unsupported(type), tone: "grey", detail: "event kept · not interpreted", title: type };
+  return { sequence, type, atUtcMs: null, label: unsupported(type), tone: "grey", detail: "event kept · not interpreted", title: type };
 }
 
 /**

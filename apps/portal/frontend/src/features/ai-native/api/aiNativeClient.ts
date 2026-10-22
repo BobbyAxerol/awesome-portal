@@ -22,7 +22,11 @@ import { CSRF_HEADER, csrfTokenFromCookie } from "../../../auth/authApi";
 import { PortalApiError } from "../../../lib/api";
 import type {
   ActivityPage,
+  AiNativeAlphaProfile,
   AiNativeErrorBody,
+  AiNativeExposurePage,
+  AiNativeObservation,
+  AiNativeObservationCreateRequest,
   ContextPatchRequest,
   ContextPatchResult,
   InteractionReplyRequest,
@@ -201,6 +205,32 @@ export const aiNativeApi = {
         after_seq: options.afterSeq,
         limit: Math.min(options.limit ?? ACTIVITY_PAGE_LIMIT, ACTIVITY_PAGE_LIMIT),
       })}`,
+      options.etag,
+      options.signal,
+    ),
+
+  /* ---------------------------------------------- S2 wave 2 (S2_W2_COMMON) */
+
+  /**
+   * `GET profiles/{alpha_id}` — the alpha research profile projection: newest
+   * first, at most 50 records per list, `complete=false` with `continuation`
+   * when cut. Revalidatable like the other reads.
+   */
+  profile: (alphaId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeAlphaProfile>(
+      `${AI_NATIVE_API}/profiles/${seg(alphaId)}${query({ cursor: options.cursor })}`,
+      options.etag,
+      options.signal,
+    ),
+
+  /** `POST observations` — 201 with the recorded observation; 422 when a ref does not resolve or a value is unsourced. */
+  createObservation: (body: AiNativeObservationCreateRequest, signal?: AbortSignal) =>
+    write<AiNativeObservation>(`${AI_NATIVE_API}/observations`, "POST", body, signal),
+
+  /** `GET sessions/{session_id}/exposures` — the exposure ledger of one session (written server-side at delivery, DX-81). */
+  exposures: (sessionId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeExposurePage>(
+      `${AI_NATIVE_API}/sessions/${seg(sessionId)}/exposures${query({ cursor: options.cursor })}`,
       options.etag,
       options.signal,
     ),

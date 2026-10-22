@@ -42,6 +42,7 @@ import type {
   ActionAffordance,
   AiNativeEvent,
   AiNativeEvidenceCard,
+  AiNativeReadReceipt,
   Interaction,
   RuntimeLabel,
   TurnAcceptedPayload,
@@ -97,6 +98,21 @@ export interface EvidenceEntry {
   atUtcMs: number;
 }
 
+/** One read receipt of the conversation (S2), at the sequence of the `tool.call.completed` that carried it. */
+export interface ReceiptEntry {
+  /** `receipt:<tool_call_id>`. */
+  key: string;
+  toolCallId: string;
+  /** The tool's name as the event published it (`research.read_evidence`…). */
+  toolName: string;
+  outcome: ToolCallCompletedPayload["outcome"];
+  receipt: AiNativeReadReceipt;
+  sequence: number;
+  atUtcMs: number;
+  taskId: string | null;
+  turnId: string | null;
+}
+
 /** The last stopped or failed attempt, while no later attempt started. `turnId` is the AGENT turn a retry targets. */
 export interface RecoverPoint {
   turnId: string | null;
@@ -116,6 +132,8 @@ export interface ConversationProjection {
   interactionAt: Record<string, number>;
   /** Evidence cards in the order their tool calls completed (NA-05). */
   evidence: EvidenceEntry[];
+  /** Read receipts in the order their tool calls completed (S2). */
+  receipts: ReceiptEntry[];
   activity: ActivityRow[];
   /** The most recent failed attempt, while no later turn superseded it. */
   lastFailure: (RecoverPoint & { payload: TurnFailedPayload }) | null;
@@ -132,6 +150,7 @@ export const EMPTY_PROJECTION: ConversationProjection = {
   interactionOrder: [],
   interactionAt: {},
   evidence: [],
+  receipts: [],
   activity: [],
   lastFailure: null,
   lastCancelled: null,
@@ -155,7 +174,8 @@ function hasLaterEntry(state: ConversationProjection, order: number): boolean {
   return (
     state.turns.some((turn) => turn.order > order) ||
     Object.values(state.interactionAt).some((at) => at > order) ||
-    state.evidence.some((entry) => entry.sequence > order)
+    state.evidence.some((entry) => entry.sequence > order) ||
+    state.receipts.some((entry) => entry.sequence > order)
   );
 }
 
@@ -303,6 +323,12 @@ export function evidenceCardOf(payload: ToolCallCompletedPayload): AiNativeEvide
   return card !== undefined && card !== null && card.kind === "EVIDENCE" ? card : null;
 }
 
+/** The read receipt a `tool.call.completed` payload carries, when it carries one (S2). */
+export function readReceiptOf(payload: ToolCallCompletedPayload): AiNativeReadReceipt | null {
+  const card = payload.card;
+  return card !== undefined && card !== null && card.kind === "READ_RECEIPT" ? card : null;
+}
+
 /** Applies one typed event. Idempotent by sequence. */
 export function applyEvent(state: ConversationProjection, event: AiNativeEvent): ConversationProjection {
   if (event.sequence <= state.lastSeq) return state;
@@ -394,6 +420,26 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
           evidence: [
             ...next.evidence,
             { key: `evidence:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, card, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
+          ],
+        };
+      }
+      const receipt = readReceiptOf(payload);
+      if (receipt !== null && !next.receipts.some((entry) => entry.toolCallId === payload.tool_call_id)) {
+        next = {
+          ...next,
+          receipts: [
+            ...next.receipts,
+            {
+              key: `receipt:${payload.tool_call_id}`,
+              toolCallId: payload.tool_call_id,
+              toolName: payload.name,
+              outcome: payload.outcome,
+              receipt,
+              sequence: event.sequence,
+              atUtcMs: event.created_at_utc_ms,
+              taskId: event.task_id,
+              turnId: event.turn_id,
+            },
           ],
         };
       }

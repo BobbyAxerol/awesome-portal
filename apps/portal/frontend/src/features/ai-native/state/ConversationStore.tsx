@@ -166,9 +166,12 @@ const ConversationContext = createContext<ConversationValue | null>(null);
 export function ConversationProvider({
   children,
   EventSourceImpl,
+  sessionRoute = sessionPath,
 }: {
   children: ReactNode;
   EventSourceImpl?: typeof EventSource;
+  /** Where the first Send moves the new session: 01's route by default, 05's when the reader is on 05. */
+  sessionRoute?: (sessionId: string) => string;
 }) {
   const workspace = useWorkspace();
   const { actor, sessionId, snapshot, dispatcher } = workspace;
@@ -316,7 +319,7 @@ export function ConversationProvider({
           targetSession = created.session.session_id;
           revision = created.session.context_revision;
           adopted.current = targetSession;
-          navigate(sessionPath(targetSession), { replace: true });
+          navigate(sessionRoute(targetSession), { replace: true });
         }
         const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
         const outcome = await dispatcher.dispatch(
@@ -347,7 +350,7 @@ export function ConversationProvider({
         setSending(false);
       }
     },
-    [actor, dispatcher, mode, navigate, sessionId, snapshot, workspace],
+    [actor, dispatcher, mode, navigate, sessionId, sessionRoute, snapshot, workspace],
   );
 
   const setMode = useCallback(

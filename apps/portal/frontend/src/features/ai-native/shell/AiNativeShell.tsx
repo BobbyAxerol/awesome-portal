@@ -53,6 +53,10 @@ export const STEPS: readonly StepLink[] = [
 
 export interface AiNativeShellProps {
   screenTitle: string;
+  /** `data-screen` of the frame (`01 Start Research` when omitted). */
+  screenId?: string;
+  /** The header CTA after the selected-work chip (05 `Open in Evidence Hub`); none when omitted. */
+  headerCta?: ReactNode;
   currentStep: string;
   /** The header chip: a lowercase Task label (DX-44); `title` keeps the raw value. */
   activity: { label: string; tone: ChipTone; title?: string };
@@ -66,13 +70,24 @@ export interface AiNativeShellProps {
   toolbar: ReactNode;
   centre: ReactNode;
   dockStatus: string;
-  dock: Record<DockTab, ReactNode>;
+  /** The dock tabs this screen has, in order (01's five when omitted). */
+  dockTabs?: readonly { id: DockTab; label: string }[];
+  /**
+   * The static label in front of the dock tabs (01: `Alpha Editor — Python`).
+   * `null` draws none (05: the hi-fi dock starts at `QuantBT Results`).
+   */
+  dockLead?: ReactNode | null;
+  /** The dock tab this focus opens on (05 opens on `QuantBT Results`); the reader's pick wins after that. */
+  initialDockTab?: DockTab;
+  dock: Partial<Record<DockTab, ReactNode>>;
   conversation: ReactNode;
   activityPanel: ReactNode;
   contextPanel: ReactNode;
   composer: ReactNode;
   footerLeft: ReactNode;
   footerRight: ReactNode;
+  /** A dialog the screen owns (05 Details drawer), drawn over the frame. */
+  overlay?: ReactNode;
 }
 
 const AGENT_TABS: { id: AgentTab; label: string }[] = [
@@ -125,7 +140,23 @@ function Tabs<T extends string>({
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled])';
+export const FOCUSABLE = 'button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled])';
+
+/** Keeps Tab inside a modal panel (first ↔ last focusable), the one trap every dialog of the module uses. */
+export function trapTab(event: KeyboardEvent<HTMLElement>, panel: HTMLElement | null): void {
+  if (event.key !== "Tab" || !panel) return;
+  const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 function ExpandDialog({
   conversation,
@@ -149,18 +180,7 @@ function ExpandDialog({
       onClose();
       return;
     }
-    if (event.key !== "Tab" || !panel.current) return;
-    const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    trapTab(event, panel.current);
   };
 
   return (
@@ -201,11 +221,20 @@ export function AiNativeShell(props: AiNativeShellProps) {
     wasOpen.current = view.focusChat;
   }, [view.focusChat]);
 
+  /* Once per mount: a focus that names its dock tab opens on it. */
+  const initialDockTab = props.initialDockTab;
+  useEffect(() => {
+    if (initialDockTab) update({ dockTab: initialDockTab });
+  }, [initialDockTab, update]);
+
   const agentPanel =
     view.agentTab === "conversation" ? props.conversation : view.agentTab === "activity" ? props.activityPanel : props.contextPanel;
+  const dockTabs = props.dockTabs ?? DOCK_TABS;
+  /* A tab another screen left selected (01 `Inputs` on 05) falls back to this screen's first tab. */
+  const dockTab = dockTabs.some((tab) => tab.id === view.dockTab) ? view.dockTab : dockTabs[0].id;
 
   return (
-    <div className="an-root an-shell" data-screen="01 Start Research">
+    <div className="an-root an-shell" data-screen={props.screenId ?? "01 Start Research"}>
       <header className="an-header">
         <div className="an-header-row1">
           <span style={{ flex: "none", display: "flex", alignItems: "center", gap: 8 }}>
@@ -247,6 +276,7 @@ export function AiNativeShell(props: AiNativeShellProps) {
           >
             {props.selectedWork}
           </span>
+          {props.headerCta ?? null}
         </div>
         <div className="an-header-row2">
           <span className="an-identity-head">{props.identityHead}</span>
@@ -275,12 +305,12 @@ export function AiNativeShell(props: AiNativeShellProps) {
           {props.centre}
           <div className="an-dock" style={{ height: view.dockHeight }}>
             <div className="an-tabs" style={{ gap: 8 }}>
-              <span className="an-tab an-tab-static">Alpha Editor — Python</span>
-              <Tabs label="Dock" tabs={DOCK_TABS} value={view.dockTab} onPick={(id) => update({ dockTab: id })} idPrefix="an-dock" />
+              {props.dockLead === undefined ? <span className="an-tab an-tab-static">Alpha Editor — Python</span> : props.dockLead}
+              <Tabs label="Dock" tabs={[...dockTabs]} value={dockTab} onPick={(id) => update({ dockTab: id })} idPrefix="an-dock" />
               <span className="an-dock-status">{props.dockStatus}</span>
             </div>
-            <div className="an-dock-body" role="tabpanel" id="an-dock-panel" aria-labelledby={`an-dock-tab-${view.dockTab}`}>
-              {props.dock[view.dockTab]}
+            <div className="an-dock-body" role="tabpanel" id="an-dock-panel" aria-labelledby={`an-dock-tab-${dockTab}`}>
+              {props.dock[dockTab] ?? null}
             </div>
           </div>
         </section>
@@ -317,6 +347,7 @@ export function AiNativeShell(props: AiNativeShellProps) {
       {view.focusChat ? (
         <ExpandDialog conversation={props.conversation} composer={props.composer} onClose={() => update({ focusChat: false })} />
       ) : null}
+      {props.overlay ?? null}
     </div>
   );
 }

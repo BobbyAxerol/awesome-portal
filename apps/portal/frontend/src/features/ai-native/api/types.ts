@@ -77,3 +77,38 @@ export type ToolCallCompletedPayload = S["ToolCallCompletedPayload"];
 export type EvidenceSourceKind = S["EvidenceSourceKind"];
 /** One evidence read the agent's `research.read_evidence` tool returned, as the gateway persisted it in `tool.call.completed` (DX-64). */
 export type AiNativeEvidenceCard = S["AiNativeEvidenceCard"];
+
+/* ------------------------------------------------------------ S2 · ANX-02 */
+
+/** One research read the agent made (S2 wave 1, DX-70): the only envelope of a research reader, persisted as the card of `tool.call.completed`. */
+export type AiNativeReadReceipt = S["AiNativeReadReceipt"];
+/** What a `tool.call.completed` may carry as `card`: the NA-05 evidence card or a read receipt (union on `kind`). */
+export type AiNativeToolCard = S["AiNativeToolCard"];
+export type ReadGroup = S["ReadGroup"];
+export type ReadLane = S["ReadLane"];
+export type ReadLaneState = S["ReadLaneState"];
+
+/* ------------------------------------------------------- S2 wave 2 types
+ *
+ * The frozen wave-2 contract (S2_W2_COMMON, DX-80…DX-86), as S2-B3 generated
+ * it into `ai-native-session.d.ts`. S2-A1 first wrote these by hand against
+ * the frozen text; they are aliases now, so a field the contract does not
+ * publish does not exist in the browser.
+ */
+
+/** C06 value union (V11 §27.7, spec 05 §6): PRESENT with a decimal string, or a typed absence. */
+export type AiNativeC06Value = S["AiNativeEvidenceValue"];
+export type AiNativeC06Present = Extract<AiNativeC06Value, { state: "PRESENT" }>;
+export type AiNativeC06Absent = Exclude<AiNativeC06Value, { state: "PRESENT" }>;
+export type AiNativeProfileRef = S["AiNativeProfileRef"];
+export type AiNativeRecordScope = S["AiNativeRecordScope"];
+export type AiNativeRecordAuthor = S["AiNativeRecordAuthor"];
+export type AiNativeObservation = S["AiNativeObservation"];
+/** `POST observations` body: the observation minus the server fields; `idempotency_key` optional. */
+export type AiNativeObservationCreateRequest = S["AiNativeObservationCreateRequest"];
+export type AiNativeAssessment = S["AiNativeAssessment"];
+export type AiNativeDecision = S["AiNativeDecision"];
+export type AiNativeExposure = S["AiNativeExposure"];
+export type AiNativeAlphaProfile = S["AiNativeAlphaProfile"];
+/** `GET sessions/{session_id}/exposures` page: newest first, at most 50 rows, same page rules as the profile. */
+export type AiNativeExposurePage = S["AiNativeExposurePage"];

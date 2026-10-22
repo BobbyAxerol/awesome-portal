@@ -709,7 +709,7 @@ const TURN_CHIP: Partial<Record<ConversationTurn["status"], { label: string; ton
   CANCELLED: { label: "stopped", tone: "" },
 };
 
-function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; runtimeLabel: string | null }) {
+export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; runtimeLabel: string | null }) {
   const chip = TURN_CHIP[turn.status];
   const user = turn.role === "USER";
   return (
@@ -737,7 +737,14 @@ function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; runtimeLa
   );
 }
 
-const CHIPS: { label: string; title: (data: string | null) => string; on: (data: string | null) => boolean }[] = [
+/** One composer context chip (`@run`, `@window`…): teal when it resolves, grey when not applicable. */
+export interface ComposerChip {
+  label: string;
+  title: (data: string | null) => string;
+  on: (data: string | null) => boolean;
+}
+
+const CHIPS: ComposerChip[] = [
   { label: "@chart", title: (data) => (data ? `@chart → ${data} · binding resolved at send` : "@chart · UNBOUND · no data picked · optional, chat works without it"), on: (data) => data !== null },
   { label: "@source", title: () => "@source · UNBOUND · no source pinned", on: () => false },
   { label: "@indicator", title: () => "@indicator · UNBOUND · no source pinned", on: () => false },
@@ -752,10 +759,23 @@ const CHIPS: { label: string; title: (data: string | null) => string; on: (data:
  * lines at most, never squeezed, N1), and the server's details below that —
  * reasons never wrap the row.
  */
-function Composer({ controlAffordance }: { controlAffordance: ReturnType<typeof findAffordance> }) {
+export function Composer({
+  controlAffordance,
+  chips = CHIPS,
+  placeholder = "Ask a question: no alpha, data or run needed…",
+  actions,
+}: {
+  controlAffordance: ReturnType<typeof findAffordance>;
+  /** The context chips this screen offers (01's six when omitted). */
+  chips?: readonly ComposerChip[];
+  placeholder?: string;
+  /** The Actions popover (05): when given, `+` opens it; 01 keeps `+` disabled with its reason. */
+  actions?: ReactNode;
+}) {
   const workspace = useWorkspace();
   const conversation = useConversation();
   const closeExpand = useExpandClose();
+  const [actionsOpen, setActionsOpen] = useState(false);
   const dataLabel = selectionLabel(workspace.selection);
   const sendAffordance = workspace.snapshot ? findAffordance(workspace.snapshot.available_actions, "conversation.send") : null;
 
@@ -772,14 +792,24 @@ function Composer({ controlAffordance }: { controlAffordance: ReturnType<typeof 
       ? { enabled: conversation.sendBlockedReason === null, reason: conversation.sendBlockedReason, detail: null }
       : actionState(sendAffordance, "the session snapshot has not offered Send yet");
   const lead: RowControl[] = [
-    {
-      name: "Actions",
-      label: "+",
-      ariaLabel: "Actions",
-      state: { enabled: false, reason: ACTIONS_REASON, detail: null },
-      variant: "quiet",
-      does: "Actions · shortcuts for the conversation",
-    },
+    actions
+      ? {
+          name: "Actions",
+          label: "+",
+          ariaLabel: "Actions",
+          state: { enabled: true, reason: null, detail: null },
+          variant: "quiet",
+          does: "Actions · shortcuts for the conversation",
+          onClick: () => setActionsOpen((open) => !open),
+        }
+      : {
+          name: "Actions",
+          label: "+",
+          ariaLabel: "Actions",
+          state: { enabled: false, reason: ACTIONS_REASON, detail: null },
+          variant: "quiet",
+          does: "Actions · shortcuts for the conversation",
+        },
   ];
   const trail: RowControl[] = [
     ...(closeExpand
@@ -817,11 +847,23 @@ function Composer({ controlAffordance }: { controlAffordance: ReturnType<typeof 
 
   return (
     <div className="an-composer" data-composer>
+      {actions && actionsOpen ? (
+        <div className="an-actions-pop" role="group" aria-label="Actions list" data-actions-popover>
+          {actions}
+        </div>
+      ) : null}
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-        {CHIPS.map((chip) => (
-          <span key={chip.label} className={`an-chip ${chip.on(dataLabel) ? "teal" : "grey"}`} title={chip.title(dataLabel)}>
+        {/* Composer chips are buttons (spec 05 §8.5, VD-V43-X-5): a click adds the mention to the draft, nothing else. */}
+        {chips.map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            className={`an-chip an-chip-btn ${chip.on(dataLabel) ? "teal" : "grey"}`}
+            title={chip.title(dataLabel)}
+            onClick={() => conversation.setDraft(conversation.draft.length > 0 ? `${conversation.draft.replace(/\s+$/, "")} ${chip.label} ` : `${chip.label} `)}
+          >
             {chip.label}
-          </span>
+          </button>
         ))}
       </div>
       {conversation.sendRefusal ? (
@@ -837,7 +879,7 @@ function Composer({ controlAffordance }: { controlAffordance: ReturnType<typeof 
       <textarea
         rows={closeExpand ? 3 : 2}
         aria-label="Message"
-        placeholder="Ask a question: no alpha, data or run needed…"
+        placeholder={placeholder}
         value={conversation.draft}
         onChange={(event) => conversation.setDraft(event.target.value)}
         onKeyDown={onKeyDown}
@@ -869,7 +911,7 @@ function Composer({ controlAffordance }: { controlAffordance: ReturnType<typeof 
 }
 
 /** A chart-toolbar control with no affordance in ANX-01 (DX-48): its reason is read out, not only hovered. */
-function ToolbarAbsent({ label, reason }: { label: string; reason: string }) {
+export function ToolbarAbsent({ label, reason }: { label: string; reason: string }) {
   const reasonId = useId();
   return (
     <>
@@ -889,7 +931,7 @@ function ToolbarAbsent({ label, reason }: { label: string; reason: string }) {
  * attempt — counters as reported with their availability, never a 0 for a
  * missing one. The read happens only while the disclosure is open.
  */
-function ModelUsage({
+export function ModelUsage({
   actor,
   workspaceKey,
   sessionId,
@@ -964,7 +1006,7 @@ function ModelUsage({
   );
 }
 
-function LayerGroup({ name, children }: { name: string; children: ReactNode }) {
+export function LayerGroup({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div>
       <div className="an-lbl" style={{ marginBottom: 2 }}>
@@ -975,7 +1017,7 @@ function LayerGroup({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function LayerRow({ name, meta, none = false }: { name: string; meta: string; none?: boolean }) {
+export function LayerRow({ name, meta, none = false }: { name: string; meta: string; none?: boolean }) {
   return (
     <div className={`an-layer-row ${none ? "none" : ""}`.trim()} title={`${name} · ${meta}`}>
       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
@@ -984,7 +1026,7 @@ function LayerRow({ name, meta, none = false }: { name: string; meta: string; no
   );
 }
 
-function Kv({
+export function Kv({
   k,
   v,
   absent = false,

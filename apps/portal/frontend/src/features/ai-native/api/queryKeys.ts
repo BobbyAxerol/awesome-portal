@@ -47,6 +47,18 @@ export const aiNativeKeys = {
   activity: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
     [...root(actor, workspace), "activity", sessionId] as const,
 
+  /** S2 wave 2: one alpha's research profile (observations, assessments, decisions). */
+  profile: (actor: ActorId, workspace: WorkspaceKey, alphaId: string) =>
+    [...root(actor, workspace), "profile", alphaId] as const,
+
+  /** S2 wave 2: the exposure ledger of one session. */
+  exposures: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
+    [...root(actor, workspace), "exposures", sessionId] as const,
+
+  /** 05: the browser's own Research reads of one run (Evidence Hub, current-source evidence, requested spec). */
+  research: (actor: ActorId, workspace: WorkspaceKey, which: "hub" | "current-source" | "requested-spec", runId: string) =>
+    [...root(actor, workspace), "research", which, runId] as const,
+
   /** Capability reads 00 borrows from Research (Atlas, dataset catalog). */
   capability: (actor: ActorId, workspace: WorkspaceKey, which: "atlas" | "datasets") =>
     [...root(actor, workspace), "capability", which] as const,

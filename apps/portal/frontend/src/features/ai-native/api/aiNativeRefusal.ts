@@ -32,7 +32,12 @@ type Kind =
   | "IDEMPOTENCY_CONFLICT"
   | "CSRF"
   | "TASK_BUSY"
-  | "NOT_RETRYABLE";
+  | "NOT_RETRYABLE"
+  | "REF_NOT_RESOLVABLE"
+  | "VALUE_UNSOURCED"
+  | "EVIDENCE_INSUFFICIENT"
+  | "PROFILE_CONFLICT"
+  | "NOT_PROPOSED";
 
 /** Every code the contract declares, each with its kind. Exhaustive by type. */
 const CODES: Record<AiNativeErrorCode, Kind> = {
@@ -59,7 +64,20 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   AI_NATIVE_REVISION_CONFLICT: "REVISION_CONFLICT",
   AI_NATIVE_IDEMPOTENCY_CONFLICT: "IDEMPOTENCY_CONFLICT",
   AI_NATIVE_CSRF_REJECTED: "CSRF",
+  /* S2 wave 2 (S2_W2_COMMON): profile records and the exposure ledger. */
+  AI_NATIVE_PROFILE_INVALID: "INVALID",
+  /* 403 and 404 of every wave-2 route: the one neutral sentence (F-04). */
+  AI_NATIVE_NOT_READABLE: "NOT_FOUND",
+  PROFILE_REF_NOT_RESOLVABLE: "REF_NOT_RESOLVABLE",
+  OBSERVATION_VALUE_UNSOURCED: "VALUE_UNSOURCED",
+  ASSESSMENT_EVIDENCE_INSUFFICIENT: "EVIDENCE_INSUFFICIENT",
+  PROFILE_REVISION_CONFLICT: "PROFILE_CONFLICT",
+  DECISION_NOT_PROPOSED: "NOT_PROPOSED",
 };
+
+function kindOf(code: string | null): Kind | null {
+  return code !== null && code in CODES ? CODES[code as AiNativeErrorCode] : null;
+}
 
 /** Every code this mapper classifies, for exhaustiveness tests. */
 export const AI_NATIVE_CODES = Object.keys(CODES) as AiNativeErrorCode[];
@@ -80,6 +98,13 @@ const KIND_STATE: Record<Kind, ResearchState["state"]> = {
   TASK_BUSY: "failed-retryable",
   /* The turn moved on (finished, retried elsewhere, or a newer message): reload. */
   NOT_RETRYABLE: "stale",
+  /* S2 wave 2: a record the server refused as it stands (422); fix the input, nothing was saved. */
+  REF_NOT_RESOLVABLE: "terminal",
+  VALUE_UNSOURCED: "terminal",
+  EVIDENCE_INSUFFICIENT: "terminal",
+  /* The profile moved (another acceptance) or the decision left PROPOSED: reload, nothing was accepted. */
+  PROFILE_CONFLICT: "stale",
+  NOT_PROPOSED: "stale",
 };
 
 /** The screen's sentences this module needs beyond the shared Research copy. */
@@ -93,6 +118,11 @@ export const AI_NATIVE_COPY = {
   csrf: "The request was refused because this page is out of date. Reload the page and try again.",
   taskBusy: "The agent is still answering in this session. Stop it or wait for the reply, then send again.",
   notRetryable: "This turn can no longer be retried: it finished, was already retried, or a newer message replaced it. Reload the session.",
+  refNotResolvable: "A receipt this record cites cannot be resolved for you. Nothing was saved.",
+  valueUnsourced: "unsourced number blocked · nothing was saved",
+  evidenceInsufficient: "Supported or contradicted needs a sourced observation. Nothing was saved.",
+  profileConflict: "The alpha profile changed since you read it. Reload it to see what was accepted; nothing was accepted here.",
+  notProposed: "This decision is no longer a proposal. Reload the profile to see its state.",
 } as const;
 
 const KIND_COPY: Partial<Record<Kind, string>> = {
@@ -105,6 +135,11 @@ const KIND_COPY: Partial<Record<Kind, string>> = {
   CSRF: AI_NATIVE_COPY.csrf,
   TASK_BUSY: AI_NATIVE_COPY.taskBusy,
   NOT_RETRYABLE: AI_NATIVE_COPY.notRetryable,
+  REF_NOT_RESOLVABLE: AI_NATIVE_COPY.refNotResolvable,
+  VALUE_UNSOURCED: AI_NATIVE_COPY.valueUnsourced,
+  EVIDENCE_INSUFFICIENT: AI_NATIVE_COPY.evidenceInsufficient,
+  PROFILE_CONFLICT: AI_NATIVE_COPY.profileConflict,
+  NOT_PROPOSED: AI_NATIVE_COPY.notProposed,
 };
 
 export interface AiNativeRefusal {
@@ -146,7 +181,7 @@ export function toAiNativeRefusal(error: unknown): AiNativeRefusal {
   const sessionExpired = status === 401;
   if (sessionExpired) reportSessionExpired();
 
-  const kind: Kind | null = code !== null && code in CODES ? CODES[code as AiNativeErrorCode] : null;
+  const kind: Kind | null = kindOf(code);
   const state = kind ? KIND_STATE[kind] : stateOfStatus(status);
   const message = sessionExpired
     ? REFUSAL_COPY.session

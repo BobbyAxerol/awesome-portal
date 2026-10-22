@@ -7,6 +7,8 @@
  *   /research/quantbt/ai-native              00 Loop Map
  *   /research/quantbt/ai-native/start        01 Start research, no session
  *   /research/quantbt/ai-native/s/:sessionId 01 bound to one session
+ *   /research/quantbt/ai-native/read-results            05 Read results, cold entry
+ *   /research/quantbt/ai-native/read-results/:sessionId 05 bound to one session
  *
  * The stores live above the routes, so the first Send — which creates the
  * session and moves `/start` to `/s/:id` — keeps its conversation state.
@@ -24,8 +26,9 @@ import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 import { useSession } from "../../auth/session";
 import { toAiNativeRefusal } from "./api/aiNativeRefusal";
 import { actorKey, SESSION_WORKSPACE } from "./api/queryKeys";
-import { AI_NATIVE_ROOT } from "./routes";
+import { AI_NATIVE_ROOT, readResultsPath, sessionPath } from "./routes";
 import { LoopMap } from "./screens/LoopMap";
+import { ReadResults } from "./screens/ReadResults";
 import { StartResearch } from "./screens/StartResearch";
 import { NeutralUnavailable } from "./shell/StateNotice";
 import { ConversationProvider } from "./state/ConversationStore";
@@ -36,8 +39,10 @@ import "./aiNative.css";
 export function AiNativeModule() {
   const { principal } = useSession();
   const actor = actorKey(principal?.principalId);
-  const match = useMatch(`${AI_NATIVE_ROOT}/s/:sessionId`);
-  const sessionId = match?.params.sessionId ?? null;
+  const startMatch = useMatch(`${AI_NATIVE_ROOT}/s/:sessionId`);
+  const readMatch = useMatch(`${AI_NATIVE_ROOT}/read-results/:sessionId`);
+  const onRead = useMatch(`${AI_NATIVE_ROOT}/read-results/*`) !== null;
+  const sessionId = startMatch?.params.sessionId ?? readMatch?.params.sessionId ?? null;
 
   /* The list read is also the flag probe: one GET, shared with 00's Resume. */
   const list = useSessionList(actor);
@@ -53,11 +58,13 @@ export function AiNativeModule() {
   return (
     <ViewStateProvider actor={actor}>
       <WorkspaceProvider actor={actor} sessionId={sessionId}>
-        <ConversationProvider>
+        <ConversationProvider sessionRoute={onRead ? readResultsPath : sessionPath}>
           <Routes>
             <Route index element={<LoopMap actor={actor} workspaceKey={SESSION_WORKSPACE} />} />
             <Route path="start" element={<StartResearch />} />
             <Route path="s/:sessionId" element={<StartResearch />} />
+            <Route path="read-results" element={<ReadResults />} />
+            <Route path="read-results/:sessionId" element={<ReadResults />} />
             <Route path="*" element={<Navigate to={AI_NATIVE_ROOT} replace />} />
           </Routes>
         </ConversationProvider>

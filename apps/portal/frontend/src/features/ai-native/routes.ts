@@ -9,6 +9,7 @@
  * router, never split, compared or validated in the browser.
  */
 
+import { runScreenPath } from "../../research/runScreenHref";
 import { QUANTBT_ROOT } from "../quantbt/routes";
 
 /** `/research/quantbt/ai-native` — 00 Loop Map. */
@@ -20,6 +21,14 @@ export const AI_NATIVE_START = `${AI_NATIVE_ROOT}/start`;
 /** 01 bound to one session. */
 export function sessionPath(sessionId: string): string {
   return `${AI_NATIVE_ROOT}/s/${encodeURIComponent(sessionId)}`;
+}
+
+/** `/research/quantbt/ai-native/read-results` — 05 Read results, cold entry (no session: evidence UNBOUND, in-screen picker). */
+export const AI_NATIVE_READ = `${AI_NATIVE_ROOT}/read-results`;
+
+/** 05 Read results bound to one session (the evidence it reads is the session's receipts). */
+export function readResultsPath(sessionId: string): string {
+  return `${AI_NATIVE_READ}/${encodeURIComponent(sessionId)}`;
 }
 
 /** 00 opened on its capability card (01's route chip links here). */
@@ -34,6 +43,14 @@ export const NAVIGATION_TARGETS = {
   ai_native_loop: () => AI_NATIVE_ROOT,
   ai_native_start: () => AI_NATIVE_START,
   ai_native_session: (ref: string | null) => (ref ? sessionPath(ref) : null),
+  /* 05 (spec 05 §5, §10): the run screens open through the Research link
+     builder, the one place that knows the run path table — same-origin, the
+     run id percent-encoded, nothing else carried. */
+  ai_native_read: (ref: string | null) => (ref ? readResultsPath(ref) : AI_NATIVE_READ),
+  evidence_hub: (ref: string | null) => (ref ? runScreenPath(ref, "hub") : null),
+  execute_replay: (ref: string | null) => (ref ? runScreenPath(ref, "execute") : null),
+  /* `Send to full verification`: New Run. The run binding is not carried in this wave (gap). */
+  new_run: () => `${QUANTBT_ROOT}/runs/new`,
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;
