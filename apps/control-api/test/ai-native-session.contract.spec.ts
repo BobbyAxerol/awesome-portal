@@ -79,6 +79,17 @@ const evidenceCard = {
   data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h", oos_observation_count: null },
   claims: "NOT_READ", open_path: `/research/quantbt/runs/${EVIDENCE_RUN}/evidence`,
 };
+/** S2 read receipt (DX-70): a second page of the Run Library, never complete while a continuation exists. */
+const readReceipt = {
+  kind: "READ_RECEIPT", operation_id: "researchRunLibraryListV1", group: "run_library_progress", source_kind: "REAL",
+  ref: {}, read_at_utc_ms: 1_790_282_700_000, complete: false, continuation: "cur_page_2", truncated: false, row_count: 10,
+};
+/** S2 lane conflict carried as data: the current-source lane refused with its lane state. */
+const laneReceipt = {
+  kind: "READ_RECEIPT", operation_id: "researchCurrentSourceSplitGetV1", group: "split_folds", source_kind: "REAL",
+  ref: { run_id: EVIDENCE_RUN, lane: "CURRENT_SOURCE" }, read_at_utc_ms: 1_790_282_700_000, complete: false, continuation: null, truncated: false,
+  absence: { code: "RESEARCH_CURRENT_SOURCE_CONFLICT", detail: "current-source lane refused: lane_state PENDING_RETENTION", lane_state: "PENDING_RETENTION" },
+};
 const events = [
   envelope(1, "turn.started", { step_index: 0, model_profile_ref: "profile_test_adapter_a", runtime_label: "TEST_ADAPTER", capability_revision: "cap_rev_0001", bridge_version: "bridge_test_0.1.0", continuation_of: "NONE" }),
   envelope(2, "text.delta", { step_index: 0, block_index: 0, text: "Reading the session context." }),
@@ -122,6 +133,9 @@ const SAMPLES: [component: string, schema: z.ZodTypeAny, sample: unknown][] = [
   ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, { ...snapshot, evidence_source: "REAL" }],
   ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, evidenceCard],
   ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, source_kind: "REAL", revision: `p13r1_${"d".repeat(64)}`, etag: null, readiness: "COMPLETE", availability: { state: "AVAILABLE", reason_code: null }, data: { dataset_id: null, symbol: null, timeframe: null, oos_observation_count: 2_000_000 } }],
+  ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, readReceipt],
+  ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, laneReceipt],
+  ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...readReceipt, complete: true, continuation: null, ref: { run_id: EVIDENCE_RUN, lane: "HISTORICAL", revision: `p13r1_${"d".repeat(64)}`, etag: `W/"p13h1_${"c".repeat(64)}"` } }],
   ["ContextPatchRequest", contract.AiNativeContextPatchRequestSchema, { expected_revision: 1, pin: [{ ref_kind: "DATASET", ref: "ds_1" }] }],
   ["ContextPatchResult", contract.AiNativeContextPatchResultSchema, { schema_version: "ai_native.context_patch.v1", session_id: id("ses"), context_revision: 2, manifest, pinned_refs: [] }],
   ["MessageSendRequest", contract.AiNativeMessageSendRequestSchema, { client_message_id: "cmsg-0001", idempotency_key: "idem-0002", text: "hello", mode: "ASK", context_revision: 1 }],
@@ -192,6 +206,9 @@ const ENUMS: [component: string, schema: z.ZodEnum<[string, ...string[]]>][] = [
   ["EventType", contract.AiNativeEventTypeSchema],
   ["AiNativeErrorCode", contract.AiNativeErrorCodeSchema],
   ["EvidenceSourceKind", contract.AiNativeEvidenceSourceKindSchema],
+  ["ReadGroup", contract.AiNativeReadGroupSchema],
+  ["ReadLane", contract.AiNativeReadLaneSchema],
+  ["ReadLaneState", contract.AiNativeReadLaneStateSchema],
 ];
 
 function objectOf(schema: z.ZodTypeAny): z.AnyZodObject {
@@ -513,6 +530,13 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, open_path: "https://example.com/research" }],
       ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, read_at_utc_ms: "2026-10-22T00:00:00Z" }],
       ["AiNativeEvent", contract.AiNativeEventSchema, envelope(16, "tool.call.completed", { ...(events[14].payload as object), card: { ...evidenceCard, source_kind: "MIXED" } })],
+      ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...readReceipt, complete: true }],
+      ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...readReceipt, continuation: null, complete: true, truncated: true }],
+      ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...readReceipt, operation_id: "GET /api/v1/research/runs" }],
+      ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...readReceipt, group: "anything" }],
+      ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...laneReceipt, absence: { ...laneReceipt.absence, lane_state: "MAYBE" } }],
+      ["AiNativeReadReceipt", contract.AiNativeReadReceiptSchema, { ...readReceipt, workspace_id: "ws-main" }],
+      ["AiNativeEvent", contract.AiNativeEventSchema, envelope(16, "tool.call.completed", { ...(events[14].payload as object), card: { ...readReceipt, complete: true } })],
     ];
     for (const [component, schema, sample] of rejected) {
       expect(openApiValidator(DOCUMENT, component).check(sample), component).toBe(false);

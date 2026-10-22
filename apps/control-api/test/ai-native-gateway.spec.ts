@@ -1212,8 +1212,10 @@ async function pinRun(h: ReturnType<typeof harness>, sessionId: string, ref = PI
 
 describe("AI Native NA-05 · research.read_evidence through the gateway", () => {
   it("registers research.read_evidence as a READ tool with a strict rrun_ argument schema (DX-62)", () => {
-    expect(toolsForMode("ASK").map((tool) => tool.name)).toEqual(["research.read_session_context", "research.read_evidence"]);
-    expect(toolsForMode("BUILD").map((tool) => tool.name)).toEqual(["research.read_session_context", "research.read_evidence"]);
+    // S2 appends research READ tools after these two (DX-69); the NA-05 head of the catalog is unchanged.
+    expect(toolsForMode("ASK").map((tool) => tool.name).slice(0, 2)).toEqual(["research.read_session_context", "research.read_evidence"]);
+    // S2 appends research READ tools after these two (DX-69); the NA-05 head of the catalog is unchanged.
+    expect(toolsForMode("BUILD").map((tool) => tool.name).slice(0, 2)).toEqual(["research.read_session_context", "research.read_evidence"]);
     const check = (args: unknown) => checkToolCall({ name: "research.read_evidence", arguments: args, arguments_complete: true }, "ASK");
     expect(check({ run_id: PINNED_RUN })).toMatchObject({ ok: true, tool: { effect_class: "READ_AUTHORIZED", arguments_schema_ref: "ai_native.tool.read_evidence.args.v1" } });
     expect(check({ run_id: PINNED_RUN, sections: ["core", "summary"] }).ok).toBe(true);
@@ -1282,7 +1284,7 @@ describe("AI Native NA-05 · research.read_evidence through the gateway", () => 
       name: "research.read_evidence", outcome: "SUCCEEDED", failure_code: null,
       summary: `Read FIXTURE evidence of ${PINNED_RUN}: readiness ${FIXTURE_HUB.readiness}, availability ${FIXTURE_HUB.availability.state}`,
     });
-    const card = completed?.type === "tool.call.completed" ? completed.payload.card : undefined;
+    const card = completed?.type === "tool.call.completed" && completed.payload.card?.kind === "EVIDENCE" ? completed.payload.card : undefined;
     expect(card).toEqual({
       kind: "EVIDENCE",
       source_kind: "FIXTURE",
