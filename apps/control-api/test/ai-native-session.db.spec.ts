@@ -1,5 +1,5 @@
 /**
- * AI Native ANX-01 PostgreSQL proof on a disposable database (migration 100).
+ * AI Native ANX-01 PostgreSQL proof on a disposable database (migration 145).
  *
  * Skips cleanly without `TEST_DATABASE_URL`. Proves: the migration applies
  * with append-only guards and least-privilege grants, event sequences stay
@@ -68,7 +68,7 @@ describe.skipIf(!baseUrl)("AI Native ANX-01 · disposable PostgreSQL", () => {
     try { await admin.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`); } finally { await admin.end(); }
   });
 
-  it("applies migration 100 with append-only guards and least-privilege runtime grants", async () => {
+  it("applies migration 145 with append-only guards and least-privilege runtime grants", async () => {
     const shape = await database.query<Record<string, boolean>>(`
       SELECT
         to_regclass('ai_native.sessions') IS NOT NULL AS sessions,

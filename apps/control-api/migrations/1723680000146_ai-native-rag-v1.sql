@@ -1,13 +1,13 @@
 -- AI Native Loop ANX-02 · bounded per-workspace lexical index (S2 DX-71,
 -- HF-V11-19, status PROPOSED).
 --
--- Additive to migration 100.  The index holds identifiers a research
+-- Additive to migration 145.  The index holds identifiers a research
 -- conversation may name (run ids and labels, alpha ids, names and version
 -- ids, modes, strategy ids, reason codes, parameter names) copied from
 -- allowlisted Research reads of the same workspace.  It holds no metric,
 -- no series, no artifact byte, no provider payload and no credential, and
 -- it has no foreign key into `research.*` (refs are text, like migration
--- 100).  It is never semantic: search is a case-insensitive token/prefix
+-- 145).  It is never semantic: search is a case-insensitive token/prefix
 -- match done by the application.
 --
 -- A build is immutable.  A rebuild inserts a new build row and its entries;
@@ -72,7 +72,7 @@ CREATE TRIGGER ai_native_lexical_index_same_workspace_guard
 BEFORE INSERT ON ai_native.lexical_index
 FOR EACH ROW EXECUTE FUNCTION ai_native.lexical_index_same_workspace();
 
--- Append-only guards, the same function as migration 100.
+-- Append-only guards, the same function as migration 145.
 CREATE TRIGGER ai_native_lexical_index_builds_append_only_guard
 BEFORE UPDATE OR DELETE ON ai_native.lexical_index_builds
 FOR EACH ROW EXECUTE FUNCTION ai_native.prevent_append_only_mutation();

@@ -18,7 +18,7 @@
  *
  * Build and invalidation: a build is an immutable set of at most 5 000
  * entries stored append-only (`ai_native.lexical_index_builds` +
- * `ai_native.lexical_index`, migration 101). Before each search the index
+ * `ai_native.lexical_index`, migration 146). Before each search the index
  * probes the first run-library page and computes a content fingerprint
  * (`lx1_<sha256>` over the row totals, status counts, claim ledger, filter
  * catalog, the first page's run ids with their source update times, and the
@@ -359,7 +359,7 @@ const LEXICAL_DB_BUDGET = Object.freeze({
   statementTimeoutMs: 2_000,
 });
 
-/** PostgreSQL store over migration 101; runtime role `portal_research_runtime` (SELECT, INSERT only). */
+/** PostgreSQL store over migration 146; runtime role `portal_research_runtime` (SELECT, INSERT only). */
 @Injectable()
 export class AiNativeLexicalIndexRepository implements LexicalIndexStore {
   private readonly admission = new BoundedResearchReadAdmission<AiNativeReadError>({

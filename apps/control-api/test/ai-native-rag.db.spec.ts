@@ -1,8 +1,8 @@
 /**
  * S2-B2 · lexical index PostgreSQL proof on a disposable database
- * (migration 101, DX-71, HF-V11-12/19).
+ * (migration 146, DX-71, HF-V11-12/19).
  *
- * Skips cleanly without `TEST_DATABASE_URL`. Proves: migration 101 applies
+ * Skips cleanly without `TEST_DATABASE_URL`. Proves: migration 146 applies
  * with append-only guards and SELECT/INSERT-only runtime grants, an entry
  * can never point at another workspace's build, the repository round-trips
  * a build and answers token candidates scoped by workspace and build, the
@@ -79,7 +79,7 @@ describe.skipIf(!baseUrl)("AI Native S2-B2 · lexical index on disposable Postgr
     try { await admin.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`); } finally { await admin.end(); }
   });
 
-  it("applies migration 101 with append-only guards and SELECT/INSERT-only runtime grants", async () => {
+  it("applies migration 146 with append-only guards and SELECT/INSERT-only runtime grants", async () => {
     const shape = await database.query<Record<string, boolean>>(`
       SELECT
         to_regclass('ai_native.lexical_index_builds') IS NOT NULL AS builds,
