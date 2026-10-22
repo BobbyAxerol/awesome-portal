@@ -346,7 +346,8 @@ describe("S3-B1 contract · OpenAPI components agree with zod", () => {
       expect((contract as unknown as Record<string, unknown>)[`${name}ResponseSchema`], name).toBeInstanceOf(z.ZodType);
     }
     expect(contract.AiNativeContextRefKindSchema.options.slice(-3)).toEqual(["MARKET", "CLOCK", "RANGE"]);
-    expect(contract.AiNativeEffectClassSchema.options.at(-1)).toBe("ANALYZE_BOUNDED");
+    // S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE, REGISTER_DRAFT after ANALYZE_BOUNDED.
+    expect(contract.AiNativeEffectClassSchema.options.slice(5, 6)).toEqual(["ANALYZE_BOUNDED"]);
   });
 
   it("keeps an approval interaction exactly GRANT_ONE_ANALYSIS with its approval block, and nothing else", () => {
@@ -807,7 +808,9 @@ describe("S3-B1 · analysis tools", () => {
 
   it("appends four catalog rows with strict v1 arguments and registry entries", () => {
     const expected = [["market.resolve_context", "READ_AUTHORIZED"], ["market.read_bars", "READ_AUTHORIZED"], ["market.find_episodes", "ANALYZE_BOUNDED"], ["analysis.execute", "ANALYZE_BOUNDED"]];
-    expect(AI_NATIVE_TOOL_CATALOG.slice(-4).map((tool) => [tool.name, tool.effect_class])).toEqual(expected);
+    // S4-B1 appends the draft tools after these four rows.
+    const start = AI_NATIVE_TOOL_CATALOG.findIndex((tool) => tool.name === "market.resolve_context");
+    expect(AI_NATIVE_TOOL_CATALOG.slice(start, start + 4).map((tool) => [tool.name, tool.effect_class])).toEqual(expected);
     for (const [name] of expected) {
       expect(aiNativeToolRegistry()[name!], name).toBeDefined();
       expect(checkToolCall({ name, arguments: { workspace_id: WS }, arguments_complete: true }, "ASK")).toMatchObject({ ok: false, failure_code: "TOOL_ARGUMENTS_INVALID" });

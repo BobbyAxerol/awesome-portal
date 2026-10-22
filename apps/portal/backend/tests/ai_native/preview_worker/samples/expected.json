@@ -1,0 +1,29 @@
+{
+ "job.preview.forbidden_import.json": {
+  "status": "FAILED",
+  "terminal_reason": "PREVIEW_SOURCE_REJECTED"
+ },
+ "job.preview.overlap.json": {
+  "differing_bars": 0,
+  "status": "SUCCEEDED",
+  "terminal_reason": null
+ },
+ "job.preview.prefix_invariance.json": {
+  "differing_bars": 0,
+  "status": "SUCCEEDED",
+  "terminal_reason": null
+ },
+ "job.preview.refactor_parity.json": {
+  "differing_bars": 0,
+  "status": "SUCCEEDED",
+  "terminal_reason": null
+ },
+ "job.preview.single_function.json": {
+  "status": "FAILED",
+  "terminal_reason": "PREVIEW_LOADER_UNAVAILABLE"
+ },
+ "job.preview.target.json": {
+  "status": "SUCCEEDED",
+  "terminal_reason": null
+ }
+}

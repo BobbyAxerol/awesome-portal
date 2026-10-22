@@ -174,7 +174,7 @@ def run_cli(job: dict[str, Any] | Path, *extra: str, env: dict[str, str] | None 
             job_path = tmpdir / "job.json"
             job_path.write_text(json.dumps(job), encoding="utf-8")
         out = tmpdir / "result.json"
-        cmd = [sys.executable, "-I", str(WORKER_ROOT / "worker.py"), "--job", str(job_path), "--out", str(out), *extra]
+        cmd = [sys.executable, "-I", "-B", str(WORKER_ROOT / "worker.py"), "--job", str(job_path), "--out", str(out), *extra]
         full_env = dict(os.environ)
         full_env.update(env or {})
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=full_env, cwd=tmp)

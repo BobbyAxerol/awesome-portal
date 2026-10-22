@@ -131,7 +131,7 @@ class CliStops(unittest.TestCase):
             out = Path(tmp) / "out.json"
             running = Path(tmp) / "running.json"
             job_path.write_text(json.dumps(heavy_job(wall_ms=60000)))
-            proc = subprocess.Popen([sys.executable, "-I", str(s.WORKER_ROOT / "worker.py"), "--job", str(job_path),
+            proc = subprocess.Popen([sys.executable, "-I", "-B", str(s.WORKER_ROOT / "worker.py"), "--job", str(job_path),
                                      "--out", str(out), "--running-out", str(running), "--no-rlimit"], cwd=tmp)
             deadline = time.monotonic() + 60
             while not running.exists() and proc.poll() is None and time.monotonic() < deadline:
@@ -164,7 +164,7 @@ class CliStops(unittest.TestCase):
                     "run_job.validate_job = validate\n"
                     "sys.exit(run_job.main(['--job', %r, '--out', %r, '--no-rlimit']))\n"
                     ) % (str(s.WORKER_ROOT), str(job_path), str(out))
-            proc = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60)
+            proc = subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True, timeout=60)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             r = json.loads(out.read_text())
         self.assertEqual(r["status"], "CANCELLED")
@@ -199,7 +199,7 @@ class CliStops(unittest.TestCase):
                 "assert enf['rlimit_as']['state'] == 'ENFORCED', enf\n"
                 "try:\n    b = bytearray(512 * 1024 * 1024)\n    print('ALLOCATED')\n"
                 "except MemoryError:\n    print('MEMORY_ERROR')\n") % str(s.WORKER_ROOT)
-        out = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60)
+        out = subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True, timeout=60)
         self.assertIn("MEMORY_ERROR", out.stdout, out.stderr)
 
 

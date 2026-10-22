@@ -10,8 +10,8 @@ import { AI_NATIVE_CODES, AI_NATIVE_COPY, toAiNativeRefusal } from "../api/aiNat
 
 describe("AI Native refusals", () => {
   it("classifies every contract code", () => {
-    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs). */
-    expect(AI_NATIVE_CODES).toHaveLength(44);
+    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs) + 36 of S4 (DX-127 drafts, proposals, preview, validation, registration). */
+    expect(AI_NATIVE_CODES).toHaveLength(80);
   });
 
   it("reads the wave-2 refusals in their own words, 403/404 still one neutral sentence", () => {

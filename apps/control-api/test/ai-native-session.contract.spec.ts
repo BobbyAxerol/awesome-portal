@@ -12,6 +12,9 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import * as contract from "../src/ai-native/session.contract";
+// S4-B1: the drafts API zod lives in its own contract file (it imports session.contract, never the reverse).
+import * as draftsContract from "../src/ai-native/drafts/drafts.contract";
+import * as authoringContract from "../src/ai-native/authoring/authoring.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -344,7 +347,9 @@ describe("AI Native session contract · responses and events", () => {
     expect(parse({ approval: "VALID" })).toBe(false);
     expect(parse({ evidence: "AVAILABLE" })).toBe(false);
     expect(parse({ run: "COMPLETED" })).toBe(false);
-    expect(parse({ draft_validation: "PASS" })).toBe(false);
+    // S4-B1 (DX-124): draft_validation is the derived enum now; a value outside it is still refused.
+    expect(parse({ draft_validation: "PASS" })).toBe(true);
+    expect(parse({ draft_validation: "MAYBE" })).toBe(false);
   });
 
   it("carries the persisted Ask / Build mode in the snapshot context (F2-05) and typed invalidation components (F2-04)", () => {
@@ -361,12 +366,15 @@ describe("AI Native session contract · responses and events", () => {
     expect(invalidated({ snapshot_revision: 3, reason_code: "INTERACTION_CHANGED" })).toBe(true);
     expect(invalidated({ snapshot_revision: 3, reason_code: "ATTEMPT_ENDED" })).toBe(true);
     expect(invalidated({ snapshot_revision: 3, reason_code: "SOMETHING_ELSE" })).toBe(false);
-    expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED"]);
+    // S4-B1 (DX-127) appends AUTHORING_CHANGED; no new event type.
+    expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED"]);
   });
 
   it("names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)", () => {
     expect(contract.AiNativeActionIdSchema.options).toEqual([
       "conversation.send", "context.update", "tasks.control", "interactions.reply", "navigation.resolve", "turns.retry",
+      // S4-B1 (DX-127): the authoring Portal actions.
+      "drafts.create", "drafts.save_revision", "proposal.apply", "proposal.reject", "draft.restore", "preview.request", "authoring.validate", "alpha.register_draft",
     ]);
     const retry = {
       action_id: "turns.retry", target_ref: "trn_aaaaaaaaaaaaaaaaaaaa", context_revision: 1, enabled: true, reason_code: "AI_NATIVE_REASON_NONE",
@@ -484,11 +492,32 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeMarketContextEpisodesV1",
       "aiNativeMarketContextGetV1",
       "aiNativeMarketContextResolveV1",
+      // S4-B1 (S4_COMMON routes 1-11): drafts, revisions, restore, proposals.
+      "aiNativeDraftCreateV1",
+      "aiNativeDraftGetV1",
+      "aiNativeDraftListV1",
+      "aiNativeDraftRestoreV1",
+      "aiNativeDraftRevisionCreateV1",
+      "aiNativeDraftRevisionGetV1",
+      "aiNativeDraftRevisionListV1",
+      "aiNativeProposalApplyV1",
+      "aiNativeProposalGetV1",
+      "aiNativeProposalListV1",
+      "aiNativeProposalRejectV1",
+      // S4-B2 (S4_COMMON routes 12-19): previews, Check candidate, Register as draft, sources.
+      "aiNativeAuthoringRegistrationCreateV1",
+      "aiNativeAuthoringRegistrationGetV1",
+      "aiNativeAuthoringSourcesListV1",
+      "aiNativeAuthoringValidationCreateV1",
+      "aiNativeAuthoringValidationGetV1",
+      "aiNativePreviewCreateV1",
+      "aiNativePreviewGetV1",
+      "aiNativePreviewListV1",
     ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {
-    const exports = contract as unknown as Record<string, unknown>;
+    const exports = { ...contract, ...draftsContract, ...authoringContract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);

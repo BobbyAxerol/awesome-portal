@@ -51,7 +51,7 @@ class Samples(unittest.TestCase):
         path = all_samples()[0]
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "r.json"
-            proc = subprocess.run([sys.executable, "-E", "-s", "-m", "ai_native_analysis.run_job", "--job", str(path),
+            proc = subprocess.run([sys.executable, "-E", "-s", "-B", "-m", "ai_native_analysis.run_job", "--job", str(path),
                                    "--out", str(out), "--no-rlimit"], cwd=s.WORKER_ROOT, capture_output=True, text=True,
                                   timeout=60)
             self.assertEqual(proc.returncode, 0, proc.stderr)

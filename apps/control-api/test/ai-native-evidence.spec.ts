@@ -43,6 +43,7 @@ import {
   AiNativeEvidenceCardSchema,
   AiNativeSessionSnapshotSchema,
   type AiNativeEvent,
+  type AiNativeReadReceipt,
 } from "../src/ai-native/session.contract";
 import { AiNativeMemoryStore } from "../src/ai-native/session.memory-store";
 import { AiNativeSessionService } from "../src/ai-native/session.service";
@@ -252,7 +253,8 @@ describe("AI Native NA-05 · executor bounds and refusals (DX-62, DX-64)", () =>
     expect(Object.keys(parsed)).toEqual(["source_kind", "run_id", "workspace_id", "revision", "etag", "claims", "core"]);
     // Verbatim: the OOS count is the Hub's integer and a null label stays null.
     expect(parsed.core.data).toEqual({ dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: null, oos_observation_count: 4_321 });
-    expect(whole.card?.read_at_utc_ms).toBe(1_790_500_000_000);
+    // S4-B1: the card union now holds PROPOSAL / PREVIEW_RECEIPT (no read time); this read returns a READ_RECEIPT.
+    expect((whole.card as AiNativeReadReceipt | undefined)?.read_at_utc_ms).toBe(1_790_500_000_000);
   });
 
   it("labels the fixture reader FIXTURE and rewrites only the run id", async () => {
