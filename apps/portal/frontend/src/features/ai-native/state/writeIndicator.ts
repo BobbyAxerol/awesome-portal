@@ -56,8 +56,7 @@ import { exposureSummary, LESSON_NO_ALPHA, LESSON_NO_ASSERTION } from "./readRes
 export const SCREEN_TITLE = "Write indicator";
 export const SCREEN_TITLE_RANGE = "Ask about a range";
 export const CTA_LABEL = "Apply change";
-export const CTA_TITLE = "proposal.apply · one checkpoint for source and plot refs · not registered";
-export const CTA_REASON = "nothing to apply · analysis only";
+// S4-A1: the CTA title and its disabled reasons are composed by `pathAView` (state/drafts.ts) from the proposal axis.
 export const COLD_HEAD = "source UNBOUND · no source pinned · chat and analysis work without one";
 export const COLD_LINES = [
   "an E1 analysis needs data only · no alpha, no registry entry, no signal_notional",
@@ -69,8 +68,9 @@ export const COLD_TITLES = {
   pick: "opens the source picker · registered sources open read-only",
   import: "/research/quantbt/alpha-import",
 } as const;
-/** DX-99 / DX-86: Path A controls exist on the page, disabled with their typed reason. */
+/** DX-99 / DX-86: a control that exists on the page but not in this wave, disabled with its typed reason. */
 export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";
+/** Path B `Draft a source from this` (AnalysisCard) is still not offered: S4-A1 enables only the Path A cold entry, card and dock. */
 export const DRAFTS_IN_S4 = `${NOT_IN_WAVE} · drafts and source proposals arrive in S4`;
 export const DOCK_STATUS_UNBOUND = "source UNBOUND · no draft";
 export const INPUTS_NA = "Inputs · NOT_APPLICABLE · no source pinned";
@@ -78,12 +78,7 @@ export const PLOTS_NA = "plot binding · NOT_APPLICABLE · no source pinned";
 export const CONSOLE_HEAD = "published log only · source has no IO";
 export const CONSOLE_PREVIEW = "preview · UNBOUND · no source";
 export const CONSOLE_PARSE = "parse · NOT_RUN · Check runs on 03";
-export const DOCK_TOOLS: readonly { label: string; reason: string }[] = [
-  { label: "Check", reason: "Check runs on 03 · Refine" },
-  { label: "Update chart", reason: "no source · nothing bound to redraw" },
-  { label: "Review changes", reason: "no source · no changes" },
-  { label: "Run with QuantBT", reason: "runs go through 04 Verify" },
-];
+// S4-A1: the dock toolbar (Check, Update chart, Review changes, Run with QuantBT) is drawn by `usePathA` (screens/WritePathA.tsx).
 export const FIXTURE_BADGE = "FIXTURE BARS · synthetic";
 export const NEXT_STUDY = "Next: test the claim, or pick a source to build";
 export const NEXT_AGENT = "Next: test the claim → 03 Refine";

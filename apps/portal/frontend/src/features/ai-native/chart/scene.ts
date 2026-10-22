@@ -32,6 +32,7 @@ import type {
 } from "./chartScene";
 
 type AiNativePlotBinding = components["schemas"]["AiNativePlotBinding"];
+type AiNativePreview = components["schemas"]["AiNativePreview"]; // S4-A1
 
 /* ------------------------------------------------------------ copy */
 
@@ -51,10 +52,11 @@ export interface PreviewPointInput {
   index: number;
   value: string | null;
   state: "VALUE" | "WARMUP";
-  history_spans_gap?: boolean;
+  /* S4-A1: the generated AiNativePreviewPoint publishes `boolean | null`. */
+  history_spans_gap?: boolean | null;
 }
 
-/** The fields of the frozen `AiNativePreview` the scene reads. */
+/** The fields of the frozen `AiNativePreview` the scene reads (S4-A1: the generated `AiNativePreview` is passed as is; see `asPreviewInput`). */
 export interface PreviewInput {
   preview_id: string;
   status: string;
@@ -69,6 +71,11 @@ export interface PreviewInput {
   };
   series: { role: string; points_page: { points: PreviewPointInput[]; next_cursor: string | null } }[];
   failure: { code: string; message: string } | null;
+}
+
+// S4-A1: the generated preview read model is a PreviewInput (compile-time check, no copy, no cast).
+export function asPreviewInput(preview: AiNativePreview): PreviewInput {
+  return preview;
 }
 
 export interface PreviewLayerInput {

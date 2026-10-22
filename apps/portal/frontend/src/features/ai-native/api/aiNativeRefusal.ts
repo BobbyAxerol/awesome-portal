@@ -298,3 +298,21 @@ export function aiNativeRefusalState(refusal: AiNativeRefusal, retainsContent = 
     retainsContent,
   };
 }
+
+// S4-A2 F-05b
+/**
+ * An optional retry hint for a screen that wants it (03 refusal line):
+ * `try again in <n> s` from the `Retry-After` header a typed client error
+ * kept (seconds, verbatim) or else from `details.retry_after_ms`. Additive:
+ * `toAiNativeRefusal` and every other screen's generic sentence are unchanged.
+ */
+export function retryHint(error: unknown): string | null {
+  const typed = error as { retryAfterSeconds?: unknown; details?: { retry_after_ms?: unknown } | null } | null;
+  if (typed && typeof typed.retryAfterSeconds === "string" && /^[0-9]{1,6}$/.test(typed.retryAfterSeconds)) {
+    return `try again in ${typed.retryAfterSeconds} s`;
+  }
+  const ms = typed?.details?.retry_after_ms;
+  if (typeof ms === "number" && Number.isInteger(ms) && ms >= 0) return `try again in ${Math.ceil(ms / 1000)} s`;
+  return null;
+}
+// end S4-A2 F-05b

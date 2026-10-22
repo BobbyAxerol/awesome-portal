@@ -1,0 +1,285 @@
+/**
+ * AI Native Loop — source editor of one workspace revision (S4-A1, DX-130;
+ * spec 02 §2 "Registered source, read-only", §10 "Unsaved buffer is local
+ * with an indicator"; guide G:208-220 head CAS). Shared with screen 03
+ * (S4-A2).
+ *
+ * A `<textarea name="Source">` with a mono line gutter, no editor library.
+ * The buffer lives in this component only; it is never written to browser
+ * storage and never sent anywhere but through `onSave`, which the screen
+ * binds to `drafts.save_revision` with `expected_head_revision_id` = the
+ * revision this buffer was opened from (CAS, DX-113).
+ *
+ * A 409 `DRAFT_HEAD_CONFLICT` answer keeps the buffer, prints the current
+ * head the server named, and offers `Reload <dr>`; reloading is the user's
+ * click, never automatic, and nothing is overwritten on the server.
+ * Registered bytes are read-only (`read-only · registered bytes · edits open
+ * a child draft`); the only way to change them is a child draft.
+ *
+ * What this file never does: save on its own, retry a save, merge two
+ * buffers, compute a digest it then claims, or hold any authority in
+ * browser storage.
+ */
+
+import { useEffect, useId, useRef, useState } from "react";
+
+/** The revision whose exact bytes the editor opens (the head, or a registered version read-only). */
+export interface SourceEditorRevision {
+  /** `dr_…` of a workspace revision, or the id the read model gives a registered version. */
+  revision_id: string;
+  source_text: string;
+  /** `sha256:<hex>` as published. */
+  source_digest: string;
+}
+
+/** What one save attempt came back with; the screen maps the API answer onto it. */
+export type SourceSaveOutcome =
+  | { kind: "SAVED"; revisionId: string }
+  | {
+      kind: "CONFLICT";
+      currentHeadRevisionId: string | null;
+      currentHeadSeq: number | null;
+      currentHeadDigest: string | null;
+    }
+  | { kind: "REFUSED"; code: string | null; message: string };
+
+export interface SourceEditorProps {
+  /** null = no source pinned (the editor says so and offers nothing). */
+  revision: SourceEditorRevision | null;
+  /** READ_ONLY for registered bytes (DX-118); EDIT for a workspace head the actor may write. */
+  mode: "EDIT" | "READ_ONLY";
+  /**
+   * Save the buffer as a new revision on top of `expectedHeadRevisionId`
+   * (`drafts.save_revision`). The editor never calls it twice for one click
+   * and never retries; the caller keeps one idempotency key per intent.
+   */
+  onSave?: (sourceText: string, expectedHeadRevisionId: string) => Promise<SourceSaveOutcome>;
+  /** The user asked for the current head after a conflict; the caller refetches. */
+  onReloadHead?: () => void;
+  /** Read-only mode: open a child draft (`drafts.create` origin PARENT_REVISION). */
+  onBranch?: () => void;
+  /** A block on Save that is not the editor's own (for example a flag off); shown as text. */
+  saveBlockedReason?: string | null;
+  /** Accessible name of the textarea; default `Source` (the textarea name is always `Source`). */
+  label?: string;
+  /** Visible rows of the textarea. */
+  rows?: number;
+}
+
+/** First 8 hex characters of a `sha256:` digest, for a mono chip (`sha256:03bd2225…`). */
+export function shortDigest(digest: string | null | undefined): string {
+  if (!digest) return "digest not published";
+  const hex = digest.startsWith("sha256:") ? digest.slice(7) : digest;
+  return `sha256:${hex.slice(0, 8)}…`;
+}
+
+function lineCount(text: string): number {
+  if (text === "") return 1;
+  return text.split("\n").length;
+}
+
+interface Conflict {
+  currentHeadRevisionId: string | null;
+  currentHeadSeq: number | null;
+  currentHeadDigest: string | null;
+}
+
+export function SourceEditor({
+  revision: revisionProp,
+  mode,
+  onSave,
+  onReloadHead,
+  onBranch,
+  saveBlockedReason = null,
+  label = "Source",
+  rows = 14,
+}: SourceEditorProps) {
+  /* A caller that has not read the revision yet may pass undefined: the same as null. */
+  const revision = revisionProp ?? null;
+  const statusId = useId();
+  const gutter = useRef<HTMLPreElement | null>(null);
+  /** The revision the buffer was opened from: the CAS base of the next save. */
+  const [base, setBase] = useState<SourceEditorRevision | null>(revision);
+  const [buffer, setBuffer] = useState<string>(revision?.source_text ?? "");
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [refusal, setRefusal] = useState<{ code: string | null; message: string } | null>(null);
+  /** A revision id the buffer adopts when the read model returns it (after Save or Reload). */
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+
+  const dirty = base !== null && buffer !== base.source_text;
+  const readOnly = mode === "READ_ONLY";
+
+  // A new revision from the read model replaces a clean buffer; a dirty
+  // buffer is kept until the user reloads (never overwritten silently).
+  useEffect(() => {
+    if (revision === null) {
+      if (!dirty) {
+        setBase(null);
+        setBuffer("");
+      }
+      return;
+    }
+    const adopt =
+      base === null ||
+      (awaiting !== null && revision.revision_id === awaiting) ||
+      (awaiting === null && !dirty && revision.revision_id !== base.revision_id);
+    if (adopt) {
+      setBase(revision);
+      setBuffer(revision.source_text);
+      setConflict(null);
+      setRefusal(null);
+      setAwaiting(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision?.revision_id, revision?.source_text, awaiting]);
+
+  if (revision === null && base === null) {
+    return (
+      <div className="an-src-editor" data-source-editor="UNBOUND">
+        <p className="an-src-status mono">source UNBOUND · no draft</p>
+      </div>
+    );
+  }
+
+  const headMoved = revision !== null && base !== null && revision.revision_id !== base.revision_id && dirty;
+  const lines = lineCount(buffer);
+  const gutterText = Array.from({ length: lines }, (_, i) => String(i + 1)).join("\n");
+
+  const save = async () => {
+    if (!onSave || base === null || saving || !dirty) return;
+    setSaving(true);
+    setRefusal(null);
+    try {
+      const outcome = await onSave(buffer, base.revision_id);
+      if (outcome.kind === "CONFLICT") {
+        setConflict({
+          currentHeadRevisionId: outcome.currentHeadRevisionId,
+          currentHeadSeq: outcome.currentHeadSeq,
+          currentHeadDigest: outcome.currentHeadDigest,
+        });
+      } else if (outcome.kind === "REFUSED") {
+        setRefusal({ code: outcome.code, message: outcome.message });
+      } else {
+        setConflict(null);
+        // The saved bytes become the base once the read model returns the new head.
+        setAwaiting(outcome.revisionId);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reload = () => {
+    const target = conflict?.currentHeadRevisionId ?? revision?.revision_id ?? null;
+    if (revision !== null && (target === null || revision.revision_id === target)) {
+      setBase(revision);
+      setBuffer(revision.source_text);
+      setConflict(null);
+      setAwaiting(null);
+      return;
+    }
+    setAwaiting(target);
+    onReloadHead?.();
+  };
+
+  const saveReason = readOnly
+    ? null
+    : saveBlockedReason ?? (onSave ? (dirty ? null : "nothing to save · buffer equals the revision") : "save not offered here");
+  const reloadTarget = conflict?.currentHeadRevisionId ?? revision?.revision_id ?? null;
+
+  return (
+    <div className="an-src-editor" data-source-editor={readOnly ? "READ_ONLY" : "EDIT"} data-dirty={dirty || undefined}>
+      {readOnly ? (
+        <div className="an-src-banner mono" role="note" data-read-only-banner>
+          read-only · registered bytes · edits open a child draft
+          {onBranch ? (
+            <button type="button" className="an-btn quiet" onClick={onBranch} title="opens a child draft · registered bytes stay immutable">
+              Branch to edit
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="an-src-bar">
+        <span className="mono" data-source-base>
+          {base ? `${base.revision_id} · ${shortDigest(base.source_digest)}` : "no revision"}
+        </span>
+        <span
+          id={statusId}
+          className={`an-chip ${dirty ? "gold dash" : "grey"}`}
+          data-buffer-state={dirty ? "UNSAVED" : "SAVED"}
+          title={dirty ? "unsaved buffer · kept in this tab only · Save writes a new revision" : "buffer equals the revision bytes"}
+        >
+          {readOnly ? "read-only" : dirty ? "unsaved · local buffer" : `saved · ${base?.revision_id ?? ""}`}
+        </span>
+        <span className="mono an-src-lines">{`${lines} lines`}</span>
+        {readOnly ? null : (
+          <span className="an-action">
+            <button
+              type="button"
+              className="an-btn"
+              disabled={saveReason !== null || saving}
+              aria-busy={saving || undefined}
+              aria-describedby={statusId}
+              title={base ? `drafts.save_revision · new checkpoint on ${base.revision_id} (CAS) · not registered` : undefined}
+              onClick={() => void save()}
+            >
+              Save
+            </button>
+            {saveReason !== null ? <span className="an-reason">{saveReason}</span> : null}
+          </span>
+        )}
+      </div>
+      {conflict ? (
+        <div className="an-src-conflict" role="alert" data-head-conflict>
+          <span className="mono">
+            {`head moved · current ${conflict.currentHeadRevisionId ?? "head not named"}${
+              conflict.currentHeadSeq !== null ? ` · seq ${conflict.currentHeadSeq}` : ""
+            } · ${shortDigest(conflict.currentHeadDigest)} · your buffer is kept · nothing was overwritten`}
+          </span>
+          <button
+            type="button"
+            className="an-btn quiet"
+            onClick={reload}
+            title="replaces this buffer with the current head bytes · your unsaved edits are dropped"
+          >
+            {`Reload ${reloadTarget ?? "head"}`}
+          </button>
+        </div>
+      ) : headMoved ? (
+        <div className="an-src-conflict" role="status" data-head-moved>
+          <span className="mono">{`head is now ${revision?.revision_id} · this buffer was opened on ${base?.revision_id} · Save will be refused (CAS)`}</span>
+          <button type="button" className="an-btn quiet" onClick={reload} title="replaces this buffer with the current head bytes · your unsaved edits are dropped">
+            {`Reload ${revision?.revision_id}`}
+          </button>
+        </div>
+      ) : null}
+      {refusal ? (
+        <p className="an-src-refusal mono" role="alert" data-save-refusal={refusal.code ?? "UNKNOWN"}>
+          {refusal.code ? `${refusal.code} · ${refusal.message}` : refusal.message}
+        </p>
+      ) : null}
+      <div className="an-src-body">
+        <pre className="an-src-gutter mono" aria-hidden="true" ref={gutter}>
+          {gutterText}
+        </pre>
+        <textarea
+          name="Source"
+          aria-label={label}
+          className="an-src-text mono"
+          value={buffer}
+          readOnly={readOnly}
+          aria-readonly={readOnly || undefined}
+          spellCheck={false}
+          autoComplete="off"
+          wrap="off"
+          rows={rows}
+          onChange={(event) => setBuffer(event.target.value)}
+          onScroll={(event) => {
+            if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop;
+          }}
+        />
+      </div>
+    </div>
+  );
+}

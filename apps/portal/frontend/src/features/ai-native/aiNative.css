@@ -1548,3 +1548,339 @@ a.an-btn:hover {
   font-size: 10.5px;
   color: var(--ink-soft);
 }
+
+/* S4-A1 · source editor (textarea + mono gutter) and LCS diff, shared with 03 */
+.an-src-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.an-src-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-src-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-src-lines {
+  color: var(--ink-soft);
+}
+.an-src-conflict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 3px 8px;
+  border: 1px solid var(--accent-2);
+  border-radius: var(--radius-sm);
+  font-size: 10.5px;
+  color: var(--ink);
+}
+.an-src-refusal {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--bad);
+}
+.an-src-status {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-src-body {
+  display: flex;
+  min-height: 0;
+  border: 1px solid var(--line-soft);
+  background: var(--paper);
+}
+.an-src-gutter {
+  flex: none;
+  width: 36px;
+  margin: 0;
+  padding: 6px 8px 6px 0;
+  overflow: hidden;
+  text-align: right;
+  font-size: 10.5px;
+  line-height: 17px;
+  color: var(--ink-faint);
+  border-right: 1px solid var(--line-soft);
+  user-select: none;
+}
+.an-src-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  resize: vertical;
+  font-size: 10.5px;
+  line-height: 17px;
+  color: var(--ink);
+  background: transparent;
+  white-space: pre;
+  overflow: auto;
+}
+.an-src-text[readonly] {
+  color: var(--ink-soft);
+}
+.an-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.an-diff-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-diff-note {
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+.an-diff-nav {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.an-diff-absent {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-diff-hunks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--paper);
+}
+.an-root button.an-diff-hunk-head {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 1px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-sunken);
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+.an-diff-hunk[data-active] .an-diff-hunk-head {
+  color: var(--ink);
+}
+.an-diff-lines {
+  font-size: 10.5px;
+}
+.an-diff-row {
+  display: flex;
+  height: 17px;
+  line-height: 17px;
+  white-space: pre;
+  padding: 0 6px;
+}
+.an-diff-row.add {
+  background: var(--good-bg);
+}
+.an-diff-row.del {
+  background: var(--bad-bg);
+}
+.an-diff-row[data-marked] {
+  box-shadow: inset 3px 0 0 var(--accent-2);
+}
+.an-diff-row .ln {
+  flex: none;
+  width: 28px;
+  margin-right: 6px;
+  text-align: right;
+  color: var(--ink-faint);
+  user-select: none;
+}
+.an-diff-row .sign {
+  flex: none;
+  width: 14px;
+  font-weight: 700;
+}
+.an-diff-row.add .sign {
+  color: var(--good);
+}
+.an-diff-row.del .sign {
+  color: var(--bad);
+}
+.an-diff-row .t {
+  color: var(--ink);
+}
+/* end S4-A1 editor/diff */
+
+/* S4-A2 · 03 Refine candidate: gate strip, gate line, Problems, cards, picker (tokens only) */
+.an-refine-gates {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.an-refine-gates .an-lbl {
+  margin-right: 2px;
+}
+.an-root button.an-gate-chip {
+  cursor: pointer;
+  letter-spacing: 1.5px;
+}
+.an-root button.an-gate-chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.an-gate-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+  margin-left: 6px;
+}
+.an-gate-line.ok {
+  color: var(--good);
+}
+.an-gate-line.fail {
+  color: var(--bad);
+}
+.an-refine-problems {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-refine-problem {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-refine-card-foot {
+  padding: 6px 9px 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.an-refine-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.an-refine-picker {
+  max-width: 640px;
+}
+.an-refine-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  font-size: 10.5px;
+}
+.an-refine-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 4px 8px;
+}
+.an-refine-pick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* S4-A2 F-05b: the gate row wraps as a whole; at ≤ 1440 the chips keep one line and the gate line takes its own full-width line (never one token per line). */
+.an-refine-gates {
+  flex-wrap: wrap;
+}
+.an-refine-gates .an-gate-chip {
+  flex: none;
+}
+@media (max-width: 1440px) {
+  .an-gate-line {
+    flex: 1 0 100%;
+    margin-left: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+/* end S4-A2 F-05b */
+/* end S4-A2 */
+
+/* S4-A1 · screen 02 Path A: source picker, dock source, inputs head, proposal card */
+.an-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+}
+.an-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.an-root button.an-picker-row {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 10.5px;
+  white-space: normal;
+}
+.an-path-a-source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.an-dock-inputs-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.an-proposal .af,
+.an-preview-receipt .af {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* end S4-A1 Path A */
+
+/* S4-A1 F-05a · PV8 #5: an id in a table header renders verbatim (mono, no case transform). */
+.an-table th.an-th-id {
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--font-mono);
+}
+/* end S4-A1 F-05a */

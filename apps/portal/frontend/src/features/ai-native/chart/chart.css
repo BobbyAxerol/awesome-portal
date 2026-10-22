@@ -208,3 +208,48 @@
     animation: none;
   }
 }
+
+/* S4-A1 F-05a · PV8 #2: inside the bounded `.an-chart` the chart fits its container: one legend row,
+   a plot region that takes the rest (panes fitted by `fit.ts`, scrolls below the readable minimum),
+   and the inspector with the keyboard cursor buttons always visible. */
+.an-chart > .an-cs {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.an-chart .an-cs-legend {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.an-chart .an-cs-chip {
+  flex: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.an-chart .an-cs-plot {
+  flex: 1 1 0;
+  min-height: 60px;
+  overflow-y: auto;
+}
+.an-chart .an-cs-inspector,
+.an-chart .an-cs-footer {
+  flex: none;
+}
+.an-chart .an-cs-inspector-rows {
+  max-height: 32px;
+  overflow-y: auto;
+}
+/* end S4-A1 F-05a */
+
+/* S4-A1 F-06 · PV8 r2: panes never shrink below their fitted height; when the minimums exceed the room the
+   plot body (only) scrolls, the legend row and the keyboard cursor buttons stay outside it. */
+.an-chart .an-cs-plot > .an-cs-pane {
+  flex: none;
+}
+.an-chart .an-cs-plot[data-chart-fit="scroll"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* end S4-A1 F-06 */

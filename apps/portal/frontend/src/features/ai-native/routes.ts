@@ -39,6 +39,25 @@ export function writePath(sessionId: string): string {
   return `${AI_NATIVE_WRITE}/${encodeURIComponent(sessionId)}`;
 }
 
+// S4-A2
+/** `/research/quantbt/ai-native/refine` — 03 Refine candidate, cold entry (no source: inline picker, chat usable). */
+export const AI_NATIVE_REFINE = `${AI_NATIVE_ROOT}/refine`;
+
+/** 03 Refine candidate bound to one session (its draft is the session's draft axis). */
+export function refinePath(sessionId: string): string {
+  return `${AI_NATIVE_REFINE}/${encodeURIComponent(sessionId)}`;
+}
+
+/**
+ * Router state 02 hands to 03 (`Next: check the candidate → 03 Refine`): the
+ * exact accepted revision the reader saw, never source text. It travels in
+ * history state, not the URL; 03 compares it with the draft head it reads.
+ */
+export interface RefineEntryState {
+  source_ref: { kind: "WORKSPACE_REVISION"; draft_id: string; revision_id: string; digest: string };
+}
+// end S4-A2
+
 /** 00 opened on its capability card (01's route chip links here). */
 export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
 
@@ -63,6 +82,8 @@ export const NAVIGATION_TARGETS = {
   alpha_import: () => `${QUANTBT_ROOT}/alpha-import`,
   /* 02 Write indicator, cold entry or bound to a session (target key `ai_native_write`, spec 02 header). */
   ai_native_write: (ref: string | null) => (ref ? writePath(ref) : AI_NATIVE_WRITE),
+  // S4-A2 · 03 Refine candidate, cold entry or bound to a session (target key `ai_native_refine`, spec 03 header).
+  ai_native_refine: (ref: string | null) => (ref ? refinePath(ref) : AI_NATIVE_REFINE),
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;

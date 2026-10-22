@@ -162,3 +162,64 @@ export type AiNativeAnalysisErrorDetails = NonNullable<AiNativeAnalysisErrorBody
 export type AiNativeAnalysisReceipt = S["AiNativeAnalysisReceipt"];
 export type AiNativeComputeAxis = S["AiNativeComputeAxis"];
 export type AiNativeInteractionApproval = S["AiNativeInteractionApproval"];
+
+/* ------------------------------------------------------------ S4-A1 · ANX-04
+ *
+ * Screen 02 Path A (S4_COMMON DX-111…DX-122, DX-127, DX-129 as S4-B1/B2
+ * generated them): workspace drafts with immutable revisions, proposals,
+ * restore, plot binding, previews, the picker read and the snapshot axes.
+ */
+export type AiNativeDraft = S["AiNativeDraft"];
+export type AiNativeDraftRevision = S["AiNativeDraftRevision"];
+export type AiNativeDraftRevisionHeader = S["AiNativeDraftRevisionHeader"];
+export type AiNativeDraftRevisionListPage = S["AiNativeDraftRevisionListPage"];
+export type AiNativeDraftListPage = S["AiNativeDraftListPage"];
+export type AiNativeDraftCreateRequest = S["AiNativeDraftCreateRequest"];
+export type AiNativeDraftOriginRequest = S["AiNativeDraftOriginRequest"];
+export type AiNativeDraftRevisionCreateRequest = S["AiNativeDraftRevisionCreateRequest"];
+export type AiNativeDraftRestoreRequest = S["AiNativeDraftRestoreRequest"];
+export type AiNativeDraftWriteReceipt = S["AiNativeDraftWriteReceipt"];
+export type AiNativeDraftsErrorBody = S["AiNativeDraftsError"];
+export type AiNativeDraftsErrorDetails = NonNullable<AiNativeDraftsErrorBody["details"]>;
+export type AiNativeProposal = S["AiNativeProposal"];
+export type AiNativeProposalDetail = S["AiNativeProposalDetail"];
+export type AiNativeProposalListPage = S["AiNativeProposalListPage"];
+export type AiNativeProposalApplyRequest = S["AiNativeProposalApplyRequest"];
+export type AiNativeProposalRejectRequest = S["AiNativeProposalRejectRequest"];
+export type AiNativeProposalCard = S["AiNativeProposalCard"];
+export type AiNativeProposalAxis = S["AiNativeProposalAxis"];
+export type AiNativeDraftAxis = S["AiNativeDraftAxis"];
+export type AiNativePreviewAxis = S["AiNativePreviewAxis"];
+export type AiNativePlotBinding = S["AiNativePlotBinding"];
+export type AiNativePreview = S["AiNativePreview"];
+export type AiNativePreviewPoint = S["AiNativePreviewPoint"];
+export type AiNativePreviewPins = S["AiNativePreviewPins"];
+export type AiNativePreviewPinValue = S["AiNativePreviewPinValue"];
+export type AiNativePreviewListPage = S["AiNativePreviewListPage"];
+export type AiNativePreviewCreateRequest = S["AiNativePreviewCreateRequest"];
+export type AiNativePreviewReceiptCard = S["AiNativePreviewReceiptCard"];
+export type AiNativeAuthoringSources = S["AiNativeAuthoringSources"];
+export type AiNativeAuthoringErrorBody = S["AiNativeAuthoringError"];
+/* end S4-A1 */
+
+/* ------------------------------------------------------------- S4-A2 · 03
+ *
+ * Screen 03 Refine candidate (S4_COMMON DX-118, DX-123…DX-125, DX-129) as
+ * S4-B2 generated them: Check candidate records with the upstream parse and
+ * gate receipts verbatim, Register DRAFT receipts and the typed authoring
+ * refusal details. Drafts, previews and the picker read reuse the S4-A1
+ * aliases above. Aliases only.
+ */
+// S4-A2
+export type AiNativeDraftValidationAxis = S["AiNativeDraftValidationAxis"];
+export type AiNativeSourceRef = S["AiNativeSourceRef"];
+export type AiNativeValidation = S["AiNativeValidation"];
+export type AiNativeValidationOutcome = S["AiNativeValidationOutcome"];
+export type AiNativeValidationCreateRequest = S["AiNativeValidationCreateRequest"];
+export type AiNativeUpstreamGates = S["AiNativeUpstreamGates"];
+export type AiNativeUpstreamGate = S["AiNativeUpstreamGate"];
+export type AiNativeUpstreamParse = S["AiNativeUpstreamParse"];
+export type AiNativeRegistrationCreateRequest = S["AiNativeRegistrationCreateRequest"];
+export type AiNativeRegistrationReceipt = S["AiNativeRegistrationReceipt"];
+export type AiNativeAuthoringErrorDetails = NonNullable<S["AiNativeAuthoringError"]["details"]>;
+// end S4-A2

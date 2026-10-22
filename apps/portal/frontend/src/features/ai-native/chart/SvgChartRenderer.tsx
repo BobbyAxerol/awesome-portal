@@ -25,7 +25,7 @@
  * script from a scene field.
  */
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { FIXTURE_BADGE } from "../state/writeIndicator";
 import type { ChartAdapter, ChartGap, ChartHandlers, ChartLayer, ChartPane, ChartScene } from "./chartScene";
@@ -33,6 +33,7 @@ import { candle, gapWidth, linePath, placement, rangeBand, SLOT, slotAxis, stepP
 import { Legend } from "./Legend";
 import { brushRange, GAP_TEXT, inspectAt, MARKET_PANE_ID, PREVIEW_LABEL, sceneAxis, sceneInterval, sceneText, WARMUP_TEXT } from "./scene";
 import "./chart.css";
+import { fitPaneHeights } from "./fit"; // S4-A1 F-05a
 
 function allGaps(layers: readonly ChartLayer[]): ChartGap[] {
   const seen = new Map<number, ChartGap>();
@@ -108,10 +109,12 @@ interface PaneProps {
   onEnter: (position: number) => void;
   onDown: (position: number) => void;
   onUp: (position: number) => void;
+  /** S4-A1 F-05a: the fitted height of this pane (null = the scene's nominal height). */
+  fitHeight: number | null;
 }
 
-function Pane({ pane, layers, scene, axis, gaps, hatchId, positions, anchors, draft, onEnter, onDown, onUp }: PaneProps) {
-  const height = pane.height_px;
+function Pane({ pane, layers, scene, axis, gaps, hatchId, positions, anchors, draft, onEnter, onDown, onUp, fitHeight }: PaneProps) {
+  const height = fitHeight ?? pane.height_px;
   const visible = layers.filter((layer) => !layer.hidden);
   const extremes = paneExtremes(visible);
   const y = extremes ? valueScale(extremes.low, extremes.high, height) : null;
@@ -233,6 +236,25 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
   const hatchId = `an-cs-hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [pressed, setPressed] = useState<number | null>(null);
   const [keyAnchor, setKeyAnchor] = useState<number | null>(null);
+  // S4-A1 F-05a: the plot region's measured height; the panes fit it (fixed 240 / 110 clipped at 1280 / 1440, PV8).
+  const plotRef = useRef<HTMLDivElement | null>(null);
+  const [plotPx, setPlotPx] = useState<number | null>(null);
+  const [chromePx, setChromePx] = useState<number | null>(null);
+  useEffect(() => {
+    const element = plotRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const height = Math.floor(entries[0]?.contentRect.height ?? 0);
+      setPlotPx(height > 0 ? height : null);
+      /* S4-A1 F-06: the pane heads as laid out (they wrap at 1280), so the minimums are checked against the real room. */
+      const heads = [...element.querySelectorAll<HTMLElement>(".an-cs-pane-head")].reduce((sum, head) => sum + head.offsetHeight, 0);
+      setChromePx(heads > 0 ? heads + Math.max(0, element.children.length - 1) * 4 + 4 * element.children.length /* plot gap 4 · head→svg gap 2 + svg border 2 per pane */ : null);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const fit = plotPx === null ? null : fitPaneHeights(scene.panes, plotPx, chromePx);
+  // end S4-A1 F-05a
   const axisEntries = sceneAxis(scene);
   const anchors = axisEntries.map((entry) => entry.anchor_utc_ms);
   const positions = new Map(anchors.map((anchor, at) => [anchor, at]));
@@ -274,7 +296,15 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
           </pattern>
         </defs>
       </svg>
-      <div className="an-cs-plot" role="img" aria-label={sceneText(scene)} data-chart-plot onMouseLeave={() => setPressed(null)}>
+      <div
+        className="an-cs-plot"
+        role="img"
+        aria-label={sceneText(scene)}
+        data-chart-plot
+        data-chart-fit={fit === null ? "nominal" : fit.scroll ? "scroll" : "fit"}
+        ref={plotRef}
+        onMouseLeave={() => setPressed(null)}
+      >
         {scene.panes.map((pane) => (
           <Pane
             key={pane.pane_id}
@@ -287,6 +317,7 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
             positions={positions}
             anchors={anchors}
             draft={draft}
+            fitHeight={fit?.heights[pane.pane_id] ?? null}
             onEnter={(position) => handlers.onCursor(position)}
             onDown={(position) => setPressed(position)}
             onUp={(position) => {

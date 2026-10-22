@@ -46,6 +46,8 @@ import type {
   ActionAffordance,
   AiNativeAnalysisReceipt,
   AiNativeEvent,
+  AiNativePreviewReceiptCard, // S4-A1
+  AiNativeProposalCard, // S4-A1
   AiNativeEvidenceCard,
   AiNativeReadReceipt,
   Interaction,
@@ -130,6 +132,19 @@ export interface AnalysisReceiptEntry {
   atUtcMs: number;
 }
 
+// S4-A1: the authoring cards of draft.propose_change (PROPOSAL) and preview.request (PREVIEW_RECEIPT).
+/** One authoring card (S4), at the sequence of the `tool.call.completed` that carried it. */
+export interface AuthoringCardEntry {
+  /** `authoring:<tool_call_id>`. */
+  key: string;
+  toolCallId: string;
+  toolName: string;
+  card: AiNativeProposalCard | AiNativePreviewReceiptCard;
+  sequence: number;
+  atUtcMs: number;
+}
+// end S4-A1
+
 /** The last stopped or failed attempt, while no later attempt started. `turnId` is the AGENT turn a retry targets. */
 export interface RecoverPoint {
   turnId: string | null;
@@ -153,6 +168,8 @@ export interface ConversationProjection {
   receipts: ReceiptEntry[];
   /** Analysis receipts in the order their tool calls completed (S3). */
   analysisReceipts: AnalysisReceiptEntry[];
+  /** S4-A1: proposal and preview receipt cards in the order their tool calls completed. */
+  authoringCards: AuthoringCardEntry[];
   activity: ActivityRow[];
   /** The most recent failed attempt, while no later turn superseded it. */
   lastFailure: (RecoverPoint & { payload: TurnFailedPayload }) | null;
@@ -171,6 +188,7 @@ export const EMPTY_PROJECTION: ConversationProjection = {
   evidence: [],
   receipts: [],
   analysisReceipts: [],
+  authoringCards: [],
   activity: [],
   lastFailure: null,
   lastCancelled: null,
@@ -356,6 +374,14 @@ export function analysisReceiptOf(payload: ToolCallCompletedPayload): AiNativeAn
   return card !== undefined && card !== null && card.kind === "ANALYSIS_RECEIPT" ? card : null;
 }
 
+// S4-A1
+/** The proposal or preview receipt card a `tool.call.completed` payload carries, when it carries one (S4). */
+export function authoringCardOf(payload: ToolCallCompletedPayload): AiNativeProposalCard | AiNativePreviewReceiptCard | null {
+  const card = payload.card;
+  return card !== undefined && card !== null && (card.kind === "PROPOSAL" || card.kind === "PREVIEW_RECEIPT") ? card : null;
+}
+// end S4-A1
+
 /** Applies one typed event. Idempotent by sequence. */
 export function applyEvent(state: ConversationProjection, event: AiNativeEvent): ConversationProjection {
   if (event.sequence <= state.lastSeq) return state;
@@ -488,6 +514,18 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
           ],
         };
       }
+      // S4-A1
+      const authoring = authoringCardOf(payload);
+      if (authoring !== null && !(next.authoringCards ?? []).some((entry) => entry.toolCallId === payload.tool_call_id)) {
+        next = {
+          ...next,
+          authoringCards: [
+            ...(next.authoringCards ?? []),
+            { key: `authoring:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, toolName: payload.name, card: authoring, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
+          ],
+        };
+      }
+      // end S4-A1
       break;
     }
     case "interaction.answered": {

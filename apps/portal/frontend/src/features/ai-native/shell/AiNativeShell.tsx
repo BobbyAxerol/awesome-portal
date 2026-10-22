@@ -22,7 +22,7 @@ import { Link } from "react-router-dom";
 
 import type { ChipTone } from "../state/axes";
 import { useViewState, type AgentTab, type DockTab, type LeftTab } from "../state/ViewStateStore";
-import { AI_NATIVE_ROOT } from "../routes";
+import { AI_NATIVE_ROOT, resolveNavigationTarget } from "../routes";
 
 /**
  * Inside the Expand dialog the composer draws `Back to layout` in its own row
@@ -59,7 +59,8 @@ export interface StepLink {
 export const STEPS: readonly StepLink[] = [
   { n: "01", label: "Start", title: "01 Start Research", to: null },
   { n: "02", label: "Write", title: "02 Write Indicator", to: null },
-  { n: "03", label: "Refine", title: "03 Refine Candidate", to: null },
+  // S4-A1 F-05a: 03 exists in S4 (target key `ai_native_refine`, cold entry; 02's Next line carries the revision).
+  { n: "03", label: "Refine", title: "03 Refine Candidate", to: resolveNavigationTarget("ai_native_refine", null) },
   { n: "04", label: "Verify", title: "04 Verify with QuantBT", to: null },
   { n: "05", label: "Read", title: "05 Read Results", to: null },
   { n: "06", label: "Next", title: "06 Next Version", to: null },

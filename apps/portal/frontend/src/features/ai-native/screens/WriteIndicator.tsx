@@ -24,8 +24,11 @@
  * unavailable (the available range offered), analysis flag off (one neutral
  * notice for the analysis pieces; chat keeps working).
  *
- * Path A (drafts, proposals, previews, apply) is S4 (DX-99): its controls are
- * drawn disabled with their reason, never hidden and never faked.
+ * Path A (S4-A1, `WritePathA.tsx`): cold entry creates or picks a workspace
+ * draft, the dock edits it (`Source`, `Inputs`, `Plots`, `Console`), the
+ * proposal card and the header CTA apply / reject / undo, and the chart is
+ * drawn through the `ChartAdapter` (A3) with the market bars plus the target
+ * preview layers. Path B below is unchanged.
  *
  * What this screen never does: compute or round a number, show a 0 for a
  * missing value, require an alpha or a run, write a source, or build a route
@@ -43,8 +46,11 @@ import { analysisApi, analysisDetails } from "../api/analysisClient";
 import { newClientKey } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
-import type { AiNativeAnalysis, AiNativeBar, AiNativeMarketBinding, AiNativeUtcRange, ContextRef } from "../api/types";
-import { AI_NATIVE_CAPABILITY } from "../routes";
+import type { AiNativeAnalysis, AiNativeMarketBinding, AiNativeUtcRange, ContextRef } from "../api/types";
+import type { ChartScene, ChartSelection } from "../chart/chartScene"; // S4-A1
+import { applyPresentation, buildScene, inspectAt, withCursor, withSelection } from "../chart/scene"; // S4-A1
+import { svgChartAdapter } from "../chart/SvgChartRenderer"; // S4-A1
+import { AI_NATIVE_CAPABILITY, refinePath } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
@@ -52,7 +58,7 @@ import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNot
 import type { ActivityRow } from "../state/axes";
 import { failureLabel, headerActivity, reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
-import { conversationEntries, type AnalysisReceiptEntry, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
+import { conversationEntries, type AnalysisReceiptEntry, type AuthoringCardEntry, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
 import { exposureSummary, LESSON_NO_ALPHA, pinnedAlphaOf } from "../state/readResults";
 import { asPolled, useAnalysesRead, useBarsPage, useMarketBinding, useSessionAnalyses, useSessionExposures } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
@@ -69,20 +75,10 @@ import {
   COLD_LINES,
   COLD_TITLES,
   computeText,
-  CONSOLE_HEAD,
-  CONSOLE_PARSE,
-  CONSOLE_PREVIEW,
-  CTA_LABEL,
-  CTA_REASON,
-  CTA_TITLE,
-  DOCK_STATUS_UNBOUND,
-  DOCK_TOOLS,
-  DRAFTS_IN_S4,
   EMPTY_FORM,
   FEATURE_OPTIONS,
   FIXTURE_BADGE,
   identityText,
-  INPUTS_NA,
   KIND_OPTIONS,
   LEVEL_E1,
   marketPinPatch,
@@ -90,11 +86,9 @@ import {
   NEXT_AGENT,
   NEXT_PAGE_REST,
   NEXT_STUDY,
-  NOT_IN_WAVE,
   OP_OPTIONS,
   pinnedMarketOf,
   pinnedRangeOf,
-  PLOTS_NA,
   predicateOf,
   PROBE_REASON,
   rangeChipTitle,
@@ -112,10 +106,11 @@ import {
 import { AnalysisCard, ApprovalCard, EnforcementList, startCounterexamples, type AnalysisCardContext } from "./AnalysisCard";
 import { EvidenceSourceNotice } from "./EvidenceCard";
 import { closedReason, InteractionCard } from "./InteractionCard";
-import { MarketPane } from "./MarketPane";
 import { MarketResolver } from "./MarketResolver";
 import { ReceiptCard } from "./ReceiptCard";
 import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { usePathA } from "./WritePathA"; // S4-A1
+import { liveChanges } from "../state/drafts"; // S4-A1 F-05a
 
 const DOCK_TABS = [
   { id: "source" as const, label: "Source" },
@@ -135,13 +130,15 @@ function time(at: number | null): string | null {
 type Entry =
   | ReturnType<typeof conversationEntries>[number]
   | { kind: "receipt"; order: number; receipt: ReceiptEntry }
-  | { kind: "analysis"; order: number; analysis: AnalysisReceiptEntry };
+  | { kind: "analysis"; order: number; analysis: AnalysisReceiptEntry }
+  | { kind: "authoring"; order: number; authoring: AuthoringCardEntry }; // S4-A1
 
 /** The conversation with read receipts and analysis receipts at their sequence. */
 function writeEntries(projection: ConversationProjection): Entry[] {
   const entries: Entry[] = [...conversationEntries(projection)];
   for (const receipt of projection.receipts) entries.push({ kind: "receipt", order: receipt.sequence, receipt });
   for (const analysis of projection.analysisReceipts) entries.push({ kind: "analysis", order: analysis.sequence, analysis });
+  for (const authoring of projection.authoringCards ?? []) entries.push({ kind: "authoring", order: authoring.sequence, authoring }); // S4-A1
   return entries
     .map((entry, index) => ({ entry, index }))
     .sort((left, right) => left.entry.order - right.entry.order || left.index - right.index)
@@ -170,9 +167,7 @@ export function WriteIndicator() {
   const pinnedRange = pinnedRangeOf(pins, bindingRef);
 
   const [draftRange, setDraftRange] = useState<AiNativeUtcRange | null>(null);
-  const [anchor, setAnchor] = useState<AiNativeBar | null>(null);
   const [selecting, setSelecting] = useState(false);
-  const [hover, setHover] = useState<AiNativeBar | null>(null);
   const [resolverOpen, setResolverOpen] = useState(false);
   const [pinPending, setPinPending] = useState(false);
   const [pinRefusal, setPinRefusal] = useState<AiNativeRefusal | null>(null);
@@ -192,7 +187,6 @@ export function WriteIndicator() {
   useEffect(() => {
     setBarsCursor(null);
     setDraftRange(null);
-    setAnchor(null);
   }, [bindingRef]);
 
   const catalogQuery = useQuery({
@@ -228,23 +222,6 @@ export function WriteIndicator() {
    * the Activity tab): each card status change and each interaction answer
    * is said once, with the server's values. The status chips stay silent.
    */
-  const liveSeen = useRef({ analyses: new Map<string, string>(), interactions: new Map<string, string>() });
-  const [liveText, setLiveText] = useState("");
-  useEffect(() => {
-    const lines = analysisLiveChanges(liveSeen.current.analyses, analyses);
-    for (const id of projection.interactionOrder) {
-      const interaction = projection.interactions[id];
-      if (!interaction) continue;
-      const key = `${interaction.status}|${interaction.revision}`;
-      const before = liveSeen.current.interactions.get(id);
-      if (before !== undefined && before !== key && interaction.status !== "AWAITING_USER") {
-        lines.push(`${interaction.kind} ${id} · ${interaction.status} · ${closedReason(interaction, {})} · recorded · revision ${interaction.revision}`);
-      }
-      liveSeen.current.interactions.set(id, key);
-    }
-    if (lines.length > 0) setLiveText(lines.join(" ; "));
-  }, [analyses, projection.interactionOrder, projection.interactions]);
-
   const analysisRefusal = [bindingQuery.error, barsQuery.error, listQuery.error]
     .map((error) => (error ? toAiNativeRefusal(error) : null))
     .find((refusal) => refusal !== null && refusal !== undefined) ?? null;
@@ -296,27 +273,12 @@ export function WriteIndicator() {
     [actor, client, patchPins, pins, sessionId, workspace, workspaceKey],
   );
 
-  const pickBar = (bar: AiNativeBar) => {
-    if (!selecting || binding === null) return;
-    if (anchor === null) {
-      setAnchor(bar);
-      setDraftRange(null);
-      return;
-    }
-    const startAt = Math.min(anchor.t_open_utc_ms, bar.t_open_utc_ms);
-    const endAt = Math.max(anchor.t_open_utc_ms, bar.t_open_utc_ms) + binding.interval_ms;
-    setDraftRange({ start_inclusive_utc_ms: startAt, end_exclusive_utc_ms: endAt });
-    setAnchor(null);
-    setSelecting(false);
-  };
-
   const askRange = async () => {
     if (draftRange === null || bindingRef === null) return;
     if (await patchPins(rangePinPatch(pins, rangeRef(bindingRef, draftRange)))) setDraftRange(null);
   };
   const clearRange = async () => {
     setDraftRange(null);
-    setAnchor(null);
     await patchPins(rangePinPatch(pins, null));
   };
 
@@ -338,6 +300,86 @@ export function WriteIndicator() {
     [conversation],
   );
 
+  /* ------------------------------------------------------- S4-A1 · Path A */
+  const interactionPending = projection.interactionOrder.some((id) => projection.interactions[id]?.status === "AWAITING_USER");
+  const pathA = usePathA({
+    actor,
+    workspaceKey,
+    sessionId,
+    snapshot,
+    binding,
+    page,
+    interactionPending,
+    refetchSnapshot: workspace.refetchSnapshot,
+    sendMessage: conversation.sendMessage,
+    patchPins,
+    pins,
+  });
+
+  /*
+   * PV7 F-04 + S4-A1 F-05a #3: one always-mounted polite live region (in the
+   * overlay slot, not the Activity tab): each card status change, each
+   * interaction answer, each Path A receipt and preview transition is said
+   * once, with the server's values. The status chips stay silent.
+   */
+  const pathALiveKey = pathA.liveSubjects.map((subject) => `${subject.key}=${subject.text}`).join("|");
+  const liveSeen = useRef({ analyses: new Map<string, string>(), interactions: new Map<string, string>(), pathA: new Map<string, string>() });
+  const [liveText, setLiveText] = useState("");
+  useEffect(() => {
+    const lines = analysisLiveChanges(liveSeen.current.analyses, analyses);
+    for (const id of projection.interactionOrder) {
+      const interaction = projection.interactions[id];
+      if (!interaction) continue;
+      const key = `${interaction.status}|${interaction.revision}`;
+      const before = liveSeen.current.interactions.get(id);
+      if (before !== undefined && before !== key && interaction.status !== "AWAITING_USER") {
+        lines.push(`${interaction.kind} ${id} · ${interaction.status} · ${closedReason(interaction, {})} · recorded · revision ${interaction.revision}`);
+      }
+      liveSeen.current.interactions.set(id, key);
+    }
+    lines.push(...liveChanges(liveSeen.current.pathA, pathA.liveSubjects)); // S4-A1 F-05a #3: apply / reject / undo receipts, preview transitions
+    if (lines.length > 0) setLiveText(lines.join(" ; "));
+  }, [analyses, projection.interactionOrder, projection.interactions, pathALiveKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* S4-A1 · the chart scene (A3 ChartAdapter): market bars + target preview layers; presentation kept across rebuilds. */
+  const [scene, setScene] = useState<ChartScene | null>(null);
+  const [removedLayers, setRemovedLayers] = useState<string[]>([]);
+  const sceneInputs = useMemo(
+    () => ({
+      market: page && binding && binding.source_kind !== "DATASET" ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest } } : null,
+      previews: pathA.scenePreviews,
+      binding: pathA.plotBinding,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [page, binding, JSON.stringify(pathA.scenePreviews.map((item) => [item.preview.preview_id, item.preview.status, item.preview.current, item.preview.series.map((series) => series.points_page.points.length).join(","), item.running_preview_id, item.stale_reason])), pathA.plotBinding],
+  );
+  useEffect(() => {
+    setScene((previous) => (sceneInputs.market === null && sceneInputs.previews.length === 0 ? null : buildScene({ previous, ...sceneInputs, removed_layer_ids: removedLayers })));
+  }, [sceneInputs, removedLayers]);
+  /* The asked (or picked) range is the scene selection: `[start, end)` UTC + the binding snapshot. */
+  const selectionKey = draftRange ?? pinnedRange;
+  const selStart = selectionKey?.start_inclusive_utc_ms ?? null;
+  const selEnd = selectionKey?.end_exclusive_utc_ms ?? null;
+  const snapshotRef = binding?.snapshot.ref ?? null;
+  useEffect(() => {
+    setScene((current) => {
+      if (current === null) return current;
+      const next = selStart !== null && selEnd !== null && snapshotRef !== null ? { start_inclusive_utc_ms: selStart, end_exclusive_utc_ms: selEnd, snapshot_ref: snapshotRef } : null;
+      const same =
+        (next === null && current.selection === null) ||
+        (next !== null && current.selection !== null && next.start_inclusive_utc_ms === current.selection.start_inclusive_utc_ms && next.end_exclusive_utc_ms === current.selection.end_exclusive_utc_ms);
+      return same ? current : withSelection(current, next);
+    });
+  }, [selStart, selEnd, snapshotRef, scene?.scene_revision]);
+  const onBrush = useCallback(
+    (range: ChartSelection) => {
+      setScene((current) => (current ? withSelection(current, range) : current));
+      setDraftRange({ start_inclusive_utc_ms: range.start_inclusive_utc_ms, end_exclusive_utc_ms: range.end_exclusive_utc_ms });
+      setSelecting(false);
+    },
+    [],
+  );
+
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
   }
@@ -347,11 +389,11 @@ export function WriteIndicator() {
   const rangeBars = page && shownRange ? barsInRange(page.bars, shownRange).length : null;
   const sorted = [...analyses].sort((left, right) => left.created_at_utc_ms - right.created_at_utc_ms);
   const latest = sorted.length > 0 ? sorted[sorted.length - 1] : null;
-  const activityRows: ActivityRow[] = mergeActivity(projection.activity, analysisActivityRows(sorted));
-  const activity = headerActivity(activityRows, snapshot?.axes.task ?? null);
+  const activityRows: ActivityRow[] = mergeActivity(mergeActivity(projection.activity, analysisActivityRows(sorted)), pathA.activityRows); // S4-A1
+  const activity = pathA.chip ?? headerActivity(activityRows, snapshot?.axes.task ?? null); // S4-A1 F-05a #6a: proposal axis first
   const fixture = binding?.source_kind === "FIXTURE";
   const paged = sorted.some((analysis) => rowsCursorOf(analysis) !== null);
-  const nextLine = paged ? NEXT_PAGE_REST : sorted.length > 0 && sourcePinned ? NEXT_AGENT : NEXT_STUDY;
+  const nextLine = pathA.view.nextLine ?? (paged ? NEXT_PAGE_REST : sorted.length > 0 && sourcePinned ? NEXT_AGENT : NEXT_STUDY);
   const analyzeReason = analysisOff ? ANALYSIS_OFF_REASON : sessionId === null ? NO_SESSION : null;
   const cardContext: AnalysisCardContext = {
     actor,
@@ -374,11 +416,7 @@ export function WriteIndicator() {
   };
 
   /* ---------------------------------------------------------------- header */
-  const headerCta = (
-    <span className="an-header-cta" data-header-cta>
-      <AbsentAction label={CTA_LABEL} reason={CTA_REASON} does={CTA_TITLE} variant="accent" />
-    </span>
-  );
+  const headerCta = pathA.headerCta; // S4-A1: one selector for CTA, card, dock status (RV45-01)
 
   /* ------------------------------------------------------------------ left */
   const layers = (
@@ -391,10 +429,14 @@ export function WriteIndicator() {
         )}
       </LayerGroup>
       <LayerGroup name="Study">
-        <LayerRow none name="none" meta="source UNBOUND" />
+        {pathA.draft ? <LayerRow none name="helper plots" meta="NOT_COMPUTED · BR-51" /> : <LayerRow none name="none" meta="source UNBOUND" />}
       </LayerGroup>
       <LayerGroup name="Target preview">
-        <LayerRow none name="none" meta="UNBOUND · no source" />
+        {pathA.draft && pathA.view.headId ? (
+          <LayerRow name="signal_notional — target preview" meta={`${pathA.view.headId} · ${pathA.scenePreviews[0]?.preview.preview_id ?? "no preview yet"}`} />
+        ) : (
+          <LayerRow none name="none" meta="UNBOUND · no source" />
+        )}
       </LayerGroup>
       <LayerGroup name="QuantBT">
         <LayerRow none name="none" meta="run · UNBOUND" />
@@ -412,12 +454,13 @@ export function WriteIndicator() {
       </LayerGroup>
     </>
   );
-  const inspectBar = hover ?? (page && page.bars.length > 0 ? page.bars[page.bars.length - 1] : null);
+  const cursorRows = scene ? inspectAt(scene, scene.cursor.index) : [];
+  const inspectBar = scene && scene.cursor.index !== null && page ? page.bars.find((bar) => cursorRows[0]?.text.endsWith(utcText(bar.t_open_utc_ms))) ?? null : page && page.bars.length > 0 ? page.bars[page.bars.length - 1] : null;
   const inspector = (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
         <span className="an-lbl">Bar inspector</span>
-        <span className="an-chip grey">bars only</span>
+        <span className="an-chip grey">{pathA.scenePreviews.length > 0 ? "preview" : "bars only"}</span>
       </div>
       {inspectBar ? (
         <div data-bar-inspector>
@@ -447,11 +490,10 @@ export function WriteIndicator() {
         className="an-btn quiet"
         aria-label="Rectangle"
         aria-pressed={selecting}
-        title="Rectangle · Ask this range · click the first and the last bar"
+        title="Rectangle · Ask this range · press on the first bar and release on the last"
         disabled={page === null || page.bars.length === 0}
         onClick={() => {
           setSelecting((on) => !on);
-          setAnchor(null);
         }}
       >
         ▭
@@ -517,10 +559,20 @@ export function WriteIndicator() {
   } else if (page === null) {
     chartBody = <div className="an-chart-empty">reading bars…</div>;
   } else {
-    chartBody = (
-      <div className="an-chart">
-        <MarketPane page={page} range={shownRange} anchor={anchor} selecting={selecting} onBar={pickBar} onHover={setHover} />
+    chartBody = scene ? (
+      <div className="an-chart" data-market-pane>
+        {svgChartAdapter.render(scene, {
+          onCursor: (index) => setScene((current) => (current ? withCursor(current, index) : current)),
+          onBrush,
+          onLegendAction: (layerId, action) => {
+            if (action === "remove") setRemovedLayers((ids) => (ids.includes(layerId) ? ids : [...ids, layerId]));
+            else if (action === "hide" || action === "show") setScene((current) => (current ? applyPresentation(current, { op: "SET_HIDDEN", layer_id: layerId, hidden: action === "hide" }) : current));
+            else update({ dockTab: "inputs" });
+          },
+        })}
       </div>
+    ) : (
+      <div className="an-chart-empty">building the chart…</div>
     );
   }
 
@@ -555,7 +607,8 @@ export function WriteIndicator() {
             data UNBOUND · no bars read
           </span>
         )}
-        {selecting ? <span className="an-chip teal">{anchor ? `from ${utcText(anchor.t_open_utc_ms)} · click the last bar` : "click the first bar"}</span> : null}
+        {selecting ? <span className="an-chip teal">press on the first bar, release on the last · or range from / to this bar</span> : null}
+        {pathA.previewLabel}
       </div>
       {chartBody}
       <div className="an-range" data-range-bar>
@@ -610,18 +663,10 @@ export function WriteIndicator() {
   );
 
   /* ------------------------------------------------------------------ dock */
-  const dockTools = (
-    <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
-      {DOCK_TOOLS.map((tool) => (
-        <ToolbarAbsent key={tool.label} label={tool.label} reason={tool.reason} />
-      ))}
-    </div>
-  );
+  const dockTools = pathA.dockTools; // S4-A1
   const continueId = latest?.analysis_id ?? null;
   const coldControls: RowControl[] = [
-    { name: "Blank study", label: "Blank study", state: { enabled: false, reason: DRAFTS_IN_S4, detail: null }, does: `${NOT_IN_WAVE} · ${COLD_TITLES.blank}` },
-    { name: "Start from template", label: "Start from template", state: { enabled: false, reason: DRAFTS_IN_S4, detail: null }, does: `${NOT_IN_WAVE} · ${COLD_TITLES.template}` },
-    { name: "Pick a source", label: "Pick a source", state: { enabled: false, reason: DRAFTS_IN_S4, detail: null }, does: `${NOT_IN_WAVE} · ${COLD_TITLES.pick}` },
+    ...pathA.coldControls, // S4-A1: Blank study, Start from template, Pick a source enabled (drafts.create, authoring sources)
     {
       name: "Import source",
       label: "Import source",
@@ -642,7 +687,12 @@ export function WriteIndicator() {
     },
   ];
   const dock = {
-    source: (
+    source: pathA.dockSource ? (
+      <div data-path-a-dock>
+        {dockTools}
+        {pathA.dockSource}
+      </div>
+    ) : (
       <div data-cold-entry>
         {dockTools}
         <div className="an-cold">
@@ -658,32 +708,31 @@ export function WriteIndicator() {
               not opened · {navRefusal}
             </div>
           ) : null}
+          {pathA.picker}
         </div>
       </div>
     ),
     inputs: (
       <>
         {dockTools}
-        <span className="mono an-absent">{INPUTS_NA}</span>
+        {pathA.dockInputs}
       </>
     ),
     plots: (
       <>
         {dockTools}
-        <span className="mono an-absent">{PLOTS_NA}</span>
+        {pathA.dockPlots}
       </>
     ),
     console: (
-      <div data-console>
+      <div>
         {dockTools}
-        <div className="mono an-note">{CONSOLE_HEAD}</div>
         {sorted.map((analysis) => (
           <div key={analysis.analysis_id} className="mono an-console-line">
             analysis · {analysis.analysis_id} · scratchpad lane · {analysis.status}
           </div>
         ))}
-        <div className="mono an-absent">{CONSOLE_PREVIEW}</div>
-        <div className="mono an-absent">{CONSOLE_PARSE}</div>
+        {pathA.dockConsole}
       </div>
     ),
   };
@@ -757,6 +806,18 @@ export function WriteIndicator() {
             </div>
           );
         }
+        if (entry.kind === "authoring") {
+          return (
+            <div key={entry.authoring.key} className="an-msg" data-entry="authoring">
+              <div className="who">
+                <span className="agent">agent · build</span>
+                <span>{time(entry.authoring.atUtcMs)}</span>
+                <span className="mono an-note">{entry.authoring.toolName}</span>
+              </div>
+              {pathA.renderCard(entry.authoring)}
+            </div>
+          );
+        }
         if (entry.kind === "recover" && entry.recover === "FAILED" && failure) {
           return (
             <div key="recover" className="an-msg" data-recover="failed">
@@ -772,6 +833,11 @@ export function WriteIndicator() {
         return null;
       })}
 
+      {pathA.trailingCard && !(projection.authoringCards ?? []).some((item) => item.card.kind === "PROPOSAL" && item.card.proposal_id === snapshot?.axes.proposal?.proposal_id) ? (
+        <div className="an-msg" data-entry="proposal">
+          {pathA.trailingCard}
+        </div>
+      ) : null}
       {own.map((analysis) => (
         <div key={analysis.analysis_id} className="an-msg" data-entry="analysis">
           <div className="who">
@@ -814,7 +880,21 @@ export function WriteIndicator() {
         </div>
       ) : null}
       <div className="an-line" data-next-line>
-        {nextLine}
+        {pathA.nextRefine && "state" in pathA.nextRefine && sessionId ? (
+          <Link to={refinePath(sessionId)} state={pathA.nextRefine.state} title={`opens 03 Refine on ${pathA.nextRefine.state.source_ref.revision_id} · ${pathA.nextRefine.state.source_ref.digest}`} data-next-refine>
+            {nextLine}
+          </Link>
+        ) : (
+          <>
+            {nextLine}
+            {pathA.nextRefine && "reason" in pathA.nextRefine ? (
+              <span className="mono an-reason" data-next-reason>
+                {" · "}
+                {pathA.nextRefine.reason}
+              </span>
+            ) : null}
+          </>
+        )}
       </div>
     </>
   );
@@ -864,7 +944,7 @@ export function WriteIndicator() {
         </button>
       </div>
       {conversation.activityState.state !== "available" && conversation.activityState.state !== "empty" ? <StateNotice title="Activity" state={conversation.activityState} /> : null}
-      <div aria-live="polite" data-activity-list>
+      <div data-activity-list>{/* S4-A1 F-06 (DX-136): one live region per screen; the Activity list is not live. */}
         {activityRows.map((row, index) => (
           <div key={`${row.type}-${row.sequence}-${index}`} className="an-activity-row" data-activity-row={row.type}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -894,7 +974,11 @@ export function WriteIndicator() {
   const compute = computeText(snapshot?.axes.compute);
   const contextPanel = (
     <div style={{ padding: "8px 12px" }} data-context-panel>
-      <Kv k="source" v={sourcePinned ?? "UNBOUND"} absent={sourcePinned === null} title={sourcePinned ? "pinned by you · not required for an E1 analysis" : "no source pinned · an E1 analysis needs data only"} width={64} />
+      {pathA.draft && pathA.view.headId ? (
+        <Kv k="source" v={`${pathA.view.headId} · ${pathA.draft.head.source_digest.slice(0, 15)}…${pathA.view.restoredFrom ? ` · restore of ${pathA.view.restoredFrom}` : ""}`} title={`${pathA.draft.draft_id} · workspace draft · ${pathA.draft.head.source_digest}`} width={64} />
+      ) : (
+        <Kv k="source" v={sourcePinned ?? "UNBOUND"} absent={sourcePinned === null} title={sourcePinned ? "pinned by you · not required for an E1 analysis" : "no source pinned · an E1 analysis needs data only"} width={64} />
+      )}
       <Kv k="inputs" v="NOT_APPLICABLE · no source" absent width={64} />
       <Kv
         k="data"
@@ -976,9 +1060,13 @@ export function WriteIndicator() {
       screenId="02 Write Indicator"
       currentStep="02"
       activity={activity}
-      selectedWork={`selected · ${latest?.analysis_id ?? binding?.binding_ref ?? "nothing"}${pinnedRange ? ` · ${rangeShort(pinnedRange)}` : ""} · analysis only`}
-      identityHead="source UNBOUND"
-      identityRest={identityText(binding)}
+      selectedWork={
+        pathA.view.headId
+          ? `selected · ${pathA.view.headId}${snapshot?.axes.proposal ? ` · ${snapshot.axes.proposal.proposal_id}` : ""}${pinnedRange ? ` · ${rangeShort(pinnedRange)}` : ""} · workspace draft`
+          : `selected · ${latest?.analysis_id ?? binding?.binding_ref ?? "nothing"}${pinnedRange ? ` · ${rangeShort(pinnedRange)}` : ""} · analysis only`
+      }
+      identityHead={pathA.identity?.head ?? "source UNBOUND"}
+      identityRest={pathA.identity?.rest ?? identityText(binding)}
       headerCta={headerCta}
       routeChip={
         <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
@@ -990,7 +1078,7 @@ export function WriteIndicator() {
       inspector={inspector}
       toolbar={toolbar}
       centre={centre}
-      dockStatus={DOCK_STATUS_UNBOUND}
+      dockStatus={pathA.view.dockStatus}
       dockTabs={DOCK_TABS}
       initialDockTab="source"
       dock={dock}
