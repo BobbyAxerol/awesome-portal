@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 253,
+ "route_count": 264,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2286,6 +2286,116 @@
    "evidence": "Authenticated worker-only infrastructure ingress: current lease/fence, original target and P05 bytes verified before immutable audit receipt. Browser access forbidden.",
    "owner": "codex",
    "test_owner": "codex"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): list of the actor's sessions in the workspace, opened by the Loop Map (screen 00); ETag revalidated.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): Start research (screen 01) creates a session; idempotency_key replay returns the same receipt.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/snapshot",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): workbench snapshot (axes, context, available_actions with reason codes, pending_attention); ETag revalidated.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "PATCH /api/v1/quantbt/ai-native/sessions/:sessionId/context",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): context pin/unpin with compare-and-set on context_revision; a stale revision answers 409.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions/:sessionId/messages",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): composer send (Ask/Build); the accepted turn is persisted and the task runs through the policy gateway and the bridge port.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/turns/:turnId/retry",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): Retry turn starts a new attempt of the latest agent turn after a FAILED or CANCELLED attempt; refused from a non-recoverable FAILED task.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/tasks/:taskId/control",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): Stop agent and task control; one receipt per idempotency_key.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/interactions/:interactionId/reply",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): reply to an agent question; revision-checked, the task returns to RUNNING.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/usage",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): usage summary from provider receipts; UNKNOWN when the bridge reported none.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/activity",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): activity list (persisted events including turn.accepted) for the Activity panel; paginated by after_seq.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/events",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "AUTO_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): SSE stream opened by the workbench shell; Last-Event-ID / after_seq resume, heartbeat, bounded viewers.",
+   "owner": "claude",
+   "test_owner": "claude"
   }
  ],
  "phase_2_round_2": "The mirror recorded gaps and conflicts that no route and no screen read. This publishes the aggregate only: entity_key, row_id and the payload digests stay in the database.",

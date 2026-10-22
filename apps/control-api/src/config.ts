@@ -204,6 +204,12 @@ const EnvSchema = z.object({
   // intent already recorded (PENDING/UNKNOWN reconciliation) keep running
   // with it off, so intake can be stopped without stranding an outcome.
   FEATURE_RESEARCH_RELEASE_CANDIDATE_PUBLICATION: z.enum(["true", "false"]).default("false"),
+  // AI Native ANX-01 conversation workflow (sessions, turns, events). Off:
+  // every /api/v1/quantbt/ai-native route answers 404 AI_NATIVE_NOT_ENABLED
+  // and no outbox worker runs. It never creates, approves or cancels a run.
+  FEATURE_AI_NATIVE: z.enum(["true", "false"]).default("false"),
+  // Dev only: replay the bridge contract fixtures instead of a provider.
+  FEATURE_AI_NATIVE_FIXTURE_BRIDGE: z.enum(["true", "false"]).default("false"),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
