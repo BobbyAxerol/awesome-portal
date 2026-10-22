@@ -69,6 +69,16 @@ const envelope = (sequence: number, type: string, payload: unknown) => ({
   schema_version: "ai_native.event.v1", event_id: id("evt"), session_id: id("ses"), sequence,
   task_id: id("tsk"), turn_id: id("trn"), attempt_id: id("att"), type, created_at_utc_ms: 10 + sequence, payload,
 });
+const EVIDENCE_RUN = `rrun_0a05${"0".repeat(24)}beef`;
+/** NA-05 evidence card: typed absence kept (no revision, no OOS count), claims not read. */
+const evidenceCard = {
+  kind: "EVIDENCE", source_kind: "FIXTURE", run_id: EVIDENCE_RUN, workspace_id: "ws-main",
+  revision: null, etag: `W/"p13h1_${"c".repeat(64)}"`, readiness: "NOT_READY",
+  availability: { state: "NOT_PUBLISHED", reason_code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" },
+  as_of_utc_ms: 1_790_282_644_815, read_at_utc_ms: 1_790_282_700_000,
+  data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h", oos_observation_count: null },
+  claims: "NOT_READ", open_path: `/research/quantbt/runs/${EVIDENCE_RUN}/evidence`,
+};
 const events = [
   envelope(1, "turn.started", { step_index: 0, model_profile_ref: "profile_test_adapter_a", runtime_label: "TEST_ADAPTER", capability_revision: "cap_rev_0001", bridge_version: "bridge_test_0.1.0", continuation_of: "NONE" }),
   envelope(2, "text.delta", { step_index: 0, block_index: 0, text: "Reading the session context." }),
@@ -84,6 +94,7 @@ const events = [
   envelope(12, "context.updated", { context_revision: 2, changed_components: ["data"] }),
   envelope(13, "snapshot.invalidated", { snapshot_revision: 9, reason_code: "CONTEXT_UPDATED", components: ["data"] }),
   { ...envelope(14, "turn.accepted", { turn_id: id("trn", "bbbbbbbbbbbbbbbbbbbb"), task_id: id("tsk"), client_message_id: "cmsg-0002", text: "And the exit?", mode: "ASK", created_at_utc_ms: 24 }), turn_id: id("trn", "bbbbbbbbbbbbbbbbbbbb"), attempt_id: null },
+  envelope(15, "tool.call.completed", { tool_call_id: "call_2", name: "research.read_evidence", outcome: "SUCCEEDED", operation_receipt_ref: id("chk"), truncated: false, failure_code: null, summary: `Read FIXTURE evidence of ${EVIDENCE_RUN}`, card: evidenceCard }),
 ];
 const snapshot = {
   schema_version: "ai_native.session_snapshot.v1", session_id: id("ses"), view_context_id: "tab-1", snapshot_revision: 4,
@@ -108,6 +119,9 @@ const SAMPLES: [component: string, schema: z.ZodTypeAny, sample: unknown][] = [
   ["SessionCreateRequest", contract.AiNativeSessionCreateRequestSchema, { workspace_id: "ws-main", mode: "ASK", idempotency_key: "idem-0001", initial_context: { refs: [{ ref_kind: "RUN", ref: "run_p17_probe_7f2a" }] } }],
   ["SessionCreateResult", contract.AiNativeSessionCreateResultSchema, { schema_version: "ai_native.session_create.v1", session, replayed: false }],
   ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, snapshot],
+  ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, { ...snapshot, evidence_source: "REAL" }],
+  ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, evidenceCard],
+  ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, source_kind: "REAL", revision: `p13r1_${"d".repeat(64)}`, etag: null, readiness: "COMPLETE", availability: { state: "AVAILABLE", reason_code: null }, data: { dataset_id: null, symbol: null, timeframe: null, oos_observation_count: 2_000_000 } }],
   ["ContextPatchRequest", contract.AiNativeContextPatchRequestSchema, { expected_revision: 1, pin: [{ ref_kind: "DATASET", ref: "ds_1" }] }],
   ["ContextPatchResult", contract.AiNativeContextPatchResultSchema, { schema_version: "ai_native.context_patch.v1", session_id: id("ses"), context_revision: 2, manifest, pinned_refs: [] }],
   ["MessageSendRequest", contract.AiNativeMessageSendRequestSchema, { client_message_id: "cmsg-0001", idempotency_key: "idem-0002", text: "hello", mode: "ASK", context_revision: 1 }],
@@ -149,6 +163,7 @@ const SHAPES: [component: string, schema: z.ZodTypeAny][] = [
   ["UsageCounters", contract.AiNativeUsageCountersSchema],
   ["AttemptUsage", contract.AiNativeAttemptUsageSchema],
   ["TaskUsage", contract.AiNativeTaskUsageSchema],
+  ["EvidenceAvailability", contract.AiNativeEvidenceAvailabilitySchema],
   ...Object.entries(contract.AI_NATIVE_EVENT_PAYLOAD_SCHEMAS).map(([type, schema]): [string, z.ZodTypeAny] => [
     `${type.split(/[._]/).map((part) => part[0].toUpperCase() + part.slice(1)).join("")}Payload`,
     schema,
@@ -176,6 +191,7 @@ const ENUMS: [component: string, schema: z.ZodEnum<[string, ...string[]]>][] = [
   ["InvalidationReason", contract.AiNativeInvalidationReasonSchema],
   ["EventType", contract.AiNativeEventTypeSchema],
   ["AiNativeErrorCode", contract.AiNativeErrorCodeSchema],
+  ["EvidenceSourceKind", contract.AiNativeEvidenceSourceKindSchema],
 ];
 
 function objectOf(schema: z.ZodTypeAny): z.AnyZodObject {
@@ -488,6 +504,15 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       ["AiNativeEvent", contract.AiNativeEventSchema, envelope(1, "approval.granted", {})],
       ["Interaction", contract.AiNativeInteractionSchema, { ...interaction, effect: "APPROVAL" }],
       ["AiNativeError", contract.AiNativeErrorSchema, { error: { code: "X", message: "m" } }],
+      ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, { ...snapshot, evidence_source: "MIXED" }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, claims: "READ" }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, run_id: "run_p17_probe_7f2a" }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, data: { ...evidenceCard.data, oos_observation_count: 0 } }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, data: { ...evidenceCard.data, oos_observation_count: "12" } }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, metrics: [] }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, open_path: "https://example.com/research" }],
+      ["AiNativeEvidenceCard", contract.AiNativeEvidenceCardSchema, { ...evidenceCard, read_at_utc_ms: "2026-10-22T00:00:00Z" }],
+      ["AiNativeEvent", contract.AiNativeEventSchema, envelope(16, "tool.call.completed", { ...(events[14].payload as object), card: { ...evidenceCard, source_kind: "MIXED" } })],
     ];
     for (const [component, schema, sample] of rejected) {
       expect(openApiValidator(DOCUMENT, component).check(sample), component).toBe(false);
@@ -504,6 +529,19 @@ describe("AI Native session contract · OpenAPI agreement", () => {
         if (/_at$|_time$|^as_of$/.test(key)) throw new Error(`timestamp ${key} must be *_utc_ms`);
       }
     }
+  });
+});
+
+describe("AI Native session contract · NA-05 evidence card", () => {
+  it("keeps the card data object key for key with the OpenAPI document and both additions optional", () => {
+    const card = openapi.components.schemas.AiNativeEvidenceCard as { properties: Record<string, { properties?: Record<string, unknown>; required?: string[] }> };
+    const data = objectOf(contract.AiNativeEvidenceCardSchema).shape.data as z.AnyZodObject;
+    expect(Object.keys(card.properties.data.properties ?? {}).sort()).toEqual(Object.keys(data.shape).sort());
+    expect([...(card.properties.data.required ?? [])].sort()).toEqual(Object.keys(data.shape).sort());
+    expect(openapi.components.schemas.SessionSnapshot.required).not.toContain("evidence_source");
+    expect(openapi.components.schemas.ToolCallCompletedPayload.required).not.toContain("card");
+    const { card: _card, ...withoutCard } = events[14].payload as Record<string, unknown>;
+    expect(contract.AiNativeEventSchema.safeParse({ ...events[14], payload: withoutCard }).success).toBe(true);
   });
 });
 

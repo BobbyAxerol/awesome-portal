@@ -8,7 +8,8 @@
  * HF-V1-08, HF-V1-14 (in-memory half), HF-V11-14, HF-V11-23; F1 amendments
  * DX-28 (default workspace), DX-29 (`turn.accepted`), DX-30 (retry, HF-V1-11
  * analogue), DX-31 (closed reasons), DX-32 (clock / range pins), DX-35 (user +
- * agent turn), DX-37 (`AI_NATIVE_TASK_BUSY`).
+ * agent turn), DX-37 (`AI_NATIVE_TASK_BUSY`); NA-05 slice DX-62…DX-64
+ * (`research.read_evidence`: pin check, FIXTURE card end to end, reload).
  */
 
 import { readFileSync } from "node:fs";
@@ -33,6 +34,7 @@ import { UnavailableBridge } from "../src/ai-native/bridge/port";
 import { AiNativeClock } from "../src/ai-native/clock";
 import { compileContext, type ContextCompileInput } from "../src/ai-native/context/compiler";
 import { buildManifest, CORE_POLICY_PACK, CORE_POLICY_PACK_DIGEST, DENIED_SUMMARY, STALE_SUMMARY } from "../src/ai-native/context/manifest";
+import { FixtureEvidenceReader, type AiNativeEvidenceReader } from "../src/ai-native/context/evidence-reader";
 import { DenyListRefAccess, type AiNativeRefAccess } from "../src/ai-native/context/ref-access";
 import { AI_NATIVE_MAXIMUM_VIEWERS_PER_SESSION, AiNativeEventsFanout } from "../src/ai-native/events.fanout";
 import { AgentGateway, isRecoverableFailure } from "../src/ai-native/gateway/agent-gateway";
@@ -76,17 +78,17 @@ function loadTranscript(name: string): Record<string, unknown>[] {
   return JSON.parse(readFileSync(resolve(DEFAULT_FIXTURE_DIR, `transcript_${name}.json`), "utf8"));
 }
 
-function harness(options: { bridge?: AgentBridgePort; transcripts?: Record<string, readonly unknown[]>; fixtureFlag?: boolean; access?: AiNativeRefAccess } = {}) {
+function harness(options: { bridge?: AgentBridgePort; transcripts?: Record<string, readonly unknown[]>; fixtureFlag?: boolean; access?: AiNativeRefAccess; evidence?: AiNativeEvidenceReader } = {}) {
   const store = new AiNativeMemoryStore();
   store.addMember("ws_a", "usr_a");
   store.addMember("ws_b", "usr_b");
   const clock = new FakeClock();
   const fanout = new AiNativeEventsFanout();
   const bridge = options.bridge ?? new FixtureBridge({ transcripts: options.transcripts });
-  const tools = new AiNativeToolExecutor();
+  const tools = new AiNativeToolExecutor(options.evidence ?? null);
   const gateway = new AgentGateway(store, bridge, fanout, clock, tools);
   const worker = new AiNativeTurnWorker(store, gateway, clock, { FEATURE_AI_NATIVE: "false" });
-  const sessions = new AiNativeSessionService(store, fanout, clock, options.access);
+  const sessions = new AiNativeSessionService(store, fanout, clock, options.access, options.evidence ?? null);
   const messages = new AiNativeMessageService(store, fanout, clock, gateway, worker, {
     FEATURE_AI_NATIVE_FIXTURE_BRIDGE: options.fixtureFlag === false ? "false" : "true",
   });
@@ -318,8 +320,10 @@ describe("AI Native gateway · fixture transcripts end to end", () => {
     expect(events.find((event) => event.type === "tool.call.completed")?.payload).toMatchObject({ outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INCOMPLETE" });
   });
 
-  it("denies a tool outside the ANX-01 catalog (fixture read_tool) and keeps the turn going", async () => {
-    const h = harness();
+  it("denies a tool outside the catalog and keeps the turn going", async () => {
+    const readTool = loadTranscript("read_tool").map((item) =>
+      item.type === "tool.call.completed" ? { ...item, payload: { ...(item.payload as object), name: "research.read_alpha_source" } } : item);
+    const h = harness({ transcripts: { read_tool: readTool } });
     const spy = vi.spyOn(h.tools, "execute");
     const session = await h.createSession();
     await h.send(session.session_id, "fixture:read_tool");
@@ -329,10 +333,27 @@ describe("AI Native gateway · fixture transcripts end to end", () => {
     expect(spy).not.toHaveBeenCalled();
     expect(types(events)).not.toContain("tool.call.requested");
     expect(events.find((event) => event.type === "tool.call.completed")?.payload).toMatchObject({
-      tool_call_id: "tc_read_01", name: "research.read_evidence", outcome: "DENIED", failure_code: "TOOL_NOT_IN_CATALOG", operation_receipt_ref: null,
+      tool_call_id: "tc_read_01", name: "research.read_alpha_source", outcome: "DENIED", failure_code: "TOOL_NOT_IN_CATALOG", operation_receipt_ref: null,
     });
     expect(types(events).filter((type) => type === "turn.completed")).toHaveLength(2);
     expect(types(events).slice(-2)).toEqual(["task.state_changed", "snapshot.invalidated"]);
+  });
+
+  it("refuses the stock read_tool call to research.read_evidence: its evidence_ref argument is not the v1 schema (NA-05)", async () => {
+    const h = harness({ evidence: new FixtureEvidenceReader() });
+    const spy = vi.spyOn(h.tools, "execute");
+    const session = await h.createSession();
+    await h.send(session.session_id, "fixture:read_tool");
+    await h.worker.drain();
+    const events = await h.activity(session.session_id);
+    expectContractEvents(events);
+    expect(spy).not.toHaveBeenCalled();
+    expect(types(events)).not.toContain("tool.call.requested");
+    const completed = events.find((event) => event.type === "tool.call.completed");
+    expect(completed?.payload).toMatchObject({
+      tool_call_id: "tc_read_01", name: "research.read_evidence", outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID", operation_receipt_ref: null,
+    });
+    expect(completed?.payload).not.toHaveProperty("card");
   });
 
   it("checkpoints before running an allowed READ tool, runs it once and announces only complete calls", async () => {
@@ -1176,5 +1197,168 @@ describe("AI Native F2 · task state after a failed attempt, retry target, inval
     snapshot = (await h.sessions.snapshot(USER_A, session.session_id, null)).body;
     expect(snapshot.context.manifest.data).toMatchObject({ state: "BOUND", summary: "2 refs pinned, not resolved yet" });
     expect(snapshot.context.manifest.evidence.state).toBe("DENIED");
+  });
+});
+
+// ------------------------------------------------------ NA-05 evidence slice
+
+const PINNED_RUN = "rrun_0a05000000000000000000000000beef";
+const FIXTURE_HUB = JSON.parse(readFileSync(resolve(DEFAULT_FIXTURE_DIR, "../evidence/research_evidence_hub.fixture.json"), "utf8"));
+
+async function pinRun(h: ReturnType<typeof harness>, sessionId: string, ref = PINNED_RUN, refKind: "RUN" | "EVIDENCE" = "RUN") {
+  const snapshot = (await h.sessions.snapshot(USER_A, sessionId, null)).body;
+  return h.sessions.patchContext(USER_A, sessionId, { expected_revision: snapshot.context.revision, pin: [{ ref_kind: refKind, ref }] });
+}
+
+describe("AI Native NA-05 · research.read_evidence through the gateway", () => {
+  it("registers research.read_evidence as a READ tool with a strict rrun_ argument schema (DX-62)", () => {
+    expect(toolsForMode("ASK").map((tool) => tool.name)).toEqual(["research.read_session_context", "research.read_evidence"]);
+    expect(toolsForMode("BUILD").map((tool) => tool.name)).toEqual(["research.read_session_context", "research.read_evidence"]);
+    const check = (args: unknown) => checkToolCall({ name: "research.read_evidence", arguments: args, arguments_complete: true }, "ASK");
+    expect(check({ run_id: PINNED_RUN })).toMatchObject({ ok: true, tool: { effect_class: "READ_AUTHORIZED", arguments_schema_ref: "ai_native.tool.read_evidence.args.v1" } });
+    expect(check({ run_id: PINNED_RUN, sections: ["core", "summary"] }).ok).toBe(true);
+    for (const bad of [
+      { run_id: "run_p17_probe_7f2a" },
+      { run_id: PINNED_RUN.toUpperCase() },
+      { run_id: `${PINNED_RUN}0` },
+      { run_id: PINNED_RUN, sections: [] },
+      { run_id: PINNED_RUN, sections: ["core", "core"] },
+      { run_id: PINNED_RUN, sections: ["series"] },
+      { run_id: PINNED_RUN, workspace_id: "ws_b" },
+      { evidence_ref: "evidence_ref_server_resolvable" },
+    ]) {
+      expect(check(bad), JSON.stringify(bad)).toMatchObject({ ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID" });
+    }
+  });
+
+  it("denies an unpinned run as TOOL_REF_NOT_PINNED and reads nothing (DX-62)", async () => {
+    const evidence = new FixtureEvidenceReader();
+    const read = vi.spyOn(evidence, "read");
+    const h = harness({ evidence });
+    const session = await h.createSession();
+    // A different run and an EVIDENCE ref with the same id do not count as a pinned RUN.
+    await pinRun(h, session.session_id, "rrun_ffff000000000000000000000000ffff");
+    await pinRun(h, session.session_id, PINNED_RUN, "EVIDENCE");
+    await h.send(session.session_id, "fixture:read_evidence");
+    await h.worker.drain();
+    expect(read).not.toHaveBeenCalled();
+    const events = await h.activity(session.session_id);
+    expectContractEvents(events);
+    const completed = events.find((event) => event.type === "tool.call.completed");
+    expect(completed?.payload).toEqual({
+      tool_call_id: "tc_evidence_01", name: "research.read_evidence", outcome: "DENIED",
+      operation_receipt_ref: expect.stringMatching(AiNativeIdPattern), truncated: false,
+      failure_code: "TOOL_REF_NOT_PINNED", summary: "Pin the run in Context before reading its evidence.",
+    });
+    const result = h.store.state.checkpoints.find((row) => row.kind === "TOOL_RESULT" && row.tool_call_id === "tc_evidence_01");
+    expect(result?.payload).not.toHaveProperty("card");
+    expect(result?.payload.result).toMatchObject({ outcome: "DENIED", failure: { code: "TOOL_REF_NOT_PINNED", retryable: false } });
+    // The model still gets an answer and the turn ends normally.
+    expect(events.filter((event) => event.type === "turn.completed").map((event) => event.payload)).toMatchObject([
+      { terminal_reason: "AWAITING_TOOL_RESULTS" }, { terminal_reason: "END_TURN" },
+    ]);
+  });
+
+  it("reads a pinned run from the labelled FIXTURE reader, persists the card, streams it, and a reload rebuilds it (DX-63, DX-64)", async () => {
+    const evidence = new FixtureEvidenceReader();
+    const read = vi.spyOn(evidence, "read");
+    const h = harness({ evidence });
+    const session = await h.createSession();
+    await pinRun(h, session.session_id);
+    const live: AiNativeEvent[] = [];
+    const stop = h.fanout.subscribe(session.session_id, (event) => live.push(event));
+    await h.send(session.session_id, "fixture:read_evidence");
+    await h.worker.drain();
+    stop();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0][0]).toMatchObject({ actorUserId: "usr_a", workspaceId: "ws_a", runId: PINNED_RUN });
+    const events = await h.activity(session.session_id);
+    expectContractEvents(events);
+    expect(events.find((event) => event.type === "tool.call.requested")?.payload)
+      .toMatchObject({ name: "research.read_evidence", effect_class: "READ_AUTHORIZED", summary: "Read the evidence of a pinned run" });
+    const completed = events.find((event) => event.type === "tool.call.completed");
+    expect(completed?.type === "tool.call.completed" && completed.payload).toMatchObject({
+      name: "research.read_evidence", outcome: "SUCCEEDED", failure_code: null,
+      summary: `Read FIXTURE evidence of ${PINNED_RUN}: readiness ${FIXTURE_HUB.readiness}, availability ${FIXTURE_HUB.availability.state}`,
+    });
+    const card = completed?.type === "tool.call.completed" ? completed.payload.card : undefined;
+    expect(card).toEqual({
+      kind: "EVIDENCE",
+      source_kind: "FIXTURE",
+      run_id: PINNED_RUN,
+      workspace_id: "ws_a",
+      revision: FIXTURE_HUB.revision,
+      etag: FIXTURE_HUB.etag,
+      readiness: FIXTURE_HUB.readiness,
+      availability: FIXTURE_HUB.availability,
+      as_of_utc_ms: FIXTURE_HUB.as_of_utc_ms,
+      read_at_utc_ms: expect.any(Number),
+      data: FIXTURE_HUB.core.data,
+      claims: "NOT_READ",
+      open_path: `/research/quantbt/runs/${PINNED_RUN}/evidence`,
+    });
+    // Typed absence stays null, never coerced (the captured Hub publishes no revision and no OOS count).
+    expect(card?.revision).toBeNull();
+    expect(card?.data.oos_observation_count).toBeNull();
+    // SSE carried the same card the Activity log holds.
+    expect(live.find((event) => event.type === "tool.call.completed")).toEqual(completed);
+
+    // The model received bounded, untrusted content of the requested sections only.
+    const result = h.store.state.checkpoints.find((row) => row.kind === "TOOL_RESULT" && row.tool_call_id === "tc_evidence_01");
+    expect(result?.payload.card).toEqual(card);
+    const output = (result?.payload.result as ToolResult & { outcome: "SUCCEEDED" }).output;
+    expect(output).toMatchObject({ kind: "INLINE_BOUNDED", content_trust: "UNTRUSTED_TOOL_OUTPUT", truncated: false });
+    expect(output.content!.length).toBeLessThanOrEqual(8_192);
+    const content = JSON.parse(output.content!);
+    expect(Object.keys(content)).toEqual(["source_kind", "run_id", "workspace_id", "revision", "etag", "claims", "availability", "summary"]);
+    expect(content.summary.metrics).toEqual(FIXTURE_HUB.metrics);
+    expect(JSON.stringify(events)).not.toContain("UNTRUSTED_TOOL_OUTPUT");
+
+    const delta = events.find((event) => event.type === "text.delta");
+    expect(delta?.type === "text.delta" && delta.payload.text).toContain(PINNED_RUN);
+    expect(types(events).filter((type) => type === "turn.completed")).toHaveLength(2);
+
+    // Simulated reload: a fresh service over the same store rebuilds the card and labels the session.
+    const reloaded = new AiNativeSessionService(h.store, new AiNativeEventsFanout(), h.clock, undefined, evidence);
+    const page = await reloaded.activity(USER_A, session.session_id, { after_seq: 0, limit: 200 });
+    expect(page.body.items.find((event) => event.type === "tool.call.completed")).toEqual(completed);
+    const snapshot = (await reloaded.snapshot(USER_A, session.session_id, null)).body;
+    expect(AiNativeSessionSnapshotSchema.safeParse(snapshot).success).toBe(true);
+    expect(snapshot.evidence_source).toBe("FIXTURE");
+    expect(snapshot.axes.task).toBe("COMPLETED");
+  });
+
+  it("carries the card of an earlier attempt into a retry without reading again", async () => {
+    const tool = (h: TurnHandle, sequence: number) =>
+      ev(h, sequence, "tool.call.completed", { tool_call_id: "tc_ev_1", name: "research.read_evidence", arguments: { run_id: PINNED_RUN }, arguments_complete: true });
+    const awaiting = (h: TurnHandle, sequence: number) =>
+      ev(h, sequence, "turn.completed", { terminal_reason: "AWAITING_TOOL_RESULTS", pending_tool_call_ids: ["tc_ev_1"], pending_interaction_id: null, final_usage_receipt_id: null, notices: [] });
+    const bridge = new ScriptedBridge([
+      (h) => [started(h, 1), tool(h, 2), awaiting(h, 3)],
+      (h) => [started(h, 4, 1, "TOOL_RESULTS"), ev(h, 5, "turn.failed", { error: {
+        schema_version: "ai_native.agent_bridge.error.v1", code: "PROVIDER_UNAVAILABLE", retryable: true, consumer_action: "NEW_ATTEMPT",
+        side_effect_state: "TOOL_RESULTS_COMMITTED", auto_fallback: false, message_safe: "provider unavailable",
+      } }, 1)],
+      (h) => [started(h, 1), tool(h, 2), awaiting(h, 3)],
+      (h) => [started(h, 4, 1, "TOOL_RESULTS"), ev(h, 5, "turn.completed", { terminal_reason: "END_TURN", pending_tool_call_ids: [], pending_interaction_id: null, final_usage_receipt_id: null, notices: [] }, 1)],
+    ]);
+    const evidence = new FixtureEvidenceReader();
+    const read = vi.spyOn(evidence, "read");
+    const h = harness({ bridge, evidence });
+    const session = await h.createSession();
+    await pinRun(h, session.session_id);
+    const sent = await h.send(session.session_id, "read the pinned run");
+    await h.worker.drain();
+    await h.messages.retry(USER_A, sent.attempt.turn_id, { idempotency_key: h.key("retry") });
+    await h.worker.drain();
+    expect(read).toHaveBeenCalledTimes(1);
+    const events = await h.activity(session.session_id);
+    expectContractEvents(events);
+    const cards = events.filter((event) => event.type === "tool.call.completed")
+      .map((event) => (event.type === "tool.call.completed" ? event.payload.card : undefined));
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toMatchObject({ source_kind: "FIXTURE", run_id: PINNED_RUN });
+    expect(cards[1]).toEqual(cards[0]);
   });
 });
