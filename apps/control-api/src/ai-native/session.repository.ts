@@ -1,5 +1,5 @@
 /**
- * PostgreSQL `AiNativeStore` (schema `ai_native`, migration 100).
+ * PostgreSQL `AiNativeStore` (schema `ai_native`, migration 145).
  *
  * Every unit of work is one short transaction on the shared Control API pool,
  * admitted through an AI Native-owned `BoundedResearchReadAdmission` (not the
@@ -31,6 +31,7 @@ import {
   type EventRow,
   type SessionListRow,
 } from "./session.store";
+import type { ExposureRow } from "./session.store";
 
 /** AI Native share of the pool (the global pool stays capped at ten). */
 export const AI_NATIVE_DB_BUDGET = Object.freeze({
@@ -373,6 +374,54 @@ export class AiNativeSessionRepository implements AiNativeStore {
       findCommandReceipt: (workspaceId, key) =>
         one(`SELECT * FROM ${T.receipts} WHERE workspace_id = $1 AND idempotency_key = $2`, [workspaceId, key]),
       insertCommandReceipt: (row) => insert(client, T.receipts, row),
+
+      // S2-B3 (DX-81): the exposure ledger of migration 147; `ref` is jsonb, timestamps are bigint UTC ms.
+      insertExposure: async (row) => {
+        await client.query(
+          `INSERT INTO ${EXPOSURE_TABLE} (exposure_id, workspace_id, session_id, task_id, turn_id, tool_call_id, channel, operation_id,
+                                         "group", source_kind, ref, complete, truncated, lane_state, delivered_at_utc_ms, policy)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16)`,
+          [row.exposure_id, row.workspace_id, row.session_id, row.task_id, row.turn_id, row.tool_call_id, row.channel, row.operation_id,
+            row.group, row.source_kind, JSON.stringify(row.ref), row.complete, row.truncated, row.lane_state, row.delivered_at_utc_ms, row.policy],
+        );
+      },
+      listExposures: async (sessionId, before, limit) => {
+        const params: unknown[] = [sessionId, limit];
+        let boundary = "";
+        if (before) {
+          params.push(before.deliveredAtUtcMs, before.exposureId);
+          boundary = " AND (delivered_at_utc_ms < $3 OR (delivered_at_utc_ms = $3 AND exposure_id < $4))";
+        }
+        const result = await client.query(
+          `SELECT * FROM ${EXPOSURE_TABLE} WHERE session_id = $1${boundary}
+            ORDER BY delivered_at_utc_ms DESC, exposure_id DESC LIMIT $2`, params);
+        return result.rows.map((row: Record<string, unknown>) => exposureFromDb(row));
+      },
     };
   }
+}
+
+/** S2-B3: migration 147 exposure ledger (a code constant, never a caller value). */
+const EXPOSURE_TABLE = "ai_native.exposure_events";
+
+/** A bigint arrives as a string from pg; the ledger row keeps UTC ms as a number. */
+export function exposureFromDb(row: Record<string, unknown>): ExposureRow {
+  return {
+    exposure_id: String(row.exposure_id),
+    workspace_id: String(row.workspace_id),
+    session_id: String(row.session_id),
+    task_id: row.task_id === null ? null : String(row.task_id),
+    turn_id: row.turn_id === null ? null : String(row.turn_id),
+    tool_call_id: row.tool_call_id === null ? null : String(row.tool_call_id),
+    channel: row.channel as ExposureRow["channel"],
+    operation_id: String(row.operation_id),
+    group: row.group as ExposureRow["group"],
+    source_kind: row.source_kind === "FIXTURE" ? "FIXTURE" : "REAL",
+    ref: (typeof row.ref === "string" ? JSON.parse(row.ref) : row.ref) as ExposureRow["ref"],
+    complete: row.complete === true,
+    truncated: row.truncated === true,
+    lane_state: row.lane_state === null ? null : (row.lane_state as ExposureRow["lane_state"]),
+    delivered_at_utc_ms: Number(row.delivered_at_utc_ms),
+    policy: row.policy === "EXPOSED" ? "EXPOSED" : "EXPOSURE_REQUIRES_REVIEW",
+  };
 }

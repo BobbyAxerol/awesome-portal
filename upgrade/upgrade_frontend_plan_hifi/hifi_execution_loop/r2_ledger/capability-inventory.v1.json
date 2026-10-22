@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 264,
+ "route_count": 270,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2394,6 +2394,66 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "ANX-01 (AI Native, FEATURE_AI_NATIVE off by default): SSE stream opened by the workbench shell; Last-Event-ID / after_seq resume, heartbeat, bounded viewers.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/profiles/:alphaId",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): Alpha Research Profile projection (observations, assessments, decisions with their latest state, the actor's own exposures) read by screens 05 and 06; newest first, at most 50 per list, complete/continuation honest; ETag revalidated; one neutral 404 for missing, foreign and denied.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/observations",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): screen 05 Save lesson appends one RECORDED observation; refs must resolve (422 PROFILE_REF_NOT_RESOLVABLE), a PRESENT value must cite a receipt (422 OBSERVATION_VALUE_UNSOURCED); optional idempotency_key replays; audit row.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/assessments",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): appends one RECORDED assessment of observations of the same alpha; SUPPORTED/CONTRADICTED without a PRESENT observation is 422 ASSESSMENT_EVIDENCE_INSUFFICIENT; audit row.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/decisions",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): appends one PROPOSED research decision (CONTINUE/PAUSE/DEPRIORITIZE/REVISE/ACCEPT_FOR_NEXT_TEST); never changes evidence or claim state; audit row.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/decisions/:decisionId/accept",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): user accepts a PROPOSED decision against expected_profile_revision; 409 PROFILE_REVISION_CONFLICT with merge view (no last-write-wins), 409 DECISION_NOT_PROPOSED; the previous acceptance becomes SUPERSEDED by a new state row; audit row.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/exposures",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S2-B3 (AI Native, FEATURE_AI_NATIVE off by default): one page of the session's exposure ledger written server-side when a persisted tool.call.completed carried a card (V11 17.6); owner only; read by the screen 05 exposure line; ETag revalidated.",
    "owner": "claude",
    "test_owner": "claude"
   }

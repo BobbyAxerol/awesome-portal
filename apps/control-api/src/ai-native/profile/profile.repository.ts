@@ -1,0 +1,402 @@
+/**
+ * S2-B3 profile persistence port (`AiNativeProfileStore`) and its PostgreSQL
+ * implementation over migration 147 (`ai_native.profile_records`,
+ * `decision_states`, `profile_revisions`, read access to `exposure_events`).
+ *
+ * Every unit of work is one short transaction on the shared Control API pool,
+ * admitted through its own `BoundedResearchReadAdmission`, run as the
+ * least-privilege `portal_research_runtime` role (SELECT + INSERT only on the
+ * new tables) with statement / lock / idle budgets, and it re-checks workspace
+ * membership before the work runs (neutral `AI_NATIVE_NOT_READABLE`).
+ *
+ * What this repository never does: it never updates or deletes a record, a
+ * decision state or a profile revision (the append-only triggers would
+ * refuse; a state change is a new row, DX-80), never takes a column or
+ * relation name from a caller, never reads `research.*`, never locks a row it
+ * may not update (concurrent accepts are separated by the unique
+ * `(workspace_id, alpha_id, revision_seq)` and `(decision_id, state)` keys),
+ * and never puts database text into a public error.
+ */
+
+import { Inject, Injectable } from "@nestjs/common";
+import type { Pool, PoolClient } from "pg";
+
+import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "../../research/bounded-read";
+import { RESEARCH_DB_RUNTIME_ROLE } from "../../research/contracts";
+import { CONTROL_API_POOL } from "../../tokens";
+import { AiNativeError } from "../ai-native.error";
+import type { AiNativeContextRef, AiNativeDecisionState } from "../session.contract";
+import { exposureFromDb } from "../session.repository";
+import type { AuditRow, ExposureBoundary, ExposureRow } from "../session.store";
+
+/** DI token of the profile persistence port: PostgreSQL in the app, an in-memory fake in tests. */
+export const AI_NATIVE_PROFILE_STORE = Symbol("AI_NATIVE_PROFILE_STORE");
+
+export type ProfileRecordKind = "OBSERVATION" | "ASSESSMENT" | "DECISION";
+
+/** One append-only record; `body` is the public record as written (a decision in its PROPOSED form). */
+export interface ProfileRecordRow {
+  record_id: string;
+  workspace_id: string;
+  alpha_id: string;
+  kind: ProfileRecordKind;
+  run_id: string | null;
+  session_id: string | null;
+  body: Record<string, unknown>;
+  author_user_id: string;
+  author_source: "USER" | "AGENT";
+  created_at_utc_ms: number;
+}
+
+/** One row of the append-only decision state log; the projection takes the latest state. */
+export interface DecisionStateRow {
+  decision_id: string;
+  state: AiNativeDecisionState;
+  profile_revision: string | null;
+  actor: string;
+  at_utc_ms: number;
+}
+
+/** One accepted decision moves the profile to a new revision; `revision_seq` is gapless per alpha. */
+export interface ProfileRevisionRow {
+  profile_revision: string;
+  workspace_id: string;
+  alpha_id: string;
+  decision_id: string;
+  revision_seq: number;
+  created_at_utc_ms: number;
+}
+
+/** Keyset boundary of a record list (`created_at_utc_ms DESC, record_id DESC`). */
+export interface ProfileBoundary {
+  createdAtUtcMs: number;
+  recordId: string;
+}
+
+/** The session a record names, with the pins of its current context revision. */
+export interface ProfileSessionFacts {
+  session_id: string;
+  workspace_id: string;
+  owner_user_id: string;
+  pinned_refs: AiNativeContextRef[];
+}
+
+export interface ProfileCommandReceiptRow {
+  workspace_id: string;
+  idempotency_key: string;
+  operation_id: string;
+  actor_user_id: string;
+  request_digest: string;
+  response: Record<string, unknown>;
+  created_at_utc_ms: number;
+}
+
+export interface AiNativeProfileTx {
+  isMember(workspaceId: string, userId: string): Promise<boolean>;
+  sessionFacts(sessionId: string): Promise<ProfileSessionFacts | null>;
+
+  insertRecord(row: ProfileRecordRow): Promise<void>;
+  getRecord(recordId: string): Promise<ProfileRecordRow | null>;
+  /** Records of one kind of one alpha in one workspace among `ids` (ids of other alphas or kinds are not returned). */
+  recordsByIds(workspaceId: string, alphaId: string, kind: ProfileRecordKind, ids: readonly string[]): Promise<ProfileRecordRow[]>;
+  /** Newest first, strictly after `before` when given. */
+  listRecords(workspaceId: string, alphaId: string, kind: ProfileRecordKind, before: ProfileBoundary | null, limit: number): Promise<ProfileRecordRow[]>;
+
+  decisionStates(decisionIds: readonly string[]): Promise<DecisionStateRow[]>;
+  insertDecisionState(row: DecisionStateRow): Promise<void>;
+
+  currentRevision(workspaceId: string, alphaId: string): Promise<ProfileRevisionRow | null>;
+  getRevision(workspaceId: string, alphaId: string, revisionId: string): Promise<ProfileRevisionRow | null>;
+  /** Revisions with `revision_seq > afterSeq`, newest first. */
+  revisionsAfter(workspaceId: string, alphaId: string, afterSeq: number, limit: number): Promise<ProfileRevisionRow[]>;
+  insertRevision(row: ProfileRevisionRow): Promise<void>;
+
+  /** Exposures of the actor's own sessions in the workspace that name this alpha or a run its records cite; newest first. */
+  listAlphaExposures(workspaceId: string, alphaId: string, ownerUserId: string, before: ExposureBoundary | null, limit: number): Promise<ExposureRow[]>;
+
+  findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<ProfileCommandReceiptRow | null>;
+  insertCommandReceipt(row: ProfileCommandReceiptRow): Promise<void>;
+  insertAudit(row: AuditRow): Promise<void>;
+}
+
+export interface AiNativeProfileStore {
+  /** Membership of `workspaceId` is checked before `work` runs; a non-member gets the neutral 404. */
+  withActor<T>(scope: { actorUserId: string; workspaceId: string }, mode: "read" | "write", work: (tx: AiNativeProfileTx) => Promise<T>): Promise<T>;
+}
+
+/** A unique key refused a concurrent write; the service retries the unit of work once, then answers 409. */
+export class AiNativeProfileConcurrentWrite extends AiNativeError {
+  constructor() {
+    super("AI_NATIVE_REVISION_CONFLICT", "The profile changed concurrently; read it again and retry.", 409);
+    this.name = "AiNativeProfileConcurrentWrite";
+  }
+}
+
+export const AI_NATIVE_PROFILE_DB_BUDGET = Object.freeze({
+  maximumConcurrent: 2,
+  maximumQueued: 16,
+  queueWaitMs: 1_000,
+  acquireTimeoutMs: 1_000,
+  statementTimeoutMs: 2_000,
+  lockTimeoutMs: 1_000,
+  idleTransactionTimeoutMs: 3_000,
+});
+
+const P = {
+  records: "ai_native.profile_records",
+  states: "ai_native.decision_states",
+  revisions: "ai_native.profile_revisions",
+  exposures: "ai_native.exposure_events",
+  sessions: "ai_native.sessions",
+  context: "ai_native.session_context",
+  receipts: "ai_native.command_receipts",
+  audit: "ai_native.audit_log",
+} as const;
+
+function pgCode(error: unknown): string {
+  return typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+}
+
+function json<T>(value: unknown): T {
+  return (typeof value === "string" ? JSON.parse(value) : value) as T;
+}
+
+function recordFromDb(row: Record<string, unknown>): ProfileRecordRow {
+  return {
+    record_id: String(row.record_id),
+    workspace_id: String(row.workspace_id),
+    alpha_id: String(row.alpha_id),
+    kind: row.kind as ProfileRecordKind,
+    run_id: row.run_id === null ? null : String(row.run_id),
+    session_id: row.session_id === null ? null : String(row.session_id),
+    body: json<Record<string, unknown>>(row.body),
+    author_user_id: String(row.author_user_id),
+    author_source: row.author_source === "AGENT" ? "AGENT" : "USER",
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
+}
+
+function stateFromDb(row: Record<string, unknown>): DecisionStateRow {
+  return {
+    decision_id: String(row.decision_id),
+    state: row.state as AiNativeDecisionState,
+    profile_revision: row.profile_revision === null ? null : String(row.profile_revision),
+    actor: String(row.actor),
+    at_utc_ms: Number(row.at_utc_ms),
+  };
+}
+
+function revisionFromDb(row: Record<string, unknown>): ProfileRevisionRow {
+  return {
+    profile_revision: String(row.profile_revision),
+    workspace_id: String(row.workspace_id),
+    alpha_id: String(row.alpha_id),
+    decision_id: String(row.decision_id),
+    revision_seq: Number(row.revision_seq),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
+}
+
+@Injectable()
+export class AiNativeProfileRepository implements AiNativeProfileStore {
+  private readonly admission = new BoundedResearchReadAdmission<AiNativeError>({
+    maximumActive: AI_NATIVE_PROFILE_DB_BUDGET.maximumConcurrent,
+    maximumQueued: AI_NATIVE_PROFILE_DB_BUDGET.maximumQueued,
+    waitTimeoutMs: AI_NATIVE_PROFILE_DB_BUDGET.queueWaitMs,
+    unavailable: () => AiNativeError.unavailable("AI Native profile storage is saturated; retry shortly."),
+  });
+
+  constructor(@Inject(CONTROL_API_POOL) private readonly pool: Pool) {}
+
+  withActor<T>(scope: { actorUserId: string; workspaceId: string }, mode: "read" | "write", work: (tx: AiNativeProfileTx) => Promise<T>): Promise<T> {
+    if (!scope.actorUserId?.trim()) return Promise.reject(new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404));
+    return this.run(mode, async (tx) => {
+      if (!(await tx.isMember(scope.workspaceId, scope.actorUserId))) {
+        throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
+      }
+      return work(tx);
+    });
+  }
+
+  private async run<T>(mode: "read" | "write", work: (tx: AiNativeProfileTx) => Promise<T>): Promise<T> {
+    const release = await this.admission.acquire();
+    let client: PoolClient | undefined;
+    let began = false;
+    try {
+      client = await acquireResearchPoolClient(this.pool.connect(), AI_NATIVE_PROFILE_DB_BUDGET.acquireTimeoutMs, () => AiNativeError.unavailable());
+      await client.query(mode === "read" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN ISOLATION LEVEL READ COMMITTED");
+      began = true;
+      try {
+        await client.query(`SET LOCAL ROLE ${RESEARCH_DB_RUNTIME_ROLE}`);
+      } catch {
+        throw AiNativeError.unavailable("AI Native storage authority is not configured.");
+      }
+      await client.query("SELECT set_config('statement_timeout', $1, true)", [`${AI_NATIVE_PROFILE_DB_BUDGET.statementTimeoutMs}ms`]);
+      await client.query("SELECT set_config('lock_timeout', $1, true)", [`${AI_NATIVE_PROFILE_DB_BUDGET.lockTimeoutMs}ms`]);
+      await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${AI_NATIVE_PROFILE_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
+      const result = await work(this.tx(client));
+      await client.query("COMMIT");
+      began = false;
+      return result;
+    } catch (error) {
+      if (began && client) await client.query("ROLLBACK").catch(() => undefined);
+      if (error instanceof AiNativeError) throw error;
+      const code = pgCode(error);
+      const typed = code === "23505"
+        ? new AiNativeProfileConcurrentWrite()
+        : AiNativeError.unavailable(code === "40001" || code === "40P01" || code === "55P03"
+          ? "AI Native state changed concurrently; retry shortly."
+          : "AI Native is temporarily unavailable; retry shortly.");
+      // The cause stays server-side; it never reaches the envelope.
+      (typed as Error & { cause?: unknown }).cause = error;
+      throw typed;
+    } finally {
+      client?.release();
+      release();
+    }
+  }
+
+  private tx(client: PoolClient): AiNativeProfileTx {
+    const many = async (sql: string, params: unknown[]) => (await client.query(sql, params)).rows as Record<string, unknown>[];
+
+    return {
+      isMember: async (workspaceId, userId) =>
+        (await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId])).rowCount === 1,
+
+      sessionFacts: async (sessionId) => {
+        const [row] = await many(
+          `SELECT s.session_id, s.workspace_id, s.owner_user_id, c.pinned_refs
+             FROM ${P.sessions} s
+             LEFT JOIN ${P.context} c ON c.session_id = s.session_id AND c.context_revision = s.context_revision
+            WHERE s.session_id = $1`, [sessionId]);
+        if (!row) return null;
+        return {
+          session_id: String(row.session_id),
+          workspace_id: String(row.workspace_id),
+          owner_user_id: String(row.owner_user_id),
+          pinned_refs: row.pinned_refs === null ? [] : json<AiNativeContextRef[]>(row.pinned_refs),
+        };
+      },
+
+      insertRecord: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.records} (record_id, workspace_id, alpha_id, kind, run_id, session_id, body, author_user_id, author_source, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)`,
+          [row.record_id, row.workspace_id, row.alpha_id, row.kind, row.run_id, row.session_id, JSON.stringify(row.body),
+            row.author_user_id, row.author_source, row.created_at_utc_ms],
+        );
+      },
+      getRecord: async (recordId) => {
+        const [row] = await many(`SELECT * FROM ${P.records} WHERE record_id = $1`, [recordId]);
+        return row ? recordFromDb(row) : null;
+      },
+      recordsByIds: async (workspaceId, alphaId, kind, ids) => {
+        if (ids.length === 0) return [];
+        return (await many(
+          `SELECT * FROM ${P.records} WHERE workspace_id = $1 AND alpha_id = $2 AND kind = $3 AND record_id = ANY($4::text[])`,
+          [workspaceId, alphaId, kind, [...ids]],
+        )).map(recordFromDb);
+      },
+      listRecords: async (workspaceId, alphaId, kind, before, limit) => {
+        const params: unknown[] = [workspaceId, alphaId, kind, limit];
+        let boundary = "";
+        if (before) {
+          params.push(before.createdAtUtcMs, before.recordId);
+          boundary = " AND (created_at_utc_ms < $5 OR (created_at_utc_ms = $5 AND record_id < $6))";
+        }
+        return (await many(
+          `SELECT * FROM ${P.records} WHERE workspace_id = $1 AND alpha_id = $2 AND kind = $3${boundary}
+            ORDER BY created_at_utc_ms DESC, record_id DESC LIMIT $4`, params)).map(recordFromDb);
+      },
+
+      decisionStates: async (decisionIds) => {
+        if (decisionIds.length === 0) return [];
+        return (await many(
+          `SELECT * FROM ${P.states} WHERE decision_id = ANY($1::text[]) ORDER BY at_utc_ms ASC, decision_id ASC`,
+          [[...decisionIds]],
+        )).map(stateFromDb);
+      },
+      insertDecisionState: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.states} (decision_id, state, profile_revision, actor, at_utc_ms) VALUES ($1, $2, $3, $4, $5)`,
+          [row.decision_id, row.state, row.profile_revision, row.actor, row.at_utc_ms],
+        );
+      },
+
+      currentRevision: async (workspaceId, alphaId) => {
+        const [row] = await many(
+          `SELECT * FROM ${P.revisions} WHERE workspace_id = $1 AND alpha_id = $2 ORDER BY revision_seq DESC LIMIT 1`,
+          [workspaceId, alphaId]);
+        return row ? revisionFromDb(row) : null;
+      },
+      getRevision: async (workspaceId, alphaId, revisionId) => {
+        const [row] = await many(
+          `SELECT * FROM ${P.revisions} WHERE workspace_id = $1 AND alpha_id = $2 AND profile_revision = $3`,
+          [workspaceId, alphaId, revisionId]);
+        return row ? revisionFromDb(row) : null;
+      },
+      revisionsAfter: async (workspaceId, alphaId, afterSeq, limit) =>
+        (await many(
+          `SELECT * FROM ${P.revisions} WHERE workspace_id = $1 AND alpha_id = $2 AND revision_seq > $3
+            ORDER BY revision_seq DESC LIMIT $4`, [workspaceId, alphaId, afterSeq, limit])).map(revisionFromDb),
+      insertRevision: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.revisions} (profile_revision, workspace_id, alpha_id, decision_id, revision_seq, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [row.profile_revision, row.workspace_id, row.alpha_id, row.decision_id, row.revision_seq, row.created_at_utc_ms],
+        );
+      },
+
+      listAlphaExposures: async (workspaceId, alphaId, ownerUserId, before, limit) => {
+        const params: unknown[] = [workspaceId, alphaId, ownerUserId, limit];
+        let boundary = "";
+        if (before) {
+          params.push(before.deliveredAtUtcMs, before.exposureId);
+          boundary = " AND (e.delivered_at_utc_ms < $5 OR (e.delivered_at_utc_ms = $5 AND e.exposure_id < $6))";
+        }
+        return (await many(
+          `SELECT e.* FROM ${P.exposures} e
+             JOIN ${P.sessions} s ON s.session_id = e.session_id
+            WHERE e.workspace_id = $1 AND s.owner_user_id = $3
+              AND (e.ref->>'alpha_id' = $2
+                   OR e.ref->>'run_id' IN (
+                        SELECT r.run_id FROM ${P.records} r
+                         WHERE r.workspace_id = $1 AND r.alpha_id = $2 AND r.run_id IS NOT NULL
+                        UNION
+                        SELECT x.item->'ref'->>'run_id' FROM ${P.records} r, jsonb_array_elements(r.body->'refs') AS x(item)
+                         WHERE r.workspace_id = $1 AND r.alpha_id = $2 AND x.item->'ref'->>'run_id' IS NOT NULL))${boundary}
+            ORDER BY e.delivered_at_utc_ms DESC, e.exposure_id DESC LIMIT $4`, params)).map(exposureFromDb);
+      },
+
+      findCommandReceipt: async (workspaceId, key) => {
+        const [row] = await many(`SELECT * FROM ${P.receipts} WHERE workspace_id = $1 AND idempotency_key = $2`, [workspaceId, key]);
+        if (!row) return null;
+        return {
+          workspace_id: String(row.workspace_id),
+          idempotency_key: String(row.idempotency_key),
+          operation_id: String(row.operation_id),
+          actor_user_id: String(row.actor_user_id),
+          request_digest: String(row.request_digest),
+          response: json<Record<string, unknown>>(row.response),
+          created_at_utc_ms: row.created_at instanceof Date ? row.created_at.getTime() : Number(row.created_at),
+        };
+      },
+      insertCommandReceipt: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.receipts} (workspace_id, idempotency_key, operation_id, actor_user_id, request_digest, response, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+          [row.workspace_id, row.idempotency_key, row.operation_id, row.actor_user_id, row.request_digest, JSON.stringify(row.response),
+            new Date(row.created_at_utc_ms)],
+        );
+      },
+      insertAudit: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.audit} (audit_id, workspace_id, actor_user_id, operation_id, effect_class, target_ref, outcome, reason_code, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [row.audit_id, row.workspace_id, row.actor_user_id, row.operation_id, row.effect_class, row.target_ref, row.outcome,
+            row.reason_code, new Date(row.created_at)],
+        );
+      },
+    };
+  }
+}

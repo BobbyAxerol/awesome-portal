@@ -5,7 +5,7 @@
  * of work are serialized and roll back on a throw (the state is cloned at the
  * start), so a test sees the same all-or-nothing behaviour as PostgreSQL. It
  * keeps the same append-only rule for events and usage receipts and the same
- * uniques as migration 100; it never deletes.
+ * uniques as migration 145; it never deletes.
  */
 
 import {
@@ -32,6 +32,7 @@ import {
   type TurnRow,
   type UsageReceiptRow,
 } from "./session.store";
+import type { ExposureRow } from "./session.store";
 import { AiNativeError } from "./ai-native.error";
 import { newAiNativeId } from "./ids";
 import { invalidationFor } from "./invalidation";
@@ -50,6 +51,8 @@ interface MemoryState {
   outbox: Record<string, OutboxRow>;
   audit: AuditRow[];
   receipts: CommandReceiptRow[];
+  /** S2-B3 exposure ledger (append-only, DX-81). */
+  exposures?: ExposureRow[];
 }
 
 function emptyState(): MemoryState {
@@ -67,6 +70,7 @@ function emptyState(): MemoryState {
     outbox: {},
     audit: [],
     receipts: [],
+    exposures: [],
   };
 }
 
@@ -293,6 +297,19 @@ export class AiNativeMemoryStore implements AiNativeStore {
         }
         s().receipts.push(clone(row));
       },
+
+      insertExposure: async (row) => {
+        const ledger = (s().exposures ??= []);
+        if (ledger.some((item) => item.exposure_id === row.exposure_id)) throw new Error("duplicate exposure id");
+        ledger.push(clone(row));
+      },
+      listExposures: async (sessionId, before, limit) =>
+        clone([...(s().exposures ?? [])]
+          .filter((row) => row.session_id === sessionId)
+          .filter((row) => !before || row.delivered_at_utc_ms < before.deliveredAtUtcMs
+            || (row.delivered_at_utc_ms === before.deliveredAtUtcMs && row.exposure_id < before.exposureId))
+          .sort((left, right) => right.delivered_at_utc_ms - left.delivered_at_utc_ms || (right.exposure_id > left.exposure_id ? 1 : -1))
+          .slice(0, limit)),
     };
   }
 }

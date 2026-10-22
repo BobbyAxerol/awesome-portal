@@ -1,0 +1,157 @@
+/**
+ * In-memory `AiNativeProfileStore` for profile service / controller tests.
+ *
+ * It is never registered in the Nest module and never used by a route. Units
+ * of work are serialized and roll back on a throw (the state is cloned at the
+ * start), like one PostgreSQL transaction. It keeps the migration 147 rules a
+ * test can observe: records, decision states and revisions are append-only,
+ * `(decision_id, state)` and `(workspace_id, alpha_id, revision_seq)` are
+ * unique (a duplicate raises the same `AiNativeProfileConcurrentWrite` as the
+ * PostgreSQL unique violation), and command receipts are unique per
+ * `(workspace_id, idempotency_key)`. It never deletes.
+ */
+
+import { AiNativeError } from "../ai-native.error";
+import type { AiNativeContextRef } from "../session.contract";
+import type { AuditRow, ExposureRow } from "../session.store";
+import {
+  AiNativeProfileConcurrentWrite,
+  type AiNativeProfileStore,
+  type AiNativeProfileTx,
+  type DecisionStateRow,
+  type ProfileCommandReceiptRow,
+  type ProfileRecordRow,
+  type ProfileRevisionRow,
+  type ProfileSessionFacts,
+} from "./profile.repository";
+
+interface ProfileMemoryState {
+  members: string[];
+  sessions: Record<string, ProfileSessionFacts>;
+  records: ProfileRecordRow[];
+  states: DecisionStateRow[];
+  revisions: ProfileRevisionRow[];
+  exposures: ExposureRow[];
+  receipts: ProfileCommandReceiptRow[];
+  audit: AuditRow[];
+}
+
+const clone = <T>(value: T): T => structuredClone(value);
+
+export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
+  state: ProfileMemoryState = { members: [], sessions: {}, records: [], states: [], revisions: [], exposures: [], receipts: [], audit: [] };
+  private queue: Promise<unknown> = Promise.resolve();
+
+  addMember(workspaceId: string, userId: string): void {
+    this.state.members.push(`${workspaceId}\u0000${userId}`);
+  }
+
+  removeMember(workspaceId: string, userId: string): void {
+    this.state.members = this.state.members.filter((key) => key !== `${workspaceId}\u0000${userId}`);
+  }
+
+  addSession(facts: { session_id: string; workspace_id: string; owner_user_id: string; pinned_refs?: AiNativeContextRef[] }): void {
+    this.state.sessions[facts.session_id] = { ...facts, pinned_refs: facts.pinned_refs ?? [] };
+  }
+
+  addExposure(row: ExposureRow): void {
+    this.state.exposures.push(clone(row));
+  }
+
+  withActor<T>(scope: { actorUserId: string; workspaceId: string }, _mode: "read" | "write", work: (tx: AiNativeProfileTx) => Promise<T>): Promise<T> {
+    const run = this.queue.then(async () => {
+      const saved = clone(this.state);
+      try {
+        const tx = this.tx();
+        if (!(await tx.isMember(scope.workspaceId, scope.actorUserId))) {
+          throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
+        }
+        return await work(tx);
+      } catch (error) {
+        this.state = saved;
+        throw error;
+      }
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private tx(): AiNativeProfileTx {
+    const s = () => this.state;
+    const newestRecords = (rows: ProfileRecordRow[]) =>
+      [...rows].sort((left, right) => right.created_at_utc_ms - left.created_at_utc_ms || (right.record_id > left.record_id ? 1 : -1));
+    const runIdsOfAlpha = (workspaceId: string, alphaId: string): Set<string> => {
+      const ids = new Set<string>();
+      for (const record of s().records.filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId)) {
+        if (record.run_id !== null) ids.add(record.run_id);
+        for (const ref of (record.body.refs as Array<{ ref?: { run_id?: string } }> | undefined) ?? []) {
+          if (typeof ref.ref?.run_id === "string") ids.add(ref.ref.run_id);
+        }
+      }
+      return ids;
+    };
+
+    return {
+      isMember: async (workspaceId, userId) => s().members.includes(`${workspaceId}\u0000${userId}`),
+      sessionFacts: async (sessionId) => clone(s().sessions[sessionId] ?? null),
+
+      insertRecord: async (row) => {
+        if (s().records.some((item) => item.record_id === row.record_id)) throw new AiNativeProfileConcurrentWrite();
+        s().records.push(clone(row));
+      },
+      getRecord: async (recordId) => clone(s().records.find((row) => row.record_id === recordId) ?? null),
+      recordsByIds: async (workspaceId, alphaId, kind, ids) =>
+        clone(s().records.filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId && row.kind === kind && ids.includes(row.record_id))),
+      listRecords: async (workspaceId, alphaId, kind, before, limit) =>
+        clone(newestRecords(s().records.filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId && row.kind === kind))
+          .filter((row) => !before || row.created_at_utc_ms < before.createdAtUtcMs
+            || (row.created_at_utc_ms === before.createdAtUtcMs && row.record_id < before.recordId))
+          .slice(0, limit)),
+
+      decisionStates: async (decisionIds) =>
+        clone(s().states.filter((row) => decisionIds.includes(row.decision_id)).sort((left, right) => left.at_utc_ms - right.at_utc_ms)),
+      insertDecisionState: async (row) => {
+        if (s().states.some((item) => item.decision_id === row.decision_id && item.state === row.state)) throw new AiNativeProfileConcurrentWrite();
+        s().states.push(clone(row));
+      },
+
+      currentRevision: async (workspaceId, alphaId) =>
+        clone([...s().revisions].filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId)
+          .sort((left, right) => right.revision_seq - left.revision_seq)[0] ?? null),
+      getRevision: async (workspaceId, alphaId, revisionId) =>
+        clone(s().revisions.find((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId && row.profile_revision === revisionId) ?? null),
+      revisionsAfter: async (workspaceId, alphaId, afterSeq, limit) =>
+        clone(s().revisions.filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId && row.revision_seq > afterSeq)
+          .sort((left, right) => right.revision_seq - left.revision_seq)
+          .slice(0, limit)),
+      insertRevision: async (row) => {
+        if (s().revisions.some((item) => item.profile_revision === row.profile_revision
+          || (item.workspace_id === row.workspace_id && item.alpha_id === row.alpha_id && item.revision_seq === row.revision_seq))) {
+          throw new AiNativeProfileConcurrentWrite();
+        }
+        s().revisions.push(clone(row));
+      },
+
+      listAlphaExposures: async (workspaceId, alphaId, ownerUserId, before, limit) => {
+        const runs = runIdsOfAlpha(workspaceId, alphaId);
+        return clone(s().exposures
+          .filter((row) => row.workspace_id === workspaceId && s().sessions[row.session_id]?.owner_user_id === ownerUserId)
+          .filter((row) => row.ref.alpha_id === alphaId || (row.ref.run_id !== undefined && runs.has(row.ref.run_id)))
+          .filter((row) => !before || row.delivered_at_utc_ms < before.deliveredAtUtcMs
+            || (row.delivered_at_utc_ms === before.deliveredAtUtcMs && row.exposure_id < before.exposureId))
+          .sort((left, right) => right.delivered_at_utc_ms - left.delivered_at_utc_ms || (right.exposure_id > left.exposure_id ? 1 : -1))
+          .slice(0, limit));
+      },
+
+      findCommandReceipt: async (workspaceId, key) =>
+        clone(s().receipts.find((row) => row.workspace_id === workspaceId && row.idempotency_key === key) ?? null),
+      insertCommandReceipt: async (row) => {
+        if (s().receipts.some((item) => item.workspace_id === row.workspace_id && item.idempotency_key === row.idempotency_key)) {
+          throw new AiNativeProfileConcurrentWrite();
+        }
+        s().receipts.push(clone(row));
+      },
+      insertAudit: async (row) => { s().audit.push(clone(row)); },
+    };
+  }
+}

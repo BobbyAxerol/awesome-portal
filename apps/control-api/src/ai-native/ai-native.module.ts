@@ -72,8 +72,13 @@ import { AiNativeMessageService } from "./message.service";
 import { AiNativeSessionController } from "./session.controller";
 import { AiNativeSessionRepository } from "./session.repository";
 import { AiNativeSessionService } from "./session.service";
+// S2-B3: profile records, decisions and the exposure ledger (migration 147).
+import { AiNativeExposureService } from "./profile/exposure.service";
+import { AiNativeProfileController } from "./profile/profile.controller";
+import { AI_NATIVE_PROFILE_STORE, AiNativeProfileRepository } from "./profile/profile.repository";
+import { AiNativeProfileService } from "./profile/profile.service";
 
-export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController];
+export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -114,7 +119,7 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   ...fixtureOrReal(AI_NATIVE_LINEAGE_READER, ResearchLineageReader, () => new FixtureLineageReader()),
   ...fixtureOrReal(AI_NATIVE_REPORT_READER, ResearchReportReader, () => new FixtureReportReader()),
   ...fixtureOrReal(AI_NATIVE_RELEASE_CANDIDATE_READER, ResearchReleaseCandidateReader, () => new FixtureReleaseCandidateReader()),
-  // Lexical index (DX-71): REAL builds from the run library into migration 101; FIXTURE builds from two fixtures in memory only.
+  // Lexical index (DX-71): REAL builds from the run library into migration 146; FIXTURE builds from two fixtures in memory only.
   ...fixtureOrReal(AI_NATIVE_LEXICAL_SOURCE, RunLibraryLexicalSource, () => new FixtureLexicalSource()),
   AiNativeLexicalIndexRepository,
   {
@@ -134,6 +139,11 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeTurnWorker,
   AiNativeSessionService,
   AiNativeMessageService,
+  // S2-B3 (DX-80, DX-81): profile store over migration 147; the exposure write hook lives in the gateway commit.
+  AiNativeProfileRepository,
+  { provide: AI_NATIVE_PROFILE_STORE, useExisting: AiNativeProfileRepository },
+  AiNativeProfileService,
+  AiNativeExposureService,
 ];
 
 /**

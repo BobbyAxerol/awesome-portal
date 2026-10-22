@@ -66,6 +66,7 @@ import {
 } from "../session.store";
 import { AiNativeUsageConsumer, receiptCounters } from "../usage/usage-consumer";
 import { checkToolCall, modelMayInvoke } from "./policy";
+import { recordExposures } from "../profile/exposure.service";
 import { AiNativeToolExecutor, ToolOutcomeError, ToolReadFailure } from "./tools";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
@@ -791,7 +792,10 @@ export class AgentGateway {
       if (sequence !== undefined && sequence > attempt.bridge_last_sequence) {
         await tx.updateAttempt(attempt.attempt_id, { bridge_last_sequence: sequence });
       }
-      return tx.appendEvents(ctx.session.session_id, [...drafts, ...extra], now);
+      const appended = await tx.appendEvents(ctx.session.session_id, [...drafts, ...extra], now);
+      // S2-B3 (DX-81, V11 §17.6): a persisted card is an exposure, ledgered in this same transaction.
+      await recordExposures(tx, ctx.session, appended, now);
+      return appended;
     });
     if (events === null) return false;
     this.fanout.publish(ctx.session.session_id, events.map(toPublicEvent));

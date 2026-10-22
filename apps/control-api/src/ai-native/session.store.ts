@@ -21,6 +21,7 @@ import type {
   AiNativeTaskState,
   AiNativeUsageAvailability,
 } from "./session.contract";
+import type { AiNativeProfileRefTarget, AiNativeReadGroup, AiNativeReadLaneState } from "./session.contract";
 
 /** All `*_at` fields are UTC epoch milliseconds; PostgreSQL stores timestamptz. */
 export interface SessionRow {
@@ -323,6 +324,11 @@ export interface AiNativeTx {
 
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<CommandReceiptRow | null>;
   insertCommandReceipt(row: CommandReceiptRow): Promise<void>;
+
+  /** S2-B3 (DX-81): one exposure row per delivered card, in the transaction that persists its `tool.call.completed`. */
+  insertExposure(row: ExposureRow): Promise<void>;
+  /** Newest first (`delivered_at_utc_ms DESC, exposure_id DESC`), strictly after `before` when given. */
+  listExposures(sessionId: string, before: ExposureBoundary | null, limit: number): Promise<ExposureRow[]>;
 }
 
 export interface AiNativeActorScope {
@@ -336,4 +342,34 @@ export interface AiNativeStore {
   withActor<T>(scope: AiNativeActorScope, mode: "read" | "write", work: (tx: AiNativeTx) => Promise<T>): Promise<T>;
   /** A unit of work of the module itself (outbox worker); never reachable from a browser route. */
   withSystem<T>(work: (tx: AiNativeTx) => Promise<T>): Promise<T>;
+}
+
+/**
+ * S2-B3 exposure ledger row (migration 147, V11 §17.6). Append-only; the same
+ * keys as the public `AiNativeExposure`. Timestamps are UTC epoch ms stored as
+ * bigint (`*_utc_ms`), never timestamptz.
+ */
+export interface ExposureRow {
+  exposure_id: string;
+  workspace_id: string;
+  session_id: string;
+  task_id: string | null;
+  turn_id: string | null;
+  tool_call_id: string | null;
+  channel: "TOOL" | "PROMPT" | "CARD" | "SUMMARY";
+  operation_id: string;
+  group: AiNativeReadGroup;
+  source_kind: "REAL" | "FIXTURE";
+  ref: AiNativeProfileRefTarget;
+  complete: boolean;
+  truncated: boolean;
+  lane_state: AiNativeReadLaneState | null;
+  delivered_at_utc_ms: number;
+  policy: "EXPOSED" | "EXPOSURE_REQUIRES_REVIEW";
+}
+
+/** Keyset boundary of an exposure page. */
+export interface ExposureBoundary {
+  deliveredAtUtcMs: number;
+  exposureId: string;
 }
