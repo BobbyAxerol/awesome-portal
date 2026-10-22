@@ -514,3 +514,37 @@ Screen 05 Read results now exists at `/research/quantbt/ai-native/read-results[/
 ### 8.3 Operations added to §4.1
 
 `profiles.read` → `aiNativeProfileGetV1`; `observations.create` → `aiNativeObservationCreateV1` (was `NEW*`); `assessments.create` → `aiNativeAssessmentCreateV1`, `decisions.create` → `aiNativeDecisionCreateV1`, `decisions.accept` → `aiNativeDecisionAcceptV1` (no 05 control yet; the recover view shows a PROPOSED decision without an accept control); `exposures.list` → `aiNativeExposureListV1`. Browser-side Research reads: `researchEvidenceHubGetV1`, `researchCurrentSourceEvidenceGetV1`, `researchRunRequestedSpecGetV1`.
+
+## 9. ANX-03 S3 wave 1 addendum (2026-10-23, backend and worker; screen 02 Path B in wave 2)
+
+Wave 1 builds the operations and tools behind the screen 02 Path B rows of §2.2 and their carriers in §3.2; the browser dispatches none of them yet (S3-A1, wave 2). Catalog and contracts: `API_AND_TOOL.md` §16. Operation ids are in `packages/contracts/openapi/ai-native-session.openapi.json`; tools in `apps/control-api/src/ai-native/gateway/policy.ts:263-290`.
+
+### 9.1 §2.2 and §2.1 analysis rows → operations and tools
+
+| row (view·n) | spec action | §2 action_id | operation reached (wave 1) | tool for the agent | note |
+|---|---|---|---|---|---|
+| 01-empty·9 Choose data; 02-study·7 cold entry data resolver | data binding | `market_context.resolve`* | `aiNativeMarketContextResolveV1`, then `aiNativeMarketContextGetV1` | `market.resolve_context` | VENUE via `MarketCandlesService.candles`, DATASET metadata via `ResearchDatasetIndexClient` on the user route only, FIXTURE `fixture-600 · seed 20261008`; `researchDatasetCatalogGetV1` is not called (BR-39) |
+| 02 chart area, market-only bars | bars page | none in §2 (view) | `aiNativeMarketContextBarsV1` ≤ 2 048 bars, default 512 | `market.read_bars` (pinned MARKET) | coverage and gaps never hidden |
+| 02-ask-region·5 Rectangle · `Ask this range` | `context.update` (range refs) | `context.update` | `aiNativeSessionContextPatchV1` (existing); the range is a `[start_inclusive_utc_ms, end_exclusive_utc_ms)` selection of a binding | none | range ref pinned as `UI_SELECTION` in wave 2; a MARKET ref is pinned by the user, never by the model (DX-S3-B1-8) |
+| 01-agent·10 and 02 `Analyze this` | `analysis.execute` | `analysis.execute` | `aiNativeAnalysisCreateV1` 202 | `analysis.execute` ANALYZE_BOUNDED | candle kinds need a pinned MARKET, FORMULA needs none; beyond the allowance an `approval` interaction opens |
+| 02-agent·7 `Find counterexamples` (also 03-agent·10) | `market.find_episodes` | `market.find_episodes` | `aiNativeMarketContextEpisodesV1` synchronous | `market.find_episodes` ANALYZE_BOUNDED | counts candidate / matched / eligible / labeled / censored / overlap_dropped; persisted in session as `IN_PROCESS_TS` (02-A22) |
+| 02-agent·8 `Open code` | Expand code | `ai_native.write.open_analysis_code` → `analysis.read`* | `aiNativeAnalysisGetV1`, CODE manifest = canonical JSON of `{definition_version, kind, parameters}` + sha256 | none | read only |
+| 02-recover·8 `Rerun · same binding` | new attempt | `analysis.execute` (new attempt) | `aiNativeAnalysisRerunV1` 202 | `analysis.execute` | old artifacts kept; 409 `ANALYSIS_RESULT_CONFLICT` while one is active |
+| 02-recover·9 `Next page` | persisted cursor | `ai_native.write.next_page` → `analysis.read`* | `aiNativeAnalysisRowsV1` ≤ 2 000 rows / 256 KiB | none | cursor only when persisted rows remain |
+| 02-study·7 e) `Continue analysis` | view | `ai_native.write.continue_analysis` | `aiNativeAnalysisListV1` by session | none | |
+| approval card (new, not in §2) | approve / deny | `interactions.reply`* | `aiNativeInteractionReplyV1` (existing) on an interaction of kind `approval`, effect `GRANT_ONE_ANALYSIS` | none, server-authored | `approve` creates the stored spec once; `deny` audit `ANALYSIS_APPROVAL_DENIED` |
+| 02-study·9 `Draft a source from this` | Path A | `conversation.send` (Build) | unchanged | | S4, not ANX-03 |
+
+### 9.2 §3.2 carriers now produced by the backend
+
+| §3.2 carrier | Produced by | Note |
+|---|---|---|
+| 02-agent·6, 02-recover·7, 02-study·8 Card Analysis artifact (`an_…`, `alpha · not required`) | `AiNativeAnalysis` from `aiNativeAnalysisGetV1`; `ANALYSIS_RECEIPT` card on `tool.call.completed` | no alpha field exists; ids `an_` + 20 base32 |
+| 02-recover·5 Chip analysis timed out | attempt status `TIMED_OUT` with `WALL_TIME_LIMIT` or `CPU_TIME_LIMIT`, PARTIAL artifacts and cursor | never shown as truncated |
+| 02-recover·6 Chip output truncated | `coverage PARTIAL`, `truncated true`; a truncated result is never COMPLETE | distinct from timeout (spec 02 §9) |
+| 02-ask-region·6 `@selected-range` snapshot `fixture-600 · seed 20261008` | FIXTURE binding of `aiNativeMarketContextResolveV1` | behind `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` |
+| compute and queue state | snapshot axis `compute` `{ profile, active, queued, budget }`; `queue_position` on QUEUED | no SSE yet (BR-40) |
+
+### 9.3 Operations added to §4.1
+
+`market_context.resolve` (was `NEW*`) → `aiNativeMarketContextResolveV1`, `aiNativeMarketContextGetV1`, `aiNativeMarketContextBarsV1`; `market.find_episodes` → `aiNativeMarketContextEpisodesV1` and the tool; `analysis.execute` → `aiNativeAnalysisCreateV1`, `aiNativeAnalysisRerunV1` and the tool; `analysis.read` (was `NEW*`) → `aiNativeAnalysisGetV1`, `aiNativeAnalysisListV1`, `aiNativeAnalysisRowsV1`. Worker ingress `POST /internal/ai-native/analysis/{analysisId}/attempts/{attemptId}` has no browser action. D-12 now reads: VENUE candles through the execution module and FIXTURE bars exist; Research DATASET bars are still absent (BR-39).

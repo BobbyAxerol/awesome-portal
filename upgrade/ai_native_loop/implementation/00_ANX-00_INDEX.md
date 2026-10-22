@@ -55,3 +55,17 @@ Decisions: `ANX-00_DECISIONS.md` DX-01…DX-78 plus DX-S1B-*, DX-S2-B1-1…10, D
 | `phase-reports/ANX-02.md` "Wave 2", `ACCEPTANCE_UPDATE_ANX02.md` "Wave 2", `API_AND_TOOL.md` §14, §15, `ACTION_TRACEABILITY.md` §8, `INTEGRATION_GAPS.md` BR-28…BR-35, `ANX-00_DECISIONS.md` DX-80…DX-87 + DX-S2-B3-1…15 + DX-S2-A1-1…9, `F5_TODO.md` F5-14…F5-33, `COMMIT_PLAN.md` "S2 wave 2", `commit_plan_s2w2.py` | S2-PD2, Fable | report, acceptance, contracts, traceability, gaps, decisions, follow-ups, commit order | — |
 
 Decisions: `ANX-00_DECISIONS.md` DX-01…DX-87 plus the package rows. Gaps: `INTEGRATION_GAPS.md` BR-00…BR-35 (BR-28 RESOLVED by rename; BR-29…BR-35 OPEN; none blocks PV6). Not yet run: server DB lane, PV6 browser round. (amended 2026-10-23, PV6) Both ran: server DB lane 245 passed, PV6 rounds 2 and 3 PASS. Decisions now DX-01…DX-90; BR-35 RESOLVED by test, BR-29…BR-34 OPEN; follow-ups F5-34…F5-36 added. Not yet run: live Nest boot, real readout, PV6 navigation clicks, Back, zoom and contrast.
+
+## ANX-03 S3 wave 1 · added 2026-10-23 · market context, analysis jobs, governor, worker (screen 02 Path B is wave 2)
+
+| File | Package | What it is | Checks run |
+|---|---|---|---|
+| `patches/s3w1-over-f17ab8e4.patch` | Fable (merge of S3-B1, S3-C1, lead fixes DX-100…DX-103) | 90 files over `f17ab8e4`: 67 new, 23 modified, +27 489 −80; sha256-16 `8847db0e6ec90b27` | scope guard 90 rows PASS |
+| control-api `src/ai-native/analysis/*.ts` (17), shared ai-native files (13, additive), `migrations/1723680000148_ai-native-analysis-v1.sql`, `config.ts` (8 keys), R2 ledger (+10 rows, 280) | S3-B1 | nine operations, internal ingress, four tools, governor, allowance with approval, outbox, LocalSubprocessRunner | build exit 0; Mac lane 269 passed / 19 skipped; server DB lane 13 files, 288 passed, 0 skipped |
+| `test/ai-native-analysis.spec.ts` (37), `ai-native-analysis.db.spec.ts` (3), three specs touched | S3-B1, lead | contract, routes, flags, ingress, runner with the real worker, DB guards | as above; DX-100 on `ai-native-profile.db.spec.ts` |
+| `packages/contracts/ai-native/analysis/{job,result}.schema.json` + 9 samples, openapi, d.ts, snapshot | S3-B1 | worker job / result contract; 26 operations in the ai-native openapi | contracts 1 147; snapshot 516 |
+| backend `src/portal_api/ai_native/` (`worker.py`, `README.md`, `ai_native_analysis/*`), `tests/ai_native/analysis_worker/` | S3-C1 | stdlib worker: four definitions, limits, artifacts, digests | unittest 83: Mac 3.13 82 + 1 skip, no-numpy 81 + 2, 3.12 81 + 2, 3.9.6 81 + 2; server 3.10.12 82 + 1 skip three runs + no-numpy; `compileall` clean; pytest NOT_RUN (BR-48) |
+| frontend `api/aiNativeRefusal.ts`, `__tests__/refusal.test.ts` | S3-B1 | 14 codes on existing kinds | ai-native + r2Ledger 175 |
+| `phase-reports/ANX-03.md`, `API_AND_TOOL.md` §16, `INTEGRATION_GAPS.md` BR-36…BR-48, `ANX-00_DECISIONS.md` DX-91…DX-103 + DX-S3-B1-1…18 + DX-S3-C1-1…11, `F6_TODO.md`, `ACTION_TRACEABILITY.md` §9, `COMMIT_PLAN.md` "S3 wave 1", `commit_plan_s3w1.py` | S3-PD1, Fable | report, contracts, gaps, decisions, follow-ups, traceability, commit order | — |
+
+Decisions: `ANX-00_DECISIONS.md` DX-01…DX-103 plus the package rows. Gaps: `INTEGRATION_GAPS.md` BR-00…BR-48 (BR-36…BR-48 OPEN; BR-42 enforcement part resolved by S3-C1). Follow-ups `F6_TODO.md` F6-01…F6-19. Not run: deployment transport, container, runner kill path, browser.

@@ -354,3 +354,144 @@ C06 cells (`state/researchEvidence.ts`): historical lane `sharpe`, `max_drawdown
 - The 05 dock is exactly `QuantBT Results / Source / Plots / Console`; the shell takes an optional `dockLead` prop so 05 shows no `Alpha Editor — Python` label in front.
 - Details drawer binding rows come from the session's own facts, verbatim or as a typed absence: source = the pinned ALPHA_VERSION / DRAFT / ALPHA, data = Hub `core.data`, clock = the requested-spec window, exposure = count + policy summary; an `audit` section lists from Activity the tools called with their receipt `operation_id`, approvals, transitions, model turns with usage. `ActivityRow.type` is added in `state/axes.ts` for it.
 - Fixture ids in the FE tests follow the contract grammar (DX-88); PV6 API stub bodies were validated against the zod contract, 102 / 102, while Research bodies were served from the FE fixtures without a zod check.
+
+## 16. Analysis and market context (2026-10-23, ANX-03 S3 wave 1: DX-91…DX-103, DX-S3-B1-1…18, DX-S3-C1-1…11)
+
+Authority: S3_COMMON frozen contract; guide v1.1 §15.1–§15.4, §19.2–§19.4, §11.2, §11.4, §11.6, §10.1–§10.2. Code: `apps/control-api/src/ai-native/analysis/*.ts` (17 files, 4 320 lines), migration `1723680000148_ai-native-analysis-v1.sql` (292 lines), worker `apps/portal/backend/src/portal_api/ai_native/` (`worker.py` + package `ai_native_analysis`), contracts `packages/contracts/ai-native/analysis/`. Locators below are relative to `apps/control-api/src/ai-native/` unless a full path is given. Ran: Mac lane and server DB lane, worker unittest on four Pythons (`phase-reports/ANX-03.md`); not run: a deployment transport, a container, a browser.
+
+### 16.1 Guards, in order, on every public route
+
+| Step | Refusal | Note |
+|---|---|---|
+| `FEATURE_AI_NATIVE` | 404 `AI_NATIVE_NOT_ENABLED` | as every AI Native route |
+| `FEATURE_AI_NATIVE_ANALYSIS` | 404 `AI_NATIVE_ANALYSIS_NOT_ENABLED`, neutral message | `analysis/analysis.controller.ts:82`; independent of the other flags |
+| `SessionGuard` | 401 | Portal session |
+| origin and CSRF, POST only | 403 `AI_NATIVE_CSRF_REJECTED` | `analysis/analysis.controller.ts:230`, `:237` |
+| zod body / query / path | 400 `AI_NATIVE_ANALYSIS_INVALID` | `:223` |
+| workspace membership | 404 `ANALYSIS_NOT_READABLE`, one neutral message for missing, foreign and denied | `analysis/analysis.store.ts:221`, `:269` |
+| capacity or source unavailable | 503 `ANALYSIS_RESOURCE_UNAVAILABLE` + `Retry-After` | details `queue_position`, `retry_after_ms` |
+
+GETs answer `ETag`, `cache-control: private, no-cache` and 304 on `If-None-Match`; writes answer `no-store`. Errors use the standard envelope plus `AiNativeAnalysisError.details` { `queue_position`, `retry_after_ms`, `available_range`, `interaction_id`, `next_action_id`, `estimate` }. Controller `AiNativeAnalysisController` under `/api/v1/quantbt/ai-native` (`analysis/analysis.controller.ts:123`) joins `AI_NATIVE_CONTROLLERS`; `app.module.ts` untouched; ten rows appended to the R2 capability inventory, `route_count` 270 → 280, nine with `unused_capability: true` until screen 02 lands (DX-S3-B1-16).
+
+### 16.2 Operations
+
+| Method and path | operationId | Request | Success | Errors besides §16.1 |
+|---|---|---|---|---|
+| `POST market-context/resolve` | `aiNativeMarketContextResolveV1` | `AiNativeMarketResolveRequest` { source_kind, venue?, dataset_id?, symbol, timeframe, range, idempotency_key? } | 201 `AiNativeMarketBinding`, replay 200 | 422 `MARKET_BINDING_NOT_RESOLVABLE`, 409 `MARKET_RANGE_UNAVAILABLE` with `available_range`, 409 idempotency |
+| `GET market-context/{bindingRef}` | `aiNativeMarketContextGetV1` | `If-None-Match` | 200 binding / 304 | |
+| `GET market-context/{bindingRef}/bars` | `aiNativeMarketContextBarsV1` | `cursor?`, `limit?` ≤ 2 048, default 512 | 200 `AiNativeBarsPage` | 400 cursor of another binding; 409 `MARKET_RANGE_UNAVAILABLE` |
+| `POST market-context/{bindingRef}/episodes` | `aiNativeMarketContextEpisodesV1` | `AiNativeEpisodeRequest` { predicate, scan { binding_ref, cursor_from?, max_bars? ≤ 8 192 }, overlap_policy, horizon_bars?, labels_allowed } | 200 `AiNativeEpisodeSet`, synchronous | 422 `ANALYSIS_INPUT_BARS_INVALID`; 400 window outside 2…512 |
+| `POST analyses` | `aiNativeAnalysisCreateV1` | `AiNativeAnalysisCreateRequest` (spec: question, kind, definition_version, inputs, parameters, budget, seed?, cutoff, session) | 202 `AiNativeAnalysis` + `Location`, replay 200 | 422 `ANALYSIS_FORMULA_INVALID`, 422 `MARKET_BINDING_NOT_RESOLVABLE`, 409 `ANALYSIS_ALLOWANCE_EXHAUSTED` with `interaction_id` / `next_action_id`, 503 no transport (DX-S3-B1-6) |
+| `GET analyses` | `aiNativeAnalysisListV1` | `session_id`, `cursor?` | 200 `AiNativeAnalysisListPage` / 304 | |
+| `GET analyses/{analysisId}` | `aiNativeAnalysisGetV1` | `If-None-Match` | 200 `AiNativeAnalysis` (spec, attempts, manifests, tails, usage vs estimate, coverage, rows cursor) / 304 | |
+| `POST analyses/{analysisId}/attempts` | `aiNativeAnalysisRerunV1` | `AiNativeAnalysisRerunRequest` { idempotency_key? } | 202 new attempt, old artifacts kept; replay 200 | 409 `ANALYSIS_RESULT_CONFLICT` while an attempt is QUEUED or RUNNING; allowance as create |
+| `GET analyses/{analysisId}/rows` | `aiNativeAnalysisRowsV1` | `artifact_id`, `cursor?` | 200 `AiNativeArtifactRowsPage`, ≤ 2 000 rows / 256 KiB | 503 when staged rows are not readable now |
+| `POST /internal/ai-native/analysis/{analysisId}/attempts/{attemptId}` | none (`INTENTIONALLY_UNEXPOSED`, consumer WORKER) | `AiNativeAnalysisResultIngest`, body ≤ 1 000 000 bytes, header `x-portal-principal` | 200 | 404 flag off; 503 `ANALYSIS_INGRESS_UNAVAILABLE` without `INTERNAL_PRINCIPAL_SECRET`; 403 `ANALYSIS_INGRESS_FORBIDDEN`; 400 `ANALYSIS_RESULT_INVALID`; 409 stale fencing token or `ANALYSIS_RESULT_CONFLICT` on a second terminal result |
+
+### 16.3 Contracts (zod `session.contract.ts`, `analysis/analysis.contract.ts`; openapi components)
+
+| Contract | Content |
+|---|---|
+| ids | `mkt_`, `an_`, `ana_`, `art_`, `rsv_` + 20 base32 (`session.contract.ts:503-507`) |
+| `AiNativeMarketBinding` | binding ref, source kind, venue or dataset, symbol, timeframe, `AiNativeUtcRange` `[start_inclusive_utc_ms, end_exclusive_utc_ms)`, clock UTC, availability and gaps, resolver operation ids, workspace and actor, `resolved_at_utc_ms` |
+| `AiNativeBarsPage` | `schema_version ai_native.bars_page.v1`, binding ref, bars `{ t_open_utc_ms, open, high, low, close, volume, source_kind }` with decimal strings verbatim, coverage, `next_cursor`, sampling, gaps, `as_of_utc_ms`, etag |
+| `AiNativeEpisodeRequest` / `AiNativeEpisodeSet` | predicate `{ feature, op, value, params? }` (params only `window`, DX-S3-B1-13); counts `{ candidate, matched, eligible, labeled, censored, overlap_dropped }`, scanned range, excluded gaps, events ≤ 2 048 with optional forward `{ horizon_bars, price_definition, return, label_available }`, coverage, `next_cursor` |
+| `AiNativeAnalysisSpec`, `AiNativeAnalysis`, `AiNativeAnalysisAttempt`, `AiNativeArtifactManifest` | immutable spec; attempts with a transition log; manifests kind `TABLE \| SERIES \| PLOT_SPEC \| TEXT \| CODE`, state `STAGED \| READY \| NOT_PERSISTED` with reason; usage `{ elapsed_ms, cpu_ms, rss_peak_bytes, io_read_bytes, io_write_bytes }` vs estimate `{ cpu_ms, wall_ms, memory_bytes, output_bytes, bars }`; reproducibility block |
+| card `ANALYSIS_RECEIPT` | `analysis_id`, `attempt_id`, `analysis_kind`, `status`, `terminal_reason`, `source_kind`, `binding_ref`, `coverage`, `truncated`, `queue_position` (only and always for QUEUED), artifacts ≤ 16 `{ artifact_id, kind, state, rows_count }`, `estimate`, `usage`, `read_at_utc_ms`; a truncated result is never COMPLETE (`session.contract.ts:542-573`) |
+| interaction `approval` | kind `approval` with effect `GRANT_ONE_ANALYSIS` and an `approval` block, both or neither (`:769-782`) |
+| snapshot axis `compute` | optional `{ profile analysis_v1, active, queued, budget { analyses_remaining, cpu_ms_remaining } }` (`:355-363`, `:377`) |
+| ref kind `MARKET`; ref fields `binding_ref`, `analysis_id`; read groups `market_context`, `analysis_results`; effect class `ANALYZE_BOUNDED`; operation-id pattern `^(research\|aiNative)…` | additive |
+| `AI_NATIVE_ANALYSIS_LIMITS` | CPU 30 000 ms, wall 60 000 ms, memory 536 870 912, output 16 777 216, bars page 512 / 2 048, scan 8 192, events 2 048, inline rows 2 000, inline bytes 262 144, tails 8 192 (`:1573-1585`) |
+
+### 16.4 Tools
+
+Common: arguments failing the strict schema → `TOOL_ARGUMENTS_INVALID`; analysis flag off → `AI_NATIVE_ANALYSIS_NOT_ENABLED` (the catalog still lists them, BR-41); tool idempotency key = sha256(tool, attempt, tool_call_id) (DX-S3-B1-9); the live attempt identity comes from the gateway, never from arguments (`gateway/tools.ts:69`).
+
+| tool | effect | pin | arguments (strict v1, `analysis/analysis.tools.args.ts`) | card | note |
+|---|---|---|---|---|---|
+| `market.resolve_context` | READ_AUTHORIZED | none | `source_kind`, `venue?`, `dataset_id?`, `symbol`, `timeframe`, `range`, `selection_label?` ≤ 120 | `READ_RECEIPT`, group `market_context`, operation `aiNativeMarketContextResolveV1` | DATASET → 422 `MARKET_BINDING_NOT_RESOLVABLE` in process (BR-39) |
+| `market.read_bars` | READ_AUTHORIZED | `MARKET` | `binding_ref`, `cursor?`, `limit?` 1–2 048, default 128 | `READ_RECEIPT`, continuation `t:<t_open_utc_ms>` | content ≤ 8 192 characters |
+| `market.find_episodes` | ANALYZE_BOUNDED | `MARKET` | `binding_ref`, `predicate`, `cursor_from?`, `max_bars?` 1–8 192, `overlap_policy?`, `horizon_bars?` 1–512, `labels_allowed?` | `ANALYSIS_RECEIPT` | synchronous; persisted as an analysis with runner `IN_PROCESS_TS` (DX-S3-B1-4); counts against the allowance |
+| `analysis.execute` | ANALYZE_BOUNDED | `MARKET` for candle kinds, none for `FORMULA` | `spec` = `AiNativeAnalysisSpec` | `ANALYSIS_RECEIPT` | waits ≤ min(wall + 15 s, 75 s), then reports the current state (`analysis/analysis.tools.ts:67-68`, `:254`); allowance spent → approval opened, tool fails `ANALYSIS_ALLOWANCE_EXHAUSTED`, task `WAITING_INPUT` |
+
+The MARKET pin is checked in the executors because registry pin scopes are WORKSPACE; the model cannot pin (DX-S3-B1-8). Exposure: an `ANALYSIS_RECEIPT` is ledgered as operation `aiNativeAnalysisGetV1`, group `analysis_results`, `EXPOSED` only for SUCCEEDED + COMPLETE untruncated (`profile/exposure.service.ts`).
+
+### 16.5 Error codes (additive, `session.contract.ts:207-221`)
+
+| Code | Status | Raised by |
+|---|---|---|
+| `AI_NATIVE_ANALYSIS_NOT_ENABLED` | 404 | flag guard, ingress, tools |
+| `AI_NATIVE_ANALYSIS_INVALID` | 400 | zod, cursor of another binding, window outside 2…512 |
+| `MARKET_BINDING_NOT_RESOLVABLE` | 422 | unknown symbol or dataset, DATASET in process, no binding for a candle kind |
+| `MARKET_RANGE_UNAVAILABLE` | 409 | range outside availability, `details.available_range` |
+| `ANALYSIS_KIND_UNSUPPORTED` | 422 declared | declared but never thrown in code; an unknown kind fails zod as 400 `AI_NATIVE_ANALYSIS_INVALID` [SUY RA], F6-12 |
+| `ANALYSIS_FORMULA_INVALID` | 422 | static formula check, name collisions (`analysis/analysis.service.ts:656-659`) |
+| `ANALYSIS_RESOURCE_UNAVAILABLE` | 503 | no transport, venue retryable failure, staged rows unreadable; `Retry-After` |
+| `ANALYSIS_ALLOWANCE_EXHAUSTED` | 409 | allowance spent; `interaction_id` or null + `next_action_id` |
+| `ANALYSIS_NOT_READABLE` | 404 | neutral, missing / foreign / denied |
+| `ANALYSIS_RESULT_INVALID` | 400 | ingress body or id mismatch |
+| `ANALYSIS_RESULT_CONFLICT` | 409 | second terminal result; rerun while active |
+| `ANALYSIS_INGRESS_FORBIDDEN` | 403 | foreign principal |
+| `ANALYSIS_INGRESS_UNAVAILABLE` | 503 | no `INTERNAL_PRINCIPAL_SECRET` |
+| `ANALYSIS_INPUT_BARS_INVALID` | 422 | inconsistent OHLC in a synchronous scan (`analysis/analysis.service.ts:354`) |
+
+Attempt failure codes (in `failure.code` / `terminal_reason`, not envelope codes): `INPUT_BARS_UNAVAILABLE`, `INPUT_BARS_INVALID`, `INPUT_DIGEST_MISMATCH`, `WORKER_RESULT_INVALID`, `WORKER_RESULT_MISSING`, `WORKER_LEASE_EXPIRED`, `RUNNER_SPAWN_FAILED`, `WALL_TIME_LIMIT`, `CPU_TIME_LIMIT`, `WORKER_INTERNAL_ERROR`, `FORMULA_*`, `FORMULA_EVALUATION_FAILED`. The FE refusal map places the 14 envelope codes on existing kinds (`apps/portal/frontend/src/features/ai-native/api/aiNativeRefusal.ts`).
+
+### 16.6 Migration `1723680000148_ai-native-analysis-v1.sql`
+
+| Table | Columns and keys | Guards |
+|---|---|---|
+| `ai_native.market_bindings` (`:28`) | binding id PK, workspace, source kind, symbol, timeframe, range, availability, `*_utc_ms` bigint | append-only |
+| `ai_native.analyses` (`:43`) | immutable spec; `binding_ref` required unless `FORMULA`; `kind` / `definition_version` equal to the spec; `allowance_grant_ref` UNIQUE → interactions | append-only; target guard |
+| `ai_native.analysis_attempts` (`:73`) | append-only state log; PK `(attempt_id, seq)`; UNIQUE `(attempt_id, status)`; `seq = 1` iff QUEUED; one terminal row; ordinal guard | append-only; target guard |
+| `ai_native.artifact_manifests` (`:96`) | `NOT_PERSISTED` iff reason; relative `storage_ref` without `..`; `inline_rows` jsonb array ≤ 262 144 bytes (`:112`); truncated ⇒ coverage PARTIAL | append-only; target guard |
+| `ai_native.resource_reservations` (`:126`) | profile `analysis_v1`, memory, CPU, wall, state, lease | `reservation_release_guard` ACTIVE → RELEASED once (`:258`); no delete (`:261`) |
+| `ai_native.job_outbox` (`:145`) | ids only; claim, owner, ack | no delete (`:264`) |
+
+Also widened: `interactions_kind_check` (+APPROVAL), `exposure_events_operation_id_check`, `exposure_events_group_check` (`:160-169`). Grants (`:273-276`): runtime role `portal_research_runtime` SELECT + INSERT on all six; UPDATE only on (`state`, `released_at_utc_ms`, `release_reason`) of reservations and (`claimed_at_utc_ms`, `claim_owner`, `acked_at_utc_ms`) of the outbox; never DELETE. No FK into `research.*`; the down migration keeps the tables. DB spec `apps/control-api/test/ai-native-analysis.db.spec.ts` 3 tests PASS on the server cell.
+
+### 16.7 Config keys (`apps/control-api/src/config.ts:219-236`)
+
+| Key | Default | Effect |
+|---|---|---|
+| `FEATURE_AI_NATIVE_ANALYSIS` | `false` | routes, ingress and tools; off → 404 / tool failure |
+| `FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER` | `false` | binds `LocalSubprocessRunner`; else `UnavailableAnalysisTransport` |
+| `AI_NATIVE_ANALYSIS_WORKER_DIR` | `apps/portal/backend/src/portal_api/ai_native` | runner cwd and `worker.py` location (DX-101) |
+| `AI_NATIVE_ANALYSIS_PYTHON` | `python3` | interpreter, regex `^[A-Za-z0-9_./-]{1,256}$` |
+| `AI_NATIVE_ARTIFACT_ROOT` | `""` | staging and staged artifacts; empty → staged `NOT_PERSISTED` `ARTIFACT_ROOT_NOT_CONFIGURED` |
+| `AI_NATIVE_ANALYSIS_ALLOWANCE_ANALYSES` | `5` | per session, 0…100 |
+| `AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS` | `300000` | per session, 0…3 600 000 |
+| `AI_NATIVE_ANALYSIS_MAX_ACTIVE` | `1` | ACTIVE reservations per cell, 1…8 |
+
+`INTERNAL_PRINCIPAL_SECRET` (existing) signs the worker principal; `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` (existing) governs FIXTURE bindings.
+
+### 16.8 Worker job / result and runner
+
+| Item | Value |
+|---|---|
+| job schema | `packages/contracts/ai-native/analysis/job.schema.json` (`ai_native.analysis_job.v1`), zod `AiNativeAnalysisJobSchema` (`analysis/analysis.contract.ts:100`); bars inline `AiNativeAnalysisJobBars` (`:55`), budget (`:76`), code record (`:88`) |
+| result schema | `packages/contracts/ai-native/analysis/result.schema.json` (`ai_native.analysis_result.v1`), zod `AiNativeAnalysisResultIngestSchema` (`:176`); artifacts out (`:136`); `enforcement` record (`:200`) |
+| samples | `samples/job.{candle_features,episodes,event_study,formula}.json`; `samples/result.{episodes.succeeded,failed.formula,partial.truncated,running,timed_out}.json` |
+| worker copies | `apps/portal/backend/src/portal_api/ai_native/ai_native_analysis/contract/` byte copies with a drift test; lookup `$AI_NATIVE_ANALYSIS_CONTRACT_DIR` → repo → bundled (DX-S3-C1-1) |
+| runner command | `<AI_NATIVE_ANALYSIS_PYTHON> -I <repo>/<AI_NATIVE_ANALYSIS_WORKER_DIR>/worker.py --job <staging>/<analysis_id>/<attempt_id>/job.json --out <staging>/<analysis_id>/<attempt_id>/result.json --artifact-dir <staging>/<analysis_id>/<attempt_id>/artifacts` (`analysis/local-runner.ts:57`) |
+| staging | `<AI_NATIVE_ARTIFACT_ROOT>/staging` or `<os tmp>/ai-native-analysis/staging` |
+| environment | `PATH`, `LANG` / `LC_ALL=C.UTF-8`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONHASHSEED=0` only; cwd the worker dir; detached process group (`:100-102`) |
+| kill | SIGTERM at wall + 10 s, SIGKILL 2 s later (`:48`, `:113-115`); the worker may overrun wall by ≤ 5 s (DX-S3-C1-9) |
+| runner failures | `WORKER_RESULT_INVALID`, `TIMED_OUT` `WALL_TIME_LIMIT`, `WORKER_RESULT_MISSING` for any exit code, `RUNNER_SPAWN_FAILED`; stderr tail ≤ 8 KiB |
+| worker exit codes | 0 result written, 2 CLI error, 3 result not writable, 4 job unaddressable |
+
+### 16.9 Dispatch, governor, allowance, artifacts
+
+| Step | As built | Locator |
+|---|---|---|
+| create | attempt QUEUED + `job_outbox` row in one transaction | `analysis/analysis.service.ts` |
+| flush | single-flight; lease sweep; claim one row `FOR UPDATE SKIP LOCKED`, lease 120 s | `analysis/outbox.service.ts:39`, `analysis/analysis.repository.ts:407` |
+| reserve | advisory lock `1723680000148`; ≤ `MAX_ACTIVE` ACTIVE; no slot → claim given back, attempt stays QUEUED with `queue_position` | `analysis/analysis.repository.ts:355` |
+| build | outside the transaction: bars read and digested, job validated; failure → FAILED `INPUT_BARS_UNAVAILABLE` / `INPUT_BARS_INVALID`, release `DISPATCH_FAILED` | `analysis/outbox.service.ts` |
+| publish | sibling port `AI_NATIVE_ANALYSIS_TRANSPORT`; failure → release, claim expires; success → ack; attempt stays QUEUED with `reservation_ref` until RUNNING is observed | `analysis/analysis.ports.ts:26` |
+| wake | on create, rerun and terminal ingest; 5 s timer only with both flags | `analysis/outbox.service.ts:40` |
+| lease | reservation wall + 30 s; sweep fails expired attempts `WORKER_LEASE_EXPIRED`, a late result 409 | `analysis/governor.service.ts:102` |
+| allowance | per session attempts + CPU (usage or estimate) over every session-bound analysis; beyond → `approval` (agent path on the live attempt; user path on the latest IDLE / COMPLETED / WAITING_INPUT task, else 409 with `interaction_id` null and `next_action_id` `conversation.send`); `approve` creates the spec once, origin `APPROVAL`, exempt; `deny` → audit `NOT_APPLIED` `ANALYSIS_APPROVAL_DENIED` | `analysis/analysis.service.ts:117-125`, `:565` |
+| artifacts | INLINE canonical JSON ≤ 256 KiB with digest; STAGED hash and size verified, renamed to `<root>/<workspace>/<analysis>/<artifact>.jsonl`, rows by cursor; otherwise and on a 16 MiB overrun `NOT_PERSISTED` with reason | `analysis/analysis.ingest.ts` |
+
+Not in this wave: SSE for analysis transitions (BR-40), cancel route (BR-43), deployment transport (BR-36), DATASET bars (BR-39), container enforcement (BR-38, BR-46).

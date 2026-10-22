@@ -40,6 +40,19 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-33 | No agent write path, no retract, no tombstone for profile records (guide v1.1 §17.5) | ANX-07 | agent-proposed observations, user corrections | **OPEN · T_IN_SCOPE**: user writes only, `RECORDED`; `AGENT` / `PROPOSED` exist in the contract but no route writes them |
 | BR-34 | Screen 05 inputs the backend does not publish yet: `SnapshotAxes.evidence` / `review` are constants `UNBOUND` / `NOT_REQUESTED`; `ContextPatchRequest` has no lane field; receipts and cards carry no C06 values; no run-bound Evidence Hub deep link with lane and cursor (VD-F05-1, VD-F05-2) | ANX-02 wave 3 | 05 readiness chip, lane select, C06 cells, `Open in Evidence Hub` | **OPEN · T_IN_SCOPE + Q_UPSTREAM_REQUEST (deep link)**: lane as a `UI_SELECTION` pin, C06 cells read from the Hub in the browser (DX-82), CTA opens the run's Evidence route |
 | BR-35 | Verification: the server must accept the FE-composed `evidence_ref` `<run>@<revision>#<lane>/metrics/<metric>` on `POST observations` | before PV6 | `Save lesson` | **RESOLVED 2026-10-23 by test (amended 2026-10-23, PV6)**: `ai-native-profile.spec.ts` describe `S2-B3 · BR-35 screen 05 Save lesson with a browser-composed evidence_ref`, 3 tests, and PV6 Save lesson POST 201; residual for the AI Native backend owner: the rule is `session.contract.ts:1090` `z.string().min(1).max(200)` with no grammar check (F5-36) |
+| BR-36 | No deployment transport adapter and no compose wiring for the analysis worker; a job of 8 192 bars inline may exceed a 1 MB NATS message | before analysis runs outside a dev cell | `Analyze this`, `Find counterexamples` beyond in-process scans, `Rerun · same binding` | **OPEN · T drafts, Q wires**: `UnavailableAnalysisTransport` → `POST analyses` 503 `ANALYSIS_RESOURCE_UNAVAILABLE`; `LocalSubprocessRunner` only on dev and test cells behind its flag; stage the job file instead of inlining it (F6-01) |
+| BR-37 | Worker → control-api result route through the gateway / BFF is missing; Fastify keeps its 1 MiB body limit | before a deployed worker | worker result ingress | **OPEN · Q_UPSTREAM_REQUEST**: ingress flag-gated, signed principal, body ≤ 1 000 000 bytes, loopback only |
+| BR-38 | Real enforcement of the analysis limits needs a container (non-root, no egress, read-only mounts, pids, cgroup memory) | ANX-03 exit gate on a deployed cell | every analysis job | **OPEN · Q_UPSTREAM_REQUEST**: in-process rlimits and stubs; every result carries `enforcement` with container `NOT_PROVEN` |
+| BR-39 | DATASET bars are not readable in control-api; only dataset metadata through `ResearchDatasetIndexClient` on the user routes | before DATASET analyses | data resolver on a dataset, analyses over dataset bars | **OPEN · Q_UPSTREAM_REQUEST**: DATASET binding metadata only; agent path 422 `MARKET_BINDING_NOT_RESOLVABLE`; a DATASET page carries no bars |
+| BR-40 | No SSE event for analysis transitions; the snapshot ETag includes `compute` but `snapshot_revision` does not move | screen 02 wave 2 | analysis card live state | **OPEN · T_IN_SCOPE**: poll `GET analyses/{aid}` with ETag (F6-04) |
+| BR-41 | Tool catalog is not config-aware: the four analysis tools are listed while `FEATURE_AI_NATIVE_ANALYSIS` is off | before a provider sees the catalog | agent tool choice | **OPEN · T_IN_SCOPE**: the executor fails typed `AI_NATIVE_ANALYSIS_NOT_ENABLED` (F6-06) |
+| BR-42 | Job contract gaps: `JobBars` has no `as_of_utc_ms`; STAGED manifests have no `rows_dropped`; worker enforcement record (filled by S3-C1) | ANX-03 wave 2 | reproducibility of a job, honest row counts | **OPEN · T_IN_SCOPE**, enforcement part **RESOLVED 2026-10-23** by S3-C1: F6-02, F6-03 |
+| BR-43 | No cancel route for an analysis; task `STOP` does not cancel analyses | screen 02 wave 2 | `Stop agent` during an analysis | **OPEN · T_IN_SCOPE**: the attempt runs to its wall limit and the governor releases the slot (F6-05) |
+| BR-44 | `tooling/snapshot.py` does not track `packages/contracts/ai-native/analysis/*` | before the worker schemas change | contract drift detection | **OPEN · T_IN_SCOPE**: the worker's drift test compares its bundled copies to the repo schemas (F6-08) |
+| BR-45 | Screen 02 Path B consumer of the S3 operations is the FE package of wave 2 | S3 wave 2 | all 02 Path B rows | **OPEN · T_IN_SCOPE, in progress**: S3-A1; R2 rows `unused_capability: true` meanwhile |
+| BR-46 | Worker limits in containers are not enforced by anything in this work; `RLIMIT_AS` is refused or ignored on darwin | ANX-03 exit gate | memory cap | **OPEN · T + Q**: Linux test enforces `RLIMIT_AS`; darwin reports `NOT_ENFORCED`; container `NOT_PROVEN` (F6-10) |
+| BR-47 | Backend wheel packaging of `portal_api/ai_native` for a worker image: the directory has no `__init__.py` and the wheel was never built with it | before a worker image | worker deployment | **OPEN · T drafts, Q builds**: run from the source tree with `python3 -I worker.py` (F6-09) |
+| BR-48 | The pytest lane for the worker in backend CI never ran: pytest is installed neither on the Mac nor on the server | before the backend CI lane is claimed | worker CI evidence | **OPEN · T_IN_SCOPE**: stdlib `unittest` lane ran on Mac 3.13 / 3.12 / 3.9.6 and server 3.10.12 (F6-11) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -368,4 +381,221 @@ Locators: `S2W2:` = the branch after `patches/s2w2-over-ae463ed0.patch` (sha256-
   affected_actions: [Save lesson]
   safety_behavior_until_resolved: a 400 `AI_NATIVE_PROFILE_INVALID` would surface through the refusal mapper; nothing is stored
   acceptance_test_ref: 05-A02 · PASS (amended 2026-10-23, PV6)
+```
+
+## S3 wave 1 blocks (2026-10-23, ANX-03 market context, analysis jobs, governor, worker)
+
+Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-16 `8847db0e6ec90b27`, 90 `diff` headers, on `f17ab8e4`); `BE/` = `apps/control-api/src/ai-native/`, `AN/` = `BE/analysis/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`; `GUIDE11` = guide v1.1. Every block is `baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de`. BR-36…BR-45 come from the S3-B1 report, BR-46 from S3-C1, BR-47 and BR-48 from the lead.
+
+```yaml
+- gap_id: BR-36
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong drafts the adapter; bobby (Q, platform) owns compose and the message bus
+  category: T_IN_SCOPE + Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis.ports.ts:26 AI_NATIVE_ANALYSIS_TRANSPORT
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis.ports.ts:66-72 UnavailableAnalysisTransport throws AI_NATIVE_ANALYSIS_TRANSPORT_NOT_CONFIGURED
+    - S3W1:apps/control-api/src/ai-native/ai-native.module.ts:184-190 LocalSubprocessRunner or UnavailableAnalysisTransport
+  consumer_operation: aiNativeAnalysisCreateV1, aiNativeAnalysisRerunV1, analysis.execute
+  expected_capability: a transport that delivers `ai_native.analysis.v1` jobs to a worker on a deployed cell
+  observed_response_or_missing_contract: only the local subprocess runner exists; the full job travels inline with up to 8 192 bars (DX-S3-B1-7), which may exceed a 1 MB NATS message `[SUY RA]`
+  minimal_reproduction: start control-api with FEATURE_AI_NATIVE_ANALYSIS=true and FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false, then POST analyses → 503
+  requested_upstream_change: "[ĐỀ XUẤT] T: an adapter that stages the job file under AI_NATIVE_ARTIFACT_ROOT and publishes ids only; Q: compose service for the worker and the subject on the bus"
+  affected_actions: [Analyze this, Rerun · same binding, Find counterexamples beyond the in-process scan]
+  safety_behavior_until_resolved: 503 ANALYSIS_RESOURCE_UNAVAILABLE with Retry-After; nothing is queued as RUNNING
+  acceptance_test_ref: ANX-03 exit gate; BT/ai-native-analysis.spec.ts transport cases
+- gap_id: BR-37
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: bobby (Q, platform)
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis-ingress.controller.ts:37 AI_NATIVE_ANALYSIS_INGEST_MAX_BODY_BYTES = 1_000_000
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis-ingress.controller.ts:40-78 signed principal check
+  consumer_operation: POST /internal/ai-native/analysis/{analysisId}/attempts/{attemptId}
+  expected_capability: a gateway or BFF route that lets a worker in another container reach the ingress with the signed principal
+  observed_response_or_missing_contract: the ingress is reachable in process and on loopback only; Fastify's 1 MiB body limit stays
+  minimal_reproduction: none on a deployed cell; the spec posts in process
+  requested_upstream_change: "[ĐỀ XUẤT] Q: route the worker to the ingress like /internal/research/progress"
+  affected_actions: [every analysis result]
+  safety_behavior_until_resolved: flag-gated 404; no secret → 503 ANALYSIS_INGRESS_UNAVAILABLE; foreign principal → 403
+  acceptance_test_ref: BT/ai-native-analysis.spec.ts ingress cases
+- gap_id: BR-38
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: bobby (Q, platform)
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - GUIDE11 §19.2 analysis sandbox 1 active, 512 MiB, 30 s CPU, 60 s wall
+    - S3W1:apps/portal/backend/src/portal_api/ai_native/README.md "Limits" row container NOT_PROVEN
+  consumer_operation: every analysis job
+  expected_capability: a worker container with non-root user, no egress, read-only mounts, pids and memory limits
+  observed_response_or_missing_contract: in-process rlimits and stubs only; network and subprocess stubs are best effort
+  minimal_reproduction: inspect the `enforcement` record of any result
+  requested_upstream_change: "[ĐỀ XUẤT] Q: the versioned analysis image and its runtime profile"
+  affected_actions: [Analyze this, Find counterexamples, Rerun · same binding]
+  safety_behavior_until_resolved: the result says NOT_PROVEN; no claim of isolation on screen or in docs
+  acceptance_test_ref: ANX-03 exit gate "resource cap enforced"
+- gap_id: BR-39
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: bobby (Q, research data)
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/analysis/market-context.service.ts:9-12 dataset metadata only, bars not readable
+    - S3W1:apps/control-api/src/ai-native/analysis/market-context.service.ts:79-81, :192 agent path refused
+    - S3W1:apps/control-api/src/ai-native/ai-native.module.ts:178 AI_NATIVE_DATASET_METADATA → ResearchDatasetIndexClient
+  consumer_operation: aiNativeMarketContextResolveV1 and aiNativeMarketContextBarsV1 with source_kind DATASET; market.resolve_context
+  expected_capability: a bounded bars read of a research dataset for a symbol, timeframe and range
+  observed_response_or_missing_contract: control-api reads dataset metadata only, and only with a PortalUser
+  minimal_reproduction: market.resolve_context with source_kind DATASET → 422 MARKET_BINDING_NOT_RESOLVABLE
+  requested_upstream_change: "[ĐỀ XUẤT] Q: a bounded dataset bars read, or a worker-side reader the job can name"
+  affected_actions: [data resolver on a dataset, Analyze this over dataset bars]
+  safety_behavior_until_resolved: VENUE and FIXTURE only for bars; DATASET binding metadata on the user routes
+  acceptance_test_ref: 02-A05
+- gap_id: BR-40
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/session.service.ts:90-91 compute axis reader
+    - S3W1:apps/control-api/src/ai-native/projection.ts:192 snapshot_revision from the session row
+  consumer_operation: aiNativeAnalysisGetV1, session SSE
+  expected_capability: an event when an attempt changes state, or a snapshot revision that moves with `compute`
+  observed_response_or_missing_contract: no analysis event type; the snapshot ETag covers `compute` but `snapshot_revision` stays
+  minimal_reproduction: watch the session stream while an attempt goes QUEUED → RUNNING → SUCCEEDED
+  requested_upstream_change: "[ĐỀ XUẤT] T: an `analysis.attempt.changed` event or a revision bump"
+  affected_actions: [analysis card state on 02]
+  safety_behavior_until_resolved: poll with If-None-Match
+  acceptance_test_ref: 02-A08
+- gap_id: BR-41
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/gateway/policy.ts:138 AI_NATIVE_TOOL_CATALOG static
+    - S3W1:apps/control-api/src/ai-native/gateway/policy.ts:263-290 four analysis tools
+  consumer_operation: bridge tool list
+  expected_capability: tools offered only when their flag is on
+  observed_response_or_missing_contract: the catalog is a frozen constant
+  minimal_reproduction: FEATURE_AI_NATIVE_ANALYSIS=false and read the catalog
+  requested_upstream_change: "[ĐỀ XUẤT] T: filter the catalog by config at compile time of the context"
+  affected_actions: [agent tool choice]
+  safety_behavior_until_resolved: the executor fails typed AI_NATIVE_ANALYSIS_NOT_ENABLED
+  acceptance_test_ref: BT/ai-native-analysis.spec.ts:840
+- gap_id: BR-42
+  status: OPEN
+  partially_resolved_at: 2026-10-23
+  resolution_part: worker enforcement record filled by S3-C1
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis.contract.ts:55-62 AiNativeAnalysisJobBarsSchema without as_of_utc_ms
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis.contract.ts:141-156 STAGED manifest without rows_dropped
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis.contract.ts:200 enforcement record
+  consumer_operation: worker job, aiNativeAnalysisGetV1
+  expected_capability: a job names the time its bars were read; a staged manifest says how many rows were dropped
+  observed_response_or_missing_contract: both fields absent
+  minimal_reproduction: read CT/samples/job.episodes.json and result.partial.truncated.json
+  requested_upstream_change: "[ĐỀ XUẤT] T: additive optional fields"
+  affected_actions: [Rerun · same binding, Next page]
+  safety_behavior_until_resolved: binding `resolved_at_utc_ms` and coverage PARTIAL carry the facts
+  acceptance_test_ref: 02-A19
+- gap_id: BR-43
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:apps/control-api/src/ai-native/analysis/analysis.controller.ts:123-215 no cancel route
+  consumer_operation: tasks.control STOP during analysis.execute
+  expected_capability: cancel an attempt; STOP cancels the analyses of the task
+  observed_response_or_missing_contract: no route; the worker supports SIGTERM → CANCELLED
+  minimal_reproduction: STOP a task waiting in analysis.execute
+  requested_upstream_change: "[ĐỀ XUẤT] T: POST analyses/{aid}/attempts/{attempt}/cancel and a STOP hook"
+  affected_actions: [Stop agent]
+  safety_behavior_until_resolved: the attempt ends at its wall limit; the slot is released
+  acceptance_test_ref: none yet
+- gap_id: BR-44
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:packages/contracts/tooling/snapshot.py:22 TRACKED static list, ai-native entries at :511-517
+  consumer_operation: contracts snapshot check
+  expected_capability: the two analysis schemas and their samples are tracked
+  observed_response_or_missing_contract: not in the list (DX-S3-B1-1)
+  minimal_reproduction: change CT/job.schema.json and run snapshot.py --check → still PASS
+  requested_upstream_change: "[ĐỀ XUẤT] T: add the paths to TRACKED"
+  affected_actions: []
+  safety_behavior_until_resolved: worker drift test against its bundled copies
+  acceptance_test_ref: none yet
+- gap_id: BR-45
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:upgrade/upgrade_frontend_plan_hifi/hifi_execution_loop/r2_ledger/capability-inventory.v1.json nine rows unused_capability true
+  consumer_operation: the nine public analysis operations
+  expected_capability: screen 02 Path B consumes them
+  observed_response_or_missing_contract: no screen in wave 1
+  minimal_reproduction: none
+  requested_upstream_change: "T: S3-A1 in wave 2"
+  affected_actions: [02 Path B rows]
+  safety_behavior_until_resolved: no browser entry point
+  acceptance_test_ref: 02-A03, 02-A07, 02-A08
+- gap_id: BR-46
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong (tests) and bobby (Q, container)
+  category: T_IN_SCOPE + Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S3W1:apps/portal/backend/src/portal_api/ai_native/README.md "Limits" memory row NOT_ENFORCED on darwin
+    - S3W1:apps/portal/backend/tests/ai_native/analysis_worker/test_ai_native_analysis_limits.py:188-194 darwin expectation and Linux-only test
+  consumer_operation: every analysis job
+  expected_capability: memory cap enforced wherever the worker runs
+  observed_response_or_missing_contract: darwin refuses or ignores RLIMIT_AS; nothing in this work enforces limits inside a container
+  minimal_reproduction: run the limits test on the Mac → 1 skipped
+  requested_upstream_change: "[ĐỀ XUẤT] Q: cgroup memory limit in the worker container"
+  affected_actions: [every analysis job]
+  safety_behavior_until_resolved: enforcement record NOT_ENFORCED on darwin; Linux server ENFORCED
+  acceptance_test_ref: ANX-03 exit gate
+- gap_id: BR-47
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong drafts; bobby (Q, platform) builds images
+  category: T_IN_SCOPE + Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S3W1:apps/portal/backend/pyproject.toml:36-37 [tool.setuptools.packages.find] where = ["src"]
+    - S3W1:apps/portal/backend/src/portal_api/ai_native/README.md metadata row "Location", no __init__.py
+  consumer_operation: worker image build
+  expected_capability: the worker and its bundled schema JSON files ship in an installable artifact
+  observed_response_or_missing_contract: "the lead records the directory as outside find_packages today; setuptools' default `namespaces = true` for `packages.find` may still pick up a directory without `__init__.py`, and the JSON files would need package data; the wheel was never built [SUY RA]"
+  minimal_reproduction: build the backend wheel and list portal_api/ai_native/**
+  requested_upstream_change: "[ĐỀ XUẤT] T: decide wheel or source-tree image; Q: image build"
+  affected_actions: [worker deployment]
+  safety_behavior_until_resolved: run from the source tree with python3 -I worker.py
+  acceptance_test_ref: none yet
+- gap_id: BR-48
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S3W1:apps/portal/backend/src/portal_api/ai_native/README.md "Tests" backend CI form with pytest
+    - S3W1:apps/portal/backend/pyproject.toml pytest optional dependency, testpaths tests
+  consumer_operation: backend CI
+  expected_capability: the worker tests run under pytest in backend CI
+  observed_response_or_missing_contract: pytest is not installed on the Mac or the server; only the stdlib unittest lane ran
+  minimal_reproduction: python3 -m pytest → No module named pytest
+  requested_upstream_change: "[ĐỀ XUẤT] T: run the pytest lane on a cell with the dev extras installed"
+  affected_actions: []
+  safety_behavior_until_resolved: unittest 83 tests on Mac 3.13 / 3.12 / 3.9.6 and server 3.10.12
+  acceptance_test_ref: none yet
 ```
