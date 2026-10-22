@@ -9,7 +9,9 @@
 
 import { AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE, type AiNativeErrorCode } from "./session.contract";
 
-export type AiNativeErrorStatus = 400 | 403 | 404 | 409 | 503;
+export type AiNativeErrorStatus = 400 | 403 | 404 | 409 | 503
+  /* S2-B3: typed record guards (unsourced value, insufficient evidence, unresolvable ref). */
+  | 422;
 
 export class AiNativeError extends Error {
   constructor(

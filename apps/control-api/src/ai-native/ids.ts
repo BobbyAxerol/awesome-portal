@@ -12,7 +12,9 @@ const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
 export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "ctx" | "chk" | "usg" | "obx" | "aud"
   /* S2-B2: lexical index build (DX-71). */
-  | "lxb";
+  | "lxb"
+  /* S2-B3: observation, assessment, decision, profile revision, exposure (DX-80, DX-81). */
+  | "obs" | "asm" | "dcn" | "prv" | "exp";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

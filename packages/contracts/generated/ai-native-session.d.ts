@@ -208,6 +208,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Alpha Research Profile of one alpha
+         * @description Projection of the append-only observation, assessment and decision records of the alpha in the Portal session's workspace, plus the exposures of the actor's own sessions that name the alpha or a run its records cite. Newest first, at most 50 per list; complete=false with continuation when a list was cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        get: operations["aiNativeProfileGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record an observation (05 Save lesson)
+         * @description Effect PROPOSE_CHANGE. Appends one RECORDED observation authored by the user. 422 PROFILE_REF_NOT_RESOLVABLE when a cited run, alpha or session does not resolve for the actor; 422 OBSERVATION_VALUE_UNSOURCED when a PRESENT value cites no receipt-backed ref. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        post: operations["aiNativeObservationCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record an assessment
+         * @description Effect PROPOSE_CHANGE. Appends one RECORDED assessment of observations of the same alpha. 422 ASSESSMENT_EVIDENCE_INSUFFICIENT when SUPPORTED_IN_SCOPE or CONTRADICTED_IN_SCOPE has no PRESENT observation; 422 PROFILE_REF_NOT_RESOLVABLE when an observation or ref does not resolve. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        post: operations["aiNativeAssessmentCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a research decision
+         * @description Effect PROPOSE_CHANGE. Appends one PROPOSED decision; acceptance is a separate operation with an expected profile revision. 422 PROFILE_REF_NOT_RESOLVABLE when an assessment or ref does not resolve. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        post: operations["aiNativeDecisionCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/decisions/{decisionId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a proposed decision against the expected profile revision
+         * @description Effect ACCEPT_DECISION. Appends an ACCEPTED state and a new profile revision; the previously accepted decision of the same alpha becomes SUPERSEDED (a new state row). Never changes an evidence, claim or registry state. 409 PROFILE_REVISION_CONFLICT with current_profile_revision and merge_view.accepted_since when the profile moved (no last-write-wins); 409 DECISION_NOT_PROPOSED when the decision is not PROPOSED. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        post: operations["aiNativeDecisionAcceptV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/exposures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one page of a session's exposure ledger
+         * @description Rows written by the server when a persisted tool.call.completed carried a card (V11 §17.6); the browser only reads them. Owner and current membership only. Newest first, at most 50; complete=false with continuation when cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        get: operations["aiNativeExposureListV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -736,7 +856,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -1053,6 +1173,241 @@ export interface components {
         };
         /** @description Typed event union (API_AND_TOOL §5). The browser narrows by `type`; unknown types are rendered as a typed unknown row, never parsed. */
         AiNativeEvent: components["schemas"]["TurnAcceptedEvent"] | components["schemas"]["TurnStartedEvent"] | components["schemas"]["TextDeltaEvent"] | components["schemas"]["ToolCallRequestedEvent"] | components["schemas"]["ToolCallCompletedEvent"] | components["schemas"]["InteractionRequestedEvent"] | components["schemas"]["InteractionAnsweredEvent"] | components["schemas"]["UsageUpdatedEvent"] | components["schemas"]["TurnCompletedEvent"] | components["schemas"]["TurnFailedEvent"] | components["schemas"]["TurnCancelledEvent"] | components["schemas"]["TaskStateChangedEvent"] | components["schemas"]["ContextUpdatedEvent"] | components["schemas"]["SnapshotInvalidatedEvent"];
+        /** @description Server-generated observation id: `obs_` + 20 lowercase base32 characters. Opaque; never parsed by the browser. */
+        ObservationId: string;
+        /** @description Server-generated assessment id: `asm_` + 20 lowercase base32 characters. Opaque; never parsed by the browser. */
+        AssessmentId: string;
+        /** @description Server-generated decision id: `dcn_` + 20 lowercase base32 characters. Opaque; never parsed by the browser. */
+        DecisionId: string;
+        /** @description Server-generated profile revision id: `prv_` + 20 lowercase base32 characters. Opaque; never parsed by the browser. */
+        ProfileRevisionId: string;
+        /** @description Server-generated exposure id: `exp_` + 20 lowercase base32 characters. Opaque; never parsed by the browser. */
+        ExposureId: string;
+        /** @description An alpha id as Research publishes it, kept opaque (the bridge ref grammar). */
+        AlphaId: string;
+        /** @description S2-B3: the target a record cites, the same keys as a READ_RECEIPT ref; on write at least one of run_id / alpha_id must resolve for the actor. */
+        AiNativeProfileRefTarget: {
+            run_id?: components["schemas"]["Ref"];
+            alpha_id?: components["schemas"]["Ref"];
+            lane?: components["schemas"]["ReadLane"];
+            revision?: string;
+            etag?: string;
+        };
+        /** @description A ref a record cites; receipt_read_at_utc_ms is the read_at_utc_ms of the READ_RECEIPT it was copied from, null when it was not copied from a receipt. */
+        AiNativeProfileRef: {
+            /** @description The upstream openapi operationId that was read. */
+            operation_id: string;
+            ref: components["schemas"]["AiNativeProfileRefTarget"];
+            receipt_read_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
+        };
+        /** @description V11 §27.7 C06 evidence value: PRESENT with a sourced decimal string (never a parsed number; "0" is valid), or a typed absence with no value field. */
+        AiNativeEvidenceValue: {
+            /** @constant */
+            state: "PRESENT";
+            metric_id: string;
+            value_decimal: string;
+            unit: string;
+            evidence_ref: string;
+        } | {
+            /** @enum {unknown} */
+            state: "PENDING" | "NOT_PUBLISHED" | "NOT_APPLICABLE";
+            metric_id: string;
+            native_reason_code: string;
+            source_ref: string;
+        };
+        AiNativeRecordScope: {
+            lane: components["schemas"]["ReadLane"] | null;
+            window: string | null;
+            fold: number | null;
+        };
+        /** @description Set by the server from the Portal session; never taken from the browser. */
+        AiNativeRecordAuthor: {
+            actor_user_id: string;
+            /** @enum {unknown} */
+            source: "USER" | "AGENT";
+        };
+        /**
+         * @description RECORDED for a user-authored record; PROPOSED for an agent record not yet reviewed (V11 §17.4).
+         * @enum {unknown}
+         */
+        RecordReviewStatus: "RECORDED" | "PROPOSED";
+        /**
+         * @description SUPPORTED / CONTRADICTED only with at least one PRESENT observation (422 ASSESSMENT_EVIDENCE_INSUFFICIENT).
+         * @enum {unknown}
+         */
+        AssessmentEvidenceStatus: "PENDING" | "INCONCLUSIVE" | "SUPPORTED_IN_SCOPE" | "CONTRADICTED_IN_SCOPE";
+        /** @enum {unknown} */
+        DecisionKind: "CONTINUE" | "PAUSE" | "DEPRIORITIZE" | "REVISE" | "ACCEPT_FOR_NEXT_TEST";
+        /**
+         * @description Monotonic PROPOSED → ACCEPTED → SUPERSEDED, one append-only state row each.
+         * @enum {unknown}
+         */
+        DecisionState: "PROPOSED" | "ACCEPTED" | "SUPERSEDED";
+        /** @enum {unknown} */
+        ExposureChannel: "TOOL" | "PROMPT" | "CARD" | "SUMMARY";
+        /**
+         * @description EXPOSURE_REQUIRES_REVIEW whenever the delivered read was incomplete, truncated or carried a typed absence.
+         * @enum {unknown}
+         */
+        ExposurePolicy: "EXPOSED" | "EXPOSURE_REQUIRES_REVIEW";
+        /** @description V11 §17.4 Observation, append-only. A PRESENT value must cite at least one receipt-backed ref (422 OBSERVATION_VALUE_UNSOURCED). */
+        AiNativeObservation: {
+            /** @constant */
+            kind: "OBSERVATION";
+            record_id: components["schemas"]["ObservationId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            alpha_id: components["schemas"]["AlphaId"];
+            run_id: components["schemas"]["Ref"] | null;
+            session_id: components["schemas"]["SessionId"] | null;
+            assertion: string;
+            value: components["schemas"]["AiNativeEvidenceValue"] | null;
+            method: string | null;
+            scope: components["schemas"]["AiNativeRecordScope"];
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            author: components["schemas"]["AiNativeRecordAuthor"];
+            review_status: components["schemas"]["RecordReviewStatus"];
+            created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+        };
+        /** @description V11 §17.4 Assessment, append-only; evidence_status and review_status are separate axes. */
+        AiNativeAssessment: {
+            /** @constant */
+            kind: "ASSESSMENT";
+            record_id: components["schemas"]["AssessmentId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            alpha_id: components["schemas"]["AlphaId"];
+            hypothesis: string;
+            rivals: string[];
+            observation_ids: components["schemas"]["ObservationId"][];
+            evidence_status: components["schemas"]["AssessmentEvidenceStatus"];
+            review_status: components["schemas"]["RecordReviewStatus"];
+            reasoning_summary: string;
+            scope: components["schemas"]["AiNativeRecordScope"];
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            author: components["schemas"]["AiNativeRecordAuthor"];
+            created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+        };
+        /** @description V11 §17.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it. */
+        AiNativeDecision: {
+            /** @constant */
+            kind: "DECISION";
+            record_id: components["schemas"]["DecisionId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            alpha_id: components["schemas"]["AlphaId"];
+            decision: components["schemas"]["DecisionKind"];
+            rationale: string;
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            assessment_ids: components["schemas"]["AssessmentId"][];
+            state: components["schemas"]["DecisionState"];
+            proposed_by: components["schemas"]["AiNativeRecordAuthor"];
+            accepted_by: components["schemas"]["AiNativeRecordAuthor"] | null;
+            accepted_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
+            profile_revision: components["schemas"]["ProfileRevisionId"] | null;
+            created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+        };
+        /** @description V11 §17.6 exposure ledger row: one delivery of a read into a model context, written server-side in the transaction that persists the tool.call.completed card; never written from the UI. */
+        AiNativeExposure: {
+            exposure_id: components["schemas"]["ExposureId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            session_id: components["schemas"]["SessionId"];
+            task_id: components["schemas"]["TaskId"] | null;
+            turn_id: components["schemas"]["TurnId"] | null;
+            tool_call_id: components["schemas"]["Ref"] | null;
+            channel: components["schemas"]["ExposureChannel"];
+            /** @description The upstream openapi operationId that was read. */
+            operation_id: string;
+            group: components["schemas"]["ReadGroup"];
+            source_kind: components["schemas"]["EvidenceSourceKind"];
+            ref: components["schemas"]["AiNativeProfileRefTarget"];
+            complete: boolean;
+            truncated: boolean;
+            lane_state: components["schemas"]["ReadLaneState"] | null;
+            delivered_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            policy: components["schemas"]["ExposurePolicy"];
+        };
+        /** @description Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only. */
+        AiNativeAlphaProfile: {
+            /** @constant */
+            schema_version: "ai_native.alpha_profile.v1";
+            workspace_id: components["schemas"]["WorkspaceId"];
+            alpha_id: components["schemas"]["AlphaId"];
+            profile_revision: components["schemas"]["ProfileRevisionId"] | null;
+            observations: components["schemas"]["AiNativeObservation"][];
+            assessments: components["schemas"]["AiNativeAssessment"][];
+            decisions: components["schemas"]["AiNativeDecision"][];
+            exposures: components["schemas"]["AiNativeExposure"][];
+            as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        /** @description One page of a session's exposure ledger, newest first, at most 50 rows; same page rules as the profile. */
+        AiNativeExposurePage: {
+            /** @constant */
+            schema_version: "ai_native.exposure_page.v1";
+            session_id: components["schemas"]["SessionId"];
+            items: components["schemas"]["AiNativeExposure"][];
+            as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        /** @description The observation minus the server fields (kind, record_id, workspace_id, author, review_status, created_at_utc_ms). idempotency_key is optional: when sent, a replay answers the stored record. */
+        AiNativeObservationCreateRequest: {
+            alpha_id: components["schemas"]["AlphaId"];
+            run_id: components["schemas"]["Ref"] | null;
+            session_id: components["schemas"]["SessionId"] | null;
+            assertion: string;
+            value: components["schemas"]["AiNativeEvidenceValue"] | null;
+            method: string | null;
+            scope: components["schemas"]["AiNativeRecordScope"];
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            idempotency_key?: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description The assessment minus the server fields (kind, record_id, workspace_id, review_status, author, created_at_utc_ms). */
+        AiNativeAssessmentCreateRequest: {
+            alpha_id: components["schemas"]["AlphaId"];
+            hypothesis: string;
+            rivals: string[];
+            observation_ids: components["schemas"]["ObservationId"][];
+            evidence_status: components["schemas"]["AssessmentEvidenceStatus"];
+            reasoning_summary: string;
+            scope: components["schemas"]["AiNativeRecordScope"];
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            idempotency_key?: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description The decision minus the server fields; a created decision is always PROPOSED. */
+        AiNativeDecisionCreateRequest: {
+            alpha_id: components["schemas"]["AlphaId"];
+            decision: components["schemas"]["DecisionKind"];
+            rationale: string;
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            assessment_ids: components["schemas"]["AssessmentId"][];
+            idempotency_key?: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description V11 §17.5: the profile revision the user decided against; null when the alpha has no accepted decision yet. */
+        AiNativeDecisionAcceptRequest: {
+            expected_profile_revision: components["schemas"]["ProfileRevisionId"] | null;
+            idempotency_key?: components["schemas"]["IdempotencyKey"];
+        };
+        AiNativeDecisionAcceptResult: {
+            /** @constant */
+            schema_version: "ai_native.decision_accept.v1";
+            decision: components["schemas"]["AiNativeDecision"];
+            profile_revision: components["schemas"]["ProfileRevisionId"];
+        };
+        /** @description 409 of decisions/{decisionId}/accept. current_profile_revision and merge_view ride on PROFILE_REVISION_CONFLICT only, never on DECISION_NOT_PROPOSED. */
+        AiNativeProfileConflictError: {
+            error: {
+                /** @description An AiNativeErrorCode, or a shared guard code (SESSION_REQUIRED on 401, REQUEST_REJECTED) when the request never reached the module. */
+                code: string;
+                message: string;
+            };
+            request_id: string;
+            current_profile_revision?: components["schemas"]["ProfileRevisionId"] | null;
+            merge_view?: {
+                accepted_since: components["schemas"]["AiNativeDecision"][];
+            };
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -1084,6 +1439,10 @@ export interface components {
         IfNoneMatch: string;
         /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
         PortalCsrf: string;
+        AlphaId: components["schemas"]["AlphaId"];
+        DecisionId: components["schemas"]["DecisionId"];
+        /** @description Opaque continuation of the previous page (bound to the alpha or the session); absent on the first page. */
+        ProfileCursor: string;
     };
     requestBodies: never;
     headers: never;
@@ -1483,6 +1842,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeProfileGetV1: {
+        parameters: {
+            query?: {
+                /** @description Opaque continuation of the previous page (bound to the alpha or the session); absent on the first page. */
+                cursor?: components["parameters"]["ProfileCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                alphaId: components["parameters"]["AlphaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alpha profile */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAlphaProfile"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeObservationCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeObservationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded observation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeObservation"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            422: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeAssessmentCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeAssessmentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded assessment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAssessment"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            422: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeDecisionCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDecisionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Proposed decision */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDecision"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            422: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeDecisionAcceptV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                decisionId: components["parameters"]["DecisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDecisionAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted decision and new profile revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDecisionAcceptResult"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            /** @description PROFILE_REVISION_CONFLICT (with merge view) or DECISION_NOT_PROPOSED. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeProfileConflictError"];
+                };
+            };
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeExposureListV1: {
+        parameters: {
+            query?: {
+                /** @description Opaque continuation of the previous page (bound to the alpha or the session); absent on the first page. */
+                cursor?: components["parameters"]["ProfileCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exposure page */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeExposurePage"];
                 };
             };
             /** @description If-None-Match matched the current ETag; no body. */

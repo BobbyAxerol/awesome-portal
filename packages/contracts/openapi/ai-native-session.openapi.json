@@ -674,6 +674,369 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}": {
+      "get": {
+        "operationId": "aiNativeProfileGetV1",
+        "summary": "Read the Alpha Research Profile of one alpha",
+        "description": "Projection of the append-only observation, assessment and decision records of the alpha in the Portal session's workspace, plus the exposures of the actor's own sessions that name the alpha or a run its records cite. Newest first, at most 50 per list; complete=false with continuation when a list was cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AlphaId"
+          },
+          {
+            "$ref": "#/components/parameters/ProfileCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alpha profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAlphaProfile"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/observations": {
+      "post": {
+        "operationId": "aiNativeObservationCreateV1",
+        "summary": "Record an observation (05 Save lesson)",
+        "description": "Effect PROPOSE_CHANGE. Appends one RECORDED observation authored by the user. 422 PROFILE_REF_NOT_RESOLVABLE when a cited run, alpha or session does not resolve for the actor; 422 OBSERVATION_VALUE_UNSOURCED when a PRESENT value cites no receipt-backed ref. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeObservationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded observation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/assessments": {
+      "post": {
+        "operationId": "aiNativeAssessmentCreateV1",
+        "summary": "Record an assessment",
+        "description": "Effect PROPOSE_CHANGE. Appends one RECORDED assessment of observations of the same alpha. 422 ASSESSMENT_EVIDENCE_INSUFFICIENT when SUPPORTED_IN_SCOPE or CONTRADICTED_IN_SCOPE has no PRESENT observation; 422 PROFILE_REF_NOT_RESOLVABLE when an observation or ref does not resolve. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeAssessmentCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded assessment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAssessment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/decisions": {
+      "post": {
+        "operationId": "aiNativeDecisionCreateV1",
+        "summary": "Propose a research decision",
+        "description": "Effect PROPOSE_CHANGE. Appends one PROPOSED decision; acceptance is a separate operation with an expected profile revision. 422 PROFILE_REF_NOT_RESOLVABLE when an assessment or ref does not resolve. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeDecisionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Proposed decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDecision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/decisions/{decisionId}/accept": {
+      "post": {
+        "operationId": "aiNativeDecisionAcceptV1",
+        "summary": "Accept a proposed decision against the expected profile revision",
+        "description": "Effect ACCEPT_DECISION. Appends an ACCEPTED state and a new profile revision; the previously accepted decision of the same alpha becomes SUPERSEDED (a new state row). Never changes an evidence, claim or registry state. 409 PROFILE_REVISION_CONFLICT with current_profile_revision and merge_view.accepted_since when the profile moved (no last-write-wins); 409 DECISION_NOT_PROPOSED when the decision is not PROPOSED. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DecisionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeDecisionAcceptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted decision and new profile revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDecisionAcceptResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "description": "PROFILE_REVISION_CONFLICT (with merge view) or DECISION_NOT_PROPOSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeProfileConflictError"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/exposures": {
+      "get": {
+        "operationId": "aiNativeExposureListV1",
+        "summary": "Read one page of a session's exposure ledger",
+        "description": "Rows written by the server when a persisted tool.call.completed carried a card (V11 §17.6); the browser only reads them. Owner and current membership only. Newest first, at most 50; complete=false with continuation when cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/ProfileCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exposure page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeExposurePage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -808,6 +1171,33 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 512
+        }
+      },
+      "AlphaId": {
+        "name": "alphaId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AlphaId"
+        }
+      },
+      "DecisionId": {
+        "name": "decisionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/DecisionId"
+        }
+      },
+      "ProfileCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque continuation of the previous page (bound to the alpha or the session); absent on the first page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
         }
       }
     },
@@ -3139,7 +3529,14 @@
           "AI_NATIVE_ACTIVITY_INVALID",
           "AI_NATIVE_REVISION_CONFLICT",
           "AI_NATIVE_IDEMPOTENCY_CONFLICT",
-          "AI_NATIVE_CSRF_REJECTED"
+          "AI_NATIVE_CSRF_REJECTED",
+          "AI_NATIVE_PROFILE_INVALID",
+          "AI_NATIVE_NOT_READABLE",
+          "PROFILE_REF_NOT_RESOLVABLE",
+          "OBSERVATION_VALUE_UNSOURCED",
+          "ASSESSMENT_EVIDENCE_INSUFFICIENT",
+          "PROFILE_REVISION_CONFLICT",
+          "DECISION_NOT_PROPOSED"
         ]
       },
       "AiNativeError": {
@@ -4214,6 +4611,1244 @@
             "task.state_changed": "#/components/schemas/TaskStateChangedEvent",
             "context.updated": "#/components/schemas/ContextUpdatedEvent",
             "snapshot.invalidated": "#/components/schemas/SnapshotInvalidatedEvent"
+          }
+        }
+      },
+      "ObservationId": {
+        "type": "string",
+        "description": "Server-generated observation id: `obs_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^obs_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "AssessmentId": {
+        "type": "string",
+        "description": "Server-generated assessment id: `asm_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^asm_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "DecisionId": {
+        "type": "string",
+        "description": "Server-generated decision id: `dcn_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^dcn_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "ProfileRevisionId": {
+        "type": "string",
+        "description": "Server-generated profile revision id: `prv_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^prv_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "ExposureId": {
+        "type": "string",
+        "description": "Server-generated exposure id: `exp_` + 20 lowercase base32 characters. Opaque; never parsed by the browser.",
+        "pattern": "^exp_[a-z2-7]{20}$",
+        "minLength": 24,
+        "maxLength": 24
+      },
+      "AlphaId": {
+        "type": "string",
+        "description": "An alpha id as Research publishes it, kept opaque (the bridge ref grammar).",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"
+      },
+      "AiNativeProfileRefTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "S2-B3: the target a record cites, the same keys as a READ_RECEIPT ref; on write at least one of run_id / alpha_id must resolve for the actor.",
+        "properties": {
+          "run_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/ReadLane"
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "AiNativeProfileRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation_id",
+          "ref",
+          "receipt_read_at_utc_ms"
+        ],
+        "description": "A ref a record cites; receipt_read_at_utc_ms is the read_at_utc_ms of the READ_RECEIPT it was copied from, null when it was not copied from a receipt.",
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "description": "The upstream openapi operationId that was read.",
+            "pattern": "^research[A-Za-z0-9]{2,120}$"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/AiNativeProfileRefTarget"
+          },
+          "receipt_read_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeEvidenceValue": {
+        "description": "V11 §27.7 C06 evidence value: PRESENT with a sourced decimal string (never a parsed number; \"0\" is valid), or a typed absence with no value field.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "metric_id",
+              "value_decimal",
+              "unit",
+              "evidence_ref"
+            ],
+            "properties": {
+              "state": {
+                "const": "PRESENT"
+              },
+              "metric_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "value_decimal": {
+                "type": "string",
+                "maxLength": 96,
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "evidence_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "metric_id",
+              "native_reason_code",
+              "source_ref"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "PENDING",
+                  "NOT_PUBLISHED",
+                  "NOT_APPLICABLE"
+                ]
+              },
+              "metric_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "native_reason_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "source_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeRecordScope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lane",
+          "window",
+          "fold"
+        ],
+        "properties": {
+          "lane": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadLane"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fold": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeRecordAuthor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actor_user_id",
+          "source"
+        ],
+        "description": "Set by the server from the Portal session; never taken from the browser.",
+        "properties": {
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "source": {
+            "enum": [
+              "USER",
+              "AGENT"
+            ]
+          }
+        }
+      },
+      "RecordReviewStatus": {
+        "description": "RECORDED for a user-authored record; PROPOSED for an agent record not yet reviewed (V11 §17.4).",
+        "enum": [
+          "RECORDED",
+          "PROPOSED"
+        ]
+      },
+      "AssessmentEvidenceStatus": {
+        "description": "SUPPORTED / CONTRADICTED only with at least one PRESENT observation (422 ASSESSMENT_EVIDENCE_INSUFFICIENT).",
+        "enum": [
+          "PENDING",
+          "INCONCLUSIVE",
+          "SUPPORTED_IN_SCOPE",
+          "CONTRADICTED_IN_SCOPE"
+        ]
+      },
+      "DecisionKind": {
+        "enum": [
+          "CONTINUE",
+          "PAUSE",
+          "DEPRIORITIZE",
+          "REVISE",
+          "ACCEPT_FOR_NEXT_TEST"
+        ]
+      },
+      "DecisionState": {
+        "description": "Monotonic PROPOSED → ACCEPTED → SUPERSEDED, one append-only state row each.",
+        "enum": [
+          "PROPOSED",
+          "ACCEPTED",
+          "SUPERSEDED"
+        ]
+      },
+      "ExposureChannel": {
+        "enum": [
+          "TOOL",
+          "PROMPT",
+          "CARD",
+          "SUMMARY"
+        ]
+      },
+      "ExposurePolicy": {
+        "description": "EXPOSURE_REQUIRES_REVIEW whenever the delivered read was incomplete, truncated or carried a typed absence.",
+        "enum": [
+          "EXPOSED",
+          "EXPOSURE_REQUIRES_REVIEW"
+        ]
+      },
+      "AiNativeObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "V11 §17.4 Observation, append-only. A PRESENT value must cite at least one receipt-backed ref (422 OBSERVATION_VALUE_UNSOURCED).",
+        "required": [
+          "kind",
+          "record_id",
+          "workspace_id",
+          "alpha_id",
+          "run_id",
+          "session_id",
+          "assertion",
+          "value",
+          "method",
+          "scope",
+          "refs",
+          "author",
+          "review_status",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "kind": {
+            "const": "OBSERVATION"
+          },
+          "record_id": {
+            "$ref": "#/components/schemas/ObservationId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeEvidenceValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AiNativeRecordScope"
+          },
+          "refs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "author": {
+            "$ref": "#/components/schemas/AiNativeRecordAuthor"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/RecordReviewStatus"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "AiNativeAssessment": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "V11 §17.4 Assessment, append-only; evidence_status and review_status are separate axes.",
+        "required": [
+          "kind",
+          "record_id",
+          "workspace_id",
+          "alpha_id",
+          "hypothesis",
+          "rivals",
+          "observation_ids",
+          "evidence_status",
+          "review_status",
+          "reasoning_summary",
+          "scope",
+          "refs",
+          "author",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "kind": {
+            "const": "ASSESSMENT"
+          },
+          "record_id": {
+            "$ref": "#/components/schemas/AssessmentId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "rivals": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "observation_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/ObservationId"
+            }
+          },
+          "evidence_status": {
+            "$ref": "#/components/schemas/AssessmentEvidenceStatus"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/RecordReviewStatus"
+          },
+          "reasoning_summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AiNativeRecordScope"
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "author": {
+            "$ref": "#/components/schemas/AiNativeRecordAuthor"
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "AiNativeDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "V11 §17.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it.",
+        "required": [
+          "kind",
+          "record_id",
+          "workspace_id",
+          "alpha_id",
+          "decision",
+          "rationale",
+          "refs",
+          "assessment_ids",
+          "state",
+          "proposed_by",
+          "accepted_by",
+          "accepted_at_utc_ms",
+          "profile_revision",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "kind": {
+            "const": "DECISION"
+          },
+          "record_id": {
+            "$ref": "#/components/schemas/DecisionId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecisionKind"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "assessment_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/AssessmentId"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/DecisionState"
+          },
+          "proposed_by": {
+            "$ref": "#/components/schemas/AiNativeRecordAuthor"
+          },
+          "accepted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRecordAuthor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        },
+        "if": {
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "const": "PROPOSED"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "accepted_by": {
+              "type": "null"
+            },
+            "accepted_at_utc_ms": {
+              "type": "null"
+            },
+            "profile_revision": {
+              "type": "null"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "accepted_by": {
+              "$ref": "#/components/schemas/AiNativeRecordAuthor"
+            },
+            "accepted_at_utc_ms": {
+              "$ref": "#/components/schemas/UtcMilliseconds"
+            },
+            "profile_revision": {
+              "$ref": "#/components/schemas/ProfileRevisionId"
+            }
+          }
+        }
+      },
+      "AiNativeExposure": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "V11 §17.6 exposure ledger row: one delivery of a read into a model context, written server-side in the transaction that persists the tool.call.completed card; never written from the UI.",
+        "required": [
+          "exposure_id",
+          "workspace_id",
+          "session_id",
+          "task_id",
+          "turn_id",
+          "tool_call_id",
+          "channel",
+          "operation_id",
+          "group",
+          "source_kind",
+          "ref",
+          "complete",
+          "truncated",
+          "lane_state",
+          "delivered_at_utc_ms",
+          "policy"
+        ],
+        "properties": {
+          "exposure_id": {
+            "$ref": "#/components/schemas/ExposureId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turn_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_call_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/ExposureChannel"
+          },
+          "operation_id": {
+            "type": "string",
+            "description": "The upstream openapi operationId that was read.",
+            "pattern": "^research[A-Za-z0-9]{2,120}$"
+          },
+          "group": {
+            "$ref": "#/components/schemas/ReadGroup"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/EvidenceSourceKind"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/AiNativeProfileRefTarget"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "lane_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadLaneState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivered_at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ExposurePolicy"
+          }
+        },
+        "if": {
+          "required": [
+            "policy"
+          ],
+          "properties": {
+            "policy": {
+              "const": "EXPOSED"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "complete": {
+              "const": true
+            },
+            "truncated": {
+              "const": false
+            },
+            "lane_state": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "AiNativeAlphaProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only.",
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "alpha_id",
+          "profile_revision",
+          "observations",
+          "assessments",
+          "decisions",
+          "exposures",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.alpha_profile.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "profile_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observations": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeObservation"
+            }
+          },
+          "assessments": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeAssessment"
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeDecision"
+            }
+          },
+          "exposures": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeExposure"
+            }
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "if": {
+          "required": [
+            "complete"
+          ],
+          "properties": {
+            "complete": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "continuation": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "AiNativeExposurePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One page of a session's exposure ledger, newest first, at most 50 rows; same page rules as the profile.",
+        "required": [
+          "schema_version",
+          "session_id",
+          "items",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.exposure_page.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeExposure"
+            }
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "if": {
+          "required": [
+            "complete"
+          ],
+          "properties": {
+            "complete": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "continuation": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "AiNativeObservationCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The observation minus the server fields (kind, record_id, workspace_id, author, review_status, created_at_utc_ms). idempotency_key is optional: when sent, a replay answers the stored record.",
+        "required": [
+          "alpha_id",
+          "run_id",
+          "session_id",
+          "assertion",
+          "value",
+          "method",
+          "scope",
+          "refs"
+        ],
+        "properties": {
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeEvidenceValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AiNativeRecordScope"
+          },
+          "refs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeAssessmentCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The assessment minus the server fields (kind, record_id, workspace_id, review_status, author, created_at_utc_ms).",
+        "required": [
+          "alpha_id",
+          "hypothesis",
+          "rivals",
+          "observation_ids",
+          "evidence_status",
+          "reasoning_summary",
+          "scope",
+          "refs"
+        ],
+        "properties": {
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "rivals": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "observation_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/ObservationId"
+            }
+          },
+          "evidence_status": {
+            "$ref": "#/components/schemas/AssessmentEvidenceStatus"
+          },
+          "reasoning_summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AiNativeRecordScope"
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDecisionCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The decision minus the server fields; a created decision is always PROPOSED.",
+        "required": [
+          "alpha_id",
+          "decision",
+          "rationale",
+          "refs",
+          "assessment_ids"
+        ],
+        "properties": {
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecisionKind"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "assessment_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/AssessmentId"
+            }
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDecisionAcceptRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_profile_revision"
+        ],
+        "description": "V11 §17.5: the profile revision the user decided against; null when the alpha has no accepted decision yet.",
+        "properties": {
+          "expected_profile_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDecisionAcceptResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "decision",
+          "profile_revision"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.decision_accept.v1"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/AiNativeDecision"
+          },
+          "profile_revision": {
+            "$ref": "#/components/schemas/ProfileRevisionId"
+          }
+        }
+      },
+      "AiNativeProfileConflictError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "description": "409 of decisions/{decisionId}/accept. current_profile_revision and merge_view ride on PROFILE_REVISION_CONFLICT only, never on DECISION_NOT_PROPOSED.",
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "An AiNativeErrorCode, or a shared guard code (SESSION_REQUIRED on 401, REQUEST_REJECTED) when the request never reached the module."
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "current_profile_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merge_view": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "accepted_since"
+            ],
+            "properties": {
+              "accepted_since": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeDecision"
+                }
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "error": {
+              "properties": {
+                "code": {
+                  "const": "PROFILE_REVISION_CONFLICT"
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "current_profile_revision",
+            "merge_view"
+          ]
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "current_profile_revision"
+                ]
+              },
+              {
+                "required": [
+                  "merge_view"
+                ]
+              }
+            ]
           }
         }
       }

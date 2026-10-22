@@ -192,6 +192,14 @@ export const AI_NATIVE_ERROR_CODES = [
   "AI_NATIVE_REVISION_CONFLICT",
   "AI_NATIVE_IDEMPOTENCY_CONFLICT",
   "AI_NATIVE_CSRF_REJECTED",
+  /* S2-B3 (S2_W2_COMMON frozen contract): profile records, decisions, exposure ledger. */
+  "AI_NATIVE_PROFILE_INVALID",
+  "AI_NATIVE_NOT_READABLE",
+  "PROFILE_REF_NOT_RESOLVABLE",
+  "OBSERVATION_VALUE_UNSOURCED",
+  "ASSESSMENT_EVIDENCE_INSUFFICIENT",
+  "PROFILE_REVISION_CONFLICT",
+  "DECISION_NOT_PROPOSED",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -1034,3 +1042,301 @@ export type AiNativeActivityPage = z.infer<typeof AiNativeActivityPageSchema>;
 export type AiNativeErrorBody = z.infer<typeof AiNativeErrorSchema>;
 export type AiNativeSessionListQuery = z.infer<typeof AiNativeSessionListV1RequestSchema>;
 export type AiNativeActivityListQuery = z.infer<typeof AiNativeActivityListV1RequestSchema>;
+
+// ------------------------------------------- S2-B3 · profile records, decisions, exposure ledger
+
+/**
+ * S2 wave 2 frozen contract (S2_W2_COMMON, V11 §17.3–§17.6): append-only
+ * observation / assessment / decision records of one alpha, the decision state
+ * log with an expected profile revision (no last-write-wins), and the exposure
+ * ledger written server-side when a persisted `tool.call.completed` carries a
+ * card. What these shapes never do: carry a number parsed from a decimal string
+ * (`value_decimal` stays the string the source published), let a user
+ * acceptance change any evidence or claim state, or let the browser choose an
+ * id, an author, a review status or a decision state.
+ */
+export const AiNativeObservationIdSchema = aiNativeId("obs");
+export const AiNativeAssessmentIdSchema = aiNativeId("asm");
+export const AiNativeDecisionIdSchema = aiNativeId("dcn");
+export const AiNativeProfileRevisionIdSchema = aiNativeId("prv");
+export const AiNativeExposureIdSchema = aiNativeId("exp");
+/** An alpha id as Research publishes it, kept opaque (the bridge `ref` grammar). */
+export const AiNativeAlphaIdSchema = AiNativeRefSchema;
+const ProfileReadOperationIdSchema = z.string().regex(/^research[A-Za-z0-9]{2,120}$/);
+const ProfileCursorSchema = z.string().min(1).max(2_048);
+
+/** The target a record cites: the same keys as a `READ_RECEIPT` ref, at least one of run_id / alpha_id resolvable on write. */
+export const AiNativeProfileRefTargetSchema = z.object({
+  run_id: AiNativeRefSchema.optional(),
+  alpha_id: AiNativeRefSchema.optional(),
+  lane: AiNativeReadLaneSchema.optional(),
+  revision: z.string().min(1).max(200).optional(),
+  etag: z.string().min(1).max(200).optional(),
+}).strict();
+
+/** A ref a record cites; `receipt_read_at_utc_ms` is the `read_at_utc_ms` of the receipt it was copied from, null when it was not. */
+export const AiNativeProfileRefSchema = z.object({
+  operation_id: ProfileReadOperationIdSchema,
+  ref: AiNativeProfileRefTargetSchema,
+  receipt_read_at_utc_ms: UtcMsSchema.nullable(),
+}).strict();
+
+/** V11 §27.7 C06: a sourced decimal string, never a parsed number; `"0"` is a valid PRESENT value. */
+export const AiNativeEvidenceValuePresentSchema = z.object({
+  state: z.literal("PRESENT"),
+  metric_id: z.string().min(1).max(160),
+  value_decimal: z.string().max(96).regex(/^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/),
+  unit: z.string().min(1).max(64),
+  evidence_ref: z.string().min(1).max(200),
+}).strict();
+/** V11 §27.7 C06 typed absence: no value field at all (a PENDING value with a number is refused). */
+export const AiNativeEvidenceValueAbsentSchema = z.object({
+  state: z.enum(["PENDING", "NOT_PUBLISHED", "NOT_APPLICABLE"]),
+  metric_id: z.string().min(1).max(160),
+  native_reason_code: z.string().min(1).max(160),
+  source_ref: z.string().min(1).max(200),
+}).strict();
+export const AiNativeEvidenceValueSchema = z.union([AiNativeEvidenceValuePresentSchema, AiNativeEvidenceValueAbsentSchema]);
+
+export const AiNativeRecordScopeSchema = z.object({
+  lane: AiNativeReadLaneSchema.nullable(),
+  window: z.string().min(1).max(120).nullable(),
+  fold: z.number().int().nonnegative().max(10_000).nullable(),
+}).strict();
+
+export const AiNativeRecordAuthorSchema = z.object({
+  actor_user_id: z.string().min(1).max(256),
+  source: z.enum(["USER", "AGENT"]),
+}).strict();
+
+export const AiNativeRecordReviewStatusSchema = z.enum(["RECORDED", "PROPOSED"]);
+export const AiNativeAssessmentEvidenceStatusSchema = z.enum(["PENDING", "INCONCLUSIVE", "SUPPORTED_IN_SCOPE", "CONTRADICTED_IN_SCOPE"]);
+export const AiNativeDecisionKindSchema = z.enum(["CONTINUE", "PAUSE", "DEPRIORITIZE", "REVISE", "ACCEPT_FOR_NEXT_TEST"]);
+export const AiNativeDecisionStateSchema = z.enum(["PROPOSED", "ACCEPTED", "SUPERSEDED"]);
+export const AiNativeExposureChannelSchema = z.enum(["TOOL", "PROMPT", "CARD", "SUMMARY"]);
+export const AiNativeExposurePolicySchema = z.enum(["EXPOSED", "EXPOSURE_REQUIRES_REVIEW"]);
+
+const ProfileRefsSchema = z.array(AiNativeProfileRefSchema).max(16);
+const ObservationRefsSchema = z.array(AiNativeProfileRefSchema).min(1).max(16);
+const uniqueIds = (ids: readonly string[]) => new Set(ids).size === ids.length;
+
+/** V11 §17.4 Observation: assertion + typed value or absence, refs, method, scope. */
+export const AiNativeObservationSchema = z.object({
+  kind: z.literal("OBSERVATION"),
+  record_id: AiNativeObservationIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  alpha_id: AiNativeAlphaIdSchema,
+  run_id: AiNativeRefSchema.nullable(),
+  session_id: AiNativeSessionIdSchema.nullable(),
+  assertion: z.string().min(1).max(2_000),
+  value: AiNativeEvidenceValueSchema.nullable(),
+  method: z.string().min(1).max(500).nullable(),
+  scope: AiNativeRecordScopeSchema,
+  refs: ObservationRefsSchema,
+  author: AiNativeRecordAuthorSchema,
+  review_status: AiNativeRecordReviewStatusSchema,
+  created_at_utc_ms: UtcMsSchema,
+}).strict();
+
+/** V11 §17.4 Assessment: SUPPORTED / CONTRADICTED only with a PRESENT observation (checked on write, 422). */
+export const AiNativeAssessmentSchema = z.object({
+  kind: z.literal("ASSESSMENT"),
+  record_id: AiNativeAssessmentIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  alpha_id: AiNativeAlphaIdSchema,
+  hypothesis: z.string().min(1).max(2_000),
+  rivals: z.array(z.string().min(1).max(2_000)).max(8),
+  observation_ids: z.array(AiNativeObservationIdSchema).min(1).max(32).refine(uniqueIds, "observation_ids must not repeat"),
+  evidence_status: AiNativeAssessmentEvidenceStatusSchema,
+  review_status: AiNativeRecordReviewStatusSchema,
+  reasoning_summary: z.string().min(1).max(4_000),
+  scope: AiNativeRecordScopeSchema,
+  refs: ProfileRefsSchema,
+  author: AiNativeRecordAuthorSchema,
+  created_at_utc_ms: UtcMsSchema,
+}).strict();
+
+/** V11 §17.4 Decision: a research-direction choice; acceptance never changes an evidence or claim state. */
+export const AiNativeDecisionSchema = z.object({
+  kind: z.literal("DECISION"),
+  record_id: AiNativeDecisionIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  alpha_id: AiNativeAlphaIdSchema,
+  decision: AiNativeDecisionKindSchema,
+  rationale: z.string().min(1).max(4_000),
+  refs: ProfileRefsSchema,
+  assessment_ids: z.array(AiNativeAssessmentIdSchema).max(16).refine(uniqueIds, "assessment_ids must not repeat"),
+  state: AiNativeDecisionStateSchema,
+  proposed_by: AiNativeRecordAuthorSchema,
+  accepted_by: AiNativeRecordAuthorSchema.nullable(),
+  accepted_at_utc_ms: UtcMsSchema.nullable(),
+  profile_revision: AiNativeProfileRevisionIdSchema.nullable(),
+  created_at_utc_ms: UtcMsSchema,
+}).strict().superRefine((value, context) => {
+  const accepted = value.accepted_by !== null && value.accepted_at_utc_ms !== null && value.profile_revision !== null;
+  const proposed = value.accepted_by === null && value.accepted_at_utc_ms === null && value.profile_revision === null;
+  if (value.state === "PROPOSED" ? !proposed : !accepted) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "a PROPOSED decision has no acceptance; an ACCEPTED or SUPERSEDED one has all of it" });
+  }
+});
+
+/** V11 §17.6: one delivery of a read into a model context, written at delivery time, never from the UI. */
+export const AiNativeExposureSchema = z.object({
+  exposure_id: AiNativeExposureIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  session_id: AiNativeSessionIdSchema,
+  task_id: AiNativeTaskIdSchema.nullable(),
+  turn_id: AiNativeTurnIdSchema.nullable(),
+  tool_call_id: AiNativeRefSchema.nullable(),
+  channel: AiNativeExposureChannelSchema,
+  operation_id: ProfileReadOperationIdSchema,
+  group: AiNativeReadGroupSchema,
+  source_kind: AiNativeEvidenceSourceKindSchema,
+  ref: AiNativeProfileRefTargetSchema,
+  complete: z.boolean(),
+  truncated: z.boolean(),
+  lane_state: AiNativeReadLaneStateSchema.nullable(),
+  delivered_at_utc_ms: UtcMsSchema,
+  policy: AiNativeExposurePolicySchema,
+}).strict().superRefine((value, context) => {
+  if (value.policy === "EXPOSED" && (!value.complete || value.truncated || value.lane_state !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["policy"], message: "an incomplete, truncated or lane-refused delivery requires review" });
+  }
+});
+
+/** The profile projection of one alpha, newest first, at most 50 per list per page. */
+export const AiNativeAlphaProfileSchema = z.object({
+  schema_version: z.literal("ai_native.alpha_profile.v1"),
+  workspace_id: AiNativeWorkspaceIdSchema,
+  alpha_id: AiNativeAlphaIdSchema,
+  profile_revision: AiNativeProfileRevisionIdSchema.nullable(),
+  observations: z.array(AiNativeObservationSchema).max(50),
+  assessments: z.array(AiNativeAssessmentSchema).max(50),
+  decisions: z.array(AiNativeDecisionSchema).max(50),
+  exposures: z.array(AiNativeExposureSchema).max(50),
+  as_of_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: ProfileCursorSchema.nullable(),
+  etag: z.string().min(1).max(160),
+}).strict().superRefine((value, context) => {
+  if (value.complete && value.continuation !== null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
+  }
+});
+
+/** One page of a session's exposure ledger (same page rules as the profile). */
+export const AiNativeExposurePageSchema = z.object({
+  schema_version: z.literal("ai_native.exposure_page.v1"),
+  session_id: AiNativeSessionIdSchema,
+  items: z.array(AiNativeExposureSchema).max(50),
+  as_of_utc_ms: UtcMsSchema,
+  complete: z.boolean(),
+  continuation: ProfileCursorSchema.nullable(),
+  etag: z.string().min(1).max(160),
+}).strict().superRefine((value, context) => {
+  if (value.complete && value.continuation !== null) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
+  }
+});
+
+/**
+ * Write bodies: the record minus the fields the server owns (kind, record_id,
+ * workspace_id, author, review_status, state, acceptance, created_at_utc_ms).
+ * `idempotency_key` is optional (DX-S2-B3-3): when sent, a replay answers the
+ * stored record and a different body under the same key is a 409.
+ */
+export const AiNativeObservationCreateRequestSchema = z.object({
+  alpha_id: AiNativeAlphaIdSchema,
+  run_id: AiNativeRefSchema.nullable(),
+  session_id: AiNativeSessionIdSchema.nullable(),
+  assertion: z.string().min(1).max(2_000),
+  value: AiNativeEvidenceValueSchema.nullable(),
+  method: z.string().min(1).max(500).nullable(),
+  scope: AiNativeRecordScopeSchema,
+  refs: ObservationRefsSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+}).strict();
+
+export const AiNativeAssessmentCreateRequestSchema = z.object({
+  alpha_id: AiNativeAlphaIdSchema,
+  hypothesis: z.string().min(1).max(2_000),
+  rivals: z.array(z.string().min(1).max(2_000)).max(8),
+  observation_ids: z.array(AiNativeObservationIdSchema).min(1).max(32).refine(uniqueIds, "observation_ids must not repeat"),
+  evidence_status: AiNativeAssessmentEvidenceStatusSchema,
+  reasoning_summary: z.string().min(1).max(4_000),
+  scope: AiNativeRecordScopeSchema,
+  refs: ProfileRefsSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+}).strict();
+
+export const AiNativeDecisionCreateRequestSchema = z.object({
+  alpha_id: AiNativeAlphaIdSchema,
+  decision: AiNativeDecisionKindSchema,
+  rationale: z.string().min(1).max(4_000),
+  refs: ProfileRefsSchema,
+  assessment_ids: z.array(AiNativeAssessmentIdSchema).max(16).refine(uniqueIds, "assessment_ids must not repeat"),
+  idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+}).strict();
+
+/** V11 §17.5: the profile revision the user decided against; null when the alpha has no accepted decision yet. */
+export const AiNativeDecisionAcceptRequestSchema = z.object({
+  expected_profile_revision: AiNativeProfileRevisionIdSchema.nullable(),
+  idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+}).strict();
+
+export const AiNativeDecisionAcceptResultSchema = z.object({
+  schema_version: z.literal("ai_native.decision_accept.v1"),
+  decision: AiNativeDecisionSchema,
+  profile_revision: AiNativeProfileRevisionIdSchema,
+}).strict();
+
+/** 409 of `decisions/{id}/accept`: the merge view rides only on PROFILE_REVISION_CONFLICT, never on DECISION_NOT_PROPOSED. */
+export const AiNativeProfileConflictErrorSchema = z.object({
+  error: z.object({
+    code: z.string().min(1).max(160),
+    message: z.string().min(1).max(1_024),
+  }).strict(),
+  request_id: z.string().min(1).max(128),
+  current_profile_revision: AiNativeProfileRevisionIdSchema.nullable().optional(),
+  merge_view: z.object({ accepted_since: z.array(AiNativeDecisionSchema).max(50) }).strict().optional(),
+}).strict().superRefine((value, context) => {
+  const conflict = value.error.code === "PROFILE_REVISION_CONFLICT";
+  if (conflict !== (value.merge_view !== undefined) || conflict !== (value.current_profile_revision !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["merge_view"], message: "the merge view rides on PROFILE_REVISION_CONFLICT only" });
+  }
+});
+
+/** `GET /profiles/{alpha_id}` query. */
+export const AiNativeProfileGetV1RequestSchema = z.object({ cursor: ProfileCursorSchema.optional() }).strict();
+export const AiNativeProfileGetV1ResponseSchema = AiNativeAlphaProfileSchema;
+export const AiNativeObservationCreateV1RequestSchema = AiNativeObservationCreateRequestSchema;
+export const AiNativeObservationCreateV1ResponseSchema = AiNativeObservationSchema;
+export const AiNativeAssessmentCreateV1RequestSchema = AiNativeAssessmentCreateRequestSchema;
+export const AiNativeAssessmentCreateV1ResponseSchema = AiNativeAssessmentSchema;
+export const AiNativeDecisionCreateV1RequestSchema = AiNativeDecisionCreateRequestSchema;
+export const AiNativeDecisionCreateV1ResponseSchema = AiNativeDecisionSchema;
+export const AiNativeDecisionAcceptV1RequestSchema = AiNativeDecisionAcceptRequestSchema;
+export const AiNativeDecisionAcceptV1ResponseSchema = AiNativeDecisionAcceptResultSchema;
+/** `GET /sessions/{sessionId}/exposures` query. */
+export const AiNativeExposureListV1RequestSchema = z.object({ cursor: ProfileCursorSchema.optional() }).strict();
+export const AiNativeExposureListV1ResponseSchema = AiNativeExposurePageSchema;
+
+export type AiNativeProfileRefTarget = z.infer<typeof AiNativeProfileRefTargetSchema>;
+export type AiNativeProfileRef = z.infer<typeof AiNativeProfileRefSchema>;
+export type AiNativeEvidenceValue = z.infer<typeof AiNativeEvidenceValueSchema>;
+export type AiNativeRecordScope = z.infer<typeof AiNativeRecordScopeSchema>;
+export type AiNativeRecordAuthor = z.infer<typeof AiNativeRecordAuthorSchema>;
+export type AiNativeObservation = z.infer<typeof AiNativeObservationSchema>;
+export type AiNativeAssessment = z.infer<typeof AiNativeAssessmentSchema>;
+export type AiNativeDecision = z.infer<typeof AiNativeDecisionSchema>;
+export type AiNativeDecisionState = z.infer<typeof AiNativeDecisionStateSchema>;
+export type AiNativeExposure = z.infer<typeof AiNativeExposureSchema>;
+export type AiNativeExposurePolicy = z.infer<typeof AiNativeExposurePolicySchema>;
+export type AiNativeAlphaProfile = z.infer<typeof AiNativeAlphaProfileSchema>;
+export type AiNativeExposurePage = z.infer<typeof AiNativeExposurePageSchema>;
+export type AiNativeObservationCreateRequest = z.infer<typeof AiNativeObservationCreateRequestSchema>;
+export type AiNativeAssessmentCreateRequest = z.infer<typeof AiNativeAssessmentCreateRequestSchema>;
+export type AiNativeDecisionCreateRequest = z.infer<typeof AiNativeDecisionCreateRequestSchema>;
+export type AiNativeDecisionAcceptRequest = z.infer<typeof AiNativeDecisionAcceptRequestSchema>;
+export type AiNativeDecisionAcceptResult = z.infer<typeof AiNativeDecisionAcceptResultSchema>;
+export type AiNativeProfileConflictError = z.infer<typeof AiNativeProfileConflictErrorSchema>;
