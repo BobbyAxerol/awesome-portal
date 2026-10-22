@@ -1,0 +1,96 @@
+{
+  "schema_version": "ai_native.scope_approvals.v1",
+  "note": "Additive wiring hunks approved under Bobby's 2026-10-19 delegation (via Vuong): every decision except the base SHA and the push is thanhvuong's. Each entry names the file, the hunk kind and the max deleted lines; the guard still fails on any other hunk.",
+  "approvals": [
+    {
+      "path": "apps/control-api/src/app.module.ts",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "MODULE_REGISTRATION",
+      "max_deleted_lines": 0,
+      "approved_by": "Q",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "apps/control-api/src/config.ts",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "FEATURE_FLAG",
+      "max_deleted_lines": 0,
+      "approved_by": "Q",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "apps/portal/frontend/src/features/quantbt/QuantBTModule.tsx",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "ROUTE_MOUNT",
+      "max_deleted_lines": 2,
+      "approved_by": "Q",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "apps/portal/frontend/src/features/quantbt/QuantBTSubnav.tsx",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "NAV_LINK",
+      "max_deleted_lines": 0,
+      "approved_by": "T",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "apps/portal/frontend/tsconfig.json",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "PATH_ALIAS",
+      "max_deleted_lines": 0,
+      "approved_by": "T",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "packages/contracts/package.json",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "GENERATE_SCRIPT",
+      "max_deleted_lines": 1,
+      "approved_by": "Q",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "packages/contracts/contracts-snapshot.json",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "REGENERATED",
+      "max_deleted_lines": 2,
+      "approved_by": "Q",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "packages/contracts/tooling/snapshot.py",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "TRACKED_LIST",
+      "max_deleted_lines": 0,
+      "approved_by": "T",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "packages/contracts/tooling/verify-generated.sh",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "GENERATED_PAIR",
+      "max_deleted_lines": 0,
+      "approved_by": "T",
+      "approved_at": "2026-10-19",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+    },
+    {
+      "path": "upgrade/upgrade_frontend_plan_hifi/hifi_execution_loop/r2_ledger/capability-inventory.v1.json",
+      "approval_ref": "BOBBY-2026-10-19-DELEGATION",
+      "hunk_kind": "LEDGER_ROWS",
+      "max_deleted_lines": 2,
+      "approved_by": "Q",
+      "approved_at": "2026-10-22",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; the R2-0 ledger gate requires every control-api route to be inventoried (DX-57). Append-only rows; BR-19 asks Bobby to confirm or re-home them."
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# START_RECEIPT — AI Native Loop implementation (V1.1)
+
+status: **BASELINE_RECEIVED** · prepared 2026-10-19 by thanhvuong · baseline received 2026-10-22 (Bobby via Vuong) · becomes READY when `bootstrap.sh` has run on the server workspace and the branch exists.
+
+```yaml
+schema_version: ai_native.start_receipt.v1
+status: BASELINE_RECEIVED
+owner: bobby
+implementer: thanhvuong
+repository_url: git@github.com:PrimusSparkQuant/awesome-primus-portal.git
+remote: primus-origin
+workspace: /home/thanhvuong/awesome-primus-portal   # server contributor checkout (uid thanhvuong), currently on feat/gap_frontend_thanhvuong c259d06b, clean
+approved_remote_ref: primus-origin/docs/research-loop-plan   # Bobby, 2026-10-22 (via Vuong)
+base_commit_sha: 7818d5631e0da37563bca5715fd46d40b66ef1de    # head of that ref on 2026-10-22; NOT an ancestor of primus-origin/dev → Bobby's exception baseline (BR-00 ANSWERED)
+baseline_exception: "docs/research-loop-plan carries the Research Loop code that dev does not; Bobby chose it as the base. Integration into dev is Bobby's merge decision."
+integration_target: dev
+implementation_branch: feat/ai-native/anx-00-01-thanhvuong
+approved_hifi: v5.0-P4
+hifi_bundle_sha256_16: 9f8aef86a269849c          # AI-Native-Loop-hifi-v5.0-P4-bundle.zip, 1,385,271 B
+numbered_flow_bundle: v5.0-P4
+numbered_bundle_sha256_16: 4a3a1d0f865d9b2d      # AI-Native-Loop-danh-so-v5.0-P4.zip, 26,262,156 B
+handoff_v11_sha256_16: 6697a2bb57e766b5          # AI_NATIVE_LOOP_THANHVUONG_NEXT_ACTION_HANDOFF_V1_1_VI.md
+guide_v11_sha256_16: be754e69b7a53935
+upstream_contract_snapshot_ref: 7818d5631e0da37563bca5715fd46d40b66ef1de   # inventory re-diffed 2026-10-22 from the pre-baseline read d3d99f26 (541 commits apart)
+pre_baseline_snapshot: d3d99f26e531c0003415797b932cf2377215a478
+mac_baseline_debt: "On a case-insensitive filesystem (macOS) a pristine 7818d563 shows 22 tsc errors and 19 failing frontend test files (research/* import casing dataDeclaration vs DataDeclaration, execution/* realtime); identical with and without the ANX-01 patch; none in ai-native; src/styles/tokens.test.ts passes 26/26 (DX-27 closed, DX-58)."
+scope_manifest_ref: upgrade/ai_native_loop/implementation/scope/SCOPE_MANIFEST.yaml (PROPOSED; placed under scope/ by bootstrap.sh)
+dev_environment_ref: TO_BE_CONFIRMED_FROM_EXISTING_PERMISSION   # cell research-preview, identity test, hostname: not granted yet (grant G1–G7 open since FG-07)
+```
+
+## Observations recorded before the baseline (facts, not decisions)
+
+| Observation | Evidence (2026-10-19) |
+|---|---|
+| `primus-origin/dev` has no `apps/control-api/src/research` and no `upgrade/research_loop` | `git ls-tree origin/dev apps/control-api/src/` on the Mac mirror; `research_dirs_on_dev=0` on the server |
+| The Research Loop (Backtest Loop) lives on `docs/research-loop-plan` (`d3d99f26`) and feature branches | `git ls-remote`, `git ls-tree origin/docs/research-loop-plan` |
+| `docs/research-loop-plan` is not an ancestor of `dev` | `git merge-base --is-ancestor` → NOT in dev |
+| No `ai-native` branch or new SHA on `primus-origin` | `git ls-remote --heads` (server + Mac) |
+| Hi-fi pack branch `docs/ai-native-loop-hifi` (`ae3977b`) exists only on the Mac, from `main` `3344aa8` | VD-V50-X-12 |
+
+## Facts recorded when the baseline arrived (2026-10-22, Mac mirror, read-only)
+
+| Fact | Evidence |
+|---|---|
+| `7818d563` exists and is the head of `origin/docs/research-loop-plan` | `git cat-file -t` → commit; `git rev-parse origin/docs/research-loop-plan` → same SHA |
+| Not an ancestor of `dev` | `git merge-base --is-ancestor 7818d563 origin/dev` → no |
+| `d3d99f26` is an ancestor of `7818d563`; 541 commits, 3 582 files between them | `git log --oneline d3d99f26..7818d563 \| wc -l`; `git diff --stat` |
+| No `ai-native` file exists upstream | `git grep -il "ai[-_]native" 7818d563 -- apps packages` → none |
+| The hi-fi pack is not on the branch (`upgrade/ai_native_loop/` holds only the positioning guide and `examples/`) | `git ls-tree 7818d563 upgrade/ai_native_loop` |
+| ANX-01 patch re-applied: 3 context conflicts resolved by hand, single patch applies clean on a pristine checkout | `patches/anx01-tracked-7818d563.patch`, `git apply --check` |
+| Verification on `7818d563` + patch | control-api build 0 errors, ai-native specs 73 pass / 6 DB skipped; contracts 1 147 pass, `snapshot.py --check` 516 files; frontend ai-native 114 pass, `r2Ledger.test.ts` 22 pass; bridge fixtures 19/19 |
+
+## Bootstrap procedure for day N (`bootstrap.sh` is the runnable form; nothing here has been run on the server yet)
+
+```bash
+# on the server workspace, as thanhvuong
+set -euo pipefail
+BOBBY_BASE_SHA=7818d5631e0da37563bca5715fd46d40b66ef1de
+BOBBY_BASE_REF=primus-origin/docs/research-loop-plan
+cd ~/awesome-primus-portal
+test -z "$(git status --short)" || { echo 'worktree not clean'; exit 1; }
+git remote get-url primus-origin
+git fetch primus-origin --prune
+BASE="$(git rev-parse --verify "${BOBBY_BASE_SHA}^{commit}")"
+[ "$BASE" = "$BOBBY_BASE_SHA" ] || { echo 'use the full SHA'; exit 1; }
+git merge-base --is-ancestor "$BASE" "$BOBBY_BASE_REF" || { echo 'ref does not contain the SHA'; exit 1; }
+git merge-base --is-ancestor "$BASE" primus-origin/dev || echo 'WARNING: baseline not in dev — expected: Bobby wrote this exception on 2026-10-22 (BR-00)'
+git switch -c feat/ai-native/anx-00-01-thanhvuong "$BASE"
+git status --short --branch; git rev-parse HEAD
+./scripts/verify-contributor-workspace.sh
+```
+Then: copy `tmp/ai-native-impl/*` into `upgrade/ai_native_loop/implementation/`, set this receipt to `READY`, run `scope_check.py`, commit `docs(ai-native): ANX-00 start receipt and scope manifest`.
