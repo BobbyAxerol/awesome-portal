@@ -16,10 +16,20 @@
  * (`verifyView`) drives the header chip, the CTA, the stage chips, Results,
  * the cards, Context and the Next line (RV45-01).
  *
+ * S6-A1 (batch, DX-166…DX-187): the same screen reads a `FIXED_WINDOW_BATCH`
+ * head without a second component tree. `batchView` drives the header, chip,
+ * CTA and Next line; the selected node (snapshot query, DX-184) drives the
+ * stage chips, Results, Context and `@run`; the Experiment card gains the node
+ * table, the attention list and the plan JSON; Details gains comparisons and
+ * the grant section (`Revoke approval`). `Run the rest` dispatches one node
+ * per click (Q-01); cancel is offered only when the server's affordance
+ * enables it, else the S5 line stays byte for byte (Q-05).
+ *
  * What this screen never does: show a run before the run authority named it,
  * mark an approval before the receipt says so, retry WAITING_RESOURCE on its
- * own, cancel a run (Run Progress owns cancel), add budget facts into one
- * number, format a number, or build a route from a string it was sent.
+ * own, cancel a run unless the server offers it, add budget facts into one
+ * number, format a number, continue a batch on its own, or build a route from
+ * a string it was sent.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -36,6 +46,16 @@ import type {
   AiNativeApprovalReceipt,
   AiNativeCommandSummary,
   AiNativeReconcileReceipt,
+  // S6-A1
+  AiNativeCommandRead,
+  AiNativeControlReceipt,
+  AiNativeDispatchRemainingResult,
+  AiNativeNodeView,
+  AiNativePlanRevision,
+  AiNativeRevokeReceipt,
+  AiNativeRunCancelReceipt,
+  AiNativeSteer,
+  // end S6-A1
 } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import { buildScene, withCursor } from "../chart/scene";
@@ -101,8 +121,69 @@ import {
   verifyView,
   willRun,
   type ProbeSourceRow,
+  type ResultRow,
   type StageChip,
+  type VerifyView,
+  // S6-A1
+  probeSpecOf,
+  specSource,
+  CHECK_PLAN_TITLE,
+  REASON_INCOMPLETE,
+  // end S6-A1
 } from "../state/verify";
+// S6-A1
+import {
+  batchApprovalAnnouncement,
+  batchChip,
+  batchCountsLine,
+  batchCtaModel,
+  batchNext,
+  batchPlanLines,
+  batchResultRows,
+  batchRunStage,
+  batchView,
+  batchWillRun,
+  cancelAck,
+  controlAck,
+  revokeAck,
+  CANCEL_REASON,
+  cheapestNodeId,
+  commandsToPoll,
+  comparabilityLine,
+  countsTitle,
+  CTA_BATCH_APPROVED,
+  CTA_RUN_REST,
+  executeNodeIds,
+  admittedState,
+  inFlightState,
+  interpretationLimits,
+  isBatchPlan,
+  nodeAnnouncement,
+  nodeLabel,
+  nodePosition,
+  nodeTransitionKey,
+  nodeView,
+  pacingLine,
+  CANCEL_UNKNOWN,
+  PIN_LABEL,
+  pinnedLine,
+  planBudgetLine,
+  RESULTS_WAITING,
+  REVOKE_LABEL,
+  reviewRemainingTitle,
+  RUN_REST_TITLE,
+  STEER_FIRST,
+  STEER_FIRST_TITLE,
+  STEER_ONLY,
+  STEER_ONLY_TITLE,
+  UNPIN_LABEL,
+  useCommandReads,
+  useSelectionSnapshot,
+  type BatchView,
+  type NodeView,
+} from "../state/verifyBatch";
+import { BatchAttention, BatchNodeTable, BatchPlanJson, ComparisonsSection, ConfirmDialog, GrantSection, revokeBody, type AttentionAction } from "./VerifyBatch";
+// end S6-A1
 import { pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
@@ -111,7 +192,19 @@ import { InteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { Composer, Kv, LayerGroup, LayerRow, TurnMessage, type ComposerChip } from "./StartResearch";
 
-type VerifyAction = "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+type VerifyAction =
+  | "experiments.prepare"
+  | "experiments.approve"
+  | "commands.reconcile"
+  | "commands.retry_dispatch"
+  // S6-A1
+  | "experiments.steer"
+  | "experiments.review_remaining"
+  | "experiments.dispatch_remaining"
+  | "experiments.pause_dispatch"
+  | "experiments.resume_dispatch"
+  | "approvals.revoke"
+  | "research.cancel_run";
 
 interface VerifyRefusal {
   action: VerifyAction;
@@ -120,13 +213,54 @@ interface VerifyRefusal {
   status: number;
   flags: string[] | null;
   retryAfter: number | null;
+  /* S6-A1: typed details printed verbatim (run budget, node keys, native code); the plan the refusal was about. */
+  facts?: string | null;
+  activeRunIds?: string[] | null;
+  planId?: string | null;
 }
 
-function refusalOf(action: VerifyAction, error: unknown, override: string | null = null): VerifyRefusal {
+function refusalOf(action: VerifyAction, error: unknown, override: string | null = null, planId: string | null = null): VerifyRefusal {
   const refusal = toAiNativeRefusal(error);
   const details = experimentsDetails(error);
-  return { action, code: refusal.code, message: override ?? refusal.message, status: refusal.status, flags: details?.flags ?? null, retryAfter: details?.retry_after_seconds ?? null };
+  // S6-A1: the 409 facts verbatim, never a fallback (HF-V11-26).
+  const facts: string[] = [];
+  if (details?.run_budget) facts.push(`run budget reserved ${details.run_budget.reserved} · charged ${details.run_budget.charged} · limit ${details.run_budget.limit}`);
+  if (details?.node_keys && details.node_keys.length > 0) facts.push(`nodes ${details.node_keys.join(" · ")}`);
+  if (details?.native_code || details?.native_status !== undefined) facts.push(`native ${details?.native_status ?? "status not published"} ${details?.native_code ?? "code not published"}`);
+  if (details?.current_control_seq !== undefined) facts.push(`control seq ${details.current_control_seq}`);
+  /* Route 15 503: the cancel outcome is unknown; Run Progress holds the run state (S6-B2 DX 7). */
+  const unknownCancel = action === "research.cancel_run" && refusal.status === 503 ? CANCEL_UNKNOWN : null;
+  return {
+    action,
+    code: refusal.code,
+    message: override ?? unknownCancel ?? refusal.message,
+    status: refusal.status,
+    flags: details?.flags ?? null,
+    retryAfter: details?.retry_after_seconds ?? null,
+    facts: facts.length > 0 ? facts.join(" · ") : null,
+    activeRunIds: details?.active_run_ids ?? null,
+    planId,
+  };
 }
+
+/** S6-A1: the inline reason of a batch control, in the §8.4 words (`APPROVAL_EXPIRED`) or the pacing line. */
+function batchReason(row: ActionAffordance | null, absent: string, pacing: string): string | null {
+  if (row === null) return absent;
+  if (row.enabled) return null;
+  if (row.reason_code === "AI_NATIVE_REASON_APPROVAL_EXPIRED") return "APPROVAL_EXPIRED";
+  if (row.reason_code === "AI_NATIVE_REASON_APPROVAL_REVOKED") return "APPROVAL_REVOKED";
+  if (row.reason_code === "AI_NATIVE_REASON_PACING_RUN_ACTIVE") return pacing;
+  return reasonText(row.reason_code);
+}
+
+/** S6-A1: a newer copy of a command summary from a read (same id, higher or equal seq), else the summary. */
+function newer<T extends AiNativeCommandSummary>(read: AiNativeCommandRead | null | undefined, summary: T | null): AiNativeCommandSummary | AiNativeCommandRead | null {
+  if (!summary) return read ?? null;
+  return read && read.command_id === summary.command_id && read.seq >= summary.seq ? read : summary;
+}
+
+const COMMAND_VIEWS = new Set<string>(["intent", "running", "quota", "unknown", "rejected", "mismatch"]);
+// end S6-A1
 
 /** The affordance for an action on this exact target, or the untargeted one; never one aimed at another target. */
 function affordanceFor(actions: readonly ActionAffordance[], actionId: ActionId, target: string | null): ActionAffordance | null {
@@ -164,8 +298,19 @@ export function VerifyProbe() {
   const client = useQueryClient();
   const location = useLocation();
   const keys = useIntentKeys();
-  const { snapshot, sessionId, actor, workspaceKey } = workspace;
+  const { snapshot: workspaceSnapshot, sessionId, actor, workspaceKey, viewContextId } = workspace;
   const { projection } = conversation;
+  /* S6-A1 (DX-184, Q-07): an explicit node selection reads the snapshot with `experiment_id` / `node_id`; every panel reads that one snapshot. */
+  const [selection, setSelection] = useState<{ experimentId: string; nodeId: string | null } | null>(null);
+  const selectionQuery = useSelectionSnapshot(actor, workspaceKey, sessionId, viewContextId, selection);
+  const selectionBody = selection && selectionQuery.data?.body && selectionQuery.data.body.session_id === sessionId ? selectionQuery.data.body : null;
+  const snapshot = selectionBody ?? workspaceSnapshot;
+  const { refetch: refetchSelection } = selectionQuery;
+  const workspaceRevision = workspaceSnapshot?.snapshot_revision ?? null;
+  const selectionOn = selection !== null;
+  useEffect(() => {
+    if (selectionOn) void refetchSelection();
+  }, [workspaceRevision, selectionOn, refetchSelection]);
   const actions = useMemo(() => snapshot?.available_actions ?? [], [snapshot]);
 
   /* --------------------------------------------------------- experiment */
@@ -191,14 +336,40 @@ export function VerifyProbe() {
   const [written, setWritten] = useState<Record<string, AiNativeCommandSummary>>({});
   const [localReconciles, setLocalReconciles] = useState<AiNativeReconcileReceipt[]>([]);
   const receipt = plan ? receipts[plan.plan_revision_id] ?? null : null;
-  const detailCommand = commandOfPlan(detail, plan);
-  const axisCommand = plan && snapshot?.axes.plan?.plan_revision_id === plan.plan_revision_id ? snapshot.axes.node?.command_id ?? null : null;
-  const commandId = receipt?.command.command_id ?? detailCommand?.command_id ?? axisCommand;
+  /* S6-A1: a batch head selects one node (snapshot `selected`, else the pending pick, else the server's default rule) and reads its command. */
+  const batch = isBatchPlan(plan);
+  const headNodes: AiNativeNodeView[] = useMemo(() => (batch && detail?.head_nodes ? detail.head_nodes : []), [batch, detail]);
+  const [dispatched, setDispatched] = useState<Record<string, AiNativeDispatchRemainingResult>>({});
+  const selectionPending = selection !== null && selectionBody === null;
+  const snapNode = snapshot?.selected.experiment_id === experimentId ? snapshot?.selected.node_id ?? null : null;
+  const defaultNode = detail?.attention?.[0]?.node_id ?? headNodes.find((node) => (node.disposition ?? "EXECUTE") === "EXECUTE")?.node_id ?? headNodes[0]?.node_id ?? null; // DX-184 rule [SUY RA]
+  const pickedNode = selectionPending && selection?.nodeId && headNodes.some((node) => node.node_id === selection.nodeId) ? selection.nodeId : null;
+  const selectedNodeId = batch ? pickedNode ?? (snapNode && headNodes.some((node) => node.node_id === snapNode) ? snapNode : defaultNode) : null;
+  const selectedNode = headNodes.find((node) => node.node_id === selectedNodeId) ?? null;
+  const receiptCommand = receipt && (!batch || receipt.command.node_id === selectedNodeId) ? receipt.command : null;
+  const dispatchedCommand = batch && selectedNodeId ? dispatched[selectedNodeId]?.command ?? null : null;
+  const detailCommand = batch ? selectedNode?.command ?? null : commandOfPlan(detail, plan);
+  const axisCommand = plan && snapshot?.axes.plan?.plan_revision_id === plan.plan_revision_id && (!batch || snapshot.axes.node?.node_id === selectedNodeId) ? snapshot.axes.node?.command_id ?? null : null;
+  const commandId = receiptCommand?.command_id ?? dispatchedCommand?.command_id ?? detailCommand?.command_id ?? axisCommand;
   const readQuery = useCommandRead(actor, workspaceKey, commandId);
   const read = readQuery.data?.body && readQuery.data.body.command_id === commandId ? readQuery.data.body : null;
-  const command = newestCommand(read, [receipt?.command ?? null, detailCommand, commandId ? written[commandId] ?? null : null]);
-  const approval = read?.approval ?? approvalOfPlan(detail, plan) ?? receipt?.approval ?? null;
-  const view = verifyView({ plan, approval, command });
+  const command = newestCommand(read, [receiptCommand, dispatchedCommand, detailCommand, commandId ? written[commandId] ?? null : null]);
+  const approval = batch ? approvalOfPlan(detail, plan) ?? receipt?.approval ?? null : read?.approval ?? approvalOfPlan(detail, plan) ?? receipt?.approval ?? null;
+  const s5View = verifyView({ plan, approval, command });
+  const nodeV: NodeView = batch ? nodeView(selectedNode, command) : s5View;
+  const bView: BatchView = batch ? batchView({ plan, approval, detail, selected: nodeV }) : s5View;
+  const view: VerifyView = !batch
+    ? s5View
+    : bView === "draft" || bView === "incomplete" || bView === "review" || bView === "cold"
+      ? bView
+      : COMMAND_VIEWS.has(nodeV)
+        ? (nodeV as VerifyView)
+        : "review";
+  /* The other moving nodes of the batch (≤ 9 command reads, ETag, S5 backoff). */
+  const pollIds = batch ? commandsToPoll(headNodes, null).filter((id) => id !== commandId) : [];
+  const otherReads = useCommandReads(actor, workspaceKey, pollIds);
+  const reads: Record<string, AiNativeCommandRead> = useMemo(() => (read ? { ...otherReads, [read.command_id]: read } : otherReads), [otherReads, read]);
+  // end S6-A1
   const runtime = plan?.runtime ?? command?.runtime ?? snapshot?.axes.experiment?.runtime ?? null;
   const fx = runtime === "FIXTURE" ? " · FIXTURE" : "";
   const reconciles = useMemo(() => {
@@ -207,7 +378,8 @@ export function VerifyProbe() {
     return all.filter((item) => (seen.has(item.reconcile_id) ? false : (seen.add(item.reconcile_id), true))).sort((left, right) => left.at_utc_ms - right.at_utc_ms);
   }, [read, localReconciles, commandId]);
   const lastReconcile = reconciles.length > 0 ? reconciles[reconciles.length - 1] : null;
-  const runId = command?.run_id ?? null;
+  /* S6-A1: a REUSED node's run is the reused run (link_kind REUSE); every other run comes from the command. */
+  const runId = command?.run_id ?? (selectedNode?.state === "REUSED" ? selectedNode.reuse?.run_id ?? null : null);
   const status = runStatus(read);
   const evidence = read ? evidenceWords(read.observation.evidence.state) : null;
 
@@ -234,7 +406,7 @@ export function VerifyProbe() {
       const answer = await experimentsApi.approve(detail.experiment.experiment_id, {
         plan_revision_id: plan.plan_revision_id,
         execution_manifest_digest: plan.execution_manifest_digest,
-        node_ids: plan.nodes.map((node) => node.node_id),
+        node_ids: executeNodeIds(plan), // S6-A1: the EXECUTE nodes, exact set (a probe node reads EXECUTE)
         consent: { execute_exact_plan: true, automatic_new_experiment: false, new_provider_egress: false },
         idempotency_key: keys.keyFor(intent),
       });
@@ -243,14 +415,15 @@ export function VerifyProbe() {
       clearRefusal("experiments.approve");
       void refetchDetail();
       if (sessionId) void workspace.refetchSnapshot();
+      if (selectionOn) void refetchSelection();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
-      pushRefusal(refusalOf("experiments.approve", error));
+      pushRefusal(refusalOf("experiments.approve", error, null, plan.plan_revision_id));
     } finally {
       inFlight.current.delete(intent);
       setApproving(false);
     }
-  }, [detail, keys, plan, refetchDetail, sessionId, workspace]);
+  }, [detail, keys, plan, refetchDetail, refetchSelection, selectionOn, sessionId, workspace]);
 
   const compile = useCallback(async () => {
     if (plan === null || detail === null) return;
@@ -269,6 +442,7 @@ export function VerifyProbe() {
       clearRefusal("experiments.prepare");
       void refetchDetail();
       if (sessionId) void workspace.refetchSnapshot();
+      if (selectionOn) void refetchSelection();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
       pushRefusal(refusalOf("experiments.prepare", error));
@@ -276,34 +450,39 @@ export function VerifyProbe() {
       inFlight.current.delete(intent);
       setCompiling(false);
     }
-  }, [actor, client, detail, keys, plan, refetchDetail, sessionId, workspace, workspaceKey]);
+  }, [actor, client, detail, keys, plan, refetchDetail, refetchSelection, selectionOn, sessionId, workspace, workspaceKey]);
 
   const { refetch: refetchRead } = readQuery;
   const reconcile = useCallback(
-    async (attempt: string) => {
-      if (command === null) return;
-      const intent = `reconcile:${command.command_id}:${attempt}`;
+    async (attempt: string, target: Pick<AiNativeCommandSummary, "command_id" | "seq" | "state"> | null = null) => {
+      /* S6-A1: a batch reconciles each OUTCOME_UNKNOWN node's own command (≤ 3 automatic calls each, Q-08). */
+      const subject = target ?? command;
+      if (subject === null) return;
+      const intent = `reconcile:${subject.command_id}:${attempt}`;
       if (inFlight.current.has(intent)) return;
       inFlight.current.add(intent);
       setReconciling(true);
       try {
-        const answer = await experimentsApi.reconcile(command.command_id, { expected_command_seq: command.seq, idempotency_key: keys.keyFor(intent) });
+        const answer = await experimentsApi.reconcile(subject.command_id, { expected_command_seq: subject.seq, idempotency_key: keys.keyFor(intent) });
         keys.settle(intent);
         setWritten((prev) => ({ ...prev, [answer.body.command.command_id]: answer.body.command }));
         setLocalReconciles((prev) => [...prev, answer.body.reconcile]);
         clearRefusal("commands.reconcile");
-        void refetchRead();
+        if (command !== null && subject.command_id === command.command_id) void refetchRead();
+        else void client.invalidateQueries({ queryKey: aiNativeKeys.command(actor, workspaceKey, subject.command_id) });
+        if (batch) void refetchDetail();
         if (sessionId) void workspace.refetchSnapshot();
+        if (selectionOn) void refetchSelection();
       } catch (error) {
         if (!isTransit(error)) keys.settle(intent);
         /* S5-A1 F2 #2: a live lease is said as such; the line stays until the next reconcile answer replaces or clears it. */
-        pushRefusal(refusalOf("commands.reconcile", error, reconcileRefusalLine(error, command.state)));
+        pushRefusal(refusalOf("commands.reconcile", error, reconcileRefusalLine(error, subject.state)));
       } finally {
         inFlight.current.delete(intent);
         setReconciling(false);
       }
     },
-    [command, keys, refetchRead, sessionId, workspace],
+    [actor, batch, client, command, keys, refetchDetail, refetchRead, refetchSelection, selectionOn, sessionId, workspace, workspaceKey],
   );
 
   const retry = useCallback(async () => {
@@ -319,6 +498,7 @@ export function VerifyProbe() {
       clearRefusal("commands.retry_dispatch");
       void refetchRead();
       if (sessionId) void workspace.refetchSnapshot();
+      if (selectionOn) void refetchSelection();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
       pushRefusal(refusalOf("commands.retry_dispatch", error));
@@ -326,31 +506,156 @@ export function VerifyProbe() {
       inFlight.current.delete(intent);
       setRetrying(false);
     }
-  }, [command, keys, refetchRead, sessionId, workspace]);
+  }, [command, keys, refetchRead, refetchSelection, selectionOn, sessionId, workspace]);
+
+  /* ------------------------------------------------- S6-A1 batch writes */
+  const [batchPending, setBatchPending] = useState<Partial<Record<VerifyAction, boolean>>>({});
+  const [revisions, setRevisions] = useState<AiNativePlanRevision[]>([]);
+  const [controlReceipt, setControlReceipt] = useState<AiNativeControlReceipt | null>(null);
+  const [revokeReceipt, setRevokeReceipt] = useState<AiNativeRevokeReceipt | null>(null);
+  const [cancelReceipts, setCancelReceipts] = useState<Record<string, AiNativeRunCancelReceipt>>({});
+  const [confirm, setConfirm] = useState<"revoke" | "cancel" | null>(null);
+  const [pinnedNodeId, setPinnedNodeId] = useState<string | null>(null);
+  /** One write of the batch: one key per intent (reused after a transit failure), locked while pending, nothing shown before the answer. */
+  const batchWrite = useCallback(
+    async <T,>(action: VerifyAction, intent: string, send: (key: string) => Promise<T>, done: (body: T) => void) => {
+      if (inFlight.current.has(intent)) return;
+      inFlight.current.add(intent);
+      setBatchPending((prev) => ({ ...prev, [action]: true }));
+      try {
+        const body = await send(keys.keyFor(intent));
+        keys.settle(intent);
+        clearRefusal(action);
+        done(body);
+        void refetchDetail();
+        if (sessionId) void workspace.refetchSnapshot();
+        if (selectionOn) void refetchSelection();
+      } catch (error) {
+        if (!isTransit(error)) keys.settle(intent);
+        pushRefusal(refusalOf(action, error, null, plan?.plan_revision_id ?? null));
+      } finally {
+        inFlight.current.delete(intent);
+        setBatchPending((prev) => ({ ...prev, [action]: false }));
+      }
+    },
+    [keys, plan, refetchDetail, refetchSelection, selectionOn, sessionId, workspace],
+  );
+  const holdRevision = useCallback(
+    (revision: AiNativePlanRevision) => {
+      client.setQueryData(aiNativeKeys.plan(actor, workspaceKey, revision.plan_revision_id), heldCopy(revision));
+      setRevisions((prev) => [...prev.filter((item) => item.plan_revision_id !== revision.plan_revision_id), revision]);
+    },
+    [actor, client, workspaceKey],
+  );
+  const steer = (kind: AiNativeSteer["kind"] & ("CHEAPEST_ONLY" | "CHEAPEST_FIRST")) => {
+    if (plan === null || detail === null) return;
+    void batchWrite(
+      "experiments.steer",
+      `steer:${plan.plan_revision_id}:${kind}`,
+      (key) => experimentsApi.steer(detail.experiment.experiment_id, { expected_head_plan_revision_id: plan.plan_revision_id, steer: { kind }, idempotency_key: key }),
+      (answer) => holdRevision(answer.body),
+    );
+  };
+  const reviewRemaining = () => {
+    if (plan === null || detail === null) return;
+    void batchWrite(
+      "experiments.review_remaining",
+      `remaining:${plan.plan_revision_id}`,
+      (key) => experimentsApi.remainingPlan(detail.experiment.experiment_id, { expected_head_plan_revision_id: plan.plan_revision_id, idempotency_key: key }),
+      (answer) => holdRevision(answer.body),
+    );
+  };
+  /* Q-01: one node per click; a 202 is a dispatch intent for that node, never a run. */
+  const runRest = () => {
+    if (plan === null || detail === null) return;
+    void batchWrite(
+      "experiments.dispatch_remaining",
+      `dispatch:${plan.plan_revision_id}`,
+      (key) => experimentsApi.dispatchRemaining(detail.experiment.experiment_id, { plan_revision_id: plan.plan_revision_id, idempotency_key: key }),
+      (answer) => {
+        setDispatched((prev) => ({ ...prev, [answer.body.command.node_id]: answer.body }));
+        setWritten((prev) => ({ ...prev, [answer.body.command.command_id]: answer.body.command }));
+      },
+    );
+  };
+  const controlDispatch = (control: "PAUSE_DISPATCH" | "RESUME_DISPATCH") => {
+    if (detail === null) return;
+    const seq = detail.dispatch_control?.seq ?? 0;
+    void batchWrite(
+      control === "PAUSE_DISPATCH" ? "experiments.pause_dispatch" : "experiments.resume_dispatch",
+      `control:${detail.experiment.experiment_id}:${control}:${seq}`,
+      (key) => experimentsApi.control(detail.experiment.experiment_id, { control, expected_control_seq: seq, idempotency_key: key }),
+      (answer) => setControlReceipt(answer.body),
+    );
+  };
+  const revokeApproval = () => {
+    if (approval === null) return;
+    void batchWrite(
+      "approvals.revoke",
+      `revoke:${approval.approval_id}`,
+      (key) => experimentsApi.revoke(approval.approval_id, { idempotency_key: key }),
+      (answer) => {
+        setRevokeReceipt(answer.body);
+        setConfirm(null);
+      },
+    );
+  };
+  const cancelRun = (target: Pick<AiNativeCommandSummary, "command_id" | "seq">) => {
+    void batchWrite(
+      "research.cancel_run",
+      `cancel:${target.command_id}:${target.seq}`,
+      (key) => experimentsApi.cancelRun(target.command_id, { expected_command_seq: target.seq, reason: CANCEL_REASON, idempotency_key: key }),
+      (answer) => {
+        setCancelReceipts((prev) => ({ ...prev, [answer.body.command_id]: answer.body }));
+        setConfirm(null);
+      },
+    );
+  };
+  const selectNode = (nodeId: string) => {
+    if (detail === null) return;
+    setSelection({ experimentId: detail.experiment.experiment_id, nodeId });
+  };
+  // end S6-A1
 
   /* Q-08: reconcile automatically at most three times (2 s, 5 s, 15 s) while enabled, then a manual action. */
   const reconcileAffordance = command ? affordanceFor(actions, "commands.reconcile", command.command_id) : null;
   const reconcileEnabled = command !== null && view === "unknown" && (reconcileAffordance ? reconcileAffordance.enabled : command.next_action_ids.includes("commands.reconcile"));
   const autoTries = useRef<Record<string, number>>({});
   const [autoCount, setAutoCount] = useState<Record<string, number>>({});
-  const unknownCommand = view === "unknown" ? command?.command_id ?? null : null;
+  /* S6-A1: in a batch, every OUTCOME_UNKNOWN node's command is a target (the selected one first); each gets at most three automatic calls. */
+  const unknownTargets: (AiNativeCommandSummary | AiNativeCommandRead)[] = [];
+  /* PV10 lead fix: a command whose reconcile already answered FOUND is never reconciled again automatically, even while the re-read is still in flight. */
+  const foundCommands = new Set(localReconciles.filter((item) => item.answer === "FOUND").map((item) => item.command_id));
+  if (view === "unknown" && command && reconcileEnabled && !foundCommands.has(command.command_id)) unknownTargets.push(command);
+  if (batch) {
+    for (const node of headNodes) {
+      const target = newer(node.command ? reads[node.command.command_id] : null, node.command);
+      if (!target || target.state !== "OUTCOME_UNKNOWN" || foundCommands.has(target.command_id) || unknownTargets.some((item) => item.command_id === target.command_id)) continue;
+      const row = affordanceFor(actions, "commands.reconcile", target.command_id);
+      if (row ? row.enabled : target.next_action_ids.includes("commands.reconcile")) unknownTargets.push(target);
+    }
+  }
+  const autoTarget = unknownTargets.find((item) => (autoCount[item.command_id] ?? 0) < VERIFY_TIMING.reconcileMs.length) ?? null;
+  const unknownCommand = autoTarget?.command_id ?? null;
   /* S5-A1 F2 #2: the timer keys on the attempt count, not on the callback identity. A refusal that changes
      nothing else (409 lease-live) still schedules the next try, and a poll re-render does not reset it. */
   const reconcileRef = useRef(reconcile);
   reconcileRef.current = reconcile;
+  const autoTargetRef = useRef(autoTarget);
+  autoTargetRef.current = autoTarget;
   const autoAttempts = unknownCommand ? autoCount[unknownCommand] ?? 0 : 0;
   useEffect(() => {
-    if (unknownCommand === null || !reconcileEnabled || reconciling) return;
+    if (unknownCommand === null || reconciling) return;
     const tries = autoTries.current[unknownCommand] ?? 0;
     if (tries >= VERIFY_TIMING.reconcileMs.length) return;
     const timer = window.setTimeout(() => {
       autoTries.current[unknownCommand] = tries + 1;
       setAutoCount((prev) => ({ ...prev, [unknownCommand]: tries + 1 }));
-      void reconcileRef.current(`auto-${tries + 1}`);
+      void reconcileRef.current(`auto-${tries + 1}`, autoTargetRef.current);
     }, VERIFY_TIMING.reconcileMs[tries]);
     return () => window.clearTimeout(timer);
-  }, [unknownCommand, reconcileEnabled, reconciling, autoAttempts]);
-  const autoDone = unknownCommand ? (autoCount[unknownCommand] ?? 0) >= VERIFY_TIMING.reconcileMs.length : false;
+  }, [unknownCommand, reconciling, autoAttempts]);
+  const autoDone = view === "unknown" && command ? (autoCount[command.command_id] ?? 0) >= VERIFY_TIMING.reconcileMs.length : false;
 
   /* WAITING_RESOURCE: never retried automatically; the button opens only after retry_after_seconds and the server's affordance. */
   const quota = quotaFacts(command);
@@ -382,26 +687,108 @@ export function VerifyProbe() {
     if (lastTransition.current !== null && lastTransition.current !== transition && sessionId) void refetchAxes();
     lastTransition.current = transition;
   }, [transition, sessionId, refetchAxes]);
+  /* S6-A1: a transition of another moving node moves the counts and the head nodes: read the experiment and the snapshot again. */
+  const othersKey = Object.values(otherReads).map((item) => commandTransitionKey(item)).sort().join("|");
+  const lastOthers = useRef<string | null>(null);
+  useEffect(() => {
+    if (!batch) return;
+    if (lastOthers.current !== null && lastOthers.current !== othersKey) {
+      void refetchDetail();
+      if (sessionId) void refetchAxes();
+    }
+    lastOthers.current = othersKey;
+  }, [batch, othersKey, refetchDetail, sessionId, refetchAxes]);
 
   /* ----------------------------------------------------------- live region */
   const [liveText, setLiveText] = useState("");
-  const liveSeen = useRef<{ approvals: Set<string>; command: string | null; reconciles: Set<string> }>({ approvals: new Set(), command: null, reconciles: new Set() });
+  /* `quiet`: nodes whose moves to READY / PLANNED / DISPATCHING are the effect of a receipt just said (approval, dispatch, pause, revoke): seeded, not said twice; the first other move is said and ends the quiet. */
+  const liveSeen = useRef<{ approvals: Set<string>; command: string | null; reconciles: Set<string>; nodes: Map<string, string>; receipts: Set<string>; quiet: Set<string> }>({
+    approvals: new Set(),
+    command: null,
+    reconciles: new Set(),
+    nodes: new Map(),
+    receipts: new Set(),
+    quiet: new Set(),
+  });
+  /* S6-A1: every node's transition key (state + run) from the head nodes and the newer command reads. */
+  const nodeLive = headNodes.map((node) => {
+    const current = newer(node.command ? reads[node.command.command_id] : null, node.command);
+    const live = current && node.command && written[current.command_id] && written[current.command_id].seq > current.seq ? written[current.command_id] : current;
+    return { node, command: live, key: nodeTransitionKey(node, live) };
+  });
+  const nodeLiveKey = nodeLive.map((item) => item.key).join("|");
+  const nodeLiveRef = useRef(nodeLive);
+  nodeLiveRef.current = nodeLive;
+  const batchReceiptsKey = [
+    ...Object.values(dispatched).map((item) => `dsp:${item.command.command_id}:${item.pacing.pacing_id}`),
+    ...revisions.map((item) => `rev:${item.plan_revision_id}`),
+    controlReceipt ? `ctl:${controlReceipt.control.control_id}` : "",
+    revokeReceipt ? `rvk:${revokeReceipt.revocation.revocation_id}` : "",
+    ...Object.values(cancelReceipts).map((item) => `rcx:${item.cancel_id}`),
+  ].join("|");
   useEffect(() => {
     const seen = liveSeen.current;
     const lines: string[] = [];
     for (const item of Object.values(receipts)) {
       if (!seen.approvals.has(item.approval.approval_id)) {
         seen.approvals.add(item.approval.approval_id);
-        lines.push(approvalAnnouncement(item.approval, item.command, runtime));
+        lines.push(batch ? batchApprovalAnnouncement(item, headNodes, runtime) : approvalAnnouncement(item.approval, item.command, runtime));
         seen.command = commandTransitionKey(item.command);
+        for (const id of item.approval.node_ids) seen.quiet.add(id);
+        for (const entry of nodeLiveRef.current) if (entry.node.node_id === item.command.node_id) seen.nodes.set(entry.node.node_id, nodeTransitionKey(entry.node, item.command));
       }
     }
-    if (command) {
+    if (batch) {
+      for (const item of Object.values(dispatched)) if (!seen.receipts.has(`dsp:${item.command.command_id}:${item.pacing.pacing_id}`)) seen.quiet.add(item.command.node_id);
+      if (controlReceipt && !seen.receipts.has(`ctl:${controlReceipt.control.control_id}`)) for (const entry of nodeLiveRef.current) seen.quiet.add(entry.node.node_id);
+      if (revokeReceipt && !seen.receipts.has(`rvk:${revokeReceipt.revocation.revocation_id}`)) for (const entry of nodeLiveRef.current) seen.quiet.add(entry.node.node_id);
+      /* Each node transition once; the first read of a node only seeds what was already true. */
+      for (const entry of nodeLiveRef.current) {
+        const id = entry.node.node_id;
+        const before = seen.nodes.get(id);
+        const state = entry.command?.state ?? entry.node.state;
+        if (before === undefined) seen.nodes.set(id, entry.key);
+        else if (before !== entry.key) {
+          seen.nodes.set(id, entry.key);
+          const consequence = seen.quiet.has(id) && (state === "READY" || state === "PLANNED" || state === "DISPATCHING");
+          if (!consequence) {
+            seen.quiet.delete(id);
+            lines.push(nodeAnnouncement(entry.node, entry.command, runtime));
+          }
+        }
+      }
+      for (const item of Object.values(dispatched)) {
+        const key = `dsp:${item.command.command_id}:${item.pacing.pacing_id}`;
+        if (seen.receipts.has(key)) continue;
+        seen.receipts.add(key);
+        const node = headNodes.find((row) => row.node_id === item.command.node_id);
+        lines.push(`${node ? nodeLabel(node) : item.command.node_id} · ${item.label} · ${item.command.command_id} ${item.command.state} · pacing ${item.pacing.decision}`);
+      }
+      for (const item of revisions) {
+        const key = `rev:${item.plan_revision_id}`;
+        if (seen.receipts.has(key)) continue;
+        seen.receipts.add(key);
+        lines.push(`${item.plan_revision_id} · rev ${item.seq} · ${item.compilation_status} · a new revision asks a new approval`);
+      }
+      if (controlReceipt && !seen.receipts.has(`ctl:${controlReceipt.control.control_id}`)) {
+        seen.receipts.add(`ctl:${controlReceipt.control.control_id}`);
+        lines.push(controlAck(controlReceipt));
+      }
+      if (revokeReceipt && !seen.receipts.has(`rvk:${revokeReceipt.revocation.revocation_id}`)) {
+        seen.receipts.add(`rvk:${revokeReceipt.revocation.revocation_id}`);
+        lines.push(revokeAck(revokeReceipt));
+      }
+    } else if (command) {
       const key = commandTransitionKey(command);
       if (key !== seen.command) {
         if (seen.command !== null) lines.push(commandAnnouncement(command, runtime));
         seen.command = key;
       }
+    }
+    for (const item of Object.values(cancelReceipts)) {
+      if (seen.receipts.has(`rcx:${item.cancel_id}`)) continue;
+      seen.receipts.add(`rcx:${item.cancel_id}`);
+      lines.push(cancelAck(item, runtime));
     }
     for (const item of reconciles) {
       if (!seen.reconciles.has(item.reconcile_id)) {
@@ -409,8 +796,15 @@ export function VerifyProbe() {
         lines.push(reconcileAnnouncement(item, runtime));
       }
     }
+    for (const item of batch ? localReconciles : []) {
+      if (!seen.reconciles.has(item.reconcile_id)) {
+        seen.reconciles.add(item.reconcile_id);
+        lines.push(reconcileAnnouncement(item, runtime));
+      }
+    }
     if (lines.length > 0) setLiveText(lines.join(" ; "));
-  }, [receipts, command, reconciles, runtime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keys stand for the receipts and node facts they name
+  }, [receipts, command, reconciles, runtime, batch, nodeLiveKey, batchReceiptsKey]);
 
   /* --------------------------------------------------------------- chart */
   const pins = useMemo(() => snapshot?.context.pinned_refs ?? [], [snapshot]);
@@ -427,7 +821,7 @@ export function VerifyProbe() {
   );
 
   /* -------------------------------------------------------- cold picker */
-  const sourcesQuery = useAuthoringSources(actor, workspaceKey, view === "cold");
+  const sourcesQuery = useAuthoringSources(actor, workspaceKey, view === "cold" && plan === null); // PV10: no source picker read once a plan exists (batch)
   const prepareFrom = useCallback(
     async (row: ProbeSourceRow) => {
       if (row.versionId === null || row.digest === null) return;
@@ -483,28 +877,114 @@ export function VerifyProbe() {
             : approveAffordance === null
               ? "experiments.approve not offered in this session"
               : serverApproveBlock ?? (plan?.execution_manifest_digest ? null : "no manifest digest on this plan");
-  const cta = ctaModel({ view, plan, approveBlocked, compileBlocked: flagOff ? flagOff.message : null, approving, compiling });
-  const chip = headerChip(view);
-  const stages = stageChips({ view, plan, command, registration: null, runtime });
+  /* S6-A1: a declared reuse that failed its re-check blocks this revision's approve; no fresh run is offered (UXB-T038). */
+  const reuseRefusal = batch ? refusals.find((item) => item.action === "experiments.approve" && item.code === "REUSE_UNAVAILABLE" && item.planId === plan?.plan_revision_id) ?? null : null;
+  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: flagOff ? flagOff.message : null, approving, compiling });
+  const notStarted = detail?.counts?.not_started_nodes ?? 0;
+  const remainingAffordance = affordanceFor(actions, "experiments.review_remaining", plan?.plan_revision_id ?? null);
+  const remainingState = actionState(remainingAffordance, "experiments.review_remaining not offered in this session");
+  const cta = batch
+    ? batchCtaModel({
+        view: bView,
+        plan,
+        approval,
+        notStarted,
+        approveBlocked: reuseRefusal ? `REUSE_UNAVAILABLE · PAUSE_FOR_REVIEW${reuseRefusal.facts ? ` · ${reuseRefusal.facts}` : ""}` : approveBlocked,
+        remainingBlocked: remainingState.enabled ? null : remainingState.reason,
+        compileBlocked: flagOff ? flagOff.message : null,
+        approving,
+        compiling,
+        remaining: batchPending["experiments.review_remaining"] === true,
+        incompleteReason: REASON_INCOMPLETE,
+        checkPlanTitle: CHECK_PLAN_TITLE,
+      })
+    : s5Cta;
+  const chip = batch ? batchChip(bView, headerChip) : headerChip(view);
+  /* S6-A1: the run stage of a batch node a S5 view does not cover (reused, skipped, not started, waiting, reconciled). */
+  const selectedReconcile = reconciles.length > 0 ? reconciles[reconciles.length - 1] : null;
+  const batchStage = batch
+    ? batchRunStage({ view: nodeV, node: selectedNode, runtime, notStarted, reconciled: selectedReconcile, runId, dispatched: selectedNodeId ? dispatched[selectedNodeId] ?? null : null })
+    : null;
+  const stages = stageChips({ view, plan, command, registration: null, runtime }).map((item) =>
+    item.key === "run" && batchStage ? { ...item, label: batchStage.label, tone: batchStage.tone, detail: batchStage.detail } : item,
+  );
   const currentStage: StageChip["key"] = view === "quota" ? "preflight" : "run";
   const stage = stages.find((item) => item.key === (selectedStage ?? currentStage)) ?? stages[stages.length - 1];
-  const results = resultRows({ view, command, lastReconcile });
   const counts = snapshot?.axes.experiment && snapshot.axes.experiment.experiment_id === experimentId ? snapshot.axes.experiment : null;
+  /* S6-A1: the seven count parts from the experiment read (else the snapshot axis), never added up here. */
+  const batchCounts = batch ? detail?.counts ?? (counts ? { unresolved_nodes: 0, failed_nodes: 0, ...counts.counts } : null) : null;
+  const countsText = batch ? (batchCounts ? batchCountsLine(batchCounts) : null) : counts ? countsLine(counts.counts) : null;
+  const revocation = approval ? detail?.revocations?.find((item) => item.approval_id === approval.approval_id) ?? revokeReceipt?.revocation ?? null : null;
+  /* Results may be pinned to another node (UXB-T014); unpinning returns to the selection. */
+  const pinnedNode = batch && pinnedNodeId && pinnedNodeId !== selectedNodeId ? headNodes.find((node) => node.node_id === pinnedNodeId) ?? null : null;
+  const resultsNode = pinnedNode ?? selectedNode;
+  const resultsCommand = pinnedNode ? newer(pinnedNode.command ? reads[pinnedNode.command.command_id] : null, pinnedNode.command) : command;
+  const resultsNodeView: NodeView = pinnedNode ? nodeView(pinnedNode, resultsCommand) : nodeV;
+  const resultsRun = resultsCommand?.run_id ?? (resultsNode?.state === "REUSED" ? resultsNode.reuse?.run_id ?? null : null);
+  const resultsReconciles: AiNativeReconcileReceipt[] = resultsCommand && "reconciles" in resultsCommand ? (resultsCommand as AiNativeCommandRead).reconciles : [];
+  const resultsLastReconcile = pinnedNode ? resultsReconciles[resultsReconciles.length - 1] ?? null : lastReconcile;
+  const cancelAffordance = resultsCommand ? affordanceFor(actions, "research.cancel_run", resultsCommand.command_id) : null;
+  const cancelReceipt = resultsCommand ? cancelReceipts[resultsCommand.command_id] ?? null : null;
+  const cancelSummary = resultsCommand ? detail?.cancels?.filter((item) => item.command_id === resultsCommand.command_id).slice(-1)[0] ?? null : null;
+  const cancelOpen = cancelAffordance !== null && cancelAffordance.enabled && resultsRun !== null && resultsCommand?.run_id === resultsRun;
+  /** The `cancel run` row: the S5 row byte for byte unless the server enables cancel or a cancel answer exists (Q-05). */
+  const cancelRow = (row: ResultRow): ResultRow => {
+    if (cancelReceipt) return { k: "cancel run", v: nativeField(cancelReceipt.upstream, ["status"]) ?? "status not published", note: `${cancelReceipt.cancel_id} · upstream answer verbatim · the run status is read, never re-mapped`, absent: false };
+    if (cancelSummary) return { k: "cancel run", v: `${cancelSummary.outcome} · ${cancelSummary.native_status ?? "status not published"} ${cancelSummary.native_code ?? ""}`.trim(), note: `${cancelSummary.cancel_id} · the run status is read, never re-mapped`, absent: false };
+    if (cancelOpen) return { k: "cancel run", v: "available · asks for confirmation", note: STOP_NOTE, absent: false };
+    return row;
+  };
+  const s5Results = resultRows({ view, command, lastReconcile }).map((row) => (row.k === "cancel run" ? cancelRow(row) : row));
+  const results: ResultRow[] = batch
+    ? [
+        ...batchResultRows({
+          view: resultsNodeView,
+          node: resultsNode,
+          nodes: headNodes,
+          plan,
+          command: resultsCommand,
+          lastReconcile: resultsLastReconcile,
+          approval,
+          revocation,
+          counts: batchCounts,
+          dispatched: resultsNode ? dispatched[resultsNode.node_id] ?? null : null,
+        }),
+        ...(resultsRun ? [cancelRow({ k: "cancel run", v: "NOT_AVAILABLE", note: STOP_NOTE, absent: true })] : []),
+      ]
+    : s5Results;
   const allowance = counts?.probe_allowance ?? detail?.probe_allowance ?? null;
-  const lines = plan ? planLines(plan.spec) : null;
-  const source = plan?.spec.source ?? null;
+  const probeSpec = probeSpecOf(plan);
+  const lines = plan ? (probeSpec ? planLines(probeSpec) : batchPlanLines(plan)) : null;
+  const source = plan ? specSource(plan.spec) : null;
   const sourceLabel = source ? (source.kind === "REGISTERED_ALPHA_VERSION" ? source.alpha_version_id : `${source.revision_id} · workspace draft`) : null;
   const facts = attemptFacts(read?.attempts ?? []);
   const approvedAt = approval ? utcTime(approval.issued_at_utc_ms) : null;
   const usage = usageLine(snapshot?.usage_summary ?? null);
   const registrationMissing = plan?.missing.some((row) => row.field_path.join(".") === "source.registration") ?? false;
-  const runProgress = runId ? affordanceFor(actions, "navigation.resolve", runId) : null;
-  const runProgressPath = runId && runProgress?.navigation_target?.target_key === "run_progress" ? NAVIGATION_TARGETS.run_progress(runId) : null;
+  const runProgress = resultsRun ? affordanceFor(actions, "navigation.resolve", resultsRun) : runId ? affordanceFor(actions, "navigation.resolve", runId) : null;
+  const progressRun = resultsRun ?? runId;
+  const runProgressPath = progressRun && runProgress?.navigation_target?.target_key === "run_progress" ? NAVIGATION_TARGETS.run_progress(progressRun) : null;
+  /* S6-A1: batch controls from their affordances; inline reasons in the §8.4 words. */
+  const plId = plan?.plan_revision_id ?? null;
+  const inFlightNodes = headNodes.filter((node) => node.command && inFlightState(node.command.state)).map((node) => (node.command?.run_id ? runLabel(node.command.run_id, runtime) : `${nodeLabel(node)} ${node.command?.state ?? node.state}`));
+  const lastPacing = detail?.pacing && detail.pacing.length > 0 ? [...detail.pacing].sort((left, right) => left.at_utc_ms - right.at_utc_ms)[detail.pacing.length - 1] : null;
+  const pacingActive = inFlightNodes.length > 0 ? inFlightNodes : lastPacing && lastPacing.decision === "DEFER" ? lastPacing.active.map((item) => (item.run_id ? runLabel(item.run_id, runtime) : `${item.command_id} ${item.state}`)) : [];
+  const pacingText = pacingLine(pacingActive, lastPacing?.limit ?? null);
+  const dispatchAffordance = affordanceFor(actions, "experiments.dispatch_remaining", plId);
+  const dispatchPending = batchPending["experiments.dispatch_remaining"] === true;
+  const runRestState = { enabled: dispatchAffordance !== null && dispatchAffordance.enabled && !dispatchPending, reason: dispatchPending ? "dispatching · one node per click" : batchReason(dispatchAffordance, "experiments.dispatch_remaining not offered in this session", pacingText), detail: null };
+  const steerAffordance = affordanceFor(actions, "experiments.steer", plId);
+  const steerPending = batchPending["experiments.steer"] === true;
+  const steerState = { enabled: steerAffordance !== null && steerAffordance.enabled && !steerPending, reason: steerPending ? "steering · one revision per click" : batchReason(steerAffordance, "experiments.steer not offered in this session", pacingText), detail: null };
+  const pauseAffordance = batch ? findAffordance(actions, "experiments.pause_dispatch") : null;
+  const resumeAffordance = batch ? findAffordance(actions, "experiments.resume_dispatch") : null;
+  const revokeAffordance = batch && approval ? affordanceFor(actions, "approvals.revoke", approval.approval_id) : null;
 
   /* ---------------------------------------------------------------- header */
   const onCta = () => {
     if (cta.action === "APPROVE") void approve();
     else if (cta.action === "COMPILE") void compile();
+    else if (cta.action === "REMAINING") reviewRemaining(); // S6-A1
   };
   const headerCta = (
     <span className="an-header-cta" data-header-cta>
@@ -514,7 +994,7 @@ export function VerifyProbe() {
           className="an-btn primary"
           disabled={!cta.enabled}
           aria-describedby={cta.reason ? "an-verify-cta-reason" : undefined}
-          aria-busy={approving || compiling || undefined}
+          aria-busy={approving || compiling || batchPending["experiments.review_remaining"] || undefined}
           title={cta.title}
           onClick={onCta}
           data-cta={cta.label}
@@ -716,7 +1196,7 @@ export function VerifyProbe() {
           />
         ) : (
           <span className="mono an-note" data-auto-reconcile>
-            reconciling automatically · {autoCount[unknownCommand ?? ""] ?? 0} of {VERIFY_TIMING.reconcileMs.length}
+            reconciling automatically · {autoCount[command?.command_id ?? ""] ?? 0} of {VERIFY_TIMING.reconcileMs.length}
           </span>
         )}
         {refusals.find((item) => item.action === "commands.reconcile") ? (
@@ -736,8 +1216,37 @@ export function VerifyProbe() {
         ) : null}
       </div>
     ) : null;
+  /* S6-A1: `Pinned to run …` when Results reads another node than the selection; pin / unpin are view state only. */
+  const pinRow =
+    batch && pinnedNode && resultsRun ? (
+      <div className="an-verify-actions" data-pinned>
+        <span className="mono an-note" data-pinned-line title={pinnedLine(resultsRun, nodeLabel(pinnedNode), runtime)}>
+          {pinnedLine(resultsRun, nodeLabel(pinnedNode), runtime)}
+        </span>
+        <button type="button" className="an-btn quiet" title="Results follows the selected node again" onClick={() => setPinnedNodeId(null)}>
+          {UNPIN_LABEL}
+        </button>
+      </div>
+    ) : batch && selectedNode && runId ? (
+      <div className="an-verify-actions">
+        <button type="button" className="an-btn quiet" title={`keep Results on ${runLabel(runId, runtime)} · ${nodeLabel(selectedNode)} while you select other nodes`} onClick={() => setPinnedNodeId(selectedNode.node_id)} data-pin-results>
+          {PIN_LABEL}
+        </button>
+      </div>
+    ) : null;
+  /* Q-05: cancel only when the server's affordance enables it (confirm dialog); else the S5 line, byte for byte. */
+  const cancelLine = cancelOpen ? (
+    <span className="an-action" data-action-id="research.cancel_run">
+      <button type="button" className="an-btn quiet" title={`research.cancel_run · ${resultsRun ? runLabel(resultsRun, runtime) : ""} · asks the run authority · the answer is shown verbatim`} onClick={() => setConfirm("cancel")} data-cancel-run>
+        cancel run
+      </button>
+    </span>
+  ) : (
+    <span className="mono an-note">{CANCEL_LINE}</span>
+  );
   const resultsTab = (
     <div data-verify-results>
+      {pinRow}
       <div className="an-verify-results">
         {results.map((row) => {
           const fixtureValue = row.labelled ? runLabel(row.v, runtime) : row.v; // S5-A1 F2 #3: one run label helper
@@ -756,13 +1265,16 @@ export function VerifyProbe() {
       {reconcileRow}
       {runProgressPath ? (
         <div className="an-verify-actions">
-          <Link to={runProgressPath} className="an-btn quiet" title={`navigation.resolve · run_progress · ${runId ? runLabel(runId, runtime) : ""} · cancel lives there`} data-open-progress>
+          <Link to={runProgressPath} className="an-btn quiet" title={`navigation.resolve · run_progress · ${progressRun ? runLabel(progressRun, runtime) : ""} · cancel lives there`} data-open-progress>
             open ›
           </Link>
-          <span className="mono an-note">{CANCEL_LINE}</span>
+          {cancelLine}
         </div>
-      ) : runId ? (
-        <AbsentAction label="open ›" reason="run_progress not offered for this run" variant="quiet" />
+      ) : progressRun ? (
+        <>
+          <AbsentAction label="open ›" reason="run_progress not offered for this run" variant="quiet" />
+          {cancelOpen ? <div className="an-verify-actions">{cancelLine}</div> : null}
+        </>
       ) : null}
     </div>
   );
@@ -803,11 +1315,13 @@ export function VerifyProbe() {
   const sessionApprovals = sessionId ? detail?.approvals.filter((item) => item.session_id === sessionId).length ?? 0 : 0;
   const refunded = view === "expired" && command !== null && expiredUnsent(command) && allowance !== null && allowance.used < sessionApprovals;
   const approvedStatus =
-    view === "expired"
-      ? { label: `approval expired${refunded ? " · allowance refunded" : ""}${fx}`, tone: "gold" }
-      : approval
-        ? { label: `approved${fx}`, tone: "teal" }
-        : { label: `proposed${fx}`, tone: "grey" };
+    batch && approval && approval.effective !== "VALID"
+      ? { label: `approval ${approval.effective}${fx}`, tone: "gold" } // S6-A1: EXPIRED / REVOKED read as the server says
+      : view === "expired"
+        ? { label: `approval expired${refunded ? " · allowance refunded" : ""}${fx}`, tone: "gold" }
+        : approval
+          ? { label: `approved${fx}`, tone: "teal" }
+          : { label: `proposed${fx}`, tone: "grey" };
   const stopAffordance = snapshot
     ? findAffordance(snapshot.available_actions, "tasks.control", snapshot.selected.task_id ?? null) ?? findAffordance(snapshot.available_actions, "tasks.control")
     : null;
@@ -816,15 +1330,140 @@ export function VerifyProbe() {
     update({ agentTab: "conversation" });
     (document.querySelector('textarea[aria-label="Message"]') as HTMLTextAreaElement | null)?.focus();
   };
+  /* ------------------------------------------------ S6-A1 batch card parts */
+  const comparability = batch && plan ? comparabilityLine(plan) : null;
+  const effectiveText = approval
+    ? approval.effective === "REVOKED"
+      ? `REVOKED ${utcTime(revocation?.at_utc_ms ?? null)}`
+      : approval.effective === "EXPIRED"
+        ? `EXPIRED ${utcTime(approval.expires_at_utc_ms)}`
+        : `${approval.effective} until ${utcTime(approval.expires_at_utc_ms)}`
+    : "NONE · not approved";
+  const admittedNodes = headNodes.filter((node) => admittedState(node.state));
+  const notStartedNodes = headNodes.filter((node) => node.state === "PLANNED" || node.state === "READY" || node.state === "WAITING_RESOURCE");
+  const reuseRows = headNodes.filter((node) => node.reuse && node.reuse.verification.outcome !== "VERIFIED");
+  const actionFor = (actionId: string, nodeId: string): AttentionAction | null => {
+    switch (actionId) {
+      case "experiments.dispatch_remaining":
+        return { label: CTA_RUN_REST, enabled: runRestState.enabled, reason: runRestState.reason, onClick: runRest };
+      case "experiments.review_remaining":
+        return { label: "Review remaining work", enabled: remainingState.enabled && batchPending["experiments.review_remaining"] !== true, reason: remainingState.reason, onClick: reviewRemaining };
+      case "experiments.resume_dispatch":
+        return { label: "Resume", enabled: resumeAffordance?.enabled === true, reason: resumeAffordance && !resumeAffordance.enabled ? reasonText(resumeAffordance.reason_code) : null, onClick: () => controlDispatch("RESUME_DISPATCH") };
+      case "commands.reconcile": {
+        const node = headNodes.find((item) => item.node_id === nodeId) ?? null;
+        const target = node ? newer(node.command ? reads[node.command.command_id] : null, node.command) : null;
+        return target ? { label: "Reconcile", enabled: !reconciling, reason: reconciling ? "reconciling · one lookup per click" : null, onClick: () => void reconcile(`manual-${target.command_id}-${reconciles.length + 1}`, target) } : null;
+      }
+      default:
+        return null;
+    }
+  };
+  const batchActions = batch ? (
+    <>
+      {bView === "review" || bView === "incomplete" ? (
+        <span className="an-action" data-action-id="experiments.approve">
+          <button type="button" className="an-btn primary" disabled={!cta.enabled} title={cta.title} onClick={() => void approve()} aria-describedby={cta.reason ? "an-batch-approve-reason" : undefined}>
+            {cta.label}
+          </button>
+          {cta.reason ? (
+            <span id="an-batch-approve-reason" className="an-reason mono" data-reason>
+              {cta.reason}
+            </span>
+          ) : null}
+        </span>
+      ) : bView === "recover" || bView === "revoked" ? (
+        <span className="an-action" data-action-id="experiments.review_remaining">
+          <button type="button" className="an-btn primary" disabled={!cta.enabled} title={reviewRemainingTitle(notStarted)} onClick={reviewRemaining} data-card-remaining>
+            Review remaining work
+          </button>
+          {cta.reason ? <span className="an-reason mono" data-reason>{cta.reason}</span> : null}
+        </span>
+      ) : bView !== "draft" ? (
+        <span className="an-action" data-action-id="experiments.approve">
+          <button type="button" className="an-btn quiet" disabled title={cta.title} aria-describedby="an-batch-approved-reason">
+            {CTA_BATCH_APPROVED}
+          </button>
+          <span id="an-batch-approved-reason" className="an-reason mono" data-reason>
+            {cta.reason}
+          </span>
+        </span>
+      ) : null}
+      {approval ? (
+        <span className="an-action" data-action-id="experiments.dispatch_remaining">
+          <button type="button" className="an-btn quiet" disabled={!runRestState.enabled} aria-busy={dispatchPending || undefined} title={RUN_REST_TITLE} onClick={runRest} aria-describedby={runRestState.reason ? "an-batch-rest-reason" : undefined} data-run-rest>
+            {CTA_RUN_REST}
+          </button>
+          {runRestState.reason ? (
+            <span id="an-batch-rest-reason" className="an-reason mono" data-reason data-run-rest-reason>
+              {runRestState.reason}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {bView === "review" || (approval && approval.effective === "VALID") ? (
+        <>
+          {bView === "review" ? (
+            <button type="button" className="an-btn quiet" disabled={!steerState.enabled} title={STEER_FIRST_TITLE} onClick={() => steer("CHEAPEST_FIRST")} data-steer="CHEAPEST_FIRST">
+              {STEER_FIRST}
+            </button>
+          ) : null}
+          <span className="an-action" data-action-id="experiments.steer">
+            <button type="button" className="an-btn quiet" disabled={!steerState.enabled} title={STEER_ONLY_TITLE} onClick={() => steer("CHEAPEST_ONLY")} aria-describedby={steerState.reason ? "an-batch-steer-reason" : undefined} data-steer="CHEAPEST_ONLY">
+              {STEER_ONLY}
+            </button>
+            {steerState.reason ? (
+              <span id="an-batch-steer-reason" className="an-reason mono" data-reason>
+                {steerState.reason}
+              </span>
+            ) : null}
+          </span>
+        </>
+      ) : null}
+    </>
+  ) : null;
+  const batchRows =
+    batch && plan ? (
+      <>
+        {comparability ? <Kv k="comparability" v={comparability.v} absent={comparability.absent} title={`${comparability.v} · CONFOUNDED never blocks approval · lists in Details`} width={72} /> : null}
+        <Kv k="plan" v={`${plan.compilation_status} · ${plan.plan_revision_id} · rev ${plan.seq}`} title={`${plan.compilation_status} · ${plan.plan_revision_id} · rev ${plan.seq} · plan state · digest in Details`} width={72} />
+        <Kv k="approval" v={approval ? `approved ${utcTime(approval.issued_at_utc_ms)}` : "NONE · not approved"} absent={approval === null} title={approval ? `approved ${utcTime(approval.issued_at_utc_ms)} · approval record · history · digest in Details` : undefined} width={72} />
+        <Kv k="effective" v={effectiveText} absent={approval === null} title={`${effectiveText} · effective authorization · blocks the not-started nodes only`} width={72} />
+        {admittedNodes.length > 0 ? (
+          <Kv
+            k="admitted"
+            v={admittedNodes.map((node) => { const current = newer(node.command ? reads[node.command.command_id] : null, node.command); return `${nodeLabel(node)} · ${current?.run_id ? runLabel(current.run_id, runtime) : "run id not published"} · ${runStatus(current && "observation" in current ? current : null) ?? "status NOT_PUBLISHED"}`; }).join(" · ")}
+            width={72}
+          />
+        ) : null}
+        {notStartedNodes.length > 0 && approval ? <Kv k="not started" v={notStartedNodes.map(nodeLabel).join(" · ")} width={72} /> : null}
+        {reuseRows.map((node) => (
+          <Kv key={`reuse-${node.node_id}`} k="reuse" v={`${node.node_key} · ${node.reuse ? runLabel(node.reuse.run_id, runtime) : ""} · ${node.reuse?.verification.outcome ?? "NOT_VERIFIED"}`} absent width={72} />
+        ))}
+        {interpretationLimits(plan).map((limit) => (
+          <Kv key={`limit-${limit}`} k="limit" v={limit} width={72} />
+        ))}
+      </>
+    ) : null;
+  const batchTail =
+    batch && plan ? (
+      <>
+        <BatchNodeTable plan={plan} nodes={headNodes} selectedId={selectedNodeId} cheapestId={cheapestNodeId(plan)} reads={reads} dispatched={dispatched} runtime={runtime} onSelect={selectNode} />
+        <BatchAttention rows={detail?.attention ?? []} nodes={headNodes} actionFor={actionFor} onSelect={selectNode} />
+        <BatchPlanJson plan={plan} />
+      </>
+    ) : null;
+  // end S6-A1
   const experimentCard = plan && detail ? (
     <Card
-      kind="Experiment"
+      kind={batch ? "Experiment plan" : "Experiment"}
       chip="teal"
-      title={`#${plan.seq} probe ${plan.budget.profile_id}${approvedAt ? ` · approved ${approvedAt}` : ""}`}
+      title={batch ? `${plan.plan_revision_id} · rev ${plan.seq}${approvedAt ? ` · approved ${approvedAt}` : ""}` : `#${plan.seq} probe ${plan.budget.profile_id}${approvedAt ? ` · approved ${approvedAt}` : ""}`}
       status={approvedStatus}
       data="experiment"
       foot={
         <div className="an-refine-card-actions" role="group" aria-label="Experiment actions">
+          {batchActions}
           <span className="an-action">
             <Link to={NAVIGATION_TARGETS.new_run()} className="an-btn quiet" title={REVIEW_SETUP_TITLE} aria-describedby="an-verify-setup-reason">
               Review setup
@@ -863,8 +1502,9 @@ export function VerifyProbe() {
       <Kv k="testing" v={detail.experiment.question} width={72} />
       <Kv k="keeps" v={lines?.keeps ?? "not read"} width={72} />
       <Kv k="changes" v={lines?.changes ?? "not read"} width={72} />
-      <Kv k="will run" v={plan.compilation_status === "READY_TO_APPROVE" ? willRun(plan) : `nothing yet · ${plan.compilation_status}`} absent={plan.compilation_status !== "READY_TO_APPROVE"} width={72} />
-      <Kv k="counts" v={counts ? countsLine(counts.counts) : "NOT_PUBLISHED · no session axis"} absent={counts === null} title={`${counts ? countsLine(counts.counts) : "NOT_PUBLISHED · no session axis"} · ${COUNTS_TITLE}`} width={72} />
+      <Kv k="will run" v={plan.compilation_status === "READY_TO_APPROVE" ? (batch ? batchWillRun(plan, lastPacing?.limit ?? null) : willRun(plan)) : `nothing yet · ${plan.compilation_status}`} absent={plan.compilation_status !== "READY_TO_APPROVE"} width={72} />
+      <Kv k="counts" v={countsText ?? "NOT_PUBLISHED · no session axis"} absent={countsText === null} title={batch && countsText ? countsTitle(countsText) : `${counts ? countsLine(counts.counts) : "NOT_PUBLISHED · no session axis"} · ${COUNTS_TITLE}`} width={72} />
+      {batchRows}
       {plan.compilation_status === "DRAFT" ? <Kv k="plan" v={`${plan.plan_revision_id} · DRAFT · ${plan.author.kind === "AGENT" ? "agent plan" : "your plan"} · Check plan compiles it`} width={72} /> : null}
       {plan.missing.map((row) => (
         <Kv key={`missing-${row.field_path.join(".")}`} k="missing" v={`${row.field_path.join(".")} · ${row.reason_code}`} absent width={72} />
@@ -879,18 +1519,29 @@ export function VerifyProbe() {
           </Link>
         </div>
       ) : null}
+      {batchTail}
     </Card>
   ) : null;
 
   const budgetCard = plan ? (
     <Card kind="Budget summary" chip="plain" title={plan.plan_revision_id} status={{ label: `approval ${approval?.effective ?? "NONE"}`, tone: approval?.effective === "VALID" ? "teal" : "grey" }} data="budget">
       <Kv k="approval" v={approval ? `${approval.effective} · expires ${utcTime(approval.expires_at_utc_ms)}` : "NONE · not approved"} absent={approval === null} title={approval ? `${approval.effective} · expires ${utcTime(approval.expires_at_utc_ms)} · issued ${utcFull(approval.issued_at_utc_ms)} · expires ${utcFull(approval.expires_at_utc_ms)}` : undefined} width={72} />
-      <Kv
-        k="compute"
-        v={`${willRun(plan)}${allowance ? ` · probe allowance ${allowance.used} of ${allowance.limit}` : ""}`}
-        title={`${willRun(plan)}${allowance ? ` · probe allowance ${allowance.used} of ${allowance.limit}` : ""} · plan budget · ${ESTIMATE_TITLE} · the allowance is counted on approvals`}
-        width={72}
-      />
+      {batch ? (
+        /* S6-A1 (DX-182): plan budget, session run budget and approval allowance side by side, never summed. */
+        <Kv
+          k="compute"
+          v={`${planBudgetLine(plan)}${detail?.run_budget ? ` · run budget reserved ${detail.run_budget.reserved} · charged ${detail.run_budget.charged} · limit ${detail.run_budget.limit}` : " · run budget NOT_PUBLISHED"}${allowance ? ` · approval allowance ${allowance.used} of ${allowance.limit}` : ""}`}
+          title={`${planBudgetLine(plan)}${detail?.run_budget ? ` · run budget reserved ${detail.run_budget.reserved} · charged ${detail.run_budget.charged} · limit ${detail.run_budget.limit}` : " · run budget NOT_PUBLISHED"}${allowance ? ` · approval allowance ${allowance.used} of ${allowance.limit}` : ""} · plan budget · ${ESTIMATE_TITLE} · three facts, never added`}
+          width={72}
+        />
+      ) : (
+        <Kv
+          k="compute"
+          v={`${willRun(plan)}${allowance ? ` · probe allowance ${allowance.used} of ${allowance.limit}` : ""}`}
+          title={`${willRun(plan)}${allowance ? ` · probe allowance ${allowance.used} of ${allowance.limit}` : ""} · plan budget · ${ESTIMATE_TITLE} · the allowance is counted on approvals`}
+          width={72}
+        />
+      )}
       <Kv k="model" v={usage.value} absent={usage.absent} title={`${usage.value} · model usage · from the usage receipts`} width={72} />
       <Kv k="queue" v={QUEUE_ABSENT} absent title={`${QUEUE_ABSENT} · heavy-slot occupancy is not published`} width={72} />
       <Kv k="preflight" v={facts.preflightToken ? `${facts.preflightToken}${fx}` : view === "quota" ? `${quota.status ?? "refused"} · ${quota.gate ?? quota.code ?? "gate not published"}` : PREFLIGHT_NOT_CREATED} absent={!facts.preflightToken && view !== "quota"} width={72} />
@@ -905,6 +1556,17 @@ export function VerifyProbe() {
     rejected: "The run authority refused the request before admission. No run was created; prepare the experiment again for a new revision.",
     expired: "The approval expired before dispatch. Nothing was submitted; prepare the experiment again for a new approval.",
   };
+  /* S6-A1: batch messages composed from receipts and reads only (no sentence about a worker freeing up, Q-01). */
+  const foundReconcile = [...reconciles, ...localReconciles].filter((item) => item.answer === "FOUND" && item.run_id !== null).slice(-1)[0] ?? null;
+  const foundNode = foundReconcile ? headNodes.find((node) => node.command?.command_id === foundReconcile.command_id) ?? null : null;
+  const reusedCount = batchCounts?.reused_nodes ?? 0;
+  const batchText: Partial<Record<BatchView, string>> = {
+    waiting: `Approved: ${INTENT_LABEL}. Nothing has been submitted${selectedNode ? `: ${nodeLabel(selectedNode)} waits (${command?.reason_code ?? selectedNode.reason_code ?? "reason not published"})` : ""}. The approval is ${approval?.effective ?? "NONE"} until ${approval ? utcTime(approval.expires_at_utc_ms) : "time not published"}; ${CTA_RUN_REST} sends one node per click.`,
+    recover: `${foundReconcile && foundNode ? `Reconciled: ${nodeLabel(foundNode)} was admitted as ${runLabel(foundReconcile.run_id as string, runtime)}. ` : ""}The approval expired at ${approval ? utcTime(approval.expires_at_utc_ms) : "time not published"}, so the ${notStarted} runs not started need a new approval; the ${reusedCount} reused runs are never rerun.`,
+    revoked: `The approval was revoked at ${utcTime(revocation?.at_utc_ms ?? null)}${revocation ? ` (${revocation.revocation_id})` : ""}. The ${notStarted} runs not started need a new approval; runs already admitted keep running. Revoke is not cancel.`,
+    paused: `Dispatch is paused${detail?.dispatch_control ? ` (control seq ${detail.dispatch_control.seq})` : ""}. Runs already sent keep running; nothing new is sent until you resume.`,
+  };
+  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : viewText[view];
   const refusalLine =
     refusals.length > 0 ? (
       <div className="an-banner an-verify-refusal" role="alert" data-verify-refusal>
@@ -914,6 +1576,8 @@ export function VerifyProbe() {
             {item.message}
             {item.flags && item.flags.length > 0 ? ` · ${item.flags.join(", ")}` : ""}
             {item.retryAfter !== null ? ` · retry_after_seconds ${item.retryAfter}` : ""}
+            {item.facts ? ` · ${item.facts}` : ""}
+            {item.activeRunIds ? ` · ${pacingLine(item.activeRunIds.map((id) => runLabel(id, runtime)), lastPacing?.limit ?? null)}` : ""}
           </span>
         ))}
       </div>
@@ -966,20 +1630,48 @@ export function VerifyProbe() {
             <span className="agent">experiment · receipt</span>
             <span>{utcTime(approval?.issued_at_utc_ms ?? plan?.created_at_utc_ms ?? null)}</span>
           </div>
-          {viewText[view] ? <div className="txt">{viewText[view]}</div> : null}
+          {messageText ? <div className="txt">{messageText}</div> : null}
           {experimentCard}
         </div>
       ) : null}
       {budgetCard ? <div className="an-msg" data-entry="budget">{budgetCard}</div> : null}
       {refusalLine}
       <div className="an-line" data-next-line>
-        {flagOff ? `Next: ${flagOff.message}` : nextLine(view, plan)}
+        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : nextLine(view, plan)}
       </div>
     </>
   );
 
   /* -------------------------------------------------------------- activity */
-  const controls: RowControl[] = [
+  /* S6-A1 (D-7): on a batch head with the server's pause / resume rows, Pause / Resume act on dispatch (route 13); Stop agent keeps tasks.control STOP only. */
+  const batchControls = batch && (pauseAffordance !== null || resumeAffordance !== null);
+  const pausePending = batchPending["experiments.pause_dispatch"] === true;
+  const resumePending = batchPending["experiments.resume_dispatch"] === true;
+  const controls: RowControl[] = batchControls
+    ? [
+        { name: "Stop agent", label: "Stop agent", state: stopState, variant: "quiet", actionId: "tasks.control", does: STOP_DOES, onClick: () => void conversation.control("STOP") },
+        {
+          name: "Pause",
+          label: "Pause",
+          state: actionState(pauseAffordance, "experiments.pause_dispatch not offered in this session", pausePending ? "pausing · one request per click" : null),
+          variant: "quiet",
+          actionId: "experiments.pause_dispatch",
+          does: "experiments.pause_dispatch · stops new dispatch · runs already sent keep running · never cancels a run",
+          onClick: () => controlDispatch("PAUSE_DISPATCH"),
+        },
+        { name: "Steer", label: "Steer", state: { enabled: false, reason: "steer from the Experiment card · Cheapest check only / first", detail: null }, variant: "quiet" }, // [SUY RA]
+        {
+          name: "Resume",
+          label: "Resume",
+          state: actionState(resumeAffordance, "experiments.resume_dispatch not offered in this session", resumePending ? "resuming · one request per click" : null),
+          variant: "quiet",
+          actionId: "experiments.resume_dispatch",
+          does: "experiments.resume_dispatch · re-checks approval, run budget and unresolved commands · never dispatches, never approves",
+          onClick: () => controlDispatch("RESUME_DISPATCH"),
+        },
+        { name: "Branch", label: "Branch", state: { enabled: false, reason: "branching NOT_ENABLED", detail: null }, variant: "quiet" }, // [SUY RA]
+      ]
+    : [
     { name: "Stop agent", label: "Stop agent", state: stopState, variant: "quiet", actionId: "tasks.control", does: STOP_DOES, onClick: () => void conversation.control("STOP") },
     { name: "Pause", label: "Pause", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
     { name: "Steer", label: "Steer", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
@@ -1001,6 +1693,36 @@ export function VerifyProbe() {
             : { label: "running QuantBT", tone: "teal", detail: `${outcome.run_id ? runLabel(outcome.run_id, runtime) : "run id not published"} · JIT preflight ${attempt.preflight_token ?? "not published"} · ${STOP_NOTE}` };
     localRows.push({ key: `dsa-${attempt.attempt_id}`, at: outcome.at_utc_ms, ...words });
   }
+  /* S6-A1: the batch rows of the moving nodes (attempts, admissions), pacing deferrals, expiry, revocation and control receipts. */
+  if (batch) {
+    for (const node of headNodes) {
+      const current = node.command ? reads[node.command.command_id] ?? null : null;
+      if (!current || current.command_id === read?.command_id) continue;
+      for (const attempt of current.attempts) {
+        if (!attempt.outcome) continue;
+        localRows.push(
+          attempt.outcome.outcome === "OUTCOME_UNKNOWN"
+            ? { key: `dsa-${attempt.attempt_id}`, at: attempt.outcome.at_utc_ms, label: "submit outcome unknown", tone: "gold", detail: `${nodeLabel(node)} · request sent ${utcTime(attempt.sent_at_utc_ms)} · reconciling` }
+            : attempt.outcome.outcome === "RETRYABLE_BEFORE_ADMISSION" || attempt.outcome.outcome === "FAILED_BEFORE_ADMISSION"
+              ? { key: `dsa-${attempt.attempt_id}`, at: attempt.outcome.at_utc_ms, label: attempt.outcome.outcome === "RETRYABLE_BEFORE_ADMISSION" ? "quota limited" : "run blocked", tone: attempt.outcome.outcome === "RETRYABLE_BEFORE_ADMISSION" ? "gold" : "red", detail: `${nodeLabel(node)} · ${attempt.outcome.native_status ?? "no status"} ${attempt.outcome.native_code ?? "no code"}` }
+              : { key: `dsa-${attempt.attempt_id}`, at: attempt.outcome.at_utc_ms, label: "running QuantBT", tone: "teal", detail: `${nodeLabel(node)} · ${attempt.outcome.run_id ? runLabel(attempt.outcome.run_id, runtime) : "run id not published"} · admitted ${utcTime(attempt.outcome.at_utc_ms)}` },
+        );
+      }
+      for (const item of current.reconciles) {
+        localRows.push({ key: `rcl-${item.reconcile_id}`, at: item.at_utc_ms, label: item.answer === "FOUND" ? "running QuantBT" : "submit outcome unknown", tone: item.answer === "FOUND" ? "teal" : "gold", detail: `${nodeLabel(node)} · reconcile · ${item.answer} · ${item.method}${item.run_id ? ` · ${runLabel(item.run_id, runtime)}` : ""}` });
+      }
+    }
+    for (const item of detail?.pacing ?? []) {
+      if (item.decision !== "DEFER") continue;
+      const node = headNodes.find((row) => row.node_id === item.node_id);
+      localRows.push({ key: `pcr-${item.pacing_id}`, at: item.at_utc_ms, label: "waiting for resource", tone: "gold", detail: `${node ? nodeLabel(node) : item.node_id} · ${item.reason_code ?? "DEFER"} · ${item.active.map((run) => `${run.run_id ? runLabel(run.run_id, runtime) : run.command_id} ${run.native_status ?? run.state}`).join(" · ") || "no active run listed"} · nothing submitted` });
+    }
+    if (approval && approval.effective === "EXPIRED" && notStarted > 0) {
+      localRows.push({ key: `exp-${approval.approval_id}`, at: approval.expires_at_utc_ms, label: "awaiting approval", tone: "gold", detail: `${notStarted} not started · approval expired ${utcTime(approval.expires_at_utc_ms)} · review remaining work` });
+    }
+    if (revocation) localRows.push({ key: `rvk-${revocation.revocation_id}`, at: revocation.at_utc_ms, label: "approval revoked", tone: "gold", detail: `${revocation.revocation_id} · ${notStarted} not started · review remaining work · revoke is not cancel` });
+    if (controlReceipt) localRows.push({ key: `ctl-${controlReceipt.control.control_id}`, at: controlReceipt.control.at_utc_ms, label: controlReceipt.effective === "PAUSED" ? "dispatch paused" : "approved", tone: "gold", detail: controlAck(controlReceipt) });
+  }
   for (const item of reconciles) {
     localRows.push({
       key: `rcl-${item.reconcile_id}`,
@@ -1016,7 +1738,12 @@ export function VerifyProbe() {
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
         {conversation.controlNote ? <span className="mono an-note" role="status">{conversation.controlNote}</span> : null}
-        <span className="mono an-note" style={{ fontStyle: "italic" }}>{CANCEL_LINE}</span>
+        {batch && controlReceipt ? (
+          <span className="mono an-note" data-control-ack>
+            {controlAck(controlReceipt)}
+          </span>
+        ) : null}
+        <span className="mono an-note" style={{ fontStyle: "italic" }}>{cancelOpen ? "cancel run · from QuantBT Results · asks for confirmation" : CANCEL_LINE}</span>
       </div>
       <div data-activity-list>
         {projection.activity.map((row, index) => (
@@ -1049,8 +1776,13 @@ export function VerifyProbe() {
   );
 
   /* --------------------------------------------------------------- context */
+  const selectedLabel = selectedNode ? nodeLabel(selectedNode) : null; // S6-A1: the selected node on header, Context and @run
   const runRow = runId
-    ? { v: `${runLabel(runId, runtime)} · ${status ?? "status NOT_PUBLISHED"}${evidence && evidence.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}`, absent: false, title: "run named by the run authority receipt" }
+    ? {
+        v: `${runLabel(runId, runtime)}${selectedLabel ? ` · ${selectedLabel}` : ""} · ${selectedNode?.state === "REUSED" ? "REUSED" : status ?? "status NOT_PUBLISHED"}${evidence && evidence.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}`,
+        absent: false,
+        title: selectedNode?.state === "REUSED" ? "declared exact reuse · no new run" : "run named by the run authority receipt",
+      }
     : { v: "UNBOUND", absent: true, title: "nothing selected · no run yet" };
   const contextPanel = (
     <div style={{ padding: "8px 12px" }} data-context-panel>
@@ -1059,7 +1791,8 @@ export function VerifyProbe() {
       <Kv k="plan" v={plan ? `${plan.plan_revision_id} · rev ${plan.seq} · ${plan.compilation_status}` : "NO_PLAN"} absent={plan === null} width={64} />
       <Kv k="approval" v={approval ? `approved ${utcTime(approval.issued_at_utc_ms)} · ${approval.effective}` : "NONE"} absent={approval === null} width={64} />
       <Kv k="run" v={runRow.v} absent={runRow.absent} title={runRow.title} width={64} />
-      <Kv k="compute" v={counts ? countsLine(counts.counts) : "NOT_PUBLISHED"} absent={counts === null} title={COUNTS_TITLE} width={64} />
+      {batch && selectedNode ? <Kv k="selected" v={nodePosition(headNodes, selectedNode.node_id)} title={`${nodePosition(headNodes, selectedNode.node_id)} · ${snapshot?.selected.selection_source ?? "LATEST_EXPERIMENT"}${snapshot?.selected.selection_absence ? ` · ${snapshot.selected.selection_absence}` : ""}`} width={64} /> : null}
+      <Kv k="compute" v={countsText ?? "NOT_PUBLISHED"} absent={countsText === null} title={countsText ? countsTitle(countsText) : COUNTS_TITLE} width={64} />
       <button type="button" className="an-btn quiet mono" style={{ marginTop: 8 }} title="binding details · digests, receipts, tools called · no compute" onClick={() => setDetailsOpen(true)}>
         Details ›
       </button>
@@ -1067,14 +1800,33 @@ export function VerifyProbe() {
   );
 
   /* ------------------------------------------------------------- details */
-  const node = plan?.nodes[0] ?? null;
+  const node = (batch ? plan?.nodes.find((item) => item.node_id === selectedNodeId) : null) ?? plan?.nodes[0] ?? null;
+  const batchSpecWindows = batch && plan && "window_sets" in plan.spec ? plan.spec.window_sets : null;
+  const windowsText = probeSpec?.windows
+    ? `is ${probeSpec.windows.is.start} → ${probeSpec.windows.is.end_exclusive} · oos ${probeSpec.windows.oos.start} → ${probeSpec.windows.oos.end_exclusive} · holdout ${probeSpec.windows.holdout.start} → ${probeSpec.windows.holdout.end_exclusive}`
+    : batchSpecWindows
+      ? batchSpecWindows.map((set) => `${set.window_key} is ${set.windows.is.start} → ${set.windows.is.end_exclusive} · oos ${set.windows.oos.start} → ${set.windows.oos.end_exclusive} · holdout ${set.windows.holdout.start} → ${set.windows.holdout.end_exclusive}`).join(" · ")
+      : null;
+  const revokeLines = revokeBody(headNodes);
+  const revokeButton = batch ? (
+    revokeAffordance ? (
+      <span className="an-action" data-action-id="approvals.revoke">
+        <button type="button" className="an-btn quiet" disabled={!revokeAffordance.enabled || batchPending["approvals.revoke"] === true} title="approvals.revoke · stops undispatched nodes · admitted runs continue · revoke is not cancel" onClick={() => setConfirm("revoke")} data-revoke>
+          {REVOKE_LABEL}
+        </button>
+        {!revokeAffordance.enabled ? <span className="an-reason mono" data-reason>{reasonText(revokeAffordance.reason_code)}</span> : null}
+      </span>
+    ) : (
+      <AbsentAction label={REVOKE_LABEL} reason={approval ? "approvals.revoke not offered in this session" : "no approval to revoke"} variant="quiet" />
+    )
+  ) : null;
   const details = detailsOpen ? (
     <Drawer label="Details" title={`Details · ${plan?.plan_revision_id ?? "no plan"}`} onClose={() => setDetailsOpen(false)}>
       <DrawerSection title="binding">
         <Kv k="alpha" v={sourceLabel ?? "UNBOUND"} absent={sourceLabel === null} width={96} />
         <Kv k="plan" v={plan ? `${plan.plan_revision_id} · ${plan.compilation_status} · ${plan.protocol.kind}` : "NO_PLAN"} absent={plan === null} width={96} />
         <Kv k="data" v={plan?.spec.data ? `${plan.spec.data.dataset_id} · ${plan.spec.data.symbol} ${plan.spec.data.timeframe}` : "NOT_RESOLVED"} absent={!plan?.spec.data} width={96} />
-        <Kv k="windows" v={plan?.spec.windows ? `is ${plan.spec.windows.is.start} → ${plan.spec.windows.is.end_exclusive} · oos ${plan.spec.windows.oos.start} → ${plan.spec.windows.oos.end_exclusive} · holdout ${plan.spec.windows.holdout.start} → ${plan.spec.windows.holdout.end_exclusive}` : "NOT_RESOLVED"} absent={!plan?.spec.windows} width={96} />
+        <Kv k="windows" v={windowsText ? `${windowsText} · fixed windows · no folds` : "NOT_RESOLVED"} absent={windowsText === null} width={96} />
         <Kv k="engine" v={nativeField(node?.requested_spec ?? null, ["client", "engine_release_id"]) ?? "NOT_RESOLVED"} absent={nativeField(node?.requested_spec ?? null, ["client", "engine_release_id"]) === null} width={96} />
         <Kv k="digest" v={plan?.execution_manifest_digest ?? "not compiled"} absent={!plan?.execution_manifest_digest} width={96} />
         <Kv k="spec digest" v={node?.requested_spec_digest ?? "no node"} absent={node === null} width={96} />
@@ -1090,10 +1842,24 @@ export function VerifyProbe() {
           <Kv key={item.reconcile_id} k="reconcile" v={`${item.reconcile_id} · ${item.method} · ${item.answer}`} width={96} />
         ))}
       </DrawerSection>
+      {batch && plan ? <ComparisonsSection plan={plan} /> : null}
+      {batch ? <GrantSection approval={approval} revocation={revocation} revoke={revokeButton} /> : null}
+      {batch && revokeReceipt ? (
+        <div className="mono an-note" data-revoke-ack>
+          {revokeAck(revokeReceipt)}
+        </div>
+      ) : null}
       <DrawerSection title="audit">
         <Kv k="approvals" v={approval ? `${approval.plan_revision_id} · ${approval.actor_user_id} · approved ${utcTime(approval.issued_at_utc_ms)} · digest ${approval.execution_manifest_digest}` : "none"} absent={approval === null} width={96} />
         <Kv k="effective" v={approval ? `${approval.effective} · until ${utcTime(approval.expires_at_utc_ms)}` : "NONE"} absent={approval === null} width={96} />
-        <Kv k="cancel run" v="NOT_AVAILABLE · Run Progress only" absent width={96} />
+        {batch && (detail?.pacing ?? []).length > 0 ? (
+          <Kv k="pacing" v={(detail?.pacing ?? []).map((item) => `${item.pacing_id} · ${item.decision}${item.reason_code ? ` ${item.reason_code}` : ""} · limit ${item.limit}`).join(" · ")} title="AI-side pacing receipts · the upstream queue position is NOT_PUBLISHED · BR-12" width={96} />
+        ) : null}
+        {cancelSummary || cancelReceipt ? (
+          <Kv k="cancel run" v={cancelReceipt ? `${cancelReceipt.cancel_id} · ${nativeField(cancelReceipt.upstream, ["status"]) ?? "status not published"}` : `${cancelSummary?.cancel_id} · ${cancelSummary?.outcome}`} width={96} />
+        ) : (
+          <Kv k="cancel run" v={cancelOpen ? "available from QuantBT Results · asks for confirmation" : "NOT_AVAILABLE · Run Progress only"} absent={!cancelOpen} width={96} />
+        )}
       </DrawerSection>
     </Drawer>
   ) : null;
@@ -1102,13 +1868,22 @@ export function VerifyProbe() {
   const composerChips: ComposerChip[] = [
     { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null },
     { label: "@source", title: () => (sourceLabel ? `@source → ${sourceLabel}` : "@source · UNBOUND · no source"), on: () => sourceLabel !== null },
-    { label: "@run", title: () => (runId ? `@run → ${runLabel(runId, runtime)} · ${status ?? "status NOT_PUBLISHED"}${evidence?.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}` : "@run · UNBOUND · no run selected"), on: () => runId !== null },
-    { label: "@window", title: () => (plan?.spec.windows ? `@window → ${plan.spec.windows.is.start} → ${plan.spec.windows.holdout.end_exclusive} · fixed windows · no folds` : "@window · NOT_RESOLVED"), on: () => Boolean(plan?.spec.windows) },
-    { label: "@experiment", title: () => (plan ? `@experiment → ${plan.plan_revision_id} · ${approval ? `approved ${approvedAt} · ${approval.effective}` : plan.compilation_status}` : "@experiment · NO_PLAN"), on: () => plan !== null },
+    { label: "@run", title: () => (runId ? `@run → ${runLabel(runId, runtime)}${selectedLabel ? ` · ${selectedLabel}` : ""} · ${selectedNode?.state === "REUSED" ? "REUSED" : status ?? "status NOT_PUBLISHED"}${evidence?.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}` : "@run · UNBOUND · no run selected"), on: () => runId !== null },
+    {
+      label: "@window",
+      title: () =>
+        probeSpec?.windows
+          ? `@window → ${probeSpec.windows.is.start} → ${probeSpec.windows.holdout.end_exclusive} · fixed windows · no folds`
+          : batchSpecWindows
+            ? `@window → ${batchSpecWindows.map((set) => `${set.window_key} · ${set.windows.is.start} → ${set.windows.holdout.end_exclusive}`).join(" · ")} · fixed windows · no folds`
+            : "@window · NOT_RESOLVED",
+      on: () => Boolean(probeSpec?.windows) || batchSpecWindows !== null,
+    },
+    { label: "@experiment", title: () => (plan ? `@experiment → ${plan.plan_revision_id} · ${approval ? `approved ${approvedAt} · ${approval.effective}` : plan.compilation_status}${batch && countsText ? ` · ${countsText}` : ""}` : "@experiment · NO_PLAN"), on: () => plan !== null },
   ];
   const composerActions = (
     <>
-      <AbsentAction label="Quick QuantBT probe" reason={plan ? `covered by Experiment #${plan.seq}` : "pick a registered version first"} does="experiments.prepare" variant="quiet" />
+      <AbsentAction label="Quick QuantBT probe" reason={plan ? (batch ? "covered by the batch" : `covered by Experiment #${plan.seq}`) : "pick a registered version first"} does="experiments.prepare" variant="quiet" />
       <AbsentAction label="Find counterexamples" reason="after the run" variant="quiet" />
       <AbsentAction label="Send to full verification" reason="no evidence yet" variant="quiet" />
     </>
@@ -1127,7 +1902,7 @@ export function VerifyProbe() {
       screenId="04 Verify with QuantBT"
       currentStep="04"
       activity={chip}
-      selectedWork={`selected · ${plan ? plan.plan_revision_id : "nothing"} · ${runId ? runLabel(runId, runtime) : "run UNBOUND"}`}
+      selectedWork={`selected · ${plan ? plan.plan_revision_id : "nothing"}${selectedLabel ? ` · ${selectedLabel}` : ""} · ${runId ? runLabel(runId, runtime) : "run UNBOUND"}`}
       identityHead={identityHead}
       identityRest={identityRest}
       headerCta={headerCta}
@@ -1141,7 +1916,7 @@ export function VerifyProbe() {
       inspector={inspector}
       toolbar={toolbar}
       centre={centre}
-      dockStatus={resultsStatus(view)}
+      dockStatus={batch && (bView === "waiting" || nodeV === "waiting") ? RESULTS_WAITING : resultsStatus(view)}
       dockTabs={dockTabs}
       dockLead={null}
       initialDockTab="results"
@@ -1158,6 +1933,31 @@ export function VerifyProbe() {
             {liveText}
           </div>
           {details}
+          {/* S6-A1 (Q-05, Q-06): confirm dialogs name what stops and what does not; focus goes to the safe button. */}
+          {confirm === "revoke" && approval ? (
+            <ConfirmDialog
+              label="Revoke approval"
+              title={`${REVOKE_LABEL} · ${approval.approval_id} · ${approval.effective} until ${utcTime(approval.expires_at_utc_ms)}`}
+              lines={[revokeLines.stops, revokeLines.continues, "revoke is not cancel · a new revision asks a new approval"]}
+              confirmLabel={REVOKE_LABEL}
+              safeLabel="Keep approval"
+              pending={batchPending["approvals.revoke"] === true}
+              onConfirm={revokeApproval}
+              onCancel={() => setConfirm(null)}
+            />
+          ) : null}
+          {confirm === "cancel" && resultsCommand && resultsRun ? (
+            <ConfirmDialog
+              label="Cancel run"
+              title={`cancel run · ${runLabel(resultsRun, runtime)}${resultsNode ? ` · ${nodeLabel(resultsNode)}` : ""}`}
+              lines={["asks the run authority to cancel this run · its answer is shown verbatim", "Stop agent does not cancel the run · revoke and pause do not either"]}
+              confirmLabel="cancel run"
+              safeLabel="Keep running"
+              pending={batchPending["research.cancel_run"] === true}
+              onConfirm={() => cancelRun(resultsCommand)}
+              onCancel={() => setConfirm(null)}
+            />
+          ) : null}
         </>
       }
     />

@@ -198,6 +198,19 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_RETRY_NOT_YET: "retry after TTL · no automatic retry",
   AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE: "nothing to reconcile · the outcome is known",
   // end S5-A1
+  // S6-A1
+  /* S6-B1 (DX-173…DX-180, DX-186): batch affordances; spec 04 §8.4 words where it has them. */
+  AI_NATIVE_REASON_DISPATCH_PAUSED: "dispatch paused · Resume, then Run the rest",
+  AI_NATIVE_REASON_NOT_PAUSED: "dispatch is not paused · nothing to resume",
+  AI_NATIVE_REASON_APPROVAL_REVOKED: "APPROVAL_REVOKED · Review remaining work · new approval",
+  AI_NATIVE_REASON_PACING_RUN_ACTIVE: "another AI run is active · one node per request",
+  AI_NATIVE_REASON_NOTHING_REMAINING: "nothing left to run in this plan",
+  AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED: "RUN_BUDGET_EXHAUSTED · the session run budget is used · nothing dispatched",
+  AI_NATIVE_REASON_REUSE_UNAVAILABLE: "REUSE_UNAVAILABLE · PAUSE_FOR_REVIEW · no fresh run replaces it",
+  AI_NATIVE_REASON_STEER_NOT_APPLICABLE: "nothing to steer · no node of this plan is still to run",
+  AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE: "cancel run · NOT_AVAILABLE · Run Progress only",
+  AI_NATIVE_REASON_RUN_TERMINAL: "the run is terminal · nothing to cancel",
+  // end S6-A1
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */

@@ -1972,3 +1972,96 @@ a.an-btn:hover {
   text-overflow: clip;
 }
 /* end S5-A1 */
+
+/* S6-A1 · 04 batch: node table, attention list, plan JSON, comparisons, confirm dialog (tokens only; long values wrap, never truncate) */
+.an-batch-table-wrap {
+  margin-top: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.an-batch-table {
+  font-size: 10.5px;
+}
+.an-batch-table caption {
+  caption-side: top;
+  text-align: left;
+  padding: 4px 0;
+  font-size: 10px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-batch-table th,
+.an-batch-table td {
+  padding: 4px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.an-batch-table tr[data-selected] td {
+  background: var(--accent-soft);
+}
+.an-root button.an-batch-select[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.an-batch-attention {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.an-batch-attention-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.an-batch-json {
+  margin-top: 8px;
+}
+.an-batch-json summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-batch-json pre {
+  margin: 4px 0 0;
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper-sunken);
+  border: 1px solid var(--line-soft);
+}
+.an-batch-comparison {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-confirm-panel {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 32px));
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-confirm-title {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.an-confirm-line {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+/* end S6-A1 */

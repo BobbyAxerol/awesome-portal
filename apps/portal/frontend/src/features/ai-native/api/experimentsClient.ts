@@ -40,6 +40,19 @@ import type {
   AiNativeExperimentsErrorDetails,
   AiNativePlanCompileRequest,
   AiNativePlanRevision,
+  // S6-A1
+  AiNativeApprovalRevokeRequest,
+  AiNativeCommandRunCancelRequest,
+  AiNativeControlReceipt,
+  AiNativeDispatchRemainingRequest,
+  AiNativeDispatchRemainingResult,
+  AiNativeExperimentControlRequest,
+  AiNativePlanSteerRequest,
+  AiNativeRemainingPlanRequest,
+  AiNativeRevokeReceipt,
+  AiNativeRunCancelReceipt,
+  SessionSnapshot,
+  // end S6-A1
 } from "./types";
 
 /** A refusal of an experiments route with its typed details (never parsed from the message). */
@@ -154,4 +167,38 @@ export const experimentsApi = {
   /** Route 9 `aiNativeCommandRetryDispatchV1` (`commands.retry_dispatch`) — the same command and client intent, after `retry_after` only. */
   retryDispatch: (commandId: string, body: AiNativeCommandRetryDispatchRequest, signal?: AbortSignal) =>
     write<AiNativeCommandRetryDispatchResult>(`${AI_NATIVE_API}/commands/${seg(commandId)}/dispatch`, body, signal),
+
+  // S6-A1 · routes 10…15 and the explicit selection (S6_COMMON §Routes; routes 3 / 4 / 6 widen through the contract types above)
+  /** Route 10 `aiNativeRemainingPlanV1` (`experiments.review_remaining`) — a new revision for the not-started nodes; carried keys unchanged. */
+  remainingPlan: (experimentId: string, body: AiNativeRemainingPlanRequest, signal?: AbortSignal) =>
+    write<AiNativePlanRevision>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/remaining-plan`, body, signal),
+
+  /** Route 11 `aiNativePlanSteerV1` (`experiments.steer`) — `Cheapest check only` / `first`: a new revision that asks a new approval. */
+  steer: (experimentId: string, body: AiNativePlanSteerRequest, signal?: AbortSignal) =>
+    write<AiNativePlanRevision>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/steer`, body, signal),
+
+  /** Route 12 `aiNativeExperimentDispatchRemainingV1` (`experiments.dispatch_remaining`) — one node per request, `202 · dispatch intent · not a run`. */
+  dispatchRemaining: (experimentId: string, body: AiNativeDispatchRemainingRequest, signal?: AbortSignal) =>
+    write<AiNativeDispatchRemainingResult>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/dispatch`, body, signal),
+
+  /** Route 13 `aiNativeExperimentControlV1` (`experiments.pause_dispatch` / `resume_dispatch`) — the acknowledgment receipt; never cancels a run. */
+  control: (experimentId: string, body: AiNativeExperimentControlRequest, signal?: AbortSignal) =>
+    write<AiNativeControlReceipt>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/controls`, body, signal),
+
+  /** Route 14 `aiNativeApprovalRevokeV1` (`approvals.revoke`) — undispatched nodes stop; admitted runs continue. Revoke is not cancel. */
+  revoke: (approvalId: string, body: AiNativeApprovalRevokeRequest, signal?: AbortSignal) =>
+    write<AiNativeRevokeReceipt>(`${AI_NATIVE_API}/approvals/${seg(approvalId)}/revoke`, body, signal),
+
+  /** Route 15 `aiNativeCommandRunCancelV1` (`research.cancel_run`) — the upstream cancel answer verbatim; the command state never changes. */
+  cancelRun: (commandId: string, body: AiNativeCommandRunCancelRequest, signal?: AbortSignal) =>
+    write<AiNativeRunCancelReceipt>(`${AI_NATIVE_API}/commands/${seg(commandId)}/cancel-run`, body, signal),
+
+  /** Snapshot with an explicit selection (DX-184): `experiment_id` + `node_id` query, checked by the server, never persisted (BR-78). */
+  selectionSnapshot: (sessionId: string, options: { viewContextId: string; experimentId: string; nodeId: string | null; etag?: string | null; signal?: AbortSignal }) =>
+    read<SessionSnapshot>(
+      `${AI_NATIVE_API}/sessions/${seg(sessionId)}/snapshot${query({ view_context_id: options.viewContextId, experiment_id: options.experimentId, node_id: options.nodeId })}`,
+      options.etag,
+      options.signal,
+    ),
+  // end S6-A1
 } as const;

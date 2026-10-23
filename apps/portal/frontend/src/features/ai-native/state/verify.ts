@@ -26,7 +26,7 @@
  * metric.
  */
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { iso } from "../../../research/utcMinute";
 import { NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
@@ -50,6 +50,7 @@ import type {
   AiNativeProbeSpecInput,
   AiNativeReconcileReceipt,
   AiNativeRegistrationReceipt,
+  AiNativeBatchSpec,
 } from "../api/types";
 import type { ChipTone } from "./axes";
 import { unsupported } from "./axes";
@@ -410,7 +411,7 @@ export function stageChips(input: {
   const { view, plan, command, registration } = input;
   /* S5-A1 F2: no plan yet → one typed absence, no register / run steps of a plan that does not exist. */
   if (plan === null) return [{ key: "plan", label: "no plan yet", tone: "grey", endpoint: "no plan · nothing to call", detail: "no plan yet · pick a registered version or Prepare experiment on 03" }];
-  const source = plan?.spec.source ?? null;
+  const source = plan ? specSource(plan.spec) : null; // S6-A1: a batch reads its baseline config's source
   const attempts = command && "attempts" in command ? command.attempts : [];
   const facts = attemptFacts(attempts);
   const quota = quotaFacts(command);
@@ -738,9 +739,9 @@ export function heldCopy<T>(body: T): Held<T> {
   return { body, etag: null, unchanged: 0 };
 }
 
-function useRead<T>(key: readonly unknown[], enabled: boolean, read: (etag: string | null, signal: AbortSignal) => Promise<Fresh<T>>, poll?: (body: T) => boolean) {
-  const client = useQueryClient();
-  return useQuery({
+/** S6-A1: the options of one revalidatable read (ETag, `304` keeps the held copy, S5 backoff), shared by `useRead` and the batch command reads. */
+export function readOptions<T>(client: QueryClient, key: readonly unknown[], enabled: boolean, read: (etag: string | null, signal: AbortSignal) => Promise<Fresh<T>>, poll?: (body: T) => boolean) {
+  return {
     queryKey: key,
     enabled,
     retry: false,
@@ -760,7 +761,12 @@ function useRead<T>(key: readonly unknown[], enabled: boolean, read: (etag: stri
       if (again === NOT_MODIFIED) throw new Error("The read answered 304 with no copy held.");
       return { ...again, unchanged: 0 };
     },
-  });
+  };
+}
+
+function useRead<T>(key: readonly unknown[], enabled: boolean, read: (etag: string | null, signal: AbortSignal) => Promise<Fresh<T>>, poll?: (body: T) => boolean) {
+  const client = useQueryClient();
+  return useQuery(readOptions(client, key, enabled, read, poll));
 }
 
 export function useExperimentList(actor: string, workspace: string, sessionId: string | null, enabled: boolean) {
@@ -790,3 +796,24 @@ export function useCommandRead(actor: string, workspace: string, commandId: stri
     keepPolling,
   );
 }
+
+// S6-A1
+/* ------------------------------------------------------ plan spec kinds */
+
+/** True for a `FIXED_WINDOW_BATCH` spec (S6-B1 DX-166); the S5 probe spec has no `kind`. */
+export function isBatchSpec(spec: AiNativePlanRevision["spec"]): spec is AiNativeBatchSpec {
+  return (spec as { kind?: unknown }).kind === "FIXED_WINDOW_BATCH";
+}
+
+/** The probe spec of a plan, or null for a batch. */
+export function probeSpecOf(plan: AiNativePlanRevision | null): AiNativeProbeSpec | null {
+  return plan && !isBatchSpec(plan.spec) ? plan.spec : null;
+}
+
+/** The source a plan binds: the probe's, or the batch baseline config's (else its first config). */
+export function specSource(spec: AiNativePlanRevision["spec"]): AiNativeProbeSpec["source"] | null {
+  if (!isBatchSpec(spec)) return spec.source;
+  const baseline = spec.configs.find((config) => config.config_key === spec.baseline_config_key) ?? spec.configs[0] ?? null;
+  return baseline ? baseline.source : null;
+}
+// end S6-A1

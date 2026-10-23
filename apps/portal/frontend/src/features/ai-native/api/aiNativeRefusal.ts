@@ -151,6 +151,28 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   PROBE_PINS_INVALID: "INVALID",
   PLAN_SETUP_UNAVAILABLE: "UNAVAILABLE",
   // end S5-A1
+  // S6-A1
+  /* S6-B1 (S6_COMMON §Error codes): batch, steer, remaining, Run the rest, controls, revoke, in-04 cancel; screen 04 words them in BATCH_COPY. */
+  AI_NATIVE_BATCH_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_RUN_CANCEL_NOT_ENABLED: "NOT_ENABLED",
+  APPROVAL_NOT_READABLE: "NOT_FOUND",
+  STEER_NOT_APPLICABLE: "SUPERSEDED",
+  REMAINING_NOT_APPLICABLE: "SUPERSEDED",
+  /* A declared reuse is no longer exact: the plan pauses for review, nothing to retry as it stands. */
+  REUSE_UNAVAILABLE: "INVALID",
+  RUN_BUDGET_EXHAUSTED: "CAPACITY",
+  NOTHING_TO_DISPATCH: "NOT_RETRYABLE",
+  DISPATCH_PACING_ACTIVE: "CAPACITY",
+  DISPATCH_PAUSED: "SUPERSEDED",
+  APPROVAL_REVOKED: "SUPERSEDED",
+  APPROVAL_NOT_REVOCABLE: "SUPERSEDED",
+  CONTROL_SEQ_CONFLICT: "REVISION_CONFLICT",
+  CONTROL_NOT_APPLICABLE: "NOT_RETRYABLE",
+  RUN_CANCEL_NOT_APPLICABLE: "NOT_RETRYABLE",
+  RUN_CANCEL_REFUSED: "INVALID",
+  BATCH_SPEC_INVALID: "INVALID",
+  STEER_SELECTION_INVALID: "INVALID",
+  // end S6-A1
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -259,6 +281,36 @@ export function reconcileRefusalLine(error: unknown, commandState: string | null
 }
 // end S5-A1
 
+// S6-A1
+/**
+ * S6-A1 · screen 04 batch: the batch codes keep the kind above (state, retry)
+ * and read their own words where spec 04 §8.4 / §9 has a string
+ * (`APPROVAL_EXPIRED`, `PAUSE_FOR_REVIEW`, `NOT_PUBLISHED`); the others name
+ * what did not happen and the next valid action. Never the server's text; a
+ * refused write never claims a run, a pause, a revoke or a cancel.
+ */
+export const BATCH_COPY = {
+  batchNotEnabled: "Batch experiments are not enabled here · nothing was sent · the single probe still works",
+  cancelNotEnabled: "cancel run · NOT_AVAILABLE · Run Progress only",
+  approvalNotReadable: "This approval cannot be shown here.",
+  steerNotApplicable: "nothing to steer · no node of this plan is still to run · nothing was compiled",
+  remainingNotApplicable: "nothing remains to review · every node ran, was reused or is still tracked",
+  reuseUnavailable: "REUSE_UNAVAILABLE · PAUSE_FOR_REVIEW · a declared reuse is no longer exact · no fresh run replaces it · nothing was approved",
+  runBudgetExhausted: "RUN_BUDGET_EXHAUSTED · the session run budget cannot hold these runs · nothing was approved · no fallback",
+  nothingToDispatch: "nothing to dispatch · every approved node was sent, reused or skipped",
+  pacingActive: "another AI run is still active · one node per request · nothing was sent",
+  dispatchPaused: "DISPATCH_PAUSED · resume first · nothing was sent",
+  approvalRevoked: "APPROVAL_REVOKED · Review remaining work · a new revision asks a new approval",
+  approvalNotRevocable: "the approval is not valid any more · nothing was revoked",
+  controlMoved: "dispatch control changed in another view · reload · nothing was applied",
+  controlNotApplicable: "this control does not apply now · nothing was applied",
+  cancelNotApplicable: "no linked run to cancel · nothing was sent",
+  cancelRefused: "RUN_CANCEL_REFUSED · the run authority refused the cancel · the run status is unchanged",
+  batchSpecInvalid: "batch spec refused · nothing was compiled",
+  steerSelectionInvalid: "the cheapest node cannot be determined · pick the nodes · nothing was compiled",
+} as const;
+// end S6-A1
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -291,6 +343,26 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   COMMAND_NOT_RETRYABLE: EXPERIMENT_COPY.notRetryable,
   RECONCILE_NOT_APPLICABLE: EXPERIMENT_COPY.notRetryable,
   // end S5-A1
+  // S6-A1
+  AI_NATIVE_BATCH_NOT_ENABLED: BATCH_COPY.batchNotEnabled,
+  AI_NATIVE_RUN_CANCEL_NOT_ENABLED: BATCH_COPY.cancelNotEnabled,
+  APPROVAL_NOT_READABLE: BATCH_COPY.approvalNotReadable,
+  STEER_NOT_APPLICABLE: BATCH_COPY.steerNotApplicable,
+  REMAINING_NOT_APPLICABLE: BATCH_COPY.remainingNotApplicable,
+  REUSE_UNAVAILABLE: BATCH_COPY.reuseUnavailable,
+  RUN_BUDGET_EXHAUSTED: BATCH_COPY.runBudgetExhausted,
+  NOTHING_TO_DISPATCH: BATCH_COPY.nothingToDispatch,
+  DISPATCH_PACING_ACTIVE: BATCH_COPY.pacingActive,
+  DISPATCH_PAUSED: BATCH_COPY.dispatchPaused,
+  APPROVAL_REVOKED: BATCH_COPY.approvalRevoked,
+  APPROVAL_NOT_REVOCABLE: BATCH_COPY.approvalNotRevocable,
+  CONTROL_SEQ_CONFLICT: BATCH_COPY.controlMoved,
+  CONTROL_NOT_APPLICABLE: BATCH_COPY.controlNotApplicable,
+  RUN_CANCEL_NOT_APPLICABLE: BATCH_COPY.cancelNotApplicable,
+  RUN_CANCEL_REFUSED: BATCH_COPY.cancelRefused,
+  BATCH_SPEC_INVALID: BATCH_COPY.batchSpecInvalid,
+  STEER_SELECTION_INVALID: BATCH_COPY.steerSelectionInvalid,
+  // end S6-A1
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

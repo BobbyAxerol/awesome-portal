@@ -102,6 +102,12 @@ export const aiNativeKeys = {
   command: (actor: ActorId, workspace: WorkspaceKey, commandId: string) =>
     [...root(actor, workspace), "command", commandId] as const,
   // end S5-A1
+
+  // S6-A1 · 04 batch (DX-184 explicit selection)
+  /** The snapshot of one session + view context read with an explicit selected experiment / node (never persisted, BR-78). */
+  selectionSnapshot: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, viewContextId: string, experimentId: string, nodeId: string | null) =>
+    [...root(actor, workspace), "snapshot", sessionId, viewContextId, "selection", experimentId, nodeId ?? "@default-node"] as const,
+  // end S6-A1
 } as const;
 
 /** True when a cached key still belongs to the current identity. */

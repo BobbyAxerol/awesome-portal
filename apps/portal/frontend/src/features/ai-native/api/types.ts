@@ -269,3 +269,39 @@ export type AiNativeCommandRetryDispatchResult = S["AiNativeCommandRetryDispatch
 export type AiNativeExperimentsErrorBody = S["AiNativeExperimentsError"];
 export type AiNativeExperimentsErrorDetails = NonNullable<AiNativeExperimentsErrorBody["details"]>;
 // end S5-A1
+
+/* ------------------------------------------------------------- S6-A1 · 04
+ *
+ * Screen 04 batch (S6_COMMON DX-166…DX-187 frozen contract) as S6-B1
+ * generated it: batch specs, node views with derived states, counts in seven
+ * parts, run budget, dispatch control, pacing / control / revoke / cancel
+ * receipts, Run the rest, steer and remaining-plan requests, the explicit
+ * selection. Aliases only.
+ */
+// S6-A1
+export type AiNativeBatchSpec = S["AiNativeBatchSpec"];
+export type AiNativeBatchConfig = S["AiNativeBatchConfig"];
+export type AiNativeBatchComparison = S["AiNativeBatchComparison"];
+export type AiNativeNodeView = S["AiNativeNodeView"];
+export type AiNativeNodeState = S["AiNativeNodeState"];
+export type AiNativeNodeAttention = S["AiNativeNodeAttention"];
+export type AiNativeExperimentCounts = S["AiNativeExperimentCounts"];
+export type AiNativeRunBudget = S["AiNativeRunBudget"];
+export type AiNativeDispatchControl = S["AiNativeDispatchControl"];
+export type AiNativePacingReceipt = S["AiNativePacingReceipt"];
+export type AiNativeApprovalRevocation = S["AiNativeApprovalRevocation"];
+export type AiNativeRunCancelSummary = S["AiNativeRunCancelSummary"];
+export type AiNativeReuseVerification = S["AiNativeReuseVerification"];
+export type AiNativeControlReceipt = S["AiNativeControlReceipt"];
+export type AiNativeRevokeReceipt = S["AiNativeRevokeReceipt"];
+export type AiNativeRunCancelReceipt = S["AiNativeRunCancelReceipt"];
+export type AiNativeDispatchRemainingResult = S["AiNativeDispatchRemainingResult"];
+export type AiNativeRemainingPlanRequest = S["AiNativeRemainingPlanRequest"];
+export type AiNativePlanSteerRequest = S["AiNativePlanSteerRequest"];
+export type AiNativeSteer = S["AiNativeSteer"];
+export type AiNativeDispatchRemainingRequest = S["AiNativeDispatchRemainingRequest"];
+export type AiNativeExperimentControlRequest = S["AiNativeExperimentControlRequest"];
+export type AiNativeApprovalRevokeRequest = S["AiNativeApprovalRevokeRequest"];
+export type AiNativeCommandRunCancelRequest = S["AiNativeCommandRunCancelRequest"];
+export type AiNativeSelected = S["Selected"];
+// end S6-A1
