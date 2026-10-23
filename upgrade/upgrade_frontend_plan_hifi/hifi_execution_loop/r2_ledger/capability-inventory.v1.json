@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 299,
+ "route_count": 308,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2744,6 +2744,96 @@
    "consumer": "FRONTEND",
    "unused_capability": true,
    "evidence": "S4-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): registered upstream versions (as the Portal user; UNAVAILABLE with a typed absence on refusal) and workspace drafts, never merged; ETag revalidated. No browser consumer in this package; the S4 screen 02 / 03 packages consume it (unused_capability until then).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): creates an experiment for a registered source (03 Prepare experiment, 02 Quick QuantBT probe, 04 picker); origin + CSRF; idempotency key. Consumed by screens 02 / 03 / 04 (features/ai-native/api/experimentsClient.ts).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/experiments",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): experiments of the workspace, ETag revalidated. Consumed by screen 04 (features/ai-native/api/experimentsClient.ts).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/experiments/:experimentId",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): one experiment with its plan head, approval and command summary; ETag. Consumed by screen 04.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/plans",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): compiles a plan revision on the user's session from upstream setup options, atlas and catalog (no preflight); CAS on the plan head (409 PLAN_HEAD_CONFLICT); origin + CSRF. Consumed by screen 04 Check plan.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/plans/:planRevisionId",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): one compiled plan revision (missing inputs, refusals verbatim, budget, comparability); ETag. Consumed by screen 04.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/approvals",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B1/B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default, FEATURE_AI_NATIVE_DISPATCH off by default): one approval per exact plan revision bound to its digest; dispatch runs synchronously inside the request with the approving user's session and a bounded timeout (Q-02), answer 202 dispatch intent, not a run; ADMIN-only upstream run create; origin + CSRF; idempotency key. Consumed by screen 04 Approve & run.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/commands/:commandId",
+   "controller": "ai-native/experiments/dispatch/commands.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): dispatch command read with attempts, outcomes, reconcile receipts and a live progress / evidence observation; ETag. Consumed by screen 04 polling.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/commands/:commandId/reconcile",
+   "controller": "ai-native/experiments/dispatch/commands.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): reconcile an OUTCOME_UNKNOWN command (run id verify, command lookup unavailable BR-14, same-intent re-POST while the preflight is fresh); owner only; 409 while a dispatch lease is live; origin + CSRF. Consumed by screen 04 (automatic up to 3 times, then manual).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/commands/:commandId/dispatch",
+   "controller": "ai-native/experiments/dispatch/commands.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S5-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): retry dispatch after WAITING_RESOURCE once the retry deadline passed; owner only; never automatic; origin + CSRF. Consumed by screen 04 Retry dispatch.",
    "owner": "claude",
    "test_owner": "claude"
   }

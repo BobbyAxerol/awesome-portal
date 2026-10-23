@@ -1,0 +1,232 @@
+/**
+ * In-memory `AiNativeExperimentsStore` for experiments service / controller /
+ * tool tests and for S5-B2 / S5-D1 unit specs. It is never registered in the
+ * Nest module and never used by a route.
+ *
+ * Units of work are serialized (the experiment and command locks are
+ * therefore implicit) and roll back on a throw (the state is cloned at the
+ * start), like one PostgreSQL transaction. It keeps the migration 151 rules a
+ * test can observe: every table is append-only except the three lease columns
+ * of a command (CAS on the fencing token, never backwards); `(experiment_id,
+ * seq)`, `plan_revision_id` per approval, `node_id` per command,
+ * `(workspace_id, client_intent_id)`, `(command_id, seq)`, one run per
+ * command and per workspace, `(command_id, ordinal)` and `(attempt_id, late)`
+ * are unique and a revision's parent is the previous head (a violation raises
+ * the same `AiNativeExperimentsConcurrentWrite` as the PostgreSQL unique
+ * key); command receipts are unique per `(workspace_id, idempotency_key)`.
+ * `concurrent = true` runs units without the queue to exercise the keys.
+ */
+
+import { AiNativeError } from "../ai-native.error";
+import type { AuditRow } from "../session.store";
+import {
+  AiNativeExperimentsConcurrentWrite,
+  experimentNotReadable,
+  type AiNativeExperimentsStore,
+  type AiNativeExperimentsTx,
+  type ApprovalRow,
+  type CommandRow,
+  type CommandStateRow,
+  type DispatchAttemptRow,
+  type DispatchOutcomeRow,
+  type ExperimentRow,
+  type ExperimentSessionFacts,
+  type ExperimentsCommandReceiptRow,
+  type PlanNodeRow,
+  type PlanRevisionRow,
+  type ReconcileRow,
+} from "./experiments.store";
+
+interface ExperimentsMemoryState {
+  members: string[];
+  sessions: Record<string, ExperimentSessionFacts>;
+  experiments: ExperimentRow[];
+  revisions: PlanRevisionRow[];
+  nodes: PlanNodeRow[];
+  approvals: ApprovalRow[];
+  commands: CommandRow[];
+  states: CommandStateRow[];
+  attempts: DispatchAttemptRow[];
+  outcomes: DispatchOutcomeRow[];
+  reconciles: ReconcileRow[];
+  receipts: ExperimentsCommandReceiptRow[];
+  audit: AuditRow[];
+}
+
+const clone = <T>(value: T): T => structuredClone(value);
+
+const newestFirst = <T extends { created_at_utc_ms: number }>(rows: T[], id: (row: T) => string) =>
+  [...rows].sort((left, right) => right.created_at_utc_ms - left.created_at_utc_ms || (id(right) > id(left) ? 1 : id(right) < id(left) ? -1 : 0));
+
+export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore {
+  state: ExperimentsMemoryState = {
+    members: [], sessions: {}, experiments: [], revisions: [], nodes: [], approvals: [], commands: [], states: [], attempts: [], outcomes: [],
+    reconciles: [], receipts: [], audit: [],
+  };
+  private queue: Promise<unknown> = Promise.resolve();
+  /** Test hook: when set, units of work are not serialized (to exercise the unique keys instead of the locks). */
+  concurrent = false;
+
+  addMember(workspaceId: string, userId: string): void {
+    this.state.members.push(`${workspaceId}\u0000${userId}`);
+  }
+
+  removeMember(workspaceId: string, userId: string): void {
+    this.state.members = this.state.members.filter((key) => key !== `${workspaceId}\u0000${userId}`);
+  }
+
+  addSession(facts: ExperimentSessionFacts): void {
+    this.state.sessions[facts.session_id] = { ...facts };
+  }
+
+  withActor<T>(scope: { actorUserId: string; workspaceId: string }, _mode: "read" | "write", work: (tx: AiNativeExperimentsTx) => Promise<T>): Promise<T> {
+    const unit = async () => {
+      const saved = clone(this.state);
+      try {
+        const tx = this.tx();
+        if (!scope.actorUserId?.trim() || !(await tx.isMember(scope.workspaceId, scope.actorUserId))) throw experimentNotReadable();
+        return await work(tx);
+      } catch (error) {
+        if (!this.concurrent) this.state = saved;
+        throw error;
+      }
+    };
+    if (this.concurrent) return unit();
+    const run = this.queue.then(unit);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private tx(): AiNativeExperimentsTx {
+    const s = () => this.state;
+    const conflict = () => new AiNativeExperimentsConcurrentWrite();
+    // Migration 151 target guard (23514 → `unavailable` in the repository): a row never carries a token the command has not issued.
+    const fenced = (row: { command_id: string; fencing_token: number }) => {
+      const command = s().commands.find((item) => item.command_id === row.command_id);
+      if (command && command.fencing_token < row.fencing_token) throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+    };
+    const latestState = (commandId: string) => s().states.filter((row) => row.command_id === commandId).sort((l, r) => r.seq - l.seq)[0] ?? null;
+    return {
+      isMember: async (workspaceId, userId) => s().members.includes(`${workspaceId}\u0000${userId}`),
+      sessionFacts: async (sessionId) => clone(s().sessions[sessionId] ?? null),
+      lockExperiment: async () => undefined,
+      lockCommand: async () => undefined,
+
+      insertExperiment: async (row) => {
+        if (s().experiments.some((item) => item.experiment_id === row.experiment_id)) throw conflict();
+        s().experiments.push(clone(row));
+      },
+      getExperiment: async (experimentId) => clone(s().experiments.find((row) => row.experiment_id === experimentId) ?? null),
+      listExperiments: async (workspaceId, filter, before, limit) =>
+        clone(newestFirst(s().experiments.filter((row) => row.workspace_id === workspaceId
+          && (filter.sessionId === undefined || row.session_id === filter.sessionId)), (row) => row.experiment_id)
+          .filter((row) => !before || row.created_at_utc_ms < before.createdAtUtcMs
+            || (row.created_at_utc_ms === before.createdAtUtcMs && row.experiment_id < before.id))
+          .slice(0, limit)),
+      latestExperimentOfSession: async (workspaceId, sessionId) =>
+        clone(newestFirst(s().experiments.filter((row) => row.workspace_id === workspaceId && row.session_id === sessionId), (row) => row.experiment_id)[0] ?? null),
+
+      insertPlanRevision: async (row) => {
+        const own = s().revisions.filter((item) => item.experiment_id === row.experiment_id);
+        if (s().revisions.some((item) => item.plan_revision_id === row.plan_revision_id) || own.some((item) => item.seq === row.seq)) throw conflict();
+        const previous = own.find((item) => item.seq === row.seq - 1);
+        if (row.seq > 1 && (!previous || previous.plan_revision_id !== row.parent_plan_revision_id)) throw conflict();
+        s().revisions.push(clone(row));
+      },
+      getPlanRevision: async (planRevisionId) => clone(s().revisions.find((row) => row.plan_revision_id === planRevisionId) ?? null),
+      headPlanRevision: async (experimentId) =>
+        clone(s().revisions.filter((row) => row.experiment_id === experimentId).sort((l, r) => r.seq - l.seq)[0] ?? null),
+      listPlanRevisions: async (experimentId, limit) =>
+        clone(s().revisions.filter((row) => row.experiment_id === experimentId).sort((l, r) => r.seq - l.seq).slice(0, limit)),
+      insertPlanNode: async (row) => {
+        if (s().nodes.some((item) => item.node_id === row.node_id || (item.plan_revision_id === row.plan_revision_id && item.node_key === row.node_key))) {
+          throw conflict();
+        }
+        s().nodes.push(clone(row));
+      },
+      planNodes: async (planRevisionIds) => clone(s().nodes.filter((row) => planRevisionIds.includes(row.plan_revision_id))),
+      getPlanNode: async (nodeId) => clone(s().nodes.find((row) => row.node_id === nodeId) ?? null),
+
+      insertApproval: async (row) => {
+        if (s().approvals.some((item) => item.approval_id === row.approval_id || item.plan_revision_id === row.plan_revision_id)) throw conflict();
+        s().approvals.push(clone(row));
+      },
+      getApproval: async (approvalId) => clone(s().approvals.find((row) => row.approval_id === approvalId) ?? null),
+      approvalOfPlanRevision: async (planRevisionId) => clone(s().approvals.find((row) => row.plan_revision_id === planRevisionId) ?? null),
+      approvalsOfExperiment: async (experimentId, limit) =>
+        clone(s().approvals.filter((row) => row.experiment_id === experimentId)
+          .sort((l, r) => r.issued_at_utc_ms - l.issued_at_utc_ms || (r.approval_id > l.approval_id ? 1 : -1)).slice(0, limit)),
+      sessionProbeUsage: async (workspaceId, sessionId) =>
+        s().approvals.filter((approval) => approval.workspace_id === workspaceId && approval.session_id === sessionId).filter((approval) => {
+          const refunded = s().commands.some((command) => command.approval_id === approval.approval_id
+            && latestState(command.command_id)?.state === "FAILED_BEFORE_ADMISSION"
+            && !s().attempts.some((attempt) => attempt.command_id === command.command_id && attempt.sent_at_utc_ms !== null));
+          return !refunded;
+        }).length,
+
+      insertCommand: async (row) => {
+        if (s().commands.some((item) => item.command_id === row.command_id || item.node_id === row.node_id
+          || (item.workspace_id === row.workspace_id && item.client_intent_id === row.client_intent_id))) throw conflict();
+        s().commands.push(clone(row));
+      },
+      getCommand: async (commandId) => clone(s().commands.find((row) => row.command_id === commandId) ?? null),
+      commandOfNode: async (nodeId) => clone(s().commands.find((row) => row.node_id === nodeId) ?? null),
+      commandsOfApprovals: async (approvalIds) =>
+        clone(newestFirst(s().commands.filter((row) => approvalIds.includes(row.approval_id)), (row) => row.command_id)),
+      commandsOfSession: async (workspaceId, sessionId) => {
+        const approvals = new Set(s().approvals.filter((row) => row.workspace_id === workspaceId && row.session_id === sessionId).map((row) => row.approval_id));
+        return clone(s().commands.filter((row) => approvals.has(row.approval_id)));
+      },
+      casLease: async (commandId, expectedToken, next) => {
+        const row = s().commands.find((item) => item.command_id === commandId);
+        if (!row || row.fencing_token !== expectedToken) return false;
+        if (next.fencing_token < row.fencing_token) throw new Error("ai_native.dispatch_commands fencing token never goes back");
+        row.lease_owner = next.lease_owner;
+        row.lease_expires_at_utc_ms = next.lease_expires_at_utc_ms;
+        row.fencing_token = next.fencing_token;
+        return true;
+      },
+
+      insertCommandState: async (row) => {
+        fenced(row);
+        const own = s().states.filter((item) => item.command_id === row.command_id);
+        if (own.some((item) => item.seq === row.seq)) throw conflict();
+        if (row.run_id !== null && (own.some((item) => item.run_id !== null)
+          || s().states.some((item) => item.workspace_id === row.workspace_id && item.run_id === row.run_id))) throw conflict();
+        s().states.push(clone(row));
+      },
+      commandStates: async (commandIds) =>
+        clone(s().states.filter((row) => commandIds.includes(row.command_id))
+          .sort((l, r) => (l.command_id === r.command_id ? l.seq - r.seq : l.command_id < r.command_id ? -1 : 1))),
+      insertAttempt: async (row) => {
+        fenced(row);
+        if (s().attempts.some((item) => item.attempt_id === row.attempt_id || (item.command_id === row.command_id && item.ordinal === row.ordinal))) {
+          throw conflict();
+        }
+        s().attempts.push(clone(row));
+      },
+      attemptsOfCommand: async (commandId) => clone(s().attempts.filter((row) => row.command_id === commandId).sort((l, r) => l.ordinal - r.ordinal)),
+      insertOutcome: async (row) => {
+        fenced(row);
+        if (s().outcomes.some((item) => item.attempt_id === row.attempt_id && item.late === row.late)) throw conflict();
+        s().outcomes.push(clone(row));
+      },
+      outcomesOfCommand: async (commandId) =>
+        clone(s().outcomes.filter((row) => row.command_id === commandId).sort((l, r) => l.at_utc_ms - r.at_utc_ms || Number(l.late) - Number(r.late))),
+      insertReconcile: async (row) => {
+        if (s().reconciles.some((item) => item.reconcile_id === row.reconcile_id)) throw conflict();
+        s().reconciles.push(clone(row));
+      },
+      reconcilesOfCommand: async (commandId, limit) =>
+        clone(s().reconciles.filter((row) => row.command_id === commandId).sort((l, r) => r.at_utc_ms - l.at_utc_ms).slice(0, limit)),
+
+      findCommandReceipt: async (workspaceId, key) =>
+        clone(s().receipts.find((row) => row.workspace_id === workspaceId && row.idempotency_key === key) ?? null),
+      insertCommandReceipt: async (row) => {
+        if (s().receipts.some((item) => item.workspace_id === row.workspace_id && item.idempotency_key === row.idempotency_key)) throw conflict();
+        s().receipts.push(clone(row));
+      },
+      insertAudit: async (row) => { s().audit.push(clone(row)); },
+    };
+  }
+}
