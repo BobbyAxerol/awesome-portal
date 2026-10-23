@@ -16,7 +16,7 @@ S4 wave 2 (ANX-04 screen 02 Path A, screen 03 Refine, 2026-10-23): patch `patche
 
 S5 (ANX-05 experiments, plans, one approval per exact plan, synchronous dispatch, reconcile, screen 04 Verify, 2026-10-23): patch `patches/s5-over-39d139b6.patch` (sha256-16 `10c56f83e77a4af5`, 71 files) over `39d139b6`, 6 commits from `commit_plan_s5.py`, commits `f7f6ff6f..2296492f` (6), guard over the range 78 rows PASS; server DB lane 21 files 452 passed 0 skipped, worker suites Ran 83 / Ran 52, frontend 355, contracts 516 match, scope guard 71 rows PASS; PV9 browser rounds over a stub API; ANX-05 exit gate NOT_MET pending BR-66 (dev cell); status stays READY.
 
-S6 (ANX-06 mini batch: compiler, exact reuse, pacing, Run the rest, pause / resume, revoke, cancel, screen 04 batch, 2026-10-23): patch `patches/s6-over-01da24d0.patch` (sha256-16 `e8013442d998ba78`, 76 files) over `01da24d0`, 6 commits from `commit_plan_s6.py`, commits pending; server DB lane 25 files 519 passed 0 skipped, frontend 372, contracts 516 match, scope guard 76 rows PASS; PV10 browser round over a stub API; ANX-06 exit gate NOT_MET pending BR-66; status stays READY.
+S6 (ANX-06 mini batch: compiler, exact reuse, pacing, Run the rest, pause / resume, revoke, cancel, screen 04 batch, 2026-10-23): patch `patches/s6-over-01da24d0.patch` (sha256-16 `e8013442d998ba78`, 76 files) over `01da24d0`, 6 commits from `commit_plan_s6.py`, commits `ea810cad..d3e2d9e2` (6), guard over the range 83 rows PASS; server DB lane 25 files 519 passed 0 skipped, frontend 372, contracts 516 match, scope guard 76 rows PASS; PV10 browser round over a stub API; ANX-06 exit gate NOT_MET pending BR-66; status stays READY.
 
 ```yaml
 schema_version: ai_native.start_receipt.v1

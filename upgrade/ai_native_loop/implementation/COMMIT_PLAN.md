@@ -149,9 +149,11 @@ Input: `patches/s6-over-01da24d0.patch`, sha256-16 `e8013442d998ba78`, 76 `diff`
 
 | # | Commit subject (from `commit_plan_s6.py`) | SHA |
 |---|---|---|
-| S6-1 | `feat(ai-native): batch experiment contracts, routes 10-15 and samples (ANX-06)` | pending |
-| S6-2 | `feat(ai-native): batch compiler, exact reuse, steer, remaining plan and batch approval (ANX-06)` | pending |
-| S6-3 | `feat(ai-native): pacing, Run the rest, pause / resume, revoke and cancel run (ANX-06)` | pending |
-| S6-4 | `feat(ai-native): screen 04 batch: node table, Approve batch, Run the rest, steer, remaining work, revoke (ANX-06)` | pending |
-| S6-5 | `test(ai-native): ANX-06 lanes (batch compile, dispatch, VS-C fault matrix, PostgreSQL, screen 04 batch)` | pending |
-| S6-6 | `docs(ai-native): ANX-06 report, decisions DX-166..198, gaps BR-72..80` | pending |
+| S6-1 | `feat(ai-native): batch experiment contracts, routes 10-15 and samples (ANX-06)` | `ea810cad` |
+| S6-2 | `feat(ai-native): batch compiler, exact reuse, steer, remaining plan and batch approval (ANX-06)` | `52acce67` |
+| S6-3 | `feat(ai-native): pacing, Run the rest, pause / resume, revoke and cancel run (ANX-06)` | `2b51ea99` |
+| S6-4 | `feat(ai-native): screen 04 batch: node table, Approve batch, Run the rest, steer, remaining work, revoke (ANX-06)` | `6a4b6550` |
+| S6-5 | `test(ai-native): ANX-06 lanes (batch compile, dispatch, VS-C fault matrix, PostgreSQL, screen 04 batch)` | `163455f1` |
+| S6-6 | `docs(ai-native): ANX-06 report, decisions DX-166..198, gaps BR-72..80` | `d3e2d9e2` |
+
+Ran on the server 2026-10-23: 6 commits `ea810cad..d3e2d9e2` over `01da24d0`, scope guard over the range 83 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
