@@ -1844,3 +1844,167 @@ export function r3Snapshot(axis: SessionSnapshot["axes"]["draft_validation"], op
   };
 }
 // end S4-A2
+
+/* ------------------------------------------------------------- S5-A1 · 04
+ *
+ * Screen 04 Verify with QuantBT: S5-B1's samples
+ * (`packages/contracts/ai-native/experiments/samples/*.json`, validated
+ * against the zod contract by B1) read verbatim, plus the session snapshot
+ * of an experiment and the reconcile answers routes 7–9 would give (B2
+ * builds the controller in parallel; these are test stubs of the frozen
+ * contract only).
+ */
+// S5-A1
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type {
+  AiNativeApprovalReceipt,
+  AiNativeCommandRead,
+  AiNativeCommandReconcileResult,
+  AiNativeCommandSummary,
+  AiNativeExperimentDetail,
+  AiNativePlanRevision,
+  AiNativeReconcileReceipt,
+} from "../api/types";
+
+const S5_SAMPLES = join(process.cwd(), "..", "..", "..", "packages", "contracts", "ai-native", "experiments", "samples");
+
+/** One operation's response of one B1 sample, verbatim (a fresh copy per call). */
+export function s5Sample<T>(sample: string, operationId: string): T {
+  const doc = JSON.parse(readFileSync(join(S5_SAMPLES, `${sample}.json`), "utf8")) as { responses: Record<string, unknown> };
+  const body = doc.responses[operationId];
+  if (body === undefined) throw new Error(`sample ${sample} has no ${operationId}`);
+  return body as T;
+}
+
+export const S5_XPT = "xpt_sampleprobeaaaaaaaaa";
+export const S5_PL = "pl_samplereadyaaaaaaaaa";
+export const S5_PL_DRAFT = "pl_sampledraftaaaaaaaaa";
+export const S5_NOD = "nod_sampleprobeaaaaaaaaa";
+export const S5_CMD = "cmd_sampleprobeaaaaaaaaa";
+export const S5_APV = "apv_sampleprobeaaaaaaaaa";
+export const S5_RUN = "rrun_61654c8e009d282e538373bba3526fc8";
+export const S5_DIGEST = "sha256:e31f6a123aa86932f10484b16423bb80fc7ade6fa42d1a679d9e7ffd5ff55da5";
+export const S5_PROFILE = "p17.imported-signal-notional.v1";
+
+export const s5ReadyDetail = () => s5Sample<AiNativeExperimentDetail>("ready-to-approve", "aiNativeExperimentGetV1");
+export const s5ReadyPlan = () => s5Sample<AiNativePlanRevision>("ready-to-approve", "aiNativePlanGetV1");
+export const s5IncompletePlan = () => s5Sample<AiNativePlanRevision>("incomplete", "aiNativePlanGetV1");
+export const s5Receipt = () => s5Sample<AiNativeApprovalReceipt>("approved-intent", "aiNativeExperimentApproveV1");
+
+export type S5CommandKind = "ready" | "admitted" | "unknown" | "waiting" | "failed";
+
+/** The command read of one state: the B1 samples verbatim; READY is the outcome-unknown read before any attempt. */
+export function s5Command(kind: S5CommandKind): AiNativeCommandRead {
+  switch (kind) {
+    case "admitted":
+      return s5Sample<AiNativeCommandRead>("admitted-evidence-pending", "aiNativeCommandGetV1");
+    case "waiting":
+      return s5Sample<AiNativeCommandRead>("waiting-resource", "aiNativeCommandGetV1");
+    case "failed":
+      return s5Sample<AiNativeCommandRead>("failed-before-admission", "aiNativeCommandGetV1");
+    case "unknown":
+      /* The sample already carries one UNKNOWN reconcile; the screen's own reconciles start from none. */
+      return { ...s5Sample<AiNativeCommandRead>("outcome-unknown", "aiNativeCommandGetV1"), reconciles: [] };
+    case "ready": {
+      const base = s5Sample<AiNativeCommandRead>("outcome-unknown", "aiNativeCommandGetV1");
+      return { ...base, state: "READY", seq: 1, reason_code: null, retry_class: "IDEMPOTENT_COMMAND_RETRY", next_action_ids: [], attempts: [], reconciles: [], etag: "\"an-command-ready\"" };
+    }
+  }
+}
+
+/** The summary part of a command read (what approve / reconcile / retry answers carry). */
+export function s5Summary(read: AiNativeCommandRead): AiNativeCommandSummary {
+  const { schema_version: _s, approval: _a, attempts: _t, reconciles: _r, observation: _o, etag: _e, ...summary } = read;
+  return summary;
+}
+
+/** The experiment read once the plan is approved: the approval and the command summary of `kind`. */
+export function s5ApprovedDetail(kind: S5CommandKind): AiNativeExperimentDetail {
+  const base = s5ReadyDetail();
+  const read = s5Command(kind);
+  return { ...base, approvals: [read.approval], commands: [s5Summary(read)], probe_allowance: { used: 1, limit: 3 }, etag: `"an-detail-${kind}"` };
+}
+
+let s5ReconcileSeq = 0;
+/** A reconcile answer (route 8) of one outcome: FOUND links the run, UNKNOWN keeps OUTCOME_UNKNOWN (lookup unavailable · BR-14). */
+export function s5Reconcile(answer: "FOUND" | "UNKNOWN"): AiNativeCommandReconcileResult {
+  s5ReconcileSeq += 1;
+  const unknown = s5Command("unknown");
+  const found = s5Command("admitted");
+  const reconcile: AiNativeReconcileReceipt = {
+    reconcile_id: `rcl_screen${"a".repeat(13)}${String.fromCharCode(97 + (s5ReconcileSeq % 26))}`, // ^rcl_[a-z2-7]{20}$
+    command_id: S5_CMD,
+    method: answer === "FOUND" ? "SAME_INTENT_REPLAY" : "COMMAND_LOOKUP",
+    answer,
+    created_on_reconcile: false,
+    attempt_id: null,
+    run_id: answer === "FOUND" ? S5_RUN : null,
+    reason_code: answer === "FOUND" ? null : "LOOKUP_UNAVAILABLE_BR14",
+    at_utc_ms: 1790000160000 + s5ReconcileSeq,
+  };
+  return { schema_version: "ai_native.command_reconcile.v1", reconcile, command: s5Summary(answer === "FOUND" ? { ...found, seq: 4 } : unknown), replayed: false };
+}
+
+/** The session snapshot of an experiment: axes as S5-B1's reader projects them, the S5 affordances, a running task to Stop. */
+export function s5Snapshot(options: {
+  plan?: AiNativePlanRevision | null;
+  approval?: SessionSnapshot["axes"]["approval"];
+  command?: AiNativeCommandSummary | null;
+  approve?: Partial<ActionAffordance>;
+  prepare?: boolean;
+} = {}): SessionSnapshot {
+  const plan = options.plan === undefined ? s5ReadyPlan() : options.plan;
+  const command = options.command ?? null;
+  const runId = command && command.run_id ? command.run_id : null;
+  const base = snapshot();
+  const actions: ActionAffordance[] = [
+    affordance(),
+    affordance({ action_id: "tasks.control", target_ref: TID, effect_class: "CHAT" }),
+  ];
+  if (options.prepare !== false) actions.push(affordance({ action_id: "experiments.prepare", target_ref: plan ? plan.experiment_id : null, effect_class: "PREPARE_EXPERIMENT" }));
+  if (plan) {
+    actions.push(
+      affordance({ action_id: "experiments.approve", target_ref: plan.plan_revision_id, effect_class: "APPROVE_DISPATCH", approval_requirement: "APPROVAL", ...options.approve }),
+      affordance({
+        action_id: "commands.reconcile",
+        target_ref: command?.command_id ?? null,
+        enabled: command?.state === "OUTCOME_UNKNOWN",
+        reason_code: command?.state === "OUTCOME_UNKNOWN" ? "AI_NATIVE_REASON_NONE" : command ? "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" : "AI_NATIVE_REASON_NO_COMMAND",
+        effect_class: "READ_AUTHORIZED",
+      }),
+      affordance({
+        action_id: "commands.retry_dispatch",
+        target_ref: command?.command_id ?? null,
+        enabled: false,
+        reason_code: command?.state === "WAITING_RESOURCE" ? "AI_NATIVE_REASON_RETRY_NOT_YET" : "AI_NATIVE_REASON_NO_COMMAND",
+        effect_class: "APPROVE_DISPATCH",
+      }),
+    );
+  }
+  if (runId) actions.push(affordance({ action_id: "navigation.resolve", target_ref: runId, effect_class: "READ_AUTHORIZED", navigation_target: { target_key: "run_progress", ref: runId } }));
+  return {
+    ...base,
+    selected: { ...base.selected, task_id: TID },
+    axes: {
+      ...base.axes,
+      task: "RUNNING",
+      approval: options.approval ?? "NONE",
+      plan: plan ? { experiment_id: plan.experiment_id, plan_revision_id: plan.plan_revision_id, seq: plan.seq, compilation_status: plan.compilation_status, derived: "CURRENT" } : null,
+      node: plan && plan.nodes[0] ? { node_id: plan.nodes[0].node_id, state: command ? (command.state === "OUTCOME_UNKNOWN" ? "OUTCOME_UNKNOWN" : command.state) : "READY", command_id: command?.command_id ?? null } : null,
+      run: runId ? { run_id: runId, link_verified: true } : null,
+      evidence: runId ? "NOT_OBSERVED" : "UNBOUND",
+      experiment: plan
+        ? {
+            experiment_id: plan.experiment_id,
+            counts: { planned_nodes: 1, reused_nodes: 0, admitted_new_runs: runId ? 1 : 0, not_started_nodes: runId ? 0 : 1, skipped_nodes: 0 },
+            probe_allowance: { used: command ? 1 : 0, limit: 3 },
+            runtime: "FIXTURE",
+          }
+        : undefined,
+    },
+    available_actions: actions,
+  };
+}
+// end S5-A1

@@ -15,6 +15,8 @@ import * as contract from "../src/ai-native/session.contract";
 // S4-B1: the drafts API zod lives in its own contract file (it imports session.contract, never the reverse).
 import * as draftsContract from "../src/ai-native/drafts/drafts.contract";
 import * as authoringContract from "../src/ai-native/authoring/authoring.contract";
+// S5-B1: the experiments API zod (routes 1–9).
+import * as experimentsContract from "../src/ai-native/experiments/experiments.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -344,7 +346,9 @@ describe("AI Native session contract · responses and events", () => {
     const parse = (axes: object) => contract.AiNativeSessionSnapshotSchema.safeParse({ ...snapshot, axes: { ...snapshot.axes, ...axes } }).success;
     expect(parse({})).toBe(true);
     expect(parse({ task: "WAITING_INPUT" })).toBe(true);
-    expect(parse({ approval: "VALID" })).toBe(false);
+    // S5-B1 (DX-154): approval is the computed effective state now; a value outside it is still refused.
+    expect(parse({ approval: "VALID" })).toBe(true);
+    expect(parse({ approval: "APPROVED" })).toBe(false);
     expect(parse({ evidence: "AVAILABLE" })).toBe(false);
     expect(parse({ run: "COMPLETED" })).toBe(false);
     // S4-B1 (DX-124): draft_validation is the derived enum now; a value outside it is still refused.
@@ -367,7 +371,9 @@ describe("AI Native session contract · responses and events", () => {
     expect(invalidated({ snapshot_revision: 3, reason_code: "ATTEMPT_ENDED" })).toBe(true);
     expect(invalidated({ snapshot_revision: 3, reason_code: "SOMETHING_ELSE" })).toBe(false);
     // S4-B1 (DX-127) appends AUTHORING_CHANGED; no new event type.
-    expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED"]);
+    // S5-B1 (DX-154) appends EXPERIMENT_CHANGED.
+    expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED",
+      "EXPERIMENT_CHANGED"]);
   });
 
   it("names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)", () => {
@@ -375,6 +381,8 @@ describe("AI Native session contract · responses and events", () => {
       "conversation.send", "context.update", "tasks.control", "interactions.reply", "navigation.resolve", "turns.retry",
       // S4-B1 (DX-127): the authoring Portal actions.
       "drafts.create", "drafts.save_revision", "proposal.apply", "proposal.reject", "draft.restore", "preview.request", "authoring.validate", "alpha.register_draft",
+      // S5-B1 (DX-154): the experiment actions.
+      "experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch",
     ]);
     const retry = {
       action_id: "turns.retry", target_ref: "trn_aaaaaaaaaaaaaaaaaaaa", context_revision: 1, enabled: true, reason_code: "AI_NATIVE_REASON_NONE",
@@ -513,11 +521,21 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativePreviewCreateV1",
       "aiNativePreviewGetV1",
       "aiNativePreviewListV1",
+      // S5-B1 (S5_COMMON routes 1-9): experiments, plan revisions, approval, commands.
+      "aiNativeCommandGetV1",
+      "aiNativeCommandReconcileV1",
+      "aiNativeCommandRetryDispatchV1",
+      "aiNativeExperimentApproveV1",
+      "aiNativeExperimentCreateV1",
+      "aiNativeExperimentGetV1",
+      "aiNativeExperimentListV1",
+      "aiNativePlanCompileV1",
+      "aiNativePlanGetV1",
     ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {
-    const exports = { ...contract, ...draftsContract, ...authoringContract } as unknown as Record<string, unknown>;
+    const exports = { ...contract, ...draftsContract, ...authoringContract, ...experimentsContract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);
@@ -561,7 +579,7 @@ describe("AI Native session contract · OpenAPI agreement", () => {
     const rejected: [string, z.ZodTypeAny, unknown][] = [
       ["Session", contract.AiNativeSessionSchema, { ...session, session_id: "ses_1" }],
       ["Session", contract.AiNativeSessionSchema, { ...session, owner_user_id: "u1" }],
-      ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, { ...snapshot, axes: { ...snapshot.axes, approval: "VALID" } }],
+      ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, { ...snapshot, axes: { ...snapshot.axes, approval: "APPROVED" } }],
       ["UsageCounters", contract.AiNativeUsageCountersSchema, { ...counters, input_total_tokens: "1250" }],
       ["AiNativeEvent", contract.AiNativeEventSchema, envelope(1, "turn.cancelled", { requested_by: "USER", provider_stop: "CONFIRMED", quantbt_effect: "RUN_CANCELLED" })],
       ["AiNativeEvent", contract.AiNativeEventSchema, envelope(1, "approval.granted", {})],

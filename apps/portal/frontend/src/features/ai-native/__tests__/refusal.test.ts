@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import { PortalApiError } from "../../../lib/api";
 import { REFUSAL_COPY } from "../../../research/researchRefusal";
-import { AI_NATIVE_CODES, AI_NATIVE_COPY, toAiNativeRefusal } from "../api/aiNativeRefusal";
+import { AI_NATIVE_CODES, AI_NATIVE_COPY, EXPERIMENT_COPY, toAiNativeRefusal } from "../api/aiNativeRefusal";
 
 describe("AI Native refusals", () => {
   it("classifies every contract code", () => {
-    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs) + 36 of S4 (DX-127 drafts, proposals, preview, validation, registration). */
-    expect(AI_NATIVE_CODES).toHaveLength(80);
+    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs) + 36 of S4 (DX-127 drafts, proposals, preview, validation, registration) + 21 of S5-B1 (experiments, plans, approvals, commands). */
+    expect(AI_NATIVE_CODES).toHaveLength(101);
   });
 
   it("reads the wave-2 refusals in their own words, 403/404 still one neutral sentence", () => {
@@ -60,4 +60,26 @@ describe("AI Native refusals", () => {
     expect(expired.sessionExpired).toBe(true);
     expect(expired.message).toBe(REFUSAL_COPY.session);
   });
+
+  // S5-A1
+  it("reads the experiment codes in their own words: 403/404 neutral, expiry and dependency not retryable, quota retryable", () => {
+    const hidden = toAiNativeRefusal(new PortalApiError("x", 404, "COMMAND_NOT_READABLE", null));
+    expect(hidden).toMatchObject({ state: "denied", notFound: true });
+    expect(toAiNativeRefusal(new PortalApiError("x", 403, "EXPERIMENT_NOT_READABLE", null)).message).toBe(hidden.message);
+    const expired = toAiNativeRefusal(new PortalApiError("expired", 409, "APPROVAL_EXPIRED", null));
+    expect(expired).toMatchObject({ state: "stale", message: EXPERIMENT_COPY.approvalExpired });
+    expect(expired.message).toContain("APPROVAL_EXPIRED");
+    const dependency = toAiNativeRefusal(new PortalApiError("flags", 409, "DISPATCH_DEPENDENCY_REQUIRED", null));
+    expect(dependency).toMatchObject({ state: "unavailable", mayRetry: false, message: EXPERIMENT_COPY.dependencyRequired });
+    expect(toAiNativeRefusal(new PortalApiError("off", 404, "AI_NATIVE_DISPATCH_NOT_ENABLED", null))).toMatchObject({ notEnabled: true, mayRetry: false, notFound: false });
+    expect(toAiNativeRefusal(new PortalApiError("soon", 409, "RETRY_NOT_YET", null))).toMatchObject({ state: "failed-retryable", message: EXPERIMENT_COPY.retryNotYet });
+    expect(toAiNativeRefusal(new PortalApiError("head", 409, "PLAN_HEAD_CONFLICT", null))).toMatchObject({ state: "stale", conflict: "REVISION" });
+    expect(toAiNativeRefusal(new PortalApiError("seq", 409, "COMMAND_SEQ_CONFLICT", null)).conflict).toBe("REVISION");
+    expect(toAiNativeRefusal(new PortalApiError("pins", 422, "PROBE_PINS_INVALID", null)).state).toBe("terminal");
+    expect(toAiNativeRefusal(new PortalApiError("setup", 503, "PLAN_SETUP_UNAVAILABLE", null))).toMatchObject({ state: "unavailable", mayRetry: true });
+    for (const code of AI_NATIVE_CODES) {
+      expect(toAiNativeRefusal(new PortalApiError("server words", 409, code, null)).message).not.toContain("server words");
+    }
+  });
+  // end S5-A1
 });

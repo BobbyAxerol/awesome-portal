@@ -138,9 +138,35 @@ describe("context and usage words", () => {
     expect(reasonText("AI_NATIVE_REASON_TASK_BUSY")).toBe("the agent is answering · Stop it or wait for the reply");
     expect(reasonText("AI_NATIVE_REASON_FUTURE")).toBe("AI_NATIVE_REASON_FUTURE · not supported by this client");
     expect(reasonText(null)).toBe("not available");
-    // S4-B1 (DX-127): 12 + 9 draft / proposal / validation reasons.
-    expect(Object.keys(ACTION_REASON_SENTENCES)).toHaveLength(21);
+    // S4-B1 (DX-127): 12 + 9 draft / proposal / validation reasons; S5-B1: + 10 experiment reasons.
+    expect(Object.keys(ACTION_REASON_SENTENCES)).toHaveLength(31);
+    // S5-A1
+    expect(reasonText("AI_NATIVE_REASON_APPROVAL_EXPIRED")).toContain("APPROVAL_EXPIRED");
+    expect(reasonText("AI_NATIVE_REASON_DEPENDENCY_REQUIRED")).toContain("DEPENDENCY_REQUIRED");
+    expect(reasonText("AI_NATIVE_REASON_RETRY_NOT_YET")).toBe("retry after TTL · no automatic retry");
+    for (const sentence of Object.values(ACTION_REASON_SENTENCES)) expect(sentence).not.toMatch(/\b(PnL|Sharpe|run admitted)\b/);
+    // end S5-A1
   });
+
+  // S5-A1
+  it("projects the S5 plan / node / run objects verbatim, never as [object Object] (DX-154)", () => {
+    const base = snapshot().axes;
+    const chips = snapshotAxisChips({
+      ...base,
+      approval: "VALID",
+      plan: { experiment_id: "xpt_aaaaaaaaaaaaaaaaaaaa", plan_revision_id: "pl_aaaaaaaaaaaaaaaaaaaa", seq: 1, compilation_status: "READY_TO_APPROVE", derived: "CURRENT" },
+      node: { node_id: "nod_aaaaaaaaaaaaaaaaaaaa", state: "ADMITTED", command_id: "cmd_aaaaaaaaaaaaaaaaaaaa" },
+      run: { run_id: "rrun_0123456789abcdef0123456789abcdef", link_verified: false },
+      evidence: "NOT_OBSERVED",
+    });
+    const byAxis = Object.fromEntries(chips.map((chip) => [chip.axis, chip]));
+    expect(byAxis.plan.value).toBe("pl_aaaaaaaaaaaaaaaaaaaa · READY_TO_APPROVE");
+    expect(byAxis.node.value).toBe("nod_aaaaaaaaaaaaaaaaaaaa · ADMITTED");
+    expect(byAxis.run).toMatchObject({ value: "rrun_0123456789abcdef0123456789abcdef", absent: false });
+    expect(byAxis.evidence).toMatchObject({ value: "NOT_OBSERVED", absent: false });
+    for (const chip of chips) expect(chip.value).not.toContain("[object");
+  });
+  // end S5-A1
 });
 
 describe("00 Resume rows", () => {
