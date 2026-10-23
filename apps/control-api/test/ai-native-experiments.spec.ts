@@ -203,7 +203,8 @@ describe("S5-B1 · contract (DX-140, DX-154, DX-157)", () => {
     expect(contract.AiNativeContextRefKindSchema.options.slice(-3)).toEqual(["MARKET", "CLOCK", "RANGE"]);
     expect(contract.AiNativeContextRefKindSchema.options).toContain("EXPERIMENT");
     expect(contract.AiNativeActionIdSchema.options.slice(-4)).toEqual(["experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch"]);
-    expect(contract.AI_NATIVE_INVALIDATION_REASONS.at(-1)).toBe("EXPERIMENT_CHANGED");
+    // S7-B1 (DX-221) appends REVIEW_CHANGED after EXPERIMENT_CHANGED.
+    expect(contract.AI_NATIVE_INVALIDATION_REASONS.slice(-2)).toEqual(["EXPERIMENT_CHANGED", "REVIEW_CHANGED"]);
     expect(contract.AiNativeReadGroupSchema.options).toContain("workspace_experiment");
     for (const code of ["AI_NATIVE_EXPERIMENTS_NOT_ENABLED", "AI_NATIVE_DISPATCH_NOT_ENABLED", "PLAN_HEAD_CONFLICT", "PLAN_NOT_READY", "PLAN_SUPERSEDED",
       "PLAN_DIGEST_MISMATCH", "APPROVAL_NODE_MISMATCH", "APPROVAL_EXPIRED", "PROBE_ALLOWANCE_EXHAUSTED", "DISPATCH_DEPENDENCY_REQUIRED", "COMMAND_SEQ_CONFLICT",

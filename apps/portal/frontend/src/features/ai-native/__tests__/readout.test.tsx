@@ -1,0 +1,613 @@
+/**
+ * S7-A2 · screen 05 readout, review, Save lesson, decision draft, retract:
+ * the B1 memory samples served as the server would (readout pending /
+ * available / batch-recover, review receipt and attempts, the value-check
+ * refusal, decision and profile samples), from server facts only — never a
+ * fixture switcher. Polling runs on fake timers; every string is UTC / mono,
+ * no locale formatting.
+ */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AiNativeModule } from "../AiNativeModule";
+import { MEMORY_COPY } from "../api/aiNativeRefusal";
+import type { AiNativeDecision, AiNativeEvent, AiNativeReadout } from "../api/types";
+import { NEXT_LINE, RETRY_REVIEW_REASON } from "../screens/ReadResults";
+import { RETRACT_LABEL } from "../screens/ProfileRecords";
+import {
+  countsText,
+  diagnosisText,
+  exposureUnitText,
+  limitsText,
+  memoryFlags,
+  NO_EFFECTS,
+  PENDING_RUN_EVIDENCE,
+  REQUEST_REVIEW,
+  RETRY_REVIEW,
+  REVIEW_STALE_LINE,
+} from "../state/readout";
+import { VERIFY_TIMING } from "../state/verify";
+import {
+  json,
+  listPage,
+  readFixture,
+  RUN_A,
+  s7Attempt,
+  s7ErrorSample,
+  s7Fixture,
+  s7Profile,
+  s7Readout,
+  s7Sample,
+  S7_ACTOR,
+  S7_REGISTERED,
+  S7_RETRACTABLE_OBS,
+  session,
+  SID,
+  type ReadFixture,
+} from "./fixtures";
+
+vi.mock("../../../auth/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../auth/session")>();
+  return { ...actual, useSession: () => ({ principal: { principalId: "usr_memory_a" }, access: { kind: "unavailable", requestId: null } }) };
+});
+
+type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
+let calls: Call[] = [];
+type Override = (url: string, method: string, body: Record<string, unknown> | undefined) => Response | undefined;
+
+interface S7Server {
+  fixture: ReadFixture & { readout: AiNativeReadout };
+  readout: AiNativeReadout;
+  extra?: Override;
+}
+let server: S7Server;
+
+function activityPage(items: AiNativeEvent[]) {
+  const last = items.length > 0 ? items[items.length - 1].sequence : 0;
+  return { schema_version: "ai_native.activity_page.v1", session_id: SID, items, next_after_seq: null, has_more: false, event_cursor: last, as_of_utc_ms: 1 };
+}
+
+function serve(fixture: ReadFixture & { readout?: AiNativeReadout }, extra?: Override) {
+  calls = [];
+  server = { fixture: fixture as S7Server["fixture"], readout: fixture.readout as AiNativeReadout, extra };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+      calls.push({ url, method, body });
+      const answer = server.extra?.(url, method, body);
+      if (answer) return answer;
+      const f = server.fixture;
+      if (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/current-source/evidence`)) return json(f.currentSource.status, f.currentSource.body);
+      if (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/evidence`)) return json(f.hub.status, f.hub.body);
+      if (url.startsWith(`/api/v1/research/runs/${RUN_A}/requested-spec`)) return json(f.requestedSpec.status, f.requestedSpec.body);
+      if (url.startsWith("/api/v1/quantbt/runs")) return json(200, { items: [], page: { has_more: false } });
+      if (url.includes("/readout")) return json(200, server.readout, { ETag: server.readout.etag });
+      if (url.includes("/exposures")) return json(200, f.exposures);
+      if (url.includes("/profiles/")) return json(200, f.profile);
+      if (url.includes("/snapshot")) return json(200, f.snapshot);
+      if (url.includes("/activity")) return json(200, activityPage(f.activity));
+      return json(200, listPage([session()]));
+    }),
+  );
+}
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/research/quantbt/ai-native/*" element={<AiNativeModule />} />
+          {/* 04 is not under test here: the prepare hand-off lands on a marker. */}
+          <Route path="/research/quantbt/ai-native/verify/:sessionId" element={<div data-testid="verify-screen">04</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const READ = `/research/quantbt/ai-native/read-results/${SID}`;
+
+async function open(fixture: ReadFixture & { readout?: AiNativeReadout }, extra?: Override) {
+  serve(fixture, extra);
+  const utils = renderAt(READ);
+  await waitFor(() => expect(document.querySelector("[data-memory-readout]")).not.toBeNull());
+  return utils;
+}
+
+function card(): HTMLElement {
+  return document.querySelector("[data-memory-readout]") as HTMLElement;
+}
+
+function readoutRow(key: string): HTMLElement {
+  const element = card().querySelector(`[data-readout-row="${key}"] .v`);
+  if (!element) throw new Error(`no readout row ${key}`);
+  return element as HTMLElement;
+}
+
+function posts(fragment: string): Call[] {
+  return calls.filter((call) => call.method === "POST" && call.url.includes(fragment));
+}
+
+function gets(fragment: string): Call[] {
+  return calls.filter((call) => call.method === "GET" && call.url.includes(fragment));
+}
+
+/** Every text the live region held, in order (MutationObserver on the one region). */
+function recordLive(): { texts: string[]; stop: () => void } {
+  const region = document.querySelector("[data-live-region]") as HTMLElement;
+  const texts: string[] = [];
+  const observer = new MutationObserver(() => {
+    const text = region.textContent ?? "";
+    if (text && texts[texts.length - 1] !== text) texts.push(text);
+  });
+  observer.observe(region, { childList: true, characterData: true, subtree: true });
+  return { texts, stop: () => observer.disconnect() };
+}
+
+async function flush(ms = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+  vi.unstubAllGlobals();
+  VERIFY_TIMING.pollFirstMs = 2000;
+  VERIFY_TIMING.pollMaxMs = 10000;
+});
+
+/* ------------------------------------------------------------ pure parts */
+
+describe("05 readout selectors", () => {
+  it("words counts in the S6 format, unresolved / failed only when not zero, never a 0 for null", () => {
+    const pending = s7Readout("pending");
+    const recover = s7Readout("recover");
+    if ("absence" in pending.ran || "absence" in recover.ran || !pending.ran.counts || !recover.ran.counts) throw new Error("batch samples expected");
+    expect(countsText(recover.ran.counts)).toBe("planned 6 · reused 2 · admitted 3 · not started 0 · skipped 1");
+    expect(countsText(pending.ran.counts)).toBe("planned 6 · reused 2 · admitted 3 · not started 0 · skipped 0 · failed 1");
+  });
+
+  it("reads limits, diagnosis and exposure units from codes, holdout NOT_TRACKED, the fixed probe as `1 trial · 1 window · no OOS claim`", () => {
+    expect(limitsText(s7Readout("probe"))).toBe("1 trial · 1 window · no OOS claim · evidence pending");
+    expect(limitsText(s7Readout("recover"))).toContain("fixed windows · no fold or OOS claim");
+    expect(diagnosisText(s7Readout("recover").diagnosis)).toBe(
+      "execution NOT_EVALUATED · evidence NOT_EVALUATED · comparability ISSUE · reuse OK · sample 3 windows · cost uncontrolled · exposure NOT_EVALUATED",
+    );
+    expect(diagnosisText(s7Readout("available").diagnosis)).toContain("cost not varied");
+    expect(exposureUnitText({ run_id: RUN_A, lane: "HISTORICAL", rows: 2, policy: "EXPOSED", holdout: "NOT_TRACKED", inherited_from: null }, "FIXTURE")).toBe(
+      `${RUN_A} · FIXTURE · historical · 2 rows · EXPOSED · holdout · NOT_TRACKED · per evaluation unit`,
+    );
+  });
+
+  it("knows the flags only from the snapshot rows: no reviews.request row = the S2 screen", () => {
+    expect(memoryFlags(readFixture("available").snapshot.available_actions)).toEqual({ readout: false, reviews: false });
+    expect(memoryFlags(s7Fixture("available").snapshot.available_actions)).toEqual({ readout: true, reviews: true });
+    expect(memoryFlags(s7Fixture("available", { review: "AI_NATIVE_REASON_FLAG_OFF" }).snapshot.available_actions)).toEqual({ readout: true, reviews: false });
+  });
+});
+
+/* ------------------------------------------------------------- the card */
+
+describe("05 readout card from the server's readout", () => {
+  it("pending (agent view): Experiment readout · outcome summary · not a review, sourced PENDING_RUN_EVIDENCE, review pending, never supports (05-A03)", async () => {
+    await open(s7Fixture("pending"));
+    const head = card().querySelector(".ah") as HTMLElement;
+    expect(head.textContent).toContain("Experiment readout");
+    expect(head.textContent).toContain("xpt_i2y4daxjdm6jvxbaik3o · outcome summary · not a review");
+    expect(head.textContent).toContain("proposed");
+    expect(head.textContent).toContain("WAITING_EVIDENCE");
+    expect(head.textContent).toContain("review pending");
+    expect(readoutRow("sourced").textContent).toBe(PENDING_RUN_EVIDENCE);
+    expect(readoutRow("question").textContent).toBe("Does RSI 9 beat RSI 14 out of sample on three windows?");
+    expect(card().textContent).not.toMatch(/\bsupports\b|verified|PnL|Sharpe/i);
+    expect(card().querySelector('[data-readout-row="keep"] .v')?.textContent).toBe("NOT_EVALUATED · no ready review");
+    expect((screen.getByRole("button", { name: REQUEST_REVIEW }) as HTMLButtonElement).disabled).toBe(true);
+    expect(card().textContent).toContain(`${REQUEST_REVIEW} · evidence pending · no scoped run has published evidence yet`);
+  });
+
+  it("three samples render every row or its typed absence, never 0 / - / N/A for a null (05-A02)", async () => {
+    for (const view of ["pending", "available", "recover"] as const) {
+      await open(s7Fixture(view));
+      const rows = [...card().querySelectorAll("[data-readout-row] .v")].map((element) => element.textContent ?? "");
+      for (const key of ["question", "scope", "counts", "runs", "sourced", "diagnosis", "keep", "limits", "rivals", "next", "assessment", "exposure", "review", "receipt"]) {
+        expect(card().querySelector(`[data-readout-row="${key}"]`), `${view} ${key}`).not.toBeNull();
+      }
+      for (const text of rows) expect(text.trim()).not.toMatch(/^(0|-|N\/A)$/);
+      expect(readoutRow("exposure").textContent).toContain("holdout · NOT_TRACKED");
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lists a reused run once with its nodes, the skipped node without a run (05-A04, A17)", async () => {
+    await open(s7Fixture("recover"));
+    const runs = readoutRow("runs").textContent ?? "";
+    for (const id of s7Readout("recover").scope.run_ids) expect(runs.split(id).length - 1).toBe(1);
+    expect(runs).toContain("rrun_22222222222222222222222222222222 · FIXTURE · REUSE · a.w2");
+    expect(readoutRow("failed").textContent).toBe("b · w1 · SKIPPED · no run · no evidence");
+    expect(readoutRow("counts").textContent).toBe("planned 6 · reused 2 · admitted 3 · not started 0 · skipped 1");
+  });
+
+  it("says no fold or OOS result from fixed windows outside the user's own question (05-A01)", async () => {
+    await open(s7Fixture("available"));
+    const question = readoutRow("question").textContent ?? "";
+    const rest = (card().textContent ?? "").replace(question, "").replace(/no fold or OOS claim|no OOS claim/g, "");
+    expect(rest).not.toMatch(/OOS|out of sample|\bfolds?\b/i);
+    expect(readoutRow("limits").textContent).toContain("fixed windows · no fold or OOS claim");
+  });
+
+  it("available: READY rows verbatim, review prose marked agent text · not machine-checked, rivals and assessment from the profile", async () => {
+    await open(s7Fixture("available"));
+    expect(readoutRow("keep").textContent).toBe("b.w2 beats a.w2 on the matched window · agent text · not machine-checked");
+    expect(readoutRow("next").textContent).toContain("Does RSI 9 hold on w3 with matched fees? · The only other window is confounded.");
+    expect(readoutRow("rivals").textContent).toBe("entry filter not varied");
+    expect(readoutRow("assessment").textContent).toBe("INCONCLUSIVE · review PROPOSED");
+    expect(readoutRow("sourced").textContent).toContain("NET_RETURN_FRACTION · PRESENT · 0.042 FRACTION · rrun_55555555555555555555555555555555@p13r1_");
+    expect(readoutRow("receipt").textContent).toBe("readout · complete · REAL");
+    expect(card().querySelectorAll("[data-prose]").length).toBeGreaterThanOrEqual(3);
+    /* S7-A-F1 (a): the contract word UNVERIFIED verbatim beside each prose label. */
+    const flags = [...card().querySelectorAll("[data-prose-unverified]")].map((node) => node.textContent?.trim());
+    expect(flags.length).toBeGreaterThanOrEqual(3);
+    expect(flags.every((text) => text === "UNVERIFIED")).toBe(true);
+  });
+
+  // S7-A-F1 (b)
+  it("two synchronous clicks on Request review send one POST (in-flight ref, not React state)", async () => {
+    const receipt = s7Sample<{ review_id: string }>("review-attempt-receipt", "aiNativeReviewRequestV1");
+    let release: (() => void) | null = null;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await open(s7Fixture("not-requested"), (url, method) =>
+      url.endsWith("/reviews") && method === "POST" ? (held.then(() => json(202, receipt)) as unknown as Response) : undefined,
+    );
+    const button = within(card()).getByRole("button", { name: REQUEST_REVIEW });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(posts("/reviews")).toHaveLength(1));
+    await act(async () => {
+      release?.();
+      await held;
+    });
+    expect(posts("/reviews")).toHaveLength(1);
+  });
+
+  // S7-A-F1 B1
+  it("readout values wrap at every width: the S7 rule overrides the base nowrap / ellipsis", () => {
+    const css = readFileSync(join(process.cwd(), "src", "features", "ai-native", "aiNative.css"), "utf8");
+    expect(css).toMatch(/\[data-memory-readout\] \.an-kv \.v,\s*\[data-memory-readout\] \.an-kv \.v\.absent \{\s*white-space: normal;\s*overflow: visible;\s*overflow-wrap: anywhere;\s*word-break: break-word;\s*text-overflow: clip;/);
+    // PV11 round 2 (lead): the profile records under the 05 readout share the 06 wrap rule.
+    expect(css).toMatch(/\[data-screen="05 Read Results"\] \[data-profile\] \.an-kv \.v,\s*\[data-screen="05 Read Results"\] \[data-profile\] \.an-kv \.v\.absent \{\s*white-space: normal;/);
+  });
+  // end S7-A-F1
+
+  it("probe and no-experiment scopes read their typed absences (NOT_RECORDED, SINGLE_NODE_NO_COMPARATOR, NO_EXPERIMENT)", async () => {
+    await open(s7Fixture("probe"));
+    expect(card().querySelector(".ah")?.textContent).toContain("Probe readout · historical lane");
+    expect(readoutRow("question").textContent).toBe("NOT_RECORDED");
+    expect(readoutRow("pair").textContent).toBe("SINGLE_NODE_NO_COMPARATOR");
+    expect(readoutRow("limits").textContent).toBe("1 trial · 1 window · no OOS claim · evidence pending");
+    cleanup();
+    vi.unstubAllGlobals();
+    await open(s7Fixture("no-experiment"));
+    expect(readoutRow("ran").textContent).toBe(`NO_EXPERIMENT · pinned run ${RUN_A}`);
+    expect(readoutRow("pair").textContent).toBe("NO_EXPERIMENT");
+  });
+
+  it("STALE: the old output stays, the review row says why, Retry review reads the new revision", async () => {
+    await open(s7Fixture("stale"));
+    expect(readoutRow("review").textContent).toContain(REVIEW_STALE_LINE);
+    expect(card().querySelector("[data-review-chip]")?.textContent).toBe("review stale");
+    expect((screen.getByRole("button", { name: RETRY_REVIEW }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------ the review */
+
+describe("05 review attempts", () => {
+  it("Request → GENERATING → READY: one POST per click, polled on fake timers, the loop stops, zero runs made by the screen (05-A10, UXB-T058)", async () => {
+    const receipt = s7Sample<{ review_id: string }>("review-attempt-receipt", "aiNativeReviewRequestV1");
+    const answers = [s7Attempt("GENERATING", receipt.review_id), s7Attempt("READY", receipt.review_id)];
+    const generating = { ...s7Readout("available"), review: { ...s7Readout("available").review, state: "GENERATING" as const, review_id: receipt.review_id, ordinal: 1, output: null } };
+    await open(s7Fixture("not-requested"), (url, method) => {
+      if (url.endsWith("/reviews") && method === "POST") {
+        server.readout = generating;
+        return json(202, receipt);
+      }
+      if (url.includes(`/reviews/${receipt.review_id}`)) {
+        const next = answers.length > 1 ? answers.shift() : answers[0];
+        if (next?.state === "READY") server.readout = { ...s7Readout("available"), review: { ...s7Readout("available").review, review_id: receipt.review_id } };
+        return json(200, next, { ETag: `"rvw-${next?.state}"` });
+      }
+      return undefined;
+    });
+    const live = recordLive();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const button = screen.getByRole("button", { name: REQUEST_REVIEW });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await flush();
+    await flush();
+    expect(posts("/reviews")).toHaveLength(1);
+    expect(posts("/reviews")[0].body).toMatchObject({ session_id: SID, scope: { experiment_id: "xpt_i2y4daxjdm6jvxbaik3o" } });
+    expect(typeof posts("/reviews")[0].body?.idempotency_key).toBe("string");
+    /* Locked while the attempt generates: the label moves to Retry review, disabled with its reason. */
+    expect((screen.getByRole("button", { name: RETRY_REVIEW }) as HTMLButtonElement).disabled).toBe(true);
+    await flush(VERIFY_TIMING.pollFirstMs);
+    expect(gets(`/reviews/${receipt.review_id}`)).toHaveLength(1);
+    await flush(2 * VERIFY_TIMING.pollFirstMs);
+    expect(gets(`/reviews/${receipt.review_id}`)).toHaveLength(2);
+    await flush(60_000);
+    expect(gets(`/reviews/${receipt.review_id}`)).toHaveLength(2);
+    vi.useRealTimers();
+    await waitFor(() => expect(card().getAttribute("data-review-state")).toBe("READY"));
+    live.stop();
+    const said = live.texts.join(" | ");
+    expect(said.split(`review requested · ${receipt.review_id}`).length - 1).toBe(1);
+    expect(said).toContain("QuantBT runs created 0");
+    expect(said.split(`${receipt.review_id} · READY`).length - 1).toBe(1);
+    expect(calls.filter((call) => call.method === "POST" && /experiments|plans|approv|dispatch|commands|\/runs/.test(call.url))).toHaveLength(0);
+  });
+
+  it("FAILED_PROVIDER keeps the readout and the chat usable, composes the recover facts, Retry review is one new attempt (05-A05, A20)", async () => {
+    let release: (value: Response) => void = () => undefined;
+    await open(s7Fixture("recover"), (url, method) => {
+      if (url.endsWith("/reviews") && method === "POST") return new Promise<Response>((resolve) => (release = resolve)) as unknown as Response;
+      return undefined;
+    });
+    expect(card().getAttribute("data-review-state")).toBe("FAILED_PROVIDER");
+    expect(card().querySelector("[data-review-chip]")?.textContent).toBe("provider unavailable");
+    const recover = document.querySelector("[data-recover-text]")?.textContent ?? "";
+    expect(recover).toContain("planned 6 · reused 2 · admitted 3 · not started 0 · skipped 1");
+    expect(recover).toContain("b · w1 SKIPPED");
+    expect(recover).toContain("nothing was rerun");
+    expect(screen.getByText("Reload restored this from receipts and events, not from the chat history.")).toBeTruthy();
+    expect(readoutRow("counts")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).disabled).toBe(false);
+    const retry = screen.getByRole("button", { name: RETRY_REVIEW });
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    await waitFor(() => expect(posts("/reviews")).toHaveLength(1));
+    expect((retry as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => release(json(202, s7Sample("review-attempt-receipt", "aiNativeReviewRequestV1"))));
+    expect(posts("/reviews")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "POST" && /experiments|approv|dispatch|commands/.test(call.url))).toHaveLength(0);
+  });
+
+  it("409 REVIEW_EVIDENCE_NOT_READY shows the per-run readiness verbatim; 409 REVIEW_BUDGET_EXHAUSTED its facts, nothing else offered", async () => {
+    const reads = [{ run_id: RUN_A, revision: null, readiness: "NOT_READY", availability_state: "PENDING_SOURCE_CALLBACK" }];
+    let answer = json(409, { error: { code: "REVIEW_EVIDENCE_NOT_READY", message: "x" }, request_id: "req-1", details: { evidence_read: reads } });
+    await open(s7Fixture("not-requested"), (url, method) => (url.endsWith("/reviews") && method === "POST" ? answer : undefined));
+    fireEvent.click(screen.getByRole("button", { name: REQUEST_REVIEW }));
+    await waitFor(() => expect(document.querySelector("[data-review-refusal]")).not.toBeNull());
+    const refusal = document.querySelector("[data-review-refusal]") as HTMLElement;
+    expect(refusal.textContent).toContain(MEMORY_COPY.evidenceNotReady);
+    expect(refusal.textContent).toContain(`${RUN_A} · NOT_READY · availability PENDING_SOURCE_CALLBACK · revision not published`);
+    answer = json(409, { error: { code: "REVIEW_BUDGET_EXHAUSTED", message: "x" }, request_id: "req-2", details: { budget: { used: 3, limit: 3 } } });
+    fireEvent.click(screen.getByRole("button", { name: REQUEST_REVIEW }));
+    await waitFor(() => expect(document.querySelector("[data-review-refusal]")?.textContent).toContain(MEMORY_COPY.reviewBudget));
+    expect(document.querySelector("[data-review-refusal]")?.textContent).toContain("attempts used 3 of 3");
+    expect(posts("/reviews")).toHaveLength(2);
+    expect(new Set(posts("/reviews").map((call) => call.body?.idempotency_key)).size).toBe(2);
+  });
+
+  it("reviews flag off (readout on): the DX-86 disabled copy byte for byte", async () => {
+    await open(s7Fixture("recover", { review: "AI_NATIVE_REASON_FLAG_OFF" }));
+    expect((screen.getByRole("button", { name: RETRY_REVIEW }) as HTMLButtonElement).disabled).toBe(true);
+    expect(card().textContent).toContain(`Retry review · ${RETRY_REVIEW_REASON}`);
+  });
+});
+
+/* ------------------------------------------------- Save lesson, decision */
+
+describe("05 Save lesson and decision draft", () => {
+  it("sends the role with the cited value; a server value-check refusal shows what was not saved and the revisions", async () => {
+    const mismatch = s7ErrorSample("finding-value-mismatch");
+    await open(s7Fixture("available"), (url, method) => (url.endsWith("/observations") && method === "POST" ? json(mismatch.status, mismatch.body) : undefined));
+    await waitFor(() => expect(document.querySelector('[data-result-row="sharpe"]')).not.toBeNull());
+    fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+    const form = screen.getByRole("form", { name: "Save lesson" });
+    fireEvent.change(within(form).getByLabelText("lesson"), { target: { value: "net return held on b.w2" } });
+    fireEvent.change(within(form).getByLabelText("role"), { target: { value: "STRENGTH" } });
+    fireEvent.change(within(form).getByLabelText("value"), { target: { value: "sharpe" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Record observation" }));
+    await waitFor(() => expect(document.querySelector("[data-lesson-refusal]")).not.toBeNull());
+    expect(posts("/observations")).toHaveLength(1);
+    expect(posts("/observations")[0].body).toMatchObject({ role: "STRENGTH", value: { state: "PRESENT" } });
+    const refusal = document.querySelector("[data-lesson-refusal]")?.textContent ?? "";
+    expect(refusal).toContain(MEMORY_COPY.findingValueMismatch);
+    expect(refusal).toContain("check VALUE_MATCH · metric NET_RETURN_FRACTION · cited revision p13r1_");
+    expect(refusal).toContain("read the lane again");
+  });
+
+  it("never sends an unsourced number: a cell that was not read is blocked client-side (DX-83)", async () => {
+    const fixture = s7Fixture("available");
+    await open({ ...fixture, hub: { status: 503, body: { error: { code: "RESEARCH_UNAVAILABLE", message: "down" } } } });
+    await waitFor(() => expect(document.querySelector('[data-result-row="sharpe"]')).not.toBeNull());
+    fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+    const form = screen.getByRole("form", { name: "Save lesson" });
+    fireEvent.change(within(form).getByLabelText("lesson"), { target: { value: "a number" } });
+    fireEvent.change(within(form).getByLabelText("value"), { target: { value: "sharpe" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Record observation" }));
+    await waitFor(() => expect(document.querySelector("[data-lesson-blocked]")?.textContent).toBe("unsourced number blocked"));
+    expect(posts("/observations")).toHaveLength(0);
+  });
+
+  it("records a decision draft PROPOSED; the card offers Review decision (06), never an accept call (05-A15, S05:23)", async () => {
+    const proposed = s7Sample<AiNativeDecision>("decision-proposed-pending", "aiNativeDecisionCreateV1");
+    await open(s7Fixture("available"), (url, method) => {
+      if (url.endsWith("/decisions") && method === "POST") {
+        server.fixture = { ...server.fixture, profile: s7Profile({ decisions: [proposed] }) };
+        return json(201, proposed);
+      }
+      return undefined;
+    });
+    fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+    const form = screen.getByRole("form", { name: "Save lesson" });
+    fireEvent.click(within(form).getByLabelText(/record as decision draft/));
+    fireEvent.click(within(form).getByRole("button", { name: "Record decision draft" }));
+    expect(document.querySelector("[data-lesson-blocked]")?.textContent).toBe("write the rationale first · a decision draft needs one");
+    expect(posts("/decisions")).toHaveLength(0);
+    fireEvent.change(within(form).getByLabelText("kind"), { target: { value: "ACCEPT_FOR_NEXT_TEST" } });
+    fireEvent.change(within(form).getByLabelText("rationale"), { target: { value: "Test RSI 9 on w3 with matched fees." } });
+    fireEvent.click(within(form).getByRole("button", { name: "Record decision draft" }));
+    await waitFor(() => expect(posts("/decisions")).toHaveLength(1));
+    expect(posts("/decisions")[0].body).toMatchObject({ alpha_id: "a-memory", decision: "ACCEPT_FOR_NEXT_TEST", assessment_ids: ["asm_addwnfvuqp75335y6aql"] });
+    expect((posts("/decisions")[0].body?.refs as unknown[]).length).toBeGreaterThan(0);
+    await waitFor(() => expect(document.querySelector(`[data-record="${proposed.record_id}"]`)).not.toBeNull());
+    const decisionCard = document.querySelector(`[data-record="${proposed.record_id}"]`) as HTMLElement;
+    expect(decisionCard.textContent).toContain(NO_EFFECTS);
+    expect(decisionCard.textContent).toContain("dcn_ubokbzfukvlbd7dsl5ql on accept");
+    expect(document.querySelector("[data-lesson-saved]")?.textContent).toContain(`decision draft recorded · ${proposed.record_id} · ACCEPT_FOR_NEXT_TEST · PROPOSED`);
+    fireEvent.click(within(decisionCard).getByRole("button", { name: "Review decision" }));
+    // S7-A1: Review decision now opens 06 Next version with the decision in router state.
+    await waitFor(() => expect(document.querySelector('[data-screen="06 Next Version"]')).not.toBeNull());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(calls.filter((call) => call.url.includes("/accept") || call.url.includes("/reject"))).toHaveLength(0);
+  });
+
+  it("shows a REJECTED decision with its reason and no Review decision", async () => {
+    const rejected = s7Sample<AiNativeDecision>("decision-rejected", "aiNativeDecisionRejectV1");
+    await open(s7Fixture("available", { profile: s7Profile({ decisions: [rejected] }) }));
+    await waitFor(() => expect(document.querySelector(`[data-record="${rejected.record_id}"]`)).not.toBeNull());
+    const decisionCard = document.querySelector(`[data-record="${rejected.record_id}"]`) as HTMLElement;
+    expect(decisionCard.textContent).toContain("REJECTED");
+    expect(decisionCard.textContent).toContain("Edit the proposal instead.");
+    expect(within(decisionCard).queryByRole("button", { name: "Review decision" })).toBeNull();
+  });
+});
+
+/* -------------------------------------------------------------- retract */
+
+describe("05 retract", () => {
+  it("retracts the actor's own record through a modal reason dialog; the tombstone follows the receipt and is said once", async () => {
+    const base = s7Profile();
+    await open(s7Fixture("available"), (url, method) => {
+      if (url.includes(`/profile-records/${S7_RETRACTABLE_OBS}/retract`) && method === "POST") {
+        server.fixture = {
+          ...server.fixture,
+          profile: {
+            ...base,
+            observations: base.observations.map((record) =>
+              record.record_id === S7_RETRACTABLE_OBS ? { ...record, retracted: { retraction_id: "rtr_aaaaaaaaaaaaaaaaaaaa", actor_user_id: S7_ACTOR, reason: "cited the wrong window", at_utc_ms: 1791000000300 } } : record,
+            ),
+          },
+        };
+        return json(200, { schema_version: "ai_native.record_retraction.v1", retraction_id: "rtr_aaaaaaaaaaaaaaaaaaaa", record_id: S7_RETRACTABLE_OBS, actor_user_id: S7_ACTOR, reason: "cited the wrong window", at_utc_ms: 1791000000300 });
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(document.querySelector(`[data-retract="${S7_RETRACTABLE_OBS}"]`)).not.toBeNull());
+    /* The already-retracted LIMIT shows its tombstone and offers nothing. */
+    expect(document.querySelector('[data-tombstone="obs_327mtf72infe6m5qxxwm"]')?.textContent).toContain("retracted · rtr_hhbwjkoz3ktmbw6qgihu · Wrong window cited.");
+    const live = recordLive();
+    const opener = document.querySelector(`[data-retract="${S7_RETRACTABLE_OBS}"]`) as HTMLElement;
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Retract record" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Keep record" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: RETRACT_LABEL }));
+    expect(within(dialog).getByText("write why you retract it first")).toBeTruthy();
+    expect(posts("/retract")).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText("reason"), { target: { value: "cited the wrong window" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: RETRACT_LABEL }));
+    await waitFor(() => expect(document.querySelector(`[data-tombstone="${S7_RETRACTABLE_OBS}"]`)).not.toBeNull());
+    expect(posts("/retract")).toHaveLength(1);
+    expect(posts("/retract")[0].body).toMatchObject({ reason: "cited the wrong window" });
+    expect(document.querySelector(`[data-record="${S7_RETRACTABLE_OBS}"]`)?.textContent).toContain("Net return of a.w1 is 3.1 %.");
+    live.stop();
+    expect(live.texts.filter((text) => text.includes("retracted · obs_i2dpnspo3xm4sbdw4hkp · rtr_aaaaaaaaaaaaaaaaaaaa"))).toHaveLength(1);
+  });
+
+  it("Esc closes the retract dialog and returns focus to Retract", async () => {
+    await open(s7Fixture("available"));
+    await waitFor(() => expect(document.querySelector(`[data-retract="${S7_RETRACTABLE_OBS}"]`)).not.toBeNull());
+    const opener = document.querySelector(`[data-retract="${S7_RETRACTABLE_OBS}"]`) as HTMLElement;
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Retract record" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Retract record" })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
+/* ------------------------------------------- Propose next experiment */
+
+describe("05 Propose next experiment", () => {
+  it("enabled with a registered version: one plan read, one POST experiments, then 04", async () => {
+    const plan = { plan_revision_id: "pl_kldbjlzhijecy3rrvhc3", spec: { source: { kind: "REGISTERED_ALPHA_VERSION", alpha_id: "a-memory", alpha_version_id: S7_REGISTERED, digest: `sha256:${"ab".repeat(32)}` } } };
+    await open(s7Fixture("available", { registered: S7_REGISTERED }), (url, method) => {
+      if (url.includes("/plans/pl_kldbjlzhijecy3rrvhc3")) return json(200, plan);
+      if (url.endsWith("/experiments") && method === "POST") return json(201, { schema_version: "ai_native.experiment_create.v1", experiment: { experiment_id: "xpt_nextaaaaaaaaaaaaaaaa" } });
+      return undefined;
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test this claim" }));
+    await waitFor(() => expect(posts("/experiments")).toHaveLength(1));
+    expect(posts("/experiments")[0].body).toMatchObject({ session_id: SID, question: "Does RSI 9 hold on w3 with matched fees?", spec: { source: plan.spec.source } });
+    expect(gets("/plans/")).toHaveLength(1);
+    /* The hand-off: 05 is left for 04 Verify, bound to the session. */
+    await waitFor(() => expect(screen.getByTestId("verify-screen")).toBeTruthy());
+  });
+
+  it("without a registered version the S05:112 reasons stand, verbatim", async () => {
+    await open(s7Fixture("recover"));
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect((screen.getByRole("button", { name: "Test this claim" }) as HTMLButtonElement).disabled).toBe(true);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Test this claim · claim tested");
+    expect(text).toContain("Quick QuantBT probe · no open question");
+    expect(text).toContain("Run this batch · batch finished · evidence pending");
+  });
+});
+
+/* ------------------------------------------------------- flags and a11y */
+
+describe("05 flags off and accessibility", () => {
+  it("flags off: the S2 screen, no readout read, no live region of S7, DX-86 copy", async () => {
+    serve(readFixture("recover"));
+    renderAt(READ);
+    await waitFor(() => expect(document.querySelector("[data-readout-card]")).not.toBeNull());
+    expect(document.querySelector("[data-memory-readout]")).toBeNull();
+    expect(document.querySelector("[data-live-region]")).toBeNull();
+    expect(gets("/readout")).toHaveLength(0);
+    expect(document.querySelector("[data-readout-card]")?.textContent).toContain(`Retry review · ${RETRY_REVIEW_REASON}`);
+    expect(screen.getByText(NEXT_LINE).tagName).toBe("DIV");
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    expect(document.querySelector('[data-activity-list][aria-live="polite"]')).not.toBeNull();
+  });
+
+  it("one always-mounted polite live region while the readout is on; the Activity list is not live", async () => {
+    await open(s7Fixture("available"));
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    expect(document.querySelector("[data-activity-list]")?.hasAttribute("aria-live")).toBe(false);
+    const regions = document.querySelectorAll('[aria-live="polite"]');
+    expect(regions).toHaveLength(1);
+    expect((regions[0] as HTMLElement).hasAttribute("data-live-region")).toBe(true);
+  });
+
+  it("uses no tab order, no scrolling focus, no raw colour, no forbidden product names in the S7 sources", () => {
+    for (const file of ["../screens/ReadResults.tsx", "../screens/ProfileRecords.tsx", "../state/readout.ts"]) {
+      const source = readFileSync(join(__dirname, file), "utf8");
+      expect(source).not.toMatch(/tabIndex|tabindex|scrollIntoView|#[0-9a-fA-F]{3,8}\b|TradingView|Pine|QuantView|toFixed|toLocaleString|Intl\./);
+    }
+  });
+});

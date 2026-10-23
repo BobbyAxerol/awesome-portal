@@ -2213,3 +2213,266 @@ export function s6CancelReceipt(command: AiNativeCommandSummary): AiNativeRunCan
   };
 }
 // end S6-A1
+
+// S7-A2
+import type {
+  ActionReasonCode,
+  AiNativeDecision as S7Decision,
+  AiNativeObservation as S7Observation,
+  AiNativeReadout,
+  AiNativeReviewAttempt,
+  AiNativeReviewState,
+} from "../api/types";
+
+const S7_SAMPLES = join(process.cwd(), "..", "..", "..", "packages", "contracts", "ai-native", "memory", "samples");
+
+/** One operation's response of one S7-B1 memory sample, verbatim (a fresh copy per call). */
+export function s7Sample<T>(sample: string, operationId: string): T {
+  const doc = JSON.parse(readFileSync(join(S7_SAMPLES, `${sample}.json`), "utf8")) as { responses: Record<string, unknown> };
+  const body = doc.responses[operationId];
+  if (body === undefined) throw new Error(`sample ${sample} has no ${operationId}`);
+  return body as T;
+}
+
+/** The refusal a memory sample carries (status + body), verbatim. */
+export function s7ErrorSample(sample: string): { status: number; body: unknown } {
+  const doc = JSON.parse(readFileSync(join(S7_SAMPLES, `${sample}.json`), "utf8")) as { error?: { status: number; body: unknown } };
+  if (!doc.error) throw new Error(`sample ${sample} has no error`);
+  return doc.error;
+}
+
+/** The actor and alpha of the B1 memory samples. */
+export const S7_ACTOR = "usr_memory_a";
+export const S7_ALPHA = "a-memory";
+export const S7_RETRACTABLE_OBS = "obs_i2dpnspo3xm4sbdw4hkp";
+export const S7_ASSESSMENT = "asm_addwnfvuqp75335y6aql";
+export const S7_REGISTERED = "av_a_memory_1_2_0";
+
+export type S7View = "pending" | "available" | "recover" | "stale" | "not-requested" | "probe" | "no-experiment";
+
+/** The S7 snapshot rows as B1's memory axis builds them (`memory.axis.ts`), with the reasons a view needs. */
+export function s7Actions(options: { review?: ActionReasonCode; registered?: string | null; decision?: string | null; prepare?: boolean } = {}): ActionAffordance[] {
+  const row = (action_id: ActionAffordance["action_id"], reason: ActionReasonCode, target: string | null, patch: Partial<ActionAffordance> = {}) =>
+    affordance({ action_id, target_ref: target, enabled: reason === "AI_NATIVE_REASON_NONE", reason_code: reason, effect_class: "PROPOSE_CHANGE", ...patch });
+  const review = options.review ?? "AI_NATIVE_REASON_NONE";
+  const registered = options.registered === undefined ? null : options.registered;
+  return [
+    affordance(),
+    affordance({ action_id: "context.update", effect_class: "CONTEXT_ONLY" }),
+    row("reviews.request", review, "xpt_i2y4daxjdm6jvxbaik3o", { effect_class: "ANALYZE_BOUNDED", cost_summary: "one model turn · no QuantBT run" }),
+    row("observations.create", "AI_NATIVE_REASON_NONE", S7_ALPHA),
+    row("decisions.create", "AI_NATIVE_REASON_NONE", S7_ALPHA),
+    row("decisions.accept", options.decision ? "AI_NATIVE_REASON_NONE" : "AI_NATIVE_REASON_DECISION_NOT_PROPOSED", options.decision ?? null, { effect_class: "ACCEPT_DECISION", approval_requirement: "CONFIRMATION" }),
+    row("decisions.reject", options.decision ? "AI_NATIVE_REASON_NONE" : "AI_NATIVE_REASON_DECISION_NOT_PROPOSED", options.decision ?? null, { effect_class: "ACCEPT_DECISION", approval_requirement: "CONFIRMATION" }),
+    row("records.retract", "AI_NATIVE_REASON_NONE", null, { effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION" }),
+    row("capsules.prepare_export", "AI_NATIVE_REASON_FLAG_OFF", S7_ALPHA, { effect_class: "EXPORT_NEW_PROVIDER", approval_requirement: "CONFIRMATION" }),
+    row("drafts.create", registered ? "AI_NATIVE_REASON_NONE" : "AI_NATIVE_REASON_NO_REGISTERED_VERSION", registered, {
+      effect_class: "APPLY_WORKSPACE",
+      navigation_target: { target_key: "ai_native_next", ref: S7_ALPHA },
+    }),
+    ...(options.prepare === false ? [] : [affordance({ action_id: "experiments.prepare", target_ref: "xpt_i2y4daxjdm6jvxbaik3o", effect_class: "PREPARE_EXPERIMENT" })]),
+  ];
+}
+
+/** The readout of a view: the B1 samples verbatim, the review / scope variants derived from them. */
+export function s7Readout(view: S7View): AiNativeReadout {
+  const available = () => s7Sample<AiNativeReadout>("readout-available", "aiNativeReadoutGetV1");
+  switch (view) {
+    case "pending":
+      return s7Sample<AiNativeReadout>("readout-pending", "aiNativeReadoutGetV1");
+    case "available":
+      return available();
+    case "recover":
+      return s7Sample<AiNativeReadout>("readout-batch-recover", "aiNativeReadoutGetV1");
+    case "stale": {
+      const base = available();
+      return { ...base, review: { ...base.review, state: "STALE", state_reason_code: "EVIDENCE_REVISION_CHANGED", stale_reason: "EVIDENCE_REVISION_CHANGED" } };
+    }
+    case "not-requested": {
+      const base = available();
+      return { ...base, review: { state: "NOT_REQUESTED", review_id: null, ordinal: null, state_reason_code: null, stale_reason: null, budget: { used: 0, limit: 3 }, output: null } };
+    }
+    case "probe": {
+      const base = available();
+      return {
+        ...base,
+        scope: { experiment_id: "xpt_i2y4daxjdm6jvxbaik3o", plan_revision_id: "pl_kldbjlzhijecy3rrvhc3", node_id: null, run_ids: [RUN_A], lane: "HISTORICAL" },
+        question: { absence: "NOT_RECORDED" },
+        ran: {
+          counts: null,
+          nodes: [{ node_id: "nod_24h7mw7qi2mttnzl3aro", node_key: "probe", label: null, disposition: "EXECUTE", state: "ADMITTED", run_id: RUN_A, link_kind: "NEW" }],
+          runs: [{ run_id: RUN_A, link_kind: "NEW", node_keys: ["probe"] }],
+        },
+        sourced: [],
+        comparisons: { absence: "SINGLE_NODE_NO_COMPARATOR" },
+        limits: ["FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM", "ONE_TRIAL_PER_NODE", "EVIDENCE_PENDING"],
+        review: { state: "WAITING_EVIDENCE", review_id: null, ordinal: null, state_reason_code: "EVIDENCE_PENDING", stale_reason: null, budget: { used: 0, limit: 3 }, output: null },
+      };
+    }
+    case "no-experiment": {
+      const base = available();
+      return {
+        ...base,
+        scope: { experiment_id: null, plan_revision_id: null, node_id: null, run_ids: [RUN_A], lane: null },
+        selection_source: "PINNED_RUN",
+        question: { absence: "NOT_RECORDED" },
+        ran: { absence: "NO_EXPERIMENT", run_ids: [RUN_A] },
+        sourced: [],
+        comparisons: { absence: "NO_EXPERIMENT" },
+        diagnosis: [],
+        limits: [],
+        review: { state: "NOT_REQUESTED", review_id: null, ordinal: null, state_reason_code: null, stale_reason: null, budget: { used: 0, limit: 3 }, output: null },
+      };
+    }
+  }
+}
+
+/** The B1 profile sample (a STRENGTH with a checked value, a retracted LIMIT) plus the review's assessment and the decision samples. */
+export function s7Profile(extra: { decisions?: S7Decision[]; observations?: S7Observation[] } = {}): AiNativeAlphaProfile {
+  const base = s7Sample<AiNativeAlphaProfile>("profile-retracted-strength", "aiNativeProfileGetV1");
+  return {
+    ...base,
+    observations: [...(extra.observations ?? []), ...base.observations],
+    assessments: [
+      assessment({ record_id: S7_ASSESSMENT, workspace_id: base.workspace_id, alpha_id: S7_ALPHA, rivals: ["entry filter not varied"], observation_ids: ["obs_xgs25vkchk2i4ml4unpd"], author: { actor_user_id: S7_ACTOR, source: "AGENT" } }),
+    ],
+    decisions: extra.decisions ?? [],
+  };
+}
+
+/** A review attempt (S7-2) of the readout's scope in a given state, from the stale sample. */
+export function s7Attempt(state: AiNativeReviewState, reviewId: string): AiNativeReviewAttempt {
+  const base = s7Sample<AiNativeReviewAttempt>("review-attempt-stale", "aiNativeReviewGetV1");
+  const output = state === "READY" || state === "STALE" ? base.output : null;
+  return { ...base, review_id: reviewId, state, state_reason_code: state === "STALE" ? "EVIDENCE_REVISION_CHANGED" : null, output };
+}
+
+/** One S7 view: the S2 `available` session (run + receipts) bound to the memory alpha, the S7 rows, the readout and the profile. */
+export function s7Fixture(view: S7View, options: { review?: ActionReasonCode; registered?: string | null; profile?: AiNativeAlphaProfile } = {}): ReadFixture & { readout: AiNativeReadout } {
+  const base = readFixture("available");
+  const readout = s7Readout(view);
+  const review = options.review ?? (readout.review.state === "WAITING_EVIDENCE" ? "AI_NATIVE_REASON_EVIDENCE_NOT_READY" : "AI_NATIVE_REASON_NONE");
+  return {
+    ...base,
+    snapshot: snapshot({
+      ...base.snapshot,
+      context: { ...base.snapshot.context, pinned_refs: [{ ref_kind: "RUN", ref: RUN_A }, { ref_kind: "ALPHA", ref: S7_ALPHA }] },
+      axes: { ...base.snapshot.axes, review: readout.review.state },
+      available_actions: s7Actions({ review, registered: options.registered }),
+      ...(view === "recover" ? { pending_attention: [{ kind: "PROVIDER_FAILED", ref: AGENT_TRN }] } : {}),
+    }),
+    profile: options.profile ?? s7Profile(),
+    readout,
+  };
+}
+// end S7-A2
+
+/* ------------------------------------------------------- S7-A1 · 06 Next
+ *
+ * Screen 06 Next version: the B1 memory samples (lineage, decision proposed /
+ * rejected / accept conflict, capsule receipt, compaction page) read
+ * verbatim, plus a child draft of the memory alpha built from the S4
+ * fixtures (head = the S4 candidate bytes, origin = the registered parent)
+ * and the session snapshot that offers its actions.
+ */
+// S7-A1
+import type {
+  AiNativeCapsuleExportReceipt as S7CapsuleReceipt,
+  AiNativeCompactionPage as S7CompactionPage,
+  AiNativeDecisionAcceptResult as S7AcceptResult,
+  AiNativeDraftRevisionListPage as S7RevisionList,
+  AiNativeResearchLineage as S7Lineage,
+} from "../api/types";
+
+export const S7_PARENT = "av_a-memory_1_1_0";
+export const S7_CHILD_VERSION = "av_a-memory_1_2_0";
+export const S7_PROFILE_REVISION = "prv_nextaaaaaaaaaaaaaaaa";
+export const S7_PROFILE_REVISION_NEXT = "prv_nextbbbbbbbbbbbbbbbb";
+export const S7A1_DFT = `dft_${idBody(41)}`;
+
+/** The child draft of the memory alpha: origin = the registered parent, head DR(2) with the candidate bytes. */
+export function s7aDraft(options: { registered?: boolean } = {}): S4Draft {
+  const head = revisionHeader({ revision_id: DR(2), seq: 2, kind: "SAVE", parent_revision_id: DR(1) }, S4_SOURCE_CANDIDATE);
+  return draftDoc(head, {
+    draft_id: S7A1_DFT,
+    alpha_id: S7_ALPHA,
+    origin: { kind: "REGISTERED_VERSION", alpha_version_id: S7_PARENT },
+    registration: options.registered ? { state: "DRAFT", alpha_version_id: S7_CHILD_VERSION, registration_id: R3_REG } : { state: "NOT_REGISTERED", alpha_version_id: null, registration_id: null },
+  });
+}
+
+/** The child's revision headers, newest first: DR(2) (candidate) on DR(1) (the parent's bytes, seq 1). */
+export function s7aRevisions(): S7RevisionList {
+  return {
+    schema_version: "ai_native.draft_revision_list.v1",
+    draft_id: S7A1_DFT,
+    head_revision_id: DR(2),
+    items: [revisionHeader({ revision_id: DR(2), seq: 2, kind: "SAVE", parent_revision_id: DR(1) }, S4_SOURCE_CANDIDATE), revisionHeader({ revision_id: DR(1), seq: 1 }, S4_SOURCE_BASE)],
+    as_of_utc_ms: 1760000400000,
+    complete: true,
+    continuation: null,
+    etag: '"revs-2"',
+  };
+}
+
+export const s7aValidation = () => r3Validation("PASS", { draft_id: S7A1_DFT, revision_id: DR(2) });
+export const s7aRegistration = () => r3Registration({ draft_id: S7A1_DFT, alpha_id: S7_ALPHA, alpha_version_id: S7_CHILD_VERSION, version_label: "1.1.0" });
+export const s7aLineage = () => s7Sample<S7Lineage>("lineage-child", "aiNativeResearchLineageGetV1");
+export const s7aCompactions = () => s7Sample<S7CompactionPage>("compaction-page", "aiNativeCompactionListV1");
+export const s7aCapsule = () => s7Sample<S7CapsuleReceipt>("capsule-export-receipt", "aiNativeCapsuleExportCreateV1");
+export const s7aProposed = () => s7Sample<S7Decision>("decision-proposed-pending", "aiNativeDecisionCreateV1");
+
+/** The accept receipt of a proposal: ACCEPTED by the actor at the next profile revision. */
+export function s7aAccepted(decision: S7Decision, revision = S7_PROFILE_REVISION_NEXT): S7AcceptResult {
+  return {
+    schema_version: "ai_native.decision_accept.v1",
+    decision: { ...decision, state: "ACCEPTED", accepted_by: { actor_user_id: S7_ACTOR, source: "USER" }, accepted_at_utc_ms: 1791000005000, profile_revision: revision, would_supersede_decision_id: null },
+    profile_revision: revision,
+  };
+}
+
+/**
+ * The 06 snapshot: the memory alpha pinned (no run unless asked), the child
+ * draft as the session draft (unless `draft: false`), the S7 rows with the
+ * accept / reject target, register PASS on the validation, prepare and
+ * capsules as asked.
+ */
+export function s7aSnapshot(options: { draft?: boolean; registered?: boolean; decision?: string | null; capsules?: boolean; run?: boolean; memory?: boolean; prepare?: boolean; alpha?: string } = {}): SessionSnapshot {
+  const withDraft = options.draft !== false;
+  const memory = options.memory !== false;
+  const rows = memory
+    ? s7Actions({ registered: S7_PARENT, decision: options.decision ?? null, prepare: options.prepare }).map((row) =>
+        row.action_id === "capsules.prepare_export" && options.capsules ? { ...row, enabled: true, reason_code: "AI_NATIVE_REASON_NONE" as const } : row,
+      )
+    : [affordance(), affordance({ action_id: "context.update", effect_class: "CONTEXT_ONLY" }), ...(options.prepare === false ? [] : [affordance({ action_id: "experiments.prepare", target_ref: null, effect_class: "PREPARE_EXPERIMENT" })])];
+  const register = !withDraft
+    ? []
+    : options.registered
+      ? [affordance({ action_id: "alpha.register_draft", target_ref: null, enabled: false, reason_code: "AI_NATIVE_REASON_HEAD_REGISTERED", effect_class: "REGISTER_DRAFT", approval_requirement: "CONFIRMATION" })]
+      : [affordance({ action_id: "alpha.register_draft", target_ref: R3_VAL(1), effect_class: "REGISTER_DRAFT", approval_requirement: "CONFIRMATION" })];
+  const draft = s7aDraft({ registered: options.registered });
+  return snapshot({
+    context: {
+      ...snapshot().context,
+      mode: "BUILD",
+      pinned_refs: [{ ref_kind: "ALPHA", ref: options.alpha ?? S7_ALPHA }, ...(options.run ? [{ ref_kind: "RUN" as const, ref: RUN_A }] : [])],
+    },
+    axes: {
+      ...snapshot().axes,
+      draft_validation: "PASS",
+      ...(withDraft
+        ? {
+            draft: {
+              draft_id: draft.draft_id,
+              head_revision_id: draft.head.revision_id,
+              head_seq: draft.head.seq,
+              head_digest: draft.head.source_digest,
+              registration: options.registered ? { state: "DRAFT", alpha_version_id: S7_CHILD_VERSION } : { state: "NOT_REGISTERED", alpha_version_id: null },
+            },
+          }
+        : {}),
+    },
+    available_actions: [...rows, ...register],
+  });
+}
+// end S7-A1
