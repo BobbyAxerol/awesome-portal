@@ -53,6 +53,12 @@ import type { ContextRef, UsageSummary, UsageSummaryLine } from "../api/types";
 import { AiNativeShell, useExpandClose } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+// S8-A1
+import { ProviderContext } from "../shell/ProviderPanel";
+// end S8-A1
+// S8-A-F1
+import { providerOwnsFailure } from "../state/provider";
+// end S8-A-F1
 import { AI_NATIVE_CAPABILITY } from "../routes";
 import {
   contextRows,
@@ -445,7 +451,7 @@ export function StartResearch() {
             </div>
           );
         }
-        if (entry.recover === "FAILED" && failure) {
+        if (entry.recover === "FAILED" && failure && !providerOwnsFailure(snapshot?.axes.provider, failure.payload) /* S8-A-F1: the provider card draws it */) {
           return (
             <div key="recover" className="an-msg" data-recover="failed">
               <div className="who">
@@ -559,7 +565,8 @@ export function StartResearch() {
         <StateNotice title="Activity" state={conversation.activityState} />
       ) : null}
       {conversation.activityTruncated ? <span className="mono an-note">older activity not loaded · the stream continues from here</span> : null}
-      <div aria-live="polite" data-activity-list>
+      {/* PV12 r2 (lead): with the provider axis the shell provider region is this tab's one live region (DX-136); flag off keeps the S1 list region. */}
+      <div aria-live={snapshot?.axes.provider ? undefined : "polite"} data-activity-list>
         {projection.activity.map((row) => (
           <div key={row.sequence} className="an-activity-row">
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -596,12 +603,14 @@ export function StartResearch() {
     chips: onChips,
     runtimeLabel: projection.runtimeLabel,
     hasSession: snapshot !== null,
+    provider: snapshot?.axes.provider /* S8-A1 */,
   });
   const contextPanel = (
     <div style={{ padding: "8px 12px" }} data-context-panel>
       {curated.map((row) => (
         <Kv key={row.key} k={row.key} v={row.value} absent={row.absent} title={row.title} state={row.state} width={60} />
       ))}
+      <ProviderContext width={60} rows="none" /* S8-A1: the curated rows read the axis; this adds the Provider details and the switch */ />
       {snapshot && sessionId ? (
         <ModelUsage
           actor={workspace.actor}

@@ -370,3 +370,42 @@ export type AiNativeMemoryErrorBody = S["AiNativeMemoryError"];
 export type AiNativeMemoryErrorDetails = NonNullable<AiNativeMemoryErrorBody["details"]>;
 export type AiNativeProfileConflictErrorBody = S["AiNativeProfileConflictError"];
 // end S7-A2
+
+/* ------------------------------------------------------------- S8-A1
+ *
+ * ANX-08 provider capability, egress consent, provider preference and usage
+ * v2 (S8_COMMON DX-236…DX-248 frozen contract) as S8-B1 generated it: the
+ * provider axis, the sanitized capability read (connections by index, never
+ * a connection_ref), consents and their page, the session preference, the
+ * per-attempt provider binding projection, receipt facts, cost-or-unknown,
+ * metrics with denominators and the actor usage summary. Aliases only;
+ * shared by every screen's Context panel, Details drawer and conversation.
+ */
+// S8-A1
+export type AiNativeProviderAxis = S["AiNativeProviderAxis"];
+export type AiNativeEgressClass = S["AiNativeEgressClass"];
+export type AiNativeEgressRule = S["AiNativeEgressRule"];
+export type AiNativeProviderSelectionSource = S["AiNativeProviderSelectionSource"];
+export type AiNativeProviderCapabilities = S["AiNativeProviderCapabilities"];
+export type AiNativeProviderProfile = S["AiNativeProviderProfile"];
+export type AiNativeProviderConnection = AiNativeProviderCapabilities["connections"][number];
+export type AiNativeCapabilityAbsence = S["AiNativeCapabilityAbsence"];
+export type AiNativeProfileNotAdmittedReason = S["AiNativeProfileNotAdmittedReason"];
+export type AiNativeOptionalIntegration = S["AiNativeOptionalIntegration"];
+export type AiNativeProviderPreference = S["AiNativeProviderPreference"];
+export type AiNativeProviderPreferenceRequest = S["AiNativeProviderPreferenceRequest"];
+export type AiNativeEgressConsent = S["AiNativeEgressConsent"];
+export type AiNativeEgressConsentPage = S["AiNativeEgressConsentPage"];
+export type AiNativeEgressConsentRequest = S["AiNativeEgressConsentRequest"];
+export type AiNativeEgressConsentRevokeRequest = S["AiNativeEgressConsentRevokeRequest"];
+export type AiNativeUsageCost = S["AiNativeUsageCost"];
+export type AiNativeCostReason = S["AiNativeCostReason"];
+export type AiNativeUsageMetric = S["AiNativeUsageMetric"];
+export type AiNativeUsageMetrics = S["AiNativeUsageMetrics"];
+export type AiNativeAttemptProvider = S["AiNativeAttemptProvider"];
+export type AiNativeReceiptFacts = S["AiNativeReceiptFacts"];
+export type AiNativeActorUsageSummary = S["AiNativeActorUsageSummary"];
+export type AttemptUsage = S["AttemptUsage"];
+export type TaskUsage = S["TaskUsage"];
+export type UsageCounters = S["UsageCounters"];
+// end S8-A1

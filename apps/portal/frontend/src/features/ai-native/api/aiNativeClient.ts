@@ -62,6 +62,16 @@ import type {
   AiNativeReviewAttemptReceipt,
   AiNativeReviewRequest,
   // end S7-A2
+  // S8-A1
+  AiNativeActorUsageSummary,
+  AiNativeEgressConsent,
+  AiNativeEgressConsentPage,
+  AiNativeEgressConsentRequest,
+  AiNativeEgressConsentRevokeRequest,
+  AiNativeProviderCapabilities,
+  AiNativeProviderPreference,
+  AiNativeProviderPreferenceRequest,
+  // end S8-A1
 } from "./types";
 
 export const AI_NATIVE_API = "/api/v1/quantbt/ai-native";
@@ -387,6 +397,43 @@ export const memoryApi = {
     memoryWrite<AiNativeDecisionAcceptResult>(`${AI_NATIVE_API}/decisions/${seg(decisionId)}/accept`, body, signal),
 } as const;
 // end S7-A2
+
+// S8-A1
+/* ------------------------------------------------- S8 · ANX-08 (S8_COMMON)
+ *
+ * The six S8 routes (S8-1…S8-6). Capability, consent list and actor usage
+ * are revalidatable reads; preference, consent and revoke are user writes
+ * with the CSRF header and a caller-chosen idempotency key. Nothing here is
+ * called from a model answer, and no write is retried by this module: a 409
+ * `EGRESS_POLICY_CHANGED` goes back to the card, which asks again with the
+ * digest the new snapshot shows.
+ */
+export const providerApi = {
+  /** S8-1 `aiNativeProviderCapabilitiesGetV1` — typed absence (source NONE), never a connection_ref. */
+  capabilities: (sessionId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeProviderCapabilities>(`${AI_NATIVE_API}/provider/capabilities${query({ session_id: sessionId })}`, options.etag, options.signal),
+
+  /** S8-2 `aiNativeSessionProviderSetV1` (`provider.select`) — an admitted profile, effective at the next attempt; 409 while a task runs. */
+  setPreference: (sessionId: string, body: AiNativeProviderPreferenceRequest, signal?: AbortSignal) =>
+    write<AiNativeProviderPreference>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/provider`, "POST", body, signal),
+
+  /** S8-3 `aiNativeEgressConsentCreateV1` (`provider.consent`) — the classes and digest the card showed; 409 when the policy moved. */
+  createConsent: (body: AiNativeEgressConsentRequest, signal?: AbortSignal) =>
+    write<AiNativeEgressConsent>(`${AI_NATIVE_API}/provider/consents`, "POST", body, signal),
+
+  /** S8-4 `aiNativeEgressConsentRevokeV1` (`provider.consent_revoke`) — one's own consent, future egress only. */
+  revokeConsent: (consentId: string, body: AiNativeEgressConsentRevokeRequest, signal?: AbortSignal) =>
+    write<AiNativeEgressConsent>(`${AI_NATIVE_API}/provider/consents/${seg(consentId)}/revoke`, "POST", body, signal),
+
+  /** S8-5 `aiNativeEgressConsentListV1` — the actor's consents in the session's workspace, newest first. */
+  consents: (sessionId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeEgressConsentPage>(`${AI_NATIVE_API}/provider/consents${query({ session_id: sessionId, cursor: options.cursor })}`, options.etag, options.signal),
+
+  /** S8-6 `aiNativeActorUsageGetV1` — the actor's own sessions in one workspace within the server's window. */
+  actorUsage: (workspaceId: string, options: { fromUtcMs?: number | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeActorUsageSummary>(`${AI_NATIVE_API}/usage/actor${query({ workspace_id: workspaceId, from_utc_ms: options.fromUtcMs })}`, options.etag, options.signal),
+} as const;
+// end S8-A1
 
 /** A fresh client key. Never derived from content, never reused across commands. */
 export function newClientKey(): string {

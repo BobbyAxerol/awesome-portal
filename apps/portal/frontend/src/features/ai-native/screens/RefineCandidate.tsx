@@ -43,6 +43,9 @@ import { AI_NATIVE_CAPABILITY, AI_NATIVE_WRITE, NAVIGATION_TARGETS, writePath, t
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+// S8-A1
+import { ProviderContext } from "../shell/ProviderPanel";
+// end S8-A1
 import { reasonText } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
@@ -1308,6 +1311,7 @@ export function RefineCandidate() {
       <Kv k="pack" v={pack.resolved ? "alpha-source v1 · analyzer current · loader current" : "NOT_RESOLVED"} absent={!pack.resolved} title={pack.title} width={64} />
       <Kv k="gates" v={validation?.upstream_gates ? `${validation.upstream_gates.gate_receipt_id} · ${gateCounts(validation.upstream_gates.gates)}` : "NOT_RUN"} absent={!validation?.upstream_gates} width={64} />
       <Kv k="evidence" v={EVIDENCE_NONE} title="registration reads no evidence (RV45-04)" width={64} />
+      <ProviderContext width={64} /* S8-A1 */ />
     </div>
   );
 
@@ -1365,6 +1369,7 @@ export function RefineCandidate() {
       composer={<Composer controlAffordance={controlAffordance} chips={composerChips} placeholder="Ask about the chart, or describe a change to the draft…" actions={composerActions} />}
       footerLeft={`${PREVIEW_LABEL}${fixture ? ` · ${FIXTURE_FOOTER}` : ""}`}
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      announce={setLiveText} /* S8-A-F1 */
       overlay={
         <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region>
           {liveText}

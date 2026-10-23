@@ -64,6 +64,9 @@ import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+// S8-A1
+import { ProviderContext } from "../shell/ProviderPanel";
+// end S8-A1
 import { reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
@@ -1793,6 +1796,7 @@ export function VerifyProbe() {
       <Kv k="run" v={runRow.v} absent={runRow.absent} title={runRow.title} width={64} />
       {batch && selectedNode ? <Kv k="selected" v={nodePosition(headNodes, selectedNode.node_id)} title={`${nodePosition(headNodes, selectedNode.node_id)} · ${snapshot?.selected.selection_source ?? "LATEST_EXPERIMENT"}${snapshot?.selected.selection_absence ? ` · ${snapshot.selected.selection_absence}` : ""}`} width={64} /> : null}
       <Kv k="compute" v={countsText ?? "NOT_PUBLISHED"} absent={countsText === null} title={countsText ? countsTitle(countsText) : COUNTS_TITLE} width={64} />
+      <ProviderContext width={64} /* S8-A1 */ />
       <button type="button" className="an-btn quiet mono" style={{ marginTop: 8 }} title="binding details · digests, receipts, tools called · no compute" onClick={() => setDetailsOpen(true)}>
         Details ›
       </button>
@@ -1927,6 +1931,7 @@ export function VerifyProbe() {
       composer={<Composer controlAffordance={stopAffordance} chips={composerChips} placeholder="Ask about this plan, or ask the agent to prepare a probe…" actions={composerActions} />}
       footerLeft={`Preview — not a QuantBT result${fixtureBars ? " · FIXTURE BARS · synthetic" : ""}${runtime === "FIXTURE" ? " · runs FIXTURE" : ""}`}
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      announce={setLiveText} /* S8-A-F1 */
       overlay={
         <>
           <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region>

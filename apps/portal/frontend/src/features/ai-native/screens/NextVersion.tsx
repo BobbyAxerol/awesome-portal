@@ -76,6 +76,9 @@ import { AiNativeShell, trapTab } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type ActionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+// S8-A1
+import { ProviderContext } from "../shell/ProviderPanel";
+// end S8-A1
 import { headerActivity, reasonText, type ActivityRow, type ChipTone } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
@@ -162,7 +165,6 @@ import {
   STOP_HERE,
   STOP_HERE_TITLE,
   strengthLines,
-  SWITCH_PROVIDER_NOTE,
   testClaimTitle,
   utcTime,
   type CardRow,
@@ -1461,7 +1463,7 @@ export function NextVersion() {
         absent={!memory || compactionsQuery.error !== null || compaction === null || compaction.absent}
         width={72}
       />
-      <span className="mono an-note">Switch provider · {SWITCH_PROVIDER_NOTE}</span>
+      <ProviderContext width={72} absentNote /* S8-A1: the drawn note with the flag off; the provider block with it on */ />
     </div>
   );
 
@@ -1654,6 +1656,7 @@ export function NextVersion() {
       composer={<Composer controlAffordance={controlAffordance} chips={composerChips} placeholder="Ask about the next version, or describe a controlled change…" actions={composerActions} />}
       footerLeft={`${PREVIEW_LABEL}${fixture ? ` · ${FIXTURE_FOOTER}` : ""}`}
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      announce={setLiveText} /* S8-A-F1 */
       overlay={overlay}
     />
   );

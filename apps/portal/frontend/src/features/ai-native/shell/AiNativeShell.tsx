@@ -23,6 +23,9 @@ import { Link } from "react-router-dom";
 import type { ChipTone } from "../state/axes";
 import { useViewState, type AgentTab, type DockTab, type LeftTab } from "../state/ViewStateStore";
 import { AI_NATIVE_ROOT, resolveNavigationTarget } from "../routes";
+// S8-A1
+import { ProviderAnnounce, ProviderConversation } from "./ProviderPanel";
+// end S8-A1
 
 /**
  * Inside the Expand dialog the composer draws `Back to layout` in its own row
@@ -105,6 +108,10 @@ export interface AiNativeShellProps {
   footerRight: ReactNode;
   /** A dialog the screen owns (05 Details drawer), drawn over the frame. */
   overlay?: ReactNode;
+  // S8-A-F1
+  /** The setter of the screen's one always-mounted polite live region; provider receipts are said there. */
+  announce?: (line: string) => void;
+  // end S8-A-F1
 }
 
 const AGENT_TABS: { id: AgentTab; label: string }[] = [
@@ -252,13 +259,22 @@ export function AiNativeShell(props: AiNativeShellProps) {
     if (initialDockTab) update({ dockTab: initialDockTab });
   }, [initialDockTab, update]);
 
+  // S8-A1: the provider cards (egress consent, provider failure) close the conversation on every screen; nothing with the flag off.
+  const conversation = (
+    <>
+      {props.conversation}
+      <ProviderConversation />
+    </>
+  );
+  // end S8-A1
   const agentPanel =
-    view.agentTab === "conversation" ? props.conversation : view.agentTab === "activity" ? props.activityPanel : props.contextPanel;
+    view.agentTab === "conversation" ? conversation : view.agentTab === "activity" ? props.activityPanel : props.contextPanel;
   const dockTabs = props.dockTabs ?? DOCK_TABS;
   /* A tab another screen left selected (01 `Inputs` on 05) falls back to this screen's first tab. */
   const dockTab = dockTabs.some((tab) => tab.id === view.dockTab) ? view.dockTab : dockTabs[0].id;
 
   return (
+    <ProviderAnnounce announce={props.announce} /* S8-A-F1 */>
     <ExpandOpenerContext.Provider value={rememberOpener}>
     <div className="an-root an-shell" data-screen={props.screenId ?? "01 Start Research"}>
       <header className="an-header">
@@ -374,10 +390,11 @@ export function AiNativeShell(props: AiNativeShellProps) {
       </footer>
 
       {view.focusChat ? (
-        <ExpandDialog conversation={props.conversation} composer={props.composer} onClose={() => update({ focusChat: false })} />
+        <ExpandDialog conversation={conversation} composer={props.composer} onClose={() => update({ focusChat: false })} />
       ) : null}
       {props.overlay ?? null}
     </div>
     </ExpandOpenerContext.Provider>
+    </ProviderAnnounce>
   );
 }

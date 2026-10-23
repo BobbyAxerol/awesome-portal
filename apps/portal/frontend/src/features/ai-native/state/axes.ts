@@ -25,9 +25,14 @@ import type {
   Session,
   SnapshotAxes,
   TaskState,
+  TurnFailedPayload,
   UsageSummaryLine,
 } from "../api/types";
 import { CONTEXT_COMPONENT_KEYS } from "../api/types";
+// S8-A1
+import type { AiNativeProviderAxis } from "../api/types";
+import { policyRow, providerRow } from "./provider";
+// end S8-A1
 
 export type AxisName =
   | "task"
@@ -222,6 +227,14 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED: "capsule export · workspace download only",
   AI_NATIVE_REASON_NO_REGISTERED_VERSION: "needs a registered version",
   // end S7-A2
+  // S8-A1
+  /* S8-B1 (DX-241, DX-251): provider switch, consent and retry reasons; the hi-fi draws none, so `[SUY RA]` except RECONNECT (brief copy for AUTH_REVOKED). */
+  AI_NATIVE_REASON_SINGLE_PROVIDER: "one admitted provider · nothing to switch to",
+  AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED: "no other provider is admitted by the egress policy",
+  AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED: "egress consent needed · allow the data classes for this provider first",
+  AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED: "provider access revoked · reconnect in provider settings",
+  AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE: "provider contract not supported",
+  // end S8-A1
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */
@@ -273,7 +286,8 @@ const TASK_STATE_LABEL: Record<TaskState, string> = {
   FAILED: TASK_LABELS.provider,
 };
 
-const FAILURE_LABEL: Record<string, string> = {
+/* S8-A1: exhaustive over the turn-failed codes (DX-242), so a new code fails the build here until it has its words. */
+const FAILURE_WORDS: Record<TurnFailedPayload["code"], string> = {
   PROVIDER_UNAVAILABLE: TASK_LABELS.provider,
   QUOTA_EXCEEDED: "quota limited",
   TIMEOUT: "turn timed out",
@@ -282,7 +296,18 @@ const FAILURE_LABEL: Record<string, string> = {
   CONTEXT_TOO_LARGE: "context too large",
   CAPABILITY_UNSUPPORTED: "capability unsupported",
   AUTH_REVOKED: "provider access revoked",
+  // S8-A1
+  /* S8-B1 (DX-242): consumer-side refusals before any byte leaves; words `[SUY RA copy]`. */
+  EGRESS_CONSENT_REQUIRED: "egress consent needed",
+  EGRESS_POLICY_DENIED: "not allowed for this provider",
+  PROVIDER_PROFILE_UNAVAILABLE: "selected model unavailable",
+  PROVIDER_CONTRACT_INCOMPATIBLE: "provider contract not supported",
+  EGRESS_CLASS_UNKNOWN: "data class not classified",
+  // end S8-A1
 };
+const FAILURE_LABEL: Record<string, string> = FAILURE_WORDS;
+/** S8-A1: every turn-failed code this client words, for exhaustiveness tests. */
+export const FAILURE_CODES = Object.keys(FAILURE_WORDS) as TurnFailedPayload["code"][];
 
 /** The Task-axis words for a failed attempt (provider unavailable, quota limited…). */
 export function failureLabel(code: string): string {
@@ -544,6 +569,8 @@ export function curatedContextRows(input: {
   chips: readonly string[];
   runtimeLabel: string | null;
   hasSession: boolean;
+  /** S8-A1: the snapshot's provider axis; absent (flag off) keeps the S7 rows byte for byte. */
+  provider?: AiNativeProviderAxis;
 }): ContextRowView[] {
   const { manifest } = input;
   /* One curated row read from one manifest component; `row` is the hi-fi's row name. */
@@ -565,7 +592,7 @@ export function curatedContextRows(input: {
             title: "data selection · binding resolved at send",
           }
         : { key: "data", value: "UNBOUND", absent: true, title: UNBOUND_TITLE.data, state: "UNBOUND" };
-  return [
+  const rows: ContextRowView[] = [
     { key: "brief", value: "empty · not pinned", absent: true, title: "brief revisions have no write operation yet" },
     component("source", "source", label),
     data,
@@ -581,6 +608,11 @@ export function curatedContextRows(input: {
     component("instruction", "policy", label),
     { key: "level", value: "NOT_PUBLISHED · no compute ladder in this phase", absent: true, title: "effort level · arrives with analyses" },
   ];
+  // S8-A1: with the provider axis the `provider` / `policy` rows read it (S01:118, DX-250); without it nothing changes.
+  const axis = input.provider;
+  if (!axis) return rows;
+  return rows.map((row) => (row.key === "provider" ? providerRow(axis) : row.key === "policy" ? policyRow(axis) : row));
+  // end S8-A1
 }
 
 /** The Context `model` row: usage as reported, never a zero for a missing counter. */

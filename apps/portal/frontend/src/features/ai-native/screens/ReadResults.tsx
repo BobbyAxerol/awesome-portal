@@ -67,6 +67,12 @@ import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+// S8-A1
+import { ProviderContext } from "../shell/ProviderPanel";
+// end S8-A1
+// S8-A-F1
+import { providerOwnsFailure } from "../state/provider";
+// end S8-A-F1
 import { failureLabel, headerActivity, reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
@@ -241,7 +247,9 @@ export function ReadResults() {
   const runStatus = reads.hub.state === "ready" ? reads.hub.value.lifecycle?.durable_status ?? null : null;
   const windowFacts = windowText(reads.window, runId);
   const conflict = view.readiness === "UNAVAILABLE_IN_LANE";
-  const providerFailed = snapshot?.pending_attention.some((item) => item.kind === "PROVIDER_FAILED") ?? false;
+  /* S8 lead (DX-S8-A1-4): a turn stopped for egress consent also leaves PROVIDER_FAILED; the consent card speaks for it, so 05 does not say provider unavailable. */
+  const providerFailed = (snapshot?.pending_attention.some((item) => item.kind === "PROVIDER_FAILED") ?? false)
+    && !(snapshot?.pending_attention.some((item) => item.kind === "EGRESS_CONSENT") ?? false);
 
   /* ------------------------------------------------- profile and exposures */
   const profileKey = aiNativeKeys.profile(actor, workspaceKey, alphaId ?? "@none");
@@ -1099,7 +1107,7 @@ export function ReadResults() {
             </div>
           );
         }
-        if (entry.kind === "recover" && entry.recover === "FAILED" && failure) {
+        if (entry.kind === "recover" && entry.recover === "FAILED" && failure && !providerOwnsFailure(snapshot?.axes.provider, failure.payload) /* S8-A-F1: the provider card draws it */) {
           return (
             <div key="recover" className="an-msg" data-recover="failed">
               <div className="who">
@@ -1256,6 +1264,7 @@ export function ReadResults() {
       />
       {exposuresQuery.error ? <StateNotice title="Exposure ledger" state={aiNativeRefusalState(toAiNativeRefusal(exposuresQuery.error))} /> : null}
       {exposurePage ? <ExposureRows rows={exposurePage.items} /> : null}
+      <ProviderContext width={64} /* S8-A1 */ />
       <button
         type="button"
         className="an-btn quiet mono"
@@ -1341,6 +1350,7 @@ export function ReadResults() {
             : "no session yet · evidence UNBOUND · nothing is created until you send"
       }
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      announce={memory ? setLiveText : undefined} /* S8-A-F1: the readout's region when it exists; otherwise the shell's provider region */
       overlay={
         <>
           {/* S7-A2 (DX-136): one always-mounted polite live region while the readout is on. */}

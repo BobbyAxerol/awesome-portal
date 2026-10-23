@@ -55,6 +55,12 @@ import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
+// S8-A1
+import { ProviderContext } from "../shell/ProviderPanel";
+// end S8-A1
+// S8-A-F1
+import { providerOwnsFailure } from "../state/provider";
+// end S8-A-F1
 import type { ActivityRow } from "../state/axes";
 import { failureLabel, headerActivity, reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
@@ -873,7 +879,7 @@ export function WriteIndicator() {
             </div>
           );
         }
-        if (entry.kind === "recover" && entry.recover === "FAILED" && failure) {
+        if (entry.kind === "recover" && entry.recover === "FAILED" && failure && !providerOwnsFailure(snapshot?.axes.provider, failure.payload) /* S8-A-F1: the provider card draws it */) {
           return (
             <div key="recover" className="an-msg" data-recover="failed">
               <div className="who">
@@ -1050,6 +1056,7 @@ export function WriteIndicator() {
       ) : (
         <Kv k="model" v={usageLine(null).value} absent width={64} />
       )}
+      <ProviderContext width={64} /* S8-A1 */ />
       <Kv
         k="exposure"
         v={exposures ? `${exposureSummary(exposures.items, exposures.complete)} · per evaluation unit` : sessionId ? "not read yet" : "no session yet"}
@@ -1149,6 +1156,7 @@ export function WriteIndicator() {
             : "no session yet · source UNBOUND · nothing is created until you send"
       }
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      announce={setLiveText} /* S8-A-F1 */
       overlay={
         <>
           <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region>

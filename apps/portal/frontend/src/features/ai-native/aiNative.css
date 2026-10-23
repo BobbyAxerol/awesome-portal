@@ -2220,3 +2220,100 @@ a.an-btn:hover {
   gap: 4px;
 }
 /* end S7-A1 */
+
+/* S8-A1 · provider rows, Switch provider, Details Provider section, consent and provider failure cards (tokens only; long values wrap, never truncate) */
+.an-kv .v.an-kv-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--accent);
+  text-decoration: underline dotted;
+}
+.an-kv .v.an-kv-open.absent {
+  color: var(--ink-soft);
+}
+.an-root select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* PV12 r2 (lead): long keys in the Provider drawer (integration ids, metric names) wrap inside their column instead of running into the value. */
+[data-provider-panel] .an-kv .k {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+/* Provider and policy rows, the Provider section and both cards read whole at every width (S7-A-F1 rule). */
+[data-provider-context] .an-kv .v,
+[data-provider-context] .an-kv .v.absent,
+[data-context-panel]:has([data-provider-context]) .an-kv .v,
+[data-context-panel]:has([data-provider-context]) .an-kv .v.absent,
+[data-provider-panel] .an-kv .v,
+[data-provider-panel] .an-kv .v.absent,
+[data-consent-card] .an-kv .v,
+[data-consent-card] .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+}
+[data-consent-card] .t,
+[data-consent-card] .an-note,
+[data-provider-failure] .mono,
+[data-switch-note] {
+  overflow-wrap: anywhere;
+}
+.an-provider-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+}
+.an-provider-switch select {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 10.5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.an-provider-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.an-provider-profile,
+.an-provider-consent,
+.an-provider-attempt {
+  padding: 4px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.an-provider-profile-head {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* end S8-A1 */
+
+/* S8-A-F1 B1: the consent question reads whole at every width (overrides the `.an-acard .ah .t` ellipsis); the full title is in its title attribute. */
+[data-consent-card] .ah {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+[data-consent-card] .ah .t {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+/* end S8-A-F1 */

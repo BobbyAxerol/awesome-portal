@@ -43,8 +43,11 @@ type Kind =
   | "REVIEW_BUDGET"
   | "VALUE_REFUSED"
   | "VALUE_STALE"
-  | "NOT_RETRACTABLE";
-// end S7-A2
+  | "NOT_RETRACTABLE"
+  // end S7-A2
+  // S8-A1
+  | "PROVIDER_MOVED";
+// end S8-A1
 
 /** Every code the contract declares, each with its kind. Exhaustive by type. */
 const CODES: Record<AiNativeErrorCode, Kind> = {
@@ -207,6 +210,17 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   CAPSULE_SELECTION_INVALID: "INVALID",
   CAPSULE_TOO_LARGE: "INVALID",
   // end S7-A2
+  // S8-A1
+  /* S8-B1 (S8_COMMON §Error codes): provider capability, preference, egress consent, actor usage; the provider surfaces word them in PROVIDER_COPY. */
+  AI_NATIVE_PROVIDER_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_USAGE_V2_NOT_ENABLED: "NOT_ENABLED",
+  /* The profile, the policy or the consent moved since the read: reload and ask again, nothing was changed. */
+  PROVIDER_PROFILE_NOT_ADMITTED: "PROVIDER_MOVED",
+  EGRESS_POLICY_CHANGED: "PROVIDER_MOVED",
+  EGRESS_CONSENT_ALREADY_REVOKED: "PROVIDER_MOVED",
+  EGRESS_CLASS_NOT_CONSENTABLE: "INVALID",
+  EGRESS_CLASS_INVALID: "INVALID",
+  // end S8-A1
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -249,6 +263,10 @@ const KIND_STATE: Record<Kind, ResearchState["state"]> = {
   VALUE_STALE: "stale",
   NOT_RETRACTABLE: "terminal",
   // end S7-A2
+  // S8-A1
+  /* The provider policy, profile admission or consent moved since the read: reload, nothing was changed. */
+  PROVIDER_MOVED: "stale",
+  // end S8-A1
 };
 
 /** The screen's sentences this module needs beyond the shared Research copy. */
@@ -388,6 +406,25 @@ export const MEMORY_COPY = {
 } as const;
 // end S7-A2
 
+// S8-A1
+/**
+ * S8-A1 · provider capability, egress consent, provider switch and actor
+ * usage (every screen's Context panel and Details drawer). The codes keep the
+ * kind above (state, retry) and read their own words; the hi-fi draws none of
+ * these refusals (S01:73-74), so every sentence is `[SUY RA]`. Never the
+ * server's text; a refused write never claims a consent, a revoke or a switch.
+ */
+export const PROVIDER_COPY = {
+  providerNotEnabled: "Provider settings are not enabled here · chat still works",
+  usageV2NotEnabled: "Usage cost is not enabled here · counters still read as reported",
+  profileNotAdmitted: "this provider is no longer admitted by the egress policy · reload · nothing was switched",
+  policyChanged: "EGRESS_POLICY_CHANGED · the egress policy changed since this card was shown · read it again · nothing was allowed",
+  consentAlreadyRevoked: "this consent is already revoked · reload the list · nothing was changed",
+  classNotConsentable: "these data classes cannot be allowed for this provider under the current policy · nothing was allowed",
+  classInvalid: "a data class was refused · nothing was allowed",
+} as const;
+// end S8-A1
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -462,6 +499,15 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   CAPSULE_SELECTION_INVALID: MEMORY_COPY.capsuleSelectionInvalid,
   CAPSULE_TOO_LARGE: MEMORY_COPY.capsuleTooLarge,
   // end S7-A2
+  // S8-A1
+  AI_NATIVE_PROVIDER_NOT_ENABLED: PROVIDER_COPY.providerNotEnabled,
+  AI_NATIVE_USAGE_V2_NOT_ENABLED: PROVIDER_COPY.usageV2NotEnabled,
+  PROVIDER_PROFILE_NOT_ADMITTED: PROVIDER_COPY.profileNotAdmitted,
+  EGRESS_POLICY_CHANGED: PROVIDER_COPY.policyChanged,
+  EGRESS_CONSENT_ALREADY_REVOKED: PROVIDER_COPY.consentAlreadyRevoked,
+  EGRESS_CLASS_NOT_CONSENTABLE: PROVIDER_COPY.classNotConsentable,
+  EGRESS_CLASS_INVALID: PROVIDER_COPY.classInvalid,
+  // end S8-A1
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

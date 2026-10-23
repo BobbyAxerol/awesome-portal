@@ -126,6 +126,23 @@ export const aiNativeKeys = {
   /** The compaction checkpoints of one session. */
   compactions: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "compactions", sessionId] as const,
   // end S7-A2
+
+  // S8-A1 · provider capability, consents, actor usage (every screen's Context panel and Details)
+  /** Every provider read of one actor in one workspace: the prefix a consent, revoke or switch invalidates. */
+  provider: (actor: ActorId, workspace: WorkspaceKey) => [...root(actor, workspace), "provider"] as const,
+
+  /** S8-1: the actor's sanitized capability read for one session (read while Details is open or the switch is offered). */
+  providerCapabilities: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
+    [...root(actor, workspace), "provider", "capabilities", sessionId] as const,
+
+  /** S8-5: the actor's egress consents in the session's workspace (read while Details is open). */
+  providerConsents: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) =>
+    [...root(actor, workspace), "provider", "consents", sessionId] as const,
+
+  /** S8-6: the actor's own usage in one workspace (read while Details is open). */
+  actorUsage: (actor: ActorId, workspace: WorkspaceKey, workspaceId: string) =>
+    [...root(actor, workspace), "provider", "actor-usage", workspaceId] as const,
+  // end S8-A1
 } as const;
 
 /** True when a cached key still belongs to the current identity. */
