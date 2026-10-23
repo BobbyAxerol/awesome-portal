@@ -588,6 +588,10 @@ describe("AI Native usage consumer (HF-V11-23)", () => {
       { provider_request_ref: "p2", usage_revision: 1, cumulative: true, final: true, availability: "PARTIAL", ordinary_input_tokens: 5, cache_read_input_tokens: null, cache_write_input_tokens: 0, output_tokens: 1 },
     ]);
     expect(partial).toMatchObject({ availability: "PARTIAL", counters: { ordinary_input_tokens: 15, cache_read_input_tokens: null, input_total_tokens: null, output_tokens: 4 } });
+    // S8-D1-F1: one request = (attempt, provider_request_ref); equal refs of two attempts both count.
+    const reused = { provider_request_ref: "p1", usage_revision: 1, cumulative: true, final: true, availability: "REPORTED" as const, ordinary_input_tokens: 10, cache_read_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 3 };
+    expect(aggregateUsage([{ ...reused, attempt_id: "att_1" }, { ...reused, attempt_id: "att_2" }]).counters).toMatchObject({ input_total_tokens: 20, output_tokens: 6 });
+    expect(aggregateUsage([{ ...reused, attempt_id: "att_1" }, { ...reused, attempt_id: "att_1", usage_revision: 2 }]).counters).toMatchObject({ input_total_tokens: 10, output_tokens: 3 });
   });
 });
 

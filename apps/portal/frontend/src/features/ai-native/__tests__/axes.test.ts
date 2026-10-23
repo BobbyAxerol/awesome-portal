@@ -138,8 +138,8 @@ describe("context and usage words", () => {
     expect(reasonText("AI_NATIVE_REASON_TASK_BUSY")).toBe("the agent is answering · Stop it or wait for the reply");
     expect(reasonText("AI_NATIVE_REASON_FUTURE")).toBe("AI_NATIVE_REASON_FUTURE · not supported by this client");
     expect(reasonText(null)).toBe("not available");
-    // S4-B1 (DX-127): 12 + 9 draft / proposal / validation reasons; S5-B1: + 10 experiment reasons; S6-B1: + 10 batch reasons; S7-B1: + 8 readout / review / memory reasons.
-    expect(Object.keys(ACTION_REASON_SENTENCES)).toHaveLength(49);
+    // S4-B1 (DX-127): 12 + 9 draft / proposal / validation reasons; S5-B1: + 10 experiment reasons; S6-B1: + 10 batch reasons; S7-B1: + 8 readout / review / memory reasons; S8-B1: + 5 provider / consent reasons.
+    expect(Object.keys(ACTION_REASON_SENTENCES)).toHaveLength(54);
     // S5-A1
     expect(reasonText("AI_NATIVE_REASON_APPROVAL_EXPIRED")).toContain("APPROVAL_EXPIRED");
     expect(reasonText("AI_NATIVE_REASON_DEPENDENCY_REQUIRED")).toContain("DEPENDENCY_REQUIRED");

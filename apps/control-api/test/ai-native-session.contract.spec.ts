@@ -21,6 +21,9 @@ import * as experimentsContract from "../src/ai-native/experiments/experiments.c
 import * as capsulesContract from "../src/ai-native/capsules/capsules.contract";
 import * as contextContract from "../src/ai-native/context/context.contract";
 import * as memoryContract from "../src/ai-native/memory/memory.contract";
+// S8-B1: the provider and usage v2 zod.
+import * as providerContract from "../src/ai-native/provider/provider.contract";
+import * as usageV2Contract from "../src/ai-native/usage/usage-v2.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -377,7 +380,7 @@ describe("AI Native session contract · responses and events", () => {
     // S4-B1 (DX-127) appends AUTHORING_CHANGED; no new event type.
     // S5-B1 (DX-154) appends EXPERIMENT_CHANGED; S7-B1 (DX-221) appends REVIEW_CHANGED.
     expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED",
-      "EXPERIMENT_CHANGED", "REVIEW_CHANGED"]);
+      "EXPERIMENT_CHANGED", "REVIEW_CHANGED", /* S8-B1 */ "PROVIDER_CHANGED", "CONSENT_CHANGED"]);
   });
 
   it("names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)", () => {
@@ -387,6 +390,8 @@ describe("AI Native session contract · responses and events", () => {
       "drafts.create", "drafts.save_revision", "proposal.apply", "proposal.reject", "draft.restore", "preview.request", "authoring.validate", "alpha.register_draft",
       // S7-B1 (DX-221): the memory actions, after alpha.register_draft and before the S6 block.
       "reviews.request", "observations.create", "decisions.create", "decisions.accept", "decisions.reject", "records.retract", "capsules.prepare_export",
+      // S8-B1 (DX-S8-B1-1): the provider actions, after capsules.prepare_export.
+      "provider.select", "provider.consent", "provider.consent_revoke",
       // S6-B1 (DX-186): the batch actions, placed before the S5 block (DX-S6-B1-2).
       "experiments.steer", "experiments.review_remaining", "experiments.dispatch_remaining", "experiments.pause_dispatch", "experiments.resume_dispatch",
       "approvals.revoke", "research.cancel_run",
@@ -557,12 +562,20 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeResearchLineageGetV1",
       "aiNativeReviewGetV1",
       "aiNativeReviewRequestV1",
+      // S8-B1 (S8_COMMON routes S8-1…S8-6): capabilities, preference, consents, actor usage.
+      "aiNativeActorUsageGetV1",
+      "aiNativeEgressConsentCreateV1",
+      "aiNativeEgressConsentListV1",
+      "aiNativeEgressConsentRevokeV1",
+      "aiNativeProviderCapabilitiesGetV1",
+      "aiNativeSessionProviderSetV1",
     ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {
     const exports = { ...contract, ...draftsContract, ...authoringContract, ...experimentsContract,
-      /* S7-B1 */ ...memoryContract, ...capsulesContract, ...contextContract } as unknown as Record<string, unknown>;
+      /* S7-B1 */ ...memoryContract, ...capsulesContract, ...contextContract,
+      /* S8-B1 */ ...providerContract, ...usageV2Contract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);

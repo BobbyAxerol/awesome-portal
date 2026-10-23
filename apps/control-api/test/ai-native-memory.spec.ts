@@ -464,7 +464,8 @@ describe("S7-B1 · contract (DX-221)", () => {
     expect(effects.slice(effects.indexOf("RUN_CONTROL") + 1, effects.indexOf("RUN_CONTROL") + 3)).toEqual(["ACCEPT_DECISION", "EXPORT_NEW_PROVIDER"]);
     expect(effects.slice(-3)).toEqual(["PREVIEW_CANDIDATE", "PROPOSE_CHANGE", "REGISTER_DRAFT"]);
     expect(contract.AiNativeReadGroupSchema.options.slice(-3)).toEqual(["workspace_profile", "workspace_readout", "context_checkpoint"]);
-    expect(contract.AI_NATIVE_INVALIDATION_REASONS.at(-1)).toBe("REVIEW_CHANGED");
+    // S8-B1 (DX-S8-B1-1): the provider pair follows REVIEW_CHANGED.
+    expect(contract.AI_NATIVE_INVALIDATION_REASONS.at(-3)).toBe("REVIEW_CHANGED");
     for (const prefix of ["rvw", "rel", "rtr", "cap"] as const) expect(newAiNativeId(prefix)).toMatch(new RegExp(`^${prefix}_[a-z2-7]{20}$`));
     for (const code of ["AI_NATIVE_READOUT_NOT_ENABLED", "AI_NATIVE_REVIEWS_NOT_ENABLED", "AI_NATIVE_CAPSULES_NOT_ENABLED", "REVIEW_EVIDENCE_NOT_READY",
       "REVIEW_BUDGET_EXHAUSTED", "REVIEW_ALREADY_SUBMITTED", "FINDING_REVISION_STALE", "DECISION_NOT_REJECTABLE", "RECORD_NOT_RETRACTABLE", "CAPSULE_TARGET_NOT_ENABLED",
