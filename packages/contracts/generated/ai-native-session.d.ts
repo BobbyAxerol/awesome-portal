@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Read the session snapshot for one view context
-         * @description ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-213): axes.review is the review state of the selected scope; S7 affordances reviews.request, observations.create, decisions.create, decisions.accept, decisions.reject, records.retract, capsules.prepare_export and drafts.create (navigation ai_native_next) while the readout flag is on.
+         * @description ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-213): axes.review is the review state of the selected scope; S7 affordances reviews.request, observations.create, decisions.create, decisions.accept, decisions.reject, records.retract, capsules.prepare_export and drafts.create (navigation ai_native_next) while the readout flag is on. S8-B1 (DX-241): axes.provider, the affordances provider.select / provider.consent / provider.consent_revoke, the turns.retry reasons PROVIDER_RECONNECT_REQUIRED / EGRESS_CONSENT_REQUIRED and the EGRESS_CONSENT attention while FEATURE_AI_NATIVE_PROVIDER is on.
          */
         get: operations["aiNativeSessionSnapshotGetV1"];
         put?: never;
@@ -177,7 +177,7 @@ export interface paths {
         };
         /**
          * Read token usage totals per task and attempt
-         * @description Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-219): attempt rows may carry context (estimates).
+         * @description Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-219): attempt rows may carry context (estimates). S8-B1 (DX-248): attempt provider / facts / cost and task / session cost / metrics while FEATURE_AI_NATIVE_USAGE_V2 is on.
          */
         get: operations["aiNativeUsageGetV1"];
         put?: never;
@@ -1304,6 +1304,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/provider/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the actor's provider capabilities
+         * @description S8-B1 S8-1 (DX-236): one bounded get_capabilities through the validating boundary inside this request (cached per workspace, actor and egress policy digest), with a server-resolved actor context; typed absence (PROVIDER_NOT_CONNECTED, PROVIDER_ADAPTER_NOT_REGISTERED, BRIDGE_UNAVAILABLE, PROVIDER_CONTRACT_INCOMPATIBLE, CAPABILITY_REFUSED), never 500 for a missing bridge; no connection_ref; NOT_ENABLED profiles listed with reasons, never admitted; optional integrations NOT_ENABLED. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeProviderCapabilitiesGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose the session's provider profile
+         * @description S8-B1 S8-2 (DX-240): an admitted profile only (409 PROVIDER_PROFILE_NOT_ADMITTED); refused while an attempt is live (409 AI_NATIVE_TASK_BUSY); takes effect at the next attempt; no continuation, cache or summary is transferred; the new profile's classes need their own consent. Effect EXPORT_NEW_PROVIDER (user only); audit; snapshot.invalidated PROVIDER_CHANGED. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeSessionProviderSetV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/provider/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the actor's egress consents
+         * @description S8-B1 S8-5 (DX-239): the actor's own consents in the session's workspace, newest first (≤ 50 per page), with valid against the current policy digest. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeEgressConsentListV1"];
+        put?: never;
+        /**
+         * Allow data classes for a provider
+         * @description S8-B1 S8-3 (DX-239): classes must be CONSENT_REQUIRED for the profile under the current policy (422 EGRESS_CLASS_NOT_CONSENTABLE; an unknown class 422 EGRESS_CLASS_INVALID); a digest other than the current one 409 EGRESS_POLICY_CHANGED. Consent per actor, workspace, profile and classes with the policy digest; never inferred from an approval, a preference or a capability. Effect EXPORT_NEW_PROVIDER; audit; snapshot.invalidated CONSENT_CHANGED. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeEgressConsentCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/provider/consents/{consentId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an egress consent
+         * @description S8-B1 S8-4 (DX-239): one's own consent only (neutral 404 otherwise); once (409 EGRESS_CONSENT_ALREADY_REVOKED); blocks future egress only, never claims recall; the next continuation of a running attempt that relied on it is cancelled by policy. Effect EXPORT_NEW_PROVIDER; audit; snapshot.invalidated CONSENT_CHANGED on the named session. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeEgressConsentRevokeV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/usage/actor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the actor's own usage in a workspace
+         * @description S8-D1 S8-6 (DX-248, schema S8-B1): the usage summary shape summed over the actor's own sessions in the workspace within AI_NATIVE_USAGE_ACTOR_WINDOW_MS, at most 200 sessions (complete=false beyond); cost-or-unknown and metrics with denominators. 404 AI_NATIVE_USAGE_V2_NOT_ENABLED while FEATURE_AI_NATIVE_USAGE_V2 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeActorUsageGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1473,7 +1577,7 @@ export interface components {
          * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch.
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -1482,7 +1586,7 @@ export interface components {
          * @description Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable).
          * @enum {unknown}
          */
-        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL" | "AI_NATIVE_REASON_EVIDENCE_NOT_READY" | "AI_NATIVE_REASON_REVIEW_IN_PROGRESS" | "AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_NO_ALPHA" | "AI_NATIVE_REASON_DECISION_NOT_PROPOSED" | "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE" | "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED" | "AI_NATIVE_REASON_NO_REGISTERED_VERSION";
+        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL" | "AI_NATIVE_REASON_EVIDENCE_NOT_READY" | "AI_NATIVE_REASON_REVIEW_IN_PROGRESS" | "AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_NO_ALPHA" | "AI_NATIVE_REASON_DECISION_NOT_PROPOSED" | "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE" | "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED" | "AI_NATIVE_REASON_NO_REGISTERED_VERSION" | "AI_NATIVE_REASON_SINGLE_PROVIDER" | "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED" | "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED" | "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED" | "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE";
         /** @description 01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check. */
         ActionAffordance: {
             action_id: components["schemas"]["ActionId"];
@@ -1511,7 +1615,7 @@ export interface components {
             selection_source?: "EXPLICIT" | "LATEST_EXPERIMENT";
             selection_absence?: "SELECTION_NOT_READABLE" | null;
         };
-        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState). */
+        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState). S8-B1 (DX-241): provider is the provider axis (absent while FEATURE_AI_NATIVE_PROVIDER is off). */
         SnapshotAxes: {
             task: components["schemas"]["TaskState"];
             approval: components["schemas"]["AiNativeApprovalAxis"];
@@ -1526,10 +1630,12 @@ export interface components {
             draft?: components["schemas"]["AiNativeDraftAxis"];
             preview?: components["schemas"]["AiNativePreviewAxis"];
             experiment?: components["schemas"]["AiNativeExperimentAxis"];
+            provider?: components["schemas"]["AiNativeProviderAxis"];
         };
+        /** @description S8-B1 (DX-241): EGRESS_CONSENT = the next attempt needs the user's egress consent for the bound profile (ref = model profile). */
         PendingAttention: {
             /** @enum {string} */
-            kind: "INTERACTION" | "PROVIDER_FAILED" | "STOPPED" | "EXPERIMENT";
+            kind: "INTERACTION" | "PROVIDER_FAILED" | "STOPPED" | "EXPERIMENT" | "EGRESS_CONSENT";
             ref: components["schemas"]["Ref"];
         };
         /**
@@ -1808,7 +1914,7 @@ export interface components {
             input_total_tokens: components["schemas"]["TokenCount"] | null;
             output_tokens: components["schemas"]["TokenCount"] | null;
         };
-        /** @description S7-B1 (DX-219): optional per-attempt context facts (estimates). */
+        /** @description S7-B1 (DX-219): optional per-attempt context facts (estimates). S8-B1 (DX-248): provider, facts and cost while FEATURE_AI_NATIVE_USAGE_V2 is on. */
         AttemptUsage: {
             attempt_id: components["schemas"]["AttemptId"];
             turn_id: components["schemas"]["TurnId"];
@@ -1818,13 +1924,20 @@ export interface components {
             receipts: number;
             counters: components["schemas"]["UsageCounters"];
             context?: components["schemas"]["AiNativeAttemptContext"];
+            provider?: components["schemas"]["AiNativeAttemptProvider"] | null;
+            facts?: components["schemas"]["AiNativeReceiptFacts"] | null;
+            cost?: components["schemas"]["AiNativeUsageCost"];
         };
+        /** @description S8-B1 (DX-248): cost and metrics while FEATURE_AI_NATIVE_USAGE_V2 is on. */
         TaskUsage: {
             task_id: components["schemas"]["TaskId"];
             availability: components["schemas"]["UsageAvailability"];
             counters: components["schemas"]["UsageCounters"];
             attempts: components["schemas"]["AttemptUsage"][];
+            cost?: components["schemas"]["AiNativeUsageCost"];
+            metrics?: components["schemas"]["AiNativeUsageMetrics"];
         };
+        /** @description S8-B1 (DX-248): cost and metrics while FEATURE_AI_NATIVE_USAGE_V2 is on. */
         UsageSummary: {
             /** @constant */
             schema_version: "ai_native.usage_summary.v1";
@@ -1833,6 +1946,8 @@ export interface components {
             counters: components["schemas"]["UsageCounters"];
             tasks: components["schemas"]["TaskUsage"][];
             as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
+            cost?: components["schemas"]["AiNativeUsageCost"];
+            metrics?: components["schemas"]["AiNativeUsageMetrics"];
         };
         ActivityPage: {
             /** @constant */
@@ -1848,7 +1963,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -1948,10 +2063,10 @@ export interface components {
             pending_interaction_id: components["schemas"]["InteractionId"] | null;
             notices: ("CACHE_OPTION_REJECTED" | "CACHE_UNAVAILABLE_CONTINUED" | "USAGE_NOT_REPORTED")[];
         };
-        /** @description Projection of bridge error.v1; auto_fallback is always false and is not repeated here. */
+        /** @description Projection of bridge error.v1; auto_fallback is always false and is not repeated here. S8-B1 (DX-242): consumer-side refusals before any byte leaves: EGRESS_CONSENT_REQUIRED (WAIT_USER), EGRESS_POLICY_DENIED, PROVIDER_PROFILE_UNAVAILABLE (WAIT_USER, no fallback), PROVIDER_CONTRACT_INCOMPATIBLE, EGRESS_CLASS_UNKNOWN. */
         TurnFailedPayload: {
             /** @enum {unknown} */
-            code: "PROVIDER_UNAVAILABLE" | "QUOTA_EXCEEDED" | "TIMEOUT" | "MALFORMED_TOOL_CALL" | "CANCELLED" | "CONTEXT_TOO_LARGE" | "CAPABILITY_UNSUPPORTED" | "AUTH_REVOKED";
+            code: "PROVIDER_UNAVAILABLE" | "QUOTA_EXCEEDED" | "TIMEOUT" | "MALFORMED_TOOL_CALL" | "CANCELLED" | "CONTEXT_TOO_LARGE" | "CAPABILITY_UNSUPPORTED" | "AUTH_REVOKED" | "EGRESS_CONSENT_REQUIRED" | "EGRESS_POLICY_DENIED" | "PROVIDER_PROFILE_UNAVAILABLE" | "PROVIDER_CONTRACT_INCOMPATIBLE" | "EGRESS_CLASS_UNKNOWN";
             retryable: boolean;
             /** @enum {unknown} */
             consumer_action: "RETRY_SAME_ATTEMPT" | "RECONCILE_RECEIPTS_FIRST" | "NEW_ATTEMPT" | "WAIT_USER" | "SHRINK_CONTEXT" | "RECONNECT_CONNECTION" | "NONE";
@@ -1982,7 +2097,7 @@ export interface components {
          * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED.
          * @enum {unknown}
          */
-        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED";
+        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED" | "PROVIDER_CHANGED" | "CONSENT_CHANGED";
         SnapshotInvalidatedPayload: {
             snapshot_revision: components["schemas"]["SnapshotRevision"];
             reason_code: components["schemas"]["InvalidationReason"];
@@ -5177,6 +5292,290 @@ export interface components {
             continuation: string | null;
             etag: string;
         };
+        /** @description S8-B1 (DX-251): a per-attempt provider binding id `acx_…` (the bridge request's actor_context_ref). */
+        AiNativeProviderBindingId: string;
+        /** @description S8-B1 (DX-251): an egress consent id `egc_…`. */
+        AiNativeEgressConsentId: string;
+        /** @description S8-B1 (DX-251): an egress consent revocation id `egr_…`. */
+        AiNativeEgressRevocationId: string;
+        /** @description S8-B1 (DX-251): a session provider preference id `prf_…`. */
+        AiNativeProviderPreferenceId: string;
+        /**
+         * @description S8-B1 (DX-238): data classes a model turn may send to a provider; PLATFORM_INSTRUCTIONS is never gated, ATTACHMENTS is always DENIED in V1.
+         * @enum {string}
+         */
+        AiNativeEgressClass: "PLATFORM_INSTRUCTIONS" | "CONVERSATION" | "WORKSPACE_REFERENCE" | "AGGREGATE_METRICS" | "SOURCE" | "BAR_WINDOWS" | "PRIVATE_NOTES" | "ATTACHMENTS";
+        /**
+         * @description S8-B1 (DX-238): the deployment policy rule of one class for one profile.
+         * @enum {string}
+         */
+        AiNativeEgressRule: "ALLOWED" | "CONSENT_REQUIRED" | "DENIED";
+        /**
+         * @description S8-B1 (DX-236): why a profile answers: session preference, deployment default, the only admitted profile, first in bridge order; NONE = nothing admitted.
+         * @enum {string}
+         */
+        AiNativeProviderSelectionSource: "SESSION_PREFERENCE" | "DEPLOYMENT_DEFAULT" | "ONLY_ADMITTED" | "BRIDGE_ORDER" | "NONE";
+        /** @description S8-B1 (DX-241): the provider axis, derived from persisted rows (binding, preference, consents, policy) and the memo of the last capability read; never a bridge call in the snapshot GET. A test adapter is TEST_ADAPTER, never a provider. */
+        AiNativeProviderAxis: {
+            /** @enum {string} */
+            state: "NOT_OBSERVED" | "NOT_CONNECTED" | "ADAPTER_NOT_REGISTERED" | "INCOMPATIBLE" | "TEST_ADAPTER" | "REAL_PROVIDER";
+            model_profile_ref: components["schemas"]["Ref"] | null;
+            runtime_label: components["schemas"]["RuntimeLabel"] | null;
+            selection_source: components["schemas"]["AiNativeProviderSelectionSource"] | null;
+            consent_missing_classes: components["schemas"]["AiNativeEgressClass"][];
+            egress_policy_digest: components["schemas"]["Digest"];
+        };
+        /** @description S8-B1 (DX-247): a non-negative decimal string at the pricing snapshot scale; never a float. */
+        AiNativeDecimalAmount: string;
+        /**
+         * @description S8-B1 (DX-247): why a cost is not PRICED. S8-D1-F1: PRICING_NOT_EFFECTIVE when the snapshot's effective_from_utc_ms is after the receipt time.
+         * @enum {string}
+         */
+        AiNativeCostReason: "PRICING_NOT_CONFIGURED" | "PRICING_REF_MISMATCH" | "COUNTER_UNKNOWN" | "SUBSCRIPTION_QUOTA" | "PRICING_NOT_EFFECTIVE";
+        /** @description S8-B1 (DX-248, semantics S8-D1): cost of an attempt, task, session or actor window; PRICED only when every needed counter is priced by the configured snapshot; subscription quota is SUBSCRIPTION_QUOTA_NOT_PRICED, never 0; aggregates are PARTIAL with priced_attempts / attempts. */
+        AiNativeUsageCost: {
+            /** @enum {string} */
+            state: "PRICED" | "UNKNOWN" | "SUBSCRIPTION_QUOTA_NOT_PRICED" | "PARTIAL";
+            amount: components["schemas"]["AiNativeDecimalAmount"] | null;
+            currency: string | null;
+            pricing_ref: components["schemas"]["Ref"] | null;
+            pricing_version: components["schemas"]["Ref"] | null;
+            reason: components["schemas"]["AiNativeCostReason"] | null;
+            priced_attempts?: number;
+            attempts?: number;
+        };
+        /** @description S8-B1 (DX-248): one metric with its denominator; integers only, no percent; zero denominator NOT_APPLICABLE; an unknown input UNKNOWN. */
+        AiNativeUsageMetric: {
+            /** @enum {string} */
+            state: "MEASURED" | "NOT_APPLICABLE" | "UNKNOWN";
+            numerator: number | null;
+            denominator: number | null;
+        };
+        /** @description S8-B1 (DX-248): token cache read rate, request cache hit rate and usage observability. */
+        AiNativeUsageMetrics: {
+            token_cache_read_rate: components["schemas"]["AiNativeUsageMetric"];
+            request_cache_hit_rate: components["schemas"]["AiNativeUsageMetric"];
+            usage_observability: components["schemas"]["AiNativeUsageMetric"];
+        };
+        /** @description S8-B1 (DX-237, DX-248): which profile answered an attempt (from its binding); no connection_ref. */
+        AiNativeAttemptProvider: {
+            model_profile_ref: components["schemas"]["Ref"];
+            runtime_label: components["schemas"]["RuntimeLabel"];
+            selection_source: components["schemas"]["AiNativeProviderSelectionSource"];
+            capability_revision: components["schemas"]["Ref"] | null;
+            bridge_version: components["schemas"]["Ref"] | null;
+        };
+        /** @description S8-B1 (DX-246, DX-248): receipt facts of the attempt's latest final receipt, verbatim. */
+        AiNativeReceiptFacts: {
+            mapping_version: components["schemas"]["Ref"];
+            /** @enum {string} */
+            cache_outcome: "NO_CACHE_SUPPORT" | "USAGE_NOT_REPORTED" | "COLD_WRITE" | "PARTIAL_READ" | "WARM_READ" | "CACHE_OPTION_REJECTED" | "NO_READ_NO_WRITE" | "UNKNOWN";
+            /** @enum {string} */
+            receipt_availability: "REPORTED" | "PARTIAL" | "NOT_REPORTED" | "ESTIMATED";
+        };
+        /**
+         * @description S8-B1 (DX-236): why a capability read admits nothing.
+         * @enum {string}
+         */
+        AiNativeCapabilityAbsence: "PROVIDER_NOT_CONNECTED" | "PROVIDER_ADAPTER_NOT_REGISTERED" | "BRIDGE_UNAVAILABLE" | "PROVIDER_CONTRACT_INCOMPATIBLE" | "CAPABILITY_REFUSED";
+        /**
+         * @description S8-B1 (DX-236): why one profile is not admitted.
+         * @enum {string}
+         */
+        AiNativeProfileNotAdmittedReason: "RUNTIME_NOT_ENABLED" | "CONNECTION_NOT_CONNECTED" | "CONTRACT_INCOMPATIBLE" | "EGRESS_NOT_ADMITTED";
+        /** @description S8-B1 (DX-238): the rule of every class for one profile under the deployment policy. */
+        AiNativeEgressClassRules: {
+            PLATFORM_INSTRUCTIONS: components["schemas"]["AiNativeEgressRule"];
+            CONVERSATION: components["schemas"]["AiNativeEgressRule"];
+            WORKSPACE_REFERENCE: components["schemas"]["AiNativeEgressRule"];
+            AGGREGATE_METRICS: components["schemas"]["AiNativeEgressRule"];
+            SOURCE: components["schemas"]["AiNativeEgressRule"];
+            BAR_WINDOWS: components["schemas"]["AiNativeEgressRule"];
+            PRIVATE_NOTES: components["schemas"]["AiNativeEgressRule"];
+            ATTACHMENTS: components["schemas"]["AiNativeEgressRule"];
+        };
+        /** @description S8-B1 (G:1797): optional integrations are listed NOT_ENABLED; no route, no flag. */
+        AiNativeOptionalIntegration: {
+            /** @enum {string} */
+            id: "PORTAL_MCP" | "EXTERNAL_MARKET_MCP" | "DELEGATED_RESEARCH" | "SECONDARY_PROVIDER";
+            /** @constant */
+            state: "NOT_ENABLED";
+        };
+        /** @description S8-B1 (DX-236): one sanitized model profile with its admission and egress rules; features / limits / cache verbatim (unknown limits null, never 0). */
+        AiNativeProviderProfile: {
+            model_profile_ref: components["schemas"]["Ref"];
+            provider: components["schemas"]["Ref"];
+            model: components["schemas"]["Ref"];
+            transport: components["schemas"]["Ref"];
+            /** @enum {string} */
+            runtime_label: "TEST_ADAPTER" | "REAL_PROVIDER" | "NOT_ENABLED";
+            /** @enum {string} */
+            auth_mode: "SERVER_HELD_API_KEY" | "OFFICIAL_ACCOUNT_CONNECTION" | "TEST_ADAPTER";
+            /** @enum {string} */
+            billing_mode: "METERED_API" | "SUBSCRIPTION_QUOTA" | "NONE_TEST" | "UNKNOWN";
+            /** @enum {string} */
+            connection_owner: "USER" | "WORKSPACE" | "PLATFORM";
+            admitted: boolean;
+            not_admitted_reason: components["schemas"]["AiNativeProfileNotAdmittedReason"] | null;
+            features: {
+                streaming: boolean;
+                tool_calling: boolean;
+                parallel_tool_calls: boolean;
+                images: boolean;
+                files: boolean;
+                /** @enum {string} */
+                resume: "REPLAY_FROM_SEQUENCE" | "STATUS_ONLY" | "UNSUPPORTED";
+                /** @enum {string} */
+                cancel: "SUPPORTED" | "BEST_EFFORT" | "UNSUPPORTED";
+                max_suspend_seconds: number | null;
+            };
+            limits: {
+                max_context_tokens: number | null;
+                max_output_tokens: number | null;
+                max_tool_calls_per_step: number | null;
+            };
+            cache: {
+                /** @enum {string} */
+                support: "SUPPORTED" | "UNSUPPORTED" | "UNKNOWN";
+                /** @enum {string} */
+                write_category: "SEPARATE" | "CONFIRMED_ABSENT" | "UNKNOWN";
+                /** @enum {string} */
+                usage_reporting: "REPORTED" | "PARTIAL" | "NOT_REPORTED";
+                /** @enum {string} */
+                isolation_scope: "PER_USER_CONNECTION" | "PER_WORKSPACE" | "PROVIDER_ORG" | "UNKNOWN";
+            };
+            usage: {
+                mapping_version: components["schemas"]["Ref"];
+                cost_reported: boolean;
+            };
+            egress: components["schemas"]["AiNativeEgressClassRules"];
+        };
+        /** @description S8-B1 (S8-1, DX-236): the actor's sanitized capability read; typed absence (source NONE) when no bridge answers, never a 500; connections by index only, never a connection_ref. */
+        AiNativeProviderCapabilities: {
+            /** @constant */
+            schema_version: "ai_native.provider_capabilities.v1";
+            /** @enum {string} */
+            source: "BRIDGE" | "NONE";
+            absence: components["schemas"]["AiNativeCapabilityAbsence"] | null;
+            bridge_version: components["schemas"]["Ref"] | null;
+            contract: {
+                contract_version: string;
+                supported_schema_versions: components["schemas"]["Ref"][];
+                accepts_context_delivery_plan: boolean;
+                /** @enum {string} */
+                exchange_loop_mode: "SDK_LOOP_WITH_GATEWAY_CALLBACK" | "STEPWISE_CONTINUATION";
+                compatible: boolean;
+                incompatibility: string | null;
+            } | null;
+            policy_revision: components["schemas"]["Ref"] | null;
+            capability_revision: components["schemas"]["Ref"] | null;
+            connections: {
+                index: number;
+                /** @enum {string} */
+                state: "CONNECTED" | "DISCONNECTED" | "REVOKED" | "NOT_ENABLED";
+                /** @enum {string} */
+                auth_mode: "SERVER_HELD_API_KEY" | "OFFICIAL_ACCOUNT_CONNECTION" | "TEST_ADAPTER";
+                /** @enum {string} */
+                billing_mode: "METERED_API" | "SUBSCRIPTION_QUOTA" | "NONE_TEST" | "UNKNOWN";
+                /** @enum {string} */
+                connection_owner: "USER" | "WORKSPACE" | "PLATFORM";
+            }[];
+            profiles: components["schemas"]["AiNativeProviderProfile"][];
+            built_in_tools_policy: {
+                /** @enum {string} */
+                sdk_shell: "DISABLED" | "SANDBOX_ONLY";
+                /** @enum {string} */
+                sdk_file_write: "DISABLED" | "SANDBOX_ONLY";
+                /** @enum {string} */
+                sdk_network: "DISABLED" | "ALLOWLIST_ONLY";
+                auto_approved_tools: string[];
+                /** @constant */
+                business_tools_via_gateway_only: true;
+            } | null;
+            selected: {
+                model_profile_ref: components["schemas"]["Ref"] | null;
+                selection_source: components["schemas"]["AiNativeProviderSelectionSource"];
+            };
+            egress_policy_digest: components["schemas"]["Digest"];
+            optional_integrations: components["schemas"]["AiNativeOptionalIntegration"][];
+            as_of_utc_ms: number;
+            etag: string;
+        };
+        /** @description S8-B1 (S8-2, DX-240): choose the session's provider profile; effective at the next attempt. */
+        AiNativeProviderPreferenceRequest: {
+            model_profile_ref: components["schemas"]["Ref"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S8-B1 (S8-2): the stored preference (replayed=true on an identical retry). */
+        AiNativeProviderPreference: {
+            /** @constant */
+            schema_version: "ai_native.provider_preference.v1";
+            preference_id: components["schemas"]["AiNativeProviderPreferenceId"];
+            session_id: components["schemas"]["SessionId"];
+            model_profile_ref: components["schemas"]["Ref"];
+            actor_user_id: string;
+            created_at_utc_ms: number;
+            replayed: boolean;
+        };
+        /** @description S8-B1 (S8-3, DX-239): consent for CONSENT_REQUIRED classes of one profile under the current policy; egress_policy_digest (optional) is the digest the card showed. */
+        AiNativeEgressConsentRequest: {
+            session_id: components["schemas"]["SessionId"];
+            model_profile_ref: components["schemas"]["Ref"];
+            classes: components["schemas"]["AiNativeEgressClass"][];
+            egress_policy_digest?: components["schemas"]["Digest"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S8-B1 (S8-4, DX-239): revoke one's own consent; session_id (optional) names the session whose snapshot is invalidated. */
+        AiNativeEgressConsentRevokeRequest: {
+            reason?: string;
+            session_id?: components["schemas"]["SessionId"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S8-B1 (S8-3, S8-4): one consent; valid = not revoked and recorded under the current policy digest (STALE otherwise). Revocation blocks future egress only. */
+        AiNativeEgressConsent: {
+            /** @constant */
+            schema_version: "ai_native.egress_consent.v1";
+            consent_id: components["schemas"]["AiNativeEgressConsentId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            actor_user_id: string;
+            model_profile_ref: components["schemas"]["Ref"];
+            classes: components["schemas"]["AiNativeEgressClass"][];
+            egress_policy_digest: components["schemas"]["Digest"];
+            created_at_utc_ms: number;
+            revoked: {
+                revocation_id: components["schemas"]["AiNativeEgressRevocationId"];
+                reason: string | null;
+                at_utc_ms: number;
+            } | null;
+            valid: boolean;
+            replayed?: boolean;
+        };
+        /** @description S8-B1 (S8-5): the actor's consents in the session's workspace, newest first. */
+        AiNativeEgressConsentPage: {
+            /** @constant */
+            schema_version: "ai_native.egress_consent_page.v1";
+            workspace_id: components["schemas"]["WorkspaceId"];
+            egress_policy_digest: components["schemas"]["Digest"];
+            items: components["schemas"]["AiNativeEgressConsent"][];
+            next_cursor: string | null;
+            as_of_utc_ms: number;
+            etag: string;
+        };
+        /** @description S8-B1 (S8-6, DX-248, semantics S8-D1): usage summed over the actor's own sessions in one workspace within the window; complete=false beyond 200 sessions. */
+        AiNativeActorUsageSummary: {
+            /** @constant */
+            schema_version: "ai_native.actor_usage.v1";
+            workspace_id: components["schemas"]["WorkspaceId"];
+            from_utc_ms: number;
+            to_utc_ms: number;
+            sessions: number;
+            availability: components["schemas"]["UsageAvailability"];
+            counters: components["schemas"]["UsageCounters"];
+            cost: components["schemas"]["AiNativeUsageCost"];
+            metrics: components["schemas"]["AiNativeUsageMetrics"];
+            complete: boolean;
+            as_of_utc_ms: number;
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -5305,6 +5704,15 @@ export interface components {
         ReadoutRunIdQuery: components["schemas"]["AiNativeQuantbtRunId"];
         /** @description S7-B1: opaque continuation of the previous page; absent on the first page. */
         MemoryCursor: string;
+        ConsentId: components["schemas"]["AiNativeEgressConsentId"];
+        /** @description S8-B1: the actor's own session (membership and ownership are checked; one neutral 404). */
+        ProviderSessionIdQuery: components["schemas"]["SessionId"];
+        /** @description S8-B1: opaque continuation of the previous consent page. */
+        ConsentCursor: string;
+        /** @description S8-D1: the workspace whose own-session usage is summed; membership is checked. */
+        UsageWorkspaceIdQuery: components["schemas"]["WorkspaceId"];
+        /** @description S8-D1: window start (defaults to now − AI_NATIVE_USAGE_ACTOR_WINDOW_MS). */
+        FromUtcMsQuery: components["schemas"]["UtcMilliseconds"];
     };
     requestBodies: never;
     headers: never;
@@ -8124,6 +8532,246 @@ export interface operations {
             403: components["responses"]["AiNativeMemoryError"];
             404: components["responses"]["AiNativeMemoryError"];
             503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeProviderCapabilitiesGetV1: {
+        parameters: {
+            query: {
+                /** @description S8-B1: the actor's own session (membership and ownership are checked; one neutral 404). */
+                session_id: components["parameters"]["ProviderSessionIdQuery"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the actor's provider capabilities */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeProviderCapabilities"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeSessionProviderSetV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeProviderPreferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Preference stored, or the replay of an identical earlier request (replayed=true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeProviderPreference"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeEgressConsentListV1: {
+        parameters: {
+            query: {
+                /** @description S8-B1: the actor's own session (membership and ownership are checked; one neutral 404). */
+                session_id: components["parameters"]["ProviderSessionIdQuery"];
+                /** @description S8-B1: opaque continuation of the previous consent page. */
+                cursor?: components["parameters"]["ConsentCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the actor's egress consents */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeEgressConsentPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeEgressConsentCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeEgressConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an identical earlier request (replayed=true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeEgressConsent"];
+                };
+            };
+            /** @description Consent recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeEgressConsent"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            422: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeEgressConsentRevokeV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                consentId: components["parameters"]["ConsentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeEgressConsentRevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Revoked consent, or the replay of an identical earlier request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeEgressConsent"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeActorUsageGetV1: {
+        parameters: {
+            query: {
+                /** @description S8-D1: the workspace whose own-session usage is summed; membership is checked. */
+                workspace_id: components["parameters"]["UsageWorkspaceIdQuery"];
+                /** @description S8-D1: window start (defaults to now − AI_NATIVE_USAGE_ACTOR_WINDOW_MS). */
+                from_utc_ms?: components["parameters"]["FromUtcMsQuery"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the actor's own usage in a workspace */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeActorUsageSummary"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
         };
     };
 }

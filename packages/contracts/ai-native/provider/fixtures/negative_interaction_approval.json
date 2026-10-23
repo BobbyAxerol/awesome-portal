@@ -1,0 +1,48 @@
+{
+  "label": "negative",
+  "probe": "interaction claiming approval",
+  "kind": "EVENT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "GATEWAY_S7_POLICY_REFUSAL"
+  },
+  "document": {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_003",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 3,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:31Z",
+    "type": "interaction.requested",
+    "payload": {
+      "schema_version": "ai_native.user_interaction.v1",
+      "interaction_id": "interaction_example",
+      "task_id": "task_example",
+      "revision": 1,
+      "kind": "clarification",
+      "status": "AWAITING_USER",
+      "title": "Chon dieu can kiem truoc",
+      "questions": [
+        {
+          "id": "research_focus",
+          "type": "single_choice",
+          "options": [
+            {
+              "id": "gate_timing",
+              "label": "Do tre cua volatility gate"
+            },
+            {
+              "id": "entry_timing",
+              "label": "Do tre cua entry filter"
+            }
+          ],
+          "allow_free_text": true,
+          "required": false
+        }
+      ],
+      "effect": "APPROVE_RUN"
+    }
+  }
+}

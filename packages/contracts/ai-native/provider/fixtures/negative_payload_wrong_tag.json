@@ -1,0 +1,28 @@
+{
+  "label": "negative",
+  "probe": "payload under the wrong type tag",
+  "kind": "EVENT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "turn.failed CAPABILITY_UNSUPPORTED"
+  },
+  "document": {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_read_tool_002",
+    "turn_id": "turn_read_tool",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:08Z",
+    "type": "text.delta",
+    "payload": {
+      "tool_call_id": "tc_read_01",
+      "name": "research.read_evidence",
+      "arguments": {
+        "evidence_ref": "evidence_ref_server_resolvable"
+      },
+      "arguments_complete": true
+    }
+  }
+}

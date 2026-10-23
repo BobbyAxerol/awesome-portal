@@ -1,0 +1,61 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_provider_unavailable",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_provider_unavailable:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_provider_unavailable_001",
+    "turn_id": "turn_provider_unavailable",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-23T09:00:01Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_provider_unavailable_s0",
+      "continuation_of": "NONE"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_provider_unavailable_002",
+    "turn_id": "turn_provider_unavailable",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-23T09:00:02Z",
+    "type": "turn.failed",
+    "payload": {
+      "error": {
+        "schema_version": "ai_native.agent_bridge.error.v1",
+        "code": "PROVIDER_UNAVAILABLE",
+        "retryable": true,
+        "consumer_action": "NEW_ATTEMPT",
+        "side_effect_state": "NONE_DISPATCHED",
+        "auto_fallback": false,
+        "retry_after_seconds": null,
+        "tool_call_id": null,
+        "provider_request_ref": null,
+        "raw_error_ref": "raw_error_redacted_provider_unavailable",
+        "message_safe": "The AI provider is unavailable. Nothing was sent to a tool; start a new attempt later.",
+        "occurred_at": "2026-10-23T09:00:59Z"
+      }
+    }
+  }
+]

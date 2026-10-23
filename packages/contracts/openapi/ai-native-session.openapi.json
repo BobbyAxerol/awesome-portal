@@ -141,7 +141,7 @@
       "get": {
         "operationId": "aiNativeSessionSnapshotGetV1",
         "summary": "Read the session snapshot for one view context",
-        "description": "ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-213): axes.review is the review state of the selected scope; S7 affordances reviews.request, observations.create, decisions.create, decisions.accept, decisions.reject, records.retract, capsules.prepare_export and drafts.create (navigation ai_native_next) while the readout flag is on.",
+        "description": "ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-213): axes.review is the review state of the selected scope; S7 affordances reviews.request, observations.create, decisions.create, decisions.accept, decisions.reject, records.retract, capsules.prepare_export and drafts.create (navigation ai_native_next) while the readout flag is on. S8-B1 (DX-241): axes.provider, the affordances provider.select / provider.consent / provider.consent_revoke, the turns.retry reasons PROVIDER_RECONNECT_REQUIRED / EGRESS_CONSENT_REQUIRED and the EGRESS_CONSENT attention while FEATURE_AI_NATIVE_PROVIDER is on.",
         "parameters": [
           {
             "$ref": "#/components/parameters/SessionId"
@@ -549,7 +549,7 @@
       "get": {
         "operationId": "aiNativeUsageGetV1",
         "summary": "Read token usage totals per task and attempt",
-        "description": "Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-219): attempt rows may carry context (estimates).",
+        "description": "Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-219): attempt rows may carry context (estimates). S8-B1 (DX-248): attempt provider / facts / cost and task / session cost / metrics while FEATURE_AI_NATIVE_USAGE_V2 is on.",
         "parameters": [
           {
             "$ref": "#/components/parameters/SessionId"
@@ -3497,8 +3497,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Remaining-plan revision",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -3507,8 +3507,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Remaining-plan revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -3565,8 +3565,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Steered plan revision",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -3575,8 +3575,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Steered plan revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -3633,8 +3633,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Dispatch intent of the next node, not a run",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -3643,8 +3643,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "202": {
+            "description": "Dispatch intent of the next node, not a run",
             "content": {
               "application/json": {
                 "schema": {
@@ -3817,8 +3817,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Cancel receipt (upstream body verbatim)",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -3827,8 +3827,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "202": {
+            "description": "Cancel receipt (upstream body verbatim)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4440,6 +4440,380 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/provider/capabilities": {
+      "get": {
+        "operationId": "aiNativeProviderCapabilitiesGetV1",
+        "summary": "Read the actor's provider capabilities",
+        "description": "S8-B1 S8-1 (DX-236): one bounded get_capabilities through the validating boundary inside this request (cached per workspace, actor and egress policy digest), with a server-resolved actor context; typed absence (PROVIDER_NOT_CONNECTED, PROVIDER_ADAPTER_NOT_REGISTERED, BRIDGE_UNAVAILABLE, PROVIDER_CONTRACT_INCOMPATIBLE, CAPABILITY_REFUSED), never 500 for a missing bridge; no connection_ref; NOT_ENABLED profiles listed with reasons, never admitted; optional integrations NOT_ENABLED. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProviderSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the actor's provider capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeProviderCapabilities"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/provider": {
+      "post": {
+        "operationId": "aiNativeSessionProviderSetV1",
+        "summary": "Choose the session's provider profile",
+        "description": "S8-B1 S8-2 (DX-240): an admitted profile only (409 PROVIDER_PROFILE_NOT_ADMITTED); refused while an attempt is live (409 AI_NATIVE_TASK_BUSY); takes effect at the next attempt; no continuation, cache or summary is transferred; the new profile's classes need their own consent. Effect EXPORT_NEW_PROVIDER (user only); audit; snapshot.invalidated PROVIDER_CHANGED. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeProviderPreferenceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preference stored, or the replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeProviderPreference"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/provider/consents": {
+      "post": {
+        "operationId": "aiNativeEgressConsentCreateV1",
+        "summary": "Allow data classes for a provider",
+        "description": "S8-B1 S8-3 (DX-239): classes must be CONSENT_REQUIRED for the profile under the current policy (422 EGRESS_CLASS_NOT_CONSENTABLE; an unknown class 422 EGRESS_CLASS_INVALID); a digest other than the current one 409 EGRESS_POLICY_CHANGED. Consent per actor, workspace, profile and classes with the policy digest; never inferred from an approval, a preference or a capability. Effect EXPORT_NEW_PROVIDER; audit; snapshot.invalidated CONSENT_CHANGED. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeEgressConsentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEgressConsent"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Consent recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEgressConsent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "aiNativeEgressConsentListV1",
+        "summary": "List the actor's egress consents",
+        "description": "S8-B1 S8-5 (DX-239): the actor's own consents in the session's workspace, newest first (\u2264 50 per page), with valid against the current policy digest. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProviderSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/ConsentCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the actor's egress consents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEgressConsentPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/provider/consents/{consentId}/revoke": {
+      "post": {
+        "operationId": "aiNativeEgressConsentRevokeV1",
+        "summary": "Revoke an egress consent",
+        "description": "S8-B1 S8-4 (DX-239): one's own consent only (neutral 404 otherwise); once (409 EGRESS_CONSENT_ALREADY_REVOKED); blocks future egress only, never claims recall; the next continuation of a running attempt that relied on it is cancelled by policy. Effect EXPORT_NEW_PROVIDER; audit; snapshot.invalidated CONSENT_CHANGED on the named session. 404 AI_NATIVE_PROVIDER_NOT_ENABLED while FEATURE_AI_NATIVE_PROVIDER is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConsentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeEgressConsentRevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revoked consent, or the replay of an identical earlier request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEgressConsent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/usage/actor": {
+      "get": {
+        "operationId": "aiNativeActorUsageGetV1",
+        "summary": "Read the actor's own usage in a workspace",
+        "description": "S8-D1 S8-6 (DX-248, schema S8-B1): the usage summary shape summed over the actor's own sessions in the workspace within AI_NATIVE_USAGE_ACTOR_WINDOW_MS, at most 200 sessions (complete=false beyond); cost-or-unknown and metrics with denominators. 404 AI_NATIVE_USAGE_V2_NOT_ENABLED while FEATURE_AI_NATIVE_USAGE_V2 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UsageWorkspaceIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/FromUtcMsQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the actor's own usage in a workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeActorUsageSummary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4909,6 +5283,52 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 2048
+        }
+      },
+      "ConsentId": {
+        "name": "consentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeEgressConsentId"
+        }
+      },
+      "ProviderSessionIdQuery": {
+        "name": "session_id",
+        "in": "query",
+        "required": true,
+        "description": "S8-B1: the actor's own session (membership and ownership are checked; one neutral 404).",
+        "schema": {
+          "$ref": "#/components/schemas/SessionId"
+        }
+      },
+      "ConsentCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "S8-B1: opaque continuation of the previous consent page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "UsageWorkspaceIdQuery": {
+        "name": "workspace_id",
+        "in": "query",
+        "required": true,
+        "description": "S8-D1: the workspace whose own-session usage is summed; membership is checked.",
+        "schema": {
+          "$ref": "#/components/schemas/WorkspaceId"
+        }
+      },
+      "FromUtcMsQuery": {
+        "name": "from_utc_ms",
+        "in": "query",
+        "required": false,
+        "description": "S8-D1: window start (defaults to now \u2212 AI_NATIVE_USAGE_ACTOR_WINDOW_MS).",
+        "schema": {
+          "$ref": "#/components/schemas/UtcMilliseconds"
         }
       }
     },
@@ -5637,6 +6057,9 @@
           "decisions.reject",
           "records.retract",
           "capsules.prepare_export",
+          "provider.select",
+          "provider.consent",
+          "provider.consent_revoke",
           "experiments.steer",
           "experiments.review_remaining",
           "experiments.dispatch_remaining",
@@ -5725,7 +6148,12 @@
           "AI_NATIVE_REASON_DECISION_NOT_PROPOSED",
           "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE",
           "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED",
-          "AI_NATIVE_REASON_NO_REGISTERED_VERSION"
+          "AI_NATIVE_REASON_NO_REGISTERED_VERSION",
+          "AI_NATIVE_REASON_SINGLE_PROVIDER",
+          "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED",
+          "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED",
+          "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED",
+          "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE"
         ]
       },
       "ActionAffordance": {
@@ -5915,7 +6343,7 @@
       },
       "SnapshotAxes": {
         "type": "object",
-        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState).",
+        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState). S8-B1 (DX-241): provider is the provider axis (absent while FEATURE_AI_NATIVE_PROVIDER is off).",
         "additionalProperties": false,
         "required": [
           "task",
@@ -5995,6 +6423,9 @@
           },
           "experiment": {
             "$ref": "#/components/schemas/AiNativeExperimentAxis"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AiNativeProviderAxis"
           }
         }
       },
@@ -6012,13 +6443,15 @@
               "INTERACTION",
               "PROVIDER_FAILED",
               "STOPPED",
-              "EXPERIMENT"
+              "EXPERIMENT",
+              "EGRESS_CONSENT"
             ]
           },
           "ref": {
             "$ref": "#/components/schemas/Ref"
           }
-        }
+        },
+        "description": "S8-B1 (DX-241): EGRESS_CONSENT = the next attempt needs the user's egress consent for the bound profile (ref = model profile)."
       },
       "EvidenceSourceKind": {
         "description": "Where the evidence of a session comes from (NA-05): one QuantBT run read (REAL) or a labelled fixture (FIXTURE). Never mixed inside one session.",
@@ -7347,9 +7780,32 @@
           },
           "context": {
             "$ref": "#/components/schemas/AiNativeAttemptContext"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeAttemptProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeReceiptFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost": {
+            "$ref": "#/components/schemas/AiNativeUsageCost"
           }
         },
-        "description": "S7-B1 (DX-219): optional per-attempt context facts (estimates)."
+        "description": "S7-B1 (DX-219): optional per-attempt context facts (estimates). S8-B1 (DX-248): provider, facts and cost while FEATURE_AI_NATIVE_USAGE_V2 is on."
       },
       "TaskUsage": {
         "type": "object",
@@ -7376,8 +7832,15 @@
             "items": {
               "$ref": "#/components/schemas/AttemptUsage"
             }
+          },
+          "cost": {
+            "$ref": "#/components/schemas/AiNativeUsageCost"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/AiNativeUsageMetrics"
           }
-        }
+        },
+        "description": "S8-B1 (DX-248): cost and metrics while FEATURE_AI_NATIVE_USAGE_V2 is on."
       },
       "UsageSummary": {
         "type": "object",
@@ -7412,8 +7875,15 @@
           },
           "as_of_utc_ms": {
             "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/AiNativeUsageCost"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/AiNativeUsageMetrics"
           }
-        }
+        },
+        "description": "S8-B1 (DX-248): cost and metrics while FEATURE_AI_NATIVE_USAGE_V2 is on."
       },
       "ActivityPage": {
         "type": "object",
@@ -7603,7 +8073,14 @@
           "DECISION_EVIDENCE_REQUIRED",
           "RESEARCH_CONTEXT_NOT_RESOLVABLE",
           "CAPSULE_SELECTION_INVALID",
-          "CAPSULE_TOO_LARGE"
+          "CAPSULE_TOO_LARGE",
+          "AI_NATIVE_PROVIDER_NOT_ENABLED",
+          "AI_NATIVE_USAGE_V2_NOT_ENABLED",
+          "PROVIDER_PROFILE_NOT_ADMITTED",
+          "EGRESS_POLICY_CHANGED",
+          "EGRESS_CONSENT_ALREADY_REVOKED",
+          "EGRESS_CLASS_NOT_CONSENTABLE",
+          "EGRESS_CLASS_INVALID"
         ]
       },
       "AiNativeError": {
@@ -8066,7 +8543,7 @@
       },
       "TurnFailedPayload": {
         "type": "object",
-        "description": "Projection of bridge error.v1; auto_fallback is always false and is not repeated here.",
+        "description": "Projection of bridge error.v1; auto_fallback is always false and is not repeated here. S8-B1 (DX-242): consumer-side refusals before any byte leaves: EGRESS_CONSENT_REQUIRED (WAIT_USER), EGRESS_POLICY_DENIED, PROVIDER_PROFILE_UNAVAILABLE (WAIT_USER, no fallback), PROVIDER_CONTRACT_INCOMPATIBLE, EGRESS_CLASS_UNKNOWN.",
         "additionalProperties": false,
         "required": [
           "code",
@@ -8086,7 +8563,12 @@
               "CANCELLED",
               "CONTEXT_TOO_LARGE",
               "CAPABILITY_UNSUPPORTED",
-              "AUTH_REVOKED"
+              "AUTH_REVOKED",
+              "EGRESS_CONSENT_REQUIRED",
+              "EGRESS_POLICY_DENIED",
+              "PROVIDER_PROFILE_UNAVAILABLE",
+              "PROVIDER_CONTRACT_INCOMPATIBLE",
+              "EGRESS_CLASS_UNKNOWN"
             ]
           },
           "retryable": {
@@ -8226,7 +8708,9 @@
           "ATTEMPT_ENDED",
           "AUTHORING_CHANGED",
           "EXPERIMENT_CHANGED",
-          "REVIEW_CHANGED"
+          "REVIEW_CHANGED",
+          "PROVIDER_CHANGED",
+          "CONSENT_CHANGED"
         ]
       },
       "SnapshotInvalidatedPayload": {
@@ -23889,6 +24373,1325 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          }
+        }
+      },
+      "AiNativeProviderBindingId": {
+        "description": "S8-B1 (DX-251): a per-attempt provider binding id `acx_\u2026` (the bridge request's actor_context_ref).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^acx_[a-z2-7]{20}$"
+      },
+      "AiNativeEgressConsentId": {
+        "description": "S8-B1 (DX-251): an egress consent id `egc_\u2026`.",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^egc_[a-z2-7]{20}$"
+      },
+      "AiNativeEgressRevocationId": {
+        "description": "S8-B1 (DX-251): an egress consent revocation id `egr_\u2026`.",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^egr_[a-z2-7]{20}$"
+      },
+      "AiNativeProviderPreferenceId": {
+        "description": "S8-B1 (DX-251): a session provider preference id `prf_\u2026`.",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^prf_[a-z2-7]{20}$"
+      },
+      "AiNativeEgressClass": {
+        "description": "S8-B1 (DX-238): data classes a model turn may send to a provider; PLATFORM_INSTRUCTIONS is never gated, ATTACHMENTS is always DENIED in V1.",
+        "type": "string",
+        "enum": [
+          "PLATFORM_INSTRUCTIONS",
+          "CONVERSATION",
+          "WORKSPACE_REFERENCE",
+          "AGGREGATE_METRICS",
+          "SOURCE",
+          "BAR_WINDOWS",
+          "PRIVATE_NOTES",
+          "ATTACHMENTS"
+        ]
+      },
+      "AiNativeEgressRule": {
+        "description": "S8-B1 (DX-238): the deployment policy rule of one class for one profile.",
+        "type": "string",
+        "enum": [
+          "ALLOWED",
+          "CONSENT_REQUIRED",
+          "DENIED"
+        ]
+      },
+      "AiNativeProviderSelectionSource": {
+        "description": "S8-B1 (DX-236): why a profile answers: session preference, deployment default, the only admitted profile, first in bridge order; NONE = nothing admitted.",
+        "type": "string",
+        "enum": [
+          "SESSION_PREFERENCE",
+          "DEPLOYMENT_DEFAULT",
+          "ONLY_ADMITTED",
+          "BRIDGE_ORDER",
+          "NONE"
+        ]
+      },
+      "AiNativeProviderAxis": {
+        "description": "S8-B1 (DX-241): the provider axis, derived from persisted rows (binding, preference, consents, policy) and the memo of the last capability read; never a bridge call in the snapshot GET. A test adapter is TEST_ADAPTER, never a provider.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "model_profile_ref",
+          "runtime_label",
+          "selection_source",
+          "consent_missing_classes",
+          "egress_policy_digest"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_OBSERVED",
+              "NOT_CONNECTED",
+              "ADAPTER_NOT_REGISTERED",
+              "INCOMPATIBLE",
+              "TEST_ADAPTER",
+              "REAL_PROVIDER"
+            ]
+          },
+          "model_profile_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runtime_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuntimeLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selection_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProviderSelectionSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consent_missing_classes": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEgressClass"
+            }
+          },
+          "egress_policy_digest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        }
+      },
+      "AiNativeDecimalAmount": {
+        "description": "S8-B1 (DX-247): a non-negative decimal string at the pricing snapshot scale; never a float.",
+        "type": "string",
+        "pattern": "^[0-9]{1,30}(\\.[0-9]{1,18})?$"
+      },
+      "AiNativeCostReason": {
+        "description": "S8-B1 (DX-247): why a cost is not PRICED. S8-D1-F1: PRICING_NOT_EFFECTIVE when the snapshot's effective_from_utc_ms is after the receipt time.",
+        "type": "string",
+        "enum": [
+          "PRICING_NOT_CONFIGURED",
+          "PRICING_REF_MISMATCH",
+          "COUNTER_UNKNOWN",
+          "SUBSCRIPTION_QUOTA",
+          "PRICING_NOT_EFFECTIVE"
+        ]
+      },
+      "AiNativeUsageCost": {
+        "description": "S8-B1 (DX-248, semantics S8-D1): cost of an attempt, task, session or actor window; PRICED only when every needed counter is priced by the configured snapshot; subscription quota is SUBSCRIPTION_QUOTA_NOT_PRICED, never 0; aggregates are PARTIAL with priced_attempts / attempts.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "amount",
+          "currency",
+          "pricing_ref",
+          "pricing_version",
+          "reason"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "PRICED",
+              "UNKNOWN",
+              "SUBSCRIPTION_QUOTA_NOT_PRICED",
+              "PARTIAL"
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDecimalAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pricing_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pricing_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCostReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priced_attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      },
+      "AiNativeUsageMetric": {
+        "description": "S8-B1 (DX-248): one metric with its denominator; integers only, no percent; zero denominator NOT_APPLICABLE; an unknown input UNKNOWN.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "numerator",
+          "denominator"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "NOT_APPLICABLE",
+              "UNKNOWN"
+            ]
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeUsageMetrics": {
+        "description": "S8-B1 (DX-248): token cache read rate, request cache hit rate and usage observability.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token_cache_read_rate",
+          "request_cache_hit_rate",
+          "usage_observability"
+        ],
+        "properties": {
+          "token_cache_read_rate": {
+            "$ref": "#/components/schemas/AiNativeUsageMetric"
+          },
+          "request_cache_hit_rate": {
+            "$ref": "#/components/schemas/AiNativeUsageMetric"
+          },
+          "usage_observability": {
+            "$ref": "#/components/schemas/AiNativeUsageMetric"
+          }
+        }
+      },
+      "AiNativeAttemptProvider": {
+        "description": "S8-B1 (DX-237, DX-248): which profile answered an attempt (from its binding); no connection_ref.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_profile_ref",
+          "runtime_label",
+          "selection_source",
+          "capability_revision",
+          "bridge_version"
+        ],
+        "properties": {
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "runtime_label": {
+            "$ref": "#/components/schemas/RuntimeLabel"
+          },
+          "selection_source": {
+            "$ref": "#/components/schemas/AiNativeProviderSelectionSource"
+          },
+          "capability_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bridge_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeReceiptFacts": {
+        "description": "S8-B1 (DX-246, DX-248): receipt facts of the attempt's latest final receipt, verbatim.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mapping_version",
+          "cache_outcome",
+          "receipt_availability"
+        ],
+        "properties": {
+          "mapping_version": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "cache_outcome": {
+            "type": "string",
+            "enum": [
+              "NO_CACHE_SUPPORT",
+              "USAGE_NOT_REPORTED",
+              "COLD_WRITE",
+              "PARTIAL_READ",
+              "WARM_READ",
+              "CACHE_OPTION_REJECTED",
+              "NO_READ_NO_WRITE",
+              "UNKNOWN"
+            ]
+          },
+          "receipt_availability": {
+            "type": "string",
+            "enum": [
+              "REPORTED",
+              "PARTIAL",
+              "NOT_REPORTED",
+              "ESTIMATED"
+            ]
+          }
+        }
+      },
+      "AiNativeCapabilityAbsence": {
+        "description": "S8-B1 (DX-236): why a capability read admits nothing.",
+        "type": "string",
+        "enum": [
+          "PROVIDER_NOT_CONNECTED",
+          "PROVIDER_ADAPTER_NOT_REGISTERED",
+          "BRIDGE_UNAVAILABLE",
+          "PROVIDER_CONTRACT_INCOMPATIBLE",
+          "CAPABILITY_REFUSED"
+        ]
+      },
+      "AiNativeProfileNotAdmittedReason": {
+        "description": "S8-B1 (DX-236): why one profile is not admitted.",
+        "type": "string",
+        "enum": [
+          "RUNTIME_NOT_ENABLED",
+          "CONNECTION_NOT_CONNECTED",
+          "CONTRACT_INCOMPATIBLE",
+          "EGRESS_NOT_ADMITTED"
+        ]
+      },
+      "AiNativeEgressClassRules": {
+        "description": "S8-B1 (DX-238): the rule of every class for one profile under the deployment policy.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "PLATFORM_INSTRUCTIONS",
+          "CONVERSATION",
+          "WORKSPACE_REFERENCE",
+          "AGGREGATE_METRICS",
+          "SOURCE",
+          "BAR_WINDOWS",
+          "PRIVATE_NOTES",
+          "ATTACHMENTS"
+        ],
+        "properties": {
+          "PLATFORM_INSTRUCTIONS": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "CONVERSATION": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "WORKSPACE_REFERENCE": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "AGGREGATE_METRICS": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "SOURCE": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "BAR_WINDOWS": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "PRIVATE_NOTES": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          },
+          "ATTACHMENTS": {
+            "$ref": "#/components/schemas/AiNativeEgressRule"
+          }
+        }
+      },
+      "AiNativeOptionalIntegration": {
+        "description": "S8-B1 (G:1797): optional integrations are listed NOT_ENABLED; no route, no flag.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "PORTAL_MCP",
+              "EXTERNAL_MARKET_MCP",
+              "DELEGATED_RESEARCH",
+              "SECONDARY_PROVIDER"
+            ]
+          },
+          "state": {
+            "const": "NOT_ENABLED"
+          }
+        }
+      },
+      "AiNativeProviderProfile": {
+        "description": "S8-B1 (DX-236): one sanitized model profile with its admission and egress rules; features / limits / cache verbatim (unknown limits null, never 0).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_profile_ref",
+          "provider",
+          "model",
+          "transport",
+          "runtime_label",
+          "auth_mode",
+          "billing_mode",
+          "connection_owner",
+          "admitted",
+          "not_admitted_reason",
+          "features",
+          "limits",
+          "cache",
+          "usage",
+          "egress"
+        ],
+        "properties": {
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "transport": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "runtime_label": {
+            "type": "string",
+            "enum": [
+              "TEST_ADAPTER",
+              "REAL_PROVIDER",
+              "NOT_ENABLED"
+            ]
+          },
+          "auth_mode": {
+            "type": "string",
+            "enum": [
+              "SERVER_HELD_API_KEY",
+              "OFFICIAL_ACCOUNT_CONNECTION",
+              "TEST_ADAPTER"
+            ]
+          },
+          "billing_mode": {
+            "type": "string",
+            "enum": [
+              "METERED_API",
+              "SUBSCRIPTION_QUOTA",
+              "NONE_TEST",
+              "UNKNOWN"
+            ]
+          },
+          "connection_owner": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "WORKSPACE",
+              "PLATFORM"
+            ]
+          },
+          "admitted": {
+            "type": "boolean"
+          },
+          "not_admitted_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProfileNotAdmittedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "features": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "streaming",
+              "tool_calling",
+              "parallel_tool_calls",
+              "images",
+              "files",
+              "resume",
+              "cancel",
+              "max_suspend_seconds"
+            ],
+            "properties": {
+              "streaming": {
+                "type": "boolean"
+              },
+              "tool_calling": {
+                "type": "boolean"
+              },
+              "parallel_tool_calls": {
+                "type": "boolean"
+              },
+              "images": {
+                "type": "boolean"
+              },
+              "files": {
+                "type": "boolean"
+              },
+              "resume": {
+                "type": "string",
+                "enum": [
+                  "REPLAY_FROM_SEQUENCE",
+                  "STATUS_ONLY",
+                  "UNSUPPORTED"
+                ]
+              },
+              "cancel": {
+                "type": "string",
+                "enum": [
+                  "SUPPORTED",
+                  "BEST_EFFORT",
+                  "UNSUPPORTED"
+                ]
+              },
+              "max_suspend_seconds": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "max_context_tokens",
+              "max_output_tokens",
+              "max_tool_calls_per_step"
+            ],
+            "properties": {
+              "max_context_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "max_output_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "max_tool_calls_per_step": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "cache": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "support",
+              "write_category",
+              "usage_reporting",
+              "isolation_scope"
+            ],
+            "properties": {
+              "support": {
+                "type": "string",
+                "enum": [
+                  "SUPPORTED",
+                  "UNSUPPORTED",
+                  "UNKNOWN"
+                ]
+              },
+              "write_category": {
+                "type": "string",
+                "enum": [
+                  "SEPARATE",
+                  "CONFIRMED_ABSENT",
+                  "UNKNOWN"
+                ]
+              },
+              "usage_reporting": {
+                "type": "string",
+                "enum": [
+                  "REPORTED",
+                  "PARTIAL",
+                  "NOT_REPORTED"
+                ]
+              },
+              "isolation_scope": {
+                "type": "string",
+                "enum": [
+                  "PER_USER_CONNECTION",
+                  "PER_WORKSPACE",
+                  "PROVIDER_ORG",
+                  "UNKNOWN"
+                ]
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mapping_version",
+              "cost_reported"
+            ],
+            "properties": {
+              "mapping_version": {
+                "$ref": "#/components/schemas/Ref"
+              },
+              "cost_reported": {
+                "type": "boolean"
+              }
+            }
+          },
+          "egress": {
+            "$ref": "#/components/schemas/AiNativeEgressClassRules"
+          }
+        }
+      },
+      "AiNativeProviderCapabilities": {
+        "description": "S8-B1 (S8-1, DX-236): the actor's sanitized capability read; typed absence (source NONE) when no bridge answers, never a 500; connections by index only, never a connection_ref.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "source",
+          "absence",
+          "bridge_version",
+          "contract",
+          "policy_revision",
+          "capability_revision",
+          "connections",
+          "profiles",
+          "built_in_tools_policy",
+          "selected",
+          "egress_policy_digest",
+          "optional_integrations",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.provider_capabilities.v1"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "BRIDGE",
+              "NONE"
+            ]
+          },
+          "absence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCapabilityAbsence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bridge_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "contract_version",
+                  "supported_schema_versions",
+                  "accepts_context_delivery_plan",
+                  "exchange_loop_mode",
+                  "compatible",
+                  "incompatibility"
+                ],
+                "properties": {
+                  "contract_version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-z0-9.]+)?$"
+                  },
+                  "supported_schema_versions": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                      "$ref": "#/components/schemas/Ref"
+                    }
+                  },
+                  "accepts_context_delivery_plan": {
+                    "type": "boolean"
+                  },
+                  "exchange_loop_mode": {
+                    "type": "string",
+                    "enum": [
+                      "SDK_LOOP_WITH_GATEWAY_CALLBACK",
+                      "STEPWISE_CONTINUATION"
+                    ]
+                  },
+                  "compatible": {
+                    "type": "boolean"
+                  },
+                  "incompatibility": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policy_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capability_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connections": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "index",
+                "state",
+                "auth_mode",
+                "billing_mode",
+                "connection_owner"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "CONNECTED",
+                    "DISCONNECTED",
+                    "REVOKED",
+                    "NOT_ENABLED"
+                  ]
+                },
+                "auth_mode": {
+                  "type": "string",
+                  "enum": [
+                    "SERVER_HELD_API_KEY",
+                    "OFFICIAL_ACCOUNT_CONNECTION",
+                    "TEST_ADAPTER"
+                  ]
+                },
+                "billing_mode": {
+                  "type": "string",
+                  "enum": [
+                    "METERED_API",
+                    "SUBSCRIPTION_QUOTA",
+                    "NONE_TEST",
+                    "UNKNOWN"
+                  ]
+                },
+                "connection_owner": {
+                  "type": "string",
+                  "enum": [
+                    "USER",
+                    "WORKSPACE",
+                    "PLATFORM"
+                  ]
+                }
+              }
+            }
+          },
+          "profiles": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProviderProfile"
+            }
+          },
+          "built_in_tools_policy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sdk_shell",
+                  "sdk_file_write",
+                  "sdk_network",
+                  "auto_approved_tools",
+                  "business_tools_via_gateway_only"
+                ],
+                "properties": {
+                  "sdk_shell": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "SANDBOX_ONLY"
+                    ]
+                  },
+                  "sdk_file_write": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "SANDBOX_ONLY"
+                    ]
+                  },
+                  "sdk_network": {
+                    "type": "string",
+                    "enum": [
+                      "DISABLED",
+                      "ALLOWLIST_ONLY"
+                    ]
+                  },
+                  "auto_approved_tools": {
+                    "type": "array",
+                    "maxItems": 0,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+                    }
+                  },
+                  "business_tools_via_gateway_only": {
+                    "const": true
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "model_profile_ref",
+              "selection_source"
+            ],
+            "properties": {
+              "model_profile_ref": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "selection_source": {
+                "$ref": "#/components/schemas/AiNativeProviderSelectionSource"
+              }
+            }
+          },
+          "egress_policy_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "optional_integrations": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeOptionalIntegration"
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeProviderPreferenceRequest": {
+        "description": "S8-B1 (S8-2, DX-240): choose the session's provider profile; effective at the next attempt.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_profile_ref",
+          "idempotency_key"
+        ],
+        "properties": {
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeProviderPreference": {
+        "description": "S8-B1 (S8-2): the stored preference (replayed=true on an identical retry).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "preference_id",
+          "session_id",
+          "model_profile_ref",
+          "actor_user_id",
+          "created_at_utc_ms",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.provider_preference.v1"
+          },
+          "preference_id": {
+            "$ref": "#/components/schemas/AiNativeProviderPreferenceId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeEgressConsentRequest": {
+        "description": "S8-B1 (S8-3, DX-239): consent for CONSENT_REQUIRED classes of one profile under the current policy; egress_policy_digest (optional) is the digest the card showed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "model_profile_ref",
+          "classes",
+          "idempotency_key"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "classes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEgressClass"
+            }
+          },
+          "egress_policy_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeEgressConsentRevokeRequest": {
+        "description": "S8-B1 (S8-4, DX-239): revoke one's own consent; session_id (optional) names the session whose snapshot is invalidated.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeEgressConsent": {
+        "description": "S8-B1 (S8-3, S8-4): one consent; valid = not revoked and recorded under the current policy digest (STALE otherwise). Revocation blocks future egress only.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "consent_id",
+          "workspace_id",
+          "actor_user_id",
+          "model_profile_ref",
+          "classes",
+          "egress_policy_digest",
+          "created_at_utc_ms",
+          "revoked",
+          "valid"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.egress_consent.v1"
+          },
+          "consent_id": {
+            "$ref": "#/components/schemas/AiNativeEgressConsentId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "model_profile_ref": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "classes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEgressClass"
+            }
+          },
+          "egress_policy_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "revoked": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revocation_id",
+                  "reason",
+                  "at_utc_ms"
+                ],
+                "properties": {
+                  "revocation_id": {
+                    "$ref": "#/components/schemas/AiNativeEgressRevocationId"
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "at_utc_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid": {
+            "type": "boolean"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeEgressConsentPage": {
+        "description": "S8-B1 (S8-5): the actor's consents in the session's workspace, newest first.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "egress_policy_digest",
+          "items",
+          "next_cursor",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.egress_consent_page.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "egress_policy_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEgressConsent"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeActorUsageSummary": {
+        "description": "S8-B1 (S8-6, DX-248, semantics S8-D1): usage summed over the actor's own sessions in one workspace within the window; complete=false beyond 200 sessions.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "from_utc_ms",
+          "to_utc_ms",
+          "sessions",
+          "availability",
+          "counters",
+          "cost",
+          "metrics",
+          "complete",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.actor_usage.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "from_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "to_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/UsageCounters"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/AiNativeUsageCost"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/AiNativeUsageMetrics"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         }
       }

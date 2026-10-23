@@ -1,0 +1,45 @@
+{
+  "label": "negative",
+  "probe": "usage count as string",
+  "kind": "DOCUMENT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "turn.failed CAPABILITY_UNSUPPORTED"
+  },
+  "document": {
+    "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+    "receipt_id": "rcpt_cache_warm_read_s0_r1",
+    "turn_id": "turn_cache_warm_read",
+    "attempt_id": "attempt_01",
+    "provider_request_ref": "preq_cache_warm_read_s0",
+    "model_profile_ref": "profile_test_adapter_a",
+    "usage_revision": 1,
+    "marker": "FINAL",
+    "mapping_version": "usage_mapping_test_v1",
+    "usage_schema_ref": "test_adapter.usage.v1",
+    "availability": "REPORTED",
+    "cache_outcome": "WARM_READ",
+    "quantities": {
+      "ordinary_input_tokens": 400,
+      "cache_read_input_tokens": 8200,
+      "cache_write_input_tokens": 0,
+      "cache_write_buckets": [],
+      "input_total_tokens": 8600,
+      "output_tokens": "0",
+      "reasoning_tokens_in_output": null
+    },
+    "category_basis": {
+      "ordinary_input": "REPORTED",
+      "cache_read": "REPORTED",
+      "cache_write": "REPORTED",
+      "output": "REPORTED"
+    },
+    "cost": {
+      "state": "PRICEABLE_BY_SNAPSHOT",
+      "pricing_ref": "pricing_snapshot_example_ref"
+    },
+    "raw_usage_ref": "raw_usage_redacted_cache_warm_read_s0_r1",
+    "recorded_at": "2026-10-19T09:01:37Z"
+  }
+}

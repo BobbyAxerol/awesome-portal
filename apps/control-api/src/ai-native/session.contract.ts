@@ -88,6 +88,15 @@ export const AiNativeReviewIdSchema = aiNativeId("rvw");
 export const AiNativeResearchRelationIdSchema = aiNativeId("rel");
 export const AiNativeRetractionIdSchema = aiNativeId("rtr");
 export const AiNativeCapsuleIdSchema = aiNativeId("cap");
+/*
+ * S8-B1 (DX-251): provider attempt binding (= actor context ref), egress
+ * consent, consent revocation and session provider preference keep the
+ * generic three-letter grammar; never browser-minted.
+ */
+export const AiNativeProviderBindingIdSchema = aiNativeId("acx");
+export const AiNativeEgressConsentIdSchema = aiNativeId("egc");
+export const AiNativeEgressRevocationIdSchema = aiNativeId("egr");
+export const AiNativeProviderPreferenceIdSchema = aiNativeId("prf");
 
 /** Opaque server-resolved reference (bridge `ref` grammar). Never a URL or path. */
 export const AiNativeRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
@@ -240,6 +249,12 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE",
   "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED",
   "AI_NATIVE_REASON_NO_REGISTERED_VERSION",
+  /* S8-B1 (DX-241, DX-251): provider switch, egress consent, reconnect and contract affordance reasons. */
+  "AI_NATIVE_REASON_SINGLE_PROVIDER",
+  "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED",
+  "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED",
+  "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED",
+  "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -274,6 +289,11 @@ export const AiNativeActionIdSchema = z.enum([
   "decisions.reject",
   "records.retract",
   "capsules.prepare_export",
+  /* S8-B1 (DX-241, DX-251): Portal actions of a person (EXPORT_NEW_PROVIDER, never automatic, never a model tool). Placed after the S7
+     block and before the S6 block so the S5 tail guard holds. */
+  "provider.select",
+  "provider.consent",
+  "provider.consent_revoke",
   /* S6-B1 (DX-186): `experiments.steer` and `experiments.review_remaining` are also model tools (DRAFT plans only); the five others are
      Portal actions of a person. Placed before the S5 block so the S5 tail guard (the last four ids) keeps its position (DX-S6-B1-2). */
   "experiments.steer",
@@ -455,6 +475,14 @@ export const AI_NATIVE_ERROR_CODES = [
   "RESEARCH_CONTEXT_NOT_RESOLVABLE",
   "CAPSULE_SELECTION_INVALID",
   "CAPSULE_TOO_LARGE",
+  /* S8-B1 (S8_COMMON §Error codes, incl. S8-D1's usage v2 gate): provider capabilities, preference, egress consent. */
+  "AI_NATIVE_PROVIDER_NOT_ENABLED",
+  "AI_NATIVE_USAGE_V2_NOT_ENABLED",
+  "PROVIDER_PROFILE_NOT_ADMITTED",
+  "EGRESS_POLICY_CHANGED",
+  "EGRESS_CONSENT_ALREADY_REVOKED",
+  "EGRESS_CLASS_NOT_CONSENTABLE",
+  "EGRESS_CLASS_INVALID",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -736,6 +764,45 @@ export const AiNativeReviewStateSchema = z.enum(["NOT_REQUESTED", "WAITING_EVIDE
 /** S7-B1 (DX-204): the deterministic checks a finding submission runs before anything is written. */
 export const AiNativeFindingCheckSchema = z.enum(["REF_RESOLVABLE", "HUB_REVISION_MATCH", "VALUE_MATCH", "SUPPORT_HAS_PRESENT_EVIDENCE", "FIXED_WINDOW_NO_FOLD", "REUSE_COUNTED_ONCE"]);
 
+// ------------------------------------------------- S8-B1 provider vocabulary (DX-238, DX-241)
+
+/**
+ * S8-B1 (DX-238): the data classes a model turn may send to a provider.
+ * PLATFORM_INSTRUCTIONS is never gated; ATTACHMENTS is always DENIED in V1.
+ * Declared here because the snapshot `provider` axis carries them;
+ * `provider/provider.contract.ts` re-exports them.
+ */
+export const AiNativeEgressClassSchema = z.enum([
+  "PLATFORM_INSTRUCTIONS",
+  "CONVERSATION",
+  "WORKSPACE_REFERENCE",
+  "AGGREGATE_METRICS",
+  "SOURCE",
+  "BAR_WINDOWS",
+  "PRIVATE_NOTES",
+  "ATTACHMENTS",
+]);
+export const AiNativeEgressRuleSchema = z.enum(["ALLOWED", "CONSENT_REQUIRED", "DENIED"]);
+/** S8-B1 (DX-236): why a profile answers an attempt; NONE only on a capability read with nothing admitted. */
+export const AiNativeProviderSelectionSourceSchema = z.enum(["SESSION_PREFERENCE", "DEPLOYMENT_DEFAULT", "ONLY_ADMITTED", "BRIDGE_ORDER", "NONE"]);
+
+/**
+ * S8-B1 (DX-241): the provider axis, derived from persisted rows only (the
+ * last attempt binding, the preference, consents, the deployment egress
+ * policy) and the in-process memo of the last capability read; never a bridge
+ * call inside the snapshot GET. A test adapter is TEST_ADAPTER, never a
+ * provider. Absent while `FEATURE_AI_NATIVE_PROVIDER` is off.
+ */
+export const AiNativeProviderAxisSchema = z.object({
+  state: z.enum(["NOT_OBSERVED", "NOT_CONNECTED", "ADAPTER_NOT_REGISTERED", "INCOMPATIBLE", "TEST_ADAPTER", "REAL_PROVIDER"]),
+  model_profile_ref: AiNativeRefSchema.nullable(),
+  runtime_label: AiNativeRuntimeLabelSchema.nullable(),
+  selection_source: AiNativeProviderSelectionSourceSchema.nullable(),
+  consent_missing_classes: z.array(AiNativeEgressClassSchema).max(8)
+    .refine((items) => new Set(items).size === items.length, "consent_missing_classes must not repeat"),
+  egress_policy_digest: AiNativeDigestSchema,
+}).strict();
+
 /** Nine axes, never one enum. ANX-01 pinned every axis except task; S4 and S5 widened them additively. */
 export const AiNativeSnapshotAxesSchema = z.object({
   task: AiNativeTaskStateSchema,
@@ -761,11 +828,14 @@ export const AiNativeSnapshotAxesSchema = z.object({
   preview: AiNativePreviewAxisSchema.optional(),
   /** S5-B1 (DX-154): counts, probe allowance and runtime of the selected experiment; absent when the experiments flag is off or no experiment. */
   experiment: AiNativeExperimentAxisSchema.optional(),
+  /** S8-B1 (DX-241): the provider axis; absent when FEATURE_AI_NATIVE_PROVIDER is off. */
+  provider: AiNativeProviderAxisSchema.optional(),
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
   /* S6-B1 (DX-186): EXPERIMENT = the selected experiment has a node needing attention (ref = experiment id). */
-  kind: z.enum(["INTERACTION", "PROVIDER_FAILED", "STOPPED", "EXPERIMENT"]),
+  /* S8-B1 (DX-241): EGRESS_CONSENT = the next attempt needs the user's egress consent for the bound profile (ref = model profile). */
+  kind: z.enum(["INTERACTION", "PROVIDER_FAILED", "STOPPED", "EXPERIMENT", "EGRESS_CONSENT"]),
   ref: AiNativeRefSchema,
 }).strict();
 
@@ -1353,6 +1423,69 @@ export const AiNativeAttemptContextSchema = z.object({
   estimate: z.literal(true),
 }).strict();
 
+// ------------------------------------------------- S8-B1 usage v2 vocabulary (DX-248, schema owner B1, semantics S8-D1)
+
+/** A non-negative decimal string at the pricing snapshot's scale (BigInt fixed point, H:1186); never a float. */
+export const AiNativeDecimalAmountSchema = z.string().regex(/^[0-9]{1,30}(\.[0-9]{1,18})?$/);
+/** S8-B1 (DX-247): why a cost is not PRICED (not an HTTP code). S8-D1-F1: PRICING_NOT_EFFECTIVE appended (snapshot effective after the receipt time). */
+export const AiNativeCostReasonSchema = z.enum(["PRICING_NOT_CONFIGURED", "PRICING_REF_MISMATCH", "COUNTER_UNKNOWN", "SUBSCRIPTION_QUOTA", "PRICING_NOT_EFFECTIVE"]);
+
+/**
+ * S8-B1 (DX-248): cost of an attempt, a task, a session or an actor window.
+ * PRICED only when every needed counter is known and priced by the configured
+ * snapshot; subscription quota is SUBSCRIPTION_QUOTA_NOT_PRICED, never 0;
+ * aggregates are PARTIAL with `priced_attempts` / `attempts` when only some
+ * attempts are priced. Declared here because the usage summary carries it;
+ * `usage/usage-v2.contract.ts` re-exports it.
+ */
+export const AiNativeUsageCostSchema = z.object({
+  state: z.enum(["PRICED", "UNKNOWN", "SUBSCRIPTION_QUOTA_NOT_PRICED", "PARTIAL"]),
+  amount: AiNativeDecimalAmountSchema.nullable(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
+  pricing_ref: AiNativeRefSchema.nullable(),
+  pricing_version: AiNativeRefSchema.nullable(),
+  reason: AiNativeCostReasonSchema.nullable(),
+  priced_attempts: z.number().int().nonnegative().max(1_000_000).optional(),
+  attempts: z.number().int().nonnegative().max(1_000_000).optional(),
+}).strict().superRefine((value, context) => {
+  if ((value.state === "PRICED") !== (value.amount !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["amount"], message: "an amount exactly when PRICED" });
+  }
+});
+
+/** S8-B1 (DX-248): one metric with its denominator; integers only, no percent, no float (H:1194). */
+export const AiNativeUsageMetricSchema = z.object({
+  state: z.enum(["MEASURED", "NOT_APPLICABLE", "UNKNOWN"]),
+  numerator: z.number().int().nonnegative().max(MAX_SAFE).nullable(),
+  denominator: z.number().int().nonnegative().max(MAX_SAFE).nullable(),
+}).strict().superRefine((value, context) => {
+  if (value.state === "MEASURED" && (value.numerator === null || value.denominator === null || value.denominator === 0)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["denominator"], message: "MEASURED needs a numerator and a positive denominator" });
+  }
+});
+
+export const AiNativeUsageMetricsSchema = z.object({
+  token_cache_read_rate: AiNativeUsageMetricSchema,
+  request_cache_hit_rate: AiNativeUsageMetricSchema,
+  usage_observability: AiNativeUsageMetricSchema,
+}).strict();
+
+/** S8-B1 (DX-237, DX-248): which profile answered an attempt (from its binding); `connection_ref` is never projected. */
+export const AiNativeAttemptProviderSchema = z.object({
+  model_profile_ref: AiNativeRefSchema,
+  runtime_label: AiNativeRuntimeLabelSchema,
+  selection_source: AiNativeProviderSelectionSourceSchema,
+  capability_revision: AiNativeRefSchema.nullable(),
+  bridge_version: AiNativeRefSchema.nullable(),
+}).strict();
+
+/** S8-B1 (DX-246, DX-248): the receipt facts of an attempt's latest final receipt, verbatim. */
+export const AiNativeReceiptFactsSchema = z.object({
+  mapping_version: AiNativeRefSchema,
+  cache_outcome: z.enum(["NO_CACHE_SUPPORT", "USAGE_NOT_REPORTED", "COLD_WRITE", "PARTIAL_READ", "WARM_READ", "CACHE_OPTION_REJECTED", "NO_READ_NO_WRITE", "UNKNOWN"]),
+  receipt_availability: z.enum(["REPORTED", "PARTIAL", "NOT_REPORTED", "ESTIMATED"]),
+}).strict();
+
 export const AiNativeAttemptUsageSchema = z.object({
   attempt_id: AiNativeAttemptIdSchema,
   turn_id: AiNativeTurnIdSchema,
@@ -1362,6 +1495,10 @@ export const AiNativeAttemptUsageSchema = z.object({
   counters: AiNativeUsageCountersSchema,
   /* S7-B1 (DX-219): the attempt's compiled context facts; absent while FEATURE_AI_NATIVE_CONTEXT_V1 is off or the plan predates it. */
   context: AiNativeAttemptContextSchema.optional(),
+  /* S8-B1 (DX-248): provider binding, receipt facts and cost; absent while FEATURE_AI_NATIVE_USAGE_V2 is off. */
+  provider: AiNativeAttemptProviderSchema.nullable().optional(),
+  facts: AiNativeReceiptFactsSchema.nullable().optional(),
+  cost: AiNativeUsageCostSchema.optional(),
 }).strict();
 
 export const AiNativeTaskUsageSchema = z.object({
@@ -1369,6 +1506,9 @@ export const AiNativeTaskUsageSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
   counters: AiNativeUsageCountersSchema,
   attempts: z.array(AiNativeAttemptUsageSchema).max(200),
+  /* S8-B1 (DX-248): absent while FEATURE_AI_NATIVE_USAGE_V2 is off. */
+  cost: AiNativeUsageCostSchema.optional(),
+  metrics: AiNativeUsageMetricsSchema.optional(),
 }).strict();
 
 export const AiNativeUsageSummarySchema = z.object({
@@ -1378,6 +1518,9 @@ export const AiNativeUsageSummarySchema = z.object({
   counters: AiNativeUsageCountersSchema,
   tasks: z.array(AiNativeTaskUsageSchema).max(200),
   as_of_utc_ms: UtcMsSchema,
+  /* S8-B1 (DX-248): absent while FEATURE_AI_NATIVE_USAGE_V2 is off. */
+  cost: AiNativeUsageCostSchema.optional(),
+  metrics: AiNativeUsageMetricsSchema.optional(),
 }).strict();
 
 // -------------------------------------------------------------------- events
@@ -1468,6 +1611,12 @@ export const AiNativeTurnFailedPayloadSchema = z.object({
     "CONTEXT_TOO_LARGE",
     "CAPABILITY_UNSUPPORTED",
     "AUTH_REVOKED",
+    /* S8-B1 (DX-242): consumer-side refusals before any byte leaves (public enum only, never the bridge contract). */
+    "EGRESS_CONSENT_REQUIRED",
+    "EGRESS_POLICY_DENIED",
+    "PROVIDER_PROFILE_UNAVAILABLE",
+    "PROVIDER_CONTRACT_INCOMPATIBLE",
+    "EGRESS_CLASS_UNKNOWN",
   ]),
   retryable: z.boolean(),
   consumer_action: z.enum([
@@ -1520,6 +1669,9 @@ export const AI_NATIVE_INVALIDATION_REASONS = [
   "EXPERIMENT_CHANGED",
   /* S7-B1 (DX-202, DX-213): a review attempt, finding submission, decision rejection, retraction or relation write that names the session. */
   "REVIEW_CHANGED",
+  /* S8-B1 (DX-240, DX-239): a session provider preference or an egress consent / revocation that names the session. */
+  "PROVIDER_CHANGED",
+  "CONSENT_CHANGED",
 ] as const;
 export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_REASONS);
 
@@ -2889,3 +3041,26 @@ export type AiNativeDecisionRejected = z.infer<typeof AiNativeDecisionRejectedSc
 export type AiNativeDecisionProposedEffects = z.infer<typeof AiNativeDecisionProposedEffectsSchema>;
 export type AiNativeExposureUnit = z.infer<typeof AiNativeExposureUnitSchema>;
 export type AiNativeAttemptContext = z.infer<typeof AiNativeAttemptContextSchema>;
+
+// ------------------------------------------- S8-B1 · provider vocabulary types (ANX-08)
+
+/*
+ * S8 frozen contract (S8_COMMON DX-233…DX-256): the ids `acx egc egr prf`,
+ * three action ids, five affordance reasons, seven error codes, the
+ * EGRESS_CONSENT attention kind, the PROVIDER_CHANGED / CONSENT_CHANGED
+ * invalidation reasons, five consumer-side turn-failed codes, the optional
+ * `provider` snapshot axis and the optional usage v2 widenings above are
+ * shared by the provider API (`provider/provider.contract.ts`, S8-B1), the
+ * materializer (`provider/materialize/**`, S8-B2), usage v2
+ * (`usage/usage-v2.contract.ts`, S8-D1) and the frontend (S8-A1).
+ */
+export type AiNativeEgressClass = z.infer<typeof AiNativeEgressClassSchema>;
+export type AiNativeEgressRule = z.infer<typeof AiNativeEgressRuleSchema>;
+export type AiNativeProviderSelectionSource = z.infer<typeof AiNativeProviderSelectionSourceSchema>;
+export type AiNativeProviderAxis = z.infer<typeof AiNativeProviderAxisSchema>;
+export type AiNativeUsageCost = z.infer<typeof AiNativeUsageCostSchema>;
+export type AiNativeUsageMetric = z.infer<typeof AiNativeUsageMetricSchema>;
+export type AiNativeUsageMetrics = z.infer<typeof AiNativeUsageMetricsSchema>;
+export type AiNativeAttemptProvider = z.infer<typeof AiNativeAttemptProviderSchema>;
+export type AiNativeReceiptFacts = z.infer<typeof AiNativeReceiptFactsSchema>;
+export type AiNativeCostReason = z.infer<typeof AiNativeCostReasonSchema>;

@@ -1,0 +1,137 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "usage-v2-priced",
+  "label": "Usage v2 PRICED by a configured snapshot (synthetic prices, never shipped): every counter known, decimal string at scale 6.",
+  "responses": {
+    "aiNativeUsageGetV1": {
+      "schema_version": "ai_native.usage_summary.v1",
+      "session_id": "ses_njejhuty7siplahzd2n4",
+      "availability": "REPORTED",
+      "counters": {
+        "ordinary_input_tokens": 400,
+        "cache_read_input_tokens": 8200,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 198,
+        "input_total_tokens": 8600
+      },
+      "tasks": [
+        {
+          "task_id": "tsk_dhiooagqsx277x5nuqst",
+          "availability": "REPORTED",
+          "counters": {
+            "ordinary_input_tokens": 400,
+            "cache_read_input_tokens": 8200,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 198,
+            "input_total_tokens": 8600
+          },
+          "attempts": [
+            {
+              "attempt_id": "att_54i4ihbejvvphtxypsnw",
+              "turn_id": "trn_5f45qixarxgbofxski3x",
+              "availability": "REPORTED",
+              "final": true,
+              "receipts": 1,
+              "counters": {
+                "ordinary_input_tokens": 400,
+                "cache_read_input_tokens": 8200,
+                "cache_write_input_tokens": 0,
+                "output_tokens": 198,
+                "input_total_tokens": 8600
+              },
+              "provider": {
+                "model_profile_ref": "profile_test_adapter_a",
+                "runtime_label": "TEST_ADAPTER",
+                "selection_source": "ONLY_ADMITTED",
+                "capability_revision": "cap_rev_0001",
+                "bridge_version": "bridge_test_0.1.0"
+              },
+              "facts": {
+                "mapping_version": "usage_mapping_test_v1",
+                "cache_outcome": "WARM_READ",
+                "receipt_availability": "REPORTED"
+              },
+              "cost": {
+                "state": "PRICED",
+                "amount": "0.002210",
+                "currency": "USD",
+                "pricing_ref": "pricing_snapshot_sample",
+                "pricing_version": "sample_v1",
+                "reason": null
+              },
+              "context": {
+                "instruction_pack_ref": "core-policy:0.2.0",
+                "skill_refs": [],
+                "runtime_pack_ref": null,
+                "tool_subset_ref": "tool_catalog:chat:bfea378d6a5c24f3",
+                "prefix_fingerprint": "sha256:dde6e657e93353bbf0074ad5da2d9574e64888a9bb3d6e4a1cd85c684e6113fb",
+                "prefix_change": "FIRST_ATTEMPT",
+                "cache_policy_ref": "cache_policy:normal_workflow",
+                "reuse_intent": "NORMAL_WORKFLOW_ONLY",
+                "compaction_checkpoint_id": null,
+                "token_estimate_total": 2167,
+                "estimate": true
+              }
+            }
+          ],
+          "cost": {
+            "state": "PRICED",
+            "amount": "0.002210",
+            "currency": "USD",
+            "pricing_ref": "pricing_snapshot_sample",
+            "pricing_version": "sample_v1",
+            "reason": null,
+            "priced_attempts": 1,
+            "attempts": 1
+          },
+          "metrics": {
+            "token_cache_read_rate": {
+              "state": "MEASURED",
+              "numerator": 8200,
+              "denominator": 8600
+            },
+            "request_cache_hit_rate": {
+              "state": "MEASURED",
+              "numerator": 1,
+              "denominator": 1
+            },
+            "usage_observability": {
+              "state": "MEASURED",
+              "numerator": 1,
+              "denominator": 1
+            }
+          }
+        }
+      ],
+      "as_of_utc_ms": 1792000000075,
+      "cost": {
+        "state": "PRICED",
+        "amount": "0.002210",
+        "currency": "USD",
+        "pricing_ref": "pricing_snapshot_sample",
+        "pricing_version": "sample_v1",
+        "reason": null,
+        "priced_attempts": 1,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 8200,
+          "denominator": 8600
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      }
+    }
+  }
+}

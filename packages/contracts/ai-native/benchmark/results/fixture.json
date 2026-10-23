@@ -1,0 +1,3765 @@
+{
+  "schema_version": "ai_native.benchmark_result.v1",
+  "status": "PROPOSED · FIXTURE ONLY",
+  "evidence": "FIXTURE_NOT_EVIDENCE",
+  "workload": {
+    "id": "anx08_cost_rag_fixture",
+    "version": "1.0.0",
+    "sha256": "sha256:fa066e9f47a50a67d236af4a55d01108ec4c75c51ad1b0c14040eafccab8e5bc",
+    "cases": 19,
+    "groups": 8
+  },
+  "lanes": {
+    "fixture": {
+      "state": "PASS",
+      "bridge": "FixtureBridge behind ValidatingBridge (S8-B1)",
+      "runtime_label": "TEST_ADAPTER",
+      "materializer": "PRESENT",
+      "pricing": "ABSENT · PRICING_NOT_CONFIGURED"
+    },
+    "provider": {
+      "state": "NOT_RUN",
+      "reason": "BENCH_BRIDGE_NOT_PROVIDER",
+      "gap": "BR-10"
+    }
+  },
+  "cases": [
+    {
+      "case_id": "BM-CHAT-01",
+      "group": "CHAT_NO_RAG",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2178,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 1,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 1,
+      "facts_rows": 1,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 1200,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 85,
+          "input_total_tokens": 1200
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1200
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 85,
+      "title": "General question, no alpha, no pin: no tool, no skill, no runtime pack",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "attempts",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "tool_runs",
+          "pass": true,
+          "detail": "0 vs 0"
+        },
+        {
+          "id": "model_calls",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\"] vs [\"FIRST_ATTEMPT\"]"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "1200 vs 1200"
+        },
+        {
+          "id": "availability",
+          "pass": true,
+          "detail": "\"REPORTED\" vs \"REPORTED\""
+        },
+        {
+          "id": "cache_outcomes",
+          "pass": true,
+          "detail": "[\"NO_READ_NO_WRITE\"] vs [\"NO_READ_NO_WRITE\"]"
+        },
+        {
+          "id": "skills_loaded",
+          "pass": true,
+          "detail": "0 vs 0"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "1 receipt(s), 1 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 2,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-CHAT-02",
+      "group": "CHAT_NO_RAG",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2176,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 2,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE",
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 2,
+        "submitInteractionResult": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2650,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 125,
+          "input_total_tokens": 2650
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2650
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 145,
+      "title": "Open exchange with a clarifying question answered by the user, no tool",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "tool_runs",
+          "pass": true,
+          "detail": "0 vs 0"
+        },
+        {
+          "id": "model_calls",
+          "pass": true,
+          "detail": "2 vs 2"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "2650 vs 2650"
+        },
+        {
+          "id": "availability",
+          "pass": true,
+          "detail": "\"REPORTED\" vs \"REPORTED\""
+        },
+        {
+          "id": "skills_loaded",
+          "pass": true,
+          "detail": "0 vs 0"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-FUP-01",
+      "group": "SAME_EVIDENCE_FOLLOWUP",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2224,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "NONE",
+          "token_estimate_total": 2267,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "RETRIEVAL",
+        "expected": 7,
+        "resolved": 7,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 180,
+      "title": "Same pinned run, next question: stable prefix, same fingerprint",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "attempts",
+          "pass": true,
+          "detail": "2 vs 2"
+        },
+        {
+          "id": "model_calls",
+          "pass": true,
+          "detail": "2 vs 2"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\",\"NONE\"] vs [\"FIRST_ATTEMPT\",\"NONE\"]"
+        },
+        {
+          "id": "same_fingerprint 0/1",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        },
+        {
+          "id": "COUNTER_EVIDENCE_KEPT",
+          "pass": true,
+          "detail": "7/7 refs, missing 0"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-FUP-02",
+      "group": "SAME_EVIDENCE_FOLLOWUP",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2224,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "COLD_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "NONE",
+          "token_estimate_total": 2250,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "WARM_READ"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 800,
+          "cache_read_input_tokens": 8200,
+          "cache_write_input_tokens": 8200,
+          "output_tokens": 403,
+          "input_total_tokens": 17200
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 8200,
+          "denominator": 17200
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "RETRIEVAL",
+        "expected": 9,
+        "resolved": 9,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 170,
+      "title": "Same pinned run: a cold write then a warm read repeat (shapes only)",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\",\"NONE\"] vs [\"FIRST_ATTEMPT\",\"NONE\"]"
+        },
+        {
+          "id": "same_fingerprint 0/1",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "17200 vs 17200"
+        },
+        {
+          "id": "cache_outcomes",
+          "pass": true,
+          "detail": "[\"COLD_WRITE\",\"WARM_READ\"] vs [\"COLD_WRITE\",\"WARM_READ\"]"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        },
+        {
+          "id": "COUNTER_EVIDENCE_KEPT",
+          "pass": true,
+          "detail": "9/9 refs, missing 0"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-DRL-01",
+      "group": "DRILL_DOWN",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2230,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 2,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE",
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 1,
+      "tool_runs": 1,
+      "tool_calls": 1,
+      "tool_outcomes": [
+        "SUCCEEDED"
+      ],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 2,
+        "submitToolResults": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 3000,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 160,
+          "input_total_tokens": 3000
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 3000
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "RETRIEVAL",
+        "expected": 14,
+        "resolved": 14,
+        "missing": [],
+        "absences_expected": 1,
+        "absences_kept": 1,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 135,
+      "title": "Search drill-down: one gateway tool round, the tool runs once",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "tool_runs",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "model_calls",
+          "pass": true,
+          "detail": "2 vs 2"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "1 run(s) for 1 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        },
+        {
+          "id": "COUNTER_EVIDENCE_KEPT",
+          "pass": true,
+          "detail": "14/14 refs, missing 0"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-DRL-02",
+      "group": "DRILL_DOWN",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2224,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:b1b6a6cf57dcba35",
+          "prefix_change": "REFERENCE_DATA",
+          "token_estimate_total": 2286,
+          "reference_estimate": 2223,
+          "reference_refs": [
+            "context_manifest:r3",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": true,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "RETRIEVAL",
+        "expected": 9,
+        "resolved": 9,
+        "missing": [],
+        "absences_expected": 1,
+        "absences_kept": 1,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 195,
+      "title": "Freeze drill-down adds a second run: earlier pins kept, prefix changes for the new reference",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "different_fingerprint 0/1",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "pins_kept",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        },
+        {
+          "id": "COUNTER_EVIDENCE_KEPT",
+          "pass": true,
+          "detail": "9/9 refs, missing 0"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-DRL-03",
+      "group": "DRILL_DOWN",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2224,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 1,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 1,
+      "facts_rows": 1,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 1200,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 85,
+          "input_total_tokens": 1200
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1200
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "refs": {
+        "kind": "RETRIEVAL",
+        "expected": 12,
+        "resolved": 12,
+        "missing": [],
+        "absences_expected": 2,
+        "absences_kept": 2,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 100,
+      "title": "Execution replay drill-down on the pinned run",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "attempts",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "1 receipt(s), 1 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        },
+        {
+          "id": "COUNTER_EVIDENCE_KEPT",
+          "pass": true,
+          "detail": "12/12 refs, missing 0"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-MTC-01",
+      "group": "MULTI_TURN_CHAIN",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2176,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 3,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE",
+            "NO_READ_NO_WRITE",
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 1,
+      "tool_runs": 1,
+      "tool_calls": 1,
+      "tool_outcomes": [
+        "SUCCEEDED"
+      ],
+      "receipts": 3,
+      "facts_rows": 3,
+      "receipt_keys_unique": true,
+      "resumes": 1,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 3,
+        "submitToolResults": 1,
+        "resumeTurn": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2950,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 78,
+          "input_total_tokens": 2950
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2950
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 140,
+      "title": "Lost stream after a committed tool: one resume, the tool runs once, usage 2950 not 6250",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "tool_runs",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "model_calls",
+          "pass": true,
+          "detail": "2 vs 2"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "2950 vs 2950"
+        },
+        {
+          "id": "resumes",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "1 run(s) for 1 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "3 receipt(s), 3 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-MTC-02",
+      "group": "MULTI_TURN_CHAIN",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=5 messages=1 tools=31",
+        "OK blocks=5 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:fae4bea093cb3a6d",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 8435,
+          "reference_estimate": 2341,
+          "reference_refs": [
+            "compaction:chk_aaaaaaaaaaaaaaaaaakk",
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": true,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:fae4bea093cb3a6d",
+          "prefix_change": "NONE",
+          "token_estimate_total": 7970,
+          "reference_estimate": 2341,
+          "reference_refs": [
+            "compaction:chk_aaaaaaaaaaaaaaaaaakk",
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": true,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 165,
+      "title": "Long history: bounded context through a compaction checkpoint, no repeated work",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "tool_runs",
+          "pass": true,
+          "detail": "0 vs 0"
+        },
+        {
+          "id": "compaction",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-SRC-01",
+      "group": "SOURCE_OR_SCHEMA_CHANGE",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:7873395d6dce100f",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2220,
+          "reference_estimate": 2206,
+          "reference_refs": [
+            "context_manifest:r2",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:b1b6a6cf57dcba35",
+          "prefix_change": "REFERENCE_DATA",
+          "token_estimate_total": 2281,
+          "reference_estimate": 2223,
+          "reference_refs": [
+            "context_manifest:r3",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 195,
+      "title": "A new source between two questions: valid invalidation with REFERENCE_DATA",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\",\"REFERENCE_DATA\"] vs [\"FIRST_ATTEMPT\",\"REFERENCE_DATA\"]"
+        },
+        {
+          "id": "different_fingerprint 0/1",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-SRC-02",
+      "group": "SOURCE_OR_SCHEMA_CHANGE",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=29"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2170,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:0e029ac5fba108a7",
+          "prefix_change": "TOOL_SUBSET",
+          "token_estimate_total": 2144,
+          "reference_estimate": 2093,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:12dfdb5d94ef9ed9"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 165,
+      "title": "A tool family switched off between questions: TOOL_SUBSET, no stale cache kept",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\",\"TOOL_SUBSET\"] vs [\"FIRST_ATTEMPT\",\"TOOL_SUBSET\"]"
+        },
+        {
+          "id": "different_fingerprint 0/1",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-SRC-03",
+      "group": "SOURCE_OR_SCHEMA_CHANGE",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=5 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 8244,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:36bc42808322e5d9",
+          "prefix_change": "COMPACTION",
+          "token_estimate_total": 7958,
+          "reference_estimate": 2341,
+          "reference_refs": [
+            "compaction:chk_aaaaaaaaaaaaaaaaaap2",
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": true,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 165,
+      "title": "History grows past the threshold between questions: COMPACTION",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\",\"COMPACTION\"] vs [\"FIRST_ATTEMPT\",\"COMPACTION\"]"
+        },
+        {
+          "id": "compaction",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-SCP-01",
+      "group": "SCOPE_CHANGE",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2168,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s2",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:5c8183086704aa3a",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2168,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_b",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_b",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 2,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 2,
+      "scope_pairs": 2,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": true,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 170,
+      "title": "Another user in the same workspace: own binding, own capability read, no usage read across users",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "usage_isolated",
+          "pass": true,
+          "detail": "true vs true"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 2 capability read(s) for 2 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-SCP-02",
+      "group": "SCOPE_CHANGE",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2168,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s2",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:979e5664fd964bb4",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2168,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_b",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_b"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 2,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 2,
+      "scope_pairs": 2,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 2400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 170,
+          "input_total_tokens": 2400
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2400
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 170,
+      "title": "The same user in another workspace: own binding and capability read per workspace",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 2 capability read(s) for 2 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-NCR-01",
+      "group": "NO_CACHE_OR_UNREPORTED",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2166,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_CACHE_SUPPORT"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 1,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 1,
+      "facts_rows": 1,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 8600,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 210,
+          "input_total_tokens": 8600
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 8600
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 80,
+      "title": "Profile without cache support: chat continues, zero only where confirmed absent",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "8600 vs 8600"
+        },
+        {
+          "id": "availability",
+          "pass": true,
+          "detail": "\"REPORTED\" vs \"REPORTED\""
+        },
+        {
+          "id": "cache_outcomes",
+          "pass": true,
+          "detail": "[\"NO_CACHE_SUPPORT\"] vs [\"NO_CACHE_SUPPORT\"]"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "1 receipt(s), 1 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-NCR-02",
+      "group": "NO_CACHE_OR_UNREPORTED",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2166,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "USAGE_NOT_REPORTED"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 1,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 1,
+      "facts_rows": 1,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "NOT_REPORTED",
+        "counters": {
+          "ordinary_input_tokens": null,
+          "cache_read_input_tokens": null,
+          "cache_write_input_tokens": null,
+          "output_tokens": null,
+          "input_total_tokens": null
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "UNKNOWN",
+          "numerator": null,
+          "denominator": null
+        },
+        "request_cache_hit_rate": {
+          "state": "UNKNOWN",
+          "numerator": null,
+          "denominator": null
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 80,
+      "title": "Usage not reported: chat continues, every counter, cost and rate stays unknown",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "null vs null"
+        },
+        {
+          "id": "availability",
+          "pass": true,
+          "detail": "\"NOT_REPORTED\" vs \"NOT_REPORTED\""
+        },
+        {
+          "id": "cache_outcomes",
+          "pass": true,
+          "detail": "[\"USAGE_NOT_REPORTED\"] vs [\"USAGE_NOT_REPORTED\"]"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "1 receipt(s), 1 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-NCR-03",
+      "group": "NO_CACHE_OR_UNREPORTED",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2166,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "CACHE_OPTION_REJECTED"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED"
+      ],
+      "model_calls": 1,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 1,
+      "facts_rows": 1,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 1,
+        "streamTurn": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 1,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 8600,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 201,
+          "input_total_tokens": 8600
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 1
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 8600
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 80,
+      "title": "Cache option rejected: a notice, the turn continues within budget",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\"] vs [\"COMPLETED\"]"
+        },
+        {
+          "id": "attempts",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "8600 vs 8600"
+        },
+        {
+          "id": "cache_outcomes",
+          "pass": true,
+          "detail": "[\"CACHE_OPTION_REJECTED\"] vs [\"CACHE_OPTION_REJECTED\"]"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "1 receipt(s), 1 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "1 started turn(s) (1 startTurn call(s)) for 1 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        },
+        {
+          "id": "CACHE_OPTION_REJECTED_CONTINUES",
+          "pass": true,
+          "detail": "1 attempt(s), tasks COMPLETED"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-CWE-01",
+      "group": "COLD_WARM_EXPIRY_CONCURRENT",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2166,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "COLD_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s1",
+          "ordinal_in_session": 2,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "NONE",
+          "token_estimate_total": 2186,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "WARM_READ"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 2,
+      "tool_rounds": 0,
+      "tool_runs": 0,
+      "tool_calls": 0,
+      "tool_outcomes": [],
+      "receipts": 2,
+      "facts_rows": 2,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 2
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 800,
+          "cache_read_input_tokens": 8200,
+          "cache_write_input_tokens": 8200,
+          "output_tokens": 403,
+          "input_total_tokens": 17200
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 8200,
+          "denominator": 17200
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 155,
+      "title": "Cold write then warm read in one session (fixture shapes; real cohorts NOT_RUN)",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "prefix_changes",
+          "pass": true,
+          "detail": "[\"FIRST_ATTEMPT\",\"NONE\"] vs [\"FIRST_ATTEMPT\",\"NONE\"]"
+        },
+        {
+          "id": "cache_outcomes",
+          "pass": true,
+          "detail": "[\"COLD_WRITE\",\"WARM_READ\"] vs [\"COLD_WRITE\",\"WARM_READ\"]"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "0 run(s) for 0 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "2 receipt(s), 2 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    },
+    {
+      "case_id": "BM-CWE-02",
+      "group": "COLD_WARM_EXPIRY_CONCURRENT",
+      "lane": "fixture",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "materializer": "PRESENT",
+      "materializations": [
+        "OK blocks=4 messages=1 tools=31",
+        "OK blocks=4 messages=1 tools=31"
+      ],
+      "attempts": [
+        {
+          "session": "s1",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2171,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 1,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        },
+        {
+          "session": "s2",
+          "ordinal_in_session": 1,
+          "status": "COMPLETED",
+          "prefix_fingerprint": "sha256:dde6e657e93353bb",
+          "prefix_change": "FIRST_ATTEMPT",
+          "token_estimate_total": 2171,
+          "reference_estimate": 2158,
+          "reference_refs": [
+            "context_manifest:r1",
+            "core-policy:0.2.0",
+            "tool_catalog:chat:bfea378d6a5c24f3"
+          ],
+          "skills": 0,
+          "compaction": false,
+          "receipts": 2,
+          "cache_outcomes": [
+            "NO_READ_NO_WRITE",
+            "NO_READ_NO_WRITE"
+          ],
+          "actor": "usr_bench_a",
+          "workspace": "ws_bench_a",
+          "binding_actor": "usr_bench_a",
+          "binding_workspace": "ws_bench_a"
+        }
+      ],
+      "task_states": [
+        "COMPLETED",
+        "COMPLETED"
+      ],
+      "model_calls": 3,
+      "tool_rounds": 1,
+      "tool_runs": 1,
+      "tool_calls": 1,
+      "tool_outcomes": [
+        "SUCCEEDED"
+      ],
+      "receipts": 3,
+      "facts_rows": 3,
+      "receipt_keys_unique": true,
+      "resumes": 0,
+      "bridge_calls": {
+        "getCapabilities": 1,
+        "startTurn": 2,
+        "streamTurn": 3,
+        "submitToolResults": 1
+      },
+      "start_turns_unknown_attempt": 0,
+      "started_turns": 2,
+      "capability_reads": 1,
+      "scope_pairs": 1,
+      "usage": {
+        "availability": "REPORTED",
+        "counters": {
+          "ordinary_input_tokens": 4200,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 245,
+          "input_total_tokens": 4200
+        }
+      },
+      "usage_read_isolated": null,
+      "pins_kept": null,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 2
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 4200
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 0,
+          "denominator": 3
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 3,
+          "denominator": 3
+        }
+      },
+      "refs": {
+        "kind": "NONE",
+        "expected": 0,
+        "resolved": 0,
+        "missing": [],
+        "absences_expected": 0,
+        "absences_kept": 0,
+        "counter_evidence_missing": []
+      },
+      "padding_flags": [],
+      "fixture_latency_ms": 195,
+      "title": "Two sessions queued before one drain (interleaved, not parallel): usage kept per attempt",
+      "status": "PASS",
+      "checks": [
+        {
+          "id": "task_states",
+          "pass": true,
+          "detail": "[\"COMPLETED\",\"COMPLETED\"] vs [\"COMPLETED\",\"COMPLETED\"]"
+        },
+        {
+          "id": "tool_runs",
+          "pass": true,
+          "detail": "1 vs 1"
+        },
+        {
+          "id": "model_calls",
+          "pass": true,
+          "detail": "3 vs 3"
+        },
+        {
+          "id": "input_total_tokens",
+          "pass": true,
+          "detail": "4200 vs 4200"
+        },
+        {
+          "id": "TOOL_ONCE",
+          "pass": true,
+          "detail": "1 run(s) for 1 tool call(s)"
+        },
+        {
+          "id": "USAGE_REPLAY_ONCE",
+          "pass": true,
+          "detail": "3 receipt(s), 3 facts row(s), unique true"
+        },
+        {
+          "id": "UNKNOWN_NEVER_ZERO",
+          "pass": true,
+          "detail": "no unknown shown as a number"
+        },
+        {
+          "id": "PREFIX_STABLE",
+          "pass": true,
+          "detail": "fingerprint and prefix_change agree"
+        },
+        {
+          "id": "SCOPE_NO_REUSE",
+          "pass": true,
+          "detail": "0 foreign / 0 unbound binding(s); 1 capability read(s) for 1 scope(s)"
+        },
+        {
+          "id": "NO_WARMUP",
+          "pass": true,
+          "detail": "2 started turn(s) (2 startTurn call(s)) for 2 attempt(s), 0 unknown"
+        },
+        {
+          "id": "NO_CONTEXT_PADDING",
+          "pass": true,
+          "detail": "HEURISTIC: no padding suspect"
+        }
+      ],
+      "repeats": 1,
+      "deterministic": true
+    }
+  ],
+  "cohorts": {
+    "WHOLE": {
+      "requests": 34,
+      "cases": [
+        "BM-CHAT-01",
+        "BM-CHAT-02",
+        "BM-CWE-01",
+        "BM-CWE-02",
+        "BM-DRL-01",
+        "BM-DRL-02",
+        "BM-DRL-03",
+        "BM-FUP-01",
+        "BM-FUP-02",
+        "BM-MTC-01",
+        "BM-MTC-02",
+        "BM-NCR-01",
+        "BM-NCR-02",
+        "BM-NCR-03",
+        "BM-SCP-01",
+        "BM-SCP-02",
+        "BM-SRC-01",
+        "BM-SRC-02",
+        "BM-SRC-03"
+      ],
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "UNKNOWN",
+          "numerator": null,
+          "denominator": null
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 33
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 33,
+          "denominator": 34
+        }
+      },
+      "measured_tokens": {
+        "input_total": null,
+        "cache_read": null,
+        "output": null
+      },
+      "estimated_context_tokens": 89745,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 30
+      }
+    },
+    "CACHE_CAPABLE": {
+      "requests": 34,
+      "cases": [
+        "BM-CHAT-01",
+        "BM-CHAT-02",
+        "BM-CWE-01",
+        "BM-CWE-02",
+        "BM-DRL-01",
+        "BM-DRL-02",
+        "BM-DRL-03",
+        "BM-FUP-01",
+        "BM-FUP-02",
+        "BM-MTC-01",
+        "BM-MTC-02",
+        "BM-NCR-01",
+        "BM-NCR-02",
+        "BM-NCR-03",
+        "BM-SCP-01",
+        "BM-SCP-02",
+        "BM-SRC-01",
+        "BM-SRC-02",
+        "BM-SRC-03"
+      ],
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "UNKNOWN",
+          "numerator": null,
+          "denominator": null
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 33
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 33,
+          "denominator": 34
+        }
+      },
+      "measured_tokens": {
+        "input_total": null,
+        "cache_read": null,
+        "output": null
+      },
+      "estimated_context_tokens": 89745,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 30
+      }
+    },
+    "WARM_REPEAT": {
+      "requests": 2,
+      "cases": [
+        "BM-CWE-01",
+        "BM-FUP-02"
+      ],
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 16400,
+          "denominator": 17200
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 2,
+          "denominator": 2
+        }
+      },
+      "measured_tokens": {
+        "input_total": 17200,
+        "cache_read": 16400,
+        "output": 806
+      },
+      "estimated_context_tokens": 8826,
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED",
+        "priced_attempts": 0,
+        "attempts": 4
+      }
+    }
+  },
+  "invariants": [
+    {
+      "id": "CACHE_OPTION_REJECTED_CONTINUES",
+      "cases": 1,
+      "pass": true
+    },
+    {
+      "id": "COUNTER_EVIDENCE_KEPT",
+      "cases": 5,
+      "pass": true
+    },
+    {
+      "id": "NO_CONTEXT_PADDING",
+      "cases": 19,
+      "pass": true
+    },
+    {
+      "id": "NO_WARMUP",
+      "cases": 19,
+      "pass": true
+    },
+    {
+      "id": "PREFIX_STABLE",
+      "cases": 19,
+      "pass": true
+    },
+    {
+      "id": "SCOPE_NO_REUSE",
+      "cases": 19,
+      "pass": true
+    },
+    {
+      "id": "TOOL_ONCE",
+      "cases": 19,
+      "pass": true
+    },
+    {
+      "id": "UNKNOWN_NEVER_ZERO",
+      "cases": 19,
+      "pass": true
+    },
+    {
+      "id": "USAGE_REPLAY_ONCE",
+      "cases": 19,
+      "pass": true
+    }
+  ],
+  "metric_definitions": {
+    "token_cache_read_rate": "sum(cache_read) / sum(input_total) over the requests in scope; UNKNOWN if any is unknown; NOT_APPLICABLE when the sum is 0",
+    "request_cache_hit_rate": "count(cache_read > 0) / count(requests whose cache read is known); UNKNOWN when none is known; NOT_APPLICABLE without requests",
+    "usage_observability": "count(requests with every counter known) / count(all requests, incl. started attempts without a receipt); NOT_APPLICABLE without requests",
+    "model_calls": "distinct (attempt, provider_request_ref) in the receipts",
+    "tool_rounds": "tool.call.completed events; tool_runs = executor calls (≤ tool calls)",
+    "fixture_latency_ms": "fixture-clock time of the case on the memory store (StepClock, 5 ms per clock read; FIXTURE_LATENCY, neither wall time nor provider latency)"
+  }
+}
