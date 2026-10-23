@@ -80,6 +80,14 @@ export const AiNativeExperimentControlIdSchema = aiNativeId("ctl");
 export const AiNativeApprovalRevocationIdSchema = aiNativeId("rvk");
 export const AiNativePacingReceiptIdSchema = aiNativeId("pcr");
 export const AiNativeRunCancelIdSchema = aiNativeId("rcx");
+/*
+ * S7-B1 (DX-221): review attempt, research relation, record retraction and
+ * capsule export keep the generic three-letter grammar; never browser-minted.
+ */
+export const AiNativeReviewIdSchema = aiNativeId("rvw");
+export const AiNativeResearchRelationIdSchema = aiNativeId("rel");
+export const AiNativeRetractionIdSchema = aiNativeId("rtr");
+export const AiNativeCapsuleIdSchema = aiNativeId("cap");
 
 /** Opaque server-resolved reference (bridge `ref` grammar). Never a URL or path. */
 export const AiNativeRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
@@ -136,6 +144,9 @@ export const AiNativeEffectClassSchema = z.enum(["CHAT", "READ_AUTHORIZED", "CON
   /* S6-B1 (DX-185, DX-186): cancel a linked QuantBT run (a person only, never self-granted); inserted after APPROVE_DISPATCH and before
      the S4 values so the S3 (index 5) and S4 (last three) contract guards keep their positions. */
   "RUN_CONTROL",
+  /* S7-B1 (DX-221): accept / reject a research decision and export a capsule (a person only, never self-granted); inserted after
+     RUN_CONTROL and before the S4 values so the S3 (index 5) and S4 (last three) contract guards keep their positions. */
+  "ACCEPT_DECISION", "EXPORT_NEW_PROVIDER",
   /* S4-B1 (DX-127): a preview of a candidate, a structured source proposal, a DRAFT registration (user action only). */
   "PREVIEW_CANDIDATE", "PROPOSE_CHANGE", "REGISTER_DRAFT"]);
 export const AiNativeUsageAvailabilitySchema = z.enum(["REPORTED", "PARTIAL", "NOT_REPORTED", "UNKNOWN"]);
@@ -220,6 +231,15 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_STEER_NOT_APPLICABLE",
   "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE",
   "AI_NATIVE_REASON_RUN_TERMINAL",
+  /* S7-B1 (DX-213): review, decision, retraction, capsule and next-version affordances. */
+  "AI_NATIVE_REASON_EVIDENCE_NOT_READY",
+  "AI_NATIVE_REASON_REVIEW_IN_PROGRESS",
+  "AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED",
+  "AI_NATIVE_REASON_NO_ALPHA",
+  "AI_NATIVE_REASON_DECISION_NOT_PROPOSED",
+  "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE",
+  "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED",
+  "AI_NATIVE_REASON_NO_REGISTERED_VERSION",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -245,6 +265,15 @@ export const AiNativeActionIdSchema = z.enum([
   "preview.request",
   "authoring.validate",
   "alpha.register_draft",
+  /* S7-B1 (DX-221): Portal actions of a person (never model tools: the agent proposes through `observations.propose` /
+     `decisions.propose` / `reviews.submit`). Placed after the S4 block and before the S6 block so the S5 tail guard holds. */
+  "reviews.request",
+  "observations.create",
+  "decisions.create",
+  "decisions.accept",
+  "decisions.reject",
+  "records.retract",
+  "capsules.prepare_export",
   /* S6-B1 (DX-186): `experiments.steer` and `experiments.review_remaining` are also model tools (DRAFT plans only); the five others are
      Portal actions of a person. Placed before the S5 block so the S5 tail guard (the last four ids) keeps its position (DX-S6-B1-2). */
   "experiments.steer",
@@ -405,6 +434,27 @@ export const AI_NATIVE_ERROR_CODES = [
   "RUN_CANCEL_REFUSED",
   "BATCH_SPEC_INVALID",
   "STEER_SELECTION_INVALID",
+  /* S7-B1 (S7_COMMON §Error codes, incl. S7-B2's capsule codes): readout, reviews, findings, decisions, retraction, lineage, capsules. */
+  "AI_NATIVE_READOUT_NOT_ENABLED",
+  "AI_NATIVE_REVIEWS_NOT_ENABLED",
+  "AI_NATIVE_CAPSULES_NOT_ENABLED",
+  "REVIEW_EVIDENCE_NOT_READY",
+  "REVIEW_BUDGET_EXHAUSTED",
+  "REVIEW_ALREADY_SUBMITTED",
+  "FINDING_REVISION_STALE",
+  "DECISION_NOT_REJECTABLE",
+  "RECORD_NOT_RETRACTABLE",
+  "CAPSULE_TARGET_NOT_ENABLED",
+  "REVIEW_SCOPE_INVALID",
+  "FINDING_REF_NOT_RESOLVABLE",
+  "FINDING_VALUE_UNSOURCED",
+  "FINDING_VALUE_MISMATCH",
+  "FINDING_SCOPE_INVALID",
+  "STRENGTH_EVIDENCE_REQUIRED",
+  "DECISION_EVIDENCE_REQUIRED",
+  "RESEARCH_CONTEXT_NOT_RESOLVABLE",
+  "CAPSULE_SELECTION_INVALID",
+  "CAPSULE_TOO_LARGE",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -671,6 +721,21 @@ export const AiNativeExperimentAxisSchema = z.object({
   task_reason_code: AiNativeReasonCodeSchema.nullable().optional(),
 }).strict();
 
+// ------------------------------------------------- S7-B1 review vocabulary (DX-202, DX-204)
+
+/**
+ * S7-B1 (DX-202): the review state of a scope, derived on every read and never
+ * stored. NOT_REQUESTED = no attempt; WAITING_EVIDENCE = a run is bound but no
+ * AVAILABLE evidence read is persisted; GENERATING = the attempt's turn is not
+ * terminal; READY = the turn COMPLETED and an output row exists;
+ * FAILED_PROVIDER = the turn FAILED / CANCELLED or COMPLETED without output;
+ * STALE = a newer evidence revision of a scoped run is persisted than the one
+ * the attempt read. Retry is a new attempt, never a rerun.
+ */
+export const AiNativeReviewStateSchema = z.enum(["NOT_REQUESTED", "WAITING_EVIDENCE", "GENERATING", "READY", "FAILED_PROVIDER", "STALE"]);
+/** S7-B1 (DX-204): the deterministic checks a finding submission runs before anything is written. */
+export const AiNativeFindingCheckSchema = z.enum(["REF_RESOLVABLE", "HUB_REVISION_MATCH", "VALUE_MATCH", "SUPPORT_HAS_PRESENT_EVIDENCE", "FIXED_WINDOW_NO_FOLD", "REUSE_COUNTED_ONCE"]);
+
 /** Nine axes, never one enum. ANX-01 pinned every axis except task; S4 and S5 widened them additively. */
 export const AiNativeSnapshotAxesSchema = z.object({
   task: AiNativeTaskStateSchema,
@@ -682,7 +747,8 @@ export const AiNativeSnapshotAxesSchema = z.object({
   run: AiNativeRunAxisSchema.nullable(),
   /* S5-B1 (Q-14): UNBOUND without a run, NOT_OBSERVED with one (was the ANX-01 placeholder literal UNBOUND). */
   evidence: AiNativeEvidenceAxisSchema,
-  review: z.literal("NOT_REQUESTED"),
+  /* S7-B1 (DX-213): the review state of the selected scope (was the ANX-01 placeholder literal NOT_REQUESTED, still valid). */
+  review: AiNativeReviewStateSchema,
   /* S4-B1 (DX-127): the latest proposal of the session's draft (was the ANX-01 placeholder null). */
   proposal: AiNativeProposalAxisSchema.nullable(),
   /* S4-B1 (DX-124): NOT_CHECKED until a validation of the head exists (was the ANX-01 placeholder literal). */
@@ -769,6 +835,10 @@ export const AI_NATIVE_READ_GROUPS = [
   "workspace_draft",
   /* S5-B1 (DX-153): plan / approval / command / run-link facts of a pinned experiment (`experiments.read`). */
   "workspace_experiment",
+  /* S7-B1 (DX-206, DX-216): a profile read (`profiles.read`), a readout read (`readouts.read`) and a compaction checkpoint (S7-B2). */
+  "workspace_profile",
+  "workspace_readout",
+  "context_checkpoint",
 ] as const;
 export const AiNativeReadGroupSchema = z.enum(AI_NATIVE_READ_GROUPS);
 /** A historical read and a current-source read are different operations and never merge (HF-V11-05). */
@@ -813,6 +883,8 @@ export const AiNativeReadReceiptSchema = z.object({
     detail: z.string().min(1).max(500),
     lane_state: AiNativeReadLaneStateSchema.optional(),
   }).strict().optional(),
+  /* S7-B1 (DX-206, BR-31): the read carried a sourced PRESENT value of the profile or a readout (indirect evidence); its exposure always requires review. */
+  indirect_evidence: z.boolean().optional(),
 }).strict().superRefine((value, context) => {
   if (value.complete && (value.truncated || value.continuation !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a truncated or continued read is never complete" });
@@ -981,9 +1053,34 @@ export const AiNativeExperimentPlanCardSchema = z.object({
   }).strict().nullable().optional(),
 }).strict();
 
+/**
+ * S7-B1 (DX-204, DX-206): the card `observations.propose`, `decisions.propose`
+ * and `reviews.submit` persist. It names the AGENT PROPOSED records written and
+ * the deterministic checks that admitted them; it never carries a metric value,
+ * an href or prose (prose stays `not machine-checked` on the review output).
+ * Record ids use their own grammar here because the profile id schemas are
+ * declared further down this file.
+ */
+export const AiNativeMemoryProposalCardSchema = z.object({
+  kind: z.literal("MEMORY_PROPOSAL"),
+  records: z.array(z.object({
+    record_id: z.string().length(24).regex(/^(obs|asm|dcn)_[a-z2-7]{20}$/),
+    kind: z.enum(["OBSERVATION", "ASSESSMENT", "DECISION"]),
+    review_status: z.enum(["RECORDED", "PROPOSED"]),
+    state: z.enum(["PROPOSED", "ACCEPTED", "SUPERSEDED", "REJECTED"]).nullable(),
+  }).strict()).max(10),
+  review_id: AiNativeReviewIdSchema.nullable(),
+  checks: z.array(z.object({
+    check: AiNativeFindingCheckSchema,
+    outcome: z.enum(["PASS", "REFUSED"]),
+    code: AiNativeReasonCodeSchema.nullable(),
+  }).strict()).max(32),
+}).strict();
+
 /** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`, S4-B1 `PROPOSAL` and `PREVIEW_RECEIPT`, S5-B1 `EXPERIMENT_PLAN`). */
+/* S7-B1 (DX-206): `MEMORY_PROPOSAL` appended last. */
 export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema, AiNativeAnalysisReceiptSchema,
-  AiNativeProposalCardSchema, AiNativePreviewReceiptCardSchema, AiNativeExperimentPlanCardSchema]);
+  AiNativeProposalCardSchema, AiNativePreviewReceiptCardSchema, AiNativeExperimentPlanCardSchema, AiNativeMemoryProposalCardSchema]);
 
 export const AiNativeUsageSummaryLineSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
@@ -1234,6 +1331,28 @@ export const AiNativeUsageCountersSchema = z.object({
   output_tokens: TokenCountSchema.nullable(),
 }).strict();
 
+/**
+ * S7-B1 (DX-219, schema owner B1, semantics S7-B2): the context facts of one
+ * attempt as compiled (pack, skills, tool subset, prefix diagnostics, cache
+ * policy hint, compaction block). Estimates are chars / 4 and say so; the
+ * fingerprint is a diagnostic, never a cache-hit claim. Declared here because
+ * `AiNativeAttemptUsageSchema` carries it; `context/context.contract.ts`
+ * re-exports it.
+ */
+export const AiNativeAttemptContextSchema = z.object({
+  instruction_pack_ref: AiNativeRefSchema,
+  skill_refs: z.array(AiNativeRefSchema).max(8),
+  runtime_pack_ref: AiNativeRefSchema.nullable(),
+  tool_subset_ref: AiNativeRefSchema,
+  prefix_fingerprint: AiNativeDigestSchema.nullable(),
+  prefix_change: z.enum(["FIRST_ATTEMPT", "NONE", "POLICY_PACK", "TOOL_SUBSET", "SKILLS", "REFERENCE_DATA", "COMPACTION"]),
+  cache_policy_ref: AiNativeRefSchema,
+  reuse_intent: z.enum(["NORMAL_WORKFLOW_ONLY", "NO_REUSE"]),
+  compaction_checkpoint_id: AiNativeCheckpointIdSchema.nullable(),
+  token_estimate_total: TokenCountSchema,
+  estimate: z.literal(true),
+}).strict();
+
 export const AiNativeAttemptUsageSchema = z.object({
   attempt_id: AiNativeAttemptIdSchema,
   turn_id: AiNativeTurnIdSchema,
@@ -1241,6 +1360,8 @@ export const AiNativeAttemptUsageSchema = z.object({
   final: z.boolean(),
   receipts: CountSchema,
   counters: AiNativeUsageCountersSchema,
+  /* S7-B1 (DX-219): the attempt's compiled context facts; absent while FEATURE_AI_NATIVE_CONTEXT_V1 is off or the plan predates it. */
+  context: AiNativeAttemptContextSchema.optional(),
 }).strict();
 
 export const AiNativeTaskUsageSchema = z.object({
@@ -1397,6 +1518,8 @@ export const AI_NATIVE_INVALIDATION_REASONS = [
   "AUTHORING_CHANGED",
   /* S5-B1 (DX-145): an experiment, plan revision, approval or dispatch command write that names the session; never a new event type. */
   "EXPERIMENT_CHANGED",
+  /* S7-B1 (DX-202, DX-213): a review attempt, finding submission, decision rejection, retraction or relation write that names the session. */
+  "REVIEW_CHANGED",
 ] as const;
 export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_REASONS);
 
@@ -1690,13 +1813,63 @@ export const AiNativeRecordAuthorSchema = z.object({
 export const AiNativeRecordReviewStatusSchema = z.enum(["RECORDED", "PROPOSED"]);
 export const AiNativeAssessmentEvidenceStatusSchema = z.enum(["PENDING", "INCONCLUSIVE", "SUPPORTED_IN_SCOPE", "CONTRADICTED_IN_SCOPE"]);
 export const AiNativeDecisionKindSchema = z.enum(["CONTINUE", "PAUSE", "DEPRIORITIZE", "REVISE", "ACCEPT_FOR_NEXT_TEST"]);
-export const AiNativeDecisionStateSchema = z.enum(["PROPOSED", "ACCEPTED", "SUPERSEDED"]);
+/* S7-B1 (DX-207): REJECTED appended (terminal, no profile revision, optional reason). */
+export const AiNativeDecisionStateSchema = z.enum(["PROPOSED", "ACCEPTED", "SUPERSEDED", "REJECTED"]);
 export const AiNativeExposureChannelSchema = z.enum(["TOOL", "PROMPT", "CARD", "SUMMARY"]);
 export const AiNativeExposurePolicySchema = z.enum(["EXPOSED", "EXPOSURE_REQUIRES_REVIEW"]);
 
 const ProfileRefsSchema = z.array(AiNativeProfileRefSchema).max(16);
 const ObservationRefsSchema = z.array(AiNativeProfileRefSchema).min(1).max(16);
 const uniqueIds = (ids: readonly string[]) => new Set(ids).size === ids.length;
+
+// ------------------------------------------- S7-B1 · record widenings (DX-205, DX-207…DX-209, DX-212)
+
+/** S7-B1 (DX-209): what an observation is to the profile; STRENGTH needs PRESENT evidence (body field, no column). */
+export const AiNativeObservationRoleSchema = z.enum(["FINDING", "STRENGTH", "LIMIT"]);
+/** S7-B1 (DX-205): how a stored PRESENT value was admitted (Hub re-read at the same revision, or the S2 receipt rule). */
+export const AiNativeValueCheckSchema = z.object({
+  method: z.enum(["HUB_REVISION_MATCH", "RECEIPT_READ_AT"]),
+  revision: z.string().min(1).max(200).nullable(),
+  checked_at_utc_ms: UtcMsSchema.nullable(),
+}).strict();
+/** S7-B1 (DX-208): the retraction of a record as the user projection shows it (model-facing reads get a tombstone instead). */
+export const AiNativeRecordRetractedSchema = z.object({
+  retraction_id: AiNativeRetractionIdSchema,
+  actor_user_id: z.string().min(1).max(256),
+  reason: z.string().min(1).max(500),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+/** S7-B1 (DX-207): the rejection of a PROPOSED decision (terminal; nothing about the assessment changes). */
+export const AiNativeDecisionRejectedSchema = z.object({
+  actor_user_id: z.string().min(1).max(256),
+  reason: z.string().min(1).max(500).nullable(),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+/** S7-B1 (DX-207, C07): derived, read-only constants; never accepted from a client (I14). */
+export const AiNativeDecisionProposedEffectsSchema = z.object({
+  update_research_priority: z.literal(true),
+  mark_hypothesis_rejected: z.literal(false),
+  mutate_alpha_source: z.literal(false),
+  start_new_runs: z.literal(false),
+}).strict();
+/**
+ * S7-B1 (DX-212): one evaluation unit = one (run, lane) of the ledger; the
+ * policy is REQUIRES_REVIEW when any row of the unit requires it; the holdout
+ * is NOT_TRACKED (never "untouched", BR-31). `inherited_from` names the
+ * ancestor source a unit was reached through; nothing is copied.
+ */
+export const AiNativeExposureUnitSchema = z.object({
+  run_id: AiNativeRefSchema,
+  lane: AiNativeReadLaneSchema.nullable(),
+  rows: z.number().int().min(1).max(1_000_000),
+  policy: z.enum(["EXPOSED", "EXPOSURE_REQUIRES_REVIEW"]),
+  holdout: z.literal("NOT_TRACKED"),
+  inherited_from: z.object({
+    alpha_id: AiNativeRefSchema.nullable(),
+    alpha_version_id: z.string().min(1).max(200).nullable(),
+    draft_id: z.string().length(24).regex(/^dft_[a-z2-7]{20}$/).nullable(),
+  }).strict().nullable(),
+}).strict();
 
 /** V11 §17.4 Observation: assertion + typed value or absence, refs, method, scope. */
 export const AiNativeObservationSchema = z.object({
@@ -1714,6 +1887,10 @@ export const AiNativeObservationSchema = z.object({
   author: AiNativeRecordAuthorSchema,
   review_status: AiNativeRecordReviewStatusSchema,
   created_at_utc_ms: UtcMsSchema,
+  /* S7-B1 (DX-209, DX-205, DX-208): emitted only while FEATURE_AI_NATIVE_READOUT is on (S2 bodies stay byte for byte otherwise). */
+  role: AiNativeObservationRoleSchema.optional(),
+  check: AiNativeValueCheckSchema.nullable().optional(),
+  retracted: AiNativeRecordRetractedSchema.nullable().optional(),
 }).strict();
 
 /** V11 §17.4 Assessment: SUPPORTED / CONTRADICTED only with a PRESENT observation (checked on write, 422). */
@@ -1732,6 +1909,8 @@ export const AiNativeAssessmentSchema = z.object({
   refs: ProfileRefsSchema,
   author: AiNativeRecordAuthorSchema,
   created_at_utc_ms: UtcMsSchema,
+  /* S7-B1 (DX-208): emitted only while FEATURE_AI_NATIVE_READOUT is on. */
+  retracted: AiNativeRecordRetractedSchema.nullable().optional(),
 }).strict();
 
 /** V11 §17.4 Decision: a research-direction choice; acceptance never changes an evidence or claim state. */
@@ -1750,11 +1929,21 @@ export const AiNativeDecisionSchema = z.object({
   accepted_at_utc_ms: UtcMsSchema.nullable(),
   profile_revision: AiNativeProfileRevisionIdSchema.nullable(),
   created_at_utc_ms: UtcMsSchema,
+  /* S7-B1 (DX-207, DX-208): emitted only while FEATURE_AI_NATIVE_READOUT is on; `proposed_effects` and `would_supersede_decision_id` are derived. */
+  rejected: AiNativeDecisionRejectedSchema.nullable().optional(),
+  proposed_effects: AiNativeDecisionProposedEffectsSchema.optional(),
+  would_supersede_decision_id: z.string().length(24).regex(/^dcn_[a-z2-7]{20}$/).nullable().optional(),
+  retracted: AiNativeRecordRetractedSchema.nullable().optional(),
 }).strict().superRefine((value, context) => {
   const accepted = value.accepted_by !== null && value.accepted_at_utc_ms !== null && value.profile_revision !== null;
   const proposed = value.accepted_by === null && value.accepted_at_utc_ms === null && value.profile_revision === null;
-  if (value.state === "PROPOSED" ? !proposed : !accepted) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "a PROPOSED decision has no acceptance; an ACCEPTED or SUPERSEDED one has all of it" });
+  // S7-B1 (DX-207): a REJECTED decision is shaped like a PROPOSED one (no acceptance) and is the only state with a rejection.
+  const unaccepted = value.state === "PROPOSED" || value.state === "REJECTED";
+  if (unaccepted ? !proposed : !accepted) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "a PROPOSED or REJECTED decision has no acceptance; an ACCEPTED or SUPERSEDED one has all of it" });
+  }
+  if ((value.state === "REJECTED") !== (value.rejected !== undefined && value.rejected !== null) && value.rejected !== undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["rejected"], message: "only a REJECTED decision carries its rejection" });
   }
 });
 
@@ -1796,6 +1985,11 @@ export const AiNativeAlphaProfileSchema = z.object({
   complete: z.boolean(),
   continuation: ProfileCursorSchema.nullable(),
   etag: z.string().min(1).max(160),
+  /* S7-B1 (DX-209, DX-212): emitted only while FEATURE_AI_NATIVE_READOUT is on; units derived from the ledger, never copied. */
+  strengths: z.array(AiNativeObservationIdSchema).max(50).optional(),
+  limits: z.array(AiNativeObservationIdSchema).max(50).optional(),
+  exposure_units: z.array(AiNativeExposureUnitSchema).max(64).optional(),
+  inherited_exposures: z.array(AiNativeExposureUnitSchema).max(64).optional(),
 }).strict().superRefine((value, context) => {
   if (value.complete && value.continuation !== null) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
@@ -1833,6 +2027,8 @@ export const AiNativeObservationCreateRequestSchema = z.object({
   scope: AiNativeRecordScopeSchema,
   refs: ObservationRefsSchema,
   idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+  /* S7-B1 (DX-209): default FINDING; refused 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. */
+  role: AiNativeObservationRoleSchema.optional(),
 }).strict();
 
 export const AiNativeAssessmentCreateRequestSchema = z.object({
@@ -2671,3 +2867,25 @@ export type AiNativeExperimentPlanCard = z.infer<typeof AiNativeExperimentPlanCa
 export type AiNativeSelected = z.infer<typeof AiNativeSelectedSchema>;
 export type AiNativePendingAttention = z.infer<typeof AiNativePendingAttentionSchema>;
 export type AiNativeExperimentTaskState = NonNullable<AiNativeExperimentAxis["task_state"]>;
+
+// ------------------------------------------- S7-B1 · memory vocabulary types (ANX-07)
+
+/*
+ * S7 frozen contract (S7_COMMON DX-199…DX-225): the ids `rvw rel rtr cap`, the
+ * ACCEPT_DECISION / EXPORT_NEW_PROVIDER effect classes, seven action ids, eight
+ * affordance reasons, twenty error codes, the review state on the snapshot, the
+ * `MEMORY_PROPOSAL` card, the REJECTED decision state, the record widenings and
+ * the `REVIEW_CHANGED` invalidation reason above are shared by the memory API
+ * (`memory/memory.contract.ts`, S7-B1) and the context / capsule API
+ * (`context/context.contract.ts`, `capsules/capsules.contract.ts`, S7-B2).
+ */
+export type AiNativeReviewState = z.infer<typeof AiNativeReviewStateSchema>;
+export type AiNativeFindingCheck = z.infer<typeof AiNativeFindingCheckSchema>;
+export type AiNativeMemoryProposalCard = z.infer<typeof AiNativeMemoryProposalCardSchema>;
+export type AiNativeObservationRole = z.infer<typeof AiNativeObservationRoleSchema>;
+export type AiNativeValueCheck = z.infer<typeof AiNativeValueCheckSchema>;
+export type AiNativeRecordRetracted = z.infer<typeof AiNativeRecordRetractedSchema>;
+export type AiNativeDecisionRejected = z.infer<typeof AiNativeDecisionRejectedSchema>;
+export type AiNativeDecisionProposedEffects = z.infer<typeof AiNativeDecisionProposedEffectsSchema>;
+export type AiNativeExposureUnit = z.infer<typeof AiNativeExposureUnitSchema>;
+export type AiNativeAttemptContext = z.infer<typeof AiNativeAttemptContextSchema>;

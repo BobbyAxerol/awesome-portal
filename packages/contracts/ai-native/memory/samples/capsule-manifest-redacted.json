@@ -1,0 +1,100 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "capsule-manifest-redacted",
+  "runtime": "FIXTURE",
+  "label": "S7-8: the manifest names refs only; one retracted and one unreadable ref are redacted and counted.",
+  "responses": {
+    "aiNativeCapsuleExportGetV1": {
+      "schema_version": "ai_native.capsule_manifest.v1",
+      "capsule_id": "cap_njrhzti42kkq2rkslxna",
+      "session_id": "ses_nwoxwzrpggiykjjykkic",
+      "alpha_id": "a-memory",
+      "refs": [
+        {
+          "kind": "OBSERVATION",
+          "id": "obs_xgs25vkchk2i4ml4unpd",
+          "state": "RECORDED",
+          "body_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "kind": "ASSESSMENT",
+          "id": "asm_addwnfvuqp75335y6aql",
+          "state": "RECORDED",
+          "body_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+        },
+        {
+          "kind": "EXPERIMENT",
+          "id": "xpt_i2y4daxjdm6jvxbaik3o",
+          "state": null,
+          "body_digest": null
+        },
+        {
+          "kind": "RUN",
+          "id": "rrun_55555555555555555555555555555555",
+          "state": null,
+          "body_digest": null
+        },
+        {
+          "kind": "RUN",
+          "id": "rrun_66666666666666666666666666666666",
+          "state": null,
+          "body_digest": null
+        },
+        {
+          "kind": "ALPHA_VERSION",
+          "id": "av_a-memory_1_1_0",
+          "state": null,
+          "body_digest": null
+        }
+      ],
+      "source_refs": [
+        {
+          "ref": "av_a-memory_1_1_0",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "protocol_kinds": [
+        "FIXED_WINDOW_BATCH"
+      ],
+      "evidence_scope": [
+        {
+          "run_id": "rrun_55555555555555555555555555555555",
+          "lane": "HISTORICAL",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "run_id": "rrun_66666666666666666666666666666666",
+          "lane": "HISTORICAL",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "plan_revisions": [
+        {
+          "plan_revision_id": "pl_kldbjlzhijecy3rrvhc3",
+          "requested_spec_digests": [
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        }
+      ],
+      "limit_codes": [
+        "FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM",
+        "CONFOUNDED_PAIR"
+      ],
+      "exposure_policy_counts": {
+        "exposed": 3,
+        "requires_review": 1
+      },
+      "redactions": {
+        "count": 2,
+        "by_reason": {
+          "NOT_READABLE": 1,
+          "RETRACTED": 1,
+          "OTHER_WORKSPACE": 0,
+          "LIMIT_EXCEEDED": 0
+        }
+      },
+      "manifest_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "created_at_utc_ms": 1791000002000
+    }
+  }
+}

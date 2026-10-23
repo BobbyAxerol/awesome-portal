@@ -1,0 +1,18 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "review-attempt-receipt",
+  "runtime": "FIXTURE",
+  "label": "S7-1 202: a review attempt on the turn worker; no QuantBT run is created, ever.",
+  "responses": {
+    "aiNativeReviewRequestV1": {
+      "schema_version": "ai_native.review_attempt.v1",
+      "review_id": "rvw_rn5g7f4d3ysh2c45mk2l",
+      "ordinal": 1,
+      "task_id": "tsk_tw4fme6v62umfio6ewv5",
+      "turn_id": "trn_f4njbjz7mfgijvtf5nos",
+      "state": "GENERATING",
+      "quantbt_runs_created": 0,
+      "replayed": false
+    }
+  }
+}

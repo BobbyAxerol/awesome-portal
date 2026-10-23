@@ -1,0 +1,127 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "lineage-child",
+  "runtime": "FIXTURE",
+  "label": "06 registered: av 1.1.0 → child draft → av 1.2.0 with MOTIVATED_BY_DECISION; the registry lifecycle (supersedes) stays its own section.",
+  "responses": {
+    "aiNativeResearchLineageGetV1": {
+      "schema_version": "ai_native.research_lineage.v1",
+      "alpha_id": "a-memory",
+      "nodes": [
+        {
+          "kind": "WORKSPACE_DRAFT",
+          "id": "dft_titvnvchk722hfikpvve",
+          "label": null,
+          "digest": "sha256:a5123b135d5ddf4b20d252794784dd2fa0055bab0fcfc3e472b2e01049e857d9",
+          "registration_state": "DRAFT"
+        },
+        {
+          "kind": "REGISTERED_VERSION",
+          "id": "av_a-memory_1_1_0",
+          "label": null,
+          "digest": "sha256:a044325a169783894e9cf58f6ebf39cfc10a9dbbe7849aeeef9d4a53aac8c265",
+          "registration_state": null
+        },
+        {
+          "kind": "REGISTERED_VERSION",
+          "id": "av_a-memory_1_2_0",
+          "label": null,
+          "digest": "sha256:a5123b135d5ddf4b20d252794784dd2fa0055bab0fcfc3e472b2e01049e857d9",
+          "registration_state": null
+        },
+        {
+          "kind": "WORKSPACE_DRAFT",
+          "id": "dft_imdkeq6fop7ejdrvm6sm",
+          "label": null,
+          "digest": "sha256:a044325a169783894e9cf58f6ebf39cfc10a9dbbe7849aeeef9d4a53aac8c265",
+          "registration_state": "DRAFT"
+        }
+      ],
+      "research_edges": [
+        {
+          "kind": "DERIVED_FROM_SOURCE",
+          "from": {
+            "kind": "WORKSPACE_DRAFT",
+            "id": "dft_titvnvchk722hfikpvve"
+          },
+          "to": {
+            "kind": "REGISTERED_VERSION",
+            "id": "av_a-memory_1_1_0"
+          },
+          "basis": "DRAFT_ORIGIN"
+        },
+        {
+          "kind": "REGISTERED_AS",
+          "from": {
+            "kind": "WORKSPACE_DRAFT",
+            "id": "dft_titvnvchk722hfikpvve"
+          },
+          "to": {
+            "kind": "REGISTERED_VERSION",
+            "id": "av_a-memory_1_2_0"
+          },
+          "basis": "REGISTRATION_RECEIPT"
+        },
+        {
+          "kind": "REGISTERED_AS",
+          "from": {
+            "kind": "WORKSPACE_DRAFT",
+            "id": "dft_imdkeq6fop7ejdrvm6sm"
+          },
+          "to": {
+            "kind": "REGISTERED_VERSION",
+            "id": "av_a-memory_1_1_0"
+          },
+          "basis": "REGISTRATION_RECEIPT"
+        },
+        {
+          "kind": "MOTIVATED_BY_DECISION",
+          "from": {
+            "kind": "WORKSPACE_DRAFT",
+            "id": "dft_titvnvchk722hfikpvve"
+          },
+          "to": {
+            "kind": "DECISION",
+            "id": "dcn_wjfuo5u7qx3xrc2onhlu"
+          },
+          "basis": "STORED_RELATION"
+        }
+      ],
+      "registry_lifecycle": {
+        "receipt": {
+          "kind": "READ_RECEIPT",
+          "operation_id": "researchAttemptLineageGetV1",
+          "group": "compare_lineage",
+          "source_kind": "FIXTURE",
+          "ref": {
+            "alpha_id": "a-memory"
+          },
+          "read_at_utc_ms": 1791000000077,
+          "complete": true,
+          "continuation": null,
+          "truncated": false
+        },
+        "body": {
+          "alpha": {
+            "alpha_id": "a-memory"
+          },
+          "versions": [
+            {
+              "alpha_version_id": "av_a-memory_1_2_0",
+              "supersedes": "av_a-memory_1_1_0"
+            },
+            {
+              "alpha_version_id": "av_a-memory_1_1_0",
+              "supersedes": null
+            }
+          ]
+        }
+      },
+      "source_kind": "FIXTURE",
+      "as_of_utc_ms": 1791000000077,
+      "complete": true,
+      "continuation": null,
+      "etag": "\"an-lineage-71b213c120c346e2ca6aadde72d5732a\""
+    }
+  }
+}

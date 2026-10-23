@@ -1,0 +1,279 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "readout-batch-recover",
+  "runtime": "FIXTURE",
+  "label": "05 recover: counts 6 · 2 reused · 3 admitted · 0 not started · 1 skipped (b.w1); w3 pair CONFOUNDED; the review failed at the provider and the readout is still served.",
+  "responses": {
+    "aiNativeReadoutGetV1": {
+      "schema_version": "ai_native.readout.v1",
+      "session_id": "ses_nwoxwzrpggiykjjykkic",
+      "scope": {
+        "experiment_id": "xpt_i2y4daxjdm6jvxbaik3o",
+        "plan_revision_id": "pl_kldbjlzhijecy3rrvhc3",
+        "node_id": null,
+        "run_ids": [
+          "rrun_11111111111111111111111111111111",
+          "rrun_22222222222222222222222222222222",
+          "rrun_33333333333333333333333333333333",
+          "rrun_55555555555555555555555555555555",
+          "rrun_66666666666666666666666666666666"
+        ],
+        "lane": null
+      },
+      "selection_source": "LATEST_EXPERIMENT",
+      "selection_absence": null,
+      "source_kind": "FIXTURE",
+      "question": {
+        "text": "Does RSI 9 beat RSI 14 out of sample on three windows?",
+        "from": "EXPERIMENT_QUESTION"
+      },
+      "ran": {
+        "counts": {
+          "planned_nodes": 6,
+          "reused_nodes": 2,
+          "admitted_new_runs": 3,
+          "not_started_nodes": 0,
+          "skipped_nodes": 1,
+          "unresolved_nodes": 0,
+          "failed_nodes": 0
+        },
+        "nodes": [
+          {
+            "node_id": "nod_jq6eh3o5ywhly6ekmsfu",
+            "node_key": "a.w1",
+            "label": "a · w1",
+            "disposition": "EXECUTE",
+            "state": "ADMITTED",
+            "run_id": "rrun_11111111111111111111111111111111",
+            "link_kind": "NEW"
+          },
+          {
+            "node_id": "nod_cbnx3jy33j2lwpgubcq7",
+            "node_key": "a.w2",
+            "label": "a · w2",
+            "disposition": "REUSE",
+            "state": "REUSED",
+            "run_id": "rrun_22222222222222222222222222222222",
+            "link_kind": "REUSE"
+          },
+          {
+            "node_id": "nod_gztn6kgn3icl556ohldb",
+            "node_key": "a.w3",
+            "label": "a · w3",
+            "disposition": "REUSE",
+            "state": "REUSED",
+            "run_id": "rrun_33333333333333333333333333333333",
+            "link_kind": "REUSE"
+          },
+          {
+            "node_id": "nod_4xlrifq5xwyzoxdhqpwq",
+            "node_key": "b.w1",
+            "label": "b · w1",
+            "disposition": "SKIPPED",
+            "state": "SKIPPED",
+            "run_id": null,
+            "link_kind": null
+          },
+          {
+            "node_id": "nod_gy5lfbyrkgusvwt4osdb",
+            "node_key": "b.w2",
+            "label": "b · w2",
+            "disposition": "EXECUTE",
+            "state": "ADMITTED",
+            "run_id": "rrun_55555555555555555555555555555555",
+            "link_kind": "NEW"
+          },
+          {
+            "node_id": "nod_qwzghogsnjk3ljr5ol5t",
+            "node_key": "b.w3",
+            "label": "b · w3",
+            "disposition": "EXECUTE",
+            "state": "ADMITTED",
+            "run_id": "rrun_66666666666666666666666666666666",
+            "link_kind": "NEW"
+          }
+        ],
+        "runs": [
+          {
+            "run_id": "rrun_11111111111111111111111111111111",
+            "link_kind": "NEW",
+            "node_keys": [
+              "a.w1"
+            ]
+          },
+          {
+            "run_id": "rrun_22222222222222222222222222222222",
+            "link_kind": "REUSE",
+            "node_keys": [
+              "a.w2"
+            ]
+          },
+          {
+            "run_id": "rrun_33333333333333333333333333333333",
+            "link_kind": "REUSE",
+            "node_keys": [
+              "a.w3"
+            ]
+          },
+          {
+            "run_id": "rrun_55555555555555555555555555555555",
+            "link_kind": "NEW",
+            "node_keys": [
+              "b.w2"
+            ]
+          },
+          {
+            "run_id": "rrun_66666666666666666666666666666666",
+            "link_kind": "NEW",
+            "node_keys": [
+              "b.w3"
+            ]
+          }
+        ]
+      },
+      "sourced": [],
+      "comparisons": [
+        {
+          "window_key": "w2",
+          "baseline_node_key": "a.w2",
+          "candidate_node_key": "b.w2",
+          "comparability": {
+            "status": "COMPARABLE_FOR_QUESTION",
+            "same_axes": [
+              "data.dataset_id"
+            ],
+            "intended_differences": [
+              "pins.rsi_length"
+            ],
+            "uncontrolled_differences": [],
+            "missing_axes": [],
+            "interpretation_limits": []
+          }
+        },
+        {
+          "window_key": "w3",
+          "baseline_node_key": "a.w3",
+          "candidate_node_key": "b.w3",
+          "comparability": {
+            "status": "CONFOUNDED",
+            "same_axes": [
+              "data.dataset_id"
+            ],
+            "intended_differences": [
+              "pins.rsi_length"
+            ],
+            "uncontrolled_differences": [
+              "costs.fee_bps"
+            ],
+            "missing_axes": [],
+            "interpretation_limits": []
+          }
+        }
+      ],
+      "diagnosis": [
+        {
+          "check": "EXECUTION",
+          "status": "NOT_EVALUATED",
+          "basis": [
+            "NODES_ADMITTED",
+            "NATIVE_STATUS_NOT_READ"
+          ],
+          "refs": [
+            "a.w1",
+            "b.w2",
+            "b.w3"
+          ]
+        },
+        {
+          "check": "EVIDENCE",
+          "status": "NOT_EVALUATED",
+          "basis": [
+            "EVIDENCE_NOT_READ"
+          ],
+          "refs": [
+            "rrun_11111111111111111111111111111111",
+            "rrun_22222222222222222222222222222222",
+            "rrun_33333333333333333333333333333333",
+            "rrun_55555555555555555555555555555555",
+            "rrun_66666666666666666666666666666666"
+          ]
+        },
+        {
+          "check": "COMPARABILITY",
+          "status": "ISSUE",
+          "basis": [
+            "MATCHED_1",
+            "CONFOUNDED_1",
+            "INSUFFICIENT_0"
+          ],
+          "refs": [
+            "a.w3~b.w3"
+          ]
+        },
+        {
+          "check": "REUSE",
+          "status": "OK",
+          "basis": [
+            "REUSED_NODES_2",
+            "REUSED_RUN_NOT_INDEPENDENT",
+            "REUSE_SNAPSHOT_NOT_RE_RESOLVED"
+          ],
+          "refs": [
+            "a.w2",
+            "a.w3"
+          ]
+        },
+        {
+          "check": "SAMPLE",
+          "status": "OK",
+          "basis": [
+            "FIXED_WINDOW_BATCH",
+            "ONE_TRIAL_PER_NODE",
+            "WINDOW_SETS_3"
+          ],
+          "refs": []
+        },
+        {
+          "check": "COST_VARIED",
+          "status": "ISSUE",
+          "basis": [
+            "COST_UNCONTROLLED"
+          ],
+          "refs": []
+        },
+        {
+          "check": "EXPOSURE",
+          "status": "NOT_EVALUATED",
+          "basis": [
+            "NO_EXPOSURE_ROWS"
+          ],
+          "refs": []
+        }
+      ],
+      "limits": [
+        "FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM",
+        "ONE_TRIAL_PER_NODE",
+        "REUSED_RUN_NOT_INDEPENDENT",
+        "CONFOUNDED_PAIR",
+        "REUSE_SNAPSHOT_NOT_RE_RESOLVED",
+        "EVIDENCE_PENDING"
+      ],
+      "exposure": [],
+      "review": {
+        "state": "FAILED_PROVIDER",
+        "review_id": "rvw_zpiu3yyv57u2l3s7gnzq",
+        "ordinal": 1,
+        "state_reason_code": "REVIEW_TURN_FAILED",
+        "stale_reason": null,
+        "budget": {
+          "used": 1,
+          "limit": 3
+        },
+        "output": null
+      },
+      "as_of_utc_ms": 1791000000500,
+      "complete": true,
+      "etag": "\"an-readout-recover\""
+    }
+  }
+}

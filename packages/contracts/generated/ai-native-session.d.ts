@@ -37,7 +37,7 @@ export interface paths {
         };
         /**
          * Read the session snapshot for one view context
-         * @description ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description ETag + private, no-cache. One read model per session + view context; header, chat, Results and Activity read the same selected scope from it. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-213): axes.review is the review state of the selected scope; S7 affordances reviews.request, observations.create, decisions.create, decisions.accept, decisions.reject, records.retract, capsules.prepare_export and drafts.create (navigation ai_native_next) while the readout flag is on.
          */
         get: operations["aiNativeSessionSnapshotGetV1"];
         put?: never;
@@ -177,7 +177,7 @@ export interface paths {
         };
         /**
          * Read token usage totals per task and attempt
-         * @description Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description Upserted by (attempt_id, provider_request_ref, usage_revision); a reconnect never double counts. Missing counters are null with availability, never 0. No money in ANX-01. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-219): attempt rows may carry context (estimates).
          */
         get: operations["aiNativeUsageGetV1"];
         put?: never;
@@ -217,7 +217,7 @@ export interface paths {
         };
         /**
          * Read the Alpha Research Profile of one alpha
-         * @description Projection of the append-only observation, assessment and decision records of the alpha in the Portal session's workspace, plus the exposures of the actor's own sessions that name the alpha or a run its records cite. Newest first, at most 50 per list; complete=false with continuation when a list was cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description Projection of the append-only observation, assessment and decision records of the alpha in the Portal session's workspace, plus the exposures of the actor's own sessions that name the alpha or a run its records cite. Newest first, at most 50 per list; complete=false with continuation when a list was cut. Effect READ_AUTHORIZED. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-208, DX-209, DX-212): while the readout flag is on, records carry retracted, observations role / check, and the profile strengths / limits, exposure_units and inherited_exposures (holdout NOT_TRACKED).
          */
         get: operations["aiNativeProfileGetV1"];
         put?: never;
@@ -239,7 +239,7 @@ export interface paths {
         put?: never;
         /**
          * Record an observation (05 Save lesson)
-         * @description Effect PROPOSE_CHANGE. Appends one RECORDED observation authored by the user. 422 PROFILE_REF_NOT_RESOLVABLE when a cited run, alpha or session does not resolve for the actor; 422 OBSERVATION_VALUE_UNSOURCED when a PRESENT value cites no receipt-backed ref. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description Effect PROPOSE_CHANGE. Appends one RECORDED observation authored by the user. 422 PROFILE_REF_NOT_RESOLVABLE when a cited run, alpha or session does not resolve for the actor; 422 OBSERVATION_VALUE_UNSOURCED when a PRESENT value cites no receipt-backed ref. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-205, DX-209): while FEATURE_AI_NATIVE_READOUT is on a PRESENT value is re-read from the Evidence Hub at the cited revision (scope-only, bounded) and the stored observation carries check; 409 FINDING_REVISION_STALE, 422 FINDING_VALUE_MISMATCH / FINDING_VALUE_UNSOURCED / FINDING_REF_NOT_RESOLVABLE / STRENGTH_EVIDENCE_REQUIRED with typed details; role (default FINDING). Flag off: the S2 rule byte for byte.
          */
         post: operations["aiNativeObservationCreateV1"];
         delete?: never;
@@ -279,7 +279,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a research decision
-         * @description Effect PROPOSE_CHANGE. Appends one PROPOSED decision; acceptance is a separate operation with an expected profile revision. 422 PROFILE_REF_NOT_RESOLVABLE when an assessment or ref does not resolve. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description Effect PROPOSE_CHANGE. Appends one PROPOSED decision; acceptance is a separate operation with an expected profile revision. 422 PROFILE_REF_NOT_RESOLVABLE when an assessment or ref does not resolve. Writes one audit row. 403 and 404 share the one neutral AI_NATIVE_NOT_READABLE message. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S7-B1 (DX-207): while the readout flag is on, a decision without refs or assessments is only PAUSE / DEPRIORITIZE with a rationale (422 DECISION_EVIDENCE_REQUIRED); the response carries the derived proposed_effects and would_supersede_decision_id.
          */
         post: operations["aiNativeDecisionCreateV1"];
         delete?: never;
@@ -507,7 +507,7 @@ export interface paths {
         put?: never;
         /**
          * Create a workspace draft
-         * @description DX-118: origin BLANK (0 bytes), TEMPLATE (index.json bytes, digest pinned), PARENT_REVISION (a readable dr_ of this workspace) or REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest, else 422 DRAFT_ORIGIN_NOT_READABLE, BR-11). The built-in alpha is refused 422 DRAFT_ORIGIN_BUILT_IN. Creates revision 1 (kind CREATE). Never registers. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         * @description DX-118: origin BLANK (0 bytes), TEMPLATE (index.json bytes, digest pinned), PARENT_REVISION (a readable dr_ of this workspace) or REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest, else 422 DRAFT_ORIGIN_NOT_READABLE, BR-11). The built-in alpha is refused 422 DRAFT_ORIGIN_BUILT_IN. Creates revision 1 (kind CREATE). Never registers. Effect APPLY_WORKSPACE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message. S7-B1 (DX-211): optional research_context; the relations are written in the same transaction (same idempotency key); 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off; 422 RESEARCH_CONTEXT_NOT_RESOLVABLE.
          */
         post: operations["aiNativeDraftCreateV1"];
         delete?: never;
@@ -1124,6 +1124,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a review of a scope
+         * @description S7-B1 S7-1 (DX-202, DX-203): user request; membership, session ownership, scope resolution, the attempt cap per (session, scope) (409 REVIEW_BUDGET_EXHAUSTED, nothing written), the busy rule (409 AI_NATIVE_TASK_BUSY), evidence readiness per run through the scope-only evidence reader (409 REVIEW_EVIDENCE_NOT_READY with the reads verbatim, nothing written); then one transaction: a REVIEW task, its turns, attempt, outbox TURN_START, the review_attempts row, receipt, audit ANALYZE_BOUNDED, snapshot.invalidated REVIEW_CHANGED. The existing turn worker runs the model exchange without a Portal user. A retry is a new attempt; quantbt_runs_created is always 0. Effect ANALYZE_BOUNDED. 404 AI_NATIVE_REVIEWS_NOT_ENABLED while FEATURE_AI_NATIVE_READOUT or FEATURE_AI_NATIVE_REVIEWS is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeReviewRequestV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a review attempt
+         * @description S7-B1 S7-2 (DX-202): one attempt with its derived state (GENERATING / READY / FAILED_PROVIDER / STALE) and output; owner only. 404 AI_NATIVE_REVIEWS_NOT_ENABLED while a flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeReviewGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/readout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the readout of a session scope
+         * @description S7-B1 S7-3 (DX-200, DX-201): derived on every read from persisted rows (no upstream call); selection per DX-184 (explicit experiment, explicit run, latest experiment, pinned run, none); an unreadable selection falls back without disclosure (selection_absence). 404 AI_NATIVE_READOUT_NOT_ENABLED while FEATURE_AI_NATIVE_READOUT is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeReadoutGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/decisions/{decisionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a proposed decision
+         * @description S7-B1 S7-4 (DX-207): PROPOSED only (409 DECISION_NOT_REJECTABLE); a REJECTED state row with the optional reason and no profile revision; nothing about an assessment or hypothesis changes. Effect ACCEPT_DECISION (user only). Replay with the same idempotency key answers the stored decision. 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeDecisionRejectV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/profile-records/{recordId}/retract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retract a profile record
+         * @description S7-B1 S7-5 (DX-208): the actor's USER records and the AGENT PROPOSED records of the actor's sessions; an ACCEPTED or SUPERSEDED decision is never retracted and a record is retracted once (409 RECORD_NOT_RETRACTABLE). The user projection keeps the body with retracted; every model-facing read gets a tombstone. 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeProfileRecordRetractV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}/lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the research lineage of an alpha
+         * @description S7-B1 S7-6 (DX-210, UXB-T072): DERIVED_FROM_SOURCE (draft origin), REGISTERED_AS (registration receipt), TESTED_BY_RUN (command run link or observation run) derived on read; MOTIVATED_BY_* stored relations; the registry lifecycle verbatim from the S2 lineage reader in its own section (a registry supersedes is never a research edge). 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeResearchLineageGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/capsules/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare a refs-only capsule export
+         * @description S7-B2 S7-7 (DX-220, contract S7-B1): each ref resolved under membership, session ownership and ref access; unreadable, retracted or foreign refs are redacted and counted; target WORKSPACE_DOWNLOAD only (409 CAPSULE_TARGET_NOT_ENABLED otherwise); provider egress NONE; audit EXPORT_NEW_PROVIDER. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeCapsuleExportCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/capsules/exports/{capsuleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a capsule manifest
+         * @description S7-B2 S7-8 (DX-220, contract S7-B1): the refs-only manifest; creator only. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while the flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeCapsuleExportGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/compactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the compactions of a session
+         * @description S7-B2 S7-9 (DX-216, contract S7-B1): COMPACTION checkpoints, newest first, ids only (never turn text). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeCompactionListV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1186,7 +1366,7 @@ export interface components {
          * @description ANX-01 subset of the effect classes (01_IA §18.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes). S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE and REGISTER_DRAFT (user action only). S5-B1 adds PREPARE_EXPERIMENT (experiments.prepare, Ask + Build) and APPROVE_DISPATCH (a person only, never self-granted), placed after ANALYZE_BOUNDED.
          * @enum {unknown}
          */
-        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED" | "PREPARE_EXPERIMENT" | "APPROVE_DISPATCH" | "RUN_CONTROL" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE" | "REGISTER_DRAFT";
+        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED" | "PREPARE_EXPERIMENT" | "APPROVE_DISPATCH" | "RUN_CONTROL" | "ACCEPT_DECISION" | "EXPORT_NEW_PROVIDER" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE" | "REGISTER_DRAFT";
         /**
          * @description REPORTED = every counter came from the provider. PARTIAL = some buckets missing (totals null). NOT_REPORTED = the provider reported nothing. UNKNOWN = no receipt yet.
          * @enum {unknown}
@@ -1293,7 +1473,7 @@ export interface components {
          * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch.
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -1302,7 +1482,7 @@ export interface components {
          * @description Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable).
          * @enum {unknown}
          */
-        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL";
+        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL" | "AI_NATIVE_REASON_EVIDENCE_NOT_READY" | "AI_NATIVE_REASON_REVIEW_IN_PROGRESS" | "AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_NO_ALPHA" | "AI_NATIVE_REASON_DECISION_NOT_PROPOSED" | "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE" | "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED" | "AI_NATIVE_REASON_NO_REGISTERED_VERSION";
         /** @description 01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check. */
         ActionAffordance: {
             action_id: components["schemas"]["ActionId"];
@@ -1331,7 +1511,7 @@ export interface components {
             selection_source?: "EXPLICIT" | "LATEST_EXPERIMENT";
             selection_absence?: "SELECTION_NOT_READABLE" | null;
         };
-        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. */
+        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState). */
         SnapshotAxes: {
             task: components["schemas"]["TaskState"];
             approval: components["schemas"]["AiNativeApprovalAxis"];
@@ -1339,8 +1519,7 @@ export interface components {
             node: components["schemas"]["AiNativeNodeAxis"] | null;
             run: components["schemas"]["AiNativeRunAxis"] | null;
             evidence: components["schemas"]["AiNativeEvidenceAxis"];
-            /** @constant */
-            review: "NOT_REQUESTED";
+            review: components["schemas"]["AiNativeReviewState"];
             proposal: components["schemas"]["AiNativeProposalAxis"] | null;
             draft_validation: components["schemas"]["AiNativeDraftValidationAxis"];
             compute?: components["schemas"]["AiNativeComputeAxis"];
@@ -1392,7 +1571,7 @@ export interface components {
          * @description S2 (ANX-02): the V11 §12 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results. S4-B1 appends workspace_draft (draft.read; S4-B2 authoring.read_validation). S5-B1 appends workspace_experiment (experiments.read).
          * @enum {unknown}
          */
-        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery" | "market_context" | "analysis_results" | "workspace_draft" | "workspace_experiment";
+        ReadGroup: "alpha_source_version" | "runtime_capabilities" | "data_requested_spec" | "run_library_progress" | "evidence_claims" | "split_folds" | "search_trials" | "freeze_selection" | "execution_replay_native" | "series_episodes" | "compare_lineage" | "reports_artifacts_metadata" | "lexical_discovery" | "market_context" | "analysis_results" | "workspace_draft" | "workspace_experiment" | "workspace_profile" | "workspace_readout" | "context_checkpoint";
         /**
          * @description A historical read and a current-source read are different operations with different receipts and are never merged.
          * @enum {unknown}
@@ -1403,7 +1582,7 @@ export interface components {
          * @enum {unknown}
          */
         ReadLaneState: "PENDING_SOURCE" | "PENDING_RETENTION" | "NOT_RETAINED_LEGACY" | "NOT_RETAINED_TERMINAL";
-        /** @description S2 (ANX-02): the only envelope of a research read, persisted as the card of its tool.call.completed event. complete is false whenever a page, a budget cut or a section drop happened; absence carries the upstream typed absence verbatim (PENDING_*, NOT_PUBLISHED, NOT_APPLICABLE, a lane conflict with its lane_state, or NOT_AVAILABLE_IN_PROCESS), never a zero. */
+        /** @description S2 (ANX-02): the only envelope of a research read, persisted as the card of its tool.call.completed event. complete is false whenever a page, a budget cut or a section drop happened; absence carries the upstream typed absence verbatim (PENDING_*, NOT_PUBLISHED, NOT_APPLICABLE, a lane conflict with its lane_state, or NOT_AVAILABLE_IN_PROCESS), never a zero. S7-B1 (DX-206): indirect_evidence=true when a profiles.read / readouts.read carried a PRESENT value (its exposure then requires review). */
         AiNativeReadReceipt: {
             /** @constant */
             kind: "READ_RECEIPT";
@@ -1432,9 +1611,10 @@ export interface components {
                 detail: string;
                 lane_state?: components["schemas"]["ReadLaneState"];
             };
+            indirect_evidence?: boolean;
         };
-        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request). S5-B1 adds EXPERIMENT_PLAN (experiments.prepare). */
-        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"] | components["schemas"]["AiNativeAnalysisReceipt"] | components["schemas"]["AiNativeProposalCard"] | components["schemas"]["AiNativePreviewReceiptCard"] | components["schemas"]["AiNativeExperimentPlanCard"];
+        /** @description What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request). S5-B1 adds EXPERIMENT_PLAN (experiments.prepare). S7-B1 adds MEMORY_PROPOSAL (reviews.submit, observations.propose, decisions.propose). */
+        AiNativeToolCard: components["schemas"]["AiNativeEvidenceCard"] | components["schemas"]["AiNativeReadReceipt"] | components["schemas"]["AiNativeAnalysisReceipt"] | components["schemas"]["AiNativeProposalCard"] | components["schemas"]["AiNativePreviewReceiptCard"] | components["schemas"]["AiNativeExperimentPlanCard"] | components["schemas"]["AiNativeMemoryProposalCard"];
         /** @description Missing counters are null with availability, never 0. */
         UsageSummaryLine: {
             availability: components["schemas"]["UsageAvailability"];
@@ -1628,6 +1808,7 @@ export interface components {
             input_total_tokens: components["schemas"]["TokenCount"] | null;
             output_tokens: components["schemas"]["TokenCount"] | null;
         };
+        /** @description S7-B1 (DX-219): optional per-attempt context facts (estimates). */
         AttemptUsage: {
             attempt_id: components["schemas"]["AttemptId"];
             turn_id: components["schemas"]["TurnId"];
@@ -1636,6 +1817,7 @@ export interface components {
             /** @description Distinct (provider_request_ref, usage_revision) receipts kept after upsert. */
             receipts: number;
             counters: components["schemas"]["UsageCounters"];
+            context?: components["schemas"]["AiNativeAttemptContext"];
         };
         TaskUsage: {
             task_id: components["schemas"]["TaskId"];
@@ -1666,7 +1848,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -1800,7 +1982,7 @@ export interface components {
          * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED.
          * @enum {unknown}
          */
-        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED";
+        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED";
         SnapshotInvalidatedPayload: {
             snapshot_revision: components["schemas"]["SnapshotRevision"];
             reason_code: components["schemas"]["InvalidationReason"];
@@ -2053,10 +2235,10 @@ export interface components {
         /** @enum {unknown} */
         DecisionKind: "CONTINUE" | "PAUSE" | "DEPRIORITIZE" | "REVISE" | "ACCEPT_FOR_NEXT_TEST";
         /**
-         * @description Monotonic PROPOSED → ACCEPTED → SUPERSEDED, one append-only state row each.
+         * @description Monotonic PROPOSED → ACCEPTED → SUPERSEDED, one append-only state row each. S7-B1 (DX-207): REJECTED (terminal, no profile revision, optional reason).
          * @enum {unknown}
          */
-        DecisionState: "PROPOSED" | "ACCEPTED" | "SUPERSEDED";
+        DecisionState: "PROPOSED" | "ACCEPTED" | "SUPERSEDED" | "REJECTED";
         /** @enum {unknown} */
         ExposureChannel: "TOOL" | "PROMPT" | "CARD" | "SUMMARY";
         /**
@@ -2064,7 +2246,7 @@ export interface components {
          * @enum {unknown}
          */
         ExposurePolicy: "EXPOSED" | "EXPOSURE_REQUIRES_REVIEW";
-        /** @description V11 §17.4 Observation, append-only. A PRESENT value must cite at least one receipt-backed ref (422 OBSERVATION_VALUE_UNSOURCED). */
+        /** @description V11 §17.4 Observation, append-only. A PRESENT value must cite at least one receipt-backed ref (422 OBSERVATION_VALUE_UNSOURCED). S7-B1 (DX-205, DX-208, DX-209): role, check and retracted are emitted only while FEATURE_AI_NATIVE_READOUT is on. */
         AiNativeObservation: {
             /** @constant */
             kind: "OBSERVATION";
@@ -2081,8 +2263,11 @@ export interface components {
             author: components["schemas"]["AiNativeRecordAuthor"];
             review_status: components["schemas"]["RecordReviewStatus"];
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            role?: components["schemas"]["AiNativeObservationRole"];
+            check?: components["schemas"]["AiNativeValueCheck"] | null;
+            retracted?: components["schemas"]["AiNativeRecordRetracted"] | null;
         };
-        /** @description V11 §17.4 Assessment, append-only; evidence_status and review_status are separate axes. */
+        /** @description V11 §17.4 Assessment, append-only; evidence_status and review_status are separate axes. S7-B1 (DX-208): retracted while the readout flag is on. */
         AiNativeAssessment: {
             /** @constant */
             kind: "ASSESSMENT";
@@ -2099,8 +2284,9 @@ export interface components {
             refs: components["schemas"]["AiNativeProfileRef"][];
             author: components["schemas"]["AiNativeRecordAuthor"];
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            retracted?: components["schemas"]["AiNativeRecordRetracted"] | null;
         };
-        /** @description V11 §17.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it. */
+        /** @description V11 §17.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it. S7-B1 (DX-207, DX-208): REJECTED state with rejected; derived proposed_effects and would_supersede_decision_id; retracted (readout flag on). */
         AiNativeDecision: {
             /** @constant */
             kind: "DECISION";
@@ -2117,6 +2303,10 @@ export interface components {
             accepted_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
             profile_revision: components["schemas"]["ProfileRevisionId"] | null;
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            rejected?: components["schemas"]["AiNativeDecisionRejected"] | null;
+            proposed_effects?: components["schemas"]["AiNativeDecisionProposedEffects"];
+            would_supersede_decision_id?: string | null;
+            retracted?: components["schemas"]["AiNativeRecordRetracted"] | null;
         };
         /** @description V11 §17.6 exposure ledger row: one delivery of a read into a model context, written server-side in the transaction that persists the tool.call.completed card; never written from the UI. */
         AiNativeExposure: {
@@ -2138,7 +2328,7 @@ export interface components {
             delivered_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             policy: components["schemas"]["ExposurePolicy"];
         };
-        /** @description Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only. */
+        /** @description Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only. S7-B1 (DX-209, DX-212): strengths / limits id lists, exposure_units and inherited_exposures (readout flag on). */
         AiNativeAlphaProfile: {
             /** @constant */
             schema_version: "ai_native.alpha_profile.v1";
@@ -2153,6 +2343,10 @@ export interface components {
             complete: boolean;
             continuation: string | null;
             etag: string;
+            strengths?: components["schemas"]["ObservationId"][];
+            limits?: components["schemas"]["ObservationId"][];
+            exposure_units?: components["schemas"]["AiNativeExposureUnit"][];
+            inherited_exposures?: components["schemas"]["AiNativeExposureUnit"][];
         };
         /** @description One page of a session's exposure ledger, newest first, at most 50 rows; same page rules as the profile. */
         AiNativeExposurePage: {
@@ -2165,7 +2359,7 @@ export interface components {
             continuation: string | null;
             etag: string;
         };
-        /** @description The observation minus the server fields (kind, record_id, workspace_id, author, review_status, created_at_utc_ms). idempotency_key is optional: when sent, a replay answers the stored record. */
+        /** @description The observation minus the server fields (kind, record_id, workspace_id, author, review_status, created_at_utc_ms). idempotency_key is optional: when sent, a replay answers the stored record. S7-B1 (DX-209): optional role (404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off). */
         AiNativeObservationCreateRequest: {
             alpha_id: components["schemas"]["AlphaId"];
             run_id: components["schemas"]["Ref"] | null;
@@ -2176,6 +2370,7 @@ export interface components {
             scope: components["schemas"]["AiNativeRecordScope"];
             refs: components["schemas"]["AiNativeProfileRef"][];
             idempotency_key?: components["schemas"]["IdempotencyKey"];
+            role?: components["schemas"]["AiNativeObservationRole"];
         };
         /** @description The assessment minus the server fields (kind, record_id, workspace_id, review_status, author, created_at_utc_ms). */
         AiNativeAssessmentCreateRequest: {
@@ -3052,11 +3247,13 @@ export interface components {
             created_at_utc_ms: number;
             candidate_text: string;
         };
+        /** @description S7-B1 (DX-211): optional research_context (404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off; 422 RESEARCH_CONTEXT_NOT_RESOLVABLE). */
         AiNativeDraftCreateRequest: {
             origin: components["schemas"]["AiNativeDraftOriginRequest"];
             alpha_id?: components["schemas"]["AiNativeDraftAlphaId"];
             session_id?: components["schemas"]["SessionId"];
             idempotency_key: components["schemas"]["IdempotencyKey"];
+            research_context?: components["schemas"]["AiNativeDraftResearchContext"];
         };
         AiNativeDraftRevisionCreateRequest: {
             expected_head_revision_id: components["schemas"]["AiNativeDraftRevisionId"];
@@ -4402,6 +4599,584 @@ export interface components {
             reason: string;
             idempotency_key: components["schemas"]["IdempotencyKey"];
         };
+        /** @description S7-B1 (DX-221): a review attempt id `rvw_…`. */
+        AiNativeReviewId: string;
+        /** @description S7-B1 (DX-221): a stated research relation id `rel_…`. */
+        AiNativeResearchRelationId: string;
+        /** @description S7-B1 (DX-221): a record retraction id `rtr_…`. */
+        AiNativeRetractionId: string;
+        /** @description S7-B1 (DX-221): a capsule export id `cap_…`. */
+        AiNativeCapsuleId: string;
+        /**
+         * @description S7-B1 (DX-202): the review axis, derived on read: NOT_REQUESTED (no attempt), WAITING_EVIDENCE (a run bound, no AVAILABLE read), GENERATING, READY, FAILED_PROVIDER, STALE (a newer evidence revision of a scoped run was persisted).
+         * @enum {string}
+         */
+        AiNativeReviewState: "NOT_REQUESTED" | "WAITING_EVIDENCE" | "GENERATING" | "READY" | "FAILED_PROVIDER" | "STALE";
+        /**
+         * @description S7-B1 (DX-204): the deterministic checks of a finding submission.
+         * @enum {string}
+         */
+        AiNativeFindingCheck: "REF_RESOLVABLE" | "HUB_REVISION_MATCH" | "VALUE_MATCH" | "SUPPORT_HAS_PRESENT_EVIDENCE" | "FIXED_WINDOW_NO_FOLD" | "REUSE_COUNTED_ONCE";
+        /**
+         * @description S7-B1 (DX-209): what an observation is to the profile (default FINDING); STRENGTH needs PRESENT evidence.
+         * @enum {string}
+         */
+        AiNativeObservationRole: "FINDING" | "STRENGTH" | "LIMIT";
+        /** @description S7-B1 (DX-205): how a stored PRESENT value was admitted: HUB_REVISION_MATCH (re-read from the Evidence Hub at the cited revision) or RECEIPT_READ_AT (the S2 receipt rule). */
+        AiNativeValueCheck: {
+            /** @enum {string} */
+            method: "HUB_REVISION_MATCH" | "RECEIPT_READ_AT";
+            revision: string | null;
+            checked_at_utc_ms: number | null;
+        };
+        /** @description S7-B1 (DX-208): the retraction of a record as the user projection shows it (the body stays; model-facing reads get a tombstone). */
+        AiNativeRecordRetracted: {
+            retraction_id: components["schemas"]["AiNativeRetractionId"];
+            actor_user_id: string;
+            reason: string;
+            at_utc_ms: number;
+        };
+        /** @description S7-B1 (DX-207): who rejected a PROPOSED decision, why, when. */
+        AiNativeDecisionRejected: {
+            actor_user_id: string;
+            reason: string | null;
+            at_utc_ms: number;
+        };
+        /** @description S7-B1 (DX-207, C07): derived constants, never accepted from a client: a decision updates research priority only. */
+        AiNativeDecisionProposedEffects: {
+            /** @constant */
+            update_research_priority: true;
+            /** @constant */
+            mark_hypothesis_rejected: false;
+            /** @constant */
+            mutate_alpha_source: false;
+            /** @constant */
+            start_new_runs: false;
+        };
+        /** @description S7-B1 (DX-212): one evaluation unit per (run, lane) of the exposure ledger; holdout is NOT_TRACKED (never claimed untouched); inherited_from names the ancestor source of an inherited unit. */
+        AiNativeExposureUnit: {
+            run_id: components["schemas"]["Ref"];
+            lane: components["schemas"]["ReadLane"] | null;
+            rows: number;
+            /** @enum {string} */
+            policy: "EXPOSED" | "EXPOSURE_REQUIRES_REVIEW";
+            /** @constant */
+            holdout: "NOT_TRACKED";
+            inherited_from: {
+                alpha_id: components["schemas"]["Ref"] | null;
+                alpha_version_id: string | null;
+                draft_id: string | null;
+            } | null;
+        };
+        /** @description S7-B1 (DX-204, DX-206): the card of reviews.submit / observations.propose / decisions.propose: record ids, kinds, review status, check outcomes; no metric value, no href. */
+        AiNativeMemoryProposalCard: {
+            /** @constant */
+            kind: "MEMORY_PROPOSAL";
+            records: {
+                record_id: string;
+                /** @enum {string} */
+                kind: "OBSERVATION" | "ASSESSMENT" | "DECISION";
+                /** @enum {string} */
+                review_status: "RECORDED" | "PROPOSED";
+                state: ("PROPOSED" | "ACCEPTED" | "SUPERSEDED" | "REJECTED") | null;
+            }[];
+            review_id: components["schemas"]["AiNativeReviewId"] | null;
+            checks: {
+                check: components["schemas"]["AiNativeFindingCheck"];
+                /** @enum {string} */
+                outcome: "PASS" | "REFUSED";
+                code: components["schemas"]["ReasonCode"] | null;
+            }[];
+        };
+        /** @description S7-B1 (DX-219, schema for B2): the context facts of one model attempt; token figures are estimates. */
+        AiNativeAttemptContext: {
+            instruction_pack_ref: components["schemas"]["Ref"];
+            skill_refs: components["schemas"]["Ref"][];
+            runtime_pack_ref: components["schemas"]["Ref"] | null;
+            tool_subset_ref: components["schemas"]["Ref"];
+            prefix_fingerprint: components["schemas"]["Digest"] | null;
+            /** @enum {string} */
+            prefix_change: "FIRST_ATTEMPT" | "NONE" | "POLICY_PACK" | "TOOL_SUBSET" | "SKILLS" | "REFERENCE_DATA" | "COMPACTION";
+            cache_policy_ref: components["schemas"]["Ref"];
+            /** @enum {string} */
+            reuse_intent: "NORMAL_WORKFLOW_ONLY" | "NO_REUSE";
+            compaction_checkpoint_id: components["schemas"]["CheckpointId"] | null;
+            token_estimate_total: number;
+            /** @constant */
+            estimate: true;
+        };
+        /** @description S7-B1 (DX-211): the stated motivation of a child draft (a decision and / or observations of this workspace); stored as research relations in the create transaction; the child carries no run, evidence, claim, grant or exposure of them. */
+        AiNativeDraftResearchContext: {
+            decision_id?: components["schemas"]["DecisionId"];
+            observation_ids?: components["schemas"]["ObservationId"][];
+        };
+        /** @description S7-B1 (DX-202): the runs a review covers (1..9), resolved server-side. */
+        AiNativeReviewScope: {
+            experiment_id: components["schemas"]["AiNativeExperimentId"] | null;
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"] | null;
+            node_id: components["schemas"]["AiNativePlanNodeId"] | null;
+            run_ids: components["schemas"]["AiNativeQuantbtRunId"][];
+            lane: components["schemas"]["ReadLane"] | null;
+        };
+        /** @description S7-B1 (S7-1): a review request; the scope is resolved server-side (membership, session ownership, the experiment's head and links). */
+        AiNativeReviewRequest: {
+            session_id: components["schemas"]["SessionId"];
+            scope: {
+                experiment_id?: components["schemas"]["AiNativeExperimentId"];
+                node_id?: components["schemas"]["AiNativePlanNodeId"];
+                run_ids?: components["schemas"]["AiNativeQuantbtRunId"][];
+            };
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S7-B1 (DX-202): one evidence readiness read of a review request, verbatim. */
+        AiNativeReviewEvidenceRead: {
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            revision: string | null;
+            /** @enum {string} */
+            readiness: "COMPLETE" | "PARTIAL" | "NOT_READY" | "NOT_READABLE" | "UNAVAILABLE";
+            availability_state: ("AVAILABLE" | "NOT_PUBLISHED" | "PENDING_SOURCE_CALLBACK" | "LEGACY_METADATA_ONLY" | "NOT_APPLICABLE") | null;
+        };
+        /** @description S7-B1 (DX-204): the outcome of one check. */
+        AiNativeFindingCheckResult: {
+            check: components["schemas"]["AiNativeFindingCheck"];
+            /** @enum {string} */
+            outcome: "PASS" | "REFUSED";
+            code: components["schemas"]["ReasonCode"] | null;
+        };
+        /** @description S7-B1 (DX-204): the one accepted submission of an attempt; prose is UNVERIFIED (not machine-checked). */
+        AiNativeReviewOutput: {
+            observation_ids: components["schemas"]["ObservationId"][];
+            assessment_id: components["schemas"]["AssessmentId"] | null;
+            decision_id: components["schemas"]["DecisionId"] | null;
+            keep: {
+                text: string;
+                refs: string[];
+            }[];
+            limits: {
+                text: string;
+                refs: string[];
+            }[];
+            next_test: {
+                question: string;
+                reason: string;
+                refs: string[];
+            } | null;
+            checks: components["schemas"]["AiNativeFindingCheckResult"][];
+            /** @constant */
+            prose: "UNVERIFIED";
+        };
+        /** @description S7-B1 (S7-2): one review attempt with its derived state; READY and STALE carry their output. */
+        AiNativeReviewAttempt: {
+            /** @constant */
+            schema_version: "ai_native.review_attempt_detail.v1";
+            review_id: components["schemas"]["AiNativeReviewId"];
+            session_id: components["schemas"]["SessionId"];
+            task_id: components["schemas"]["TaskId"];
+            turn_id: components["schemas"]["TurnId"];
+            ordinal: number;
+            scope: components["schemas"]["AiNativeReviewScope"];
+            evidence_read: components["schemas"]["AiNativeReviewEvidenceRead"][];
+            state: components["schemas"]["AiNativeReviewState"];
+            state_reason_code: components["schemas"]["ReasonCode"] | null;
+            output: components["schemas"]["AiNativeReviewOutput"] | null;
+            created_at_utc_ms: number;
+        };
+        /** @description S7-B1 (S7-1): 202 receipt of a review request (200 with replayed=true on an identical retry); no QuantBT run is ever created. */
+        AiNativeReviewAttemptReceipt: {
+            /** @constant */
+            schema_version: "ai_native.review_attempt.v1";
+            review_id: components["schemas"]["AiNativeReviewId"];
+            ordinal: number;
+            task_id: components["schemas"]["TaskId"];
+            turn_id: components["schemas"]["TurnId"];
+            /** @constant */
+            state: "GENERATING";
+            /** @constant */
+            quantbt_runs_created: 0;
+            replayed: boolean;
+        };
+        /** @description S7-B1 (DX-200): the scope a readout describes (0..9 runs). */
+        AiNativeReadoutScope: {
+            experiment_id: components["schemas"]["AiNativeExperimentId"] | null;
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"] | null;
+            node_id: components["schemas"]["AiNativePlanNodeId"] | null;
+            run_ids: components["schemas"]["AiNativeQuantbtRunId"][];
+            lane: components["schemas"]["ReadLane"] | null;
+        };
+        /** @description S7-B1 (DX-200): the experiment question / hypothesis verbatim, or NOT_RECORDED. */
+        AiNativeReadoutQuestion: {
+            text: string;
+            /** @enum {string} */
+            from: "EXPERIMENT_QUESTION" | "EXPERIMENT_HYPOTHESIS";
+        } | {
+            /** @constant */
+            absence: "NOT_RECORDED";
+        };
+        /** @description S7-B1 (DX-200): one node of the head revision with its state and run. */
+        AiNativeReadoutNode: {
+            node_id: components["schemas"]["AiNativePlanNodeId"];
+            node_key: string;
+            label: string | null;
+            disposition: components["schemas"]["AiNativeNodeDisposition"];
+            state: components["schemas"]["AiNativeNodeState"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"] | null;
+            link_kind: ("NEW" | "REUSE") | null;
+            /** @description S7-B2-F1 (A2 request): the S6 plan node's skip_reason verbatim; null when the node carries none. Additive: optional for older readers. */
+            skip_reason?: string | null;
+        };
+        /** @description S7-B1 (UXB-T080): a run listed once with every node that uses it. */
+        AiNativeReadoutRun: {
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            /** @enum {string} */
+            link_kind: "NEW" | "REUSE";
+            node_keys: string[];
+        };
+        /** @description S7-B1 (DX-200): the S6 counts verbatim (DX-181). */
+        AiNativeReadoutCounts: {
+            planned_nodes: number;
+            reused_nodes: number;
+            admitted_new_runs: number;
+            not_started_nodes: number;
+            skipped_nodes: number;
+            unresolved_nodes: number;
+            failed_nodes: number;
+        };
+        /** @description S7-B1 (DX-200): what ran (counts null for a probe), or NO_EXPERIMENT with the pinned run. */
+        AiNativeReadoutRan: {
+            counts: components["schemas"]["AiNativeReadoutCounts"] | null;
+            nodes: components["schemas"]["AiNativeReadoutNode"][];
+            runs: components["schemas"]["AiNativeReadoutRun"][];
+        } | {
+            /** @constant */
+            absence: "NO_EXPERIMENT";
+            run_ids: components["schemas"]["AiNativeQuantbtRunId"][];
+        };
+        /** @description S7-B1 (DX-200): a PRESENT value of a non-retracted observation of the scope's runs with the check that admitted it; never a value from a card, a chart or model text. */
+        AiNativeReadoutSourced: {
+            record_id: components["schemas"]["ObservationId"];
+            run_id: string | null;
+            value: {
+                /** @constant */
+                state: "PRESENT";
+                metric_id: string;
+                value_decimal: string;
+                unit: string;
+                evidence_ref: string;
+            };
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            check: components["schemas"]["AiNativeValueCheck"];
+            /** @enum {string} */
+            author_source: "USER" | "AGENT";
+            /** @enum {string} */
+            review_status: "RECORDED" | "PROPOSED";
+        };
+        /** @description S7-B1 (DX-200): the plan comparisons verbatim (DX-169), or a typed absence. */
+        AiNativeReadoutComparisons: components["schemas"]["AiNativeBatchComparison"][] | {
+            /** @enum {string} */
+            absence: "SINGLE_NODE_NO_COMPARATOR" | "NO_EXPERIMENT";
+        };
+        /** @description S7-B1 (DX-201): one deterministic diagnosis row; mechanism and counter-evidence are the review's. */
+        AiNativeDiagnosisRow: {
+            /** @enum {string} */
+            check: "EXECUTION" | "EVIDENCE" | "COMPARABILITY" | "REUSE" | "SAMPLE" | "COST_VARIED" | "EXPOSURE";
+            /** @enum {string} */
+            status: "OK" | "ISSUE" | "NOT_EVALUATED" | "NOT_APPLICABLE";
+            basis: components["schemas"]["ReasonCode"][];
+            refs: string[];
+        };
+        /**
+         * @description S7-B1 (DX-200): the deterministic limit codes a readout may state.
+         * @enum {string}
+         */
+        AiNativeReadoutLimit: "FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM" | "ONE_TRIAL_PER_NODE" | "REUSED_RUN_NOT_INDEPENDENT" | "CONFOUNDED_PAIR" | "REUSE_SNAPSHOT_NOT_RE_RESOLVED" | "EVIDENCE_PENDING" | "REVIEW_PROSE_NOT_MACHINE_CHECKED";
+        /** @description S7-B1 (DX-202): the review state of the scope with its budget and the latest output. */
+        AiNativeReadoutReview: {
+            state: components["schemas"]["AiNativeReviewState"];
+            review_id: components["schemas"]["AiNativeReviewId"] | null;
+            ordinal: number | null;
+            state_reason_code: components["schemas"]["ReasonCode"] | null;
+            stale_reason: "EVIDENCE_REVISION_CHANGED" | null;
+            budget: {
+                used: number;
+                limit: number;
+            };
+            output: components["schemas"]["AiNativeReviewOutput"] | null;
+        };
+        /** @description S7-B1 (S7-3, DX-200): derived on every read from persisted rows; never stored, never an upstream call (Q-18). Typed absences, never 0. */
+        AiNativeReadout: {
+            /** @constant */
+            schema_version: "ai_native.readout.v1";
+            session_id: components["schemas"]["SessionId"];
+            scope: components["schemas"]["AiNativeReadoutScope"];
+            /** @enum {string} */
+            selection_source: "EXPLICIT" | "LATEST_EXPERIMENT" | "PINNED_RUN" | "NONE";
+            selection_absence: "SELECTION_NOT_READABLE" | null;
+            source_kind: components["schemas"]["AiNativeExperimentRuntime"] | null;
+            question: components["schemas"]["AiNativeReadoutQuestion"];
+            ran: components["schemas"]["AiNativeReadoutRan"];
+            sourced: components["schemas"]["AiNativeReadoutSourced"][];
+            comparisons: components["schemas"]["AiNativeReadoutComparisons"];
+            diagnosis: components["schemas"]["AiNativeDiagnosisRow"][];
+            limits: components["schemas"]["AiNativeReadoutLimit"][];
+            exposure: components["schemas"]["AiNativeExposureUnit"][];
+            review: components["schemas"]["AiNativeReadoutReview"];
+            as_of_utc_ms: number;
+            complete: boolean;
+            etag: string;
+        };
+        /**
+         * @description S7-B1 (DX-210): the stored motivations.
+         * @enum {string}
+         */
+        AiNativeResearchRelationKind: "MOTIVATED_BY_DECISION" | "MOTIVATED_BY_OBSERVATION";
+        /** @description S7-B1 (DX-210): a stated motivation; derived edges are never stored. */
+        AiNativeResearchRelation: {
+            relation_id: components["schemas"]["AiNativeResearchRelationId"];
+            kind: components["schemas"]["AiNativeResearchRelationKind"];
+            from: {
+                /** @enum {string} */
+                kind: "DRAFT" | "OBSERVATION" | "ASSESSMENT" | "DECISION";
+                id: string;
+            };
+            to: {
+                /** @enum {string} */
+                kind: "DECISION" | "OBSERVATION";
+                id: string;
+            };
+            actor_user_id: string;
+            /** @enum {string} */
+            author_source: "USER" | "AGENT";
+            created_at_utc_ms: number;
+        };
+        /** @description S7-B1 (DX-210): a lineage node. */
+        AiNativeResearchLineageNode: {
+            /** @enum {string} */
+            kind: "REGISTERED_VERSION" | "WORKSPACE_DRAFT" | "RUN";
+            id: string;
+            label: string | null;
+            digest: string | null;
+            registration_state: ("NOT_REGISTERED" | "DRAFT") | null;
+        };
+        /** @description S7-B1 (DX-210): a research edge with its basis; supports / contradicts edges do not exist. */
+        AiNativeResearchEdge: {
+            /** @enum {string} */
+            kind: "DERIVED_FROM_SOURCE" | "REGISTERED_AS" | "TESTED_BY_RUN" | "MOTIVATED_BY_DECISION" | "MOTIVATED_BY_OBSERVATION";
+            from: {
+                /** @enum {string} */
+                kind: "REGISTERED_VERSION" | "WORKSPACE_DRAFT" | "RUN" | "DECISION" | "OBSERVATION";
+                id: string;
+            };
+            to: {
+                /** @enum {string} */
+                kind: "REGISTERED_VERSION" | "WORKSPACE_DRAFT" | "RUN" | "DECISION" | "OBSERVATION";
+                id: string;
+            };
+            /** @enum {string} */
+            basis: "DRAFT_ORIGIN" | "REGISTRATION_RECEIPT" | "COMMAND_RUN_LINK" | "OBSERVATION_RUN" | "STORED_RELATION";
+        };
+        /** @description S7-B1 (UXB-T072): the registry lineage as the S2 reader returned it, never converted into a research edge. */
+        AiNativeRegistryLifecycle: {
+            receipt: components["schemas"]["AiNativeReadReceipt"];
+            body: {
+                [key: string]: unknown;
+            };
+        } | {
+            absence: components["schemas"]["ReasonCode"];
+            detail: string;
+        };
+        /** @description S7-B1 (S7-6): research edges derived on read, the registry lifecycle apart. */
+        AiNativeResearchLineage: {
+            /** @constant */
+            schema_version: "ai_native.research_lineage.v1";
+            alpha_id: components["schemas"]["Ref"];
+            nodes: components["schemas"]["AiNativeResearchLineageNode"][];
+            research_edges: components["schemas"]["AiNativeResearchEdge"][];
+            registry_lifecycle: components["schemas"]["AiNativeRegistryLifecycle"];
+            source_kind: components["schemas"]["EvidenceSourceKind"] | null;
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
+        /** @description S7-B1 (S7-5): the receipt of one retraction (one per record). */
+        AiNativeRecordRetraction: {
+            /** @constant */
+            schema_version: "ai_native.record_retraction.v1";
+            retraction_id: components["schemas"]["AiNativeRetractionId"];
+            record_id: string;
+            actor_user_id: string;
+            reason: string;
+            at_utc_ms: number;
+        };
+        /** @description S7-B1 (S7-5): retract a record. */
+        AiNativeRecordRetractRequest: {
+            reason: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S7-B1 (S7-4): reject a PROPOSED decision. */
+        AiNativeDecisionRejectRequest: {
+            reason?: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S7-B1: the module refusal plus typed details (evidence reads on 409 REVIEW_EVIDENCE_NOT_READY, the budget on 409 REVIEW_BUDGET_EXHAUSTED, check / field_path / metric_id / revisions on a finding refusal). Never database text. */
+        AiNativeMemoryError: {
+            error: {
+                code: string;
+                message: string;
+            };
+            request_id: string;
+            details?: {
+                evidence_read?: components["schemas"]["AiNativeReviewEvidenceRead"][];
+                budget?: {
+                    used: number;
+                    limit: number;
+                };
+                check?: components["schemas"]["AiNativeFindingCheck"];
+                field_path?: string;
+                metric_id?: string;
+                expected_revision?: string | null;
+                read_revision?: string | null;
+                review_id?: components["schemas"]["AiNativeReviewId"];
+            };
+        };
+        /**
+         * @description S7-B1 (DX-220, schema for B2): capsule targets; only WORKSPACE_DOWNLOAD is enabled (others 409 CAPSULE_TARGET_NOT_ENABLED).
+         * @enum {string}
+         */
+        AiNativeCapsuleTarget: "WORKSPACE_DOWNLOAD" | "PROVIDER" | "EXTERNAL_RECIPIENT";
+        /**
+         * @description S7-B1 (DX-220): why a ref was redacted.
+         * @enum {string}
+         */
+        AiNativeCapsuleRedactionReason: "NOT_READABLE" | "RETRACTED" | "OTHER_WORKSPACE" | "LIMIT_EXCEEDED";
+        /** @description S7-B1 (S7-7): a refs-only capsule export request. */
+        AiNativeCapsuleExportRequest: {
+            session_id: components["schemas"]["SessionId"];
+            selection: {
+                alpha_id: components["schemas"]["Ref"];
+                experiment_ids: components["schemas"]["AiNativeExperimentId"][];
+                run_ids: components["schemas"]["AiNativeQuantbtRunId"][];
+                record_ids: string[];
+                include_decisions: boolean;
+            };
+            target: components["schemas"]["AiNativeCapsuleTarget"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S7-B1 (S7-8): the refs-only manifest; never text bodies, values, source bytes or bars. */
+        AiNativeCapsuleManifest: {
+            /** @constant */
+            schema_version: "ai_native.capsule_manifest.v1";
+            capsule_id: components["schemas"]["AiNativeCapsuleId"];
+            session_id: components["schemas"]["SessionId"];
+            alpha_id: components["schemas"]["Ref"];
+            refs: {
+                /** @enum {string} */
+                kind: "OBSERVATION" | "ASSESSMENT" | "DECISION" | "EXPERIMENT" | "PLAN_REVISION" | "RUN" | "ALPHA_VERSION" | "WORKSPACE_DRAFT";
+                id: string;
+                state: string | null;
+                body_digest: components["schemas"]["Digest"] | null;
+            }[];
+            source_refs: {
+                ref: string;
+                digest: components["schemas"]["Digest"];
+            }[];
+            protocol_kinds: ("FIXED_WINDOW_PROBE" | "FIXED_WINDOW_BATCH")[];
+            evidence_scope: {
+                run_id: components["schemas"]["AiNativeQuantbtRunId"];
+                lane: components["schemas"]["ReadLane"] | null;
+                revision: string | null;
+            }[];
+            plan_revisions: {
+                plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+                requested_spec_digests: string[];
+            }[];
+            limit_codes: string[];
+            exposure_policy_counts: {
+                exposed: number;
+                requires_review: number;
+            };
+            redactions: {
+                count: number;
+                by_reason: {
+                    NOT_READABLE: number;
+                    RETRACTED: number;
+                    OTHER_WORKSPACE: number;
+                    LIMIT_EXCEEDED: number;
+                };
+            };
+            manifest_digest: components["schemas"]["Digest"];
+            created_at_utc_ms: number;
+        };
+        /** @description S7-B1 (S7-7): the export receipt; provider egress NONE. */
+        AiNativeCapsuleExportReceipt: {
+            /** @constant */
+            schema_version: "ai_native.capsule_export.v1";
+            capsule_id: components["schemas"]["AiNativeCapsuleId"];
+            manifest_digest: components["schemas"]["Digest"];
+            ref_count: number;
+            redacted_count: number;
+            /** @constant */
+            target: "WORKSPACE_DOWNLOAD";
+            egress: {
+                /** @constant */
+                provider_egress: "NONE";
+            };
+            actor_user_id: string;
+            created_at_utc_ms: number;
+            replayed: boolean;
+        };
+        /** @description S7-B1 (DX-216, schema for B2): the structured working state of a compaction (ids only). */
+        AiNativeCompactionWorkingState: {
+            pinned_refs: components["schemas"]["ContextRef"][];
+            experiment_ids: string[];
+            plan_revision_ids: string[];
+            approval_ids: string[];
+            command_ids: string[];
+            records: {
+                record_id: string;
+                /** @enum {string} */
+                kind: "OBSERVATION" | "ASSESSMENT" | "DECISION";
+                state: ("PROPOSED" | "ACCEPTED" | "SUPERSEDED" | "REJECTED") | null;
+                review_status: ("RECORDED" | "PROPOSED") | null;
+                retracted: boolean;
+            }[];
+            tool_receipts: {
+                tool_call_id: string;
+                operation_id: string;
+                ref: string;
+            }[];
+        };
+        /** @description S7-B1 (DX-216): one COMPACTION checkpoint (ids only, never turn text). */
+        AiNativeCompaction: {
+            checkpoint_id: components["schemas"]["CheckpointId"];
+            task_id: components["schemas"]["TaskId"];
+            turn_id: components["schemas"]["TurnId"];
+            created_at_utc_ms: number;
+            covers: {
+                from_turn_id: components["schemas"]["TurnId"];
+                through_turn_id: components["schemas"]["TurnId"];
+                turn_count: number;
+            };
+            previous_compaction_id: components["schemas"]["CheckpointId"] | null;
+            working_state: components["schemas"]["AiNativeCompactionWorkingState"];
+            exposure_closure: {
+                exposure_count: number;
+                policy: components["schemas"]["ExposurePolicy"];
+                truncated: boolean;
+            };
+            digest: components["schemas"]["Digest"];
+        };
+        /** @description S7-B1 (S7-9): a page of compactions. */
+        AiNativeCompactionPage: {
+            /** @constant */
+            schema_version: "ai_native.compaction_page.v1";
+            session_id: components["schemas"]["SessionId"];
+            items: components["schemas"]["AiNativeCompaction"][];
+            as_of_utc_ms: number;
+            complete: boolean;
+            continuation: string | null;
+            etag: string;
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -4447,6 +5222,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AiNativeExperimentsError"];
+            };
+        };
+        /** @description Typed memory refusal (S7): 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_READOUT_NOT_ENABLED / AI_NATIVE_REVIEWS_NOT_ENABLED / AI_NATIVE_CAPSULES_NOT_ENABLED when a flag is off), 409 AI_NATIVE_TASK_BUSY / REVIEW_EVIDENCE_NOT_READY / REVIEW_BUDGET_EXHAUSTED / REVIEW_ALREADY_SUBMITTED / FINDING_REVISION_STALE / DECISION_NOT_REJECTABLE / RECORD_NOT_RETRACTABLE / CAPSULE_TARGET_NOT_ENABLED / AI_NATIVE_IDEMPOTENCY_CONFLICT, 422 REVIEW_SCOPE_INVALID / FINDING_* / STRENGTH_EVIDENCE_REQUIRED / DECISION_EVIDENCE_REQUIRED / RESEARCH_CONTEXT_NOT_RESOLVABLE / CAPSULE_SELECTION_INVALID / CAPSULE_TOO_LARGE, 503 unavailable. */
+        AiNativeMemoryError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AiNativeMemoryError"];
             };
         };
     };
@@ -4513,6 +5297,14 @@ export interface components {
         SnapshotExperimentIdQuery: components["schemas"]["AiNativeExperimentId"];
         /** @description S6-B1 (DX-184): explicit selected node of the selected experiment's head revision; unreadable falls back. */
         SnapshotNodeIdQuery: components["schemas"]["AiNativePlanNodeId"];
+        ReviewId: components["schemas"]["AiNativeReviewId"];
+        /** @description S7-B1: an observation, assessment or decision id. */
+        ProfileRecordId: string;
+        CapsuleId: components["schemas"]["AiNativeCapsuleId"];
+        /** @description S7-B1 (DX-200): an explicit run of this session (pinned or linked); unreadable falls back without disclosure. */
+        ReadoutRunIdQuery: components["schemas"]["AiNativeQuantbtRunId"];
+        /** @description S7-B1: opaque continuation of the previous page; absent on the first page. */
+        MemoryCursor: string;
     };
     requestBodies: never;
     headers: never;
@@ -5006,8 +5798,8 @@ export interface operations {
             401: components["responses"]["AiNativeError"];
             403: components["responses"]["AiNativeError"];
             404: components["responses"]["AiNativeError"];
-            409: components["responses"]["AiNativeError"];
-            422: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
             503: components["responses"]["AiNativeError"];
         };
     };
@@ -5075,7 +5867,7 @@ export interface operations {
             403: components["responses"]["AiNativeError"];
             404: components["responses"]["AiNativeError"];
             409: components["responses"]["AiNativeError"];
-            422: components["responses"]["AiNativeError"];
+            422: components["responses"]["AiNativeMemoryError"];
             503: components["responses"]["AiNativeError"];
         };
     };
@@ -6962,6 +7754,376 @@ export interface operations {
             409: components["responses"]["AiNativeExperimentsError"];
             422: components["responses"]["AiNativeExperimentsError"];
             503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeReviewRequestV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an identical earlier request (replayed=true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeReviewAttemptReceipt"];
+                };
+            };
+            /** @description Review attempt accepted (GENERATING) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeReviewAttemptReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeReviewGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a review attempt */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeReviewAttempt"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeReadoutGetV1: {
+        parameters: {
+            query?: {
+                /** @description S6-B1 (DX-184): explicit selected experiment; checked server-side (membership + session ownership); an unreadable selection falls back without disclosing existence. */
+                experiment_id?: components["parameters"]["SnapshotExperimentIdQuery"];
+                /** @description S6-B1 (DX-184): explicit selected node of the selected experiment's head revision; unreadable falls back. */
+                node_id?: components["parameters"]["SnapshotNodeIdQuery"];
+                /** @description S7-B1 (DX-200): an explicit run of this session (pinned or linked); unreadable falls back without disclosure. */
+                run_id?: components["parameters"]["ReadoutRunIdQuery"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the readout of a session scope */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeReadout"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeDecisionRejectV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                decisionId: components["parameters"]["DecisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDecisionRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDecision"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeProfileRecordRetractV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                /** @description S7-B1: an observation, assessment or decision id. */
+                recordId: components["parameters"]["ProfileRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeRecordRetractRequest"];
+            };
+        };
+        responses: {
+            /** @description Retraction receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRecordRetraction"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeResearchLineageGetV1: {
+        parameters: {
+            query?: {
+                /** @description S7-B1: opaque continuation of the previous page; absent on the first page. */
+                cursor?: components["parameters"]["MemoryCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                alphaId: components["parameters"]["AlphaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the research lineage of an alpha */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeResearchLineage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeCapsuleExportCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeCapsuleExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an identical earlier request (replayed=true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeCapsuleExportReceipt"];
+                };
+            };
+            /** @description Capsule prepared */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeCapsuleExportReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeCapsuleExportGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                capsuleId: components["parameters"]["CapsuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a capsule manifest */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeCapsuleManifest"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeCompactionListV1: {
+        parameters: {
+            query?: {
+                /** @description S7-B1: opaque continuation of the previous page; absent on the first page. */
+                cursor?: components["parameters"]["MemoryCursor"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the compactions of a session */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeCompactionPage"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
         };
     };
 }

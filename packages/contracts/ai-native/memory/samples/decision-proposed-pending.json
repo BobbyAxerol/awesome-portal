@@ -1,0 +1,47 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "decision-proposed-pending",
+  "runtime": "FIXTURE",
+  "label": "06 agent: an AGENT proposal (C07 mapping): derived proposed_effects, would supersede the accepted decision on accept.",
+  "responses": {
+    "aiNativeDecisionCreateV1": {
+      "kind": "DECISION",
+      "record_id": "dcn_3qvmtpfepjx35vhjd7ny",
+      "workspace_id": "ws_memory_a",
+      "alpha_id": "a-memory",
+      "decision": "ACCEPT_FOR_NEXT_TEST",
+      "rationale": "Test RSI 9 on w3 with matched fees.",
+      "refs": [
+        {
+          "operation_id": "researchEvidenceHubGetV1",
+          "ref": {
+            "run_id": "rrun_55555555555555555555555555555555",
+            "lane": "HISTORICAL"
+          },
+          "receipt_read_at_utc_ms": 1791000000001
+        }
+      ],
+      "assessment_ids": [
+        "asm_addwnfvuqp75335y6aql"
+      ],
+      "state": "PROPOSED",
+      "proposed_by": {
+        "actor_user_id": "usr_memory_a",
+        "source": "AGENT"
+      },
+      "accepted_by": null,
+      "accepted_at_utc_ms": null,
+      "profile_revision": null,
+      "created_at_utc_ms": 1791000000224,
+      "rejected": null,
+      "proposed_effects": {
+        "update_research_priority": true,
+        "mark_hypothesis_rejected": false,
+        "mutate_alpha_source": false,
+        "start_new_runs": false
+      },
+      "would_supersede_decision_id": "dcn_ubokbzfukvlbd7dsl5ql",
+      "retracted": null
+    }
+  }
+}

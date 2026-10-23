@@ -19,10 +19,12 @@ import { z } from "zod";
 
 import {
   AiNativeAlphaIdSchema,
+  AiNativeDecisionIdSchema,
   AiNativeDigestSchema,
   AiNativeDraftIdSchema,
   AiNativeDraftRevisionIdSchema,
   AiNativeIdempotencyKeySchema,
+  AiNativeObservationIdSchema,
   AiNativeProposalAxisStateSchema,
   AiNativeProposalIdSchema,
   AiNativeProposalStateSchema,
@@ -291,11 +293,24 @@ export const AiNativeProposalDetailSchema = z.object({
 
 // --------------------------------------------------------------- requests
 
+/**
+ * S7-B1 (DX-211): the research context a child draft is motivated by; the
+ * relations are written in the drafts create transaction (same key). The
+ * child receives no run, evidence, claim, grant or exposure of its parent.
+ */
+export const AiNativeDraftResearchContextSchema = z.object({
+  decision_id: AiNativeDecisionIdSchema.optional(),
+  observation_ids: z.array(AiNativeObservationIdSchema).min(1).max(8)
+    .refine((ids) => new Set(ids).size === ids.length, "observation_ids must not repeat").optional(),
+}).strict().refine((value) => value.decision_id !== undefined || value.observation_ids !== undefined, "a research context names a decision or observations");
+
 export const AiNativeDraftCreateRequestSchema = z.object({
   origin: AiNativeDraftOriginRequestSchema,
   alpha_id: AiNativeDraftAlphaIdSchema.optional(),
   session_id: AiNativeSessionIdSchema.optional(),
   idempotency_key: AiNativeIdempotencyKeySchema,
+  /* S7-B1 (DX-211): refused 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. */
+  research_context: AiNativeDraftResearchContextSchema.optional(),
 }).strict();
 
 /** `source_text` ≤ 262 144 UTF-8 bytes (checked in bytes by the service: 413 `DRAFT_SOURCE_TOO_LARGE`). */
@@ -481,6 +496,8 @@ export type AiNativeProposalSummary = z.infer<typeof AiNativeProposalSummarySche
 export type AiNativeProposal = z.infer<typeof AiNativeProposalSchema>;
 export type AiNativeProposalDetail = z.infer<typeof AiNativeProposalDetailSchema>;
 export type AiNativeDraftCreateRequest = z.infer<typeof AiNativeDraftCreateRequestSchema>;
+/* S7-B1 (DX-211) */
+export type AiNativeDraftResearchContext = z.infer<typeof AiNativeDraftResearchContextSchema>;
 export type AiNativeDraftRevisionCreateRequest = z.infer<typeof AiNativeDraftRevisionCreateRequestSchema>;
 export type AiNativeDraftRestoreRequest = z.infer<typeof AiNativeDraftRestoreRequestSchema>;
 export type AiNativeProposalApplyRequest = z.infer<typeof AiNativeProposalApplyRequestSchema>;

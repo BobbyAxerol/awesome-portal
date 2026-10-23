@@ -1,0 +1,311 @@
+{
+  "schema_version": "ai_native.packs_manifest.v1",
+  "packs": [
+    {
+      "ref": "core-policy:0.1.0",
+      "kind": "CORE_POLICY",
+      "version": "0.1.0",
+      "owner": "T",
+      "digest": "sha256:4b7052f8cc8011f00201ae2ef4bb4dc7174aa9bdca768896bf947994b25a0c1d",
+      "token_estimate": {
+        "tokens": 108,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "CHAT",
+          "ANALYSIS",
+          "AUTHORING",
+          "EXPERIMENT",
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › flag off byte-identical plan"
+      ]
+    },
+    {
+      "ref": "core-policy:0.2.0",
+      "kind": "CORE_POLICY",
+      "version": "0.2.0",
+      "owner": "T",
+      "digest": "sha256:0ad3ce2c3a7026687408f2fa34ddd96e4f4599dce1952feade113cdb031806ae",
+      "token_estimate": {
+        "tokens": 889,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "CHAT",
+          "ANALYSIS",
+          "AUTHORING",
+          "EXPERIMENT",
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › HF-V11-14",
+        "test/ai-native-context.spec.ts › HF-V11-15",
+        "test/ai-native-context.spec.ts › Q-11 policy matrix unchanged"
+      ]
+    },
+    {
+      "ref": "skill:alpha_profile_reader:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:26264fd217a16be4d453df80dfc2930f3ab8faa8728e0ec05e537b9ea24ed3e0",
+      "token_estimate": {
+        "tokens": 170,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [],
+        "route": null,
+        "condition": "NOT_AUTO_SELECTED"
+      },
+      "required_tools": [
+        "profiles.read",
+        "research.read_alpha",
+        "research.read_lineage",
+        "research.read_evidence"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › pack registry metadata"
+      ]
+    },
+    {
+      "ref": "skill:causal_reviewer:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:d2d7523e22ab664f2e9aa9dec8598c1b7ad73699f4dd98c116ad16fe7b430e92",
+      "token_estimate": {
+        "tokens": 129,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "AUTHORING"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "authoring.read_validation",
+        "research.read_run_spec"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › HF-V11-13"
+      ]
+    },
+    {
+      "ref": "skill:comparison_analyst:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:21eac0af0220b6d5d97301072b633cbdcecb5ef18c49823361c43d80d181cc15",
+      "token_estimate": {
+        "tokens": 144,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "research.read_compare",
+        "research.read_run_spec",
+        "readouts.read"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › DX-214 selection"
+      ]
+    },
+    {
+      "ref": "skill:evidence_diagnostician:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:d3fe6b1a4ee1b24a2b4fdc259f8c36a38673d18ceeeee789ac5838fd8d3c4bc9",
+      "token_estimate": {
+        "tokens": 204,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "ANALYSIS",
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "research.read_evidence",
+        "research.read_run_spec",
+        "research.read_search",
+        "research.read_freeze",
+        "profiles.read"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › DX-214 selection"
+      ]
+    },
+    {
+      "ref": "skill:experiment_planner:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:41d683171a5dd0c926886029277573b0eb4cf06db7b34dcec20bdd34e58606c6",
+      "token_estimate": {
+        "tokens": 151,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "EXPERIMENT"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "experiments.prepare",
+        "experiments.read",
+        "experiments.steer",
+        "experiments.review_remaining"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › DX-214 selection"
+      ]
+    },
+    {
+      "ref": "skill:readout_reviewer:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:a8ddd73ca36cb59e22c1c91206f7c58e47ea4db1e3b296b52601d45a073750a6",
+      "token_estimate": {
+        "tokens": 149,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "readouts.read",
+        "profiles.read",
+        "research.read_evidence",
+        "reviews.submit"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › DX-214 selection"
+      ]
+    },
+    {
+      "ref": "skill:recovery_assistant:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:08d1a774cc1937613805b7d5ea32edc16f0cc2f76df8487df3006b9617c1b86b",
+      "token_estimate": {
+        "tokens": 126,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "CHAT",
+          "ANALYSIS",
+          "AUTHORING",
+          "EXPERIMENT",
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "OUTCOME_UNKNOWN_COMMAND"
+      },
+      "required_tools": [
+        "experiments.read"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › DX-214 selection"
+      ]
+    },
+    {
+      "ref": "skill:runtime_author:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:e62255f68d0a1541ff6ca77ea19d7695f8a516049ba28a2f13372e311fb3c8fd",
+      "token_estimate": {
+        "tokens": 141,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "AUTHORING"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "draft.read",
+        "draft.propose_change",
+        "authoring.read_validation",
+        "preview.request"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › HF-V11-13"
+      ]
+    },
+    {
+      "ref": "runtime:imported_signal_notional_v1:1.0.0",
+      "kind": "RUNTIME",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:3696f4e9f06d1e55b0cc9793bdc14dea692a4921939711eed8f17987ca21261b",
+      "token_estimate": {
+        "tokens": 235,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "AUTHORING"
+        ],
+        "route": "IMPORTED_SIGNAL_NOTIONAL_V1",
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "draft.read",
+        "draft.propose_change",
+        "authoring.read_validation",
+        "preview.request"
+      ],
+      "eval_refs": [
+        "test/ai-native-context.spec.ts › HF-V11-13"
+      ]
+    }
+  ]
+}
