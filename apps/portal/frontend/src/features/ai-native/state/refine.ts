@@ -52,8 +52,10 @@ export const CTA_REVIEW = "Review registration";
 export const CTA_PREPARE = "Prepare experiment";
 export const CTA_FIX = "Fix problems";
 export const CONFIRM_IN_CARD = "confirm Register DRAFT in the card";
-/** DX-86 pattern; the wording after the code is inferred ([SUY RA]); ANX-05 enables the action. */
-export const PREPARE_REASON = "NOT_AVAILABLE_IN_WAVE · experiment plans arrive in ANX-05";
+// S5-A1: ANX-05 enables `Prepare experiment`; this is now the reason when the session offers no `experiments.prepare` affordance (flag off or no session) [SUY RA].
+export const PREPARE_REASON = "NOT_ENABLED · experiments.prepare is not offered in this session";
+export const PREPARING_REASON = "preparing · one experiment per click";
+// end S5-A1
 export const NO_SOURCE_REASON = "no source · pick a draft or create a candidate";
 export const EMPTY_SOURCE_REASON = "no source · nothing to check";
 export const CHECKING_REASON = "checking · parse + gates run once per click";
@@ -343,7 +345,7 @@ export interface ProblemRow {
 
 /** A refusal of Check or Register as the screen keeps it: the module code plus the upstream code verbatim. */
 export interface RefineRefusal {
-  action: "authoring.validate" | "alpha.register_draft" | "drafts.create" | "preview.request";
+  action: "authoring.validate" | "alpha.register_draft" | "drafts.create" | "preview.request" | "experiments.prepare"; // S5-A1: + experiments.prepare
   code: string | null;
   message: string;
   status: number;
@@ -461,6 +463,8 @@ export function ctaModel(input: {
   registerBlocked: string | null;
   failDetail: string | null;
   registeredVersion: string | null;
+  /** S5-A1: the block against `experiments.prepare` (null = it may run); undefined keeps the pre-S5 disabled reason. */
+  prepareBlocked?: string | null;
 }): CtaModel {
   const { view, draft, validation } = input;
   const dr = draft?.head.revision_id ?? null;
@@ -491,8 +495,12 @@ export function ctaModel(input: {
       const reason = input.reviewOpen ? CONFIRM_IN_CARD : validation === null ? RECEIPT_READING : input.registerBlocked;
       return { label: CTA_REVIEW, action: "REVIEW", title, enabled: reason === null, reason };
     }
-    case "registered":
-      return { label: CTA_PREPARE, action: "PREPARE", title: prepareTitle(input.registeredVersion ?? "the registered version"), enabled: false, reason: PREPARE_REASON };
+    case "registered": {
+      // S5-A1: enabled only with a registered version and the session's `experiments.prepare` affordance.
+      const reason = input.prepareBlocked === undefined ? PREPARE_REASON : input.registeredVersion === null ? "reading the registration receipt" : input.prepareBlocked;
+      return { label: CTA_PREPARE, action: "PREPARE", title: prepareTitle(input.registeredVersion ?? "the registered version"), enabled: reason === null, reason };
+      // end S5-A1
+    }
   }
 }
 

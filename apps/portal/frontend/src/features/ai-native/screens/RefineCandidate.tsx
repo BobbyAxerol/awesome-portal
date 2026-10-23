@@ -28,7 +28,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { iso } from "../../../research/utcMinute";
 import { findAffordance } from "../api/actionDispatcher";
@@ -122,6 +122,12 @@ import { InteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SourceEditor } from "./SourceEditor";
 import { Composer, Kv, LayerGroup, LayerRow, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+// S5-A1 · `Prepare experiment` (experiments.prepare → 04 Verify)
+import { experimentsApi } from "../api/experimentsClient";
+import type { VerifyEntryState } from "../routes";
+import { PREPARING_REASON } from "../state/refine";
+import { probeQuestion, probeSpecFrom } from "../state/verify";
+// end S5-A1
 
 const NO_EXPERIMENT = "no experiment";
 const FIXTURE_FOOTER = "FIXTURE BARS · synthetic · not crypto-binance-1m";
@@ -494,6 +500,55 @@ export function RefineCandidate() {
 
   const sourcesQuery = useAuthoringSources(actor, workspaceKey, draftId === null || pickerOpen);
 
+  const registeredVersionHint = draft?.registration.alpha_version_id ?? null; // S5-A1
+  // S5-A1 · `Prepare experiment`: POST experiments with the `reg_` receipt's REGISTERED_ALPHA_VERSION + the session, then open 04 with the experiment the server created.
+  const navigate = useNavigate();
+  const [preparing, setPreparing] = useState(false);
+  const prepareAffordance = findAffordance(snapshot?.available_actions ?? [], "experiments.prepare");
+  const prepareBlocked: string | null = preparing
+    ? PREPARING_REASON
+    : prepareAffordance === null
+      ? PREPARE_REASON
+      : !prepareAffordance.enabled
+        ? reasonText(prepareAffordance.reason_code)
+        : sessionId === null
+          ? reasonText("AI_NATIVE_REASON_NO_SESSION")
+          : null;
+  const prepare = useCallback(async () => {
+    if (receipt === null || sessionId === null) return;
+    const intent = `prepare:${receipt.registration_id}:${receipt.alpha_version_id}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    setPreparing(true);
+    try {
+      const answer = await experimentsApi.create({
+        session_id: sessionId,
+        question: probeQuestion(receipt.alpha_version_id),
+        spec: probeSpecFrom({ receipt, binding, pins: target?.spec.pins ?? null }),
+        idempotency_key: keys.keyFor(intent),
+      });
+      keys.settle(intent);
+      clearRefusal("experiments.prepare");
+      const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
+      navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("experiments.prepare", error));
+    } finally {
+      inFlight.current.delete(intent);
+      setPreparing(false);
+    }
+  }, [binding, keys, navigate, receipt, sessionId, target]);
+  const prepareControl = (label: string) =>
+    prepareBlocked === null && receipt ? (
+      <button type="button" className="an-btn quiet" title={prepareTitle(receipt.alpha_version_id)} onClick={() => void prepare()} data-action-id="experiments.prepare">
+        {label}
+      </button>
+    ) : (
+      <AbsentAction label={label} reason={prepareBlocked ?? PREPARE_REASON} does={prepareTitle(receipt?.alpha_version_id ?? registeredVersionHint ?? "the registered version")} variant="quiet" />
+    );
+  // end S5-A1
+
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
   }
@@ -520,7 +575,7 @@ export function RefineCandidate() {
       ? reasonText(registerAffordance.reason_code)
       : null;
   const registeredVersion = receipt?.alpha_version_id ?? null;
-  const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion });
+  const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion, prepareBlocked }); // S5-A1: + prepareBlocked
   const flagOffReason = flagOff?.message ?? flagOffWrite?.message ?? null;
   const cta = flagOffReason ? { ...modelCta, enabled: false, reason: flagOffReason } : modelCta;
   const chip = headerChip(view, reviewOpen);
@@ -536,6 +591,7 @@ export function RefineCandidate() {
   /* ---------------------------------------------------------------- header */
   const onCta = () => {
     if (cta.action === "CHECK") void check();
+    else if (cta.action === "PREPARE") void prepare(); // S5-A1
     else if (cta.action === "REVIEW") {
       setReviewOpen(true);
       update({ agentTab: "conversation" });
@@ -1065,7 +1121,7 @@ export function RefineCandidate() {
           data="registered"
           foot={
             <div className="an-refine-card-actions">
-              <AbsentAction label="Prepare experiment" reason={PREPARE_REASON} does={prepareTitle(receipt.alpha_version_id)} variant="quiet" />
+              {prepareControl("Prepare experiment") /* S5-A1 */}
               <button type="button" className="an-btn quiet" title={BRANCH_TITLE} onClick={() => void branch()}>
                 {BRANCH_LABEL}
               </button>
@@ -1265,7 +1321,7 @@ export function RefineCandidate() {
   ];
   const composerActions = (
     <>
-      <AbsentAction label="Prepare experiment" reason={PREPARE_REASON} does={prepareTitle(registeredVersion ?? "the registered version")} variant="quiet" />
+      {registered ? prepareControl("Prepare experiment") : <AbsentAction label="Prepare experiment" reason="needs a registered version" does={prepareTitle(registeredVersion ?? "the registered version")} variant="quiet" /> /* S5-A1 */}
       <AbsentAction label="Find counterexamples" reason="not comparable · align the binding first" variant="quiet" />
       <AbsentAction label="Send to full verification" reason={registered ? PREPARE_REASON : "needs a registered version"} variant="quiet" />
     </>

@@ -58,6 +58,25 @@ export interface RefineEntryState {
 }
 // end S4-A2
 
+// S5-A1
+/** `/research/quantbt/ai-native/verify` — 04 Verify with QuantBT, cold entry (no experiment: inline picker of registered versions, chat usable). */
+export const AI_NATIVE_VERIFY = `${AI_NATIVE_ROOT}/verify`;
+
+/** 04 Verify with QuantBT bound to one session (its experiment is the session's latest, Q-11). */
+export function verifyPath(sessionId: string): string {
+  return `${AI_NATIVE_VERIFY}/${encodeURIComponent(sessionId)}`;
+}
+
+/**
+ * Router state 03 `Prepare experiment` and 02 `Quick QuantBT probe` hand to
+ * 04: the experiment the server just created, never a plan body or a run id.
+ * It travels in history state, not the URL; 04 reads the experiment itself.
+ */
+export interface VerifyEntryState {
+  experiment_id: string;
+}
+// end S5-A1
+
 /** 00 opened on its capability card (01's route chip links here). */
 export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
 
@@ -84,6 +103,13 @@ export const NAVIGATION_TARGETS = {
   ai_native_write: (ref: string | null) => (ref ? writePath(ref) : AI_NATIVE_WRITE),
   // S4-A2 · 03 Refine candidate, cold entry or bound to a session (target key `ai_native_refine`, spec 03 header).
   ai_native_refine: (ref: string | null) => (ref ? refinePath(ref) : AI_NATIVE_REFINE),
+  // S5-A1 · 04 Verify with QuantBT, cold entry or bound to a session (target key `ai_native_verify`, spec 04 header).
+  ai_native_verify: (ref: string | null) => (ref ? verifyPath(ref) : AI_NATIVE_VERIFY),
+  /* S5-A1 · Run Progress of one run id (the `navigation.resolve` target the experiment axis publishes once a run is linked); cancel lives there. */
+  run_progress: (ref: string | null) => (ref ? runScreenPath(ref, "progress") : null),
+  /* S5-A1 · `Open Run Library` when a submit outcome stays unknown (lookup unavailable · BR-14): the library, nothing carried. */
+  run_library: () => `${QUANTBT_ROOT}/runs`,
+  // end S5-A1
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;

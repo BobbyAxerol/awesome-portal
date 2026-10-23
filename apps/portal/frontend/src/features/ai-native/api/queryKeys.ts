@@ -84,6 +84,24 @@ export const aiNativeKeys = {
   /** One persisted rows page of an analysis artifact, by the cursor the server published. */
   analysisRows: (actor: ActorId, workspace: WorkspaceKey, analysisId: string, cursor: string) =>
     [...root(actor, workspace), "analysis", analysisId, "rows", cursor] as const,
+
+  // S5-A1 · 04 Verify with QuantBT (experiments, plans, commands)
+  /** The experiments of one session (newest first, one page); `@workspace` when no session. */
+  experiments: (actor: ActorId, workspace: WorkspaceKey, sessionId: string | null) =>
+    [...root(actor, workspace), "experiments", sessionId ?? "@workspace"] as const,
+
+  /** One experiment with its revision headers, approvals, command summaries and probe allowance. */
+  experiment: (actor: ActorId, workspace: WorkspaceKey, experimentId: string) =>
+    [...root(actor, workspace), "experiment", experimentId] as const,
+
+  /** One immutable plan revision. */
+  plan: (actor: ActorId, workspace: WorkspaceKey, planRevisionId: string) =>
+    [...root(actor, workspace), "plan", planRevisionId] as const,
+
+  /** One dispatch command read with its live observation (polled with ETag). */
+  command: (actor: ActorId, workspace: WorkspaceKey, commandId: string) =>
+    [...root(actor, workspace), "command", commandId] as const,
+  // end S5-A1
 } as const;
 
 /** True when a cached key still belongs to the current identity. */

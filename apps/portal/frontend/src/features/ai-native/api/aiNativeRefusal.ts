@@ -126,6 +126,31 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   VALIDATION_UPSTREAM_REFUSED: "INVALID",
   REGISTRATION_UPSTREAM_REFUSED: "INVALID",
   VALIDATION_UNAVAILABLE: "UNAVAILABLE",
+  // S5-A1
+  /* S5-B1 (S5_COMMON §Error codes): experiments, plans, approvals, dispatch commands, mapped onto the existing kinds; screen 04 words them in EXPERIMENT_COPY. */
+  AI_NATIVE_EXPERIMENTS_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_DISPATCH_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_EXPERIMENTS_INVALID: "INVALID",
+  EXPERIMENT_NOT_READABLE: "NOT_FOUND",
+  PLAN_NOT_READABLE: "NOT_FOUND",
+  COMMAND_NOT_READABLE: "NOT_FOUND",
+  PLAN_HEAD_CONFLICT: "REVISION_CONFLICT",
+  PLAN_NOT_READY: "SUPERSEDED",
+  PLAN_SUPERSEDED: "SUPERSEDED",
+  PLAN_DIGEST_MISMATCH: "SUPERSEDED",
+  APPROVAL_NODE_MISMATCH: "SUPERSEDED",
+  APPROVAL_EXPIRED: "SUPERSEDED",
+  PROBE_ALLOWANCE_EXHAUSTED: "CAPACITY",
+  /* Upstream QuantBT flags are off: not offered here, not retryable by the reader (DX-155). */
+  DISPATCH_DEPENDENCY_REQUIRED: "NOT_ENABLED",
+  COMMAND_SEQ_CONFLICT: "REVISION_CONFLICT",
+  COMMAND_NOT_RETRYABLE: "NOT_RETRYABLE",
+  RECONCILE_NOT_APPLICABLE: "NOT_RETRYABLE",
+  RETRY_NOT_YET: "CAPACITY",
+  EXPERIMENT_SOURCE_INVALID: "INVALID",
+  PROBE_PINS_INVALID: "INVALID",
+  PLAN_SETUP_UNAVAILABLE: "UNAVAILABLE",
+  // end S5-A1
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -196,6 +221,44 @@ export const ANALYSIS_COPY = {
   inputBarsInvalid: "the source published an inconsistent bar · nothing was scanned",
 } as const;
 
+// S5-A1
+/**
+ * S5-A1 · screen 04: the experiment codes keep the kind above (state, retry)
+ * but read their own words where spec 04 §8.4 has a string (`APPROVAL_EXPIRED`,
+ * `no automatic retry`, `DEPENDENCY_REQUIRED`); the others name the next valid
+ * action. Never the server's text; nothing here claims a run.
+ */
+export const EXPERIMENT_COPY = {
+  notEnabled: "Experiments are not available in your current workspace. Chat still works.",
+  dispatchNotEnabled: "QuantBT dispatch is not enabled here · nothing was sent · chat still works",
+  dependencyRequired: "DEPENDENCY_REQUIRED · QuantBT run flags are off here · nothing was sent",
+  notReadable: "This experiment cannot be shown here.",
+  planMoved: "the plan changed since you read it · reload to see the current revision · nothing was approved",
+  approvalExpired: "APPROVAL_EXPIRED · Prepare experiment again · a new revision asks a new approval",
+  allowanceExhausted: "probe allowance used for this session · nothing was dispatched",
+  retryNotYet: "retry after TTL · no automatic retry",
+  sourceInvalid: "this source cannot be probed · pick a registered version",
+  pinsInvalid: "pins refused · every declared parameter needs one value · nothing was compiled",
+  setupUnavailable: "QuantBT setup options did not answer · nothing was compiled · try again",
+  commandMoved: "the command moved since you read it · reload · nothing was sent twice",
+  notRetryable: "nothing to retry or reconcile · the outcome is already known",
+  /* S5-A1 F2 #2: 409 RECONCILE_NOT_APPLICABLE while the command still reads OUTCOME_UNKNOWN = a live dispatch lease (screen 04 only). */
+  reconcileInFlight: "reconcile · not now · a dispatch is still in flight (lease) · try again shortly",
+} as const;
+
+/**
+ * S5-A1 F2 #2 · additive, like `retryHint`: the 04 sentence for a refused
+ * reconcile. A 409 `RECONCILE_NOT_APPLICABLE` on a command the reader still
+ * holds as OUTCOME_UNKNOWN means a dispatch lease is live, not that the
+ * outcome is known. Returns null when the generic sentence applies (every
+ * other screen and code keeps `toAiNativeRefusal`'s words).
+ */
+export function reconcileRefusalLine(error: unknown, commandState: string | null): string | null {
+  const code = (error as { code?: string | null } | null)?.code ?? null;
+  return code === "RECONCILE_NOT_APPLICABLE" && commandState === "OUTCOME_UNKNOWN" ? EXPERIMENT_COPY.reconcileInFlight : null;
+}
+// end S5-A1
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -206,6 +269,28 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   ANALYSIS_FORMULA_INVALID: ANALYSIS_COPY.formulaInvalid,
   ANALYSIS_NOT_READABLE: ANALYSIS_COPY.notReadable,
   ANALYSIS_INPUT_BARS_INVALID: ANALYSIS_COPY.inputBarsInvalid,
+  // S5-A1
+  AI_NATIVE_EXPERIMENTS_NOT_ENABLED: EXPERIMENT_COPY.notEnabled,
+  AI_NATIVE_DISPATCH_NOT_ENABLED: EXPERIMENT_COPY.dispatchNotEnabled,
+  DISPATCH_DEPENDENCY_REQUIRED: EXPERIMENT_COPY.dependencyRequired,
+  EXPERIMENT_NOT_READABLE: EXPERIMENT_COPY.notReadable,
+  PLAN_NOT_READABLE: EXPERIMENT_COPY.notReadable,
+  COMMAND_NOT_READABLE: EXPERIMENT_COPY.notReadable,
+  PLAN_HEAD_CONFLICT: EXPERIMENT_COPY.planMoved,
+  PLAN_NOT_READY: EXPERIMENT_COPY.planMoved,
+  PLAN_SUPERSEDED: EXPERIMENT_COPY.planMoved,
+  PLAN_DIGEST_MISMATCH: EXPERIMENT_COPY.planMoved,
+  APPROVAL_NODE_MISMATCH: EXPERIMENT_COPY.planMoved,
+  APPROVAL_EXPIRED: EXPERIMENT_COPY.approvalExpired,
+  PROBE_ALLOWANCE_EXHAUSTED: EXPERIMENT_COPY.allowanceExhausted,
+  RETRY_NOT_YET: EXPERIMENT_COPY.retryNotYet,
+  EXPERIMENT_SOURCE_INVALID: EXPERIMENT_COPY.sourceInvalid,
+  PROBE_PINS_INVALID: EXPERIMENT_COPY.pinsInvalid,
+  PLAN_SETUP_UNAVAILABLE: EXPERIMENT_COPY.setupUnavailable,
+  COMMAND_SEQ_CONFLICT: EXPERIMENT_COPY.commandMoved,
+  COMMAND_NOT_RETRYABLE: EXPERIMENT_COPY.notRetryable,
+  RECONCILE_NOT_APPLICABLE: EXPERIMENT_COPY.notRetryable,
+  // end S5-A1
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

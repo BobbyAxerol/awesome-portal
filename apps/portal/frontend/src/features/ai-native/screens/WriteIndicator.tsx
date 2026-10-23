@@ -37,7 +37,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { readDatasetCatalog } from "../../../research/datasetClient";
 import { iso } from "../../../research/utcMinute";
@@ -111,6 +111,15 @@ import { ReceiptCard } from "./ReceiptCard";
 import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 import { usePathA } from "./WritePathA"; // S4-A1
 import { liveChanges } from "../state/drafts"; // S4-A1 F-05a
+// S5-A1 · `Quick QuantBT probe` (experiments.prepare → 04 Verify)
+import { NOT_MODIFIED } from "../api/aiNativeClient";
+import { authoringApi } from "../api/authoringClient";
+import { experimentsApi } from "../api/experimentsClient";
+import { NAVIGATION_TARGETS, type VerifyEntryState } from "../routes";
+import { isTransit, useIntentKeys } from "../state/drafts";
+import { PROBE_NOT_OFFERED, PROBE_PREPARING } from "../state/writeIndicator";
+import { probeQuestion, probeSpecFrom } from "../state/verify";
+// end S5-A1
 
 const DOCK_TABS = [
   { id: "source" as const, label: "Source" },
@@ -379,6 +388,52 @@ export function WriteIndicator() {
     },
     [],
   );
+
+  // S5-A1 · `Quick QuantBT probe`: a registered version only (the session draft's registration receipt), then POST experiments and open 04.
+  const navigate = useNavigate();
+  const probeKeys = useIntentKeys();
+  const probeInFlight = useRef(false);
+  const [probing, setProbing] = useState(false);
+  const probeRegistration = pathA.draft?.registration.state === "DRAFT" ? pathA.draft.registration.registration_id : null;
+  const probeAffordance = findAffordance(snapshot?.available_actions ?? [], "experiments.prepare");
+  const probeReason: string | null =
+    probeRegistration === null || sessionId === null
+      ? PROBE_REASON
+      : probing
+        ? PROBE_PREPARING
+        : probeAffordance === null
+          ? PROBE_NOT_OFFERED
+          : !probeAffordance.enabled
+            ? reasonText(probeAffordance.reason_code)
+            : null;
+  const quickProbe = useCallback(async () => {
+    if (probeRegistration === null || sessionId === null || probeInFlight.current) return;
+    const intent = `probe:${probeRegistration}`;
+    probeInFlight.current = true;
+    setProbing(true);
+    setActionNote(null);
+    try {
+      const fresh = await authoringApi.registration(probeRegistration);
+      if (fresh === NOT_MODIFIED) return;
+      const receipt = fresh.body;
+      const answer = await experimentsApi.create({
+        session_id: sessionId,
+        question: probeQuestion(receipt.alpha_version_id),
+        spec: probeSpecFrom({ receipt, binding, pins: null }),
+        idempotency_key: probeKeys.keyFor(intent),
+      });
+      probeKeys.settle(intent);
+      const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
+      navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+    } catch (error) {
+      if (!isTransit(error)) probeKeys.settle(intent);
+      setActionNote(`Quick QuantBT probe · not done · ${toAiNativeRefusal(error).message}`);
+    } finally {
+      probeInFlight.current = false;
+      setProbing(false);
+    }
+  }, [binding, navigate, probeKeys, probeRegistration, sessionId]);
+  // end S5-A1
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -1033,7 +1088,7 @@ export function WriteIndicator() {
         if (latest) void testClaim(latest);
       })}
       {actionRow("Analyze this", ACTION_TITLES.analyze, analyzeReason, () => setFormOpen(true))}
-      {actionRow("Quick QuantBT probe", ACTION_TITLES.probe, PROBE_REASON)}
+      {actionRow("Quick QuantBT probe", ACTION_TITLES.probe, probeReason, () => void quickProbe()) /* S5-A1 */}
       {actionRow("Find counterexamples", ACTION_TITLES.counter, analysisOff ? ANALYSIS_OFF_REASON : counterTarget === null ? "no finished episode analysis yet" : null, () => {
         if (counterTarget && sessionId) {
           setActionNote(null);

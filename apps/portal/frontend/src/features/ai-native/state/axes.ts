@@ -113,13 +113,37 @@ export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
     value === null || value === undefined
       ? { axis, label: axis, value: ABSENT[axis].value, tone: "grey", absent: true, title: ABSENT[axis].title }
       : { axis, label: axis, value: String(value), tone: "plain", absent: false, title: `${axis} axis` };
+  // S5-A1: S5-B1 widened plan / node / run from placeholders to objects; each chip names the server's ids and enum verbatim.
+  const bound = (axis: "plan" | "node" | "run", value: string, title: string): AxisChip => ({ axis, label: axis, value, tone: "plain", absent: false, title });
+  const plan = axes.plan
+    ? bound("plan", `${axes.plan.plan_revision_id} · ${axes.plan.compilation_status}${axes.plan.derived === "CURRENT" ? "" : ` · ${axes.plan.derived}`}`, `plan axis · revision ${axes.plan.seq} of ${axes.plan.experiment_id}`)
+    : nullable("plan", null);
+  const node = axes.node ? bound("node", `${axes.node.node_id} · ${axes.node.state}`, `node axis · command ${axes.node.command_id ?? "none yet"}`) : nullable("node", null);
+  const run = axes.run
+    ? bound("run", axes.run.run_id, `run axis · linked from the upstream receipt · link ${axes.run.link_verified ? "verified" : "not verified yet"}`)
+    : nullable("run", null);
+  // end S5-A1
   return [
     taskChip(axes.task),
-    { axis: "approval", label: "approval", value: axes.approval, tone: "plain", absent: false, title: "Approval effective · nothing needs approval in this session" },
-    nullable("plan", axes.plan),
-    nullable("node", axes.node),
-    nullable("run", axes.run),
-    { axis: "evidence", label: "evidence", value: axes.evidence, tone: "grey", absent: axes.evidence === "UNBOUND", title: "Evidence readiness · no run, profile or source bound" },
+    {
+      axis: "approval",
+      label: "approval",
+      value: axes.approval,
+      tone: "plain",
+      absent: false,
+      title: axes.approval === "NONE" ? "Approval effective · nothing needs approval in this session" : `Approval effective · ${axes.approval}`,
+    },
+    plan,
+    node,
+    run,
+    {
+      axis: "evidence",
+      label: "evidence",
+      value: axes.evidence,
+      tone: "grey",
+      absent: axes.evidence === "UNBOUND",
+      title: axes.evidence === "UNBOUND" ? "Evidence readiness · no run, profile or source bound" : "Evidence readiness · a run is linked · read on the command",
+    },
     { axis: "review", label: "review", value: axes.review, tone: "grey", absent: false, title: "Review · nothing to review without evidence" },
     nullable("proposal", axes.proposal),
     { axis: "draft_validation", label: "draft", value: axes.draft_validation, tone: "grey", absent: false, title: "Draft validation · no workspace draft checked" },
@@ -161,6 +185,19 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_NO_MARKET_BINDING: "pin a market context first",
   AI_NATIVE_REASON_VALIDATION_REQUIRED: "check the candidate first",
   AI_NATIVE_REASON_VALIDATION_STALE: "the source changed since the last check · check again",
+  // S5-A1
+  /* S5-B1 (DX-145, DX-151, DX-154, DX-155): experiment affordances; spec 04 §8.4 words where it has them. */
+  AI_NATIVE_REASON_NO_EXPERIMENT: "no experiment yet · pick a registered version or Prepare experiment on 03",
+  AI_NATIVE_REASON_NO_COMMAND: "nothing dispatched yet · approve first",
+  AI_NATIVE_REASON_PLAN_INCOMPLETE: "PLAN_INCOMPLETE · resolve the missing inputs",
+  AI_NATIVE_REASON_PLAN_SUPERSEDED: "a newer plan revision exists · approve that one",
+  AI_NATIVE_REASON_APPROVAL_VALID: "approved · nothing to approve again",
+  AI_NATIVE_REASON_APPROVAL_EXPIRED: "APPROVAL_EXPIRED · Prepare experiment again · new revision",
+  AI_NATIVE_REASON_DEPENDENCY_REQUIRED: "DEPENDENCY_REQUIRED · QuantBT dispatch is not enabled here · chat still works",
+  AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED: "probe allowance used for this session · nothing dispatched",
+  AI_NATIVE_REASON_RETRY_NOT_YET: "retry after TTL · no automatic retry",
+  AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE: "nothing to reconcile · the outcome is known",
+  // end S5-A1
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */

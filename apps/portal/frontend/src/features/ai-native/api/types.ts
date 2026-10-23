@@ -223,3 +223,49 @@ export type AiNativeRegistrationCreateRequest = S["AiNativeRegistrationCreateReq
 export type AiNativeRegistrationReceipt = S["AiNativeRegistrationReceipt"];
 export type AiNativeAuthoringErrorDetails = NonNullable<S["AiNativeAuthoringError"]["details"]>;
 // end S4-A2
+
+/* ------------------------------------------------------------- S5-A1 · 04
+ *
+ * Screen 04 Verify with QuantBT (S5_COMMON DX-139…DX-158 frozen contract) as
+ * S5-B1 generated it: experiments, immutable plan revisions, approvals and
+ * receipts, dispatch commands with attempts, reconcile receipts and the live
+ * observation, the session axes and the experiments refusal. Aliases only.
+ */
+// S5-A1
+export type AiNativeExperiment = S["AiNativeExperiment"];
+export type AiNativeExperimentDetail = S["AiNativeExperimentDetail"];
+export type AiNativeExperimentListPage = S["AiNativeExperimentListPage"];
+export type AiNativeExperimentCreateRequest = S["AiNativeExperimentCreateRequest"];
+export type AiNativeExperimentCreateResult = S["AiNativeExperimentCreateResult"];
+export type AiNativeExperimentAxis = S["AiNativeExperimentAxis"];
+export type AiNativeExperimentRuntime = S["AiNativeExperimentRuntime"];
+export type AiNativeExperimentPlanCard = S["AiNativeExperimentPlanCard"];
+export type AiNativeProbeSpec = S["AiNativeProbeSpec"];
+export type AiNativeProbeSpecInput = S["AiNativeProbeSpecInput"];
+export type AiNativeProbePinsInput = S["AiNativeProbePinsInput"];
+export type AiNativePlanRevision = S["AiNativePlanRevision"];
+export type AiNativePlanRevisionHeader = S["AiNativePlanRevisionHeader"];
+export type AiNativePlanCompileRequest = S["AiNativePlanCompileRequest"];
+export type AiNativePlanNode = S["AiNativePlanNode"];
+export type AiNativePlanBudget = S["AiNativePlanBudget"];
+export type AiNativePlanCompilationStatus = S["AiNativePlanCompilationStatus"];
+export type AiNativeApproval = S["AiNativeApproval"];
+export type AiNativeApprovalCreateRequest = S["AiNativeApprovalCreateRequest"];
+export type AiNativeApprovalReceipt = S["AiNativeApprovalReceipt"];
+export type AiNativeApprovalAxis = S["AiNativeApprovalAxis"];
+export type AiNativeCommandSummary = S["AiNativeCommandSummary"];
+export type AiNativeCommandState = S["AiNativeCommandState"];
+export type AiNativeCommandRead = S["AiNativeCommandRead"];
+export type AiNativeCommandObservation = S["AiNativeCommandObservation"];
+export type AiNativeCommandEvidenceState = S["AiNativeCommandEvidenceState"];
+export type AiNativeDispatchAttempt = S["AiNativeDispatchAttempt"];
+export type AiNativeDispatchOutcome = S["AiNativeDispatchOutcome"];
+export type AiNativeReconcileReceipt = S["AiNativeReconcileReceipt"];
+export type AiNativeReconcileAnswer = S["AiNativeReconcileAnswer"];
+export type AiNativeCommandReconcileRequest = S["AiNativeCommandReconcileRequest"];
+export type AiNativeCommandReconcileResult = S["AiNativeCommandReconcileResult"];
+export type AiNativeCommandRetryDispatchRequest = S["AiNativeCommandRetryDispatchRequest"];
+export type AiNativeCommandRetryDispatchResult = S["AiNativeCommandRetryDispatchResult"];
+export type AiNativeExperimentsErrorBody = S["AiNativeExperimentsError"];
+export type AiNativeExperimentsErrorDetails = NonNullable<AiNativeExperimentsErrorBody["details"]>;
+// end S5-A1

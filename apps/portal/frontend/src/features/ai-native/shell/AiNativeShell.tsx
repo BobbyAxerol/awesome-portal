@@ -61,7 +61,8 @@ export const STEPS: readonly StepLink[] = [
   { n: "02", label: "Write", title: "02 Write Indicator", to: null },
   // S4-A1 F-05a: 03 exists in S4 (target key `ai_native_refine`, cold entry; 02's Next line carries the revision).
   { n: "03", label: "Refine", title: "03 Refine Candidate", to: resolveNavigationTarget("ai_native_refine", null) },
-  { n: "04", label: "Verify", title: "04 Verify with QuantBT", to: null },
+  // S5-A1: 04 exists in S5 (target key `ai_native_verify`, cold entry; 03 `Prepare experiment` carries the experiment).
+  { n: "04", label: "Verify", title: "04 Verify with QuantBT", to: resolveNavigationTarget("ai_native_verify", null) },
   { n: "05", label: "Read", title: "05 Read Results", to: null },
   { n: "06", label: "Next", title: "06 Next Version", to: null },
 ];

@@ -94,6 +94,10 @@ export const SOURCE_NOT_NEEDED = "UNBOUND · not needed for E1";
 export const SYNTHETIC_NOT_SHOWN = "synthetic · not shown";
 export const INTRABAR_UNKNOWN = "UNKNOWN_NOT_ASSUMED";
 export const PROBE_REASON = "SOURCE_UNBOUND · no source pinned";
+// S5-A1: `Quick QuantBT probe` is enabled only with a registered version (the session draft's registration receipt) and the session's `experiments.prepare` affordance.
+export const PROBE_PREPARING = "preparing · one experiment per click";
+export const PROBE_NOT_OFFERED = "NOT_ENABLED · experiments.prepare is not offered in this session";
+// end S5-A1
 
 /** The nine conversation actions (spec 02 §8.4 Actions, hi-fi `ACTIONS`): label → what it does. */
 export const ACTION_TITLES = {

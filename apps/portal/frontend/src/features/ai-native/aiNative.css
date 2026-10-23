@@ -1884,3 +1884,91 @@ a.an-btn:hover {
   font-family: var(--font-mono);
 }
 /* end S4-A1 F-05a */
+
+/* S5-A1 · 04 Verify with QuantBT: stage chips + detail line, QuantBT Results rows, Experiment / Budget cards (tokens only) */
+.an-verify-stages {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.an-verify-stage-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px 3px;
+}
+.an-root button.an-stage-chip {
+  cursor: pointer;
+}
+.an-root button.an-stage-chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.an-verify-stage-detail {
+  padding: 0 12px 5px;
+  font-size: 10px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-verify-results {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+.an-verify-result {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 10.5px;
+}
+.an-verify-result .k {
+  flex: none;
+  width: 150px;
+  color: var(--ink-soft);
+}
+.an-verify-result .v {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-verify-result .v.absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-verify-result .v.accent {
+  color: var(--accent);
+  font-weight: 600;
+}
+.an-verify-result .v.red {
+  color: var(--bad);
+  font-weight: 600;
+}
+.an-verify-result .n {
+  min-width: 0;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+.an-verify-refusal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* S5-A1 F2 #4: Experiment and Budget summary values wrap at every width (the §8.4 counts line must read whole), like the 02 Expand rule. */
+.an-verify-card .an-kv .v,
+.an-verify-card .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+/* end S5-A1 */
