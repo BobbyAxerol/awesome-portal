@@ -18,6 +18,13 @@
  * existing approval: natural dedupe). A lease move is a compare-and-set on
  * the command's fencing token (`casLease`).
  *
+ * S6-B1 (migration 152): batch node facts, reuse verification receipts,
+ * experiment controls, approval revocations, pacing receipts and run cancel
+ * receipts (all append-only), plus the reads S6-B2 needs (controls by
+ * experiment, revocation by approval, active AI commands of an actor, head
+ * nodes with their commands, run budget facts). Every read is scoped by the
+ * caller's workspace; a command is minted only for an EXECUTE node.
+ *
  * What this port never does: update or delete anything but the three lease
  * columns of a command, store a Portal user, take a relation or column name
  * from a caller, or hold a transaction across a network call.
@@ -37,9 +44,14 @@ import type {
   AiNativeDispatchOutcomeKind,
   AiNativePlanBudget,
   AiNativePlanMissing,
+  AiNativeNodeDisposition,
+  AiNativePacingActiveRun,
+  AiNativePacingDecision,
+  AiNativePlanNodeOperation,
   AiNativePlanRefusal,
-  AiNativeProbeSpec,
+  AiNativePlanSpec,
   AiNativeReconcileAnswer,
+  AiNativeReuseOutcome,
   AiNativeReconcileMethod,
 } from "./experiments.contract";
 
@@ -70,13 +82,14 @@ export interface PlanRevisionRow {
   task_id: string | null;
   turn_id: string | null;
   compilation_status: AiNativePlanCompilationStatus;
-  spec: AiNativeProbeSpec;
+  /* S6-B1 (DX-166): a probe spec or a batch spec. */
+  spec: AiNativePlanSpec;
   /** The canonical object the execution manifest digest covers (DX-144); null before a compile. */
   manifest: Record<string, unknown> | null;
   missing: AiNativePlanMissing[];
   refusals: AiNativePlanRefusal[];
   comparability: AiNativeComparability | null;
-  comparability_absence_reason: "SINGLE_NODE_NO_COMPARATOR" | null;
+  comparability_absence_reason: "SINGLE_NODE_NO_COMPARATOR" | "BATCH_SEE_COMPARISONS" | null;
   execution_manifest_digest: string | null;
   budget: AiNativePlanBudget;
   runtime: AiNativeExperimentRuntime;
@@ -87,14 +100,28 @@ export interface PlanNodeRow {
   node_id: string;
   plan_revision_id: string;
   workspace_id: string;
-  node_key: "probe";
-  operation: "NEW_QUANTBT_RUN";
+  /* S6-B1 (DX-167): `probe` or `<config_key>.<window_key>`. */
+  node_key: string;
+  operation: AiNativePlanNodeOperation;
   profile_id: string;
   /** `research.requested-spec.v1` verbatim (parsed by the upstream schema before it was stored). */
   requested_spec: Record<string, unknown>;
   requested_spec_digest: string;
   node_manifest_digest: string;
   created_at_utc_ms: number;
+  /* S6-B1 (DX-166, DX-167): immutable batch facts (an S5 probe node: null keys, EXECUTE, order 1). */
+  config_key: string | null;
+  window_key: string | null;
+  disposition: AiNativeNodeDisposition;
+  dispatch_order: number;
+  reuse_run_id: string | null;
+  /** The EXECUTE node whose command a CARRIED node keeps. */
+  carried_from_node_id: string | null;
+  skip_reason: string | null;
+  deliberate_rerun_of_run_id: string | null;
+  /** Read-only joins (never inserted): the origin node's revision and its command. */
+  carried_from_plan_revision_id?: string | null;
+  carried_from_command_id?: string | null;
 }
 
 export interface ApprovalRow {
@@ -188,6 +215,85 @@ export interface ReconcileRow {
   at_utc_ms: number;
 }
 
+// ------------------------------------------------------------------ S6-B1 rows (migration 152)
+
+/** DX-170: one append-only reuse check; the native fields verbatim. */
+export interface ReuseVerificationRow {
+  verification_id: string;
+  workspace_id: string;
+  experiment_id: string;
+  plan_revision_id: string;
+  node_key: string;
+  run_id: string;
+  expected_requested_spec_digest: string;
+  expected_alpha_version_id: string;
+  outcome: AiNativeReuseOutcome;
+  basis: "REQUESTED_SPEC_DIGEST";
+  native: { requested_spec_digest: string | null; alpha_version_id: string | null; status: string | null; readiness: string | null };
+  checked_on: "COMPILE" | "APPROVE";
+  actor_user_id: string;
+  checked_at_utc_ms: number;
+}
+
+/** DX-178: one append-only experiment control (gapless seq per experiment). */
+export interface ExperimentControlRow {
+  control_id: string;
+  workspace_id: string;
+  experiment_id: string;
+  seq: number;
+  control: "PAUSE_DISPATCH" | "RESUME_DISPATCH";
+  reason: string | null;
+  actor_user_id: string;
+  at_utc_ms: number;
+}
+
+/** DX-179: one revocation per approval ever. */
+export interface ApprovalRevocationRow {
+  revocation_id: string;
+  workspace_id: string;
+  approval_id: string;
+  actor_user_id: string;
+  reason: string | null;
+  at_utc_ms: number;
+}
+
+/** DX-172: one pacing decision for one node (`active_limit` = the setting at decision time). */
+export interface PacingReceiptRow {
+  pacing_id: string;
+  workspace_id: string;
+  experiment_id: string;
+  plan_revision_id: string;
+  node_id: string;
+  decision: AiNativePacingDecision;
+  reason_code: string | null;
+  active_limit: number;
+  active: AiNativePacingActiveRun[];
+  actor_user_id: string;
+  at_utc_ms: number;
+}
+
+/** DX-180: the upstream cancel body (ACCEPTED) or its typed refusal (REFUSED), verbatim. */
+export interface RunCancelRow {
+  cancel_id: string;
+  workspace_id: string;
+  command_id: string;
+  run_id: string;
+  outcome: "ACCEPTED" | "REFUSED";
+  native_status: number | null;
+  native_code: string | null;
+  upstream: Record<string, unknown> | null;
+  reason: string;
+  actor_user_id: string;
+  at_utc_ms: number;
+}
+
+/** DX-182: the rows a session (or experiment) run budget is derived from. */
+export interface RunBudgetFacts {
+  approvals: Array<{ approval_id: string; plan_revision_id: string; node_ids: string[]; expires_at_utc_ms: number; revoked_at_utc_ms: number | null; is_head: boolean;
+    executable_node_ids: string[] }>;
+  commands: Array<{ command_id: string; approval_id: string; node_id: string; latest_state: AiNativeCommandState; sent: boolean }>;
+}
+
 /** Keyset boundary of a newest-first list (`created_at_utc_ms DESC, id DESC`). */
 export interface ExperimentsBoundary {
   createdAtUtcMs: number;
@@ -277,6 +383,48 @@ export interface AiNativeExperimentsTx {
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<ExperimentsCommandReceiptRow | null>;
   insertCommandReceipt(row: ExperimentsCommandReceiptRow): Promise<void>;
   insertAudit(row: AuditRow): Promise<void>;
+
+  // ---------------------------------------------------------------- S6-B1 (migration 152)
+  /** DX-170: append one reuse check. */
+  insertReuseVerification(row: ReuseVerificationRow): Promise<void>;
+  /** The newest check of each (run, expected digest) pair of this workspace (pairs without a check are absent). */
+  latestReuseVerifications(workspaceId: string, pairs: ReadonlyArray<{ run_id: string; requested_spec_digest: string }>): Promise<ReuseVerificationRow[]>;
+  /** DX-178: append one control (`UNIQUE(experiment_id, seq)`, gapless; a lost race is `AiNativeExperimentsConcurrentWrite`). */
+  insertControl(row: ExperimentControlRow): Promise<void>;
+  /** Newest first. */
+  controlsOfExperiment(experimentId: string, limit: number): Promise<ExperimentControlRow[]>;
+  /** DX-179: append the one revocation of an approval (`UNIQUE(approval_id)`). */
+  insertRevocation(row: ApprovalRevocationRow): Promise<void>;
+  revocationsOfApprovals(approvalIds: readonly string[]): Promise<ApprovalRevocationRow[]>;
+  /** DX-172: append one pacing receipt. */
+  insertPacingReceipt(row: PacingReceiptRow): Promise<void>;
+  /** Newest first. */
+  pacingReceiptsOfExperiment(experimentId: string, limit: number): Promise<PacingReceiptRow[]>;
+  /** DX-180: append one cancel receipt. */
+  insertRunCancel(row: RunCancelRow): Promise<void>;
+  /** Newest first. */
+  runCancelsOfCommands(commandIds: readonly string[]): Promise<RunCancelRow[]>;
+  /**
+   * DX-172: the pacing candidates of an actor in a workspace (any experiment,
+   * probe or batch): commands of the actor's approvals whose latest state is
+   * DISPATCHING, OUTCOME_UNKNOWN or ADMITTED (the caller reads ADMITTED runs live).
+   */
+  activeAiCommandsOfActor(workspaceId: string, actorUserId: string): Promise<CommandRow[]>;
+  /**
+   * S6-B2-F1 (BR-79): the actor's AI commands (any experiment of the workspace) whose latest state is READY under a live lease
+   * (`lease_expires_at_utc_ms > nowUtcMs`): a dispatch between its commit and its D3 holds the pacing slot too.
+   */
+  leasedReadyAiCommandsOfActor(workspaceId: string, actorUserId: string, nowUtcMs: number): Promise<CommandRow[]>;
+  /** The commands minted for these nodes (head nodes with their commands, S6-B2 route 12). */
+  commandsOfNodes(nodeIds: readonly string[]): Promise<CommandRow[]>;
+  /** Of these commands, the ones with an attempt marked sent. */
+  sentCommandIds(commandIds: readonly string[]): Promise<string[]>;
+  /** DX-182: the approvals and commands a run budget of a session (or of an experiment without a session) is derived from. */
+  runBudgetFacts(workspaceId: string, scope: { sessionId: string } | { experimentId: string }): Promise<RunBudgetFacts>;
+  /** F8-05: 1-based position of an experiment among the session's experiments by creation, or null without a session. */
+  experimentOrdinal(workspaceId: string, experimentId: string): Promise<number | null>;
+  /** Every command of any revision of an experiment that linked a run (deliberate rerun facts, UXB-T050). */
+  linkedRunsOfExperiment(experimentId: string): Promise<Array<{ command_id: string; requested_spec_digest: string; run_id: string }>>;
 }
 
 export interface AiNativeExperimentsStore {

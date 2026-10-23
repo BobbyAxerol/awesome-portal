@@ -22,6 +22,11 @@
  * expiry or workspace of record from the browser; preflight on a read; turn
  * a 202 into "a run exists" (`202 · dispatch intent · not a run`); or turn a
  * 409 into a silent overwrite (the current head rides on the refusal).
+ *
+ * S6-B1: routes 10 (`remaining-plan`) and 11 (`steer`) behind
+ * `FEATURE_AI_NATIVE_BATCH` as well (404 `AI_NATIVE_BATCH_NOT_ENABLED` before
+ * the session guard, `AiNativeBatchEnabledGuard`, reused by S6-B2); routes
+ * 4 / 6 / 3 are widened in the service (batch spec, batch receipt, detail).
  */
 
 import {
@@ -63,6 +68,9 @@ import {
   AiNativeExperimentListV1RequestSchema,
   AiNativePlanCompileV1RequestSchema,
   AiNativePlanGetV1RequestSchema,
+  // S6-B1
+  AiNativePlanSteerV1RequestSchema,
+  AiNativeRemainingPlanV1RequestSchema,
 } from "./experiments.contract";
 import { experimentsErrorDetails } from "./experiments.errors";
 import { AiNativeExperimentsService } from "./experiments.service";
@@ -94,6 +102,19 @@ export class AiNativeDispatchEnabledGuard implements CanActivate {
   canActivate(): boolean {
     if (this.config.FEATURE_AI_NATIVE_DISPATCH !== "true") {
       throw new AiNativeError("AI_NATIVE_DISPATCH_NOT_ENABLED", AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE, 404);
+    }
+    return true;
+  }
+}
+
+/** S6-B1: `FEATURE_AI_NATIVE_BATCH` off: the batch routes (10–14) answer 404 before the session guard; batch history stays readable. */
+@Injectable()
+export class AiNativeBatchEnabledGuard implements CanActivate {
+  constructor(@Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_BATCH">) {}
+
+  canActivate(): boolean {
+    if (this.config.FEATURE_AI_NATIVE_BATCH !== "true") {
+      throw new AiNativeError("AI_NATIVE_BATCH_NOT_ENABLED", AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE, 404);
     }
     return true;
   }
@@ -238,5 +259,38 @@ export class AiNativeExperimentApprovalsController {
     if (!parsed.success) invalid();
     const { receipt, replayed } = await this.experiments.approve(request.portalUser, actorOf(request), raw, parsed.data, requestIdOf(request));
     return sendWrite(reply, replayed ? 200 : 202, receipt);
+  }
+}
+
+/** S6-B1 · routes 10 and 11 (DX-175, DX-176): derived revisions by the copy path (no upstream read), behind the batch flag. */
+@UseGuards(AiNativeEnabledGuard, AiNativeExperimentsEnabledGuard, AiNativeBatchEnabledGuard, SessionGuard)
+@UseFilters(AiNativeExperimentsErrorFilter)
+@Controller("/api/v1/quantbt/ai-native")
+export class AiNativeExperimentBatchController {
+  constructor(
+    @Inject(AiNativeExperimentsService) private readonly experiments: AiNativeExperimentsService,
+    @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
+  ) {}
+
+  /** Route 10 `aiNativeRemainingPlanV1`: 201 PlanRevision · 200 replay; carried nodes keep their command keys (UXB-T049). */
+  @Post("experiments/:experimentId/remaining-plan")
+  async remainingPlan(@Req() request: AiNativeExperimentsHttpRequest, @Res() reply: FastifyReply, @Param("experimentId") raw: string, @Body() body: unknown) {
+    assertMutationSecurity(request, this.config.PORTAL_PUBLIC_ORIGIN);
+    experimentId(raw);
+    const parsed = AiNativeRemainingPlanV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    const { plan, replayed } = await this.experiments.remainingPlan(actorOf(request), raw, parsed.data);
+    return sendWrite(reply, replayed ? 200 : 201, plan);
+  }
+
+  /** Route 11 `aiNativePlanSteerV1`: 201 PlanRevision · 200 replay; a new revision, a new digest and a new approval. */
+  @Post("experiments/:experimentId/steer")
+  async steer(@Req() request: AiNativeExperimentsHttpRequest, @Res() reply: FastifyReply, @Param("experimentId") raw: string, @Body() body: unknown) {
+    assertMutationSecurity(request, this.config.PORTAL_PUBLIC_ORIGIN);
+    experimentId(raw);
+    const parsed = AiNativePlanSteerV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    const { plan, replayed } = await this.experiments.steer(actorOf(request), raw, parsed.data);
+    return sendWrite(reply, replayed ? 200 : 201, plan);
   }
 }

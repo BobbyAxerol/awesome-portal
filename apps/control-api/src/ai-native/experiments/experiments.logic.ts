@@ -33,7 +33,9 @@ import {
   type AiNativePlanRevisionHeader,
   type AiNativeRetryClass,
 } from "./experiments.contract";
-import type { ApprovalRow, CommandRow, CommandStateRow, ExperimentRow, PlanNodeRow, PlanRevisionRow, ReconcileRow } from "./experiments.store";
+import type { ApprovalRow, CommandRow, CommandStateRow, ExperimentRow, PlanNodeRow, PlanRevisionRow, ReconcileRow, ReuseVerificationRow } from "./experiments.store";
+// S6-B1: batch read model (revocation-aware effectiveness, batch node fields, derived comparisons).
+import { approvalEffectiveWithRevocation, batchRevisionExtras, isBatchSpec, toPublicNode } from "./batch.logic";
 
 /** Strong, opaque ETag over the facts a representation depends on. */
 export function etagOf(kind: string, facts: unknown): string {
@@ -51,7 +53,7 @@ export function approvalEffective(row: Pick<ApprovalRow, "expires_at_utc_ms">, n
   return nowUtcMs < row.expires_at_utc_ms ? "VALID" : "EXPIRED";
 }
 
-export function toApproval(row: ApprovalRow, nowUtcMs: number): AiNativeApproval {
+export function toApproval(row: ApprovalRow, nowUtcMs: number, /* S6-B1 (DX-179) */ revokedAtUtcMs: number | null = null): AiNativeApproval {
   return AiNativeApprovalSchema.parse({
     approval_id: row.approval_id,
     experiment_id: row.experiment_id,
@@ -62,7 +64,7 @@ export function toApproval(row: ApprovalRow, nowUtcMs: number): AiNativeApproval
     session_id: row.session_id,
     issued_at_utc_ms: row.issued_at_utc_ms,
     expires_at_utc_ms: row.expires_at_utc_ms,
-    effective: approvalEffective(row, nowUtcMs),
+    effective: revokedAtUtcMs === null ? approvalEffective(row, nowUtcMs) : approvalEffectiveWithRevocation(row, nowUtcMs, revokedAtUtcMs),
     consent: row.consent,
     budget: row.budget,
     policy_version: row.policy_version,
@@ -92,7 +94,11 @@ export function planDerived(row: PlanRevisionRow, headSeq: number, commandState:
   return "CURRENT";
 }
 
-export function toPlanRevision(row: PlanRevisionRow, nodes: readonly PlanNodeRow[], derived: AiNativePlanDerived, actorUserId: string): AiNativePlanRevision {
+export function toPlanRevision(row: PlanRevisionRow, nodes: readonly PlanNodeRow[], derived: AiNativePlanDerived, actorUserId: string,
+  /* S6-B1 (DX-170): the newest reuse checks of the revision's REUSE nodes (batch only). */ verifications: readonly ReuseVerificationRow[] = []): AiNativePlanRevision {
+  const batch = isBatchSpec(row.spec);
+  const own = nodes.filter((node) => node.plan_revision_id === row.plan_revision_id).sort((l, r) => l.dispatch_order - r.dispatch_order);
+  const extras = batch ? batchRevisionExtras(row, own) : null;
   const body = {
     schema_version: "ai_native.experiment-plan.v1" as const,
     plan_revision_id: row.plan_revision_id,
@@ -105,16 +111,8 @@ export function toPlanRevision(row: PlanRevisionRow, nodes: readonly PlanNodeRow
     compilation_status: row.compilation_status,
     derived,
     spec: row.spec,
-    protocol: { kind: "FIXED_WINDOW_PROBE" as const, fold_refs: [] },
-    nodes: nodes.filter((node) => node.plan_revision_id === row.plan_revision_id).map((node) => ({
-      node_id: node.node_id,
-      node_key: node.node_key,
-      operation: node.operation,
-      profile_id: node.profile_id,
-      requested_spec: node.requested_spec,
-      requested_spec_digest: node.requested_spec_digest,
-      node_manifest_digest: node.node_manifest_digest,
-    })),
+    protocol: { kind: batch ? "FIXED_WINDOW_BATCH" as const : "FIXED_WINDOW_PROBE" as const, fold_refs: [] },
+    nodes: own.map((node) => toPublicNode(node, batch, verifications)),
     missing: row.missing,
     refusals: row.refusals,
     comparability: row.comparability,
@@ -123,8 +121,10 @@ export function toPlanRevision(row: PlanRevisionRow, nodes: readonly PlanNodeRow
     execution_manifest_digest: row.execution_manifest_digest,
     runtime: row.runtime,
     created_at_utc_ms: row.created_at_utc_ms,
+    ...(extras ?? {}),
   };
-  return AiNativePlanRevisionSchema.parse({ ...body, etag: etagOf("plan", [row.plan_revision_id, derived, actorUserId]) });
+  const verified = batch ? body.nodes.map((node) => node.reuse?.verification.verification_id ?? null) : [];
+  return AiNativePlanRevisionSchema.parse({ ...body, etag: etagOf("plan", batch ? [row.plan_revision_id, derived, actorUserId, verified] : [row.plan_revision_id, derived, actorUserId]) });
 }
 
 export function toPlanHeader(row: PlanRevisionRow, derived: AiNativePlanDerived): AiNativePlanRevisionHeader {

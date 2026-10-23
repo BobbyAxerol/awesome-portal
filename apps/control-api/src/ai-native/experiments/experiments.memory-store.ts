@@ -15,6 +15,12 @@
  * the same `AiNativeExperimentsConcurrentWrite` as the PostgreSQL unique
  * key); command receipts are unique per `(workspace_id, idempotency_key)`.
  * `concurrent = true` runs units without the queue to exercise the keys.
+ *
+ * S6-B1 (migration 152): reuse verifications, experiment controls (gapless
+ * `(experiment_id, seq)`), approval revocations (`UNIQUE(approval_id)`),
+ * pacing receipts and run cancel receipts are append-only; a command is
+ * minted only for an EXECUTE node (the 152 trigger, 23514 → unavailable);
+ * a CARRIED node names an earlier EXECUTE node of the same key with a command.
  */
 
 import { AiNativeError } from "../ai-native.error";
@@ -35,6 +41,11 @@ import {
   type PlanNodeRow,
   type PlanRevisionRow,
   type ReconcileRow,
+  type ApprovalRevocationRow,
+  type ExperimentControlRow,
+  type PacingReceiptRow,
+  type ReuseVerificationRow,
+  type RunCancelRow,
 } from "./experiments.store";
 
 interface ExperimentsMemoryState {
@@ -51,6 +62,12 @@ interface ExperimentsMemoryState {
   reconciles: ReconcileRow[];
   receipts: ExperimentsCommandReceiptRow[];
   audit: AuditRow[];
+  /* S6-B1 (migration 152). */
+  verifications: ReuseVerificationRow[];
+  controls: ExperimentControlRow[];
+  revocations: ApprovalRevocationRow[];
+  pacing: PacingReceiptRow[];
+  cancels: RunCancelRow[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -61,7 +78,7 @@ const newestFirst = <T extends { created_at_utc_ms: number }>(rows: T[], id: (ro
 export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore {
   state: ExperimentsMemoryState = {
     members: [], sessions: {}, experiments: [], revisions: [], nodes: [], approvals: [], commands: [], states: [], attempts: [], outcomes: [],
-    reconciles: [], receipts: [], audit: [],
+    reconciles: [], receipts: [], audit: [], verifications: [], controls: [], revocations: [], pacing: [], cancels: [],
   };
   private queue: Promise<unknown> = Promise.resolve();
   /** Test hook: when set, units of work are not serialized (to exercise the unique keys instead of the locks). */
@@ -106,6 +123,13 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
       if (command && command.fencing_token < row.fencing_token) throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
     };
     const latestState = (commandId: string) => s().states.filter((row) => row.command_id === commandId).sort((l, r) => r.seq - l.seq)[0] ?? null;
+    // S6-B1: the read-only joins of a CARRIED node (origin revision, origin command).
+    const withCarried = (row: PlanNodeRow): PlanNodeRow => {
+      if (row.carried_from_node_id === null) return { ...row, carried_from_plan_revision_id: null, carried_from_command_id: null };
+      const origin = s().nodes.find((item) => item.node_id === row.carried_from_node_id);
+      return { ...row, carried_from_plan_revision_id: origin?.plan_revision_id ?? null,
+        carried_from_command_id: s().commands.find((command) => command.node_id === row.carried_from_node_id)?.command_id ?? null };
+    };
     return {
       isMember: async (workspaceId, userId) => s().members.includes(`${workspaceId}\u0000${userId}`),
       sessionFacts: async (sessionId) => clone(s().sessions[sessionId] ?? null),
@@ -139,13 +163,31 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
       listPlanRevisions: async (experimentId, limit) =>
         clone(s().revisions.filter((row) => row.experiment_id === experimentId).sort((l, r) => r.seq - l.seq).slice(0, limit)),
       insertPlanNode: async (row) => {
-        if (s().nodes.some((item) => item.node_id === row.node_id || (item.plan_revision_id === row.plan_revision_id && item.node_key === row.node_key))) {
+        if (s().nodes.some((item) => item.node_id === row.node_id || (item.plan_revision_id === row.plan_revision_id
+          && (item.node_key === row.node_key || item.dispatch_order === row.dispatch_order)))) {
           throw conflict();
         }
-        s().nodes.push(clone(row));
+        // S6-B1 (152 guard): a CARRIED node keeps the command of an earlier EXECUTE node of the same key and experiment.
+        if (row.carried_from_node_id !== null) {
+          const origin = s().nodes.find((item) => item.node_id === row.carried_from_node_id);
+          const originRevision = origin ? s().revisions.find((item) => item.plan_revision_id === origin.plan_revision_id) : undefined;
+          const own = s().revisions.find((item) => item.plan_revision_id === row.plan_revision_id);
+          if (!origin || origin.disposition !== "EXECUTE" || origin.node_key !== row.node_key || !originRevision || !own
+            || originRevision.experiment_id !== own.experiment_id || originRevision.seq >= own.seq
+            || !s().commands.some((command) => command.node_id === origin.node_id)) {
+            throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+          }
+        }
+        const { carried_from_plan_revision_id: _revision, carried_from_command_id: _command, ...stored } = row;
+        s().nodes.push(clone(stored));
       },
-      planNodes: async (planRevisionIds) => clone(s().nodes.filter((row) => planRevisionIds.includes(row.plan_revision_id))),
-      getPlanNode: async (nodeId) => clone(s().nodes.find((row) => row.node_id === nodeId) ?? null),
+      planNodes: async (planRevisionIds) => clone(s().nodes.filter((row) => planRevisionIds.includes(row.plan_revision_id))
+        .sort((l, r) => (l.plan_revision_id === r.plan_revision_id ? l.dispatch_order - r.dispatch_order : l.plan_revision_id < r.plan_revision_id ? -1 : 1))
+        .map(withCarried)),
+      getPlanNode: async (nodeId) => {
+        const row = s().nodes.find((item) => item.node_id === nodeId);
+        return row ? clone(withCarried(row)) : null;
+      },
 
       insertApproval: async (row) => {
         if (s().approvals.some((item) => item.approval_id === row.approval_id || item.plan_revision_id === row.plan_revision_id)) throw conflict();
@@ -165,6 +207,10 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
         }).length,
 
       insertCommand: async (row) => {
+        // S6-B1 (152 trigger): a command is minted only for an EXECUTE node.
+        if (s().nodes.find((node) => node.node_id === row.node_id)?.disposition !== "EXECUTE") {
+          throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+        }
         if (s().commands.some((item) => item.command_id === row.command_id || item.node_id === row.node_id
           || (item.workspace_id === row.workspace_id && item.client_intent_id === row.client_intent_id))) throw conflict();
         s().commands.push(clone(row));
@@ -227,6 +273,92 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
         s().receipts.push(clone(row));
       },
       insertAudit: async (row) => { s().audit.push(clone(row)); },
+
+      // ------------------------------------------------------------ S6-B1 (migration 152)
+      insertReuseVerification: async (row) => {
+        if (s().verifications.some((item) => item.verification_id === row.verification_id)) throw conflict();
+        s().verifications.push(clone(row));
+      },
+      latestReuseVerifications: async (workspaceId, pairs) => {
+        const out: ReuseVerificationRow[] = [];
+        for (const pair of pairs) {
+          const latest = s().verifications.filter((row) => row.workspace_id === workspaceId && row.run_id === pair.run_id
+            && row.expected_requested_spec_digest === pair.requested_spec_digest)
+            .sort((l, r) => r.checked_at_utc_ms - l.checked_at_utc_ms || (r.verification_id > l.verification_id ? 1 : -1))[0];
+          if (latest && !out.includes(latest)) out.push(latest);
+        }
+        return clone(out);
+      },
+      insertControl: async (row) => {
+        const own = s().controls.filter((item) => item.experiment_id === row.experiment_id);
+        if (s().controls.some((item) => item.control_id === row.control_id) || own.some((item) => item.seq === row.seq)) throw conflict();
+        if (row.seq > 1 && !own.some((item) => item.seq === row.seq - 1)) throw conflict();
+        s().controls.push(clone(row));
+      },
+      controlsOfExperiment: async (experimentId, limit) =>
+        clone(s().controls.filter((row) => row.experiment_id === experimentId).sort((l, r) => r.seq - l.seq).slice(0, limit)),
+      insertRevocation: async (row) => {
+        if (s().revocations.some((item) => item.revocation_id === row.revocation_id || item.approval_id === row.approval_id)) throw conflict();
+        s().revocations.push(clone(row));
+      },
+      revocationsOfApprovals: async (approvalIds) => clone(s().revocations.filter((row) => approvalIds.includes(row.approval_id))),
+      insertPacingReceipt: async (row) => {
+        if (s().pacing.some((item) => item.pacing_id === row.pacing_id)) throw conflict();
+        s().pacing.push(clone(row));
+      },
+      pacingReceiptsOfExperiment: async (experimentId, limit) =>
+        clone(s().pacing.filter((row) => row.experiment_id === experimentId).sort((l, r) => r.at_utc_ms - l.at_utc_ms).slice(0, limit)),
+      insertRunCancel: async (row) => {
+        if (s().cancels.some((item) => item.cancel_id === row.cancel_id)) throw conflict();
+        s().cancels.push(clone(row));
+      },
+      runCancelsOfCommands: async (commandIds) =>
+        clone(s().cancels.filter((row) => commandIds.includes(row.command_id)).sort((l, r) => r.at_utc_ms - l.at_utc_ms)),
+      activeAiCommandsOfActor: async (workspaceId, actorUserId) => {
+        const approvals = new Set(s().approvals.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId).map((row) => row.approval_id));
+        return clone(s().commands.filter((row) => approvals.has(row.approval_id)
+          && ["DISPATCHING", "OUTCOME_UNKNOWN", "ADMITTED"].includes(latestState(row.command_id)?.state ?? "")));
+      },
+      // S6-B2-F1 (BR-79)
+      leasedReadyAiCommandsOfActor: async (workspaceId, actorUserId, nowUtcMs) => {
+        const approvals = new Set(s().approvals.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId).map((row) => row.approval_id));
+        return clone(s().commands.filter((row) => approvals.has(row.approval_id) && row.lease_owner !== null && row.lease_expires_at_utc_ms !== null
+          && row.lease_expires_at_utc_ms > nowUtcMs && latestState(row.command_id)?.state === "READY"));
+      },
+      commandsOfNodes: async (nodeIds) => clone(s().commands.filter((row) => nodeIds.includes(row.node_id))),
+      sentCommandIds: async (commandIds) =>
+        [...new Set(s().attempts.filter((row) => commandIds.includes(row.command_id) && row.sent_at_utc_ms !== null).map((row) => row.command_id))],
+      runBudgetFacts: async (workspaceId, scope) => {
+        const approvals = s().approvals.filter((row) => row.workspace_id === workspaceId
+          && ("sessionId" in scope ? row.session_id === scope.sessionId : row.experiment_id === scope.experimentId));
+        const ids = new Set(approvals.map((row) => row.approval_id));
+        const commands = s().commands.filter((row) => ids.has(row.approval_id));
+        return clone({
+          approvals: approvals.map((row) => {
+            const head = s().revisions.filter((item) => item.experiment_id === row.experiment_id).sort((l, r) => r.seq - l.seq)[0];
+            const revocation = s().revocations.find((item) => item.approval_id === row.approval_id);
+            return { approval_id: row.approval_id, plan_revision_id: row.plan_revision_id, node_ids: row.node_ids, expires_at_utc_ms: row.expires_at_utc_ms,
+              revoked_at_utc_ms: revocation?.at_utc_ms ?? null, is_head: head?.plan_revision_id === row.plan_revision_id,
+              executable_node_ids: s().nodes.filter((node) => row.node_ids.includes(node.node_id) && node.disposition === "EXECUTE").map((node) => node.node_id) };
+          }),
+          commands: commands.map((row) => ({ command_id: row.command_id, approval_id: row.approval_id, node_id: row.node_id,
+            latest_state: latestState(row.command_id)?.state ?? "READY",
+            sent: s().attempts.some((attempt) => attempt.command_id === row.command_id && attempt.sent_at_utc_ms !== null) })),
+        });
+      },
+      experimentOrdinal: async (workspaceId, experimentId) => {
+        const experiment = s().experiments.find((row) => row.experiment_id === experimentId && row.workspace_id === workspaceId);
+        if (!experiment || experiment.session_id === null) return null;
+        return s().experiments.filter((row) => row.workspace_id === workspaceId && row.session_id === experiment.session_id
+          && (row.created_at_utc_ms < experiment.created_at_utc_ms || (row.created_at_utc_ms === experiment.created_at_utc_ms && row.experiment_id <= experiment.experiment_id))).length;
+      },
+      linkedRunsOfExperiment: async (experimentId) => {
+        const approvals = new Set(s().approvals.filter((row) => row.experiment_id === experimentId).map((row) => row.approval_id));
+        return s().commands.filter((row) => approvals.has(row.approval_id)).flatMap((row) => {
+          const linked = s().states.find((state) => state.command_id === row.command_id && state.run_id !== null);
+          return linked?.run_id ? [{ command_id: row.command_id, requested_spec_digest: row.requested_spec_digest, run_id: linked.run_id }] : [];
+        });
+      },
     };
   }
 }

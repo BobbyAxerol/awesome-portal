@@ -13,6 +13,13 @@
  * Membership is checked by the caller's store transaction before any read
  * here (the controller-only upstream check is mirrored, never skipped).
  *
+ * S6-B1 (DX-168, DX-170): a batch reads the setup facts once per distinct
+ * source (the S5 mirror unchanged, BR-65), and a declared reuse is checked
+ * on the user's route through the S5 run admission port: `requestedSpec`
+ * (scope-only) for the digest and alpha version, `progress` (PortalUser,
+ * BR-20) for the native status; FIXTURE runtime answers
+ * `NOT_VERIFIED_FIXTURE` without a read (BR-77).
+ *
  * What it never does: preflight, create or cancel a run, suggest a window,
  * fabricate or store a Portal user (the user object is an argument for this
  * call only), read source bytes, or turn an unreadable baseline into proof of
@@ -36,7 +43,9 @@ import { AiNativeDraftsService, isBuiltInAlpha } from "../drafts/drafts.service"
 import type { AiNativeSourceRef } from "../drafts/drafts.contract";
 import { AI_NATIVE_DRAFT_REGISTRATION_LOOKUP, type AiNativeDraftRegistrationLookup } from "../drafts/drafts.ports";
 import type { CompileBaseline, CompileFacts, CompileSource } from "./compiler";
-import type { AiNativeProbeSpec } from "./experiments.contract";
+import { nodeProbeSpec, sourceKey } from "./batch-compiler";
+import type { AiNativeBatchSpec, AiNativeProbeSpec, AiNativeReuseOutcome } from "./experiments.contract";
+import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "./dispatch/run-admission.port";
 import { PlanSetupUnavailable } from "./experiments.errors";
 
 export interface CompileActor {
@@ -71,6 +80,8 @@ export class AiNativeExperimentCompileService {
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
     @Optional() @Inject(AI_NATIVE_DRAFT_REGISTRATION_LOOKUP) private readonly registrations: AiNativeDraftRegistrationLookup | null = null,
     @Optional() @Inject(AiNativeDraftsService) private readonly drafts: Pick<AiNativeDraftsService, "readForTool"> | null = null,
+    /* S6-B1 (DX-170): the S5 run admission port for declared reuse checks (requestedSpec + progress); absent → NOT_READABLE. */
+    @Optional() @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: Pick<AiNativeRunAdmission, "requestedSpec" | "progress"> | null = null,
   ) {}
 
   /**
@@ -183,6 +194,63 @@ export class AiNativeExperimentCompileService {
     }
   }
 
+  /**
+   * S6-B1 (DX-168): the facts of each distinct source of a batch, read once
+   * per source with the shared data binding (the S5 order per source).
+   */
+  async batchFacts(user: PortalUser, actor: CompileActor, spec: AiNativeBatchSpec): Promise<Map<string, CompileFacts>> {
+    const out = new Map<string, CompileFacts>();
+    const window = spec.window_sets[0]!;
+    for (const config of spec.configs) {
+      const key = sourceKey(config.source);
+      if (out.has(key)) continue;
+      out.set(key, await this.facts(user, actor, nodeProbeSpec(spec, config.config_key, window.window_key)));
+    }
+    return out;
+  }
+
+  /**
+   * S6-B1 (DX-170): one check per declared reuse, on the user's route. VERIFIED
+   * iff the run's requested-spec digest and alpha version equal the node's and
+   * its native status is COMPLETED (sealed by contract); the native fields are
+   * returned verbatim. Any read failure is NOT_READABLE (never absence proof);
+   * FIXTURE runtime is NOT_VERIFIED_FIXTURE without a read.
+   */
+  async verifyReuse(user: PortalUser, actor: CompileActor, items: ReadonlyArray<{ node_key: string; run_id: string; requested_spec_digest: string; alpha_version_id: string }>)
+    : Promise<ReuseVerificationResult[]> {
+    const scope = { workspaceId: actor.workspaceId, actorUserId: actor.actorUserId };
+    const fixture = this.config.FEATURE_AI_NATIVE_FIXTURE_RUNS === "true";
+    const out: ReuseVerificationResult[] = [];
+    for (const item of items) {
+      const empty = { requested_spec_digest: null, alpha_version_id: null, status: null, readiness: null };
+      if (fixture) {
+        out.push({ ...item, outcome: "NOT_VERIFIED_FIXTURE", native: empty });
+        continue;
+      }
+      if (!this.admission) {
+        out.push({ ...item, outcome: "NOT_READABLE", native: empty });
+        continue;
+      }
+      const spec = await this.admission.requestedSpec(scope, item.run_id).catch(() => ({ kind: "FAILED" as const }));
+      if (spec.kind !== "OK") {
+        out.push({ ...item, outcome: "NOT_READABLE", native: empty });
+        continue;
+      }
+      const progress = await this.admission.progress(user, scope, item.run_id).catch(() => ({ kind: "FAILED" as const }));
+      const native = {
+        requested_spec_digest: typeof spec.body.requested_spec_digest === "string" ? spec.body.requested_spec_digest.slice(0, 160) : null,
+        alpha_version_id: typeof spec.body.alpha_version_id === "string" ? spec.body.alpha_version_id.slice(0, 191) : null,
+        ...(progress.kind === "OK" ? nativeRunStatus(progress.body) : { status: null, readiness: null }),
+      };
+      const exact = native.requested_spec_digest !== null && upstreamHex(native.requested_spec_digest) === upstreamHex(item.requested_spec_digest)
+        && native.alpha_version_id === item.alpha_version_id;
+      const outcome: AiNativeReuseOutcome = !exact ? "NOT_EXACT" : progress.kind !== "OK" || native.status === null ? "NOT_READABLE"
+        : native.status === "COMPLETED" && (native.readiness === null || native.readiness === "SEALED") ? "VERIFIED" : "NOT_COMPLETED";
+      out.push({ ...item, outcome, native });
+    }
+    return out;
+  }
+
   /** DX-144: a baseline run's requested spec (scope-only); any failure is NOT_READABLE with its native code, never absence proof (UXB-T045). */
   async baseline(scope: { workspaceId: string; actorUserId: string }, runId: string): Promise<CompileBaseline> {
     try {
@@ -193,4 +261,28 @@ export class AiNativeExperimentCompileService {
       return { kind: "NOT_READABLE", run_id: runId, reason_code: nativeFailure(error)?.code ?? "BASELINE_NOT_READABLE" };
     }
   }
+}
+
+/** S6-B1 (DX-170): one declared reuse check, native fields verbatim. */
+export interface ReuseVerificationResult {
+  node_key: string;
+  run_id: string;
+  requested_spec_digest: string;
+  alpha_version_id: string;
+  outcome: AiNativeReuseOutcome;
+  native: { requested_spec_digest: string | null; alpha_version_id: string | null; status: string | null; readiness: string | null };
+}
+
+/**
+ * S6-B1: the native run status and mandatory readiness of a
+ * `research.progress-read.v1` body, verbatim (`current.effective_status`,
+ * else the snapshot `status`; `progress.readiness.mandatory`). Never
+ * re-mapped; S6-B2's pacing may reuse it.
+ */
+export function nativeRunStatus(body: Record<string, unknown>): { status: string | null; readiness: string | null } {
+  const current = body.current as { effective_status?: unknown } | undefined;
+  const progress = body.progress as { status?: unknown; readiness?: { mandatory?: unknown } } | null | undefined;
+  const status = typeof current?.effective_status === "string" ? current.effective_status : typeof progress?.status === "string" ? progress.status : null;
+  const readiness = typeof progress?.readiness?.mandatory === "string" ? progress.readiness.mandatory : null;
+  return { status: status?.slice(0, 40) ?? null, readiness: readiness?.slice(0, 40) ?? null };
 }

@@ -16,6 +16,10 @@
  * the parent-is-previous-head trigger (both 23505) surface as
  * `AiNativeExperimentsConcurrentWrite`.
  *
+ * S6-B1 (migration 152): the batch node columns, `reuse_verifications`,
+ * `experiment_controls`, `approval_revocations`, `dispatch_pacing_receipts`
+ * and `run_cancel_receipts` (SELECT + INSERT only), and the S6-B2 reads.
+ *
  * What this repository never does: delete a row or update anything but a
  * lease (the append-only and lease triggers would refuse), read `research.*`,
  * take a relation or column name from a caller, or put database text into a
@@ -43,6 +47,11 @@ import {
   type PlanNodeRow,
   type PlanRevisionRow,
   type ReconcileRow,
+  type ApprovalRevocationRow,
+  type ExperimentControlRow,
+  type PacingReceiptRow,
+  type ReuseVerificationRow,
+  type RunCancelRow,
 } from "./experiments.store";
 
 export const AI_NATIVE_EXPERIMENTS_DB_BUDGET = Object.freeze({
@@ -68,6 +77,12 @@ const T = {
   sessions: "ai_native.sessions",
   receipts: "ai_native.command_receipts",
   audit: "ai_native.audit_log",
+  /* S6-B1 (migration 152). */
+  verifications: "ai_native.reuse_verifications",
+  controls: "ai_native.experiment_controls",
+  revocations: "ai_native.approval_revocations",
+  pacing: "ai_native.dispatch_pacing_receipts",
+  cancels: "ai_native.run_cancel_receipts",
 } as const;
 
 function pgCode(error: unknown): string {
@@ -114,7 +129,8 @@ function revisionFromDb(row: Record<string, unknown>): PlanRevisionRow {
     missing: json(row.missing),
     refusals: json(row.refusals),
     comparability: row.comparability === null ? null : json(row.comparability),
-    comparability_absence_reason: row.comparability_absence_reason === "SINGLE_NODE_NO_COMPARATOR" ? "SINGLE_NODE_NO_COMPARATOR" : null,
+    comparability_absence_reason: row.comparability_absence_reason === "SINGLE_NODE_NO_COMPARATOR" || row.comparability_absence_reason === "BATCH_SEE_COMPARISONS"
+      ? row.comparability_absence_reason : null,
     execution_manifest_digest: text(row.execution_manifest_digest),
     budget: json(row.budget),
     runtime: row.runtime === "FIXTURE" ? "FIXTURE" : "REAL",
@@ -127,13 +143,105 @@ function nodeFromDb(row: Record<string, unknown>): PlanNodeRow {
     node_id: String(row.node_id),
     plan_revision_id: String(row.plan_revision_id),
     workspace_id: String(row.workspace_id),
-    node_key: "probe",
-    operation: "NEW_QUANTBT_RUN",
+    node_key: String(row.node_key),
+    operation: row.operation === "REUSE_RUN" ? "REUSE_RUN" : "NEW_QUANTBT_RUN",
     profile_id: String(row.profile_id),
     requested_spec: json(row.requested_spec),
     requested_spec_digest: String(row.requested_spec_digest),
     node_manifest_digest: String(row.node_manifest_digest),
     created_at_utc_ms: Number(row.created_at_utc_ms),
+    // S6-B1 (migration 152): batch facts and the read-only joins of a CARRIED node.
+    config_key: text(row.config_key),
+    window_key: text(row.window_key),
+    disposition: (row.disposition ?? "EXECUTE") as PlanNodeRow["disposition"],
+    dispatch_order: row.dispatch_order === null || row.dispatch_order === undefined ? 1 : Number(row.dispatch_order),
+    reuse_run_id: text(row.reuse_run_id),
+    carried_from_node_id: text(row.carried_from_node_id),
+    skip_reason: text(row.skip_reason),
+    deliberate_rerun_of_run_id: text(row.deliberate_rerun_of_run_id),
+    carried_from_plan_revision_id: text(row.carried_from_plan_revision_id),
+    carried_from_command_id: text(row.carried_from_command_id),
+  };
+}
+
+/** S6-B1: plan nodes with the origin revision and command of a CARRIED node (read-only joins). */
+const NODES_SELECT = `SELECT n.*, origin.plan_revision_id AS carried_from_plan_revision_id, oc.command_id AS carried_from_command_id
+  FROM ai_native.plan_nodes n
+  LEFT JOIN ai_native.plan_nodes origin ON origin.node_id = n.carried_from_node_id
+  LEFT JOIN ai_native.dispatch_commands oc ON oc.node_id = n.carried_from_node_id`;
+
+function verificationFromDb(row: Record<string, unknown>): ReuseVerificationRow {
+  return {
+    verification_id: String(row.verification_id),
+    workspace_id: String(row.workspace_id),
+    experiment_id: String(row.experiment_id),
+    plan_revision_id: String(row.plan_revision_id),
+    node_key: String(row.node_key),
+    run_id: String(row.run_id),
+    expected_requested_spec_digest: String(row.expected_requested_spec_digest),
+    expected_alpha_version_id: String(row.expected_alpha_version_id),
+    outcome: row.outcome as ReuseVerificationRow["outcome"],
+    basis: "REQUESTED_SPEC_DIGEST",
+    native: json(row.native),
+    checked_on: row.checked_on === "APPROVE" ? "APPROVE" : "COMPILE",
+    actor_user_id: String(row.actor_user_id),
+    checked_at_utc_ms: Number(row.checked_at_utc_ms),
+  };
+}
+
+function controlFromDb(row: Record<string, unknown>): ExperimentControlRow {
+  return {
+    control_id: String(row.control_id),
+    workspace_id: String(row.workspace_id),
+    experiment_id: String(row.experiment_id),
+    seq: Number(row.seq),
+    control: row.control === "RESUME_DISPATCH" ? "RESUME_DISPATCH" : "PAUSE_DISPATCH",
+    reason: text(row.reason),
+    actor_user_id: String(row.actor_user_id),
+    at_utc_ms: Number(row.at_utc_ms),
+  };
+}
+
+function revocationFromDb(row: Record<string, unknown>): ApprovalRevocationRow {
+  return {
+    revocation_id: String(row.revocation_id),
+    workspace_id: String(row.workspace_id),
+    approval_id: String(row.approval_id),
+    actor_user_id: String(row.actor_user_id),
+    reason: text(row.reason),
+    at_utc_ms: Number(row.at_utc_ms),
+  };
+}
+
+function pacingFromDb(row: Record<string, unknown>): PacingReceiptRow {
+  return {
+    pacing_id: String(row.pacing_id),
+    workspace_id: String(row.workspace_id),
+    experiment_id: String(row.experiment_id),
+    plan_revision_id: String(row.plan_revision_id),
+    node_id: String(row.node_id),
+    decision: row.decision === "DISPATCH" ? "DISPATCH" : "DEFER",
+    reason_code: text(row.reason_code),
+    active_limit: Number(row.active_limit),
+    active: json(row.active),
+    actor_user_id: String(row.actor_user_id),
+    at_utc_ms: Number(row.at_utc_ms),
+  };
+}
+
+function cancelFromDb(row: Record<string, unknown>): RunCancelRow {
+  return {
+    cancel_id: String(row.cancel_id),
+    workspace_id: String(row.workspace_id),
+    command_id: String(row.command_id),
+    run_id: String(row.run_id),
+    outcome: row.outcome === "ACCEPTED" ? "ACCEPTED" : "REFUSED",
+    native_status: int(row.native_status),
+    native_code: text(row.native_code),
+    upstream: row.upstream === null || row.upstream === undefined ? null : json(row.upstream),
+    reason: String(row.reason),
+    actor_user_id: String(row.actor_user_id),
+    at_utc_ms: Number(row.at_utc_ms),
   };
 }
 
@@ -372,18 +480,20 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
       insertPlanNode: async (row) => {
         await client.query(
           `INSERT INTO ${T.nodes} (node_id, plan_revision_id, workspace_id, node_key, operation, profile_id, requested_spec, requested_spec_digest,
-             node_manifest_digest, created_at_utc_ms) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)`,
+             node_manifest_digest, created_at_utc_ms, config_key, window_key, disposition, dispatch_order, reuse_run_id, carried_from_node_id, skip_reason,
+             deliberate_rerun_of_run_id) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
           [row.node_id, row.plan_revision_id, row.workspace_id, row.node_key, row.operation, row.profile_id, JSON.stringify(row.requested_spec),
-            row.requested_spec_digest, row.node_manifest_digest, row.created_at_utc_ms],
+            row.requested_spec_digest, row.node_manifest_digest, row.created_at_utc_ms, row.config_key, row.window_key, row.disposition, row.dispatch_order,
+            row.reuse_run_id, row.carried_from_node_id, row.skip_reason, row.deliberate_rerun_of_run_id],
         );
       },
       planNodes: async (planRevisionIds) => {
         if (planRevisionIds.length === 0) return [];
-        return (await many(`SELECT * FROM ${T.nodes} WHERE plan_revision_id = ANY($1::text[]) ORDER BY plan_revision_id, node_key`, [[...planRevisionIds]]))
+        return (await many(`${NODES_SELECT} WHERE n.plan_revision_id = ANY($1::text[]) ORDER BY n.plan_revision_id, n.dispatch_order`, [[...planRevisionIds]]))
           .map(nodeFromDb);
       },
       getPlanNode: async (nodeId) => {
-        const row = await one(`SELECT * FROM ${T.nodes} WHERE node_id = $1`, [nodeId]);
+        const row = await one(`${NODES_SELECT} WHERE n.node_id = $1`, [nodeId]);
         return row ? nodeFromDb(row) : null;
       },
 
@@ -525,6 +635,127 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
             row.reason_code, new Date(row.created_at)],
         );
       },
+
+      // ------------------------------------------------------------ S6-B1 (migration 152)
+      insertReuseVerification: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.verifications} (verification_id, workspace_id, experiment_id, plan_revision_id, node_key, run_id, expected_requested_spec_digest,
+             expected_alpha_version_id, outcome, basis, native, checked_on, actor_user_id, checked_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14)`,
+          [row.verification_id, row.workspace_id, row.experiment_id, row.plan_revision_id, row.node_key, row.run_id, row.expected_requested_spec_digest,
+            row.expected_alpha_version_id, row.outcome, row.basis, JSON.stringify(row.native), row.checked_on, row.actor_user_id, row.checked_at_utc_ms],
+        );
+      },
+      latestReuseVerifications: async (workspaceId, pairs) => {
+        if (pairs.length === 0) return [];
+        return (await many(`SELECT DISTINCT ON (v.run_id, v.expected_requested_spec_digest) v.*
+            FROM ${T.verifications} v
+            JOIN unnest($2::text[], $3::text[]) AS p(run_id, digest) ON p.run_id = v.run_id AND p.digest = v.expected_requested_spec_digest
+           WHERE v.workspace_id = $1
+           ORDER BY v.run_id, v.expected_requested_spec_digest, v.checked_at_utc_ms DESC, v.verification_id DESC`,
+        [workspaceId, pairs.map((pair) => pair.run_id), pairs.map((pair) => pair.requested_spec_digest)])).map(verificationFromDb);
+      },
+      insertControl: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.controls} (control_id, workspace_id, experiment_id, seq, control, reason, actor_user_id, at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [row.control_id, row.workspace_id, row.experiment_id, row.seq, row.control, row.reason, row.actor_user_id, row.at_utc_ms],
+        );
+      },
+      controlsOfExperiment: async (experimentId, limit) =>
+        (await many(`SELECT * FROM ${T.controls} WHERE experiment_id = $1 ORDER BY seq DESC LIMIT $2`, [experimentId, limit])).map(controlFromDb),
+      insertRevocation: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.revocations} (revocation_id, workspace_id, approval_id, actor_user_id, reason, at_utc_ms) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [row.revocation_id, row.workspace_id, row.approval_id, row.actor_user_id, row.reason, row.at_utc_ms],
+        );
+      },
+      revocationsOfApprovals: async (approvalIds) => {
+        if (approvalIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.revocations} WHERE approval_id = ANY($1::text[]) ORDER BY at_utc_ms`, [[...approvalIds]])).map(revocationFromDb);
+      },
+      insertPacingReceipt: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.pacing} (pacing_id, workspace_id, experiment_id, plan_revision_id, node_id, decision, reason_code, active_limit, active, actor_user_id,
+             at_utc_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)`,
+          [row.pacing_id, row.workspace_id, row.experiment_id, row.plan_revision_id, row.node_id, row.decision, row.reason_code, row.active_limit,
+            JSON.stringify(row.active), row.actor_user_id, row.at_utc_ms],
+        );
+      },
+      pacingReceiptsOfExperiment: async (experimentId, limit) =>
+        (await many(`SELECT * FROM ${T.pacing} WHERE experiment_id = $1 ORDER BY at_utc_ms DESC, pacing_id DESC LIMIT $2`, [experimentId, limit])).map(pacingFromDb),
+      insertRunCancel: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.cancels} (cancel_id, workspace_id, command_id, run_id, outcome, native_status, native_code, upstream, reason, actor_user_id, at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)`,
+          [row.cancel_id, row.workspace_id, row.command_id, row.run_id, row.outcome, row.native_status, row.native_code, jsonOrNull(row.upstream), row.reason,
+            row.actor_user_id, row.at_utc_ms],
+        );
+      },
+      runCancelsOfCommands: async (commandIds) => {
+        if (commandIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.cancels} WHERE command_id = ANY($1::text[]) ORDER BY at_utc_ms DESC, cancel_id DESC`, [[...commandIds]]))
+          .map(cancelFromDb);
+      },
+      activeAiCommandsOfActor: async (workspaceId, actorUserId) =>
+        (await many(`SELECT c.* FROM ${T.commands} c
+            JOIN ${T.approvals} a ON a.approval_id = c.approval_id
+            JOIN LATERAL (SELECT s.state FROM ${T.states} s WHERE s.command_id = c.command_id ORDER BY s.seq DESC LIMIT 1) last ON true
+           WHERE a.workspace_id = $1 AND a.actor_user_id = $2 AND last.state IN ('DISPATCHING', 'OUTCOME_UNKNOWN', 'ADMITTED')
+           ORDER BY c.created_at_utc_ms DESC, c.command_id DESC LIMIT 64`, [workspaceId, actorUserId])).map(commandFromDb),
+      // S6-B2-F1 (BR-79): leased READY commands of the actor; the lease filter first keeps the lateral read to the few leased rows.
+      leasedReadyAiCommandsOfActor: async (workspaceId, actorUserId, nowUtcMs) =>
+        (await many(`SELECT c.* FROM ${T.commands} c
+            JOIN ${T.approvals} a ON a.approval_id = c.approval_id
+            JOIN LATERAL (SELECT s.state FROM ${T.states} s WHERE s.command_id = c.command_id ORDER BY s.seq DESC LIMIT 1) last ON true
+           WHERE c.workspace_id = $1 AND a.actor_user_id = $2 AND c.lease_owner IS NOT NULL AND c.lease_expires_at_utc_ms > $3 AND last.state = 'READY'
+           ORDER BY c.created_at_utc_ms DESC, c.command_id DESC LIMIT 64`, [workspaceId, actorUserId, nowUtcMs])).map(commandFromDb),
+      commandsOfNodes: async (nodeIds) => {
+        if (nodeIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.commands} WHERE node_id = ANY($1::text[])`, [[...nodeIds]])).map(commandFromDb);
+      },
+      sentCommandIds: async (commandIds) => {
+        if (commandIds.length === 0) return [];
+        return (await many(`SELECT DISTINCT command_id FROM ${T.attempts} WHERE command_id = ANY($1::text[]) AND sent_at_utc_ms IS NOT NULL`, [[...commandIds]]))
+          .map((row) => String(row.command_id));
+      },
+      runBudgetFacts: async (workspaceId, scope) => {
+        const bySession = "sessionId" in scope;
+        const approvals = await many(`SELECT a.approval_id, a.plan_revision_id, a.node_ids, a.expires_at_utc_ms, r.at_utc_ms AS revoked_at_utc_ms,
+              (a.plan_revision_id = (SELECT p.plan_revision_id FROM ${T.revisions} p WHERE p.experiment_id = a.experiment_id ORDER BY p.seq DESC LIMIT 1)) AS is_head,
+              COALESCE((SELECT jsonb_agg(n.node_id) FROM ${T.nodes} n WHERE n.plan_revision_id = a.plan_revision_id AND n.disposition = 'EXECUTE'
+                AND a.node_ids ? n.node_id), '[]'::jsonb) AS executable_node_ids
+            FROM ${T.approvals} a LEFT JOIN ${T.revocations} r ON r.approval_id = a.approval_id
+           WHERE a.workspace_id = $1 AND ${bySession ? "a.session_id" : "a.experiment_id"} = $2
+           ORDER BY a.issued_at_utc_ms DESC LIMIT 256`, [workspaceId, bySession ? scope.sessionId : scope.experimentId]);
+        const ids = approvals.map((row) => String(row.approval_id));
+        const commands = ids.length === 0 ? [] : await many(`SELECT c.command_id, c.approval_id, c.node_id, last.state AS latest_state,
+              EXISTS (SELECT 1 FROM ${T.attempts} t WHERE t.command_id = c.command_id AND t.sent_at_utc_ms IS NOT NULL) AS sent
+            FROM ${T.commands} c
+            JOIN LATERAL (SELECT s.state FROM ${T.states} s WHERE s.command_id = c.command_id ORDER BY s.seq DESC LIMIT 1) last ON true
+           WHERE c.approval_id = ANY($1::text[])`, [ids]);
+        return {
+          approvals: approvals.map((row) => ({ approval_id: String(row.approval_id), plan_revision_id: String(row.plan_revision_id), node_ids: json<string[]>(row.node_ids),
+            expires_at_utc_ms: Number(row.expires_at_utc_ms), revoked_at_utc_ms: int(row.revoked_at_utc_ms), is_head: row.is_head === true,
+            executable_node_ids: json<string[]>(row.executable_node_ids) })),
+          commands: commands.map((row) => ({ command_id: String(row.command_id), approval_id: String(row.approval_id), node_id: String(row.node_id),
+            latest_state: row.latest_state as CommandStateRow["state"], sent: row.sent === true })),
+        };
+      },
+      experimentOrdinal: async (workspaceId, experimentId) => {
+        const row = await one(`SELECT (SELECT count(*)::int FROM ${T.experiments} o
+              WHERE o.workspace_id = e.workspace_id AND o.session_id = e.session_id
+                AND (o.created_at_utc_ms < e.created_at_utc_ms OR (o.created_at_utc_ms = e.created_at_utc_ms AND o.experiment_id <= e.experiment_id))) AS ordinal,
+              e.session_id
+            FROM ${T.experiments} e WHERE e.experiment_id = $1 AND e.workspace_id = $2`, [experimentId, workspaceId]);
+        return row && row.session_id !== null ? Number(row.ordinal) : null;
+      },
+      linkedRunsOfExperiment: async (experimentId) =>
+        (await many(`SELECT c.command_id, c.requested_spec_digest, s.run_id FROM ${T.commands} c
+            JOIN ${T.approvals} a ON a.approval_id = c.approval_id
+            JOIN ${T.states} s ON s.command_id = c.command_id AND s.run_id IS NOT NULL
+           WHERE a.experiment_id = $1`, [experimentId]))
+          .map((row) => ({ command_id: String(row.command_id), requested_spec_digest: String(row.requested_spec_digest), run_id: String(row.run_id) })),
     };
   }
 }

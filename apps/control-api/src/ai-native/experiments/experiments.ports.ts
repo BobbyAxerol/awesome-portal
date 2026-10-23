@@ -23,17 +23,23 @@
  *
  * `AI_NATIVE_EXPERIMENT_AXIS`: the session snapshot's experiment axes and
  * affordances (`experiments.axis.ts`), merged by `session.service.ts`.
+ *
+ * S6-B1: `AI_NATIVE_DISPATCH_PACING` (DX-172) below; the axis reader takes the
+ * snapshot query selection and returns the `selected` fields (DX-184).
  */
 
 import type { PortalUser } from "../../domain";
+import type { AiNativePacingActiveRun, AiNativePacingDecision } from "./experiments.contract";
 import type {
   AiNativeActionAffordance,
   AiNativeApprovalAxis,
   AiNativeEvidenceAxis,
   AiNativeExperimentAxis,
   AiNativeNodeAxis,
+  AiNativePendingAttention,
   AiNativePlanAxis,
   AiNativeRunAxis,
+  AiNativeSelected,
 } from "../session.contract";
 
 /** DI token of the synchronous dispatch port (S5-B2 binds the real one; default `NotStartedDispatcher`). */
@@ -80,5 +86,59 @@ export interface AiNativeExperimentAxes {
 }
 
 export interface AiNativeExperimentAxisReader {
-  read(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number): Promise<{ axes: AiNativeExperimentAxes; actions: AiNativeActionAffordance[] } | null>;
+  read(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number,
+    /* S6-B1 (DX-184): the snapshot query selection (optional; unreadable falls back, never an error). */
+    selection?: AiNativeExperimentSelection)
+    : Promise<{ axes: AiNativeExperimentAxes; actions: AiNativeActionAffordance[]; selected?: AiNativeExperimentSelected; attention?: AiNativePendingAttention[] } | null>;
+}
+
+// ------------------------------------------------------------------ S6-B1 (ANX-06)
+
+/** DX-184: what the snapshot query names (both optional, strict-parsed by the controller). */
+export interface AiNativeExperimentSelection {
+  experimentId?: string;
+  nodeId?: string;
+}
+
+/** DX-184: the `selected` fields the experiment axis adds to the snapshot. */
+export type AiNativeExperimentSelected = Pick<AiNativeSelected, "experiment_id" | "plan_revision_id" | "node_id" | "selection_source" | "selection_absence">;
+
+/**
+ * DX-172 · `AI_NATIVE_DISPATCH_PACING` (S6-B1 port, S6-B2 binds the real
+ * one). Read inside the user request, before the dispatch transaction:
+ * active AI runs of the actor in the workspace (commands of any experiment in
+ * DISPATCHING or OUTCOME_UNKNOWN, plus ADMITTED commands whose live native
+ * status from `progress.read(user)` is not COMPLETED / FAILED; unreadable
+ * counts as active `PACING_STATUS_NOT_READABLE`), against
+ * `AI_NATIVE_BATCH_MAX_ACTIVE` (default 1, `[SUY RA]`). It is never the
+ * governor and never a fairness claim (BR-74, BR-12).
+ *
+ * Contract every binding keeps: `user` is an argument of this call only
+ * (never stored, never used after `signal` aborts); it reads, never writes;
+ * it resolves (an upstream failure is a DEFER with its reason, never a
+ * throw). `observed_command_ids` lists every candidate command it looked at,
+ * so the dispatch transaction can re-read the candidate set and DEFER if a
+ * command it never observed appeared (DX-172).
+ */
+export const AI_NATIVE_DISPATCH_PACING = Symbol("AI_NATIVE_DISPATCH_PACING");
+
+export interface AiNativePacingVerdict {
+  decision: AiNativePacingDecision;
+  /** `PACING_RUN_ACTIVE`, `PACING_STATUS_NOT_READABLE`, or null on DISPATCH. */
+  reason_code: string | null;
+  active: AiNativePacingActiveRun[];
+  limit: number;
+  observed_command_ids: string[];
+  observed_at_utc_ms: number;
+}
+
+export interface AiNativeDispatchPacing {
+  verdict(user: PortalUser, actor: { actorUserId: string; workspaceId: string }, signal: AbortSignal): Promise<AiNativePacingVerdict>;
+}
+
+/** S6-B1 default binding (only consulted while FEATURE_AI_NATIVE_BATCH is on): nothing is readable, so nothing new is dispatched. */
+export class UnavailablePacing implements AiNativeDispatchPacing {
+  async verdict(): Promise<AiNativePacingVerdict> {
+    return { decision: "DEFER", reason_code: "PACING_STATUS_NOT_READABLE", active: [], limit: 1, observed_command_ids: [], observed_at_utc_ms: Date.now() };
+  }
 }

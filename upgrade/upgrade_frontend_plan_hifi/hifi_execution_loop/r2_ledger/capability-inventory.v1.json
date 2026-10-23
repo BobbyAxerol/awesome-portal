@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 308,
+ "route_count": 314,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2834,6 +2834,66 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S5-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS off by default): retry dispatch after WAITING_RESOURCE once the retry deadline passed; owner only; never automatic; origin + CSRF. Consumed by screen 04 Retry dispatch.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/remaining-plan",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S6-B1 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_EXPERIMENTS and FEATURE_AI_NATIVE_BATCH off by default): a new plan revision over the head's not-started nodes (carried commands keep their keys, reused rows stay, nodes settled by our own gates become executable again); needs a new approval; origin + CSRF; idempotency key. Consumed by screen 04 Review remaining work.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/steer",
+   "controller": "ai-native/experiments/experiments.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S6-B1 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_EXPERIMENTS and FEATURE_AI_NATIVE_BATCH off by default): steer a batch revision to the cheapest node by window span (only / first) or named nodes; a new revision that asks a new approval; origin + CSRF; idempotency key. Consumed by screen 04 Cheapest check only / first.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/dispatch",
+   "controller": "ai-native/experiments/dispatch/batch.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S6-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_EXPERIMENTS and FEATURE_AI_NATIVE_BATCH off by default, FEATURE_AI_NATIVE_DISPATCH off by default): dispatch exactly one next eligible node of the approved head synchronously inside the request (Q-01, Q-02); pacing at most one active AI run per actor; 409 writes nothing; 202 dispatch intent, not a run; origin + CSRF; idempotency key. Consumed by screen 04 Run the rest (one node per click).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/controls",
+   "controller": "ai-native/experiments/dispatch/batch.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S6-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_EXPERIMENTS and FEATURE_AI_NATIVE_BATCH off by default): pause or resume new dispatch for an experiment under a sequence CAS; never dispatches; in-flight commands listed; origin + CSRF; idempotency key. Consumed by screen 04 Activity Pause / Resume.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/approvals/:approvalId/revoke",
+   "controller": "ai-native/experiments/dispatch/batch.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S6-B2 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_EXPERIMENTS and FEATURE_AI_NATIVE_BATCH off by default): the approving user revokes a VALID approval; never-sent commands settle FAILED_BEFORE_ADMISSION APPROVAL_REVOKED under a new fencing token; neutral 404/403; origin + CSRF; idempotency key. Consumed by screen 04 Details Revoke approval.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/commands/:commandId/cancel-run",
+   "controller": "ai-native/experiments/dispatch/batch.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S6-B2 (AI Native, FEATURE_AI_NATIVE_RUN_CANCEL off by default, REAL runtime only): ask the run authority to cancel the run linked to a command; upstream body verbatim, typed refusal 409, no answer 503 with nothing written; command state never changes; origin + CSRF; idempotency key. Consumed by screen 04 Results cancel run when the server affordance enables it.",
    "owner": "claude",
    "test_owner": "claude"
   }

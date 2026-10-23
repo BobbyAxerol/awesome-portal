@@ -17,6 +17,18 @@
  * What it never does: fail the snapshot (any read error keeps the
  * placeholders), offer the agent an approval, or enable approve while the
  * dispatch flag, an upstream dependency or the probe allowance says no.
+ *
+ * S6-B1 (DX-181…DX-186): the selection comes from the snapshot query
+ * (`experiment_id` must be an experiment of this session, `node_id` a node of
+ * its head; anything else falls back to the latest experiment / default node
+ * with `selection_absence: SELECTION_NOT_READABLE`, never an error, never a
+ * disclosure); a batch head adds node states, counts that sum to planned,
+ * the run budget, the dispatch control and the derived task state; the node /
+ * run / evidence axes describe the selected node (a REUSE node shows its
+ * verified reused run, `link_kind: REUSE`); and, while FEATURE_AI_NATIVE_BATCH
+ * is on, the rows `experiments.steer`, `experiments.review_remaining`,
+ * `experiments.dispatch_remaining`, `experiments.pause_dispatch` /
+ * `resume_dispatch`, `approvals.revoke` and `research.cancel_run`.
  */
 
 import { Inject, Injectable } from "@nestjs/common";
@@ -28,6 +40,13 @@ import { approvalEffective, latestStateOf, nodeStateOf, planDerived, toCommandSu
 import type { AiNativeExperimentAxes, AiNativeExperimentAxisReader } from "./experiments.ports";
 import { AiNativeExperimentsService } from "./experiments.service";
 import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "./experiments.store";
+import type { ApprovalRow, PlanRevisionRow, ReconcileRow, RunBudgetFacts } from "./experiments.store";
+// S6-B1 (DX-181…DX-186)
+import type { AiNativePendingAttention, AiNativeRunAxis } from "../session.contract";
+import { classifyParentNode } from "./batch-compiler";
+import { defaultSelectedNode, isBatchSpec, runBudgetOf } from "./batch.logic";
+import { approvalWithRevocation, batchPlanDerived, batchViewOf, parentFactsOf, readBatchNodeFacts } from "./batch.read";
+import type { AiNativeExperimentSelected, AiNativeExperimentSelection } from "./experiments.ports";
 
 export interface ExperimentAffordanceInput {
   contextRevision: number;
@@ -38,6 +57,10 @@ export interface ExperimentAffordanceInput {
   approval: AiNativeApprovalAxis;
   allowance: { used: number; limit: number } | null;
   command: { command_id: string; state: AiNativeCommandState; lease_live: boolean; retry_after_passed: boolean; run_id: string | null } | null;
+  /* S6-B1 (DX-182, DX-171): approve gates while the batch flag is on (run budget) and for a batch plan (flag, run counts). */
+  batch?: { flagOn: boolean; batchPlan: boolean; newRuns: number; reusedRuns: number; runBudget: { reserved: number; charged: number; limit: number } | null;
+    /* S6-B2-F1 (DX-S6-B2-10): dispatch of the experiment is paused: approve stays enabled, the first node waits READY until resume. */
+    paused?: boolean };
 }
 
 type Gate = { enabled: true; reason_code: "AI_NATIVE_REASON_NONE" } | { enabled: false; reason_code: AiNativeActionAffordance["reason_code"]; reason_detail?: string };
@@ -68,9 +91,22 @@ export function experimentAffordances(input: ExperimentAffordanceInput): AiNativ
               : input.missingFlags.length > 0 ? off("AI_NATIVE_REASON_DEPENDENCY_REQUIRED", `QuantBT run admission is off · ${input.missingFlags.join(", ")}`)
                 : exhausted ? off("AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED", allowanceText)
                   : none;
-  rows.push({ ...base, action_id: "experiments.approve", target_ref: plan?.plan_revision_id ?? null, ...approveGate, approval_requirement: "APPROVAL",
+  // S6-B1 (DX-171, DX-182): a batch plan needs the batch flag; while it is on, the session run budget gates approve too.
+  const batch = input.batch;
+  const budgetText = batch?.runBudget ? ` · run budget ${batch.runBudget.reserved} reserved + ${batch.runBudget.charged} charged of ${batch.runBudget.limit}` : "";
+  const approveBatchGate: Gate = !approveGate.enabled || !batch ? approveGate
+    : batch.batchPlan && !batch.flagOn ? off("AI_NATIVE_REASON_FLAG_OFF", "batch experiments are not enabled in this deployment")
+      : batch.runBudget && batch.runBudget.reserved + batch.runBudget.charged + batch.newRuns > batch.runBudget.limit
+        ? off("AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED", `${batch.newRuns} new run(s) do not fit${budgetText}`)
+        : approveGate;
+  // S6-B2-F1: the pause deferral comes first, so a 240-character cut never hides it.
+  const pausedText = batch?.paused ? "dispatch paused · approving records the approval; the first node waits until Resume, then Run the rest · " : "";
+  const costText = batch?.batchPlan
+    ? `${pausedText}${batch.newRuns} new QuantBT run(s) · ${batch.reusedRuns} reused · ${AI_NATIVE_PROBE_PROFILE_ID} · ${allowanceText}${budgetText}`
+    : `${pausedText}1 new QuantBT run · ${AI_NATIVE_PROBE_PROFILE_ID} · ${allowanceText}${budgetText}`;
+  rows.push({ ...base, action_id: "experiments.approve", target_ref: plan?.plan_revision_id ?? null, ...approveBatchGate, approval_requirement: "APPROVAL",
     effect_class: "APPROVE_DISPATCH", required_inputs: ["plan_revision_id", "execution_manifest_digest", "node_ids", "consent", "idempotency_key"],
-    cost_summary: `1 new QuantBT run · ${AI_NATIVE_PROBE_PROFILE_ID} · ${allowanceText}`.slice(0, 240) });
+    cost_summary: costText.slice(0, 240) });
 
   const command = input.command;
   const reconcileGate = command === null ? off("AI_NATIVE_REASON_NO_COMMAND")
@@ -97,6 +133,103 @@ export function experimentAffordances(input: ExperimentAffordanceInput): AiNativ
   return rows;
 }
 
+// ------------------------------------------------------------------ S6-B1 rows (DX-173…DX-180)
+
+export interface BatchAffordanceInput {
+  contextRevision: number;
+  dispatchEnabled: boolean;
+  cancelEnabled: boolean;
+  /** FIXTURE runtime: cancel is never available. */
+  runtime: "REAL" | "FIXTURE";
+  experimentId: string | null;
+  /** The head revision when it is a batch; null otherwise (probe head or none). */
+  head: { plan_revision_id: string; compilation_status: AiNativePlanCompilationStatus } | null;
+  approval: AiNativeApprovalAxis;
+  approvalId: string | null;
+  /** The approving actor is the reader (revoke is the approving actor only, DX-179). */
+  approvedByReader: boolean;
+  paused: boolean;
+  /** Not-started nodes a steer / remaining plan could take (copy path classification). */
+  candidates: number;
+  /** EXECUTE nodes of the head with no command or a READY command never sent. */
+  dispatchable: number;
+  /** An AI command of this experiment is in flight (DISPATCHING / OUTCOME_UNKNOWN): the next node waits (hint; route 12 re-reads pacing). */
+  inFlight: boolean;
+  runBudget: { reserved: number; charged: number; limit: number } | null;
+  /** The selected node's command and its linked run (cancel). */
+  selectedCommand: { command_id: string; state: AiNativeCommandState; run_id: string | null } | null;
+}
+
+/** DX-186 rows (pure; exported for tests). Emitted only while the batch flag (or the cancel flag for the cancel row) is on. */
+export function batchAffordances(input: BatchAffordanceInput): AiNativeActionAffordance[] {
+  const none: Gate = { enabled: true, reason_code: "AI_NATIVE_REASON_NONE" };
+  const off = (reason_code: AiNativeActionAffordance["reason_code"], reason_detail?: string): Gate =>
+    ({ enabled: false, reason_code, ...(reason_detail ? { reason_detail: reason_detail.slice(0, 240) } : {}) });
+  const base = { context_revision: input.contextRevision, cost_summary: null, navigation_target: null };
+  const rows: AiNativeActionAffordance[] = [];
+  const head = input.head;
+  const approvalGate = (): Gate | null => input.approval === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED", "approval revoked · review the remaining plan")
+    : input.approval !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED", input.approval === "NONE" ? "not approved yet" : `approval ${input.approval} · review the remaining plan`)
+      : null;
+
+  const steerGate = input.experimentId === null || head === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan to steer")
+    : head.compilation_status !== "READY_TO_APPROVE" ? off("AI_NATIVE_REASON_STEER_NOT_APPLICABLE", `plan ${head.compilation_status} · Check plan first`)
+      : input.candidates === 0 ? off("AI_NATIVE_REASON_STEER_NOT_APPLICABLE", "no node of this plan is still to run")
+        : none;
+  rows.push({ ...base, action_id: "experiments.steer", target_ref: head?.plan_revision_id ?? null, ...steerGate, approval_requirement: "NONE",
+    effect_class: "PREPARE_EXPERIMENT", required_inputs: ["expected_head_plan_revision_id", "steer", "idempotency_key"] });
+
+  const remainingGate = input.experimentId === null || head === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan")
+    : input.approvalId === null ? off("AI_NATIVE_REASON_NOT_IN_PHASE", "not approved yet · approve or steer this plan")
+      : input.candidates === 0 ? off("AI_NATIVE_REASON_NOTHING_REMAINING", "nothing is left to run in this plan")
+        : none;
+  rows.push({ ...base, action_id: "experiments.review_remaining", target_ref: head?.plan_revision_id ?? null, ...remainingGate,
+    approval_requirement: "NEW_APPROVAL_BEFORE_DISPATCH", effect_class: "PREPARE_EXPERIMENT", required_inputs: ["expected_head_plan_revision_id", "idempotency_key"] });
+
+  const dispatchGate = !input.dispatchEnabled ? off("AI_NATIVE_REASON_FLAG_OFF", "dispatch is not enabled in this deployment")
+    : input.experimentId === null || head === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan")
+      : approvalGate() ?? (input.paused ? off("AI_NATIVE_REASON_DISPATCH_PAUSED", "dispatch paused · resume to run the rest")
+        : input.dispatchable === 0 ? off("AI_NATIVE_REASON_NOTHING_REMAINING", "no node is waiting to be dispatched")
+          : input.inFlight ? off("AI_NATIVE_REASON_PACING_RUN_ACTIVE", "another run is in flight · one node at a time")
+            : none);
+  rows.push({ ...base, action_id: "experiments.dispatch_remaining", target_ref: head?.plan_revision_id ?? null, ...dispatchGate, approval_requirement: "NONE",
+    effect_class: "APPROVE_DISPATCH", required_inputs: ["plan_revision_id", "idempotency_key"],
+    cost_summary: input.dispatchable > 0 ? `${input.dispatchable} node(s) waiting · one new QuantBT run per request · ${AI_NATIVE_PROBE_PROFILE_ID}` : null });
+
+  const pauseGate = input.experimentId === null || head === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan")
+    : input.paused ? off("AI_NATIVE_REASON_DISPATCH_PAUSED", "dispatch is already paused")
+      : input.approval !== "VALID" ? off("AI_NATIVE_REASON_NOT_IN_PHASE", "nothing approved is waiting to be dispatched")
+        : none;
+  rows.push({ ...base, action_id: "experiments.pause_dispatch", target_ref: input.experimentId, ...pauseGate, approval_requirement: "CONFIRMATION",
+    effect_class: "TASK_CONTROL", required_inputs: ["control", "expected_control_seq", "idempotency_key"] });
+  const resumeGate = input.experimentId === null || head === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan")
+    : !input.paused ? off("AI_NATIVE_REASON_NOT_PAUSED", "dispatch is not paused")
+      : none;
+  rows.push({ ...base, action_id: "experiments.resume_dispatch", target_ref: input.experimentId, ...resumeGate, approval_requirement: "CONFIRMATION",
+    effect_class: "TASK_CONTROL", required_inputs: ["control", "expected_control_seq", "idempotency_key"] });
+
+  const revokeGate = input.approvalId === null ? off("AI_NATIVE_REASON_NOT_IN_PHASE", "no approval to revoke")
+    : input.approval === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED", "already revoked")
+      : input.approval !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED", `approval ${input.approval}`)
+        : !input.approvedByReader ? off("AI_NATIVE_REASON_PERMISSION", "only the approving person can revoke")
+          : none;
+  rows.push({ ...base, action_id: "approvals.revoke", target_ref: input.approvalId, ...revokeGate, approval_requirement: "CONFIRMATION",
+    effect_class: "APPROVE_DISPATCH", required_inputs: ["idempotency_key"] });
+  return rows;
+}
+
+/** DX-180: the cancel row (S5 copy when the flag is off or the runtime is FIXTURE). */
+export function cancelAffordance(input: Pick<BatchAffordanceInput, "contextRevision" | "cancelEnabled" | "runtime" | "selectedCommand">): AiNativeActionAffordance {
+  const command = input.selectedCommand;
+  const gate: Gate = !input.cancelEnabled || input.runtime === "FIXTURE"
+    ? { enabled: false, reason_code: "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE", reason_detail: "cancel run · NOT_AVAILABLE · Run Progress only" }
+    : command === null ? { enabled: false, reason_code: "AI_NATIVE_REASON_NO_COMMAND" }
+      : command.run_id === null || command.state !== "ADMITTED" ? { enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: `command ${command.state} · no linked run` }
+        : { enabled: true, reason_code: "AI_NATIVE_REASON_NONE" };
+  return { action_id: "research.cancel_run", target_ref: command?.command_id ?? null, context_revision: input.contextRevision, ...gate, approval_requirement: "CONFIRMATION",
+    effect_class: "RUN_CONTROL", required_inputs: ["expected_command_seq", "reason", "idempotency_key"], cost_summary: null, navigation_target: null };
+}
+
 const PLACEHOLDER: AiNativeExperimentAxes = { approval: "NONE", plan: null, node: null, run: null, evidence: "UNBOUND" };
 
 @Injectable()
@@ -104,32 +237,68 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
   constructor(
     @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly store: AiNativeExperimentsStore,
     @Inject(AiNativeExperimentsService) private readonly experiments: Pick<AiNativeExperimentsService,
-      "enabled" | "dispatchEnabled" | "missingDependencyFlags" | "probeAllowanceLimit" | "runtime">,
+      "enabled" | "dispatchEnabled" | "missingDependencyFlags" | "probeAllowanceLimit" | "runtime">
+      /* S6-B1 */ & Partial<Pick<AiNativeExperimentsService, "batchEnabled" | "cancelEnabled" | "runBudgetLimit">>,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
   ) {}
 
-  async read(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number) {
+  async read(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number, selection: AiNativeExperimentSelection = {}) {
     if (!this.experiments.enabled()) return null;
     const now = this.clock.now();
+    const batchOn = this.experiments.batchEnabled?.() ?? false;
+    const cancelOn = this.experiments.cancelEnabled?.() ?? false;
+    const explicitAsked = selection.experimentId !== undefined || selection.nodeId !== undefined;
     try {
       const facts = await this.store.withActor({ actorUserId, workspaceId }, "read", async (tx) => {
-        const experiment = await tx.latestExperimentOfSession(workspaceId, sessionId);
+        // S6-B1 (DX-184): an explicit experiment must belong to this session (the route already checked session ownership); else fall back silently.
+        let absence: "SELECTION_NOT_READABLE" | null = null;
+        let explicit = null as Awaited<ReturnType<typeof tx.getExperiment>>;
+        if (selection.experimentId !== undefined) {
+          const named = await tx.getExperiment(selection.experimentId);
+          if (named && named.workspace_id === workspaceId && named.session_id === sessionId) explicit = named;
+          else absence = "SELECTION_NOT_READABLE";
+        }
+        const experiment = explicit ?? await tx.latestExperimentOfSession(workspaceId, sessionId);
         const used = await tx.sessionProbeUsage(workspaceId, sessionId);
-        if (!experiment) return { experiment: null, used } as const;
+        if (!experiment) return { experiment: null, used, absence: selection.nodeId !== undefined ? "SELECTION_NOT_READABLE" as const : absence } as const;
         const head = await tx.headPlanRevision(experiment.experiment_id);
         const nodes = head ? await tx.planNodes([head.plan_revision_id]) : [];
         const approval = head ? await tx.approvalOfPlanRevision(head.plan_revision_id) : null;
-        const command = nodes[0] ? await tx.commandOfNode(nodes[0].node_id) : null;
-        const states = command ? await tx.commandStates([command.command_id]) : [];
-        const reconciles = command ? await tx.reconcilesOfCommand(command.command_id, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax) : [];
-        return { experiment, used, head, nodes, approval, command, states, reconciles } as const;
+        const batchHead = head !== null && isBatchSpec(head.spec);
+        const batch = head && batchHead ? {
+          nodeFacts: await readBatchNodeFacts(tx, head),
+          revoked: await approvalWithRevocation(tx, head.plan_revision_id),
+          controls: await tx.controlsOfExperiment(experiment.experiment_id, 64),
+          budget: await tx.runBudgetFacts(workspaceId, { sessionId }),
+        } : null;
+        const budgetFacts = !batch && batchOn ? await tx.runBudgetFacts(workspaceId, { sessionId }) : null;
+        // The selected node: the named node of the head, else the default (batch) or the one node (probe).
+        let nodeId: string | null = null;
+        if (selection.nodeId !== undefined) {
+          if (nodes.some((row) => row.node_id === selection.nodeId)) nodeId = selection.nodeId;
+          else absence = "SELECTION_NOT_READABLE";
+        }
+        const selectedNode = nodeId ? nodes.find((row) => row.node_id === nodeId) ?? null : null;
+        const commandOfSelected = batch
+          ? (selectedNode ? batch.nodeFacts.commandOfNode.get(selectedNode.node_id) ?? null : null)
+          : (selectedNode ?? nodes[0]) ? await tx.commandOfNode((selectedNode ?? nodes[0])!.node_id) : null;
+        const states = commandOfSelected ? await tx.commandStates([commandOfSelected.command_id]) : [];
+        const reconciles = commandOfSelected ? await tx.reconcilesOfCommand(commandOfSelected.command_id, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax) : [];
+        return { experiment, used, head, nodes, approval, batch, budgetFacts, nodeId, command: commandOfSelected, states, reconciles, absence, explicit: explicit !== null } as const;
       });
       const allowance = { used: facts.used, limit: this.experiments.probeAllowanceLimit() };
       const common = { contextRevision, dispatchEnabled: this.experiments.dispatchEnabled(), missingFlags: this.experiments.missingDependencyFlags(), allowance };
+      const runBudgetLimit = this.experiments.runBudgetLimit?.() ?? 8;
       if (!facts.experiment) {
-        return { axes: PLACEHOLDER, actions: experimentAffordances({ ...common, experimentId: null, plan: null, approval: "NONE", command: null }) };
+        const actions = experimentAffordances({ ...common, experimentId: null, plan: null, approval: "NONE", command: null });
+        if (batchOn) actions.push(...this.batchRows({ contextRevision, experimentId: null, head: null, approval: "NONE", approvalId: null, approvedByReader: false,
+          paused: false, candidates: 0, dispatchable: 0, inFlight: false, runBudget: null, selectedCommand: null }));
+        if (batchOn || cancelOn) actions.push(cancelAffordance({ contextRevision, cancelEnabled: cancelOn, runtime: this.experiments.runtime(), selectedCommand: null }));
+        return { axes: PLACEHOLDER, actions, ...(batchOn || explicitAsked ? { selected: { selection_absence: facts.absence } } : {}) };
       }
-      const { experiment, head, nodes, approval, command, states, reconciles } = facts;
+      const { experiment, head, nodes, approval, batch } = facts;
+      if (batch && head) return this.readBatch({ facts: { ...facts, head, batch }, common, allowance, now, batchOn, cancelOn, runBudgetLimit, actorUserId, explicitAsked });
+      const { command, states, reconciles } = facts;
       const latest = command ? latestStateOf(command.command_id, states) : null;
       // B1-F1 (FND-1): one rule with routes 7–9 — state, run id and link_verified come from toCommandSummary (reconcile receipts included).
       const summary = command && latest ? toCommandSummary({ command, states, reconciles, nowUtcMs: now }) : null;
@@ -137,6 +306,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
       const runId = summary?.run_id ?? null;
       const approvalAxis: AiNativeApprovalAxis = approval ? approvalEffective(approval, now) : "NONE";
       const node = nodes[0] ?? null;
+      const runBudget = facts.budgetFacts ? runBudgetOf(facts.budgetFacts, now, runBudgetLimit) : null;
       const axes: AiNativeExperimentAxes = {
         approval: approvalAxis,
         plan: head ? { experiment_id: experiment.experiment_id, plan_revision_id: head.plan_revision_id, seq: head.seq, compilation_status: head.compilation_status,
@@ -155,6 +325,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
           },
           probe_allowance: allowance,
           runtime: head?.runtime ?? this.experiments.runtime(),
+          ...(runBudget ? { run_budget: runBudget } : {}),
         },
       };
       const retryAfter = latest?.retry_after_seconds ?? null;
@@ -171,11 +342,109 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
           retry_after_passed: latest !== null && (retryAfter === null || latest.at_utc_ms + retryAfter * 1000 <= now),
           run_id: runId,
         } : null,
+        ...(batchOn ? { batch: { flagOn: true, batchPlan: false, newRuns: head?.budget.new_runs ?? 1, reusedRuns: 0, runBudget } } : {}),
       });
-      return { axes, actions };
+      if (batchOn) {
+        actions.push(...this.batchRows({ contextRevision, experimentId: experiment.experiment_id, head: null, approval: approvalAxis, approvalId: approval?.approval_id ?? null,
+          approvedByReader: approval?.actor_user_id === actorUserId, paused: false, candidates: 0, dispatchable: 0, inFlight: false, runBudget, selectedCommand: null }));
+      }
+      if (batchOn || cancelOn) {
+        actions.push(cancelAffordance({ contextRevision, cancelEnabled: cancelOn, runtime: this.experiments.runtime(),
+          selectedCommand: command && state ? { command_id: command.command_id, state, run_id: runId } : null }));
+      }
+      const selected: AiNativeExperimentSelected | undefined = batchOn || explicitAsked ? {
+        experiment_id: experiment.experiment_id, ...(head ? { plan_revision_id: head.plan_revision_id } : {}), ...(node ? { node_id: node.node_id } : {}),
+        selection_source: facts.explicit ? "EXPLICIT" : "LATEST_EXPERIMENT", selection_absence: facts.absence,
+      } : undefined;
+      return { axes, actions, ...(selected ? { selected } : {}) };
     } catch {
       // The snapshot never fails because the experiments store is unavailable; the placeholders stay.
       return null;
     }
+  }
+
+  private batchRows(input: Omit<BatchAffordanceInput, "dispatchEnabled" | "cancelEnabled" | "runtime">): AiNativeActionAffordance[] {
+    return batchAffordances({ ...input, dispatchEnabled: this.experiments.dispatchEnabled(), cancelEnabled: this.experiments.cancelEnabled?.() ?? false,
+      runtime: this.experiments.runtime() });
+  }
+
+  /** S6-B1 (DX-181…DX-186): the axes, rows, selection and attention of a batch head. */
+  private readBatch(input: {
+    facts: {
+      experiment: { experiment_id: string }; head: PlanRevisionRow;
+      approval: ApprovalRow | null;
+      batch: { nodeFacts: Awaited<ReturnType<typeof readBatchNodeFacts>>; revoked: Awaited<ReturnType<typeof approvalWithRevocation>>;
+        controls: Array<{ seq: number; control: "PAUSE_DISPATCH" | "RESUME_DISPATCH" }>; budget: RunBudgetFacts };
+      nodeId: string | null; reconciles: ReconcileRow[]; absence: "SELECTION_NOT_READABLE" | null; explicit: boolean;
+    };
+    common: { contextRevision: number; dispatchEnabled: boolean; missingFlags: readonly string[]; allowance: { used: number; limit: number } };
+    allowance: { used: number; limit: number }; now: number; batchOn: boolean; cancelOn: boolean; runBudgetLimit: number; actorUserId: string; explicitAsked: boolean;
+  }) {
+    const { facts, now, common } = input;
+    const { experiment, head, batch } = facts;
+    const view = batchViewOf({ plan: head, facts: batch.nodeFacts, approval: batch.revoked.approval, revokedAtUtcMs: batch.revoked.revokedAtUtcMs, controls: batch.controls, nowUtcMs: now });
+    const selectedView = (facts.nodeId ? view.views.find((row) => row.node_id === facts.nodeId) : null) ?? defaultSelectedNode(view.views);
+    const runBudget = runBudgetOf(batch.budget, now, input.runBudgetLimit);
+    const reuseRun: AiNativeRunAxis | null = selectedView && selectedView.state === "REUSED" && selectedView.reuse
+      ? { run_id: selectedView.reuse.run_id, link_verified: true, link_kind: "REUSE" } : null;
+    const commandRun: AiNativeRunAxis | null = selectedView?.command?.run_id
+      ? { run_id: selectedView.command.run_id, link_verified: selectedView.command.link_verified, link_kind: "COMMAND" } : null;
+    const run = reuseRun ?? commandRun;
+    const axes: AiNativeExperimentAxes = {
+      approval: view.approval,
+      plan: { experiment_id: experiment.experiment_id, plan_revision_id: head.plan_revision_id, seq: head.seq, compilation_status: head.compilation_status,
+        derived: batchPlanDerived(head, head.seq, batch.nodeFacts, now) },
+      node: selectedView ? { node_id: selectedView.node_id, state: selectedView.state, command_id: selectedView.command?.command_id ?? null } : null,
+      run,
+      evidence: run ? "NOT_OBSERVED" : "UNBOUND",
+      experiment: {
+        experiment_id: experiment.experiment_id,
+        counts: view.counts,
+        probe_allowance: input.allowance,
+        runtime: head.runtime,
+        run_budget: runBudget,
+        dispatch_control: view.dispatch_control,
+        task_state: view.task_state,
+        task_reason_code: view.task_reason_code,
+      },
+    };
+    const selectedRow = selectedView ? batch.nodeFacts.commandOfNode.get(selectedView.node_id) ?? null : null;
+    const latest = selectedRow ? latestStateOf(selectedRow.command_id, batch.nodeFacts.states) : null;
+    const retryAfter = latest?.retry_after_seconds ?? null;
+    const actions = experimentAffordances({
+      ...common,
+      experimentId: experiment.experiment_id,
+      plan: { plan_revision_id: head.plan_revision_id, compilation_status: head.compilation_status, missing: head.missing.length, refusals: head.refusals.length, superseded: false },
+      approval: view.approval,
+      command: selectedRow && selectedView?.command ? {
+        command_id: selectedRow.command_id,
+        state: selectedView.command.state,
+        lease_live: selectedRow.lease_owner !== null && (selectedRow.lease_expires_at_utc_ms ?? 0) > now,
+        retry_after_passed: latest !== null && (retryAfter === null || latest.at_utc_ms + retryAfter * 1000 <= now),
+        run_id: selectedView.command.run_id,
+      } : null,
+      batch: { flagOn: input.batchOn, batchPlan: true, newRuns: head.budget.new_runs, reusedRuns: head.budget.reused_runs, runBudget: input.batchOn ? runBudget : null,
+        /* S6-B2-F1 */ paused: view.dispatch_control.state === "PAUSED" },
+    });
+    const parent = parentFactsOf(batch.nodeFacts, now);
+    const candidates = parent.map(classifyParentNode).filter((row) => row.kind === "CANDIDATE").length;
+    const dispatchable = parent.filter((row) => row.node.disposition === "EXECUTE" && (row.command === null || (!row.command.sent && row.command.state === "READY"))).length;
+    const inFlight = view.views.some((row) => row.state === "DISPATCHING" || row.state === "OUTCOME_UNKNOWN");
+    if (input.batchOn) {
+      actions.push(...this.batchRows({ contextRevision: common.contextRevision, experimentId: experiment.experiment_id,
+        head: { plan_revision_id: head.plan_revision_id, compilation_status: head.compilation_status }, approval: view.approval,
+        approvalId: batch.revoked.approval?.approval_id ?? null, approvedByReader: batch.revoked.approval?.actor_user_id === input.actorUserId,
+        paused: view.dispatch_control.state === "PAUSED", candidates, dispatchable, inFlight, runBudget, selectedCommand: null }));
+    }
+    if (input.batchOn || input.cancelOn) {
+      actions.push(cancelAffordance({ contextRevision: common.contextRevision, cancelEnabled: input.cancelOn, runtime: head.runtime,
+        selectedCommand: selectedView?.command ? { command_id: selectedView.command.command_id, state: selectedView.command.state, run_id: selectedView.command.run_id } : null }));
+    }
+    const selected: AiNativeExperimentSelected = {
+      experiment_id: experiment.experiment_id, plan_revision_id: head.plan_revision_id, ...(selectedView ? { node_id: selectedView.node_id } : {}),
+      selection_source: facts.explicit ? "EXPLICIT" : "LATEST_EXPERIMENT", selection_absence: facts.absence,
+    };
+    const attention: AiNativePendingAttention[] = view.attention.length > 0 ? [{ kind: "EXPERIMENT", ref: experiment.experiment_id }] : [];
+    return { axes, actions, selected, attention };
   }
 }
