@@ -2894,6 +2894,578 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/experiments": {
+      "post": {
+        "operationId": "aiNativeExperimentCreateV1",
+        "summary": "Create an experiment",
+        "description": "DX-142: creates an experiment and, when spec is given, compiles revision 1 on the caller's session (never preflights). Owner = caller. Effect PREPARE_EXPERIMENT (user route). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeExperimentCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created experiment (+ revision 1 when spec was given)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeExperimentCreateResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeExperimentCreateResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "aiNativeExperimentListV1",
+        "summary": "List the experiments of the workspace",
+        "description": "Newest first, at most 50 per page; optional session_id filter. Readable by workspace members. Database only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/ExperimentsCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Experiment list page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeExperimentListPage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}": {
+      "get": {
+        "operationId": "aiNativeExperimentGetV1",
+        "summary": "Read an experiment",
+        "description": "The experiment with its plan revision headers, approvals and command summaries, from the database only (no upstream read, no compile). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Experiment detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeExperimentDetail"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/plans": {
+      "post": {
+        "operationId": "aiNativePlanCompileV1",
+        "summary": "Compile a plan revision",
+        "description": "DX-142, DX-143: compare-and-set on expected_head_plan_revision_id; a moved head is 409 PLAN_HEAD_CONFLICT with details.current_head_plan_revision_id. Reads the eligibility (scope-only), the foundation atlas and dataset catalog on the caller's session and builds research.requested-spec.v1; never preflights. A setup read failure is 503 PLAN_SETUP_UNAVAILABLE with native fields. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativePlanCompileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Compiled plan revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/plans/{planRevisionId}": {
+      "get": {
+        "operationId": "aiNativePlanGetV1",
+        "summary": "Read a plan revision",
+        "description": "An immutable plan revision with its nodes, missing facts, refusals, comparability and digest; never compiles, never preflights. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanRevisionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/approvals": {
+      "post": {
+        "operationId": "aiNativeExperimentApproveV1",
+        "summary": "Approve the exact plan (dispatch intent)",
+        "description": "DX-145, Q-02: checks the upstream dependency flags before any write (409 DISPATCH_DEPENDENCY_REQUIRED), then in one short transaction the head READY_TO_APPROVE revision, digest and node ids and the session probe allowance, and writes the approval + command (READY). Then the dispatch runs synchronously inside the request on the caller's principal, bounded by AI_NATIVE_DISPATCH_TIMEOUT_MS. 202 \u00b7 dispatch intent \u00b7 not a run: run is null; upstream failures are command states, not HTTP errors. A second approve of the same revision returns the existing approval (natural dedupe). Effect APPROVE_DISPATCH (a person only). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeApprovalCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Approval receipt: dispatch intent, not a run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeApprovalReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key or the existing approval of this plan revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeApprovalReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/commands/{commandId}": {
+      "get": {
+        "operationId": "aiNativeCommandGetV1",
+        "summary": "Read a dispatch command",
+        "description": "S5-B2 (DX-150): the command with approval, attempts and reconcile receipts plus a live observation of the linked run (progress verbatim, evidence availability); nothing is persisted on GET. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CommandId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Command read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCommandRead"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/commands/{commandId}/reconcile": {
+      "post": {
+        "operationId": "aiNativeCommandReconcileV1",
+        "summary": "Reconcile a command",
+        "description": "S5-B2 (DX-149): known run id verify, command lookup (BR-14) or same-intent replay; appends one reconcile receipt. 409 COMMAND_SEQ_CONFLICT / RECONCILE_NOT_APPLICABLE. Never links a run by timestamp. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CommandId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeCommandReconcileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reconcile receipt and command",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCommandReconcileResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/commands/{commandId}/dispatch": {
+      "post": {
+        "operationId": "aiNativeCommandRetryDispatchV1",
+        "summary": "Retry the dispatch of a command",
+        "description": "S5-B2 (DX-149): same command, same client_intent_id, new lease; only READY with an expired lease or WAITING_RESOURCE after retry_after. 409 COMMAND_SEQ_CONFLICT / COMMAND_NOT_RETRYABLE / APPROVAL_EXPIRED / RETRY_NOT_YET (+retry_after_seconds) / DISPATCH_DEPENDENCY_REQUIRED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CommandId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeCommandRetryDispatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Command after the retry attempt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCommandRetryDispatchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3247,6 +3819,49 @@
           "minLength": 1,
           "maxLength": 512
         }
+      },
+      "ExperimentId": {
+        "name": "experimentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeExperimentId"
+        }
+      },
+      "PlanRevisionId": {
+        "name": "planRevisionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativePlanRevisionId"
+        }
+      },
+      "CommandId": {
+        "name": "commandId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeCommandId"
+        }
+      },
+      "ExperimentSessionIdQuery": {
+        "name": "session_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/SessionId"
+        }
+      },
+      "ExperimentsCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque keyset cursor bound to the list it came from.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
       }
     },
     "responses": {
@@ -3286,6 +3901,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/AiNativeAuthoringError"
+            }
+          }
+        }
+      },
+      "AiNativeExperimentsError": {
+        "description": "Typed experiments refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED / AI_NATIVE_DISPATCH_NOT_ENABLED when a flag is off), 409 head conflict / plan not ready / superseded / digest mismatch / node mismatch / allowance exhausted / dependency required / seq conflict / not retryable / reconcile not applicable / retry not yet / approval expired / idempotency conflict, 422 source or pins invalid, 503 unavailable or setup unavailable (Retry-After only when upstream gave one).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AiNativeExperimentsError"
             }
           }
         }
@@ -3496,7 +4121,7 @@
         ]
       },
       "EffectClass": {
-        "description": "ANX-01 subset of the effect classes (01_IA \u00a718.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes). S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE and REGISTER_DRAFT (user action only).",
+        "description": "ANX-01 subset of the effect classes (01_IA \u00a718.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes). S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE and REGISTER_DRAFT (user action only). S5-B1 adds PREPARE_EXPERIMENT (experiments.prepare, Ask + Build) and APPROVE_DISPATCH (a person only, never self-granted), placed after ANALYZE_BOUNDED.",
         "enum": [
           "CHAT",
           "READ_AUTHORIZED",
@@ -3504,6 +4129,8 @@
           "TASK_CONTROL",
           "APPLY_WORKSPACE",
           "ANALYZE_BOUNDED",
+          "PREPARE_EXPERIMENT",
+          "APPROVE_DISPATCH",
           "PREVIEW_CANDIDATE",
           "PROPOSE_CHANGE",
           "REGISTER_DRAFT"
@@ -3549,7 +4176,7 @@
         ]
       },
       "ContextRefKind": {
-        "description": "Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32). S3-B1: MARKET pins a market context binding (mkt_) and binds the data component.",
+        "description": "Kind of a pinned / initial reference. Stored as text + kind; no foreign key into research.* in ANX-01. DATASET, SYMBOL, CLOCK and RANGE bind the data component (DX-32). S3-B1: MARKET pins a market context binding (mkt_) and binds the data component. S5-B1 adds EXPERIMENT (xpt_), before MARKET.",
         "enum": [
           "DATASET",
           "SYMBOL",
@@ -3560,6 +4187,7 @@
           "DRAFT",
           "ARTIFACT",
           "UI_SELECTION",
+          "EXPERIMENT",
           "MARKET",
           "CLOCK",
           "RANGE"
@@ -3925,7 +4553,7 @@
         }
       },
       "ActionId": {
-        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool).",
+        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch.",
         "enum": [
           "conversation.send",
           "context.update",
@@ -3940,7 +4568,11 @@
           "draft.restore",
           "preview.request",
           "authoring.validate",
-          "alpha.register_draft"
+          "alpha.register_draft",
+          "experiments.prepare",
+          "experiments.approve",
+          "commands.reconcile",
+          "commands.retry_dispatch"
         ]
       },
       "NavigationTarget": {
@@ -3968,7 +4600,7 @@
         }
       },
       "ActionReasonCode": {
-        "description": "Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change.",
+        "description": "Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable).",
         "enum": [
           "AI_NATIVE_REASON_NO_SESSION",
           "AI_NATIVE_REASON_NO_WORKSPACE",
@@ -3990,7 +4622,17 @@
           "AI_NATIVE_REASON_SOURCE_EMPTY",
           "AI_NATIVE_REASON_NO_MARKET_BINDING",
           "AI_NATIVE_REASON_VALIDATION_REQUIRED",
-          "AI_NATIVE_REASON_VALIDATION_STALE"
+          "AI_NATIVE_REASON_VALIDATION_STALE",
+          "AI_NATIVE_REASON_NO_EXPERIMENT",
+          "AI_NATIVE_REASON_NO_COMMAND",
+          "AI_NATIVE_REASON_PLAN_INCOMPLETE",
+          "AI_NATIVE_REASON_PLAN_SUPERSEDED",
+          "AI_NATIVE_REASON_APPROVAL_VALID",
+          "AI_NATIVE_REASON_APPROVAL_EXPIRED",
+          "AI_NATIVE_REASON_DEPENDENCY_REQUIRED",
+          "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED",
+          "AI_NATIVE_REASON_RETRY_NOT_YET",
+          "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE"
         ]
       },
       "ActionAffordance": {
@@ -4148,7 +4790,7 @@
       },
       "SnapshotAxes": {
         "type": "object",
-        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes.",
+        "description": "Nine axes, never one enum (01_IA \u00a717.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis.",
         "additionalProperties": false,
         "required": [
           "task",
@@ -4166,19 +4808,40 @@
             "$ref": "#/components/schemas/TaskState"
           },
           "approval": {
-            "const": "NONE"
+            "$ref": "#/components/schemas/AiNativeApprovalAxis"
           },
           "plan": {
-            "type": "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanAxis"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "node": {
-            "type": "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeNodeAxis"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "run": {
-            "type": "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRunAxis"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "evidence": {
-            "const": "UNBOUND"
+            "$ref": "#/components/schemas/AiNativeEvidenceAxis"
           },
           "review": {
             "const": "NOT_REQUESTED"
@@ -4204,6 +4867,9 @@
           },
           "preview": {
             "$ref": "#/components/schemas/AiNativePreviewAxis"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/AiNativeExperimentAxis"
           }
         }
       },
@@ -4407,7 +5073,7 @@
         }
       },
       "ReadGroup": {
-        "description": "S2 (ANX-02): the V11 \u00a712 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results. S4-B1 appends workspace_draft (draft.read; S4-B2 authoring.read_validation).",
+        "description": "S2 (ANX-02): the V11 \u00a712 retrieval group a research reader belongs to; one reader per group. S3-B1 appends market_context and analysis_results. S4-B1 appends workspace_draft (draft.read; S4-B2 authoring.read_validation). S5-B1 appends workspace_experiment (experiments.read).",
         "enum": [
           "alpha_source_version",
           "runtime_capabilities",
@@ -4424,7 +5090,8 @@
           "lexical_discovery",
           "market_context",
           "analysis_results",
-          "workspace_draft"
+          "workspace_draft",
+          "workspace_experiment"
         ]
       },
       "ReadLane": {
@@ -4504,6 +5171,9 @@
               },
               "draft_id": {
                 "$ref": "#/components/schemas/Ref"
+              },
+              "experiment_id": {
+                "$ref": "#/components/schemas/Ref"
               }
             }
           },
@@ -4577,7 +5247,7 @@
         }
       },
       "AiNativeToolCard": {
-        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request).",
+        "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request). S5-B1 adds EXPERIMENT_PLAN (experiments.prepare).",
         "oneOf": [
           {
             "$ref": "#/components/schemas/AiNativeEvidenceCard"
@@ -4593,6 +5263,9 @@
           },
           {
             "$ref": "#/components/schemas/AiNativePreviewReceiptCard"
+          },
+          {
+            "$ref": "#/components/schemas/AiNativeExperimentPlanCard"
           }
         ]
       },
@@ -5650,7 +6323,7 @@
         }
       },
       "AiNativeErrorCode": {
-        "description": "Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message.",
+        "description": "Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.",
         "enum": [
           "AI_NATIVE_NOT_ENABLED",
           "AI_NATIVE_SESSION_INVALID",
@@ -5731,7 +6404,28 @@
           "REGISTRATION_ALPHA_ID_INVALID",
           "VALIDATION_UPSTREAM_REFUSED",
           "REGISTRATION_UPSTREAM_REFUSED",
-          "VALIDATION_UNAVAILABLE"
+          "VALIDATION_UNAVAILABLE",
+          "AI_NATIVE_EXPERIMENTS_NOT_ENABLED",
+          "AI_NATIVE_DISPATCH_NOT_ENABLED",
+          "AI_NATIVE_EXPERIMENTS_INVALID",
+          "EXPERIMENT_NOT_READABLE",
+          "PLAN_NOT_READABLE",
+          "COMMAND_NOT_READABLE",
+          "PLAN_HEAD_CONFLICT",
+          "PLAN_NOT_READY",
+          "PLAN_SUPERSEDED",
+          "PLAN_DIGEST_MISMATCH",
+          "APPROVAL_NODE_MISMATCH",
+          "APPROVAL_EXPIRED",
+          "PROBE_ALLOWANCE_EXHAUSTED",
+          "DISPATCH_DEPENDENCY_REQUIRED",
+          "COMMAND_SEQ_CONFLICT",
+          "COMMAND_NOT_RETRYABLE",
+          "RECONCILE_NOT_APPLICABLE",
+          "RETRY_NOT_YET",
+          "EXPERIMENT_SOURCE_INVALID",
+          "PROBE_PINS_INVALID",
+          "PLAN_SETUP_UNAVAILABLE"
         ]
       },
       "AiNativeError": {
@@ -6346,13 +7040,14 @@
         }
       },
       "InvalidationReason": {
-        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session.",
+        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED.",
         "enum": [
           "CONTEXT_UPDATED",
           "INTERACTION_CHANGED",
           "TASK_STATE_CHANGED",
           "ATTEMPT_ENDED",
-          "AUTHORING_CHANGED"
+          "AUTHORING_CHANGED",
+          "EXPERIMENT_CHANGED"
         ]
       },
       "SnapshotInvalidatedPayload": {
@@ -6883,6 +7578,9 @@
             "$ref": "#/components/schemas/Ref"
           },
           "draft_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "experiment_id": {
             "$ref": "#/components/schemas/Ref"
           }
         }
@@ -14457,6 +15155,2361 @@
                     "type": "null"
                   }
                 ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativeExperimentId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^xpt_[a-z2-7]{20}$"
+      },
+      "AiNativePlanRevisionId": {
+        "type": "string",
+        "minLength": 23,
+        "maxLength": 23,
+        "pattern": "^pl_[a-z2-7]{20}$"
+      },
+      "AiNativePlanNodeId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^nod_[a-z2-7]{20}$"
+      },
+      "AiNativeApprovalId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^apv_[a-z2-7]{20}$"
+      },
+      "AiNativeCommandId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^cmd_[a-z2-7]{20}$"
+      },
+      "AiNativeDispatchAttemptId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^dsa_[a-z2-7]{20}$"
+      },
+      "AiNativeReconcileId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^rcl_[a-z2-7]{20}$"
+      },
+      "AiNativeQuantbtRunId": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+      },
+      "AiNativePlanCompilationStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "INCOMPLETE",
+          "READY_TO_APPROVE"
+        ]
+      },
+      "AiNativePlanDerived": {
+        "type": "string",
+        "enum": [
+          "CURRENT",
+          "SUPERSEDED",
+          "CLOSED"
+        ]
+      },
+      "AiNativeApprovalEffective": {
+        "type": "string",
+        "enum": [
+          "VALID",
+          "EXPIRED",
+          "REVOKED",
+          "SCOPE_MISMATCH",
+          "AUTH_REQUIRED"
+        ]
+      },
+      "AiNativeApprovalAxis": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "VALID",
+          "EXPIRED",
+          "REVOKED",
+          "SCOPE_MISMATCH",
+          "AUTH_REQUIRED"
+        ]
+      },
+      "AiNativeCommandState": {
+        "type": "string",
+        "enum": [
+          "READY",
+          "DISPATCHING",
+          "WAITING_RESOURCE",
+          "OUTCOME_UNKNOWN",
+          "ADMITTED",
+          "FAILED_BEFORE_ADMISSION",
+          "RUN_LINK_MISMATCH"
+        ]
+      },
+      "AiNativeNodeState": {
+        "type": "string",
+        "enum": [
+          "PLANNED",
+          "READY",
+          "WAITING_RESOURCE",
+          "DISPATCHING",
+          "OUTCOME_UNKNOWN",
+          "ADMITTED",
+          "REUSED",
+          "SKIPPED",
+          "FAILED_BEFORE_ADMISSION",
+          "RUN_LINK_MISMATCH"
+        ]
+      },
+      "AiNativeExperimentRuntime": {
+        "type": "string",
+        "enum": [
+          "REAL",
+          "FIXTURE"
+        ]
+      },
+      "AiNativePlanAxis": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "experiment_id",
+          "plan_revision_id",
+          "seq",
+          "compilation_status",
+          "derived"
+        ],
+        "properties": {
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "compilation_status": {
+            "$ref": "#/components/schemas/AiNativePlanCompilationStatus"
+          },
+          "derived": {
+            "$ref": "#/components/schemas/AiNativePlanDerived"
+          }
+        }
+      },
+      "AiNativeNodeAxis": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "state",
+          "command_id"
+        ],
+        "properties": {
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeNodeState"
+          },
+          "command_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCommandId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeRunAxis": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "link_verified"
+        ],
+        "properties": {
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "link_verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeEvidenceAxis": {
+        "type": "string",
+        "enum": [
+          "UNBOUND",
+          "NOT_OBSERVED"
+        ]
+      },
+      "AiNativeExperimentAxis": {
+        "description": "S5-B1 (DX-154): counts, session probe allowance and runtime of the selected experiment (the latest experiment of the session).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "experiment_id",
+          "counts",
+          "probe_allowance",
+          "runtime"
+        ],
+        "properties": {
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "planned_nodes",
+              "reused_nodes",
+              "admitted_new_runs",
+              "not_started_nodes",
+              "skipped_nodes"
+            ],
+            "properties": {
+              "planned_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "reused_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "admitted_new_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "not_started_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "skipped_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              }
+            }
+          },
+          "probe_allowance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "used",
+              "limit"
+            ],
+            "properties": {
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          }
+        }
+      },
+      "AiNativeExperimentPlanCard": {
+        "description": "S5-B1 (DX-153): the card of experiments.prepare: question, keeps / changes / will_run lines and counts; no metric, no href, no upstream run id (HF-V1-21).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "experiment_id",
+          "plan_revision_id",
+          "compilation_status",
+          "question",
+          "keeps",
+          "changes",
+          "will_run",
+          "counts",
+          "runtime"
+        ],
+        "properties": {
+          "kind": {
+            "const": "EXPERIMENT_PLAN"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "compilation_status": {
+            "$ref": "#/components/schemas/AiNativePlanCompilationStatus"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "keeps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 16
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 16
+          },
+          "will_run": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "planned_nodes",
+              "new_runs",
+              "reused_runs"
+            ],
+            "properties": {
+              "planned_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "new_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "reused_runs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              }
+            }
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          }
+        }
+      },
+      "AiNativeUpstreamDigest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "AiNativePreflightToken": {
+        "type": "string",
+        "pattern": "^rpft_[A-Za-z0-9_.-]{1,155}$"
+      },
+      "AiNativeClientIntentId": {
+        "type": "string",
+        "pattern": "^ainl\\.cmd_[a-z2-7]{20}$"
+      },
+      "AiNativeProbeInterval": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start",
+          "end_exclusive"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "end_exclusive": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "AiNativeProbeWindows": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "is",
+          "oos",
+          "holdout"
+        ],
+        "properties": {
+          "is": {
+            "$ref": "#/components/schemas/AiNativeProbeInterval"
+          },
+          "oos": {
+            "$ref": "#/components/schemas/AiNativeProbeInterval"
+          },
+          "holdout": {
+            "$ref": "#/components/schemas/AiNativeProbeInterval"
+          }
+        }
+      },
+      "AiNativeProbeData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dataset_id",
+          "symbol",
+          "timeframe"
+        ],
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,190}$",
+            "maxLength": 191
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "timeframe": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,190}$",
+            "maxLength": 191
+          }
+        }
+      },
+      "AiNativeProbePins": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/AiNativePreviewPinValue"
+        }
+      },
+      "AiNativeProbePinsInput": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/AiNativePreviewPinValue"
+        }
+      },
+      "AiNativeProbeSpec": {
+        "description": "S5-B1 (DX-142): the one probe a plan revision asks for: source, data, windows, pins, seed and optional comparator run. Absent facts stay null (never a default).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "data",
+          "windows",
+          "random_seed",
+          "baseline_run_id",
+          "pins"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/AiNativeSourceRef"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "windows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeWindows"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline_run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativeProbePins"
+          }
+        }
+      },
+      "AiNativeProbeSpecInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "data",
+          "windows",
+          "random_seed",
+          "baseline_run_id",
+          "pins"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/AiNativeSourceRef"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "windows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeWindows"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline_run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativeProbePinsInput"
+          }
+        }
+      },
+      "AiNativeExperimentOrigin": {
+        "type": "string",
+        "enum": [
+          "USER",
+          "AGENT"
+        ]
+      },
+      "AiNativeExperiment": {
+        "description": "S5-B1 (DX-141): an experiment (question + hypothesis) owning immutable plan revisions; readable by workspace members, writable by its owner.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "experiment_id",
+          "workspace_id",
+          "owner_actor_user_id",
+          "session_id",
+          "question",
+          "hypothesis",
+          "origin",
+          "head_plan_revision_id",
+          "created_at_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.experiment.v1"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "owner_actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "hypothesis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/AiNativeExperimentOrigin"
+          },
+          "head_plan_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativePlanAuthor": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "USER"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "task_id",
+              "turn_id"
+            ],
+            "properties": {
+              "kind": {
+                "const": "AGENT"
+              },
+              "task_id": {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              "turn_id": {
+                "$ref": "#/components/schemas/TurnId"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativePlanMissing": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_path",
+          "reason_code"
+        ],
+        "properties": {
+          "field_path": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/ReasonCode"
+          }
+        }
+      },
+      "AiNativePlanRefusal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason_code",
+          "field_path"
+        ],
+        "properties": {
+          "reason_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "field_path": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        }
+      },
+      "AiNativeComparabilityStatus": {
+        "type": "string",
+        "enum": [
+          "COMPARABLE_FOR_QUESTION",
+          "CONFOUNDED",
+          "NOT_COMPARABLE",
+          "INSUFFICIENT_BINDING"
+        ]
+      },
+      "AiNativeComparability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "baseline_run_id",
+          "same_axes",
+          "intended_differences",
+          "uncontrolled_differences",
+          "missing_axes",
+          "interpretation_limits"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/AiNativeComparabilityStatus"
+          },
+          "baseline_run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "same_axes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "intended_differences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "uncontrolled_differences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "missing_axes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "interpretation_limits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "maxItems": 8
+          }
+        }
+      },
+      "AiNativePlanBudget": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "new_runs",
+          "reused_runs",
+          "max_trials",
+          "profile_id"
+        ],
+        "properties": {
+          "new_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "reused_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "max_trials": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "profile_id": {
+            "const": "p17.imported-signal-notional.v1"
+          }
+        }
+      },
+      "AiNativePlanNode": {
+        "description": "S5-B1: one NEW_QUANTBT_RUN node with the verbatim research.requested-spec.v1 body and its upstream digest (64 hex).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "node_key",
+          "operation",
+          "profile_id",
+          "requested_spec",
+          "requested_spec_digest",
+          "node_manifest_digest"
+        ],
+        "properties": {
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "node_key": {
+            "const": "probe"
+          },
+          "operation": {
+            "const": "NEW_QUANTBT_RUN"
+          },
+          "profile_id": {
+            "const": "p17.imported-signal-notional.v1"
+          },
+          "requested_spec": {
+            "type": "object"
+          },
+          "requested_spec_digest": {
+            "$ref": "#/components/schemas/AiNativeUpstreamDigest"
+          },
+          "node_manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        }
+      },
+      "AiNativePlanRevision": {
+        "description": "S5-B1 (DX-142, DX-143): an immutable plan revision. DRAFT (agent, never compiled), INCOMPLETE or READY_TO_APPROVE (user compile); SUPERSEDED and CLOSED are derived. execution_manifest_digest is present exactly on READY_TO_APPROVE. A plan is not a run.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "plan_revision_id",
+          "experiment_id",
+          "seq",
+          "parent_plan_revision_id",
+          "author",
+          "compilation_status",
+          "derived",
+          "spec",
+          "protocol",
+          "nodes",
+          "missing",
+          "refusals",
+          "comparability",
+          "comparability_absence_reason",
+          "budget",
+          "execution_manifest_digest",
+          "runtime",
+          "created_at_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.experiment-plan.v1"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "parent_plan_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "$ref": "#/components/schemas/AiNativePlanAuthor"
+          },
+          "compilation_status": {
+            "$ref": "#/components/schemas/AiNativePlanCompilationStatus"
+          },
+          "derived": {
+            "$ref": "#/components/schemas/AiNativePlanDerived"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/AiNativeProbeSpec"
+          },
+          "protocol": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "fold_refs"
+            ],
+            "properties": {
+              "kind": {
+                "const": "FIXED_WINDOW_PROBE"
+              },
+              "fold_refs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 0
+              }
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlanNode"
+            },
+            "maxItems": 1
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlanMissing"
+            },
+            "maxItems": 32
+          },
+          "refusals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlanRefusal"
+            },
+            "maxItems": 32
+          },
+          "comparability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeComparability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comparability_absence_reason": {
+            "anyOf": [
+              {
+                "const": "SINGLE_NODE_NO_COMPARATOR"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget": {
+            "$ref": "#/components/schemas/AiNativePlanBudget"
+          },
+          "execution_manifest_digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativePlanRevisionHeader": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan_revision_id",
+          "seq",
+          "compilation_status",
+          "derived",
+          "author_kind",
+          "execution_manifest_digest",
+          "runtime",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "compilation_status": {
+            "$ref": "#/components/schemas/AiNativePlanCompilationStatus"
+          },
+          "derived": {
+            "$ref": "#/components/schemas/AiNativePlanDerived"
+          },
+          "author_kind": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "AGENT"
+            ]
+          },
+          "execution_manifest_digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Digest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeApprovalConsent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "execute_exact_plan",
+          "automatic_new_experiment",
+          "new_provider_egress"
+        ],
+        "properties": {
+          "execute_exact_plan": {
+            "const": true
+          },
+          "automatic_new_experiment": {
+            "const": false
+          },
+          "new_provider_egress": {
+            "const": false
+          }
+        }
+      },
+      "AiNativeApprovalPolicyVersion": {
+        "const": "ai_native.approval-policy.v1"
+      },
+      "AiNativeApproval": {
+        "description": "S5-B1 (DX-145): one approval per exact plan revision; actor, issue time and expiry come from the server; effective is computed, never stored.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "approval_id",
+          "experiment_id",
+          "plan_revision_id",
+          "execution_manifest_digest",
+          "node_ids",
+          "actor_user_id",
+          "session_id",
+          "issued_at_utc_ms",
+          "expires_at_utc_ms",
+          "effective",
+          "consent",
+          "budget",
+          "policy_version"
+        ],
+        "properties": {
+          "approval_id": {
+            "$ref": "#/components/schemas/AiNativeApprovalId"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "execution_manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlanNodeId"
+            },
+            "minItems": 1,
+            "maxItems": 1
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issued_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expires_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "effective": {
+            "$ref": "#/components/schemas/AiNativeApprovalEffective"
+          },
+          "consent": {
+            "$ref": "#/components/schemas/AiNativeApprovalConsent"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/AiNativePlanBudget"
+          },
+          "policy_version": {
+            "$ref": "#/components/schemas/AiNativeApprovalPolicyVersion"
+          }
+        }
+      },
+      "AiNativeApprovalCreateRequest": {
+        "description": "S5-B1 (DX-145): strict; no actor, state or expiry of record from the client (requested_valid_until_utc_ms is capped by AI_NATIVE_APPROVAL_TTL_MS).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan_revision_id",
+          "execution_manifest_digest",
+          "node_ids",
+          "consent",
+          "idempotency_key"
+        ],
+        "properties": {
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "execution_manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlanNodeId"
+            },
+            "minItems": 1,
+            "maxItems": 1
+          },
+          "requested_valid_until_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "consent": {
+            "$ref": "#/components/schemas/AiNativeApprovalConsent"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeRetryClass": {
+        "type": "string",
+        "enum": [
+          "READ_RETRY",
+          "IDEMPOTENT_COMMAND_RETRY",
+          "RECONCILE_FIRST",
+          "RECOMPILE_REQUIRED",
+          "REAUTHORIZE_REQUIRED",
+          "USER_INPUT_REQUIRED"
+        ]
+      },
+      "AiNativeCommandSummary": {
+        "description": "S5-B1 (DX-146): the dispatch command of a node with a stable client_intent_id; DISPATCHING with an expired lease reads OUTCOME_UNKNOWN.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command_id",
+          "node_id",
+          "approval_id",
+          "client_intent_id",
+          "state",
+          "seq",
+          "run_id",
+          "link_verified",
+          "retry_class",
+          "reason_code",
+          "retry_after_seconds",
+          "next_action_ids",
+          "runtime",
+          "updated_at_utc_ms"
+        ],
+        "properties": {
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "approval_id": {
+            "$ref": "#/components/schemas/AiNativeApprovalId"
+          },
+          "client_intent_id": {
+            "$ref": "#/components/schemas/AiNativeClientIntentId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeCommandState"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_verified": {
+            "type": "boolean"
+          },
+          "retry_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRetryClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_action_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionId"
+            },
+            "maxItems": 8
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          },
+          "updated_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeDispatchAttemptKind": {
+        "type": "string",
+        "enum": [
+          "SUBMIT",
+          "RETRY_SUBMIT",
+          "RECONCILE_REPLAY"
+        ]
+      },
+      "AiNativeDispatchOutcomeKind": {
+        "type": "string",
+        "enum": [
+          "ADMITTED",
+          "FAILED_BEFORE_ADMISSION",
+          "OUTCOME_UNKNOWN",
+          "RETRYABLE_BEFORE_ADMISSION"
+        ]
+      },
+      "AiNativeDispatchOutcome": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outcome",
+          "native_status",
+          "native_code",
+          "native_message",
+          "retry_after_seconds",
+          "late",
+          "run_id",
+          "replayed",
+          "upstream",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/AiNativeDispatchOutcomeKind"
+          },
+          "native_status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replayed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upstream": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeDispatchAttempt": {
+        "description": "S5-B2 (DX-147): one attempt at the run authority with its classified outcome (late outcomes are kept apart).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt_id",
+          "ordinal",
+          "kind",
+          "fencing_token",
+          "preflight_token",
+          "sent_at_utc_ms",
+          "outcome"
+        ],
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/AiNativeDispatchAttemptId"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiNativeDispatchAttemptKind"
+          },
+          "fencing_token": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "preflight_token": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePreflightToken"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDispatchOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeReconcileMethod": {
+        "type": "string",
+        "enum": [
+          "RUN_ID_VERIFY",
+          "COMMAND_LOOKUP",
+          "SAME_INTENT_REPLAY",
+          "NONE"
+        ]
+      },
+      "AiNativeReconcileAnswer": {
+        "type": "string",
+        "enum": [
+          "FOUND",
+          "PROCESSING",
+          "TERMINAL_REJECTED",
+          "CONFIRMED_NOT_ACCEPTED",
+          "UNKNOWN"
+        ]
+      },
+      "AiNativeReconcileReceipt": {
+        "description": "S5-B2 (DX-149): one reconcile call and its answer; a 404 is never CONFIRMED_NOT_ACCEPTED.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reconcile_id",
+          "command_id",
+          "method",
+          "answer",
+          "created_on_reconcile",
+          "attempt_id",
+          "run_id",
+          "reason_code",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "reconcile_id": {
+            "$ref": "#/components/schemas/AiNativeReconcileId"
+          },
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "method": {
+            "$ref": "#/components/schemas/AiNativeReconcileMethod"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/AiNativeReconcileAnswer"
+          },
+          "created_on_reconcile": {
+            "type": "boolean"
+          },
+          "attempt_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDispatchAttemptId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeCommandEvidenceState": {
+        "type": "string",
+        "enum": [
+          "UNBOUND",
+          "PENDING",
+          "AVAILABLE",
+          "PARTIAL",
+          "UNAVAILABLE_IN_LANE",
+          "NOT_READABLE"
+        ]
+      },
+      "AiNativeCommandObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "observed_at_utc_ms",
+          "progress",
+          "evidence"
+        ],
+        "properties": {
+          "observed_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "native"
+                ],
+                "properties": {
+                  "native": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "absence",
+                  "reason"
+                ],
+                "properties": {
+                  "absence": {
+                    "type": "string",
+                    "enum": [
+                      "NOT_READABLE",
+                      "NOT_BOUND"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                }
+              }
+            ]
+          },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "native"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AiNativeCommandEvidenceState"
+              },
+              "native": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativeCommandRead": {
+        "description": "S5-B2 (DX-150): the command with its approval, attempts, reconcile receipts and a live observation of the linked run (native fields verbatim, nothing persisted on GET).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command_id",
+          "node_id",
+          "approval_id",
+          "client_intent_id",
+          "state",
+          "seq",
+          "run_id",
+          "link_verified",
+          "retry_class",
+          "reason_code",
+          "retry_after_seconds",
+          "next_action_ids",
+          "runtime",
+          "updated_at_utc_ms",
+          "schema_version",
+          "approval",
+          "attempts",
+          "reconciles",
+          "observation",
+          "etag"
+        ],
+        "properties": {
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "approval_id": {
+            "$ref": "#/components/schemas/AiNativeApprovalId"
+          },
+          "client_intent_id": {
+            "$ref": "#/components/schemas/AiNativeClientIntentId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeCommandState"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_verified": {
+            "type": "boolean"
+          },
+          "retry_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRetryClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_action_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionId"
+            },
+            "maxItems": 8
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          },
+          "updated_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "schema_version": {
+            "const": "ai_native.command_read.v1"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/AiNativeApproval"
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeDispatchAttempt"
+            },
+            "maxItems": 32
+          },
+          "reconciles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeReconcileReceipt"
+            },
+            "maxItems": 32
+          },
+          "observation": {
+            "$ref": "#/components/schemas/AiNativeCommandObservation"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeDispatchRequestOutcome": {
+        "type": "string",
+        "enum": [
+          "SETTLED",
+          "TIMED_OUT",
+          "NOT_STARTED",
+          "SKIPPED_REPLAY"
+        ]
+      },
+      "AiNativeApprovalReceipt": {
+        "description": "S5-B1 (DX-145, Q-02): 202 \u00b7 dispatch intent \u00b7 not a run. run is always null; a run id appears only on the command once the run authority admitted it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "label",
+          "approval",
+          "command",
+          "run",
+          "dispatch",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.approval_receipt.v1"
+          },
+          "label": {
+            "const": "202 \u00b7 dispatch intent \u00b7 not a run"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/AiNativeApproval"
+          },
+          "command": {
+            "$ref": "#/components/schemas/AiNativeCommandSummary"
+          },
+          "run": {
+            "type": "null"
+          },
+          "dispatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outcome",
+              "reason_code"
+            ],
+            "properties": {
+              "outcome": {
+                "$ref": "#/components/schemas/AiNativeDispatchRequestOutcome"
+              },
+              "reason_code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "snapshot_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeExperimentCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question",
+          "idempotency_key"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "spec": {
+            "$ref": "#/components/schemas/AiNativeProbeSpecInput"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeExperimentCreateResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "experiment",
+          "plan_revision",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.experiment_create.v1"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/AiNativeExperiment"
+          },
+          "plan_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeExperimentListPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "items",
+          "as_of_utc_ms",
+          "complete",
+          "continuation",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.experiment_list.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeExperiment"
+            },
+            "maxItems": 50
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeExperimentDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "experiment",
+          "plan_revisions",
+          "approvals",
+          "commands",
+          "probe_allowance",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.experiment_detail.v1"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/AiNativeExperiment"
+          },
+          "plan_revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePlanRevisionHeader"
+            },
+            "maxItems": 50
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeApproval"
+            },
+            "maxItems": 50
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCommandSummary"
+            },
+            "maxItems": 50
+          },
+          "probe_allowance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "used",
+              "limit"
+            ],
+            "properties": {
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativePlanCompileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_head_plan_revision_id",
+          "spec",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_head_plan_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spec": {
+            "$ref": "#/components/schemas/AiNativeProbeSpecInput"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCommandReconcileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_command_seq",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_command_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCommandReconcileResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "reconcile",
+          "command",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.command_reconcile.v1"
+          },
+          "reconcile": {
+            "$ref": "#/components/schemas/AiNativeReconcileReceipt"
+          },
+          "command": {
+            "$ref": "#/components/schemas/AiNativeCommandSummary"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeCommandRetryDispatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_command_seq",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_command_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCommandRetryDispatchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "label",
+          "command",
+          "dispatch",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.command_dispatch.v1"
+          },
+          "label": {
+            "const": "202 \u00b7 dispatch intent \u00b7 not a run"
+          },
+          "command": {
+            "$ref": "#/components/schemas/AiNativeCommandSummary"
+          },
+          "dispatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outcome",
+              "reason_code"
+            ],
+            "properties": {
+              "outcome": {
+                "$ref": "#/components/schemas/AiNativeDispatchRequestOutcome"
+              },
+              "reason_code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeExperimentsError": {
+        "description": "The module refusal plus typed details: the current head on 409 PLAN_HEAD_CONFLICT; native_code / native_status / retry_after_seconds on 503 PLAN_SETUP_UNAVAILABLE; flags on 409 DISPATCH_DEPENDENCY_REQUIRED; field_paths on 422 PROBE_PINS_INVALID; current_command_seq on 409 COMMAND_SEQ_CONFLICT. Never database text or a path.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "request_id"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "current_head_plan_revision_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativePlanRevisionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "flags": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^FEATURE_[A-Z0-9_]{1,80}$"
+                },
+                "maxItems": 8
+              },
+              "native_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "native_status": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              "retry_after_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              "field_paths": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
+                "maxItems": 16
+              },
+              "current_command_seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
               }
             }
           }

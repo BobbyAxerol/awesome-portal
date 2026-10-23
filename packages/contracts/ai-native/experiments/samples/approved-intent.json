@@ -1,0 +1,63 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "approved-intent",
+  "runtime": "FIXTURE",
+  "label": "202 · dispatch intent · not a run: the approval and its command exist; no run id until the run authority admits one.",
+  "responses": {
+    "aiNativeExperimentApproveV1": {
+      "schema_version": "ai_native.approval_receipt.v1",
+      "label": "202 · dispatch intent · not a run",
+      "approval": {
+        "approval_id": "apv_sampleprobeaaaaaaaaa",
+        "experiment_id": "xpt_sampleprobeaaaaaaaaa",
+        "plan_revision_id": "pl_samplereadyaaaaaaaaa",
+        "execution_manifest_digest": "sha256:e31f6a123aa86932f10484b16423bb80fc7ade6fa42d1a679d9e7ffd5ff55da5",
+        "node_ids": [
+          "nod_sampleprobeaaaaaaaaa"
+        ],
+        "actor_user_id": "usr_sample_owner",
+        "session_id": "ses_samplesessionaaaaaaa",
+        "issued_at_utc_ms": 1790000120000,
+        "expires_at_utc_ms": 1790001920000,
+        "effective": "VALID",
+        "consent": {
+          "execute_exact_plan": true,
+          "automatic_new_experiment": false,
+          "new_provider_egress": false
+        },
+        "budget": {
+          "new_runs": 1,
+          "reused_runs": 0,
+          "max_trials": 1,
+          "profile_id": "p17.imported-signal-notional.v1"
+        },
+        "policy_version": "ai_native.approval-policy.v1"
+      },
+      "command": {
+        "command_id": "cmd_sampleprobeaaaaaaaaa",
+        "node_id": "nod_sampleprobeaaaaaaaaa",
+        "approval_id": "apv_sampleprobeaaaaaaaaa",
+        "client_intent_id": "ainl.cmd_sampleprobeaaaaaaaaa",
+        "state": "READY",
+        "seq": 1,
+        "run_id": null,
+        "link_verified": false,
+        "retry_class": "IDEMPOTENT_COMMAND_RETRY",
+        "reason_code": "DISPATCHER_NOT_BOUND",
+        "retry_after_seconds": null,
+        "next_action_ids": [
+          "commands.retry_dispatch"
+        ],
+        "runtime": "FIXTURE",
+        "updated_at_utc_ms": 1790000120000
+      },
+      "run": null,
+      "dispatch": {
+        "outcome": "NOT_STARTED",
+        "reason_code": "DISPATCHER_NOT_BOUND"
+      },
+      "replayed": false,
+      "snapshot_revision": 12
+    }
+  }
+}

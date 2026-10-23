@@ -1,0 +1,98 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "waiting-resource",
+  "runtime": "FIXTURE",
+  "label": "Preflight answered the manifest quota gate (503 verbatim from research-preflight.quota.valid.json); the same command waits for retry_after_seconds.",
+  "responses": {
+    "aiNativeCommandGetV1": {
+      "command_id": "cmd_sampleprobeaaaaaaaaa",
+      "node_id": "nod_sampleprobeaaaaaaaaa",
+      "approval_id": "apv_sampleprobeaaaaaaaaa",
+      "client_intent_id": "ainl.cmd_sampleprobeaaaaaaaaa",
+      "state": "WAITING_RESOURCE",
+      "seq": 3,
+      "run_id": null,
+      "link_verified": false,
+      "retry_class": "IDEMPOTENT_COMMAND_RETRY",
+      "reason_code": "RESEARCH_PREFLIGHT_UNAVAILABLE",
+      "retry_after_seconds": 600,
+      "next_action_ids": [
+        "commands.retry_dispatch"
+      ],
+      "runtime": "FIXTURE",
+      "updated_at_utc_ms": 1790000121000,
+      "schema_version": "ai_native.command_read.v1",
+      "approval": {
+        "approval_id": "apv_sampleprobeaaaaaaaaa",
+        "experiment_id": "xpt_sampleprobeaaaaaaaaa",
+        "plan_revision_id": "pl_samplereadyaaaaaaaaa",
+        "execution_manifest_digest": "sha256:e31f6a123aa86932f10484b16423bb80fc7ade6fa42d1a679d9e7ffd5ff55da5",
+        "node_ids": [
+          "nod_sampleprobeaaaaaaaaa"
+        ],
+        "actor_user_id": "usr_sample_owner",
+        "session_id": "ses_samplesessionaaaaaaa",
+        "issued_at_utc_ms": 1790000120000,
+        "expires_at_utc_ms": 1790001920000,
+        "effective": "VALID",
+        "consent": {
+          "execute_exact_plan": true,
+          "automatic_new_experiment": false,
+          "new_provider_egress": false
+        },
+        "budget": {
+          "new_runs": 1,
+          "reused_runs": 0,
+          "max_trials": 1,
+          "profile_id": "p17.imported-signal-notional.v1"
+        },
+        "policy_version": "ai_native.approval-policy.v1"
+      },
+      "attempts": [
+        {
+          "attempt_id": "dsa_sampleattemptbaaaaaa",
+          "ordinal": 1,
+          "kind": "SUBMIT",
+          "fencing_token": 1,
+          "preflight_token": null,
+          "sent_at_utc_ms": 1790000120500,
+          "outcome": {
+            "outcome": "RETRYABLE_BEFORE_ADMISSION",
+            "native_status": 503,
+            "native_code": "RESEARCH_PREFLIGHT_UNAVAILABLE",
+            "native_message": "Research preflight is temporarily unavailable.",
+            "retry_after_seconds": 600,
+            "late": false,
+            "run_id": null,
+            "replayed": null,
+            "upstream": {
+              "error": {
+                "code": "RESEARCH_PREFLIGHT_UNAVAILABLE",
+                "message": "Research preflight is temporarily unavailable."
+              },
+              "request_id": "full01-quota-fixture",
+              "details": {
+                "gate": "preflight_manifest_quota",
+                "retry_after_seconds": 600
+              }
+            },
+            "at_utc_ms": 1790000120900
+          }
+        }
+      ],
+      "reconciles": [],
+      "observation": {
+        "observed_at_utc_ms": 1790000125000,
+        "progress": {
+          "absence": "NOT_BOUND",
+          "reason": "No run is linked to this command."
+        },
+        "evidence": {
+          "state": "UNBOUND",
+          "native": null
+        }
+      },
+      "etag": "\"an-command-61d892266d87a9072f66870cece24d47\""
+    }
+  }
+}

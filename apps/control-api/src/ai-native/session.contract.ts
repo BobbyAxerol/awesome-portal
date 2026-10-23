@@ -53,6 +53,23 @@ export const AiNativeTestPreviewIdSchema = z.string().length(23).regex(/^vt_[a-z
 export const AiNativeAnyPreviewIdSchema = z.string().length(23).regex(/^(pv|vt)_[a-z2-7]{20}$/);
 export const AiNativeValidationIdSchema = aiNativeId("val");
 export const AiNativeRegistrationIdSchema = aiNativeId("reg");
+/*
+ * S5-B1 (DX-140): experiment, plan node, approval, dispatch command, dispatch
+ * attempt and reconcile receipt keep the generic three-letter grammar (`xpt`,
+ * not `exp`, which the exposure ledger holds); the plan revision `pl` is a
+ * two-letter prefix with its own regex (length 23, hi-fi `pl_0001`). Upstream
+ * ids (`rpft_…` preflight token, `rrun_…` run) are carried verbatim, never
+ * minted or derived here; upstream `ratt_`/`rjob_`/`rcmd_` are never stored.
+ */
+export const AiNativeExperimentIdSchema = aiNativeId("xpt");
+export const AiNativePlanRevisionIdSchema = z.string().length(23).regex(/^pl_[a-z2-7]{20}$/);
+export const AiNativePlanNodeIdSchema = aiNativeId("nod");
+export const AiNativeApprovalIdSchema = aiNativeId("apv");
+export const AiNativeCommandIdSchema = aiNativeId("cmd");
+export const AiNativeDispatchAttemptIdSchema = aiNativeId("dsa");
+export const AiNativeReconcileIdSchema = aiNativeId("rcl");
+/** S5-B1: a QuantBT run id exactly as the run authority publishes it (`RS/run-create.contract.ts:82`); never minted here. */
+export const AiNativeQuantbtRunIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
 
 /** Opaque server-resolved reference (bridge `ref` grammar). Never a URL or path. */
 export const AiNativeRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
@@ -103,6 +120,9 @@ export const AiNativeTaskControlSchema = z.enum(["STOP", "PAUSE", "RESUME", "BRA
 export const AiNativeEffectClassSchema = z.enum(["CHAT", "READ_AUTHORIZED", "CONTEXT_ONLY", "TASK_CONTROL", "APPLY_WORKSPACE",
   /* S3-B1 (DX-91, DX-97): a bounded analysis job or episode scan inside the session allowance. */
   "ANALYZE_BOUNDED",
+  /* S5-B1 (DX-153, DX-154): prepare an experiment plan (model allowed, Ask + Build); approve + dispatch (a person only, never self-granted).
+     Placed before the S4 values so the S3 (index 5) and S4 (last three) contract guards keep their positions. */
+  "PREPARE_EXPERIMENT", "APPROVE_DISPATCH",
   /* S4-B1 (DX-127): a preview of a candidate, a structured source proposal, a DRAFT registration (user action only). */
   "PREVIEW_CANDIDATE", "PROPOSE_CHANGE", "REGISTER_DRAFT"]);
 export const AiNativeUsageAvailabilitySchema = z.enum(["REPORTED", "PARTIAL", "NOT_REPORTED", "UNKNOWN"]);
@@ -131,6 +151,8 @@ export const AiNativeContextRefKindSchema = z.enum([
   "DRAFT",
   "ARTIFACT",
   "UI_SELECTION",
+  /* S5-B1 (DX-153): an experiment `xpt_…`; `experiments.read` reads only a pinned one (before MARKET so the S3 tail MARKET · CLOCK · RANGE stays). */
+  "EXPERIMENT",
   /* S3-B1 (DX-92): a persisted market context binding `mkt_…`; candle tools read only a pinned one. */
   "MARKET",
   "CLOCK",
@@ -163,6 +185,17 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_NO_MARKET_BINDING",
   "AI_NATIVE_REASON_VALIDATION_REQUIRED",
   "AI_NATIVE_REASON_VALIDATION_STALE",
+  /* S5-B1 (DX-145, DX-151, DX-154, DX-155): experiment, plan, approval and command affordances. */
+  "AI_NATIVE_REASON_NO_EXPERIMENT",
+  "AI_NATIVE_REASON_NO_COMMAND",
+  "AI_NATIVE_REASON_PLAN_INCOMPLETE",
+  "AI_NATIVE_REASON_PLAN_SUPERSEDED",
+  "AI_NATIVE_REASON_APPROVAL_VALID",
+  "AI_NATIVE_REASON_APPROVAL_EXPIRED",
+  "AI_NATIVE_REASON_DEPENDENCY_REQUIRED",
+  "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED",
+  "AI_NATIVE_REASON_RETRY_NOT_YET",
+  "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -188,6 +221,11 @@ export const AiNativeActionIdSchema = z.enum([
   "preview.request",
   "authoring.validate",
   "alpha.register_draft",
+  /* S5-B1 (DX-153, DX-154): `experiments.prepare` is also a model tool (DRAFT plans only); the three others are Portal actions of a person. */
+  "experiments.prepare",
+  "experiments.approve",
+  "commands.reconcile",
+  "commands.retry_dispatch",
 ]);
 
 export const AI_NATIVE_EVENT_TYPES = [
@@ -293,6 +331,28 @@ export const AI_NATIVE_ERROR_CODES = [
   "VALIDATION_UPSTREAM_REFUSED",
   "REGISTRATION_UPSTREAM_REFUSED",
   "VALIDATION_UNAVAILABLE",
+  /* S5-B1 (S5_COMMON frozen contract §Error codes, incl. S5-B2's command codes): experiments, plans, approvals, dispatch commands. */
+  "AI_NATIVE_EXPERIMENTS_NOT_ENABLED",
+  "AI_NATIVE_DISPATCH_NOT_ENABLED",
+  "AI_NATIVE_EXPERIMENTS_INVALID",
+  "EXPERIMENT_NOT_READABLE",
+  "PLAN_NOT_READABLE",
+  "COMMAND_NOT_READABLE",
+  "PLAN_HEAD_CONFLICT",
+  "PLAN_NOT_READY",
+  "PLAN_SUPERSEDED",
+  "PLAN_DIGEST_MISMATCH",
+  "APPROVAL_NODE_MISMATCH",
+  "APPROVAL_EXPIRED",
+  "PROBE_ALLOWANCE_EXHAUSTED",
+  "DISPATCH_DEPENDENCY_REQUIRED",
+  "COMMAND_SEQ_CONFLICT",
+  "COMMAND_NOT_RETRYABLE",
+  "RECONCILE_NOT_APPLICABLE",
+  "RETRY_NOT_YET",
+  "EXPERIMENT_SOURCE_INVALID",
+  "PROBE_PINS_INVALID",
+  "PLAN_SETUP_UNAVAILABLE",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -478,14 +538,73 @@ export const AiNativePreviewAxisSchema = z.object({
   state: z.enum(["NONE", "QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT", "CANCELLED"]),
 }).strict();
 
-/** Nine axes, never one enum. ANX-01 pins every axis except task. */
+// ------------------------------------------------- S5-B1 experiment axes (DX-154)
+
+/** Guide G:281 plan axis: DRAFT / INCOMPLETE / READY_TO_APPROVE are stored; SUPERSEDED and CLOSED are derived, never written. */
+export const AiNativePlanCompilationStatusSchema = z.enum(["DRAFT", "INCOMPLETE", "READY_TO_APPROVE"]);
+export const AiNativePlanDerivedSchema = z.enum(["CURRENT", "SUPERSEDED", "CLOSED"]);
+/** DX-145: the computed effectiveness of a stored approval (`REVOKED` reserved for ANX-06, never produced in S5). */
+export const AiNativeApprovalEffectiveSchema = z.enum(["VALID", "EXPIRED", "REVOKED", "SCOPE_MISMATCH", "AUTH_REQUIRED"]);
+/** Guide G:280 approval axis: NONE when the selected plan has no approval. */
+export const AiNativeApprovalAxisSchema = z.enum(["NONE", "VALID", "EXPIRED", "REVOKED", "SCOPE_MISMATCH", "AUTH_REQUIRED"]);
+/**
+ * DX-147, DX-148: the stored state log of a dispatch command. The read model
+ * reports `OUTCOME_UNKNOWN` for a DISPATCHING command whose lease expired
+ * (derived, never written by a read).
+ */
+export const AiNativeCommandStateSchema = z.enum(["READY", "DISPATCHING", "WAITING_RESOURCE", "OUTCOME_UNKNOWN", "ADMITTED", "FAILED_BEFORE_ADMISSION", "RUN_LINK_MISMATCH"]);
+/** Guide G:282 node axis (REUSED / SKIPPED belong to multi-node plans, ANX-06) plus the command's RUN_LINK_MISMATCH. */
+export const AiNativeNodeStateSchema = z.enum(["PLANNED", "READY", "WAITING_RESOURCE", "DISPATCHING", "OUTCOME_UNKNOWN", "ADMITTED", "REUSED", "SKIPPED",
+  "FAILED_BEFORE_ADMISSION", "RUN_LINK_MISMATCH"]);
+export const AiNativeExperimentRuntimeSchema = z.enum(["REAL", "FIXTURE"]);
+/** The selected plan revision of the session (Q-11: the latest experiment of the session). */
+export const AiNativePlanAxisSchema = z.object({
+  experiment_id: AiNativeExperimentIdSchema,
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  seq: z.number().int().min(1).max(INT32),
+  compilation_status: AiNativePlanCompilationStatusSchema,
+  derived: AiNativePlanDerivedSchema,
+}).strict();
+export const AiNativeNodeAxisSchema = z.object({
+  node_id: AiNativePlanNodeIdSchema,
+  state: AiNativeNodeStateSchema,
+  command_id: AiNativeCommandIdSchema.nullable(),
+}).strict();
+/** A run linked from an upstream 202 receipt only (DX-150); `null` on the axis = no run linked (UNBOUND). */
+export const AiNativeRunAxisSchema = z.object({
+  run_id: AiNativeQuantbtRunIdSchema,
+  link_verified: z.boolean(),
+}).strict();
+/** Q-14: with a linked run the snapshot says NOT_OBSERVED (no upstream read per snapshot); never UNBOUND beside a run. */
+export const AiNativeEvidenceAxisSchema = z.enum(["UNBOUND", "NOT_OBSERVED"]);
+/** DX-151, DX-154: plan counts, the session probe allowance and the runtime of the selected experiment. */
+export const AiNativeExperimentAxisSchema = z.object({
+  experiment_id: AiNativeExperimentIdSchema,
+  counts: z.object({
+    planned_nodes: z.number().int().nonnegative().max(64),
+    reused_nodes: z.number().int().nonnegative().max(64),
+    admitted_new_runs: z.number().int().nonnegative().max(64),
+    not_started_nodes: z.number().int().nonnegative().max(64),
+    skipped_nodes: z.number().int().nonnegative().max(64),
+  }).strict(),
+  probe_allowance: z.object({
+    used: z.number().int().nonnegative().max(1_000),
+    limit: z.number().int().nonnegative().max(1_000),
+  }).strict(),
+  runtime: AiNativeExperimentRuntimeSchema,
+}).strict();
+
+/** Nine axes, never one enum. ANX-01 pinned every axis except task; S4 and S5 widened them additively. */
 export const AiNativeSnapshotAxesSchema = z.object({
   task: AiNativeTaskStateSchema,
-  approval: z.literal("NONE"),
-  plan: z.null(),
-  node: z.null(),
-  run: z.null(),
-  evidence: z.literal("UNBOUND"),
+  /* S5-B1 (DX-154): approval effective of the selected plan (was the ANX-01 placeholder literal NONE). */
+  approval: AiNativeApprovalAxisSchema,
+  /* S5-B1: the selected plan revision, its node and the run linked to the node's command (were ANX-01 placeholders null). */
+  plan: AiNativePlanAxisSchema.nullable(),
+  node: AiNativeNodeAxisSchema.nullable(),
+  run: AiNativeRunAxisSchema.nullable(),
+  /* S5-B1 (Q-14): UNBOUND without a run, NOT_OBSERVED with one (was the ANX-01 placeholder literal UNBOUND). */
+  evidence: AiNativeEvidenceAxisSchema,
   review: z.literal("NOT_REQUESTED"),
   /* S4-B1 (DX-127): the latest proposal of the session's draft (was the ANX-01 placeholder null). */
   proposal: AiNativeProposalAxisSchema.nullable(),
@@ -497,6 +616,8 @@ export const AiNativeSnapshotAxesSchema = z.object({
   draft: AiNativeDraftAxisSchema.optional(),
   /** S4-B1 (DX-122): the target preview of that draft; absent when the preview flag is off or no draft. */
   preview: AiNativePreviewAxisSchema.optional(),
+  /** S5-B1 (DX-154): counts, probe allowance and runtime of the selected experiment; absent when the experiments flag is off or no experiment. */
+  experiment: AiNativeExperimentAxisSchema.optional(),
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
@@ -568,6 +689,8 @@ export const AI_NATIVE_READ_GROUPS = [
   "analysis_results",
   /* S4-B1 (DX-126): a revision of a workspace draft (`draft.read`) and the authoring receipts of a revision (S4-B2 `authoring.read_validation`). */
   "workspace_draft",
+  /* S5-B1 (DX-153): plan / approval / command / run-link facts of a pinned experiment (`experiments.read`). */
+  "workspace_experiment",
 ] as const;
 export const AiNativeReadGroupSchema = z.enum(AI_NATIVE_READ_GROUPS);
 /** A historical read and a current-source read are different operations and never merge (HF-V11-05). */
@@ -599,6 +722,8 @@ export const AiNativeReadReceiptSchema = z.object({
     analysis_id: AiNativeRefSchema.optional(),
     /* S4-B1: the workspace draft a `workspace_draft` read used (the revision id rides in `revision`). */
     draft_id: AiNativeRefSchema.optional(),
+    /* S5-B1: the experiment a `workspace_experiment` read used (the plan revision id rides in `revision`, a linked run in `run_id`). */
+    experiment_id: AiNativeRefSchema.optional(),
   }).strict(),
   read_at_utc_ms: UtcMsSchema,
   complete: z.boolean(),
@@ -747,9 +872,33 @@ export const AiNativePreviewReceiptCardSchema = z.object({
   }
 });
 
-/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`, S4-B1 `PROPOSAL` and `PREVIEW_RECEIPT`). */
+/**
+ * S5-B1 (DX-153, HF-V1-21): the card `experiments.prepare` persists. It names
+ * the experiment and the plan revision the agent wrote (always DRAFT from the
+ * agent: compile is the user's `Check plan`), what the plan keeps, changes and
+ * would run; it never carries a metric, an href or an upstream run id.
+ */
+const PlanCardLineSchema = z.string().min(1).max(200);
+export const AiNativeExperimentPlanCardSchema = z.object({
+  kind: z.literal("EXPERIMENT_PLAN"),
+  experiment_id: AiNativeExperimentIdSchema,
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  compilation_status: AiNativePlanCompilationStatusSchema,
+  question: z.string().min(1).max(2_000),
+  keeps: z.array(PlanCardLineSchema).max(16),
+  changes: z.array(PlanCardLineSchema).max(16),
+  will_run: PlanCardLineSchema,
+  counts: z.object({
+    planned_nodes: z.number().int().nonnegative().max(64),
+    new_runs: z.number().int().nonnegative().max(64),
+    reused_runs: z.number().int().nonnegative().max(64),
+  }).strict(),
+  runtime: AiNativeExperimentRuntimeSchema,
+}).strict();
+
+/** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`, S4-B1 `PROPOSAL` and `PREVIEW_RECEIPT`, S5-B1 `EXPERIMENT_PLAN`). */
 export const AiNativeToolCardSchema = z.union([AiNativeEvidenceCardSchema, AiNativeReadReceiptSchema, AiNativeAnalysisReceiptSchema,
-  AiNativeProposalCardSchema, AiNativePreviewReceiptCardSchema]);
+  AiNativeProposalCardSchema, AiNativePreviewReceiptCardSchema, AiNativeExperimentPlanCardSchema]);
 
 export const AiNativeUsageSummaryLineSchema = z.object({
   availability: AiNativeUsageAvailabilitySchema,
@@ -1161,6 +1310,8 @@ export const AI_NATIVE_INVALIDATION_REASONS = [
   "ATTEMPT_ENDED",
   /* S4-B1 (DX-127): a draft, proposal, preview, validation or registration write that names the session; never a new event type. */
   "AUTHORING_CHANGED",
+  /* S5-B1 (DX-145): an experiment, plan revision, approval or dispatch command write that names the session; never a new event type. */
+  "EXPERIMENT_CHANGED",
 ] as const;
 export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_REASONS);
 
@@ -1409,6 +1560,8 @@ export const AiNativeProfileRefTargetSchema = z.object({
   analysis_id: AiNativeRefSchema.optional(),
   /* S4-B1: the receipt ref key of a `workspace_draft` read (same keys as `AiNativeReadReceipt.ref`). */
   draft_id: AiNativeRefSchema.optional(),
+  /* S5-B1: the receipt ref key of a `workspace_experiment` read (same keys as `AiNativeReadReceipt.ref`). */
+  experiment_id: AiNativeRefSchema.optional(),
 }).strict();
 
 /** A ref a record cites; `receipt_read_at_utc_ms` is the `read_at_utc_ms` of the receipt it was copied from, null when it was not. */
@@ -2391,3 +2544,28 @@ export type AiNativePreviewStatus = z.infer<typeof AiNativePreviewStatusSchema>;
 export type AiNativeProposalCard = z.infer<typeof AiNativeProposalCardSchema>;
 export type AiNativePreviewReceiptCard = z.infer<typeof AiNativePreviewReceiptCardSchema>;
 export type AiNativeActionId = z.infer<typeof AiNativeActionIdSchema>;
+
+// ------------------------------------------- S5-B1 · experiment vocabulary types (ANX-05)
+
+/*
+ * S5 frozen contract (S5_COMMON DX-139…DX-158): the ids, effect classes,
+ * action ids, affordance reasons, error codes, the EXPERIMENT ref kind, the
+ * `EXPERIMENT_PLAN` card, the widened approval / plan / node / run / evidence
+ * axes, the optional `experiment` axis, the `workspace_experiment` read group
+ * and the `EXPERIMENT_CHANGED` invalidation reason above are shared by the
+ * experiments API (`experiments/experiments.contract.ts`, S5-B1) and the
+ * dispatch / reconcile / command read (`experiments/dispatch/**`, S5-B2).
+ */
+export type AiNativePlanCompilationStatus = z.infer<typeof AiNativePlanCompilationStatusSchema>;
+export type AiNativePlanDerived = z.infer<typeof AiNativePlanDerivedSchema>;
+export type AiNativeApprovalEffective = z.infer<typeof AiNativeApprovalEffectiveSchema>;
+export type AiNativeApprovalAxis = z.infer<typeof AiNativeApprovalAxisSchema>;
+export type AiNativeCommandState = z.infer<typeof AiNativeCommandStateSchema>;
+export type AiNativeNodeState = z.infer<typeof AiNativeNodeStateSchema>;
+export type AiNativeExperimentRuntime = z.infer<typeof AiNativeExperimentRuntimeSchema>;
+export type AiNativePlanAxis = z.infer<typeof AiNativePlanAxisSchema>;
+export type AiNativeNodeAxis = z.infer<typeof AiNativeNodeAxisSchema>;
+export type AiNativeRunAxis = z.infer<typeof AiNativeRunAxisSchema>;
+export type AiNativeEvidenceAxis = z.infer<typeof AiNativeEvidenceAxisSchema>;
+export type AiNativeExperimentAxis = z.infer<typeof AiNativeExperimentAxisSchema>;
+export type AiNativeExperimentPlanCard = z.infer<typeof AiNativeExperimentPlanCardSchema>;
