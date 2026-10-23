@@ -162,3 +162,18 @@ export function changedComponents(before: AiNativeContextManifest, after: AiNati
   return AI_NATIVE_CONTEXT_COMPONENT_KEYS.filter((key) =>
     before[key].state !== after[key].state || before[key].ref !== after[key].ref || before[key].digest !== after[key].digest);
 }
+
+// S7-B2-F1 (BR-93): the instruction component names the pack a send actually uses.
+export interface InstructionPackFacts {
+  ref: string;
+  digest: string;
+  label: string;
+}
+
+/** The manifest with its instruction component bound to `pack`; the same object when it already is (or `pack` is null). */
+export function withInstructionPack(manifest: AiNativeContextManifest, pack: InstructionPackFacts | null): AiNativeContextManifest {
+  if (!pack) return manifest;
+  const current = manifest.instruction;
+  if (current.state === "BOUND" && current.ref === pack.ref && current.digest === pack.digest && current.summary === pack.label) return manifest;
+  return { ...manifest, instruction: { state: "BOUND", ref: pack.ref, digest: pack.digest, summary: pack.label } };
+}

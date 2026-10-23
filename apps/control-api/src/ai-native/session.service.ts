@@ -30,6 +30,11 @@ import type { AiNativeDraftAxisReader } from "./drafts/drafts.service";
 import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "./commands";
 import { sha256Digest } from "./context/canonical";
 import { buildManifest, changedComponents, markStale, normalizePins, refKey, staleComponents } from "./context/manifest";
+// S7-B2-F1 (BR-93): the instruction pack a send uses, on the stored manifest and the snapshot.
+import type { ControlApiConfig } from "../config";
+import { CONTROL_API_CONFIG } from "../tokens";
+import { type InstructionPackFacts, withInstructionPack } from "./context/manifest";
+import { selectPacks } from "./context/packs/select";
 import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./context/evidence-reader";
 import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access";
 import { AiNativeEventsFanout } from "./events.fanout";
@@ -52,6 +57,8 @@ import type {
   AiNativeUsageSummary,
 } from "./session.contract";
 import type { AiNativeStore, SessionListBoundary, SessionRow } from "./session.store";
+// S7-B1 (DX-213)
+import { AI_NATIVE_MEMORY_AXIS, type AiNativeMemoryAxisReader } from "./memory/memory.axis";
 import { aggregateUsage } from "./usage/usage-consumer";
 
 export interface AiNativeActor {
@@ -96,12 +103,23 @@ export class AiNativeSessionService {
     @Optional() @Inject(AI_NATIVE_DRAFT_AXIS) private readonly draftAxis: AiNativeDraftAxisReader | null = null,
     /* S5-B1 (DX-154): plan / approval / node / run / evidence axes and experiment affordances; absent (or experiments off) → placeholders. */
     @Optional() @Inject(AI_NATIVE_EXPERIMENT_AXIS) private readonly experimentAxis: AiNativeExperimentAxisReader | null = null,
+    /* S7-B1 (DX-213): the review axis and the S7 affordances; absent (or the readout flag off) → the S6 snapshot byte for byte. */
+    @Optional() @Inject(AI_NATIVE_MEMORY_AXIS) private readonly memoryAxis: AiNativeMemoryAxisReader | null = null,
+    /* S7-B2-F1 (BR-93): the context v1 flag; absent → manifests exactly as before. */
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly contextConfig: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1"> | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
     this.evidenceSource = evidence?.kind ?? null;
   }
 
   private readonly access: AiNativeRefAccess;
+
+  /** S7-B2-F1 (BR-93): core-policy:0.2.0 under FEATURE_AI_NATIVE_CONTEXT_V1, core-policy:0.1.0 when off; null without config (unchanged). */
+  private instructionPack(): InstructionPackFacts | null {
+    if (!this.contextConfig) return null;
+    const pack = selectPacks({ contextV1: this.contextConfig.FEATURE_AI_NATIVE_CONTEXT_V1 === "true", taskKind: "CHAT", route: null, hasOutcomeUnknownCommand: false }).instruction;
+    return { ref: pack.ref, digest: pack.digest, label: `${pack.name}@${pack.version}` };
+  }
   /** NA-05: the bound evidence reader's kind, published on every snapshot as `evidence_source`. */
   private readonly evidenceSource: AiNativeEvidenceSourceKind | null;
 
@@ -142,7 +160,8 @@ export class AiNativeSessionService {
         context_revision: 1,
         context_manifest_ref: newAiNativeId("ctx"),
         mode: request.mode,
-        manifest: buildManifest({ actorUserId: actor.actorUserId, workspaceId, mode: request.mode, pinnedRefs: pinned, deniedRefKeys: denied }),
+        manifest: withInstructionPack(buildManifest({ actorUserId: actor.actorUserId, workspaceId, mode: request.mode, pinnedRefs: pinned, deniedRefKeys: denied }),
+          this.instructionPack()), // S7-B2-F1
         pinned_refs: pinned,
         created_by: actor.actorUserId,
         created_at: now,
@@ -196,7 +215,7 @@ export class AiNativeSessionService {
       const latestTask = await tx.latestTask(sessionId);
       return buildSnapshot({
         session,
-        context,
+        context: { ...context, manifest: withInstructionPack(context.manifest, this.instructionPack()) }, // S7-B2-F1
         tallies: await tx.sessionTallies(sessionId),
         latestTask,
         latestAgentTurn: latestTask ? await tx.agentTurnOfTask(latestTask.task_id) : null,
@@ -230,10 +249,16 @@ export class AiNativeSessionService {
       if (experiments.selected) body.selected = { ...body.selected, ...experiments.selected };
       if (experiments.attention && experiments.attention.length > 0) body.pending_attention = [...body.pending_attention, ...experiments.attention].slice(0, 32);
     }
+    // S7-B1 (DX-213): read after the session transaction (its own unit, database only); it never fails the snapshot.
+    const memory = this.memoryAxis ? await this.memoryAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision, selection) : null;
+    if (memory) {
+      body.axes = { ...body.axes, review: memory.axes.review };
+      body.available_actions = [...body.available_actions, ...memory.actions].slice(0, 64);
+    }
     return {
       body,
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
-        ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : [])]),
+        ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : []), ...(memory ? [memory] : [])]),
     };
   }
 
@@ -251,9 +276,9 @@ export class AiNativeSessionService {
       if (pinned.length > 32) throw new AiNativeError("AI_NATIVE_CONTEXT_INVALID", "A session can pin at most 32 refs.", 400);
       const mode = request.mode ?? current.mode;
       const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId: session.workspace_id, refs: pinned });
-      const manifest = buildManifest({
+      const manifest = withInstructionPack(buildManifest({
         actorUserId: actor.actorUserId, workspaceId: session.workspace_id, mode, pinnedRefs: pinned, deniedRefKeys: denied, previous: current.manifest,
-      });
+      }), this.instructionPack()); // S7-B2-F1
       const changed = changedComponents(current.manifest, manifest);
       const now = this.clock.now();
       if (changed.length === 0 && mode === current.mode) {
@@ -312,7 +337,7 @@ export class AiNativeSessionService {
         context_revision: revision,
         context_manifest_ref: newAiNativeId("ctx"),
         mode: current.mode,
-        manifest: markStale(current.manifest, keys),
+        manifest: withInstructionPack(markStale(current.manifest, keys), this.instructionPack()), // S7-B2-F1
         pinned_refs: current.pinned_refs,
         created_by: current.created_by,
         created_at: now,

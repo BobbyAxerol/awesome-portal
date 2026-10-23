@@ -46,6 +46,7 @@ import { BRIDGE_REF_PATTERN } from "../bridge/contract";
 import { BridgeStreamLostError, isBridgeError } from "../bridge/port";
 import { AiNativeClock } from "../clock";
 import { CORE_POLICY_PACK } from "../context/manifest";
+import { PROMPT_LAYOUT_VERSION_V1 } from "../context/compiler"; // S7-B2-F1
 import { AiNativeEventsFanout } from "../events.fanout";
 import { newAiNativeId } from "../ids";
 import { toPublicEvent, toPublicInteraction } from "../projection";
@@ -66,6 +67,8 @@ import {
 } from "../session.store";
 import { AiNativeUsageConsumer, receiptCounters } from "../usage/usage-consumer";
 import { checkToolCall, modelMayInvoke } from "./policy";
+// S7-B2 (DX-215)
+import { checkAttemptSubset, recordedToolSubset } from "./policy";
 import { recordExposures } from "../profile/exposure.service";
 import { AiNativeToolExecutor, ToolOutcomeError, ToolReadFailure } from "./tools";
 
@@ -438,7 +441,8 @@ export class AgentGateway {
     if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id) {
       return this.reuseToolResult(ctx, run, event, toolCallId, publicName, requestKey, earlier.checkpoint_id, earlier.payload.result as ToolResult, earlier.payload.card);
     }
-    const check = checkToolCall(call, ctx.task.binding.mode);
+    // S7-B2 (DX-215): a call outside the attempt's recorded task tool subset is refused like a policy refusal (no stale subset).
+    const check = checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode), ctx.attempt.context_plan);
     if (!check.ok) {
       const result: ToolResult = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
@@ -857,6 +861,10 @@ export class AgentGateway {
   private request(ctx: AttemptContext, capabilities: Capabilities, profile: BridgeModelProfileV1): BridgeRequest {
     const plan = ctx.attempt.context_plan as { plan?: BridgeRequest["context_delivery_plan"]; fixture?: string | null } | null;
     const fixture = typeof plan?.fixture === "string" && /^[a-z_]{3,32}$/.test(plan.fixture) ? plan.fixture : null;
+    // S7-B2-F1 (BR-91): a plan compiled under FEATURE_AI_NATIVE_CONTEXT_V1 (layout v1, a recorded tool subset) sends the
+    // pack and tool catalog refs it carries; any other plan sends the ANX-01 constants byte for byte.
+    const v1 = plan?.plan && plan.plan.prompt_layout_version === PROMPT_LAYOUT_VERSION_V1 && recordedToolSubset(ctx.attempt.context_plan) ? plan.plan : null;
+    const catalogRef = v1?.blocks.find((block) => block.kind === "TRUSTED_RUNTIME_REFERENCE" && block.ref.startsWith("tool_catalog:"))?.ref;
     return {
       schema_version: "ai_native.agent_bridge.request.v1",
       task_id: ctx.task.task_id,
@@ -866,10 +874,10 @@ export class AgentGateway {
       actor_context_ref: actorContextRef(ctx.session),
       connection_ref: capabilities.connections[0].connection_ref,
       model_profile_ref: profile.model_profile_ref,
-      instruction_pack_ref: CORE_POLICY_PACK.ref,
+      instruction_pack_ref: v1?.instruction_pack_ref ?? CORE_POLICY_PACK.ref,
       context_manifest_ref: ctx.task.binding.context_manifest_id,
       message_bundle_ref: `message_bundle:${ctx.agentTurn.turn_id}${fixture ? `:fixture.${fixture}` : ""}`,
-      tool_catalog_ref: "tool_catalog:anx01",
+      tool_catalog_ref: catalogRef ?? "tool_catalog:anx01",
       budget_ref: "budget:anx01_default",
       policy_revision: capabilities.policy_revision,
       ...(capabilities.contract.accepts_context_delivery_plan && plan?.plan ? { context_delivery_plan: plan.plan } : {}),

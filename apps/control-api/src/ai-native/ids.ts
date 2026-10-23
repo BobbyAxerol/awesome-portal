@@ -22,7 +22,9 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S5-B1 (DX-140): experiment, plan revision (two letters), plan node, approval, dispatch command, dispatch attempt, reconcile receipt. */
   | "xpt" | "pl" | "nod" | "apv" | "cmd" | "dsa" | "rcl"
   /* S6-B1 (DX-186): reuse verification, experiment control, approval revocation, pacing receipt, run cancel receipt. */
-  | "ruv" | "ctl" | "rvk" | "pcr" | "rcx";
+  | "ruv" | "ctl" | "rvk" | "pcr" | "rcx"
+  /* S7-B1 (DX-221): review attempt, research relation, record retraction, capsule export. */
+  | "rvw" | "rel" | "rtr" | "cap";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

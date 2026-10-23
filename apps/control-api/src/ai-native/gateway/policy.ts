@@ -52,6 +52,15 @@ import { AuthoringReadValidationArgumentsSchema, PreviewRequestArgumentsSchema }
 import { ExperimentsPrepareArgumentsSchema, ExperimentsReadArgumentsSchema } from "../experiments/experiments.tools.args";
 // S6-B1 (DX-185): steer / review remaining tool argument schemas.
 import { ExperimentsReviewRemainingArgumentsSchema, ExperimentsSteerArgumentsSchema } from "../experiments/experiments.tools.args";
+// S7-B1 (DX-204, DX-206)
+import {
+  DecisionsProposeArgumentsSchema,
+  ObservationsProposeArgumentsSchema,
+  ProfilesReadArgumentsSchema,
+  ReadoutsReadArgumentsSchema,
+  ReviewsSubmitArgumentsSchema,
+} from "../memory/memory.tools.args";
+import type { TaskKind } from "../session.store";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -119,6 +128,12 @@ export interface ToolDefinition<A extends z.ZodTypeAny = z.ZodTypeAny> {
    * outside its modes is refused `BUILD_MODE_REQUIRED` before anything runs.
    */
   modes?: readonly AiNativeSessionMode[];
+  /**
+   * S7-B1 (DX-204): task kinds this tool is offered in (absent = every kind).
+   * `toolsForMode` leaves such a tool out unless the caller names one of the
+   * kinds; the executor refuses it in any other task.
+   */
+  task_kinds?: readonly TaskKind[];
   arguments: A;
   arguments_schema_ref: string;
   /** The `tool.call.requested` summary the reader sees; never echoes arguments. */
@@ -370,6 +385,45 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments_schema_ref: "ai_native.tool.experiments_review_remaining.args.v1",
     request_summary: "Prepare a DRAFT remaining plan of a pinned batch experiment; carried nodes keep their commands, nothing is approved or run",
   },
+  // S7-B1 (ANX-07, DX-204, DX-206): agent memory; executors in memory/memory.tools.ts. Accept, reject, retract,
+  // reviews.request, observations.create, decisions.create and capsules.prepare_export are the user's acts and are never
+  // in this catalog (HF-V1-09).
+  {
+    name: "reviews.submit",
+    effect_class: "PROPOSE_CHANGE",
+    task_kinds: ["REVIEW"],
+    arguments: ReviewsSubmitArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.reviews_submit.args.v1",
+    request_summary: "Submit this review's findings as proposals after deterministic source checks; prose is stored as not machine-checked",
+  },
+  {
+    name: "observations.propose",
+    effect_class: "PROPOSE_CHANGE",
+    arguments: ObservationsProposeArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.observations_propose.args.v1",
+    request_summary: "Propose one observation about a pinned alpha; present values are checked against the Evidence Hub, nothing is recorded until the user acts",
+  },
+  {
+    name: "decisions.propose",
+    effect_class: "PROPOSE_CHANGE",
+    arguments: DecisionsProposeArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.decisions_propose.args.v1",
+    request_summary: "Propose one decision about a pinned alpha; only the user accepts or rejects it",
+  },
+  {
+    name: "profiles.read",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ProfilesReadArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.profiles_read.args.v1",
+    request_summary: "Read the research profile of a pinned alpha; retracted records are tombstones",
+  },
+  {
+    name: "readouts.read",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ReadoutsReadArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.readouts_read.args.v1",
+    request_summary: "Read the deterministic readout of a pinned experiment or run of this session; nothing upstream is read",
+  },
 ]);
 
 export type ToolCheck =
@@ -408,8 +462,100 @@ export function checkToolCall(
 }
 
 /** The tool subset offered to the model for a mode (stable order for the context plan). */
-export function toolsForMode(mode: AiNativeSessionMode): ToolDefinition[] {
-  return AI_NATIVE_TOOL_CATALOG.filter((tool) => modelMayInvoke(tool.effect_class, mode).allowed && (tool.modes === undefined || tool.modes.includes(mode)));
+export function toolsForMode(mode: AiNativeSessionMode, /* S7-B1 (DX-204) */ taskKind: TaskKind | null = null): ToolDefinition[] {
+  return AI_NATIVE_TOOL_CATALOG.filter((tool) => modelMayInvoke(tool.effect_class, mode).allowed && (tool.modes === undefined || tool.modes.includes(mode))
+    && (tool.task_kinds === undefined || (taskKind !== null && tool.task_kinds.includes(taskKind))));
+}
+
+// ------------------------------------------------------------ S7-B2 (DX-215) task tool subsets
+
+/** The feature flags a tool subset reads (BR-41); an absent key reads as off, like the executors' own checks. */
+export type ToolSubsetFlags = Partial<Record<
+  | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_PREVIEW" | "FEATURE_AI_NATIVE_AUTHORING"
+  | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_BATCH" | "FEATURE_AI_NATIVE_READOUT" | "FEATURE_AI_NATIVE_REVIEWS", string>>;
+
+type SubsetFlag = keyof ToolSubsetFlags;
+
+/** DX-215 / BR-41: the flags each flagged tool needs (the same flags its executor refuses typed without). Unlisted tools need none. */
+const TOOL_FLAGS: Readonly<Record<string, readonly SubsetFlag[]>> = Object.freeze({
+  "market.resolve_context": ["FEATURE_AI_NATIVE_ANALYSIS"],
+  "market.read_bars": ["FEATURE_AI_NATIVE_ANALYSIS"],
+  "market.find_episodes": ["FEATURE_AI_NATIVE_ANALYSIS"],
+  "analysis.execute": ["FEATURE_AI_NATIVE_ANALYSIS"],
+  "draft.read": ["FEATURE_AI_NATIVE_DRAFTS"],
+  "draft.propose_change": ["FEATURE_AI_NATIVE_DRAFTS"],
+  "preview.request": ["FEATURE_AI_NATIVE_DRAFTS", "FEATURE_AI_NATIVE_PREVIEW"],
+  "authoring.read_validation": ["FEATURE_AI_NATIVE_DRAFTS", "FEATURE_AI_NATIVE_AUTHORING"],
+  "experiments.prepare": ["FEATURE_AI_NATIVE_EXPERIMENTS"],
+  "experiments.read": ["FEATURE_AI_NATIVE_EXPERIMENTS"],
+  "experiments.steer": ["FEATURE_AI_NATIVE_EXPERIMENTS", "FEATURE_AI_NATIVE_BATCH"],
+  "experiments.review_remaining": ["FEATURE_AI_NATIVE_EXPERIMENTS", "FEATURE_AI_NATIVE_BATCH"],
+  "reviews.submit": ["FEATURE_AI_NATIVE_READOUT", "FEATURE_AI_NATIVE_REVIEWS"],
+  "observations.propose": ["FEATURE_AI_NATIVE_READOUT"],
+  "decisions.propose": ["FEATURE_AI_NATIVE_READOUT"],
+  "profiles.read": ["FEATURE_AI_NATIVE_READOUT"],
+  "readouts.read": ["FEATURE_AI_NATIVE_READOUT"],
+});
+
+const RESEARCH_READS = [
+  "research.read_session_context", "research.read_evidence", "research.read_alpha", "research.read_capabilities", "research.read_run_spec",
+  "research.list_runs", "research.read_evidence_bundle", "research.read_split", "research.read_search", "research.read_freeze",
+  "research.read_replay", "research.read_series", "research.read_compare", "research.read_lineage", "research.read_report",
+  "research.read_release_candidate", "research.search_lexical",
+] as const;
+const MEMORY_READS_AND_PROPOSALS = ["profiles.read", "readouts.read", "observations.propose", "decisions.propose"] as const;
+
+/**
+ * DX-215 task allowlists. CHAT is the ANX-01…S6 conversation, so it keeps
+ * every catalog tool a chat could reach (a REVIEW-only tool stays out through
+ * `task_kinds`); REVIEW is DX-203's scope-only subset exactly; the other kinds
+ * take the reads plus their own family. `ALL` = no allowlist beyond the catalog.
+ */
+const TASK_ALLOWLIST: Readonly<Record<TaskKind, "ALL" | readonly string[]>> = Object.freeze({
+  CHAT: "ALL",
+  ANALYSIS: [...RESEARCH_READS, ...MEMORY_READS_AND_PROPOSALS, "market.resolve_context", "market.read_bars", "market.find_episodes", "analysis.execute"],
+  AUTHORING: [...RESEARCH_READS, ...MEMORY_READS_AND_PROPOSALS, "market.resolve_context", "market.read_bars", "draft.read", "draft.propose_change",
+    "preview.request", "authoring.read_validation"],
+  EXPERIMENT: [...RESEARCH_READS, ...MEMORY_READS_AND_PROPOSALS, "draft.read", "experiments.prepare", "experiments.read", "experiments.steer",
+    "experiments.review_remaining"],
+  REVIEW: ["readouts.read", "profiles.read", "research.read_evidence", "research.read_run_spec", "research.read_compare", "experiments.read", "reviews.submit"],
+});
+
+function flagsOn(tool: ToolDefinition, flags: ToolSubsetFlags): boolean {
+  return (TOOL_FLAGS[tool.name] ?? []).every((flag) => flags[flag] === "true");
+}
+
+/**
+ * DX-215: catalog ∩ mode matrix ∩ task-kind allowlist ∩ enabled flags, in
+ * catalog order. `toolsForMode` stays for ANX-01 callers and plans compiled
+ * with the flag off.
+ */
+export function toolsForTask(kind: TaskKind, mode: AiNativeSessionMode, flags: ToolSubsetFlags): ToolDefinition[] {
+  const allow = TASK_ALLOWLIST[kind];
+  return toolsForMode(mode, kind).filter((tool) => (allow === "ALL" || allow.includes(tool.name)) && flagsOn(tool, flags));
+}
+
+/** `tool_catalog:<kind>:<digest16>` (DX-215; `:` instead of `@`, which neither the bridge ref pattern nor `AiNativeRefSchema` admits). */
+export function toolSubsetRef(kind: TaskKind, toolsBlockDigest: string): string {
+  return `tool_catalog:${kind.toLowerCase()}:${toolsBlockDigest.replace(/^sha256:/, "").slice(0, 16)}`;
+}
+
+/** The tool names a v1 attempt recorded in its context plan, or null for a plan compiled without a subset (ANX-01). */
+export function recordedToolSubset(contextPlan: unknown): readonly string[] | null {
+  const subset = (contextPlan as { tool_subset?: { names?: unknown } } | null)?.tool_subset;
+  return Array.isArray(subset?.names) && subset.names.every((name) => typeof name === "string") ? subset.names as string[] : null;
+}
+
+/**
+ * DX-215 gateway hook: a tool that passed `checkToolCall` but is outside the
+ * attempt's recorded subset is refused DENIED `TOOL_NOT_IN_TASK_SUBSET`
+ * (nothing dispatched). A plan without a recorded subset keeps the ANX-01 check.
+ */
+export function checkAttemptSubset(check: ToolCheck, contextPlan: unknown): ToolCheck {
+  if (!check.ok) return check;
+  const names = recordedToolSubset(contextPlan);
+  if (names === null || names.includes(check.tool.name)) return check;
+  return { ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_IN_TASK_SUBSET", message_safe: "This tool is not offered in this task; nothing was dispatched." };
 }
 
 // -------------------------------------------------------------- affordances

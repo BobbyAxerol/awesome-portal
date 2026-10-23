@@ -17,6 +17,14 @@
  * it stops the task and cancels the model attempt only. PAUSE / RESUME /
  * BRANCH / STEER have no effect to apply in ANX-01 and answer
  * `applied: false` with a reason.
+ *
+ * S7-B2 (DX-214…DX-218): with `FEATURE_AI_NATIVE_CONTEXT_V1` on, send and
+ * retry run in the context unit of work and compile through the context v1
+ * planner (packs, task tool subset, deterministic COMPACTION + SUMMARY rows in
+ * the same transaction, cache hint, prefix diagnostics); off, the ANX-01
+ * compile and the retry's stored-plan reuse stay byte for byte. Send opens its
+ * turns through the shared `openAgentTurn` (S7-B1 DX-203). Interaction
+ * continuation resumes the same attempt and its plan; nothing is compiled.
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -28,8 +36,10 @@ import { AI_NATIVE_STORE } from "./ai-native.tokens";
 import { fixtureDirective } from "./bridge/fixture-bridge";
 import { AiNativeClock } from "./clock";
 import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "./commands";
-import { compileContext } from "./context/compiler";
-import { CORE_POLICY_PACK, CORE_POLICY_PACK_DIGEST } from "./context/manifest";
+// S7-B2 (DX-214…DX-218): the shared turn opener and the context v1 planner.
+import { openAgentTurn } from "./commands";
+import { AI_NATIVE_CONTEXT_PLANNER, type AiNativeContextPlanner } from "./context/context-planner";
+import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
 import { toolsForMode } from "./gateway/policy";
@@ -50,7 +60,7 @@ import type {
   AiNativeTurnRetryRequest,
 } from "./session.contract";
 import type { AiNativeActor } from "./session.service";
-import type { AiNativeStore, AiNativeTx, AttemptRow, EventDraft, TaskRow, TurnRow } from "./session.store";
+import type { AiNativeStore, AiNativeTx, AttemptRow, EventDraft, TaskRow } from "./session.store";
 
 const BUSY_STATES = new Set(["RUNNING", "WAITING_APPROVAL", "WAITING_RESOURCE", "PAUSED"]);
 const TERMINAL_TASK_STATES = new Set(["STOPPED", "COMPLETED", "FAILED"]);
@@ -59,7 +69,6 @@ const RETRYABLE_ATTEMPT_STATUSES = new Set(["FAILED", "CANCELLED"]);
 /** Task states a retry is accepted from, the same set the affordance offers `turns.retry` in (DX-52, DX-54). */
 const RETRYABLE_TASK_STATES = new Set(["WAITING_INPUT", "STOPPED"]);
 const MAXIMUM_ATTEMPT_ORDINAL = 1_000;
-const RETAINED_TURNS_READ = 40;
 
 const NOT_AVAILABLE_IN_ANX01: Record<Exclude<AiNativeTaskControlRequest["control"], "STOP">, string> = {
   PAUSE: "PAUSE_NO_DISPATCH_IN_SCOPE",
@@ -79,13 +88,23 @@ export class AiNativeMessageService {
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE">,
     /** S3-B1 (DX-97): creates the one analysis an answered `approval` describes; absent → an approval grants nothing. */
     @Optional() @Inject(AI_NATIVE_APPROVAL_HANDLER) private readonly approvals: AiNativeApprovalHandler | null = null,
+    /** S7-B2: the context v1 planner; absent or its flag off → the ANX-01 compile. */
+    @Optional() @Inject(AI_NATIVE_CONTEXT_PLANNER) private readonly planner: AiNativeContextPlanner | null = null,
   ) {}
+
+  /** S7-B2: one write unit — the context unit (v1) or the session store (ANX-01), same body. */
+  private writeUnit<T>(actor: AiNativeActor, work: (tx: AiNativeTx, unit: AiNativeContextUnit | null) => Promise<T>): Promise<T> {
+    const planner = this.planner?.enabled() ? this.planner : null;
+    return planner
+      ? planner.withUnit({ actorUserId: actor.actorUserId }, "write", (unit) => work(unit.session, unit))
+      : this.store.withActor({ actorUserId: actor.actorUserId }, "write", (tx) => work(tx, null));
+  }
 
   async send(actor: AiNativeActor, sessionId: string, request: AiNativeMessageSendRequest): Promise<AiNativeTurnReceipt> {
     const operationId = "aiNativeMessageSendV1" as const;
     const digest = requestDigest(operationId, sessionId, { ...request, idempotency_key: undefined });
     const fixture = this.config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true" ? fixtureDirective(request.text) : null;
-    const outcome = await this.store.withActor({ actorUserId: actor.actorUserId }, "write", async (tx) => {
+    const outcome = await this.writeUnit(actor, async (tx, unit) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId, true);
       const prior = await priorReceipt(tx, session.workspace_id, request.idempotency_key, operationId, digest);
       if (prior) {
@@ -117,113 +136,32 @@ export class AiNativeMessageService {
       const context = await tx.getContext(sessionId, session.context_revision);
       if (!context) throw AiNativeError.unavailable("The session context is not readable right now.");
 
-      const task: TaskRow = {
-        task_id: newAiNativeId("tsk"),
-        session_id: sessionId,
+      // S7-B2 (DX-214…DX-218): the v1 plan (task kind CHAT, previous attempt, latest COMPACTION) or, flag off, the ANX-01 compile inside openAgentTurn.
+      const previousTask = unit && this.planner ? await tx.latestTask(sessionId) : null;
+      const prepared = unit && this.planner ? await this.planner.prepare(unit, {
+        session, context, taskKind: "CHAT", mode: request.mode, currentMessage: request.text, currentTaskId: null,
+        previousAttempt: previousTask ? await tx.latestAttemptOfTask(previousTask.task_id) : null,
+      }) : null;
+      const opened = await openAgentTurn(tx, {
+        sessionId,
+        actorUserId: actor.actorUserId,
         kind: "CHAT",
-        state: "RUNNING",
-        state_reason: null,
-        binding: {
-          context_revision: context.context_revision,
-          context_manifest_id: context.context_manifest_ref,
-          mode: request.mode,
-          pinned_refs: context.pinned_refs,
-        },
-        created_by: actor.actorUserId,
-        created_at: now,
-        updated_at: now,
-        stopped_at: null,
-      };
-      const userTurn: TurnRow = {
-        turn_id: newAiNativeId("trn"),
-        task_id: task.task_id,
-        session_id: sessionId,
-        role: "USER",
-        client_message_id: request.client_message_id,
-        text: request.text,
-        context_manifest_ref: context.context_manifest_ref,
-        status: "COMPLETED",
-        created_at: now,
-        completed_at: now,
-      };
-      const agentTurn: TurnRow = {
-        turn_id: newAiNativeId("trn"),
-        task_id: task.task_id,
-        session_id: sessionId,
-        role: "AGENT",
-        client_message_id: null,
-        text: null,
-        context_manifest_ref: context.context_manifest_ref,
-        status: "PENDING",
-        // One millisecond after the user turn so history order is total without a second clock read.
-        created_at: now + 1,
-        completed_at: null,
-      };
-      const recent = (await tx.recentTurns(sessionId, RETAINED_TURNS_READ))
-        .filter((turn): turn is TurnRow & { text: string } => typeof turn.text === "string" && turn.text.length > 0);
-      const compiled = compileContext({
-        contextManifestRef: context.context_manifest_ref,
-        contextRevision: context.context_revision,
-        manifest: context.manifest,
-        pinnedRefs: context.pinned_refs,
         mode: request.mode,
-        instructionPack: { ref: CORE_POLICY_PACK.ref, digest: CORE_POLICY_PACK_DIGEST, chars: CORE_POLICY_PACK.content.length },
+        context,
+        clientMessageId: request.client_message_id,
+        text: request.text,
         tools: toolsForMode(request.mode).map((tool) => ({ name: tool.name, effect_class: tool.effect_class, arguments_schema_ref: tool.arguments_schema_ref })),
-        recentTurns: recent.map((turn) => ({ turn_id: turn.turn_id, role: turn.role, text: turn.text })),
-        currentMessage: request.text,
+        fixture,
+        now,
+        ...(prepared ? { precompiled: prepared.precompiled } : {}),
       });
-      const attemptId = newAiNativeId("att");
-      const attempt: AttemptRow = {
-        attempt_id: attemptId,
-        turn_id: agentTurn.turn_id,
-        ordinal: 1,
-        bridge_version: null,
-        request_key: `${agentTurn.turn_id}:${attemptId}`,
-        status: "PENDING",
-        terminal_reason: null,
-        bridge_last_sequence: 0,
-        started_at: null,
-        ended_at: null,
-        prefix_fingerprint: compiled.prefix_fingerprint,
-        context_plan: {
-          plan: compiled.plan,
-          token_estimates: compiled.token_estimates,
-          retained_turn_ids: compiled.retained_turn_ids,
-          fixture,
-        },
-      };
-      await tx.insertTask(task);
-      await tx.insertTurn(userTurn);
-      await tx.insertTurn(agentTurn);
-      await tx.insertAttempt(attempt);
-      // The USER turn as accepted (DX-29): its text comes back after a reload through the Activity read.
-      drafts.push({
-        task_id: task.task_id, turn_id: userTurn.turn_id, attempt_id: null,
-        type: "turn.accepted",
-        payload: {
-          turn_id: userTurn.turn_id,
-          task_id: task.task_id,
-          client_message_id: request.client_message_id,
-          text: request.text,
-          mode: request.mode,
-          created_at_utc_ms: userTurn.created_at,
-        },
-      });
-      drafts.push({
-        task_id: task.task_id, turn_id: agentTurn.turn_id, attempt_id: attemptId,
-        type: "task.state_changed",
-        payload: { task_id: task.task_id, from: null, to: "RUNNING", reason_code: null },
-      });
+      const { task, userTurn, attempt } = opened;
+      if (unit && prepared && this.planner) {
+        await this.planner.commit(unit, prepared, { session, taskId: task.task_id, turnId: opened.agentTurn.turn_id, attemptId: attempt.attempt_id, now });
+      }
+      // The USER turn as accepted (DX-29) and the task start: their text comes back after a reload through the Activity read.
+      drafts.push(...opened.drafts);
       const appended = await tx.appendEvents(sessionId, drafts, now);
-      await tx.insertOutbox({
-        outbox_id: newAiNativeId("obx"),
-        session_id: sessionId,
-        kind: "TURN_START",
-        payload: { attempt_id: attemptId },
-        created_at: now,
-        claimed_at: null,
-        acked_at: null,
-      });
       const receipt: AiNativeTurnReceipt = {
         schema_version: "ai_native.turn_receipt.v1",
         turn: toPublicTurn(userTurn),
@@ -254,7 +192,7 @@ export class AiNativeMessageService {
   async retry(actor: AiNativeActor, turnId: string, request: AiNativeTurnRetryRequest): Promise<AiNativeTurnReceipt> {
     const operationId = "aiNativeTurnRetryV1" as const;
     const digest = requestDigest(operationId, turnId, { ...request, idempotency_key: undefined });
-    const outcome = await this.store.withActor({ actorUserId: actor.actorUserId }, "write", async (tx) => {
+    const outcome = await this.writeUnit(actor, async (tx, unit) => {
       const addressed = await tx.getTurn(turnId);
       if (!addressed) throw AiNativeError.notFound("AI_NATIVE_TURN_NOT_FOUND");
       const session = await ownedSession(tx, actor.actorUserId, addressed.session_id, true).catch((error: unknown) => {
@@ -291,6 +229,14 @@ export class AiNativeMessageService {
       if (last.ordinal >= MAXIMUM_ATTEMPT_ORDINAL) notRetryable("This turn reached its attempt limit; send a new message.");
 
       const now = this.clock.now();
+      // S7-B2 (DX-215, DX-218): with context v1 on, a retry is recompiled on the same binding and message (fresh packs and tool subset,
+      // prefix change against the failed attempt, scope reset after a lost tool); off, the stored plan is reused as below (DX-30).
+      const retryContext = unit && this.planner ? await tx.getContext(session.session_id, task.binding.context_revision) : null;
+      if (unit && this.planner && !retryContext) throw AiNativeError.unavailable("The session context is not readable right now.");
+      const prepared = unit && this.planner && retryContext ? await this.planner.prepare(unit, {
+        session, context: retryContext, taskKind: task.kind, mode: task.binding.mode, currentMessage: userTurn.text ?? "", currentTaskId: task.task_id,
+        previousAttempt: last,
+      }) : null;
       const attemptId = newAiNativeId("att");
       const attempt: AttemptRow = {
         attempt_id: attemptId,
@@ -306,8 +252,22 @@ export class AiNativeMessageService {
         // Same binding, same message: the stored plan and its prefix are reused, not recompiled.
         prefix_fingerprint: last.prefix_fingerprint,
         context_plan: last.context_plan,
+        // S7-B2: the v1 recompile replaces both (the fixture directive of the stored plan is kept).
+        ...(prepared ? {
+          prefix_fingerprint: prepared.precompiled.compiled.prefix_fingerprint,
+          context_plan: {
+            plan: prepared.precompiled.compiled.plan,
+            token_estimates: prepared.precompiled.compiled.token_estimates,
+            retained_turn_ids: prepared.precompiled.compiled.retained_turn_ids,
+            fixture: (last.context_plan as { fixture?: unknown } | null)?.fixture ?? null,
+            ...prepared.precompiled.extra,
+          },
+        } : {}),
       };
       await tx.insertAttempt(attempt);
+      if (unit && prepared && this.planner) {
+        await this.planner.commit(unit, prepared, { session, taskId: task.task_id, turnId: agentTurn.turn_id, attemptId, now });
+      }
       await tx.updateTurn(agentTurn.turn_id, { status: "PENDING", text: null, completed_at: null });
       await tx.updateTask(task.task_id, { state: "RUNNING", state_reason: null, stopped_at: null, updated_at: now });
       const appended = await tx.appendEvents(session.session_id, [{

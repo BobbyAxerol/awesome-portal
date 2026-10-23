@@ -31,6 +31,8 @@ import { ANALYSIS_TOOLS } from "../analysis/analysis.tools";
 import { DRAFT_TOOLS } from "../drafts/drafts.tools";
 import { AUTHORING_TOOLS } from "../authoring/authoring.tools";
 import { EXPERIMENT_TOOLS } from "../experiments/experiments.tools";
+// S7-B1 (DX-204, DX-206)
+import { MEMORY_TOOLS } from "../memory/memory.tools";
 import type { ToolExecutionContext, ToolExecutionOutput } from "./tools";
 
 /** Inline output bound shared with `tools.ts` (same value, kept here to avoid a load-order cycle). */
@@ -167,6 +169,8 @@ export function aiNativeToolRegistry(): Readonly<Record<string, ToolRegistryEntr
     ...AUTHORING_TOOLS,
     // S5-B1 experiment tools (experiments.prepare, experiments.read).
     ...EXPERIMENT_TOOLS,
+    // S7-B1 memory tools (reviews.submit, observations.propose, decisions.propose, profiles.read, readouts.read).
+    ...MEMORY_TOOLS,
   });
   return registry;
 }

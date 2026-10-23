@@ -19,6 +19,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  Optional,
   Param,
   Patch,
   Post,
@@ -64,6 +65,8 @@ import {
   AiNativeUsageGetV1RequestSchema,
 } from "./session.contract";
 import { AiNativeSessionService } from "./session.service";
+// S7-B2 (DX-219): attempt context facts on the usage read.
+import { AiNativeContextService } from "./context/context.service";
 
 interface AiNativeHttpRequest extends FastifyRequest {
   portalUser: PortalUser;
@@ -95,6 +98,8 @@ export class AiNativeSessionController {
     @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
+    /** S7-B2 (DX-219): absent, or its flag off → the ANX-01 usage body. */
+    @Optional() @Inject(AiNativeContextService) private readonly contexts: AiNativeContextService | null = null,
   ) {}
 
   @Get("sessions")
@@ -183,7 +188,9 @@ export class AiNativeSessionController {
   async usage(@Req() request: AiNativeHttpRequest, @Res() reply: FastifyReply, @Param("sessionId") rawSessionId: string, @Query() rawQuery: unknown) {
     const sessionId = this.sessionId(rawSessionId, "AI_NATIVE_USAGE_INVALID");
     if (!AiNativeUsageGetV1RequestSchema.safeParse(rawQuery ?? {}).success) this.invalid("AI_NATIVE_USAGE_INVALID");
-    const { body, etag } = await this.sessions.usage(this.actor(request), sessionId);
+    const usage = await this.sessions.usage(this.actor(request), sessionId);
+    // S7-B2 (DX-219): attempt rows gain the stored `context` facts while FEATURE_AI_NATIVE_CONTEXT_V1 is on (no recompute).
+    const { body, etag } = this.contexts?.contextEnabled() ? await this.contexts.widenUsage(this.actor(request), sessionId, usage.body, usage.etag) : usage;
     return sendTagged(reply, request, etag, body);
   }
 

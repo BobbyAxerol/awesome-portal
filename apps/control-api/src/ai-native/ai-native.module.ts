@@ -164,6 +164,29 @@ import { AiNativeDispatchRemainingService } from "./experiments/dispatch/dispatc
 import { AiNativeDispatchPacingService } from "./experiments/dispatch/pacing.service";
 import { AiNativeApprovalRevokeService } from "./experiments/dispatch/revoke.service";
 import { AiNativeRunCancelService } from "./experiments/dispatch/run-cancel.service";
+// S7-B1 (ANX-07): memory store, finding check, readout / review / lineage services, agent memory tools, the review axis, routes S7-1…S7-3.
+import { AiNativeMemoryRepository } from "./memory/memory.repository";
+import { AI_NATIVE_MEMORY_STORE } from "./memory/memory.store";
+import { AI_NATIVE_FINDING_CHECK, AI_NATIVE_PROFILE_ANCESTRY, AiNativeEvidenceFindingCheck } from "./memory/memory.ports";
+import { AiNativeLineageService } from "./memory/lineage.service";
+import { AiNativeReadoutService } from "./memory/readout.service";
+import { AiNativeReviewsService } from "./memory/reviews.service";
+import { AiNativeMemoryProposalsService } from "./memory/proposals.service";
+import { AI_NATIVE_MEMORY_AXIS, AiNativeMemoryAxis } from "./memory/memory.axis";
+import { AI_NATIVE_MEMORY_TOOL_SERVICES, type AiNativeMemoryToolServices } from "./memory/memory.tools";
+import { AiNativeReadoutEnabledGuard, AiNativeReviewsEnabledGuard } from "./memory/memory.http";
+import { AiNativeReadoutController } from "./memory/readout.controller";
+import { AiNativeReviewsController } from "./memory/reviews.controller";
+import { AiNativeProfileMemoryController } from "./profile/profile.controller";
+// S7-B2 (ANX-07): context v1 (packs, task tool subsets, compaction, cache hints, prefix diagnostics), S7-9, usage context, capsules S7-7 / S7-8.
+import { AiNativeContextRepository } from "./context/context.repository";
+import { AI_NATIVE_CONTEXT_STORE } from "./context/context.store";
+import { AI_NATIVE_CONTEXT_PLANNER, AiNativeContextPlanner } from "./context/context-planner";
+import { AiNativeContextService } from "./context/context.service";
+import { AiNativeContextController } from "./context/context.controller";
+import { AI_NATIVE_CAPSULES_STORE, AiNativeCapsulesRepository } from "./capsules/capsules.repository";
+import { AiNativeCapsulesService } from "./capsules/capsules.service";
+import { AiNativeCapsulesController, AiNativeCapsulesEnabledGuard } from "./capsules/capsules.controller";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -179,7 +202,11 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S6-B1 controllers (routes 10–11 behind the batch flag); S6-B2 appends routes 12–15 after it.
   AiNativeExperimentBatchController,
   // S6-B2 controllers (route 12 behind the dispatch + batch flags, 13–14 behind the batch flag, 15 behind the cancel flag).
-  AiNativeExperimentDispatchRemainingController, AiNativeExperimentControlsController, AiNativeCommandRunCancelController];
+  AiNativeExperimentDispatchRemainingController, AiNativeExperimentControlsController, AiNativeCommandRunCancelController,
+  // S7-B1 controllers (S7-1, S7-2 behind the reviews flag; S7-3 and S7-4…S7-6 (profile controller file) behind the readout flag).
+  AiNativeReviewsController, AiNativeReadoutController, AiNativeProfileMemoryController,
+  // S7-B2 controllers (S7-9 behind the module gate only; S7-7, S7-8 behind the capsules + readout flags).
+  AiNativeContextController, AiNativeCapsulesController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -365,6 +392,38 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeApprovalRevokeService,
   AiNativeRunCancelService,
   AiNativeRunCancelEnabledGuard,
+  /* S7-B1 (DX-199…DX-213): one composite memory unit of work, the scope-only finding check, the lineage service as the
+     profile ancestry port, readout / reviews / proposals, the review axis and the memory tool services; the flag guards. */
+  AiNativeMemoryRepository,
+  { provide: AI_NATIVE_MEMORY_STORE, useExisting: AiNativeMemoryRepository },
+  AiNativeEvidenceFindingCheck,
+  { provide: AI_NATIVE_FINDING_CHECK, useExisting: AiNativeEvidenceFindingCheck },
+  AiNativeLineageService,
+  { provide: AI_NATIVE_PROFILE_ANCESTRY, useExisting: AiNativeLineageService },
+  AiNativeReadoutService,
+  AiNativeReviewsService,
+  AiNativeMemoryProposalsService,
+  AiNativeMemoryAxis,
+  { provide: AI_NATIVE_MEMORY_AXIS, useExisting: AiNativeMemoryAxis },
+  {
+    provide: AI_NATIVE_MEMORY_TOOL_SERVICES,
+    useFactory: (proposals: AiNativeMemoryProposalsService, readouts: AiNativeReadoutService, profiles: AiNativeProfileService): AiNativeMemoryToolServices =>
+      ({ proposals, readouts, profiles }),
+    inject: [AiNativeMemoryProposalsService, AiNativeReadoutService, AiNativeProfileService],
+  },
+  AiNativeReadoutEnabledGuard,
+  AiNativeReviewsEnabledGuard,
+  /* S7-B2 (DX-214…DX-220): the context unit of work, the v1 planner (taken optionally by the message service), the S7-9 / usage
+     context reads, the capsule unit of work and service; the capsule flag guard. */
+  AiNativeContextRepository,
+  { provide: AI_NATIVE_CONTEXT_STORE, useExisting: AiNativeContextRepository },
+  AiNativeContextPlanner,
+  { provide: AI_NATIVE_CONTEXT_PLANNER, useExisting: AiNativeContextPlanner },
+  AiNativeContextService,
+  AiNativeCapsulesRepository,
+  { provide: AI_NATIVE_CAPSULES_STORE, useExisting: AiNativeCapsulesRepository },
+  AiNativeCapsulesService,
+  AiNativeCapsulesEnabledGuard,
 ];
 
 /**

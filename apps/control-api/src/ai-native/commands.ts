@@ -13,6 +13,11 @@ import { AiNativeError } from "./ai-native.error";
 import { sha256Digest } from "./context/canonical";
 import { newAiNativeId } from "./ids";
 import type { AiNativeTx, AuditRow, SessionRow } from "./session.store";
+// S7-B1 (DX-202, DX-203): the shared agent-turn opener.
+import { type CompiledContext, compileContext, type CompileToolEntry } from "./context/compiler";
+import { CORE_POLICY_PACK, CORE_POLICY_PACK_DIGEST } from "./context/manifest";
+import type { AiNativeSessionMode } from "./session.contract";
+import type { AttemptRow, EventDraft, SessionContextRow, TaskKind, TaskRow, TurnRow } from "./session.store";
 
 export type AiNativeOperationId =
   | "aiNativeSessionCreateV1"
@@ -40,7 +45,13 @@ export type AiNativeOperationId =
   | "aiNativeExperimentDispatchRemainingV1"
   | "aiNativeExperimentControlV1"
   | "aiNativeApprovalRevokeV1"
-  | "aiNativeCommandRunCancelV1";
+  | "aiNativeCommandRunCancelV1"
+  /* S7-B1 (S7_COMMON routes S7-1, S7-4, S7-5, S7-7): review request (S7-B1), decision reject and record retract (profile
+     store receipts, listed for the shared vocabulary), capsule export (S7-B2). */
+  | "aiNativeReviewRequestV1"
+  | "aiNativeDecisionRejectV1"
+  | "aiNativeProfileRecordRetractV1"
+  | "aiNativeCapsuleExportCreateV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });
@@ -92,4 +103,112 @@ export async function ownedSession(tx: AiNativeTx, actorUserId: string, sessionI
     throw AiNativeError.notFound();
   }
   return session;
+}
+
+// ------------------------------------------------------------------ S7-B1 (DX-202, DX-203)
+
+/** Turns a send / review reads for the compiled history (the `message.service` value). */
+export const OPEN_TURN_RETAINED_TURNS_READ = 40;
+
+export interface OpenAgentTurnInput {
+  sessionId: string;
+  actorUserId: string;
+  kind: TaskKind;
+  mode: AiNativeSessionMode;
+  context: SessionContextRow;
+  /** The USER turn's client message id (8..128 chars; a review uses `rvw.<review_id>`). */
+  clientMessageId: string;
+  /** The USER turn text (a review composes it server-side from the action label and scope ids, never model text). */
+  text: string;
+  tools: readonly CompileToolEntry[];
+  fixture: string | null;
+  now: number;
+  /* S7-B2 (DX-214…DX-218): a context v1 plan the caller prepared in this transaction; absent = the ANX-01 compile below, byte for byte. */
+  precompiled?: { compiled: CompiledContext; extra: Record<string, unknown> };
+}
+
+export interface OpenedAgentTurn {
+  task: TaskRow;
+  userTurn: TurnRow;
+  agentTurn: TurnRow;
+  attempt: AttemptRow;
+  /** `turn.accepted` and `task.state_changed`, for the caller to append with its own events in the same transaction. */
+  drafts: EventDraft[];
+}
+
+/**
+ * S7-B1 (DX-203): one task with its USER and AGENT turns, the first attempt
+ * with the compiled context plan and the outbox `TURN_START` row, exactly as
+ * `AiNativeMessageService.send` writes them (task, turns, attempt, events,
+ * outbox; the same compile call). The caller holds the session lock, checked
+ * the busy rule and appends the returned drafts; the turn worker runs the
+ * model exchange later without a Portal user. `message.service.ts` is B2's
+ * file in S7: its send path is meant to call this helper (one turn opener).
+ */
+export async function openAgentTurn(tx: AiNativeTx, input: OpenAgentTurnInput): Promise<OpenedAgentTurn> {
+  const { context, now } = input;
+  const task: TaskRow = {
+    task_id: newAiNativeId("tsk"),
+    session_id: input.sessionId,
+    kind: input.kind,
+    state: "RUNNING",
+    state_reason: null,
+    binding: { context_revision: context.context_revision, context_manifest_id: context.context_manifest_ref, mode: input.mode, pinned_refs: context.pinned_refs },
+    created_by: input.actorUserId,
+    created_at: now,
+    updated_at: now,
+    stopped_at: null,
+  };
+  const userTurn: TurnRow = {
+    turn_id: newAiNativeId("trn"), task_id: task.task_id, session_id: input.sessionId, role: "USER", client_message_id: input.clientMessageId,
+    text: input.text, context_manifest_ref: context.context_manifest_ref, status: "COMPLETED", created_at: now, completed_at: now,
+  };
+  const agentTurn: TurnRow = {
+    turn_id: newAiNativeId("trn"), task_id: task.task_id, session_id: input.sessionId, role: "AGENT", client_message_id: null,
+    text: null, context_manifest_ref: context.context_manifest_ref, status: "PENDING", created_at: now + 1, completed_at: null,
+  };
+  const recent = (await tx.recentTurns(input.sessionId, OPEN_TURN_RETAINED_TURNS_READ))
+    .filter((turn): turn is TurnRow & { text: string } => typeof turn.text === "string" && turn.text.length > 0);
+  const compiled = input.precompiled?.compiled ?? compileContext({
+    contextManifestRef: context.context_manifest_ref,
+    contextRevision: context.context_revision,
+    manifest: context.manifest,
+    pinnedRefs: context.pinned_refs,
+    mode: input.mode,
+    instructionPack: { ref: CORE_POLICY_PACK.ref, digest: CORE_POLICY_PACK_DIGEST, chars: CORE_POLICY_PACK.content.length },
+    tools: input.tools,
+    recentTurns: recent.map((turn) => ({ turn_id: turn.turn_id, role: turn.role, text: turn.text })),
+    currentMessage: input.text,
+  });
+  const attemptId = newAiNativeId("att");
+  const attempt: AttemptRow = {
+    attempt_id: attemptId,
+    turn_id: agentTurn.turn_id,
+    ordinal: 1,
+    bridge_version: null,
+    request_key: `${agentTurn.turn_id}:${attemptId}`,
+    status: "PENDING",
+    terminal_reason: null,
+    bridge_last_sequence: 0,
+    started_at: null,
+    ended_at: null,
+    prefix_fingerprint: compiled.prefix_fingerprint,
+    context_plan: { plan: compiled.plan, token_estimates: compiled.token_estimates, retained_turn_ids: compiled.retained_turn_ids, fixture: input.fixture,
+      /* S7-B2 */ ...(input.precompiled?.extra ?? {}) },
+  };
+  await tx.insertTask(task);
+  await tx.insertTurn(userTurn);
+  await tx.insertTurn(agentTurn);
+  await tx.insertAttempt(attempt);
+  await tx.insertOutbox({
+    outbox_id: newAiNativeId("obx"), session_id: input.sessionId, kind: "TURN_START", payload: { attempt_id: attemptId }, created_at: now, claimed_at: null, acked_at: null,
+  });
+  const drafts: EventDraft[] = [
+    {
+      task_id: task.task_id, turn_id: userTurn.turn_id, attempt_id: null, type: "turn.accepted",
+      payload: { turn_id: userTurn.turn_id, task_id: task.task_id, client_message_id: input.clientMessageId, text: input.text, mode: input.mode, created_at_utc_ms: userTurn.created_at },
+    },
+    { task_id: task.task_id, turn_id: agentTurn.turn_id, attempt_id: attemptId, type: "task.state_changed", payload: { task_id: task.task_id, from: null, to: "RUNNING", reason_code: null } },
+  ];
+  return { task, userTurn, agentTurn, attempt, drafts };
 }

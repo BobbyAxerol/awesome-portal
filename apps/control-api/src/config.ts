@@ -304,6 +304,32 @@ const EnvSchema = z.object({
   AI_NATIVE_BATCH_RUN_BUDGET: z.coerce.number().int().min(0).max(100).default(8),
   // DX-187 [SUY RA]: bound of each progress.read(user) a pacing verdict makes in the request; unreadable counts as active.
   AI_NATIVE_PACING_READ_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+  // S7-B1 (ANX-07, DX-199): readout read, research lineage, decision reject,
+  // record retract, the agent proposal tools, the Hub value check of a saved
+  // lesson, observation roles and exposure units. Needs FEATURE_AI_NATIVE.
+  // Off: those answer 404 AI_NATIVE_READOUT_NOT_ENABLED and the S2 profile
+  // behaviour holds byte for byte. It never accepts a decision by itself.
+  FEATURE_AI_NATIVE_READOUT: z.enum(["true", "false"]).default("false"),
+  // S7-B1 (DX-202…DX-204): Request / Retry review (a model turn on the
+  // existing turn worker, zero QuantBT runs) and the reviews.submit tool.
+  // Needs FEATURE_AI_NATIVE_READOUT. Off: 404 AI_NATIVE_REVIEWS_NOT_ENABLED.
+  // There is no automatic review (Q-03).
+  FEATURE_AI_NATIVE_REVIEWS: z.enum(["true", "false"]).default("false"),
+  // S7-B2 (DX-214…DX-219): instruction packs v0.2, task tool subsets,
+  // compaction, cache policy hints and prefix diagnostics. Off: the ANX-01
+  // context plan byte for byte.
+  FEATURE_AI_NATIVE_CONTEXT_V1: z.enum(["true", "false"]).default("false"),
+  // S7-B2 (DX-220): refs-only capsule export to the workspace. Needs
+  // FEATURE_AI_NATIVE_READOUT. Off: 404 AI_NATIVE_CAPSULES_NOT_ENABLED.
+  FEATURE_AI_NATIVE_CAPSULES: z.enum(["true", "false"]).default("false"),
+  // Q-16 [SUY RA]: review attempts per (session, scope); over it 409 REVIEW_BUDGET_EXHAUSTED with nothing written.
+  AI_NATIVE_REVIEW_MAX_ATTEMPTS_PER_SCOPE: z.coerce.number().int().min(1).max(20).default(3),
+  // DX-202 [SUY RA]: bound of the evidence readiness reads a review request (and a value check) makes in the request.
+  AI_NATIVE_REVIEW_EVIDENCE_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+  // DX-216 [SUY RA] (S7-B2): eligible dropped turns since the last compaction before a COMPACTION checkpoint is written.
+  AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS: z.coerce.number().int().min(1).max(200).default(8),
+  // DX-220 [SUY RA] (S7-B2): refs of one capsule manifest; more is 422 CAPSULE_TOO_LARGE.
+  AI_NATIVE_CAPSULE_MAX_REFS: z.coerce.number().int().min(1).max(256).default(64),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

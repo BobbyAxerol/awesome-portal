@@ -11,6 +11,13 @@
  * user's message into a stable block or the fingerprint; it never reads a
  * provider cache knob; it never drops an unresolved tool call into prose; and
  * the same inputs always give the same plan byte for byte.
+ *
+ * S7-B2 (DX-214…DX-218): context v1 adds optional inputs only — a task tool
+ * catalog ref, a runtime pack block (TRUSTED_RUNTIME_REFERENCE, after the
+ * tool block), a COMPACTION block (UNTRUSTED_REFERENCE_DATA, PINNED_REVISION,
+ * after the manifest block), the v1 layout version and a cache policy hint.
+ * Absent, the plan is the ANX-01 plan byte for byte; the stable-first order
+ * and `assertStableFirst` are unchanged.
  */
 
 import type { ContextBlockKind, ContextDeliveryBlockV1, ContextDeliveryPlanV1 } from "../bridge/contract";
@@ -19,6 +26,8 @@ import type { AiNativeContextManifest, AiNativeContextRef, AiNativeEffectClass, 
 import { canonicalJson, sha256Digest } from "./canonical";
 
 export const PROMPT_LAYOUT_VERSION = "ai_native.prompt_layout.v0";
+/** S7-B2 (DX-214): the layout of a plan compiled while `FEATURE_AI_NATIVE_CONTEXT_V1` is on. */
+export const PROMPT_LAYOUT_VERSION_V1 = "ai_native.prompt_layout.v1";
 /** History budget for retained turns (estimate, chars/4). */
 export const DEFAULT_RETAINED_TURN_BUDGET_TOKENS = 6_000;
 export const MAXIMUM_RETAINED_TURNS = 40;
@@ -54,6 +63,16 @@ export interface ContextCompileInput {
   recentTurns: readonly CompileTurnEntry[];
   currentMessage: string;
   retainedTurnBudgetTokens?: number;
+  /* S7-B2 (DX-214…DX-218): context v1 inputs; each absent one keeps the ANX-01 value. */
+  layoutVersion?: string;
+  /** `tool_catalog:<kind>:<digest16>` of the task subset (DX-215); default `tool_catalog:anx01`. */
+  toolCatalogRef?: string;
+  /** The runtime pack of an AUTHORING task on its route (HF-V11-13). */
+  runtimePack?: CompileSkillEntry;
+  /** The session's latest COMPACTION checkpoint, delivered as pinned reference data (DX-216). */
+  compaction?: CompileSkillEntry;
+  /** DX-218 hint: `cache_policy:normal_workflow` / NORMAL_WORKFLOW_ONLY unless a scope reset asks for NO_REUSE. */
+  cachePolicy?: { ref: string; reuse_intent: ContextDeliveryPlanV1["reuse_intent"] };
 }
 
 export interface CompiledContext {
@@ -72,17 +91,25 @@ const estimateTokens = (chars: number) => Math.ceil(chars / 4);
 
 const STABLE: ReadonlySet<ContextDeliveryBlockV1["stability"]> = new Set(["VERSIONED", "PINNED_REVISION"]);
 
-export function compileContext(input: ContextCompileInput): CompiledContext {
-  const budget = input.retainedTurnBudgetTokens ?? DEFAULT_RETAINED_TURN_BUDGET_TOKENS;
-  const retained: CompileTurnEntry[] = [];
+/**
+ * S7-B2: the retention rule of v0, exported so the context v1 planner knows
+ * which turns a plan drops (newest first in, oldest first out).
+ */
+export function selectRetainedTurns<T extends CompileTurnEntry>(recentTurns: readonly T[], budgetTokens: number = DEFAULT_RETAINED_TURN_BUDGET_TOKENS): T[] {
+  const retained: T[] = [];
   let used = 0;
-  for (const turn of input.recentTurns.slice(0, MAXIMUM_RETAINED_TURNS)) {
+  for (const turn of recentTurns.slice(0, MAXIMUM_RETAINED_TURNS)) {
     const cost = estimateTokens(turn.text.length);
-    if (used + cost > budget) break;
+    if (used + cost > budgetTokens) break;
     retained.push(turn);
     used += cost;
   }
-  retained.reverse();
+  return retained.reverse();
+}
+
+export function compileContext(input: ContextCompileInput): CompiledContext {
+  const budget = input.retainedTurnBudgetTokens ?? DEFAULT_RETAINED_TURN_BUDGET_TOKENS;
+  const retained: CompileTurnEntry[] = selectRetainedTurns(input.recentTurns, budget);
 
   const tools = [...input.tools].sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
   const toolsJson = canonicalJson(tools);
@@ -101,13 +128,22 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
       sensitivity: "PUBLIC_IN_WORKSPACE",
     },
     {
-      ref: "tool_catalog:anx01",
+      ref: input.toolCatalogRef ?? "tool_catalog:anx01",
       kind: "TRUSTED_RUNTIME_REFERENCE",
       stability: "VERSIONED",
       digest: sha256Digest(toolsJson),
       token_estimate: estimateTokens(toolsJson.length),
       sensitivity: "PUBLIC_IN_WORKSPACE",
     },
+    // S7-B2 (HF-V11-13): the runtime pack of an AUTHORING task on its route, right after the tool contract.
+    ...(input.runtimePack ? [{
+      ref: input.runtimePack.ref,
+      kind: "TRUSTED_RUNTIME_REFERENCE" as const,
+      stability: "VERSIONED" as const,
+      digest: input.runtimePack.digest,
+      token_estimate: estimateTokens(input.runtimePack.chars),
+      sensitivity: "PUBLIC_IN_WORKSPACE" as const,
+    }] : []),
     ...[...(input.skills ?? [])]
       .sort((left, right) => (left.ref < right.ref ? -1 : left.ref > right.ref ? 1 : 0))
       .map((skill): ContextDeliveryBlockV1 => ({
@@ -127,6 +163,16 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
       sensitivity: "WORKSPACE_PRIVATE",
       acl_scope_ref: "workspace_scope",
     },
+    // S7-B2 (DX-216): the latest COMPACTION as pinned reference data (untrusted, ids only), after the manifest block.
+    ...(input.compaction ? [{
+      ref: input.compaction.ref,
+      kind: "UNTRUSTED_REFERENCE_DATA" as const,
+      stability: "PINNED_REVISION" as const,
+      digest: input.compaction.digest,
+      token_estimate: estimateTokens(input.compaction.chars),
+      sensitivity: "WORKSPACE_PRIVATE" as const,
+      acl_scope_ref: "workspace_scope",
+    }] : []),
     {
       ref: "current_task",
       kind: "CURRENT_TASK_DATA",
@@ -145,11 +191,11 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
     schema_version: "ai_native.context_delivery_plan.v1",
     context_manifest_ref: input.contextManifestRef,
     instruction_pack_ref: input.instructionPack.ref,
-    prompt_layout_version: PROMPT_LAYOUT_VERSION,
-    cache_policy_ref: "cache_policy:normal_workflow",
+    prompt_layout_version: input.layoutVersion ?? PROMPT_LAYOUT_VERSION,
+    cache_policy_ref: input.cachePolicy?.ref ?? "cache_policy:normal_workflow",
     security_scope_ref: "workspace_scope",
     blocks: blocks as ContextDeliveryPlanV1["blocks"],
-    reuse_intent: "NORMAL_WORKFLOW_ONLY",
+    reuse_intent: input.cachePolicy?.reuse_intent ?? "NORMAL_WORKFLOW_ONLY",
     on_cache_unavailable: "CONTINUE_WITHIN_BUDGET",
   };
   const estimates = blocks.map((block) => ({ kind: block.kind, ref: block.ref, tokens: block.token_estimate ?? 0 }));

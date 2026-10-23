@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 314,
+ "route_count": 323,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2894,6 +2894,96 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S6-B2 (AI Native, FEATURE_AI_NATIVE_RUN_CANCEL off by default, REAL runtime only): ask the run authority to cancel the run linked to a command; upstream body verbatim, typed refusal 409, no answer 503 with nothing written; command state never changes; origin + CSRF; idempotency key. Consumed by screen 04 Results cancel run when the server affordance enables it.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/reviews",
+   "controller": "ai-native/memory/reviews.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_REVIEWS off by default): request a review of run evidence; readiness checked through the scope-only evidence reader, then a REVIEW task runs on the existing turn worker with scope-only tools; no PortalUser kept, zero runs created; at most 3 attempts per scope; origin + CSRF; idempotency key. Consumed by screen 05 Request / Retry review.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/reviews/:reviewId",
+   "controller": "ai-native/memory/reviews.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_REVIEWS off by default): one review attempt, state derived on read (GENERATING, READY, FAILED_PROVIDER, STALE); prose always UNVERIFIED; findings value-checked against the Hub; ETag. Consumed by screen 05 polling (stops on a terminal state).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/readout",
+   "controller": "ai-native/memory/readout.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): deterministic readout and diagnosis from persisted rows only (no upstream call); typed absences, never 0; ETag. Consumed by screen 05 readout card.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/decisions/:decisionId/reject",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): reject a PROPOSED decision with an optional reason (state REJECTED); never a model tool; origin + CSRF; idempotency key. Consumed by screen 06 Reject dialog.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/profile-records/:recordId/retract",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): retract a profile record once with a reason (tombstone, append-only); never an accepted decision; origin + CSRF; idempotency key. Consumed by screens 05 and 06 Retract.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/profiles/:alphaId/lineage",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): research lineage of an alpha: stated motivations plus relations derived from draft origins, registrations and run links; registry lifecycle separate; no supports / contradicts edges. Consumed by screen 06 Lineage dock.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/capsules/exports",
+   "controller": "ai-native/capsules/capsules.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CAPSULES off by default): prepare a refs-only capsule manifest for WORKSPACE_DOWNLOAD only (other targets 409), redactions counted by reason, provider egress NONE, audit row; origin + CSRF; idempotency key. Consumed by screen 06 Export capsule.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/capsules/exports/:capsuleId",
+   "controller": "ai-native/capsules/capsules.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CAPSULES off by default): read a capsule manifest back, creator only (404 otherwise). Consumed by screen 06 Details manifest.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/compactions",
+   "controller": "ai-native/context/context.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S7-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CONTEXT_V1 off by default): the session's COMPACTION checkpoints, ids and counts only, newest first, at most 50. Consumed by screen 06 Context compaction row and Details.",
    "owner": "claude",
    "test_owner": "claude"
   }
