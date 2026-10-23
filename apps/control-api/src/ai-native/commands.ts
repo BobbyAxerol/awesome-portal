@@ -26,7 +26,14 @@ export type AiNativeOperationId =
   | "aiNativeDraftRevisionCreateV1"
   | "aiNativeDraftRestoreV1"
   | "aiNativeProposalApplyV1"
-  | "aiNativeProposalRejectV1";
+  | "aiNativeProposalRejectV1"
+  /* S5-B1 (DX-142, DX-145): the keyed writes of the experiments API (routes 1, 4, 6); S5-B2 appends routes 8 and 9. */
+  | "aiNativeExperimentCreateV1"
+  | "aiNativePlanCompileV1"
+  | "aiNativeExperimentApproveV1"
+  /* S5-D1 (routes 8 and 9 of S5-B2, DX-149): reconcile and retry dispatch. */
+  | "aiNativeCommandReconcileV1"
+  | "aiNativeCommandRetryDispatchV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });

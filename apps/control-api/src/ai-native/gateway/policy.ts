@@ -48,6 +48,8 @@ import {
 } from "../analysis/analysis.tools.args";
 import { DraftProposeChangeArgumentsSchema, DraftReadArgumentsSchema } from "../drafts/drafts.tools.args";
 import { AuthoringReadValidationArgumentsSchema, PreviewRequestArgumentsSchema } from "../authoring/authoring.tools.args";
+// S5-B1 (DX-153): experiment tool argument schemas.
+import { ExperimentsPrepareArgumentsSchema, ExperimentsReadArgumentsSchema } from "../experiments/experiments.tools.args";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -103,7 +105,8 @@ export interface ToolDefinition<A extends z.ZodTypeAny = z.ZodTypeAny> {
   name: string;
   /* S3-B1: ANALYZE_BOUNDED added for analysis.execute and market.find_episodes (DX-91). */
   /* S4-B1 (DX-126): PREVIEW_CANDIDATE (preview.request, S4-B2) and PROPOSE_CHANGE (draft.propose_change). */
-  effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED" | "ANALYZE_BOUNDED" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE">;
+  /* S5-B1 (DX-153): PREPARE_EXPERIMENT (experiments.prepare, DRAFT plan only); APPROVE_DISPATCH is never a tool. */
+  effect_class: Extract<PolicyEffectClass, "READ_AUTHORIZED" | "ANALYZE_BOUNDED" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE" | "PREPARE_EXPERIMENT">;
   /**
    * S4-B1 (DX-126, Q-07): modes this tool is offered and dispatched in, on top
    * of the effect-class matrix (absent = every mode the matrix allows). A tool
@@ -328,6 +331,22 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments: AuthoringReadValidationArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.authoring_read_validation.args.v1",
     request_summary: "Read the Check candidate record of a pinned draft's bytes; nothing is checked or registered",
+  },
+  // S5-B1 (ANX-05, DX-153): experiments; executors in experiments/experiments.tools.ts. Compile, approve,
+  // reconcile and retry are Portal actions of the user and are never in this catalog (HF-V1-09).
+  {
+    name: "experiments.prepare",
+    effect_class: "PREPARE_EXPERIMENT",
+    arguments: ExperimentsPrepareArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.experiments_prepare.args.v1",
+    request_summary: "Prepare a DRAFT plan of one QuantBT probe on a pinned alpha or draft; nothing is compiled, approved or run",
+  },
+  {
+    name: "experiments.read",
+    effect_class: "READ_AUTHORIZED",
+    arguments: ExperimentsReadArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.experiments_read.args.v1",
+    request_summary: "Read the plan, approval and command facts of a pinned experiment; a plan is not a run",
   },
 ]);
 

@@ -25,6 +25,7 @@ import { AI_NATIVE_STORE } from "./ai-native.tokens";
 import { AiNativeClock } from "./clock";
 import { AI_NATIVE_COMPUTE_AXIS, type AiNativeComputeAxisReader } from "./analysis/analysis.ports";
 import { AI_NATIVE_DRAFT_AXIS } from "./drafts/drafts.ports";
+import { AI_NATIVE_EXPERIMENT_AXIS, type AiNativeExperimentAxisReader } from "./experiments/experiments.ports";
 import type { AiNativeDraftAxisReader } from "./drafts/drafts.service";
 import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "./commands";
 import { sha256Digest } from "./context/canonical";
@@ -93,6 +94,8 @@ export class AiNativeSessionService {
     @Optional() @Inject(AI_NATIVE_COMPUTE_AXIS) private readonly compute: AiNativeComputeAxisReader | null = null,
     /* S4-B1 (DX-127): the draft axes and authoring affordances; absent (or drafts off) → the placeholders stay. */
     @Optional() @Inject(AI_NATIVE_DRAFT_AXIS) private readonly draftAxis: AiNativeDraftAxisReader | null = null,
+    /* S5-B1 (DX-154): plan / approval / node / run / evidence axes and experiment affordances; absent (or experiments off) → placeholders. */
+    @Optional() @Inject(AI_NATIVE_EXPERIMENT_AXIS) private readonly experimentAxis: AiNativeExperimentAxisReader | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
     this.evidenceSource = evidence?.kind ?? null;
@@ -214,10 +217,18 @@ export class AiNativeSessionService {
       body.axes = { ...body.axes, ...authoring.axes };
       body.available_actions = [...body.available_actions, ...authoring.actions].slice(0, 64);
     }
+    // S5-B1: read after the session transaction (its own store, database only); it never fails the snapshot.
+    const experiments = this.experimentAxis
+      ? await this.experimentAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision)
+      : null;
+    if (experiments) {
+      body.axes = { ...body.axes, ...experiments.axes };
+      body.available_actions = [...body.available_actions, ...experiments.actions].slice(0, 64);
+    }
     return {
       body,
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
-        ...(compute ? [compute] : []), ...(authoring ? [authoring] : [])]),
+        ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : [])]),
     };
   }
 

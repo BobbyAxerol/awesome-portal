@@ -58,7 +58,8 @@ export function exposurePolicy(facts: ExposureFacts): AiNativeExposurePolicy {
  * or `PREVIEW_RECEIPT` card is a write the model asked for (a proposal, a
  * preview job), not a read, so it is not an exposure (V11 §17.6).
  */
-export type ExposedToolCard = Exclude<AiNativeToolCard, { kind: "PROPOSAL" | "PREVIEW_RECEIPT" }>;
+/* S5-B1: an `EXPERIMENT_PLAN` card is a plan the agent wrote (a write), not a read; it is not an exposure either. */
+export type ExposedToolCard = Exclude<AiNativeToolCard, { kind: "PROPOSAL" | "PREVIEW_RECEIPT" | "EXPERIMENT_PLAN" }>;
 
 /** The ledger fields one card yields; `truncated` also counts the event's own truncation flag. */
 export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boolean): Pick<
@@ -66,7 +67,7 @@ export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boo
   "operation_id" | "group" | "source_kind" | "ref" | "complete" | "truncated" | "lane_state" | "policy"
 > {
   // S4-B1: callers skip these kinds first (`exposureRowsFor`); reaching here is a programming error, never a ledger row.
-  if (card.kind === "PROPOSAL" || card.kind === "PREVIEW_RECEIPT") throw new Error(`a ${card.kind} card is not an exposure`);
+  if (card.kind === "PROPOSAL" || card.kind === "PREVIEW_RECEIPT" || card.kind === "EXPERIMENT_PLAN") throw new Error(`a ${card.kind} card is not an exposure`);
   if (card.kind === "READ_RECEIPT") {
     const truncated = card.truncated || eventTruncated;
     const ref: AiNativeProfileRefTarget = { ...card.ref };
@@ -136,7 +137,7 @@ export function exposureRowsFor(
     const card = AiNativeToolCardSchema.safeParse(event.payload.card);
     if (!card.success) continue;
     // S4-B1: a proposal or preview card is not a read delivered to the model; it is never ledgered.
-    if (card.data.kind === "PROPOSAL" || card.data.kind === "PREVIEW_RECEIPT") continue;
+    if (card.data.kind === "PROPOSAL" || card.data.kind === "PREVIEW_RECEIPT" || card.data.kind === "EXPERIMENT_PLAN") continue;
     const exposed: ExposedToolCard = card.data;
     const toolCallId = typeof event.payload.tool_call_id === "string" ? event.payload.tool_call_id : null;
     rows.push({

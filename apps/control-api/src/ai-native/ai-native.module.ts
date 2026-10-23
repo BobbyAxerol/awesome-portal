@@ -128,6 +128,27 @@ import { AiNativePreviewService } from "./authoring/preview.service";
 import { AiNativeRegistrationService } from "./authoring/registration.service";
 import { AiNativeSourcesService } from "./authoring/sources.service";
 import { AiNativeValidationService } from "./authoring/validation.service";
+// S5-B1 (ANX-05): experiments, plan revisions, approval (dispatch intent).
+import { AiNativeExperimentCompileService } from "./experiments/compile.service";
+import { AiNativeExperimentAxis } from "./experiments/experiments.axis";
+import {
+  AiNativeDispatchEnabledGuard,
+  AiNativeExperimentApprovalsController,
+  AiNativeExperimentsController,
+  AiNativeExperimentsEnabledGuard,
+} from "./experiments/experiments.controller";
+import { AI_NATIVE_DISPATCHER, AI_NATIVE_EXPERIMENT_AXIS, NotStartedDispatcher } from "./experiments/experiments.ports";
+import { AiNativeExperimentsRepository } from "./experiments/experiments.repository";
+import { AiNativeExperimentsService } from "./experiments/experiments.service";
+import { AI_NATIVE_EXPERIMENTS_STORE } from "./experiments/experiments.store";
+import { AI_NATIVE_EXPERIMENT_TOOL_SERVICES, type AiNativeExperimentToolServices } from "./experiments/experiments.tools";
+import { AiNativeCommandReadService } from "./experiments/dispatch/command-read.service";
+import { AiNativeCommandDispatchController, AiNativeCommandsController } from "./experiments/dispatch/commands.controller";
+import { AiNativeDispatcherService } from "./experiments/dispatch/dispatcher.service";
+import { FixtureRunAdmission } from "./experiments/dispatch/fixture-run-admission";
+import { RealRunAdmission } from "./experiments/dispatch/real-run-admission";
+import { AiNativeCommandsService } from "./experiments/dispatch/reconcile.service";
+import { AI_NATIVE_RUN_ADMISSION, AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunAdmission } from "./experiments/dispatch/run-admission.port";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -135,7 +156,11 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S4-B1 controllers below this line (S4-B2 appends after it).
   AiNativeDraftsController,
   // S4-B2 controllers (routes 12–19).
-  AiNativePreviewController, AiNativeAuthoringController];
+  AiNativePreviewController, AiNativeAuthoringController,
+  // S5-B1 controllers (routes 1–5, route 6 behind the dispatch flag); S5-B2 appends routes 7–9 after it.
+  AiNativeExperimentsController, AiNativeExperimentApprovalsController,
+  // S5-B2 controllers (routes 7–8; route 9 behind the dispatch flag).
+  AiNativeCommandsController, AiNativeCommandDispatchController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -273,6 +298,41 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
     useFactory: (previews: AiNativePreviewService, validations: AiNativeValidationService): AiNativeAuthoringToolServices => ({ previews, validations }),
     inject: [AiNativePreviewService, AiNativeValidationService],
   },
+  // S5-B1 providers below this line (S5-B2 appends after it).
+  /* S5-B1 (DX-140…DX-157): experiments store over migration 151; the compile service (upstream reads, scope-only or on
+     the request's PortalUser); the experiments service; the default dispatcher `NotStartedDispatcher` that leaves every
+     command READY (S5-B2 re-binds `AI_NATIVE_DISPATCHER` below; a later provider of the same token wins in the flat
+     AppModule); the experiment axis for the snapshot; and the tool services of experiments.prepare / experiments.read. */
+  AiNativeExperimentsEnabledGuard,
+  AiNativeDispatchEnabledGuard,
+  AiNativeExperimentsRepository,
+  { provide: AI_NATIVE_EXPERIMENTS_STORE, useExisting: AiNativeExperimentsRepository },
+  AiNativeExperimentCompileService,
+  { provide: AI_NATIVE_DISPATCHER, useClass: NotStartedDispatcher },
+  AiNativeExperimentsService,
+  AiNativeExperimentAxis,
+  { provide: AI_NATIVE_EXPERIMENT_AXIS, useExisting: AiNativeExperimentAxis },
+  {
+    provide: AI_NATIVE_EXPERIMENT_TOOL_SERVICES,
+    useFactory: (experiments: AiNativeExperimentsService, sources: AiNativeExperimentCompileService): AiNativeExperimentToolServices => ({ experiments, sources }),
+    inject: [AiNativeExperimentsService, AiNativeExperimentCompileService],
+  },
+  /* S5-B2 (DX-146…DX-150, DX-156; Q-02): the run authority port (REAL = in-process upstream services on the request's
+     PortalUser; FIXTURE = canonical contracts fixtures behind FEATURE_AI_NATIVE_FIXTURE_RUNS), the command lookup that
+     stays unavailable until BR-14, the synchronous dispatcher re-binding AI_NATIVE_DISPATCHER (this later provider of
+     the token wins over B1's NotStartedDispatcher), the command read and the reconcile / retry-dispatch service. */
+  RealRunAdmission,
+  {
+    provide: AI_NATIVE_RUN_ADMISSION,
+    useFactory: (config: ControlApiConfig, real: RealRunAdmission): AiNativeRunAdmission =>
+      config.FEATURE_AI_NATIVE_FIXTURE_RUNS === "true" ? new FixtureRunAdmission() : real,
+    inject: [CONTROL_API_CONFIG, RealRunAdmission],
+  },
+  { provide: AI_NATIVE_RUN_COMMAND_LOOKUP, useClass: UnavailableCommandLookup },
+  AiNativeDispatcherService,
+  { provide: AI_NATIVE_DISPATCHER, useExisting: AiNativeDispatcherService },
+  AiNativeCommandReadService,
+  AiNativeCommandsService,
 ];
 
 /**

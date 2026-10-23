@@ -258,6 +258,32 @@ const EnvSchema = z.object({
   AI_NATIVE_PREVIEW_PYTHON: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9_./-]{1,256}$/)]).default(""),
   // S4-B2 (DX-119, Q-05 [SUY RA]): preview jobs per session (a reused preview runs no job and is not counted).
   AI_NATIVE_PREVIEW_ALLOWANCE: z.coerce.number().int().min(0).max(1_000).default(30),
+  // S5-B1 (ANX-05, DX-155): experiments, immutable plan revisions, compile
+  // (user route), the experiments.prepare / experiments.read tools and the
+  // snapshot plan / approval / node / run / evidence axes. Needs
+  // FEATURE_AI_NATIVE. Off: routes 1-5 answer 404
+  // AI_NATIVE_EXPERIMENTS_NOT_ENABLED and both tools refuse typed. It never
+  // creates, approves or dispatches a QuantBT run by itself.
+  FEATURE_AI_NATIVE_EXPERIMENTS: z.enum(["true", "false"]).default("false"),
+  // S5-B1 (DX-145, DX-155): approve (route 6), retry_dispatch and the replay
+  // step of reconcile. Needs FEATURE_AI_NATIVE_EXPERIMENTS. Off: those answer
+  // 404 AI_NATIVE_DISPATCH_NOT_ENABLED; reads, run-id verify and lookup keep
+  // working, so admitted runs stay monitored. In REAL runtime approve also
+  // needs FEATURE_RESEARCH_RUN_PRODUCER, _IMPORTED_EXECUTION and _PROGRESS
+  // (409 DISPATCH_DEPENDENCY_REQUIRED, nothing persisted).
+  FEATURE_AI_NATIVE_DISPATCH: z.enum(["true", "false"]).default("false"),
+  // Dev only (DX-156): dispatch serves the canonical packages/contracts
+  // fixtures labelled FIXTURE instead of the run authority; a session never
+  // mixes REAL and FIXTURE plans.
+  FEATURE_AI_NATIVE_FIXTURE_RUNS: z.enum(["true", "false"]).default("false"),
+  // DX-145, Q-05 [SUY RA]: server bound of an approval (a request can only shorten it).
+  AI_NATIVE_APPROVAL_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_800_000),
+  // DX-151, Q-05 [SUY RA]: approvals per session; refunded only for FAILED_BEFORE_ADMISSION with nothing sent.
+  AI_NATIVE_PROBE_ALLOWANCE: z.coerce.number().int().min(0).max(100).default(3),
+  // Q-02, Q-05 [SUY RA]: the approve request awaits the synchronous dispatch at most this long, then answers OUTCOME_UNKNOWN.
+  AI_NATIVE_DISPATCH_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+  // DX-146, Q-05 [SUY RA]: lease of a dispatch command (fencing token CAS); no principal is held with it (Q-02).
+  AI_NATIVE_DISPATCH_LEASE_MS: z.coerce.number().int().min(5_000).max(600_000).default(60_000),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

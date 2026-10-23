@@ -1,0 +1,440 @@
+/**
+ * S5-B2 · `AI_NATIVE_DISPATCHER` (DX-147, DX-148, DX-150; lead answer Q-02:
+ * synchronous inside the approve / retry request, bounded by
+ * `AI_NATIVE_DISPATCH_TIMEOUT_MS`).
+ *
+ * Steps, each write one short transaction under the command lock that CASes
+ * on the caller's fencing token (`G:707-711`):
+ * - D0 the lease is ours and live, the latest state is READY, the command's
+ *   runtime is this binding's (a session never mixes REAL and FIXTURE), the
+ *   dispatch flag is on; then approval VALID and the upstream flags (REAL),
+ *   else FAILED_BEFORE_ADMISSION with no upstream call;
+ * - D1 JIT preflight on the request's PortalUser (no attempt row: a
+ *   preflight is not a run intent);
+ * - D2 503 quota → WAITING_RESOURCE with `retry_after_seconds` verbatim; a
+ *   4xx or `may_create_run: false` → FAILED_BEFORE_ADMISSION with the native
+ *   code; a digest that is not the node's → `PLAN_BINDING_DRIFTED`; any other
+ *   failure → READY (nothing was sent);
+ * - D3 attempt row (`sent_at`, token, preflight token) + DISPATCHING;
+ * - D4 run create with `client_intent_id = ainl.<cmd>`, raced against the
+ *   deadline (a little before the request's own, so the outcome is written
+ *   before the approve answers) and the request signal;
+ * - D5 outcome row + state per `classifyRunCreate`; on a 202, D6 link verify
+ *   through the scope-only requested spec BEFORE the D5 write (the ADMITTED
+ *   row carries `link_verified`; a mismatch appends RUN_LINK_MISMATCH).
+ * On the deadline or an abort after D3: outcome OUTCOME_UNKNOWN
+ * (`DISPATCH_TIMEOUT`), lease released under the same token; the create
+ * promise may still settle, and that late answer is appended `late: true`
+ * only while the token is unchanged (W3) — a reconcile that took token + 1
+ * fences it out. The lease is released (same token) at every settled end.
+ *
+ * What it never does: store, cache, log or schedule anything with the
+ * PortalUser (an argument of this call; after the signal aborts no new
+ * upstream call starts — an in-flight create keeps its own reference inside
+ * the upstream service), retry a create, parse a message, write without the
+ * current fencing token, or link a run that no upstream 202 named.
+ */
+
+import { Inject, Injectable } from "@nestjs/common";
+
+import type { ControlApiConfig } from "../../../config";
+import type { PortalUser } from "../../../domain";
+import type { ResearchScope } from "../../../research/contracts";
+import type { ResearchRequestedSpec } from "../../../research/preflight.contract";
+import type { ResearchRunCreateRequest, ResearchRunCreateResponse } from "../../../research/run-create.contract";
+import { CONTROL_API_CONFIG } from "../../../tokens";
+import { AiNativeError } from "../../ai-native.error";
+import { AiNativeClock } from "../../clock";
+import { newAiNativeId } from "../../ids";
+import { AiNativeQuantbtRunIdSchema, type AiNativeCommandState } from "../../session.contract";
+import { AI_NATIVE_EXPERIMENT_LIMITS, AiNativePreflightTokenSchema, type AiNativeDispatchAttemptKind } from "../experiments.contract";
+import { approvalEffective, latestStateOf } from "../experiments.logic";
+import type { AiNativeDispatcher, AiNativeDispatchStartContext, AiNativeDispatchStartResult } from "../experiments.ports";
+import {
+  AI_NATIVE_EXPERIMENTS_STORE,
+  AiNativeExperimentsConcurrentWrite,
+  type AiNativeExperimentsStore,
+  type AiNativeExperimentsTx,
+  type CommandRow,
+  type CommandStateRow,
+  type DispatchAttemptRow,
+  type PlanNodeRow,
+} from "../experiments.store";
+import { classifyPreflightRefusal, classifyRunCreate, linkMatches, nativeOf, type CreateClassification } from "./classify";
+import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
+
+export type DispatchConfig = Pick<ControlApiConfig,
+  | "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_DISPATCH" | "FEATURE_AI_NATIVE_FIXTURE_RUNS"
+  | "FEATURE_RESEARCH_RUN_PRODUCER" | "FEATURE_RESEARCH_IMPORTED_EXECUTION" | "FEATURE_RESEARCH_PROGRESS"
+  | "AI_NATIVE_DISPATCH_TIMEOUT_MS" | "AI_NATIVE_DISPATCH_LEASE_MS">;
+
+const DEPENDENCY_FLAGS = ["FEATURE_RESEARCH_RUN_PRODUCER", "FEATURE_RESEARCH_IMPORTED_EXECUTION", "FEATURE_RESEARCH_PROGRESS"] as const;
+
+export interface DispatchActor {
+  actorUserId: string;
+  workspaceId: string;
+}
+
+export type CreateResult = UpstreamResult<ResearchRunCreateResponse>;
+
+/** What `settleCreate` wrote (or could not write: a newer fencing token owns the command). */
+export interface SettledCreate {
+  written: boolean;
+  classification: CreateClassification;
+  run_id: string | null;
+  replayed: boolean | null;
+  link: "MATCH" | "MISMATCH" | "NOT_VERIFIED";
+  reason_code: string | null;
+  /** B2-F1: the 202 named a run already linked to another command of the workspace; nothing was linked (OUTCOME_UNKNOWN `RUN_ALREADY_LINKED`). */
+  link_conflict: boolean;
+}
+
+export function scopeOf(actor: DispatchActor): ResearchScope {
+  return { workspaceId: actor.workspaceId, actorUserId: actor.actorUserId };
+}
+
+export function leaseLive(command: Pick<CommandRow, "lease_owner" | "lease_expires_at_utc_ms">, nowUtcMs: number): boolean {
+  return command.lease_owner !== null && command.lease_expires_at_utc_ms !== null && command.lease_expires_at_utc_ms > nowUtcMs;
+}
+
+/** Race an upstream call against a deadline and a signal; the call itself is never cancelled (upstream takes no signal). */
+export function raceDeadline<T>(call: Promise<UpstreamResult<T>>, remainingMs: number, signal: AbortSignal | null): Promise<{ done: true; result: UpstreamResult<T> } | { done: false }> {
+  return new Promise((resolve) => {
+    let finished = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onAbort = () => finish({ done: false });
+    function finish(value: { done: true; result: UpstreamResult<T> } | { done: false }) {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(value);
+    }
+    if (signal?.aborted || remainingMs <= 0) {
+      finish({ done: false });
+      return;
+    }
+    timer = setTimeout(() => finish({ done: false }), remainingMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    call.then((result) => finish({ done: true, result }), () => finish({ done: true, result: { kind: "FAILED" } }));
+  });
+}
+
+/** An upstream promise that never rejects (a binding that throws is `FAILED`). */
+export function settledCall<T>(call: () => Promise<UpstreamResult<T>>): Promise<UpstreamResult<T>> {
+  try {
+    return call().catch((): UpstreamResult<T> => ({ kind: "FAILED" }));
+  } catch {
+    return Promise.resolve({ kind: "FAILED" });
+  }
+}
+
+/** The exact D4 body, identical on every send of one command (same `client_intent_id`, DX-147). */
+export function createBodyOf(command: CommandRow, node: PlanNodeRow, preflightToken: string): ResearchRunCreateRequest {
+  return {
+    schema_version: "research.run-create.v1",
+    workspace_id: command.workspace_id,
+    client_intent_id: command.client_intent_id,
+    preflight_token: preflightToken,
+    requested_spec: node.requested_spec as unknown as ResearchRunCreateRequest["requested_spec"],
+    intent_kind: "NEW",
+  } as ResearchRunCreateRequest;
+}
+
+function boundedBody(body: unknown): Record<string, unknown> | null {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  return Buffer.byteLength(JSON.stringify(body), "utf8") <= AI_NATIVE_EXPERIMENT_LIMITS.upstreamBodyBytesMax ? { ...(body as Record<string, unknown>) } : null;
+}
+
+@Injectable()
+export class AiNativeDispatcherService implements AiNativeDispatcher {
+  private readonly lateWrites = new Set<Promise<unknown>>();
+
+  constructor(
+    @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly store: AiNativeExperimentsStore,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(CONTROL_API_CONFIG) private readonly config: DispatchConfig,
+    @Inject(AI_NATIVE_RUN_ADMISSION) readonly admission: AiNativeRunAdmission,
+  ) {}
+
+  dispatchEnabled(): boolean {
+    return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_EXPERIMENTS === "true" && this.config.FEATURE_AI_NATIVE_DISPATCH === "true";
+  }
+
+  timeoutMs(): number {
+    return this.config.AI_NATIVE_DISPATCH_TIMEOUT_MS;
+  }
+
+  leaseMs(): number {
+    return this.config.AI_NATIVE_DISPATCH_LEASE_MS;
+  }
+
+  /** DX-155: the upstream flags still off in REAL runtime (none for FIXTURE). */
+  missingDependencyFlags(): string[] {
+    if (this.admission.runtime === "FIXTURE") return [];
+    return DEPENDENCY_FLAGS.filter((flag) => this.config[flag] !== "true");
+  }
+
+  /** Resolves when every late write started so far has finished (tests and graceful shutdown). */
+  async drainLate(): Promise<void> {
+    while (this.lateWrites.size > 0) await Promise.allSettled([...this.lateWrites]);
+  }
+
+  async start(commandId: string, user: PortalUser, requestId: string, context: AiNativeDispatchStartContext): Promise<AiNativeDispatchStartResult> {
+    const actor = context.actor;
+    const scope = scopeOf(actor);
+    const token = context.fencingToken;
+    const signal = context.signal;
+    // Settle a little before the request's own deadline so its answer carries the outcome written here.
+    const budget = context.deadlineUtcMs - this.clock.now();
+    const deadline = context.deadlineUtcMs - Math.min(1_000, Math.max(0, Math.floor(budget / 10)));
+    const remaining = () => deadline - this.clock.now();
+    if (signal.aborted) return { outcome: "NOT_STARTED", reason_code: "REQUEST_ENDED" };
+
+    // D0
+    type D0 = { kind: "STOP"; stop: AiNativeDispatchStartResult } | { kind: "GO"; command: CommandRow; node: PlanNodeRow; attempts: DispatchAttemptRow[] };
+    const d0 = await this.fenced<D0>(actor, commandId, token, async (tx, command, latest, now) => {
+      if (!leaseLive(command, now)) return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: "LEASE_NOT_HELD" } as AiNativeDispatchStartResult };
+      if (latest.state !== "READY") return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: `COMMAND_${latest.state}` } as AiNativeDispatchStartResult };
+      if (command.runtime !== this.admission.runtime) return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: "RUNTIME_MISMATCH" } as AiNativeDispatchStartResult };
+      if (!this.dispatchEnabled()) return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: "AI_NATIVE_DISPATCH_NOT_ENABLED" } as AiNativeDispatchStartResult };
+      const approval = await tx.getApproval(command.approval_id);
+      const node = await tx.getPlanNode(command.node_id);
+      if (!approval || !node) throw AiNativeError.unavailable("The approved command could not be read; nothing was sent.");
+      const refusal = approvalEffective(approval, now) !== "VALID" ? "APPROVAL_EXPIRED" : this.missingDependencyFlags().length > 0 ? "DEPENDENCY_REQUIRED" : null;
+      if (refusal) {
+        await this.append(tx, command, latest, { state: "FAILED_BEFORE_ADMISSION", reason_code: refusal }, token, actor, now);
+        await this.release(tx, command, token);
+        return { kind: "STOP", stop: { outcome: "SETTLED", reason_code: refusal } as AiNativeDispatchStartResult };
+      }
+      return { kind: "GO", command, node, attempts: await tx.attemptsOfCommand(commandId) };
+    });
+    if (d0 === null) return { outcome: "NOT_STARTED", reason_code: "FENCING_TOKEN_LOST" };
+    if (d0.kind === "STOP") return d0.stop;
+    const { command, node } = d0;
+
+    // D1
+    const preflight = await raceDeadline(settledCall(() => this.admission.preflight(user, scope, node.requested_spec as unknown as ResearchRequestedSpec, requestId)),
+      remaining(), signal);
+    if (!preflight.done) return this.settleWithoutSend(actor, commandId, token, "READY", "DISPATCH_TIMEOUT_BEFORE_SEND", null);
+    // D2
+    const result = preflight.result;
+    if (result.kind !== "OK") {
+      const native = nativeOf(result);
+      const cls = classifyPreflightRefusal(native, result.kind === "REFUSED" ? result.details : null);
+      const reason = native.code ?? (result.kind === "ABSENT" ? result.reason_code : "PREFLIGHT_FAILED_UNTYPED");
+      return this.settleWithoutSend(actor, commandId, token, cls.state, reason, cls.retry_after_seconds);
+    }
+    const admission = result.body.run_admission;
+    const mayCreate = admission ? admission.may_create_run : result.body.may_create_run === true;
+    if (!mayCreate) {
+      return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", admission?.code ?? "RUN_ADMISSION_NOT_ESTABLISHED", null);
+    }
+    if (result.body.requested_spec_digest !== node.requested_spec_digest.replace(/^sha256:/, "")) {
+      return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", "PLAN_BINDING_DRIFTED", null);
+    }
+    const preflightToken = AiNativePreflightTokenSchema.safeParse(result.body.preflight_token);
+    if (!preflightToken.success) return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", "PREFLIGHT_TOKEN_NOT_ACCEPTED", null);
+    if (!this.admission.canCreate) return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", "FIXTURE_BODY_NOT_PUBLISHED", null);
+    if (signal.aborted || remaining() <= 0) return this.settleWithoutSend(actor, commandId, token, "READY", "DISPATCH_TIMEOUT_BEFORE_SEND", null);
+
+    // D3 + D4
+    const sent = await this.sendCreate({
+      actor, command, node, token, kind: d0.attempts.length === 0 ? "SUBMIT" : "RETRY_SUBMIT", preflightToken: preflightToken.data,
+      user, requestId, remainingMs: remaining(), signal, state: "DISPATCHING",
+    });
+    if (!sent.sent) return { outcome: "NOT_STARTED", reason_code: sent.reason_code };
+    if (sent.result === null) {
+      await this.timeoutAfterSend(actor, commandId, token, sent.attempt, "OUTCOME_UNKNOWN");
+      this.trackLate(sent.pending.then((late) => this.settleCreate({ actor, commandId, attempt: sent.attempt, node, token, late: true, mode: "DISPATCH", signal: null }, late)));
+      return { outcome: "SETTLED", reason_code: "DISPATCH_TIMEOUT" };
+    }
+    // D6 (inside) + D5
+    const settled = await this.settleCreate({ actor, commandId, attempt: sent.attempt, node, token, late: false, mode: "DISPATCH", signal, deadlineUtcMs: deadline }, sent.result);
+    return { outcome: "SETTLED", reason_code: settled.written ? settled.reason_code : "FENCING_TOKEN_LOST" };
+  }
+
+  // ------------------------------------------------------------- shared steps (reconcile uses them too)
+
+  /**
+   * D3 + D4: record the attempt (and optionally a state) under the token,
+   * then call run create raced against the deadline. `pending` is the create
+   * promise itself, for a late answer.
+   */
+  async sendCreate(input: {
+    actor: DispatchActor; command: CommandRow; node: PlanNodeRow; token: number; kind: AiNativeDispatchAttemptKind; preflightToken: string;
+    user: PortalUser; requestId: string; remainingMs: number; signal: AbortSignal | null; state: "DISPATCHING" | null;
+  }): Promise<{ sent: false; reason_code: string } | { sent: true; attempt: DispatchAttemptRow; result: CreateResult | null; pending: Promise<CreateResult> }> {
+    const { actor, command, node, token } = input;
+    const attempt = await this.fenced(actor, command.command_id, token, async (tx, current, latest, now) => {
+      const attempts = await tx.attemptsOfCommand(current.command_id);
+      const row: DispatchAttemptRow = {
+        attempt_id: newAiNativeId("dsa"), command_id: current.command_id, workspace_id: current.workspace_id, ordinal: attempts.length + 1, kind: input.kind,
+        fencing_token: token, preflight_token: input.preflightToken, sent_at_utc_ms: now, actor_user_id: actor.actorUserId, created_at_utc_ms: now,
+      };
+      await tx.insertAttempt(row);
+      if (input.state) await this.append(tx, current, latest, { state: input.state, reason_code: null, attempt_id: row.attempt_id }, token, actor, now);
+      return row;
+    });
+    if (attempt === null) return { sent: false, reason_code: "FENCING_TOKEN_LOST" };
+    const body = createBodyOf(command, node, input.preflightToken);
+    const pending = settledCall(() => this.admission.create(input.user, scopeOf(actor), body, input.requestId));
+    const raced = await raceDeadline(pending, input.remainingMs, input.signal);
+    return { sent: true, attempt, result: raced.done ? raced.result : null, pending };
+  }
+
+  /**
+   * D5 (+ D6 before it on a 202): one outcome row and the command state the
+   * classification gives, under the same fencing token. `mode: "REPLAY"`
+   * (reconcile, DX-149) moves the command only on a 202: a refusal of a
+   * replay proves nothing about the original send (admission runs before the
+   * replay lookup upstream, `RS/run-create.service.ts:89-94`). `extra` runs
+   * in the same transaction (the reconcile receipt).
+   */
+  async settleCreate(
+    input: {
+      actor: DispatchActor; commandId: string; attempt: DispatchAttemptRow; node: PlanNodeRow; token: number; late: boolean; mode: "DISPATCH" | "REPLAY";
+      signal: AbortSignal | null; deadlineUtcMs?: number;
+      extra?: (tx: AiNativeExperimentsTx, settled: SettledCreate, now: number) => Promise<void>;
+    },
+    result: CreateResult,
+  ): Promise<SettledCreate> {
+    const native = nativeOf(result);
+    let classification = classifyRunCreate(native, input.attempt.ordinal);
+    let runId: string | null = null;
+    let replayed: boolean | null = null;
+    let reason: string | null = native.code ?? (result.kind === "FAILED" ? "UPSTREAM_FAILED_UNTYPED" : result.kind === "ABSENT" ? result.reason_code : null);
+    if (classification.outcome === "ADMITTED") {
+      const body = result.kind === "OK" ? result.body : null;
+      const parsedRun = AiNativeQuantbtRunIdSchema.safeParse(body?.run_id);
+      if (!body || !parsedRun.success || body.status !== "QUEUED" || typeof body.replayed !== "boolean") {
+        classification = { outcome: "OUTCOME_UNKNOWN", state: "OUTCOME_UNKNOWN", phase: "UNLISTED" };
+        reason = "RUN_CREATE_BODY_NOT_ACCEPTED";
+      } else {
+        runId = parsedRun.data;
+        replayed = body.replayed;
+      }
+    }
+    // D6: verify before the write, only while the request is alive (no new upstream call after an abort).
+    let link: SettledCreate["link"] = "NOT_VERIFIED";
+    if (runId !== null && !input.late && !input.signal?.aborted) {
+      const remainingMs = input.deadlineUtcMs !== undefined ? Math.max(1, input.deadlineUtcMs - this.clock.now()) : this.config.AI_NATIVE_DISPATCH_TIMEOUT_MS;
+      const verify = await raceDeadline(settledCall(() => this.admission.requestedSpec(scopeOf(input.actor), runId as string)), remainingMs, input.signal);
+      if (verify.done && verify.result.kind === "OK") link = linkMatches(verify.result.body, input.node) ? "MATCH" : "MISMATCH";
+      else if (verify.done && verify.result.kind === "ABSENT") reason = verify.result.reason_code;
+    }
+    if (classification.outcome === "ADMITTED") reason = link === "MISMATCH" ? "RUN_LINK_MISMATCH" : link === "MATCH" ? null : reason;
+
+    const settled: SettledCreate = { written: false, classification, run_id: runId, replayed, link, reason_code: reason, link_conflict: false };
+    const write = async (linkConflict: boolean) => this.fenced(input.actor, input.commandId, input.token, async (tx, command, latest, now) => {
+      await tx.insertOutcome({
+        attempt_id: input.attempt.attempt_id, command_id: command.command_id, workspace_id: command.workspace_id, late: input.late,
+        outcome: classification.outcome, native_status: native.status, native_code: native.code,
+        native_message: result.kind === "REFUSED" ? result.message : null, upstream_body: result.kind === "OK" ? boundedBody(result.body) : null,
+        retry_after_seconds: null, run_id: runId, replayed, fencing_token: input.token, at_utc_ms: now,
+      });
+      const target = this.targetState(classification, input.mode, input.late, latest.state);
+      if (linkConflict) {
+        await this.append(tx, command, latest, { state: "OUTCOME_UNKNOWN", reason_code: "RUN_ALREADY_LINKED", attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
+      } else if (target === "ADMITTED") {
+        const admitted = await this.append(tx, command, latest, { state: "ADMITTED", reason_code: link === "MATCH" ? null : reason, run_id: runId, link_verified: link === "MATCH",
+          attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
+        if (link === "MISMATCH") await this.append(tx, command, admitted, { state: "RUN_LINK_MISMATCH", reason_code: "RUN_LINK_MISMATCH", attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
+      } else if (target !== null) {
+        await this.append(tx, command, latest, { state: target, reason_code: reason, attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
+      }
+      await this.release(tx, command, input.token);
+      // The answer the caller sees (and the reconcile receipt `extra` writes) is what this transaction wrote, never the 202 alone.
+      const done: SettledCreate = linkConflict
+        ? { ...settled, written: true, classification: { outcome: "OUTCOME_UNKNOWN", state: "OUTCOME_UNKNOWN", phase: "UNLISTED" }, run_id: null, link: "NOT_VERIFIED",
+          reason_code: "RUN_ALREADY_LINKED", link_conflict: true }
+        : { ...settled, written: true };
+      if (input.extra) await input.extra(tx, done, now);
+      return done;
+    });
+    const linking = runId !== null && this.targetState(classification, input.mode, input.late, "OUTCOME_UNKNOWN") === "ADMITTED";
+    try {
+      return (await write(false)) ?? settled;
+    } catch (error) {
+      // UNIQUE(workspace_id, run_id) (`ai_native_command_states_run_idx`): the run is already linked to another command; never link it twice.
+      if (!(error instanceof AiNativeExperimentsConcurrentWrite) || !linking) throw error;
+      return (await write(true)) ?? settled;
+    }
+  }
+
+  /** The state a settled create moves the command to, or null (no state row). */
+  private targetState(cls: CreateClassification, mode: "DISPATCH" | "REPLAY", late: boolean, current: AiNativeCommandState): AiNativeCommandState | null {
+    if (cls.state === "ADMITTED") return current === "ADMITTED" || current === "RUN_LINK_MISMATCH" ? null : "ADMITTED";
+    if (mode === "REPLAY") return current === "DISPATCHING" ? "OUTCOME_UNKNOWN" : null;
+    if (late) return current === "OUTCOME_UNKNOWN" && cls.state !== "OUTCOME_UNKNOWN" ? cls.state : null;
+    return cls.state;
+  }
+
+  /** The deadline or an abort hit after D3: OUTCOME_UNKNOWN (`DISPATCH_TIMEOUT`), lease released under the same token. */
+  async timeoutAfterSend(actor: DispatchActor, commandId: string, token: number, attempt: DispatchAttemptRow, state: "OUTCOME_UNKNOWN" | null): Promise<boolean> {
+    const written = await this.fenced(actor, commandId, token, async (tx, command, latest, now) => {
+      await tx.insertOutcome({
+        attempt_id: attempt.attempt_id, command_id: commandId, workspace_id: command.workspace_id, late: false, outcome: "OUTCOME_UNKNOWN",
+        native_status: null, native_code: null, native_message: null, upstream_body: null, retry_after_seconds: null, run_id: null, replayed: null,
+        fencing_token: token, at_utc_ms: now,
+      });
+      if (state) await this.append(tx, command, latest, { state, reason_code: "DISPATCH_TIMEOUT", attempt_id: attempt.attempt_id }, token, actor, now);
+      await this.release(tx, command, token);
+      return true;
+    });
+    return written === true;
+  }
+
+  /** Register a late write; it never throws into the request that started it. */
+  trackLate(work: Promise<unknown>): void {
+    const tracked = work.catch(() => undefined).finally(() => this.lateWrites.delete(tracked));
+    this.lateWrites.add(tracked);
+  }
+
+  /** Nothing was sent: one state row (when it changes something) and the lease released. */
+  private async settleWithoutSend(actor: DispatchActor, commandId: string, token: number, state: "READY" | "WAITING_RESOURCE" | "FAILED_BEFORE_ADMISSION",
+    reason: string, retryAfterSeconds: number | null): Promise<AiNativeDispatchStartResult> {
+    const written = await this.fenced(actor, commandId, token, async (tx, command, latest, now) => {
+      await this.append(tx, command, latest, { state, reason_code: reason, retry_after_seconds: retryAfterSeconds }, token, actor, now);
+      await this.release(tx, command, token);
+      return true;
+    });
+    if (written === null) return { outcome: "NOT_STARTED", reason_code: "FENCING_TOKEN_LOST" };
+    return { outcome: state === "READY" ? "NOT_STARTED" : "SETTLED", reason_code: reason };
+  }
+
+  /**
+   * One write transaction under the command lock that runs `work` only while
+   * the command still holds `token`; null when a newer token owns it.
+   */
+  async fenced<T>(actor: DispatchActor, commandId: string, token: number,
+    work: (tx: AiNativeExperimentsTx, command: CommandRow, latest: CommandStateRow, now: number) => Promise<T>): Promise<T | null> {
+    return this.store.withActor(actor, "write", async (tx) => {
+      await tx.lockCommand(commandId);
+      const command = await tx.getCommand(commandId);
+      if (!command || command.workspace_id !== actor.workspaceId) throw new AiNativeError("COMMAND_NOT_READABLE", "AI Native resource was not found.", 404);
+      if (command.fencing_token !== token) return null;
+      const latest = latestStateOf(commandId, await tx.commandStates([commandId]));
+      if (!latest) throw AiNativeError.unavailable("The command state could not be read; nothing was changed.");
+      return work(tx, command, latest, this.clock.now());
+    });
+  }
+
+  /** Append the next state row (seq + 1) under `token`; returns it. */
+  async append(tx: AiNativeExperimentsTx, command: CommandRow, latest: CommandStateRow, next: {
+    state: AiNativeCommandState; reason_code: string | null; run_id?: string | null; link_verified?: boolean; retry_after_seconds?: number | null; attempt_id?: string | null;
+  }, token: number, actor: DispatchActor, now: number): Promise<CommandStateRow> {
+    const row: CommandStateRow = {
+      command_id: command.command_id, workspace_id: command.workspace_id, seq: latest.seq + 1, state: next.state,
+      reason_code: next.reason_code === null ? null : next.reason_code.slice(0, 160), run_id: next.run_id ?? null, link_verified: next.link_verified ?? false,
+      retry_after_seconds: next.retry_after_seconds ?? null, fencing_token: token, attempt_id: next.attempt_id ?? null, actor_user_id: actor.actorUserId, at_utc_ms: now,
+    };
+    await tx.insertCommandState(row);
+    return row;
+  }
+
+  /** Release the lease under the same token (the token never goes back). */
+  async release(tx: AiNativeExperimentsTx, command: CommandRow, token: number): Promise<void> {
+    await tx.casLease(command.command_id, token, { lease_owner: null, lease_expires_at_utc_ms: null, fencing_token: token });
+  }
+}

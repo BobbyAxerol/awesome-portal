@@ -1,0 +1,156 @@
+/**
+ * S5-B2 · route 7 `GET commands/{commandId}` (DX-150): the command, its
+ * approval, attempts (with their outcome; a late answer supersedes the
+ * timeout's OUTCOME_UNKNOWN on the same attempt) and reconcile receipts from
+ * the store, plus a LIVE observation of a linked run: `progress(user, …)`
+ * on the request's PortalUser, `evidenceAvailability(scope, …)` and the link
+ * verify through `requestedSpec(scope, …)` (digest + AlphaVersion), each
+ * answer's native fields verbatim with one `observed_at_utc_ms`.
+ *
+ * Projection: no run linked → progress `NOT_BOUND`, evidence `UNBOUND`; a
+ * linked run → evidence derived (PENDING / AVAILABLE / PARTIAL /
+ * UNAVAILABLE_IN_LANE / NOT_READABLE), never UNBOUND and never "no run"; a
+ * verified link reads `link_verified: true`; a mismatch reads
+ * `RUN_LINK_MISMATCH` (derived for this answer, attention only).
+ *
+ * What it never does: persist anything on GET, re-map a native run status,
+ * turn a 404 into absence of the run, read a run of the other runtime, or
+ * keep the PortalUser.
+ */
+
+import { Inject, Injectable } from "@nestjs/common";
+
+import type { PortalUser } from "../../../domain";
+import { AiNativeClock } from "../../clock";
+import type { AiNativeCommandState } from "../../session.contract";
+import {
+  AI_NATIVE_EXPERIMENT_LIMITS,
+  AiNativeCommandReadSchema,
+  type AiNativeCommandRead,
+  type AiNativeCommandSummary,
+  type AiNativeDispatchAttempt,
+  type AiNativeReconcileReceipt,
+} from "../experiments.contract";
+import { settleExpiredOnTouch } from "../experiments.expiry";
+import { etagOf, retryOf, toApproval, toCommandSummary } from "../experiments.logic";
+import {
+  AI_NATIVE_EXPERIMENTS_STORE,
+  commandNotReadable,
+  type AiNativeExperimentsStore,
+  type DispatchAttemptRow,
+  type DispatchOutcomeRow,
+  type ReconcileRow,
+} from "../experiments.store";
+import { deriveEvidenceState, linkMatches, progressNative } from "./classify";
+import { scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
+import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
+
+export function toAttempts(attempts: readonly DispatchAttemptRow[], outcomes: readonly DispatchOutcomeRow[]): AiNativeDispatchAttempt[] {
+  return attempts.slice(-AI_NATIVE_EXPERIMENT_LIMITS.attemptsMax).map((attempt) => {
+    const own = outcomes.filter((row) => row.attempt_id === attempt.attempt_id);
+    const outcome = own.find((row) => row.late) ?? own[0] ?? null;
+    return {
+      attempt_id: attempt.attempt_id,
+      ordinal: attempt.ordinal,
+      kind: attempt.kind,
+      fencing_token: Math.max(1, attempt.fencing_token),
+      preflight_token: attempt.preflight_token,
+      sent_at_utc_ms: attempt.sent_at_utc_ms,
+      outcome: outcome ? {
+        outcome: outcome.outcome, native_status: outcome.native_status, native_code: outcome.native_code, native_message: outcome.native_message,
+        retry_after_seconds: outcome.retry_after_seconds, late: outcome.late, run_id: outcome.run_id, replayed: outcome.replayed, upstream: outcome.upstream_body,
+        at_utc_ms: outcome.at_utc_ms,
+      } : null,
+    };
+  });
+}
+
+export function toReconcile(row: ReconcileRow): AiNativeReconcileReceipt {
+  return {
+    reconcile_id: row.reconcile_id, command_id: row.command_id, method: row.method, answer: row.answer, created_on_reconcile: row.created_on_reconcile,
+    attempt_id: row.attempt_id, run_id: row.run_id, reason_code: row.reason_code, at_utc_ms: row.at_utc_ms,
+  };
+}
+
+function reasonOf(result: UpstreamResult<unknown>, fallback: string): string {
+  if (result.kind === "REFUSED") return `${result.code} · ${result.status}`.slice(0, 240);
+  if (result.kind === "ABSENT") return result.reason_code;
+  return fallback;
+}
+
+@Injectable()
+export class AiNativeCommandReadService {
+  constructor(
+    @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly store: AiNativeExperimentsStore,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: AiNativeRunAdmission,
+  ) {}
+
+  async read(user: PortalUser, actor: DispatchActor, commandId: string): Promise<AiNativeCommandRead> {
+    // B1-F1: an expired, never-sent READY / WAITING_RESOURCE command is settled (FAILED_BEFORE_ADMISSION, refunded) when read.
+    await settleExpiredOnTouch(this.store, actor, [commandId], () => this.clock.now());
+    const facts = await this.store.withActor(actor, "read", async (tx) => {
+      const command = await tx.getCommand(commandId);
+      if (!command || command.workspace_id !== actor.workspaceId) throw commandNotReadable();
+      const approval = await tx.getApproval(command.approval_id);
+      const node = await tx.getPlanNode(command.node_id);
+      if (!approval || !node) throw commandNotReadable();
+      return {
+        command, approval, node,
+        states: await tx.commandStates([commandId]),
+        attempts: await tx.attemptsOfCommand(commandId),
+        outcomes: await tx.outcomesOfCommand(commandId),
+        reconciles: await tx.reconcilesOfCommand(commandId, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax),
+      };
+    });
+    const now = this.clock.now();
+    let summary: AiNativeCommandSummary = toCommandSummary({ command: facts.command, states: facts.states, reconciles: facts.reconciles, nowUtcMs: now });
+    const runId = summary.run_id;
+    let observation: AiNativeCommandRead["observation"];
+    if (runId === null) {
+      observation = { observed_at_utc_ms: now, progress: { absence: "NOT_BOUND", reason: "no run is linked to this command" }, evidence: { state: "UNBOUND", native: null } };
+    } else if (facts.command.runtime !== this.admission.runtime) {
+      observation = {
+        observed_at_utc_ms: now, progress: { absence: "NOT_READABLE", reason: `RUNTIME_MISMATCH · ${facts.command.runtime} command in a ${this.admission.runtime} deployment` },
+        evidence: { state: "NOT_READABLE", native: null },
+      };
+    } else {
+      const scope = scopeOf(actor);
+      const [progress, evidence, spec] = await Promise.all([
+        settledCall(() => this.admission.progress(user, scope, runId)),
+        settledCall(() => this.admission.evidenceAvailability(scope, runId)),
+        settledCall(() => this.admission.requestedSpec(scope, runId)),
+      ]);
+      const observedAt = this.clock.now();
+      const progressBody = progress.kind === "OK" ? progress.body : null;
+      const evidenceBody = evidence.kind === "OK" ? evidence.body : null;
+      observation = {
+        observed_at_utc_ms: observedAt,
+        progress: progressBody ? { native: progressNative(progressBody) } : { absence: "NOT_READABLE", reason: reasonOf(progress, "progress read failed") },
+        evidence: {
+          state: deriveEvidenceState(progressBody, evidenceBody),
+          native: evidenceBody ? { ...evidenceBody } : null,
+        },
+      };
+      if (spec.kind === "OK") summary = this.withLink(summary, linkMatches(spec.body, facts.node) ? "MATCH" : "MISMATCH", facts.command, now);
+    }
+    const body = {
+      ...summary,
+      schema_version: "ai_native.command_read.v1" as const,
+      approval: toApproval(facts.approval, now),
+      attempts: toAttempts(facts.attempts, facts.outcomes),
+      reconciles: facts.reconciles.map(toReconcile),
+    };
+    const { observed_at_utc_ms: _observedAt, ...stable } = observation;
+    return AiNativeCommandReadSchema.parse({ ...body, observation, etag: etagOf("command", [body, stable, actor.actorUserId]) });
+  }
+
+  /** A live link verdict for this answer only (nothing is written on GET). */
+  private withLink(summary: AiNativeCommandSummary, verdict: "MATCH" | "MISMATCH", command: Parameters<typeof retryOf>[2], now: number): AiNativeCommandSummary {
+    if (verdict === "MATCH") return summary.state === "ADMITTED" ? { ...summary, link_verified: true } : summary;
+    if (summary.state !== "ADMITTED") return summary;
+    const state: AiNativeCommandState = "RUN_LINK_MISMATCH";
+    const retry = retryOf(state, "RUN_LINK_MISMATCH", command, now);
+    return { ...summary, state, link_verified: false, reason_code: "RUN_LINK_MISMATCH", retry_class: retry.retry_class, next_action_ids: retry.next_action_ids };
+  }
+}
