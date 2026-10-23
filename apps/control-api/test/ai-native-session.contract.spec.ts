@@ -381,6 +381,9 @@ describe("AI Native session contract · responses and events", () => {
       "conversation.send", "context.update", "tasks.control", "interactions.reply", "navigation.resolve", "turns.retry",
       // S4-B1 (DX-127): the authoring Portal actions.
       "drafts.create", "drafts.save_revision", "proposal.apply", "proposal.reject", "draft.restore", "preview.request", "authoring.validate", "alpha.register_draft",
+      // S6-B1 (DX-186): the batch actions, placed before the S5 block (DX-S6-B1-2).
+      "experiments.steer", "experiments.review_remaining", "experiments.dispatch_remaining", "experiments.pause_dispatch", "experiments.resume_dispatch",
+      "approvals.revoke", "research.cancel_run",
       // S5-B1 (DX-154): the experiment actions.
       "experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch",
     ]);
@@ -531,6 +534,13 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeExperimentListV1",
       "aiNativePlanCompileV1",
       "aiNativePlanGetV1",
+      // S6-B1 (S6_COMMON routes 10-15): remaining plan, steer, dispatch remaining, control, revoke, cancel run.
+      "aiNativeApprovalRevokeV1",
+      "aiNativeCommandRunCancelV1",
+      "aiNativeExperimentControlV1",
+      "aiNativeExperimentDispatchRemainingV1",
+      "aiNativePlanSteerV1",
+      "aiNativeRemainingPlanV1",
     ].sort());
   });
 

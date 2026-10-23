@@ -2008,3 +2008,208 @@ export function s5Snapshot(options: {
   };
 }
 // end S5-A1
+
+/* ------------------------------------------------------------- S6-A1 · 04
+ *
+ * Screen 04 batch: S6-B1's samples (`batch-*.json`, validated against the zod
+ * contract by B1) read verbatim, re-keyed onto one another where a test walks
+ * from one sample to the next (same experiment, same node keys), plus the
+ * session snapshot and command reads those experiments project. Routes 12–15
+ * are built by S6-B2 in parallel: their answers here are stubs of the frozen
+ * contract only (no canonical cancel or COMPLETED fixture exists, BR-77).
+ */
+// S6-A1
+import type {
+  AiNativeApproval,
+  AiNativeControlReceipt,
+  AiNativeDispatchRemainingResult,
+  AiNativeNodeView,
+  AiNativeRunCancelReceipt,
+} from "../api/types";
+
+export type S6Sample = "batch-ready" | "batch-agent-waiting" | "batch-recover" | "batch-paused" | "batch-revoked";
+
+export const s6Detail = (sample: S6Sample) => s5Sample<AiNativeExperimentDetail>(sample, "aiNativeExperimentGetV1");
+export const s6ReadyPlan = () => s5Sample<AiNativePlanRevision>("batch-ready", "aiNativePlanGetV1");
+
+/** One sample's body re-keyed onto another experiment read: experiment, head plan, session, approval and node ids by node key. */
+export function s6Rebase<T>(body: T, from: AiNativeExperimentDetail, to: AiNativeExperimentDetail): T {
+  let text = JSON.stringify(body);
+  const pairs: [string, string][] = [
+    [from.experiment.experiment_id, to.experiment.experiment_id],
+    [from.experiment.session_id ?? "@none", to.experiment.session_id ?? "@none"],
+  ];
+  if (from.experiment.head_plan_revision_id && to.experiment.head_plan_revision_id) pairs.push([from.experiment.head_plan_revision_id, to.experiment.head_plan_revision_id]);
+  if (from.approvals[0] && to.approvals[0]) pairs.push([from.approvals[0].approval_id, to.approvals[0].approval_id]);
+  for (const node of from.head_nodes ?? []) {
+    const target = (to.head_nodes ?? []).find((item) => item.node_key === node.node_key);
+    if (target) pairs.push([node.node_id, target.node_id]);
+  }
+  for (const [a, b] of pairs) text = text.split(a).join(b);
+  return JSON.parse(text) as T;
+}
+
+/** The head plan of an experiment read: the batch-ready plan re-keyed onto it, nodes from its head nodes. */
+export function s6PlanOf(detail: AiNativeExperimentDetail, patch: Partial<AiNativePlanRevision> = {}): AiNativePlanRevision {
+  const plan = s6Rebase(s6ReadyPlan(), s6Detail("batch-ready"), detail);
+  const nodes = (detail.head_nodes ?? []).map(({ state: _s, reason_code: _r, command: _c, ...node }) => node);
+  const approval = detail.approvals.find((item) => item.plan_revision_id === detail.experiment.head_plan_revision_id);
+  return { ...plan, plan_revision_id: detail.experiment.head_plan_revision_id ?? plan.plan_revision_id, nodes, execution_manifest_digest: approval?.execution_manifest_digest ?? plan.execution_manifest_digest, ...patch };
+}
+
+/** The agent-waiting experiment (approved, first node deferred by pacing) on the batch-ready ids. */
+export function s6WaitingOnReady(): { detail: AiNativeExperimentDetail; receipt: AiNativeApprovalReceipt } {
+  const agent = s6Detail("batch-agent-waiting");
+  const ready = s6Detail("batch-ready");
+  const target = { ...ready, approvals: agent.approvals };
+  const detail = s6Rebase(agent, agent, target);
+  const receipt = s6Rebase(s5Sample<AiNativeApprovalReceipt>("batch-agent-waiting", "aiNativeExperimentApproveV1"), agent, target);
+  return { detail: { ...detail, etag: "\"s6-waiting\"" }, receipt };
+}
+
+/** A command read of a batch node: the S5 read of that state, re-keyed onto the node's command summary (native status verbatim when admitted). */
+export function s6Read(summary: AiNativeCommandSummary, approval: AiNativeApproval, kind: "admitted" | "unknown" | "dispatching"): AiNativeCommandRead {
+  const base = kind === "admitted" ? s5Command("admitted") : s5Command("unknown");
+  const read: AiNativeCommandRead = { ...base, ...summary, approval, etag: `"s6-${summary.command_id}-${summary.seq}"` };
+  if (kind === "admitted" && summary.run_id) {
+    const keyed = JSON.parse(JSON.stringify(read).split(S5_RUN).join(summary.run_id).split(S5_CMD).join(summary.command_id)) as AiNativeCommandRead;
+    const progress = keyed.observation.progress;
+    return { ...keyed, ...summary, observation: { ...keyed.observation, progress: "native" in progress ? { ...progress, native: { ...progress.native, status: "RUNNING" } } : progress } };
+  }
+  if (kind === "dispatching") return { ...read, attempts: [], reconciles: [] };
+  return { ...read, reconciles: [] };
+}
+
+/** A node view with a patch (state, reason, command). */
+export function s6Node(node: AiNativeNodeView, patch: Partial<AiNativeNodeView>): AiNativeNodeView {
+  return { ...node, ...patch };
+}
+
+/** The session snapshot of a batch head: axes and affordances as S6-B1's reader projects them (batch flag on unless said otherwise). */
+export function s6Snapshot(
+  detail: AiNativeExperimentDetail,
+  plan: AiNativePlanRevision,
+  options: { nodeId?: string | null; explicit?: boolean; batchOn?: boolean; cancel?: Partial<ActionAffordance> | null; patch?: Partial<Record<string, Partial<ActionAffordance>>> } = {},
+): SessionSnapshot {
+  const base = snapshot();
+  const nodes = detail.head_nodes ?? [];
+  const approval = detail.approvals.find((item) => item.plan_revision_id === plan.plan_revision_id) ?? null;
+  const axis = approval ? approval.effective : "NONE";
+  const nodeId = options.nodeId ?? detail.attention?.[0]?.node_id ?? nodes.find((node) => (node.disposition ?? "EXECUTE") === "EXECUTE")?.node_id ?? null;
+  const node = nodes.find((item) => item.node_id === nodeId) ?? null;
+  const command = node?.command ?? null;
+  const runId = command?.run_id ?? (node?.state === "REUSED" ? node.reuse?.run_id ?? null : null);
+  const notStarted = detail.counts?.not_started_nodes ?? 0;
+  const paused = detail.dispatch_control?.state === "PAUSED";
+  const inFlight = nodes.some((item) => item.state === "DISPATCHING" || item.state === "OUTCOME_UNKNOWN");
+  const dispatchable = nodes.filter((item) => (item.disposition ?? "EXECUTE") === "EXECUTE" && (item.command === null || item.command.state === "READY")).length;
+  const off = (reason_code: ActionAffordance["reason_code"], reason_detail?: string) => ({ enabled: false, reason_code, ...(reason_detail ? { reason_detail } : {}) });
+  const rows: ActionAffordance[] = [
+    affordance(),
+    affordance({ action_id: "tasks.control", target_ref: TID, effect_class: "CHAT" }),
+    affordance({ action_id: "experiments.prepare", target_ref: plan.experiment_id, effect_class: "PREPARE_EXPERIMENT" }),
+    affordance({
+      action_id: "experiments.approve",
+      target_ref: plan.plan_revision_id,
+      effect_class: "APPROVE_DISPATCH",
+      approval_requirement: "APPROVAL",
+      ...(axis === "VALID" ? off("AI_NATIVE_REASON_APPROVAL_VALID") : axis !== "NONE" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : plan.compilation_status !== "READY_TO_APPROVE" ? off("AI_NATIVE_REASON_PLAN_INCOMPLETE") : {}),
+    }),
+    affordance({ action_id: "commands.reconcile", target_ref: command?.command_id ?? null, effect_class: "READ_AUTHORIZED", ...(command?.state === "OUTCOME_UNKNOWN" ? {} : off(command ? "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" : "AI_NATIVE_REASON_NO_COMMAND")) }),
+    affordance({ action_id: "commands.retry_dispatch", target_ref: command?.command_id ?? null, effect_class: "APPROVE_DISPATCH", ...off("AI_NATIVE_REASON_NOT_IN_PHASE") }),
+  ];
+  if (command?.run_id) rows.push(affordance({ action_id: "navigation.resolve", target_ref: command.run_id, effect_class: "READ_AUTHORIZED", navigation_target: { target_key: "run_progress", ref: command.run_id } }));
+  if (options.batchOn !== false) {
+    const approvalGate = axis === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED") : axis !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : null;
+    rows.push(
+      affordance({ action_id: "experiments.steer", target_ref: plan.plan_revision_id, effect_class: "PREPARE_EXPERIMENT", ...(plan.compilation_status !== "READY_TO_APPROVE" || notStarted === 0 ? off("AI_NATIVE_REASON_STEER_NOT_APPLICABLE") : {}) }),
+      affordance({ action_id: "experiments.review_remaining", target_ref: plan.plan_revision_id, effect_class: "PREPARE_EXPERIMENT", approval_requirement: "NEW_APPROVAL_BEFORE_DISPATCH", ...(approval === null ? off("AI_NATIVE_REASON_NOT_IN_PHASE") : notStarted === 0 ? off("AI_NATIVE_REASON_NOTHING_REMAINING") : {}) }),
+      affordance({
+        action_id: "experiments.dispatch_remaining",
+        target_ref: plan.plan_revision_id,
+        effect_class: "APPROVE_DISPATCH",
+        ...(approvalGate ?? (paused ? off("AI_NATIVE_REASON_DISPATCH_PAUSED") : dispatchable === 0 ? off("AI_NATIVE_REASON_NOTHING_REMAINING") : inFlight ? off("AI_NATIVE_REASON_PACING_RUN_ACTIVE") : {})),
+      }),
+      affordance({ action_id: "experiments.pause_dispatch", target_ref: plan.experiment_id, effect_class: "TASK_CONTROL", approval_requirement: "CONFIRMATION", ...(paused ? off("AI_NATIVE_REASON_DISPATCH_PAUSED") : axis !== "VALID" ? off("AI_NATIVE_REASON_NOT_IN_PHASE") : {}) }),
+      affordance({ action_id: "experiments.resume_dispatch", target_ref: plan.experiment_id, effect_class: "TASK_CONTROL", approval_requirement: "CONFIRMATION", ...(paused ? {} : off("AI_NATIVE_REASON_NOT_PAUSED")) }),
+      affordance({ action_id: "approvals.revoke", target_ref: approval?.approval_id ?? null, effect_class: "APPROVE_DISPATCH", approval_requirement: "CONFIRMATION", ...(approval === null ? off("AI_NATIVE_REASON_NOT_IN_PHASE") : axis === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED") : axis !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : {}) }),
+    );
+  }
+  if (options.cancel !== null) {
+    rows.push(
+      affordance({
+        action_id: "research.cancel_run",
+        target_ref: command?.command_id ?? null,
+        effect_class: "RUN_CONTROL",
+        approval_requirement: "CONFIRMATION",
+        ...off("AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE", "cancel run · NOT_AVAILABLE · Run Progress only"),
+        ...(options.cancel ?? {}),
+      }),
+    );
+  }
+  const actions = rows.map((row) => ({ ...row, ...(options.patch?.[row.action_id] ?? {}) }));
+  return {
+    ...base,
+    selected: { ...base.selected, task_id: TID, experiment_id: plan.experiment_id, plan_revision_id: plan.plan_revision_id, ...(nodeId ? { node_id: nodeId } : {}), selection_source: options.explicit ? "EXPLICIT" : "LATEST_EXPERIMENT", selection_absence: null },
+    axes: {
+      ...base.axes,
+      task: "RUNNING",
+      approval: axis,
+      plan: { experiment_id: plan.experiment_id, plan_revision_id: plan.plan_revision_id, seq: plan.seq, compilation_status: plan.compilation_status, derived: "CURRENT" },
+      node: node ? { node_id: node.node_id, state: node.state, command_id: command?.command_id ?? null } : null,
+      run: runId ? { run_id: runId, link_verified: true, link_kind: command?.run_id ? "COMMAND" : "REUSE" } : null,
+      evidence: runId ? "NOT_OBSERVED" : "UNBOUND",
+      experiment: {
+        experiment_id: plan.experiment_id,
+        counts: detail.counts ?? { planned_nodes: nodes.length, reused_nodes: 0, admitted_new_runs: 0, not_started_nodes: 0, skipped_nodes: 0 },
+        probe_allowance: detail.probe_allowance,
+        runtime: plan.runtime,
+        ...(detail.run_budget ? { run_budget: detail.run_budget } : {}),
+        ...(detail.dispatch_control ? { dispatch_control: detail.dispatch_control } : {}),
+        task_state: detail.task_state ?? null,
+        task_reason_code: detail.task_reason_code ?? null,
+      },
+    },
+    available_actions: actions,
+    pending_attention: (detail.attention ?? []).length > 0 ? [{ kind: "EXPERIMENT", ref: plan.experiment_id }] : [],
+  };
+}
+
+/** Route 12's answer for one node (stub of the frozen contract). */
+export function s6DispatchResult(approval: AiNativeApproval, command: AiNativeCommandSummary, plan: AiNativePlanRevision): AiNativeDispatchRemainingResult {
+  return {
+    schema_version: "ai_native.dispatch_remaining.v1",
+    label: "202 · dispatch intent · not a run",
+    approval,
+    command,
+    dispatch: { outcome: "SETTLED", reason_code: null },
+    pacing: { pacing_id: "pcr_screendispatchaaaaaa", experiment_id: plan.experiment_id, plan_revision_id: plan.plan_revision_id, node_id: command.node_id, decision: "DISPATCH", reason_code: null, limit: 1, active: [], at_utc_ms: command.updated_at_utc_ms },
+    replayed: false,
+  };
+}
+
+/** Route 13's resume answer (stub): re-checks reported, nothing dispatched. */
+export function s6ResumeReceipt(paused: AiNativeControlReceipt, approvalAxis: AiNativeApproval["effective"]): AiNativeControlReceipt {
+  return {
+    ...paused,
+    control: { ...paused.control, control_id: "ctl_screenresumeaaaaaaa", seq: paused.control.seq + 1, control: "RESUME_DISPATCH", reason: null, at_utc_ms: paused.control.at_utc_ms + 1000 },
+    effective: "ACTIVE",
+    in_flight: [],
+    checks: { approval: approvalAxis, run_budget: { reserved: 3, charged: 1, limit: 8 }, unresolved_command_ids: [] },
+    replayed: false,
+  };
+}
+
+/** Route 15's answer (stub; upstream `research.progress-cancel.v1` shape, no canonical fixture, BR-77). */
+export function s6CancelReceipt(command: AiNativeCommandSummary): AiNativeRunCancelReceipt {
+  return {
+    schema_version: "ai_native.run_cancel.v1",
+    cancel_id: "rcx_screencancelaaaaaaa",
+    command_id: command.command_id,
+    run_id: command.run_id ?? "",
+    upstream: { schema_version: "research.progress-cancel.v1", run_id: command.run_id, status: "CANCEL_REQUESTED", source_marker: "screen-test-stub" },
+    command,
+    replayed: false,
+  };
+}
+// end S6-A1

@@ -346,3 +346,74 @@ export class ScriptedRunAuthority implements AiNativeRunAdmission {
     return { kind: "OK", status: 200, body: { availability: { state: "PENDING_SOURCE_CALLBACK", reason_code: null }, readiness: "NOT_READY", revision: null, as_of_utc_ms: this.clock.now() } };
   }
 }
+
+// ------------------------------------------------------------------ S6-B2 (batch fault matrix: COMPLETED progress, cancel answers, a second actor)
+
+/** S6-B2: a second actor of the same workspace (its batch is paced on its own). */
+export const SECOND_ACTOR = { actorUserId: "usr_flt_b", workspaceId: "ws_flt_a" } as const;
+
+/** S6-B2: one scripted answer of the upstream cancel (`research.progress-cancel.v1` or a typed refusal). */
+export type CancelScript =
+  | { kind: "OK"; status: "CANCELLED" | "CANCEL_REQUESTED" | "ALREADY_TERMINAL" }
+  | { kind: "REFUSED"; status: number; code: string }
+  | { kind: "FAULT"; fault: Fault };
+
+/**
+ * S6-B2 · the scripted authority with the reads a batch needs: a run marked
+ * COMPLETED (mandatory seal) or FAILED answers its progress read so; a
+ * manual run (a New Run click, its own client intent) is held by the
+ * authority and never visible to the AI side; `cancel` answers scripted
+ * bodies (requester or ADMIN is the authority's rule, scripted as a 403).
+ */
+export class BatchScriptedRunAuthority extends ScriptedRunAuthority {
+  readonly completed = new Set<string>();
+  readonly failed = new Set<string>();
+  readonly cancelCalls: Array<{ user: PortalUser; runId: string; reason: string }> = [];
+  private cancelScripts: CancelScript[] = [];
+
+  cancelScript(...scripts: CancelScript[]): this {
+    this.cancelScripts.push(...scripts);
+    return this;
+  }
+
+  /** A run the authority admitted for a manual New Run click (client intent outside `ainl.*`); returns its run id. */
+  async manualRun(user: PortalUser, scope: ResearchScope, requestedSpec: ResearchRequestedSpec, clientIntentId = "manual.newrun.0001"): Promise<string> {
+    const preflight = await this.preflight(user, scope, requestedSpec);
+    if (preflight.kind !== "OK") throw new Error("scripted manual preflight failed");
+    const created = await this.create(user, scope, { schema_version: "research.run-create.v1", workspace_id: scope.workspaceId, client_intent_id: clientIntentId,
+      preflight_token: preflight.body.preflight_token, requested_spec: requestedSpec, intent_kind: "NEW" } as unknown as ResearchRunCreateRequest);
+    if (created.kind !== "OK") throw new Error("scripted manual create failed");
+    return created.body.run_id;
+  }
+
+  override async progress(user: PortalUser, scope: ResearchScope, runId: string): Promise<UpstreamResult<Record<string, unknown>>> {
+    const terminal = this.completed.has(runId) ? "COMPLETED" : this.failed.has(runId) ? "FAILED" : null;
+    if (terminal === null) return super.progress(user, scope, runId);
+    this.calls.push({ method: "progress", user });
+    const override = this.progressOverride?.(runId);
+    if (override) return override;
+    return { kind: "OK", status: 200, body: {
+      schema_version: "research.progress-read.v1", run_id: runId, availability: "AVAILABLE",
+      current: { job_state: terminal === "COMPLETED" ? "SUCCEEDED" : "FAILED", effective_status: terminal, terminal_resolution: "RESOLVED", terminal_materialization: "MATERIALIZED" },
+      progress: { status: terminal, readiness: { mandatory: terminal === "COMPLETED" ? "SEALED" : "FAILED", optional: "NOT_APPLICABLE" },
+        source: { kind: "DURABLE_P10", coverage: "ACTUAL_HOOKS", partial: false } },
+    } };
+  }
+
+  async cancel(user: PortalUser, _scope: ResearchScope, input: { runId: string; reason: string; requestId: string }): Promise<UpstreamResult<Record<string, unknown>>> {
+    this.cancelCalls.push({ user, runId: input.runId, reason: input.reason });
+    const script = this.cancelScripts.shift() ?? { kind: "OK", status: "CANCEL_REQUESTED" };
+    if (script.kind === "REFUSED") return { kind: "REFUSED", status: script.status, code: script.code, message: `scripted ${script.code}`, details: null };
+    if (script.kind === "FAULT") {
+      if (script.fault.kind === "fail") return { kind: "FAILED" };
+      if (script.fault.kind === "hold") await script.fault.gate.park();
+    }
+    const status = script.kind === "OK" ? script.status : "CANCEL_REQUESTED";
+    return { kind: "OK", status: 202, body: { schema_version: "research.progress-cancel.v1", run_id: input.runId, status,
+      source_marker: status === "CANCEL_REQUESTED" ? "REQUESTED" : "NOT_REQUIRED" } };
+  }
+
+  override usersSeen(): PortalUser[] {
+    return [...super.usersSeen(), ...this.cancelCalls.map((call) => call.user)];
+  }
+}

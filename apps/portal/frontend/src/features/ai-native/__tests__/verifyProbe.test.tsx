@@ -85,7 +85,7 @@ const VERIFY = verifyPath(SID);
 const COMMAND_DELAY_MS = Number(process.env.VERIFY_COMMAND_DELAY_MS ?? "0");
 /* waitFor timeout that covers a delayed command read plus one poll (A-F1). */
 const READ_WAIT = { timeout: 1000 + 3 * COMMAND_DELAY_MS };
-const BATCH_OR_PERFORMANCE = /Review remaining work|Run the rest|Run this batch|Batch approved|PnL|Sharpe|profit factor|drawdown|win rate/i;
+const BATCH_OR_PERFORMANCE = /Review remaining work|Run the rest|Run this batch|Batch approved|Approve batch|Cheapest check|Revoke approval|Pin Results|dispatch paused|Resume dispatch|PnL|Sharpe|profit factor|drawdown|win rate/i;
 
 type Body = Record<string, unknown> | undefined;
 type Call = { url: string; method: string; body: Body };

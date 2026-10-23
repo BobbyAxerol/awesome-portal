@@ -250,7 +250,7 @@ describe("S5-B1 · contract (DX-140, DX-154, DX-157)", () => {
 
   it("validates the seven published samples against zod and the OpenAPI document", () => {
     const dir = resolve(contractsRoot, "ai-native/experiments/samples");
-    const files = readdirSync(dir).filter((file) => file.endsWith(".json")).sort();
+    const files = readdirSync(dir).filter((file) => file.endsWith(".json") && !file.startsWith("batch-")).sort(); // S6-B1 batch samples are checked in ai-native-batch.spec.ts
     expect(files).toEqual(["admitted-evidence-pending.json", "approved-intent.json", "failed-before-admission.json", "incomplete.json", "outcome-unknown.json",
       "ready-to-approve.json", "waiting-resource.json"]);
     const component: Record<string, [string, z.ZodTypeAny]> = {
@@ -614,7 +614,9 @@ describe("S5-B1 · agent tools (DX-153, HF-V1-09, HF-V1-21)", () => {
 
   it("appends two catalog rows and refuses compile, approve, reconcile, retry and unknown names at the gateway", () => {
     const rows = AI_NATIVE_TOOL_CATALOG.filter((tool) => tool.name.startsWith("experiments."));
-    expect(rows.map((tool) => [tool.name, tool.effect_class])).toEqual([["experiments.prepare", "PREPARE_EXPERIMENT"], ["experiments.read", "READ_AUTHORIZED"]]);
+    expect(rows.map((tool) => [tool.name, tool.effect_class])).toEqual([["experiments.prepare", "PREPARE_EXPERIMENT"], ["experiments.read", "READ_AUTHORIZED"],
+      // S6-B1 (DX-185): two more rows, DRAFT plans only.
+      ["experiments.steer", "PREPARE_EXPERIMENT"], ["experiments.review_remaining", "PREPARE_EXPERIMENT"]]);
     for (const tool of rows) expect(aiNativeToolRegistry()[tool.name], tool.name).toBeDefined();
     for (const mode of ["ASK", "BUILD"] as const) expect(toolsForMode(mode).map((tool) => tool.name)).toEqual(expect.arrayContaining(["experiments.prepare", "experiments.read"]));
     for (const name of ["experiments.approve", "experiments.compile", "plans.compile", "commands.reconcile", "commands.retry_dispatch", "commands.dispatch", "experiments.unknown"]) {
