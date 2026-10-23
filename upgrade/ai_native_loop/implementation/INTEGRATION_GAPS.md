@@ -76,6 +76,15 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-69 | Canonical fixtures for an admitting preflight, a run-create response and a full progress read | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the FIXTURE runtime always ends FAILED_BEFORE_ADMISSION |
 | BR-70 | AbortSignal (or a delegated create) on upstream run create, so no PortalUser stays referenced by an in-flight create after our timeout | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): we store nothing and start no new call after the abort |
 | BR-71 | A human-only path to a READY plan: a windows input on screen 04 or upstream window suggestions | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · DECISION** (thanhvuong + Bobby): every 03 / 02 / picker entry lands INCOMPLETE PROBE_WINDOWS_REQUIRED; only an agent DRAFT with windows reaches READY (F8-01) |
+| BR-72 | Authority-confirmed exact reuse: a read that confirms requested/effective spec digests, dataset snapshot, engine release and evidence readiness for a run | before batch reuse is claimed beyond `declared` | S6 compile / approve reuse re-check | **OPEN · Q_UPSTREAM_REQUEST**: declared exact reuse labelled `snapshot not re-resolved` (interpretation limit) |
+| BR-73 | Lookup of runs by requested-spec digest inside a workspace (reuse candidates, `G:443` step 4) | before automatic reuse suggestions | S6 compiler | **OPEN · Q_UPSTREAM_REQUEST**: reuse is declared per node by the author or agent |
+| BR-74 | Shared governor read (heavy-slot occupancy, queue position, ACL-filtered holder, memory reservation) and fair share with manual jobs (extends BR-12) | before a queue position is shown | S6 pacing / screen 04 | **OPEN · Q_UPSTREAM_REQUEST**: AI-side pacing (1 active AI run per actor), queue `NOT_PUBLISHED · BR-12`; UXB-T088…T092 NOT_RUN |
+| BR-75 | Bounded permit check at run admission (approval id, expiry, revocation at the authority commit boundary; extends BR-14, BR-63) | before revoke/expiry are claimed authority-linearized | S6 gates | **OPEN · Q_UPSTREAM_REQUEST**: D3 gate under experiment + command locks; receipts list any run admitted before the boundary |
+| BR-76 | Background continuation of an approved batch without a click (needs BR-14, BR-63, BR-75 and a delegated-execution review, OD-1) | product decision | S6 Run the rest | **OPEN · DECISION (thanhvuong + Bobby)**: one node per user request; copy never says the batch continues by itself |
+| BR-77 | Canonical fixtures for a COMPLETED progress read with SEALED evidence and for a cancel answer (extends BR-69) | before FIXTURE can show REUSED or cancel | S6 FIXTURE runtime | **OPEN · Q_UPSTREAM_REQUEST**: FIXTURE reuse `NOT_VERIFIED_FIXTURE` (INCOMPLETE); cancel disabled |
+| BR-78 | Persisted view-context selection (session + view_context_id → selected experiment/node; agent `UI_SELECTION` component) | before the agent reads the user's selected node | S6 selection | **OPEN · T_IN_SCOPE**: selection by snapshot query only; agent scope by pins |
+| BR-80 | Bounded run-status list or stored terminal marker for the actor's AI runs | before pacing runs on long histories | S6 pacing | **OPEN · Q_UPSTREAM_REQUEST**: pacing reads every ADMITTED AI command of the actor (cost grows with history) |
+| BR-79 | Store read of the actor's leased READY commands for pacing | — | S6 pacing | **CLOSED IN SCOPE** (DX-194, 2026-10-23) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -967,4 +976,124 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: "every 03 / 02 / picker entry lands INCOMPLETE PROBE_WINDOWS_REQUIRED; only an agent DRAFT with windows reaches READY (F8-01)"
   acceptance_test_ref: S5 specs
+- gap_id: BR-72
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 compile / approve reuse re-check
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "declared exact reuse labelled `snapshot not re-resolved` (interpretation limit)"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-73
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 compiler
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "reuse is declared per node by the author or agent"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-74
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 pacing / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "AI-side pacing (1 active AI run per actor), queue `NOT_PUBLISHED · BR-12`; UXB-T088…T092 NOT_RUN"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-75
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 gates
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "D3 gate under experiment + command locks; receipts list any run admitted before the boundary"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-76
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong + Bobby
+  category: DECISION
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 Run the rest
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "one node per user request; copy never says the batch continues by itself"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-77
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 FIXTURE runtime
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "FIXTURE reuse `NOT_VERIFIED_FIXTURE` (INCOMPLETE); cancel disabled"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-78
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 selection
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "selection by snapshot query only; agent scope by pins"
+  acceptance_test_ref: S6 specs
+- gap_id: BR-80
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S6: see phase-reports/ANX-06.md
+  consumer_operation: S6 pacing
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-06.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "pacing reads every ADMITTED AI command of the actor (cost grows with history)"
+  acceptance_test_ref: S6 specs
 ```

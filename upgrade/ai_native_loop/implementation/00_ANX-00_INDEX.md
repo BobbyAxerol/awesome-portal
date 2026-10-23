@@ -114,3 +114,13 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `test/ai-native-*` fault matrix and crash windows | S5-D1 | F1–F14, W1–W5 on two pools | server DB lane |
 | frontend `screens/VerifyProbe.tsx`, `state/verify.ts`, `api/experimentsClient.ts`, 02/03 entries | S5-A1 | screen 04 Verify | 355 passed; PV9 rounds 1–2 |
 | `phase-reports/ANX-05.md`, `ANX-00_DECISIONS.md` DX-139…DX-165, `INTEGRATION_GAPS.md` BR-63…BR-71, `F8_TODO.md`, `COMMIT_PLAN.md` "S5", `commit_plan_s5.py` | lead | S5 documentation | — |
+
+## ANX-06 S6 · added 2026-10-23 · mini batch: compiler, exact reuse, pacing, Run the rest, controls, screen 04 batch
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `patches/s6-over-01da24d0.patch` | Opus 5.5 (S6-B1, S6-B2 + B2-F1, S6-A1, lead DX-191…198) | 76 files over `01da24d0`, +19 727 −387; sha256-16 `e8013442d998ba78` | scope guard 76 rows PASS |
+| control-api `experiments/**` (batch compiler, logic, read), migration 152, additive shared files | S6-B1 | batch contract, compile, reuse, steer, remaining plan, batch approval, selection | server DB lane 519 passed |
+| control-api `experiments/dispatch/**` (pacing, gates, dispatch-remaining, controls, revoke, run-cancel) | S6-B2 | one node per request, pacing, controls, revoke, cancel | VS-C fault matrix PASS |
+| frontend `state/verifyBatch.ts`, `screens/VerifyBatch.tsx`, batch mode in `screens/VerifyProbe.tsx` | S6-A1 | screen 04 batch | 372 passed; PV10 round 1 |
+| `phase-reports/ANX-06.md`, `ANX-00_DECISIONS.md` DX-166…DX-198, `INTEGRATION_GAPS.md` BR-72…BR-80, `F9_TODO.md`, `COMMIT_PLAN.md` "S6", `commit_plan_s6.py` | lead | S6 documentation | — |
