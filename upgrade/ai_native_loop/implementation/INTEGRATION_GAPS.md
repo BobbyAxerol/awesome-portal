@@ -95,6 +95,18 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-88 | Bobby confirms the real bridge offers `reviews.submit` to REVIEW tasks (task-kind tool subsets on the bridge side) | S8 | S7 reviews | **OPEN · P_CONTRACT_DEPENDENCY**: the plan carries the REVIEW subset and its ref (DX-227); the executor and the gateway subset check refuse it elsewhere |
 | BR-89 | Scope-only native run status read so the EXECUTION diagnosis can report OK | before EXECUTION can read OK | S7 readout | **OPEN · Q_UPSTREAM_REQUEST**: EXECUTION diagnosis never OK, typed reason |
 | BR-94 | Product paths for ANALYSIS / AUTHORING / EXPERIMENT task kinds (every user send is a CHAT task) | before those packs are live | S7 context packs | **OPEN · T_IN_SCOPE**: CHAT pack and full catalog for sends; REVIEW pack for reviews |
+| BR-95 | Content delivery: the bridge request carries refs only; a real adapter needs the prompt content and tool schemas (consumer pull port `AI_NATIVE_CONTEXT_MATERIALIZER`, proposed CI-13) | before a real adapter can answer | S8 materializer | **OPEN · P_CONTRACT_DEPENDENCY**: materializer bound in-process behind the provider flag; no real adapter calls it |
+| BR-96 | Bridge contract v1.1.0-proposed acceptance (CI-01…CI-15), adapter registration hunk and actor-context resolver | before an adapter is registered | S8 provider boundary | **OPEN · P_CONTRACT_DEPENDENCY**: contract 1.0.0-proposed; no adapter registered by us; conformance lane `provider` NOT_RUN |
+| BR-97 | Egress policy owner, per-deployment defaults and the permission allowed to change them | before a real profile is admitted | S8 egress | **OPEN · DECISION (Bobby)**: `AI_NATIVE_EGRESS_POLICY` unset → no REAL profile admitted; TEST_ADAPTER rule only |
+| BR-98 | Pricing snapshot format, location and owner | before any cost is priced | S8 usage | **OPEN · P_CONTRACT_DEPENDENCY**: every cost `UNKNOWN · PRICING_NOT_CONFIGURED` |
+| BR-99 | Meaning and enforcement of `budget_ref` | before token budgets are claimed | S8 provider | **OPEN · P_CONTRACT_DEPENDENCY**: constant ref; attempt / review caps only |
+| BR-100 | Logout / account-switch signal from Portal auth for capability and connection invalidation | before long-lived capability caches | S8 capability cache | **OPEN · Q_UPSTREAM_REQUEST**: per-actor capability cache, 60 s TTL, dropped on AUTH_REVOKED |
+| BR-101 | Workspace-level usage totals need an existing permission | before workspace totals are shown | S8 usage/actor | **OPEN · DECISION (thanhvuong + Bobby)**: actor's own totals only |
+| BR-102 | First real provider, dev connection, native response fixtures per model + transport, operational receipt | before any real-provider lane | S8 conformance / benchmark | **OPEN · P_CONTRACT_DEPENDENCY**: fixture and scripted lanes only; provider lanes NOT_RUN |
+| BR-103 | The capability read needs a `connectionRef` before any binding exists (consumer sends "default") | before per-user connections | S8 capability | **OPEN · P_CONTRACT_DEPENDENCY**: "default" with a transient capability actor context |
+| BR-104 | Membership or consent revocation is caught only at the next continuation or resume, not inside one long streaming step | before long streaming steps on a real provider | S8 egress gates | **OPEN · P_CONTRACT_DEPENDENCY**: gates at turn start, before each tool and before every continuation |
+| BR-105 | Invalid bridge events with the provider flag on | — | S8 boundary | **CLOSED** (DX-258: S7 handling kept) |
+| BR-106 | `EGRESS_CLASS_UNKNOWN` refusal at materialize time | — | S8 materializer | **CLOSED** (DX-259: fail closed as DENIED) |
 | BR-90 | R2 rows for the S7 routes | — | S7 ledger | **CLOSED** (lead task, DX-232) |
 | BR-91 | Bridge request pack / catalog refs follow the compiled plan | — | S7 gateway | **CLOSED IN SCOPE** (DX-227) |
 | BR-92 | REVIEW packs and subset live for reviews | — | S7 reviews | **CLOSED IN SCOPE** (DX-227) |
@@ -1260,4 +1272,154 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: "CHAT pack and full catalog for sends; REVIEW pack for reviews"
   acceptance_test_ref: S7 specs
+- gap_id: BR-95
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 materializer
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "materializer bound in-process behind the provider flag; no real adapter calls it"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-96
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 provider boundary
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "contract 1.0.0-proposed; no adapter registered by us; conformance lane `provider` NOT_RUN"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-97
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: DECISION
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 egress
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "`AI_NATIVE_EGRESS_POLICY` unset → no REAL profile admitted; TEST_ADAPTER rule only"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-98
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 usage
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "every cost `UNKNOWN · PRICING_NOT_CONFIGURED`"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-99
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 provider
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "constant ref; attempt / review caps only"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-100
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: platform
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 capability cache
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "per-actor capability cache, 60 s TTL, dropped on AUTH_REVOKED"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-101
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong + Bobby
+  category: DECISION
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 usage/actor
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "actor's own totals only"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-102
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 conformance / benchmark
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "fixture and scripted lanes only; provider lanes NOT_RUN"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-103
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 capability
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "\"default\" with a transient capability actor context"
+  acceptance_test_ref: S8 specs
+- gap_id: BR-104
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S8: see phase-reports/ANX-08.md
+  consumer_operation: S8 egress gates
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-08.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "gates at turn start, before each tool and before every continuation"
+  acceptance_test_ref: S8 specs
 ```

@@ -20,6 +20,8 @@ S6 (ANX-06 mini batch: compiler, exact reuse, pacing, Run the rest, pause / resu
 
 S7 (ANX-07 readout / lineage: reviews, decisions, lineage, packs, compaction, capsules, screens 05 / 06, 2026-10-23): patch `patches/s7-over-80107131.patch` (sha256-16 `8e8feee65793fe07`, 112 files) over `80107131`, 6 commits from `commit_plan_s7.py`, commits `bfaf943d..6ee11aaa` (6), guard over the range 119 rows PASS; server DB lane 31 files 598 passed 0 DB skipped, frontend 420, contracts 516 match, scope guard 112 rows PASS; PV11 browser rounds over a stub API; ANX-07 exit gate NOT_MET pending BR-04 / BR-10; status stays READY.
 
+S8 (ANX-08 provider consumer: boundary, consent, materializer, usage v2, benchmark, provider UI, 2026-10-23): patch `patches/s8-over-a5f1fe97.patch` (sha256-16 `a7d6da89f1a4a9a0`, 119 files) over `a5f1fe97`, 6 commits from `commit_plan_s8.py`, commits pending; server DB lane 39 files 779 passed 0 DB skipped, frontend 449, contracts 516 match, scope guard 119 rows PASS; PV12 browser rounds over a stub API; consumer complete, ANX-08 exit gate NOT_MET (Bobby's bridge absent, BR-10 / BR-95…104); status stays READY.
+
 ```yaml
 schema_version: ai_native.start_receipt.v1
 status: READY

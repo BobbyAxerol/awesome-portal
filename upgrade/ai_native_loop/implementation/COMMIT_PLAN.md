@@ -172,3 +172,16 @@ Input: `patches/s7-over-80107131.patch`, sha256-16 `8e8feee65793fe07`, 112 `diff
 | S7-6 | `docs(ai-native): ANX-07 report, decisions DX-199..232, gaps BR-81..94` | `6ee11aaa` |
 
 Ran on the server 2026-10-23: 6 commits `bfaf943d..6ee11aaa` over `80107131`, scope guard over the range 119 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
+
+## S8 (ANX-08 provider consumer: boundary, consent, materializer, usage v2, benchmark, provider UI, 2026-10-23)
+
+Input: `patches/s8-over-a5f1fe97.patch`, sha256-16 `a7d6da89f1a4a9a0`, 119 `diff` headers (+24 933 −94), over `a5f1fe97`. On the server: apply, copy the docs, scope guard, `commit_plan_s8.py --dry-run`, then without the flag; trailer Opus 5.5.
+
+| # | Commit subject (from `commit_plan_s8.py`) | SHA |
+|---|---|---|
+| S8-1 | `feat(ai-native): provider, consent, materialization and usage v2 contracts (ANX-08)` | pending |
+| S8-2 | `feat(ai-native): validating provider boundary, capability and model profile binding, egress policy and consent (ANX-08)` | pending |
+| S8-3 | `feat(ai-native): context materializer, usage facts v2, pricing snapshot port and actor usage (ANX-08)` | pending |
+| S8-4 | `feat(ai-native): provider row, switch, consent card and Details Provider drawer with cost and usage (ANX-08)` | pending |
+| S8-5 | `test(ai-native): ANX-08 lanes (provider boundary, conformance, materializer, tool schemas, usage v2, benchmark, provider UI)` | pending |
+| S8-6 | `docs(ai-native): ANX-08 report, decisions DX-233..263, gaps BR-95..106, cost and RAG benchmark` | pending |

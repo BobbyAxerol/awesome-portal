@@ -135,3 +135,14 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | frontend S7 mode in `screens/ReadResults.tsx`, `state/readout.ts` | S7-A2 | screen 05 readout / review / lesson / decision card | 420 passed; PV11 |
 | frontend `screens/NextVersion.tsx`, `screens/LineageDock.tsx`, `state/nextVersion.ts`, `routes.ts` | S7-A1 | screen 06 Next version | PV11 rounds 1–2 |
 | `phase-reports/ANX-07.md`, `ANX-00_DECISIONS.md` DX-199…DX-232, `INTEGRATION_GAPS.md` BR-81…BR-94, `F10_TODO.md`, `COMMIT_PLAN.md` "S7", `commit_plan_s7.py` | lead | S7 documentation | — |
+
+## ANX-08 S8 · added 2026-10-23 · provider consumer: boundary, consent, materializer, usage v2, benchmark, provider UI
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `patches/s8-over-a5f1fe97.patch` | Opus 5.5 (S8-B1 + B1-F1, S8-B2, S8-D1 + D1-F1, S8-A1 + A-F1, lead DX-257…263) | 119 files over `a5f1fe97`, +24 933 −94; sha256-16 `a7d6da89f1a4a9a0` | scope guard 119 rows PASS |
+| control-api `provider/**`, migration 155, gateway / session hunks | S8-B1 | validating boundary, capability, binding, egress, consent, conformance | server DB lane 779 passed |
+| control-api `provider/materialize/**` | S8-B2 | context materializer, zod → JSON Schema | 34 / 34 tools |
+| control-api `usage/**`, migration 156, `ai-native/benchmark/*` | S8-D1 | usage facts v2, pricing port, metrics, actor usage, benchmark | fixture lane 19 / 19 |
+| frontend `state/provider.ts`, `shell/ProviderPanel.tsx`, Context hunks | S8-A1 | provider row, switch, consent card, Details drawer | 449 passed; PV12 rounds 1–2 |
+| `phase-reports/ANX-08.md`, `ANX-00_DECISIONS.md` DX-233…DX-263, `INTEGRATION_GAPS.md` BR-95…BR-106, `F11_TODO.md`, `COST_AND_RAG_BENCHMARK.md`, `tools/gen_cost_benchmark.py`, `COMMIT_PLAN.md` "S8", `commit_plan_s8.py` | lead, S8-D1 | S8 documentation | — |
