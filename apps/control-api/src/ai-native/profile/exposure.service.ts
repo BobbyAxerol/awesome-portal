@@ -59,7 +59,8 @@ export function exposurePolicy(facts: ExposureFacts): AiNativeExposurePolicy {
  * preview job), not a read, so it is not an exposure (V11 §17.6).
  */
 /* S5-B1: an `EXPERIMENT_PLAN` card is a plan the agent wrote (a write), not a read; it is not an exposure either. */
-export type ExposedToolCard = Exclude<AiNativeToolCard, { kind: "PROPOSAL" | "PREVIEW_RECEIPT" | "EXPERIMENT_PLAN" }>;
+/* S7-B1 (DX-206): a `MEMORY_PROPOSAL` card names records the agent proposed (a write), not a read; it is not an exposure. */
+export type ExposedToolCard = Exclude<AiNativeToolCard, { kind: "PROPOSAL" | "PREVIEW_RECEIPT" | "EXPERIMENT_PLAN" | "MEMORY_PROPOSAL" }>;
 
 /** The ledger fields one card yields; `truncated` also counts the event's own truncation flag. */
 export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boolean): Pick<
@@ -67,7 +68,9 @@ export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boo
   "operation_id" | "group" | "source_kind" | "ref" | "complete" | "truncated" | "lane_state" | "policy"
 > {
   // S4-B1: callers skip these kinds first (`exposureRowsFor`); reaching here is a programming error, never a ledger row.
-  if (card.kind === "PROPOSAL" || card.kind === "PREVIEW_RECEIPT" || card.kind === "EXPERIMENT_PLAN") throw new Error(`a ${card.kind} card is not an exposure`);
+  if (card.kind === "PROPOSAL" || card.kind === "PREVIEW_RECEIPT" || card.kind === "EXPERIMENT_PLAN" || /* S7-B1 */ card.kind === "MEMORY_PROPOSAL") {
+    throw new Error(`a ${card.kind} card is not an exposure`);
+  }
   if (card.kind === "READ_RECEIPT") {
     const truncated = card.truncated || eventTruncated;
     const ref: AiNativeProfileRefTarget = { ...card.ref };
@@ -79,7 +82,10 @@ export function exposureFieldsOfCard(card: AiNativeToolCard, eventTruncated: boo
       complete: card.complete,
       truncated,
       lane_state: card.absence?.lane_state ?? null,
-      policy: exposurePolicy({ complete: card.complete, truncated, hasAbsence: card.absence !== undefined }),
+      // S7-B1 (DX-206, BR-31): a profile / readout read that carried a PRESENT value is indirect evidence and always requires review.
+      policy: card.indirect_evidence === true
+        ? "EXPOSURE_REQUIRES_REVIEW"
+        : exposurePolicy({ complete: card.complete, truncated, hasAbsence: card.absence !== undefined }),
     };
   }
   if (card.kind === "ANALYSIS_RECEIPT") {
@@ -138,6 +144,8 @@ export function exposureRowsFor(
     if (!card.success) continue;
     // S4-B1: a proposal or preview card is not a read delivered to the model; it is never ledgered.
     if (card.data.kind === "PROPOSAL" || card.data.kind === "PREVIEW_RECEIPT" || card.data.kind === "EXPERIMENT_PLAN") continue;
+    // S7-B1 (DX-206): an agent proposal card is a write, never ledgered.
+    if (card.data.kind === "MEMORY_PROPOSAL") continue;
     const exposed: ExposedToolCard = card.data;
     const toolCallId = typeof event.payload.tool_call_id === "string" ? event.payload.tool_call_id : null;
     rows.push({

@@ -28,6 +28,8 @@ import {
   type RevisionHeaderRow,
   type RevisionRow,
 } from "./drafts.store";
+// S7-B1 (DX-211)
+import type { DraftResearchContextRecord, DraftResearchRelationRow } from "./drafts.store";
 
 interface DraftsMemoryState {
   members: string[];
@@ -40,6 +42,9 @@ interface DraftsMemoryState {
   audit: AuditRow[];
   /** BR-56: registrations as `ai_native.registrations` would hold them (tests add them with `addRegistration`). */
   registrations: MemoryRegistrationRow[];
+  /* S7-B1 (DX-211): profile records a research context may cite (tests add them) and the relations a create wrote. */
+  researchRecords?: Array<DraftResearchContextRecord & { workspace_id: string }>;
+  relations?: DraftResearchRelationRow[];
 }
 
 export interface MemoryRegistrationRow {
@@ -186,6 +191,17 @@ export class AiNativeDraftsMemoryStore implements AiNativeDraftsStore {
         s().receipts.push(clone(row));
       },
       insertAudit: async (row) => { s().audit.push(clone(row)); },
+      // S7-B1 (DX-211)
+      researchContextRecords: async (workspaceId, recordIds) =>
+        clone((s().researchRecords ?? []).filter((row) => row.workspace_id === workspaceId && recordIds.includes(row.record_id))
+          .map(({ workspace_id: _workspace, ...row }) => row)),
+      insertResearchRelation: async (row) => {
+        const relations = (s().relations ??= []);
+        if (relations.some((item) => item.workspace_id === row.workspace_id && item.kind === row.kind && item.from_id === row.from_id && item.to_id === row.to_id)) {
+          throw new AiNativeError("AI_NATIVE_SESSION_UNAVAILABLE", "AI Native is temporarily unavailable; retry shortly.", 503);
+        }
+        relations.push(clone(row));
+      },
     };
   }
 }

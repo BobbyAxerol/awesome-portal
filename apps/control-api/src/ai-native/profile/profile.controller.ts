@@ -58,6 +58,15 @@ import {
 } from "../session.contract";
 import { AiNativeExposureService } from "./exposure.service";
 import { AiNativeProfileConflict, AiNativeProfileService } from "./profile.service";
+// S7-B1 (S7-4…S7-6, DX-207, DX-208, DX-210)
+import { AiNativeLineageService } from "../memory/lineage.service";
+import {
+  AiNativeDecisionRejectV1RequestSchema,
+  AiNativeProfileRecordIdSchema,
+  AiNativeProfileRecordRetractV1RequestSchema,
+  AiNativeResearchLineageGetV1RequestSchema,
+} from "../memory/memory.contract";
+import { AiNativeReadoutEnabledGuard, assertMemoryMutation, memoryDetailsOf } from "../memory/memory.http";
 
 interface AiNativeProfileHttpRequest extends FastifyRequest {
   portalUser: PortalUser;
@@ -85,7 +94,9 @@ export class AiNativeProfileErrorFilter implements ExceptionFilter {
       });
       return;
     }
-    void reply.status(exception.status).send(body);
+    // S7-B1: a finding refusal (value check, STRENGTH / note guards) carries its typed details; 403 / 404 never do.
+    const details = exception.status === 403 || exception.status === 404 ? null : memoryDetailsOf(exception);
+    void reply.status(exception.status).send(details ? { ...body, details } : body);
   }
 }
 
@@ -186,4 +197,60 @@ export class AiNativeProfileController {
       throw new AiNativeError("AI_NATIVE_CSRF_REJECTED", "CSRF token is invalid.", 403);
     }
   }
+}
+
+/**
+ * S7-B1 routes S7-4 `POST decisions/{id}/reject`, S7-5 `POST
+ * profile-records/{id}/retract` and S7-6 `GET profiles/{alphaId}/lineage`
+ * (DX-207, DX-208, DX-210). Guards: feature gate, readout gate (404
+ * `AI_NATIVE_READOUT_NOT_ENABLED` before the session guard), Portal session,
+ * then origin + CSRF on the writes and zod. Same envelope as the profile
+ * routes (finding / memory details included, never on 403 / 404).
+ */
+@UseGuards(AiNativeEnabledGuard, AiNativeReadoutEnabledGuard, SessionGuard)
+@UseFilters(AiNativeProfileErrorFilter)
+@Controller("/api/v1/quantbt/ai-native")
+export class AiNativeProfileMemoryController {
+  constructor(
+    @Inject(AiNativeProfileService) private readonly profiles: AiNativeProfileService,
+    @Inject(AiNativeLineageService) private readonly lineage: AiNativeLineageService,
+    @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
+  ) {}
+
+  /** S7-4 (DX-207): PROPOSED only; a REJECTED state with the optional reason, no profile revision. */
+  @Post("decisions/:decisionId/reject")
+  @HttpCode(200)
+  async reject(@Req() request: AiNativeProfileHttpRequest, @Param("decisionId") rawDecisionId: string, @Body() body: unknown) {
+    assertMemoryMutation(request, this.config);
+    if (!AiNativeDecisionIdSchema.safeParse(rawDecisionId).success) invalid();
+    const parsed = AiNativeDecisionRejectV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.profiles.rejectDecision({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, rawDecisionId, parsed.data);
+  }
+
+  /** S7-5 (DX-208): one retraction per record; the body stays for the user, model-facing reads get a tombstone. */
+  @Post("profile-records/:recordId/retract")
+  @HttpCode(200)
+  async retract(@Req() request: AiNativeProfileHttpRequest, @Param("recordId") rawRecordId: string, @Body() body: unknown) {
+    assertMemoryMutation(request, this.config);
+    if (!AiNativeProfileRecordIdSchema.safeParse(rawRecordId).success) invalid();
+    const parsed = AiNativeProfileRecordRetractV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.profiles.retractRecord({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, rawRecordId, parsed.data);
+  }
+
+  /** S7-6 (DX-210): research edges derived on read; the registry lifecycle verbatim and apart. */
+  @Get("profiles/:alphaId/lineage")
+  async researchLineage(@Req() request: AiNativeProfileHttpRequest, @Res() reply: FastifyReply, @Param("alphaId") rawAlphaId: string, @Query() rawQuery: unknown) {
+    const alphaId = AiNativeAlphaIdSchema.safeParse(rawAlphaId);
+    if (!alphaId.success) invalid();
+    const query = AiNativeResearchLineageGetV1RequestSchema.safeParse(rawQuery ?? {});
+    if (!query.success) invalid();
+    const { body, etag } = await this.lineage.read({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, alphaId.data, query.data.cursor);
+    return sendTagged(reply, request, etag, body);
+  }
+}
+
+function invalid(): never {
+  throw new AiNativeError("AI_NATIVE_PROFILE_INVALID", "Invalid AI Native request.", 400);
 }

@@ -44,6 +44,7 @@ import {
   AiNativeDraftWriteReceiptSchema,
   type AiNativeDraft,
   type AiNativeDraftCreateRequest,
+  /* S7-B1 (DX-211) */ type AiNativeDraftResearchContext,
   type AiNativeDraftListPage,
   type AiNativeDraftOrigin,
   type AiNativeDraftRegistrationState,
@@ -349,6 +350,11 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
   async create(actor: DraftsActor, request: AiNativeDraftCreateRequest): Promise<{ draft: AiNativeDraft; replayed: boolean }> {
     const { idempotency_key: key, ...body } = request;
     const origin = body.origin;
+    // S7-B1 (DX-211): a research context is a readout-flag field; off → 404 before anything is read (S4 behaviour otherwise byte for byte).
+    const researchContext = body.research_context;
+    if (researchContext !== undefined && (this.config as Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_READOUT">>).FEATURE_AI_NATIVE_READOUT !== "true") {
+      throw new AiNativeError("AI_NATIVE_READOUT_NOT_ENABLED", "AI Native resource was not found.", 404);
+    }
     if (isBuiltInAlpha(body.alpha_id) || (origin.kind === "REGISTERED_VERSION" && isBuiltInAlpha(null, origin.alpha_version_id))) throw builtInRefused();
     // Resolved before the transaction (no port call is held inside one).
     const template = origin.kind === "TEMPLATE" ? this.templates.load(origin.template_id) : null;
@@ -400,11 +406,46 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
       await tx.insertDraft(draft);
       const revision = revisionRow({ draft, seq: 1, kind: "CREATE", text, binding, parent, author: "USER", actorUserId: actor.actorUserId, now });
       await tx.insertRevision(revision);
+      // S7-B1 (DX-211): the stated motivations of a child, in this transaction (a crash leaves neither the draft nor a relation).
+      if (researchContext !== undefined) await this.writeResearchContext(tx, actor, draft.draft_id, researchContext, now);
       // A brand-new draft is never registered: its first revision id is new.
       return { result: AiNativeDraftSchema.parse(toDraft(draft, revision, NOT_REGISTERED, actor.actorUserId)), target: draft.draft_id };
     });
     if (!replayed && result.session_id !== null) await this.invalidate(actor, result.session_id);
     return { draft: result, replayed };
+  }
+
+  /**
+   * S7-B1 (DX-211): `MOTIVATED_BY_DECISION` / `MOTIVATED_BY_OBSERVATION`
+   * relations from the new draft to records of this workspace (not
+   * retracted, right kind; 422 `RESEARCH_CONTEXT_NOT_RESOLVABLE` otherwise).
+   * The child carries no run, evidence, claim, grant or exposure of them.
+   */
+  private async writeResearchContext(tx: AiNativeDraftsTx, actor: DraftsActor, draftId: string, context: AiNativeDraftResearchContext, now: number): Promise<void> {
+    if (!tx.researchContextRecords || !tx.insertResearchRelation) throw AiNativeError.unavailable("The research context cannot be stored here; nothing was created.");
+    const wanted = [...(context.decision_id ? [{ id: context.decision_id, kind: "DECISION" as const }] : []),
+      ...(context.observation_ids ?? []).map((id) => ({ id, kind: "OBSERVATION" as const }))];
+    const records = await tx.researchContextRecords(actor.workspaceId, wanted.map((item) => item.id));
+    for (const item of wanted) {
+      const record = records.find((row) => row.record_id === item.id);
+      if (!record || record.kind !== item.kind || record.retracted) {
+        throw new AiNativeError("RESEARCH_CONTEXT_NOT_RESOLVABLE", "A cited decision or observation is not a readable record of this workspace; nothing was created.", 422);
+      }
+    }
+    for (const item of wanted) {
+      await tx.insertResearchRelation({
+        relation_id: newAiNativeId("rel"),
+        workspace_id: actor.workspaceId,
+        kind: item.kind === "DECISION" ? "MOTIVATED_BY_DECISION" : "MOTIVATED_BY_OBSERVATION",
+        from_kind: "DRAFT",
+        from_id: draftId,
+        to_kind: item.kind,
+        to_id: item.id,
+        actor_user_id: actor.actorUserId,
+        author_source: "USER",
+        created_at_utc_ms: now,
+      });
+    }
   }
 
   /** `POST /drafts/{id}/revisions` (DX-113). */

@@ -162,6 +162,31 @@ export interface AiNativeDraftsTx {
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<DraftsCommandReceiptRow | null>;
   insertCommandReceipt(row: DraftsCommandReceiptRow): Promise<void>;
   insertAudit(row: AuditRow): Promise<void>;
+  /* S7-B1 (DX-211, migration 153): a child draft's stated research context, written in the create transaction. Optional so S4 test fakes stay valid. */
+  /** Profile records of the workspace by id with their kind, alpha and whether they were retracted. */
+  researchContextRecords?(workspaceId: string, recordIds: readonly string[]): Promise<DraftResearchContextRecord[]>;
+  insertResearchRelation?(row: DraftResearchRelationRow): Promise<void>;
+}
+
+/* S7-B1 (DX-211): the facts a research context needs and the relation row it writes (the `ai_native.research_relations` columns). */
+export interface DraftResearchContextRecord {
+  record_id: string;
+  kind: "OBSERVATION" | "ASSESSMENT" | "DECISION";
+  alpha_id: string;
+  retracted: boolean;
+}
+
+export interface DraftResearchRelationRow {
+  relation_id: string;
+  workspace_id: string;
+  kind: "MOTIVATED_BY_DECISION" | "MOTIVATED_BY_OBSERVATION";
+  from_kind: "DRAFT";
+  from_id: string;
+  to_kind: "DECISION" | "OBSERVATION";
+  to_id: string;
+  actor_user_id: string;
+  author_source: "USER";
+  created_at_utc_ms: number;
 }
 
 export interface AiNativeDraftsStore {

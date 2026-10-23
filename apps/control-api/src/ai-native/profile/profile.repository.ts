@@ -55,6 +55,32 @@ export interface DecisionStateRow {
   profile_revision: string | null;
   actor: string;
   at_utc_ms: number;
+  /* S7-B1 (DX-207, migration 153): the optional reason of a REJECTED row; absent / null on every other state. */
+  reason?: string | null;
+}
+
+/* S7-B1 (DX-208, migration 153): one tombstone per record. */
+export interface RecordRetractionRow {
+  retraction_id: string;
+  workspace_id: string;
+  record_id: string;
+  actor_user_id: string;
+  reason: string;
+  at_utc_ms: number;
+}
+
+/* S7-B1 (DX-210, migration 153): a stated research motivation; derived edges are never stored. */
+export interface ResearchRelationRow {
+  relation_id: string;
+  workspace_id: string;
+  kind: "MOTIVATED_BY_DECISION" | "MOTIVATED_BY_OBSERVATION";
+  from_kind: "DRAFT" | "OBSERVATION" | "ASSESSMENT" | "DECISION";
+  from_id: string;
+  to_kind: "DECISION" | "OBSERVATION";
+  to_id: string;
+  actor_user_id: string;
+  author_source: "USER" | "AGENT";
+  created_at_utc_ms: number;
 }
 
 /** One accepted decision moves the profile to a new revision; `revision_seq` is gapless per alpha. */
@@ -117,6 +143,17 @@ export interface AiNativeProfileTx {
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<ProfileCommandReceiptRow | null>;
   insertCommandReceipt(row: ProfileCommandReceiptRow): Promise<void>;
   insertAudit(row: AuditRow): Promise<void>;
+
+  /* S7-B1 (DX-200, DX-208, DX-210, DX-212): retractions, relations and the run-scoped reads of the readout (scope-only, append-only). */
+  insertRetraction(row: RecordRetractionRow): Promise<void>;
+  retractionsOf(recordIds: readonly string[]): Promise<RecordRetractionRow[]>;
+  insertRelation(row: ResearchRelationRow): Promise<void>;
+  /** Relations of the workspace that start at one of `fromIds`. */
+  relationsFrom(workspaceId: string, fromIds: readonly string[]): Promise<ResearchRelationRow[]>;
+  /** Records of one kind of the workspace (any alpha) whose run column or cited refs name one of `runIds`; newest first. */
+  recordsOfRuns(workspaceId: string, kind: ProfileRecordKind, runIds: readonly string[], limit: number): Promise<ProfileRecordRow[]>;
+  /** Exposures of the actor's own sessions in the workspace whose ref names one of `runIds`; newest first. */
+  exposuresOfRuns(workspaceId: string, ownerUserId: string, runIds: readonly string[], limit: number): Promise<ExposureRow[]>;
 }
 
 export interface AiNativeProfileStore {
@@ -147,6 +184,9 @@ const P = {
   states: "ai_native.decision_states",
   revisions: "ai_native.profile_revisions",
   exposures: "ai_native.exposure_events",
+  /* S7-B1 (migration 153) */
+  retractions: "ai_native.record_retractions",
+  relations: "ai_native.research_relations",
   sessions: "ai_native.sessions",
   context: "ai_native.session_context",
   receipts: "ai_native.command_receipts",
@@ -183,6 +223,24 @@ function stateFromDb(row: Record<string, unknown>): DecisionStateRow {
     profile_revision: row.profile_revision === null ? null : String(row.profile_revision),
     actor: String(row.actor),
     at_utc_ms: Number(row.at_utc_ms),
+    // S7-B1 (DX-207): the reason column of migration 153 (absent before it, null on every non-REJECTED row).
+    ...(row.reason !== undefined ? { reason: row.reason === null ? null : String(row.reason) } : {}),
+  };
+}
+
+/* S7-B1 (migration 153) */
+function relationFromDb(row: Record<string, unknown>): ResearchRelationRow {
+  return {
+    relation_id: String(row.relation_id),
+    workspace_id: String(row.workspace_id),
+    kind: row.kind === "MOTIVATED_BY_OBSERVATION" ? "MOTIVATED_BY_OBSERVATION" : "MOTIVATED_BY_DECISION",
+    from_kind: row.from_kind as ResearchRelationRow["from_kind"],
+    from_id: String(row.from_id),
+    to_kind: row.to_kind === "OBSERVATION" ? "OBSERVATION" : "DECISION",
+    to_id: String(row.to_id),
+    actor_user_id: String(row.actor_user_id),
+    author_source: row.author_source === "AGENT" ? "AGENT" : "USER",
+    created_at_utc_ms: Number(row.created_at_utc_ms),
   };
 }
 
@@ -317,6 +375,14 @@ export class AiNativeProfileRepository implements AiNativeProfileStore {
         )).map(stateFromDb);
       },
       insertDecisionState: async (row) => {
+        // S7-B1 (DX-207): the reason column is written only for a REJECTED row (the S2 statement stays as it was otherwise).
+        if (row.state === "REJECTED") {
+          await client.query(
+            `INSERT INTO ${P.states} (decision_id, state, profile_revision, actor, at_utc_ms, reason) VALUES ($1, $2, $3, $4, $5, $6)`,
+            [row.decision_id, row.state, row.profile_revision, row.actor, row.at_utc_ms, row.reason ?? null],
+          );
+          return;
+        }
         await client.query(
           `INSERT INTO ${P.states} (decision_id, state, profile_revision, actor, at_utc_ms) VALUES ($1, $2, $3, $4, $5)`,
           [row.decision_id, row.state, row.profile_revision, row.actor, row.at_utc_ms],
@@ -396,6 +462,61 @@ export class AiNativeProfileRepository implements AiNativeProfileStore {
           [row.audit_id, row.workspace_id, row.actor_user_id, row.operation_id, row.effect_class, row.target_ref, row.outcome,
             row.reason_code, new Date(row.created_at)],
         );
+      },
+
+      // S7-B1 (migration 153): retractions, relations and the run-scoped readout reads.
+      insertRetraction: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.retractions} (retraction_id, workspace_id, record_id, actor_user_id, reason, at_utc_ms) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [row.retraction_id, row.workspace_id, row.record_id, row.actor_user_id, row.reason, row.at_utc_ms],
+        );
+      },
+      retractionsOf: async (recordIds) => {
+        if (recordIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${P.retractions} WHERE record_id = ANY($1::text[])`, [[...recordIds]])).map((row) => ({
+          retraction_id: String(row.retraction_id),
+          workspace_id: String(row.workspace_id),
+          record_id: String(row.record_id),
+          actor_user_id: String(row.actor_user_id),
+          reason: String(row.reason),
+          at_utc_ms: Number(row.at_utc_ms),
+        }));
+      },
+      insertRelation: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.relations} (relation_id, workspace_id, kind, from_kind, from_id, to_kind, to_id, actor_user_id, author_source, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [row.relation_id, row.workspace_id, row.kind, row.from_kind, row.from_id, row.to_kind, row.to_id, row.actor_user_id, row.author_source,
+            row.created_at_utc_ms],
+        );
+      },
+      relationsFrom: async (workspaceId, fromIds) => {
+        if (fromIds.length === 0) return [];
+        return (await many(
+          `SELECT * FROM ${P.relations} WHERE workspace_id = $1 AND from_id = ANY($2::text[]) ORDER BY created_at_utc_ms ASC, relation_id ASC LIMIT 256`,
+          [workspaceId, [...fromIds]],
+        )).map(relationFromDb);
+      },
+      recordsOfRuns: async (workspaceId, kind, runIds, limit) => {
+        if (runIds.length === 0) return [];
+        return (await many(
+          `SELECT r.* FROM ${P.records} r
+            WHERE r.workspace_id = $1 AND r.kind = $2
+              AND (r.run_id = ANY($3::text[])
+                   OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.body->'refs') AS x(item) WHERE x.item->'ref'->>'run_id' = ANY($3::text[])))
+            ORDER BY r.created_at_utc_ms DESC, r.record_id DESC LIMIT $4`,
+          [workspaceId, kind, [...runIds], limit],
+        )).map(recordFromDb);
+      },
+      exposuresOfRuns: async (workspaceId, ownerUserId, runIds, limit) => {
+        if (runIds.length === 0) return [];
+        return (await many(
+          `SELECT e.* FROM ${P.exposures} e
+             JOIN ${P.sessions} s ON s.session_id = e.session_id
+            WHERE e.workspace_id = $1 AND s.owner_user_id = $2 AND e.ref->>'run_id' = ANY($3::text[])
+            ORDER BY e.delivered_at_utc_ms DESC, e.exposure_id DESC LIMIT $4`,
+          [workspaceId, ownerUserId, [...runIds], limit],
+        )).map(exposureFromDb);
       },
     };
   }

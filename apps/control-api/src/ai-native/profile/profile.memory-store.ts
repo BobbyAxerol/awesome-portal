@@ -20,6 +20,8 @@ import {
   type AiNativeProfileTx,
   type DecisionStateRow,
   type ProfileCommandReceiptRow,
+  type RecordRetractionRow,
+  type ResearchRelationRow,
   type ProfileRecordRow,
   type ProfileRevisionRow,
   type ProfileSessionFacts,
@@ -34,6 +36,11 @@ interface ProfileMemoryState {
   exposures: ExposureRow[];
   receipts: ProfileCommandReceiptRow[];
   audit: AuditRow[];
+  /* S7-B1 (migration 153): one retraction per record; relations unique per (workspace, kind, from, to). */
+  retractions?: RecordRetractionRow[];
+  relations?: ResearchRelationRow[];
+  /** Test seed of migration 153's relation target guard: draft ids per workspace (`workspace\u0000draft`). */
+  drafts?: string[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -56,6 +63,11 @@ export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
 
   addExposure(row: ExposureRow): void {
     this.state.exposures.push(clone(row));
+  }
+
+  /** S7-B1: seed a draft for migration 153's relation target guard. */
+  addDraft(workspaceId: string, draftId: string): void {
+    (this.state.drafts ??= []).push(`${workspaceId}\u0000${draftId}`);
   }
 
   withActor<T>(scope: { actorUserId: string; workspaceId: string }, _mode: "read" | "write", work: (tx: AiNativeProfileTx) => Promise<T>): Promise<T> {
@@ -112,6 +124,9 @@ export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
         clone(s().states.filter((row) => decisionIds.includes(row.decision_id)).sort((left, right) => left.at_utc_ms - right.at_utc_ms)),
       insertDecisionState: async (row) => {
         if (s().states.some((item) => item.decision_id === row.decision_id && item.state === row.state)) throw new AiNativeProfileConcurrentWrite();
+        // S7-B1 (migration 153 `ai_native_decision_states_outcome_idx`): ACCEPTED and REJECTED exclude each other.
+        const outcome = (state: string) => state === "ACCEPTED" || state === "REJECTED";
+        if (outcome(row.state) && s().states.some((item) => item.decision_id === row.decision_id && outcome(item.state))) throw new AiNativeProfileConcurrentWrite();
         s().states.push(clone(row));
       },
 
@@ -152,6 +167,43 @@ export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
         s().receipts.push(clone(row));
       },
       insertAudit: async (row) => { s().audit.push(clone(row)); },
+
+      // S7-B1 (migration 153 rules a test can observe: UNIQUE(record_id), UNIQUE(workspace, kind, from, to), target guards → 23514-like refusal).
+      insertRetraction: async (row) => {
+        const rows = (s().retractions ??= []);
+        if (rows.some((item) => item.record_id === row.record_id || item.retraction_id === row.retraction_id)) throw new AiNativeProfileConcurrentWrite();
+        if (!s().records.some((item) => item.record_id === row.record_id && item.workspace_id === row.workspace_id)) {
+          throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+        }
+        rows.push(clone(row));
+      },
+      retractionsOf: async (recordIds) => clone((s().retractions ?? []).filter((row) => recordIds.includes(row.record_id))),
+      insertRelation: async (row) => {
+        const rows = (s().relations ??= []);
+        if (rows.some((item) => item.relation_id === row.relation_id
+          || (item.workspace_id === row.workspace_id && item.kind === row.kind && item.from_id === row.from_id && item.to_id === row.to_id))) {
+          throw new AiNativeProfileConcurrentWrite();
+        }
+        const target = s().records.find((item) => item.record_id === row.to_id && item.workspace_id === row.workspace_id && item.kind === row.to_kind);
+        const origin = row.from_kind === "DRAFT"
+          ? (s().drafts ?? []).includes(`${row.workspace_id}\u0000${row.from_id}`)
+          : s().records.some((item) => item.record_id === row.from_id && item.workspace_id === row.workspace_id && item.kind === row.from_kind);
+        if (!target || !origin) throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+        rows.push(clone(row));
+      },
+      relationsFrom: async (workspaceId, fromIds) =>
+        clone((s().relations ?? []).filter((row) => row.workspace_id === workspaceId && fromIds.includes(row.from_id))),
+      recordsOfRuns: async (workspaceId, kind, runIds, limit) =>
+        clone(newestRecords(s().records.filter((row) => row.workspace_id === workspaceId && row.kind === kind
+          && ((row.run_id !== null && runIds.includes(row.run_id))
+            || ((row.body.refs as Array<{ ref?: { run_id?: string } }> | undefined) ?? []).some((ref) => typeof ref.ref?.run_id === "string" && runIds.includes(ref.ref.run_id)))))
+          .slice(0, limit)),
+      exposuresOfRuns: async (workspaceId, ownerUserId, runIds, limit) =>
+        clone(s().exposures
+          .filter((row) => row.workspace_id === workspaceId && s().sessions[row.session_id]?.owner_user_id === ownerUserId)
+          .filter((row) => row.ref.run_id !== undefined && runIds.includes(row.ref.run_id))
+          .sort((left, right) => right.delivered_at_utc_ms - left.delivered_at_utc_ms || (right.exposure_id > left.exposure_id ? 1 : -1))
+          .slice(0, limit)),
     };
   }
 }

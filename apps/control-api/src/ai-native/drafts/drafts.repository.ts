@@ -56,6 +56,10 @@ const T = {
   sessions: "ai_native.sessions",
   receipts: "ai_native.command_receipts",
   audit: "ai_native.audit_log",
+  /* S7-B1 (DX-211, migration 147 / 153): read the cited records, write the child's stated relations. */
+  records: "ai_native.profile_records",
+  retractions: "ai_native.record_retractions",
+  relations: "ai_native.research_relations",
 } as const;
 
 const HEADER_COLUMNS = `revision_id, draft_id, workspace_id, seq, kind, source_digest, byte_length, line_count, plot_binding, binding_digest,
@@ -365,6 +369,29 @@ export class AiNativeDraftsRepository implements AiNativeDraftsStore {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
           [row.audit_id, row.workspace_id, row.actor_user_id, row.operation_id, row.effect_class, row.target_ref, row.outcome,
             row.reason_code, new Date(row.created_at)],
+        );
+      },
+      // S7-B1 (DX-211)
+      researchContextRecords: async (workspaceId, recordIds) => {
+        if (recordIds.length === 0) return [];
+        const result = await client.query(
+          `SELECT r.record_id, r.kind, r.alpha_id, (x.record_id IS NOT NULL) AS retracted
+             FROM ${T.records} r LEFT JOIN ${T.retractions} x ON x.record_id = r.record_id
+            WHERE r.workspace_id = $1 AND r.record_id = ANY($2::text[])`,
+          [workspaceId, [...recordIds]],
+        );
+        return (result.rows as Record<string, unknown>[]).map((row) => ({
+          record_id: String(row.record_id),
+          kind: String(row.kind) as "OBSERVATION" | "ASSESSMENT" | "DECISION",
+          alpha_id: String(row.alpha_id),
+          retracted: row.retracted === true,
+        }));
+      },
+      insertResearchRelation: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.relations} (relation_id, workspace_id, kind, from_kind, from_id, to_kind, to_id, actor_user_id, author_source, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [row.relation_id, row.workspace_id, row.kind, row.from_kind, row.from_id, row.to_kind, row.to_id, row.actor_user_id, row.author_source, row.created_at_utc_ms],
         );
       },
     };
