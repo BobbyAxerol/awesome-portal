@@ -28,6 +28,17 @@
  * only while the token is unchanged (W3) — a reconcile that took token + 1
  * fences it out. The lease is released (same token) at every settled end.
  *
+ * S6-B2 (DX-174, lock order experiment → command everywhere): D0 and the D3
+ * transaction take the experiment lock, then the command lock, and re-check
+ * the own gates (`gates.ts`): approval effective with its revocation, the
+ * approval's revision still the head, the experiment not paused. A refusal
+ * settles the command FAILED_BEFORE_ADMISSION with that reason
+ * (`APPROVAL_EXPIRED` / `APPROVAL_REVOKED` / `PLAN_SUPERSEDED` /
+ * `DISPATCH_PAUSED`), releases the lease and sends nothing (refunded by the
+ * derived budget). After D3 commits the intent is out: a later pause, revoke
+ * or expiry cannot stop it (UXB-T047, T048; the authority never sees our
+ * permit, BR-75). A reconcile replay (`state: null`) keeps the S5 path.
+ *
  * What it never does: store, cache, log or schedule anything with the
  * PortalUser (an argument of this call; after the signal aborts no new
  * upstream call starts — an in-flight create keeps its own reference inside
@@ -48,7 +59,7 @@ import { AiNativeClock } from "../../clock";
 import { newAiNativeId } from "../../ids";
 import { AiNativeQuantbtRunIdSchema, type AiNativeCommandState } from "../../session.contract";
 import { AI_NATIVE_EXPERIMENT_LIMITS, AiNativePreflightTokenSchema, type AiNativeDispatchAttemptKind } from "../experiments.contract";
-import { approvalEffective, latestStateOf } from "../experiments.logic";
+import { latestStateOf } from "../experiments.logic";
 import type { AiNativeDispatcher, AiNativeDispatchStartContext, AiNativeDispatchStartResult } from "../experiments.ports";
 import {
   AI_NATIVE_EXPERIMENTS_STORE,
@@ -61,6 +72,8 @@ import {
   type PlanNodeRow,
 } from "../experiments.store";
 import { classifyPreflightRefusal, classifyRunCreate, linkMatches, nativeOf, type CreateClassification } from "./classify";
+// S6-B2 (DX-174): the own gates re-checked at D0 and D3.
+import { dispatchGateRefusal, readGateFacts, type DispatchGateFacts } from "./gates";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
 
 export type DispatchConfig = Pick<ControlApiConfig,
@@ -193,15 +206,15 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
 
     // D0
     type D0 = { kind: "STOP"; stop: AiNativeDispatchStartResult } | { kind: "GO"; command: CommandRow; node: PlanNodeRow; attempts: DispatchAttemptRow[] };
-    const d0 = await this.fenced<D0>(actor, commandId, token, async (tx, command, latest, now) => {
+    // S6-B2 (DX-174): under the experiment lock, then the command lock, with the own gates.
+    const d0 = await this.gated<D0>(actor, commandId, token, async (tx, command, latest, now, gate) => {
       if (!leaseLive(command, now)) return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: "LEASE_NOT_HELD" } as AiNativeDispatchStartResult };
       if (latest.state !== "READY") return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: `COMMAND_${latest.state}` } as AiNativeDispatchStartResult };
       if (command.runtime !== this.admission.runtime) return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: "RUNTIME_MISMATCH" } as AiNativeDispatchStartResult };
       if (!this.dispatchEnabled()) return { kind: "STOP", stop: { outcome: "NOT_STARTED", reason_code: "AI_NATIVE_DISPATCH_NOT_ENABLED" } as AiNativeDispatchStartResult };
-      const approval = await tx.getApproval(command.approval_id);
       const node = await tx.getPlanNode(command.node_id);
-      if (!approval || !node) throw AiNativeError.unavailable("The approved command could not be read; nothing was sent.");
-      const refusal = approvalEffective(approval, now) !== "VALID" ? "APPROVAL_EXPIRED" : this.missingDependencyFlags().length > 0 ? "DEPENDENCY_REQUIRED" : null;
+      if (!node) throw AiNativeError.unavailable("The approved command could not be read; nothing was sent.");
+      const refusal = dispatchGateRefusal(gate, now) ?? (this.missingDependencyFlags().length > 0 ? "DEPENDENCY_REQUIRED" : null);
       if (refusal) {
         await this.append(tx, command, latest, { state: "FAILED_BEFORE_ADMISSION", reason_code: refusal }, token, actor, now);
         await this.release(tx, command, token);
@@ -243,7 +256,7 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
       actor, command, node, token, kind: d0.attempts.length === 0 ? "SUBMIT" : "RETRY_SUBMIT", preflightToken: preflightToken.data,
       user, requestId, remainingMs: remaining(), signal, state: "DISPATCHING",
     });
-    if (!sent.sent) return { outcome: "NOT_STARTED", reason_code: sent.reason_code };
+    if (!sent.sent) return { outcome: sent.settled ? "SETTLED" : "NOT_STARTED", reason_code: sent.reason_code };
     if (sent.result === null) {
       await this.timeoutAfterSend(actor, commandId, token, sent.attempt, "OUTCOME_UNKNOWN");
       this.trackLate(sent.pending.then((late) => this.settleCreate({ actor, commandId, attempt: sent.attempt, node, token, late: true, mode: "DISPATCH", signal: null }, late)));
@@ -264,9 +277,17 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
   async sendCreate(input: {
     actor: DispatchActor; command: CommandRow; node: PlanNodeRow; token: number; kind: AiNativeDispatchAttemptKind; preflightToken: string;
     user: PortalUser; requestId: string; remainingMs: number; signal: AbortSignal | null; state: "DISPATCHING" | null;
-  }): Promise<{ sent: false; reason_code: string } | { sent: true; attempt: DispatchAttemptRow; result: CreateResult | null; pending: Promise<CreateResult> }> {
+  }): Promise<{ sent: false; reason_code: string; settled?: boolean } | { sent: true; attempt: DispatchAttemptRow; result: CreateResult | null; pending: Promise<CreateResult> }> {
     const { actor, command, node, token } = input;
-    const attempt = await this.fenced(actor, command.command_id, token, async (tx, current, latest, now) => {
+    // S6-B2 (DX-174): a dispatch (not a replay) re-checks the own gates in the D3 transaction; a refusal settles and sends nothing.
+    type D3 = { kind: "SENT"; row: DispatchAttemptRow } | { kind: "GATED"; reason: string };
+    const record = async (tx: AiNativeExperimentsTx, current: CommandRow, latest: CommandStateRow, now: number, gate: DispatchGateFacts | null): Promise<D3> => {
+      const refusal = gate ? dispatchGateRefusal(gate, now) : null;
+      if (refusal) {
+        await this.append(tx, current, latest, { state: "FAILED_BEFORE_ADMISSION", reason_code: refusal }, token, actor, now);
+        await this.release(tx, current, token);
+        return { kind: "GATED", reason: refusal };
+      }
       const attempts = await tx.attemptsOfCommand(current.command_id);
       const row: DispatchAttemptRow = {
         attempt_id: newAiNativeId("dsa"), command_id: current.command_id, workspace_id: current.workspace_id, ordinal: attempts.length + 1, kind: input.kind,
@@ -274,9 +295,14 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
       };
       await tx.insertAttempt(row);
       if (input.state) await this.append(tx, current, latest, { state: input.state, reason_code: null, attempt_id: row.attempt_id }, token, actor, now);
-      return row;
-    });
-    if (attempt === null) return { sent: false, reason_code: "FENCING_TOKEN_LOST" };
+      return { kind: "SENT", row };
+    };
+    const d3 = input.state === "DISPATCHING"
+      ? await this.gated(actor, command.command_id, token, (tx, current, latest, now, gate) => record(tx, current, latest, now, gate))
+      : await this.fenced(actor, command.command_id, token, (tx, current, latest, now) => record(tx, current, latest, now, null));
+    if (d3 === null) return { sent: false, reason_code: "FENCING_TOKEN_LOST" };
+    if (d3.kind === "GATED") return { sent: false, reason_code: d3.reason, settled: true };
+    const attempt = d3.row;
     const body = createBodyOf(command, node, input.preflightToken);
     const pending = settledCall(() => this.admission.create(input.user, scopeOf(actor), body, input.requestId));
     const raced = await raceDeadline(pending, input.remainingMs, input.signal);
@@ -401,6 +427,29 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
     });
     if (written === null) return { outcome: "NOT_STARTED", reason_code: "FENCING_TOKEN_LOST" };
     return { outcome: state === "READY" ? "NOT_STARTED" : "SETTLED", reason_code: reason };
+  }
+
+  /**
+   * S6-B2 (DX-174): `fenced` under the experiment lock first (then the
+   * command lock, the order every writer keeps), with the gate facts of the
+   * command's approval read after both locks.
+   */
+  async gated<T>(actor: DispatchActor, commandId: string, token: number,
+    work: (tx: AiNativeExperimentsTx, command: CommandRow, latest: CommandStateRow, now: number, gate: DispatchGateFacts) => Promise<T>): Promise<T | null> {
+    return this.store.withActor(actor, "write", async (tx) => {
+      const pre = await tx.getCommand(commandId);
+      if (!pre || pre.workspace_id !== actor.workspaceId) throw new AiNativeError("COMMAND_NOT_READABLE", "AI Native resource was not found.", 404);
+      const approval = await tx.getApproval(pre.approval_id);
+      if (!approval) throw AiNativeError.unavailable("The approved command could not be read; nothing was sent.");
+      await tx.lockExperiment(approval.experiment_id);
+      await tx.lockCommand(commandId);
+      const command = await tx.getCommand(commandId);
+      if (!command) throw new AiNativeError("COMMAND_NOT_READABLE", "AI Native resource was not found.", 404);
+      if (command.fencing_token !== token) return null;
+      const latest = latestStateOf(commandId, await tx.commandStates([commandId]));
+      if (!latest) throw AiNativeError.unavailable("The command state could not be read; nothing was changed.");
+      return work(tx, command, latest, this.clock.now(), await readGateFacts(tx, approval));
+    });
   }
 
   /**

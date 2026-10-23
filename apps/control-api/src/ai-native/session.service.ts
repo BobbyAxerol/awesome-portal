@@ -186,7 +186,9 @@ export class AiNativeSessionService {
     };
   }
 
-  async snapshot(actor: AiNativeActor, sessionId: string, viewContextId: string | null): Promise<{ body: AiNativeSessionSnapshot; etag: string }> {
+  async snapshot(actor: AiNativeActor, sessionId: string, viewContextId: string | null,
+    /* S6-B1 (DX-184): the snapshot query selection (strict-parsed by the controller; never persisted, BR-78). */
+    selection: { experimentId?: string; nodeId?: string } = {}): Promise<{ body: AiNativeSessionSnapshot; etag: string }> {
     const body = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId);
       const context = await tx.getContext(sessionId, session.context_revision);
@@ -219,11 +221,14 @@ export class AiNativeSessionService {
     }
     // S5-B1: read after the session transaction (its own store, database only); it never fails the snapshot.
     const experiments = this.experimentAxis
-      ? await this.experimentAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision)
+      ? await this.experimentAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision, selection)
       : null;
     if (experiments) {
       body.axes = { ...body.axes, ...experiments.axes };
       body.available_actions = [...body.available_actions, ...experiments.actions].slice(0, 64);
+      // S6-B1 (DX-184, DX-186): the selected experiment scope and an EXPERIMENT attention row (additive).
+      if (experiments.selected) body.selected = { ...body.selected, ...experiments.selected };
+      if (experiments.attention && experiments.attention.length > 0) body.pending_attention = [...body.pending_attention, ...experiments.attention].slice(0, 32);
     }
     return {
       body,

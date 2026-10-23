@@ -29,11 +29,22 @@
  * new lease with token + 1, then the same dispatcher, same `client_intent_id`,
  * awaited inside the request and bounded by `AI_NATIVE_DISPATCH_TIMEOUT_MS`.
  *
+ * S6-B2 (DX-173, DX-174, DX-177…DX-179): the replay step also refuses while
+ * the approval is revoked or the experiment paused (it already refused after
+ * expiry); retry dispatch takes the experiment lock before the command lock
+ * and gains the own gates (409 `APPROVAL_REVOKED`, `PLAN_SUPERSEDED`,
+ * `DISPATCH_PAUSED`), and while `FEATURE_AI_NATIVE_BATCH` is on the pacing
+ * verdict (409 `DISPATCH_PACING_ACTIVE`, nothing written; a dispatch appends
+ * its `pcr_` receipt in the claim transaction). The synchronous dispatch is
+ * the shared helper (`dispatch-now.ts`).
+ *
  * What it never does: keep the PortalUser, retry an OUTCOME_UNKNOWN create,
  * re-implement the upstream `stableId` (Q-03), or answer "not accepted".
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
+
+import { CONTROL_API_CONFIG } from "../../../tokens";
 
 import type { PortalUser } from "../../../domain";
 import { AiNativeError } from "../../ai-native.error";
@@ -54,7 +65,8 @@ import {
   type AiNativeReconcileAnswer,
   type AiNativeReconcileMethod,
 } from "../experiments.contract";
-import { DispatchDependencyRequired } from "../experiments.errors";
+import { DispatchDependencyRequired, DispatchPacingActive } from "../experiments.errors";
+import { AI_NATIVE_DISPATCH_PACING, UnavailablePacing, type AiNativeDispatchPacing, type AiNativePacingVerdict } from "../experiments.ports";
 import { settleExpiredOnTouch } from "../experiments.expiry";
 import { approvalEffective, effectiveCommandState, latestStateOf, toCommandSummary } from "../experiments.logic";
 import { AiNativeExperimentsService } from "../experiments.service";
@@ -71,7 +83,12 @@ import {
 } from "../experiments.store";
 import { linkMatches } from "./classify";
 import { approvalExpired, CommandSeqConflict, commandNotRetryable, reconcileNotApplicable, RetryNotYet } from "./dispatch.errors";
-import { AiNativeDispatcherService, leaseLive, raceDeadline, scopeOf, settledCall, type DispatchActor, type SettledCreate } from "./dispatcher.service";
+import { AiNativeDispatcherService, leaseLive, scopeOf, settledCall, type DispatchActor, type SettledCreate } from "./dispatcher.service";
+// S6-B2: shared synchronous dispatch, own gates and pacing.
+import { dispatchWithinRequest } from "./dispatch-now";
+import { gateError, pacingDeferred, pacingReceiptRow } from "./dispatch.errors";
+import { dispatchGateRefusal, readGateFacts, type DispatchGateFacts } from "./gates";
+import { boundedPacingVerdict, type PacingConfig } from "./pacing.service";
 import { AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunCommandLookup } from "./run-admission.port";
 
 /** The keyed writes of routes 8 and 9, members of `AiNativeOperationId` (`commands.ts`, appended by S5-D1). */
@@ -108,10 +125,17 @@ export class AiNativeCommandsService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(AiNativeDispatcherService) private readonly dispatcher: AiNativeDispatcherService,
     @Optional() @Inject(AI_NATIVE_RUN_COMMAND_LOOKUP) lookup: AiNativeRunCommandLookup | null = null,
-    @Optional() @Inject(AiNativeExperimentsService) private readonly experiments: Pick<AiNativeExperimentsService, "invalidate"> | null = null,
+    @Optional() @Inject(AiNativeExperimentsService) private readonly experiments: (Pick<AiNativeExperimentsService, "invalidate">
+      /* S6-B2 */ & Partial<Pick<AiNativeExperimentsService, "batchEnabled">>) | null = null,
+    /* S6-B2 (DX-172): the pacing port and its settings, consulted by route 9 only while FEATURE_AI_NATIVE_BATCH is on. */
+    @Optional() @Inject(AI_NATIVE_DISPATCH_PACING) pacing: AiNativeDispatchPacing | null = null,
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly pacingConfig: PacingConfig | null = null,
   ) {
     this.lookup = lookup ?? new UnavailableCommandLookup();
+    this.pacing = pacing ?? new UnavailablePacing();
   }
+
+  private readonly pacing: AiNativeDispatchPacing;
 
   private get timeoutMs(): number {
     return this.dispatcher.timeoutMs();
@@ -145,7 +169,8 @@ export class AiNativeCommandsService {
         lease_owner: `reconcile:${requestId}`.slice(0, 200), lease_expires_at_utc_ms: now + this.leaseMs, fencing_token: token,
       });
       if (!taken) throw new CommandSeqConflict(owned.latest.seq);
-      return { path: "CHAIN", owned: { ...owned, command: { ...owned.command, fencing_token: token } }, token, attempts: await tx.attemptsOfCommand(commandId) } as const;
+      return { path: "CHAIN", owned: { ...owned, command: { ...owned.command, fencing_token: token } }, token, attempts: await tx.attemptsOfCommand(commandId),
+        /* S6-B2 */ gate: await readGateFacts(tx, owned.approval) } as const;
     }).catch(async (error: unknown) => {
       // B1-F1: a refused reconcile of an expired, never-sent command settles it (refund); the refusal itself is unchanged.
       await settleExpiredOnTouch(this.store, actor, [commandId], () => this.clock.now());
@@ -190,7 +215,7 @@ export class AiNativeCommandsService {
       refs.lookup_verify = verify.kind === "OK" ? "MISMATCH" : verify.kind;
     }
 
-    const skip = await this.replaySkipReason(owned, claim.attempts);
+    const skip = await this.replaySkipReason(owned, claim.attempts, claim.gate);
     if (skip.reason !== null) {
       refs.replay_skipped = skip.reason;
       const id = await this.finishChain(actor, commandId, token, {
@@ -247,10 +272,14 @@ export class AiNativeCommandsService {
   }
 
   /** Why a same-intent replay is not allowed now (DX-149 step 3), or the stored preflight token to replay with. */
-  private async replaySkipReason(owned: OwnedCommand, attempts: readonly DispatchAttemptRow[]): Promise<{ reason: string | null; preflightToken: string | null }> {
+  private async replaySkipReason(owned: OwnedCommand, attempts: readonly DispatchAttemptRow[], gate: DispatchGateFacts)
+    : Promise<{ reason: string | null; preflightToken: string | null }> {
     if (!this.dispatcher.dispatchEnabled()) return { reason: "AI_NATIVE_DISPATCH_NOT_ENABLED", preflightToken: null };
     if (owned.command.runtime !== this.dispatcher.admission.runtime || !this.dispatcher.admission.canCreate) return { reason: "RUNTIME_CANNOT_REPLAY", preflightToken: null };
     if (approvalEffective(owned.approval, this.clock.now()) !== "VALID") return { reason: "APPROVAL_EXPIRED", preflightToken: null };
+    // S6-B2 (DX-177…DX-179): a replay is closed while the approval is revoked or the experiment paused (expiry above, S5).
+    const gated = dispatchGateRefusal(gate, this.clock.now(), "REPLAY");
+    if (gated) return { reason: gated, preflightToken: null };
     const last = [...attempts].reverse().find((row) => row.sent_at_utc_ms !== null && row.preflight_token !== null) ?? null;
     if (!last?.preflight_token) return { reason: "NO_SENT_ATTEMPT", preflightToken: null };
     const stored = await settledCall(() => this.dispatcher.admission.preflightGet(scopeOf({ actorUserId: owned.approval.actor_user_id, workspaceId: owned.command.workspace_id }), last.preflight_token as string));
@@ -322,9 +351,15 @@ export class AiNativeCommandsService {
     if (missing.length > 0) throw new DispatchDependencyRequired(missing);
     const { idempotency_key: key, ...body } = request;
     const digest = digestOf(operationId, commandId, body);
+    // S6-B2 (DX-172): the pacing verdict before the transaction while the batch flag is on (nothing written on DEFER).
+    const pacing = await this.retryPacing(user, actor, key, operationId, digest);
     const claim = await this.store.withActor(actor, "write", async (tx) => {
       const prior = await this.prior(tx, actor, key, operationId, digest);
       if (prior) return { replay: true } as const;
+      // S6-B2 (DX-174): the experiment lock first, then the command lock.
+      const pre = await tx.getCommand(commandId);
+      const preApproval = pre && pre.workspace_id === actor.workspaceId ? await tx.getApproval(pre.approval_id) : null;
+      if (preApproval) await tx.lockExperiment(preApproval.experiment_id);
       await tx.lockCommand(commandId);
       const owned = await this.owned(tx, actor, commandId);
       if (body.expected_command_seq !== owned.latest.seq) throw new CommandSeqConflict(owned.latest.seq);
@@ -337,7 +372,17 @@ export class AiNativeCommandsService {
       } else if (state !== "READY" || leaseLive(owned.command, now)) {
         throw commandNotRetryable(state === "READY" ? "READY (dispatch in progress)" : state);
       }
-      if (approvalEffective(owned.approval, now) !== "VALID") throw approvalExpired();
+      // S5: 409 APPROVAL_EXPIRED; S6-B2 (DX-173): the own gates of new work (revoked, superseded head, paused), then the pacing re-check.
+      const gated = dispatchGateRefusal(await readGateFacts(tx, owned.approval), now);
+      if (gated) throw gated === "APPROVAL_EXPIRED" ? approvalExpired() : gateError(gated);
+      if (pacing) {
+        const active = [...await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId),
+          /* S6-B2-F1 (BR-79) */ ...await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, now)];
+        if (active.some((row) => !pacing.observed_command_ids.includes(row.command_id))) throw pacingDeferred({ active: pacing.active, reason_code: "PACING_RUN_ACTIVE" });
+        const node = owned.node;
+        await tx.insertPacingReceipt(pacingReceiptRow({ actor, experimentId: owned.approval.experiment_id, planRevisionId: node.plan_revision_id, nodeId: node.node_id,
+          verdict: pacing, now }));
+      }
       const token = owned.command.fencing_token + 1;
       const taken = await tx.casLease(commandId, owned.command.fencing_token, {
         lease_owner: `retry:${requestId}`.slice(0, 200), lease_expires_at_utc_ms: now + this.leaseMs, fencing_token: token,
@@ -364,20 +409,24 @@ export class AiNativeCommandsService {
     return { result: await this.retryAnswer(actor, commandId, dispatch, false), replayed: false };
   }
 
-  /** Q-02, as the approve path: awaited inside the request, bounded, the signal aborted in `finally`. */
+  /** Q-02, as the approve path: awaited inside the request, bounded, the signal aborted in `finally` (S6-B2: the shared helper). */
   private async dispatchNow(user: PortalUser, actor: DispatchActor, commandId: string, requestId: string, token: number)
     : Promise<{ outcome: AiNativeDispatchRequestOutcome; reason_code: string | null }> {
-    const controller = new AbortController();
-    const timeoutMs = this.timeoutMs;
-    try {
-      const started = this.dispatcher.start(commandId, user, requestId, { actor, fencingToken: token, deadlineUtcMs: this.clock.now() + timeoutMs, signal: controller.signal });
-      const raced = await raceDeadline(started.then((value) => ({ kind: "OK" as const, status: 200, body: value }), () => ({ kind: "FAILED" as const })), timeoutMs, null);
-      if (!raced.done) return { outcome: "TIMED_OUT", reason_code: "DISPATCH_TIMEOUT" };
-      if (raced.result.kind !== "OK") return { outcome: "SETTLED", reason_code: "DISPATCHER_FAILED" };
-      return raced.result.body;
-    } finally {
-      controller.abort();
-    }
+    return dispatchWithinRequest(this.dispatcher, this.clock, { user, actor, commandId, requestId, fencingToken: token, timeoutMs: this.timeoutMs });
+  }
+
+  /**
+   * S6-B2 (DX-172): route 9 is a dispatch-capable request; while the batch
+   * flag is on it takes the pacing verdict first (DEFER → 409, nothing
+   * written). A replayed key skips it. Null = pacing does not apply.
+   */
+  private async retryPacing(user: PortalUser, actor: DispatchActor, key: string, operationId: string, digest: string): Promise<AiNativePacingVerdict | null> {
+    if (!this.experiments?.batchEnabled?.()) return null;
+    const replay = await this.store.withActor(actor, "read", (tx) => this.prior(tx, actor, key, operationId, digest));
+    if (replay) return null;
+    const verdict = await boundedPacingVerdict(this.pacing, user, actor, this.pacingConfig ?? {}, this.clock);
+    if (verdict.decision === "DEFER") throw pacingDeferred(verdict);
+    return verdict;
   }
 
   private async retryAnswer(actor: DispatchActor, commandId: string, dispatch: { outcome: AiNativeDispatchRequestOutcome; reason_code: string | null }, replayed: boolean)

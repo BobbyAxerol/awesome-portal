@@ -33,7 +33,14 @@ export type AiNativeOperationId =
   | "aiNativeExperimentApproveV1"
   /* S5-D1 (routes 8 and 9 of S5-B2, DX-149): reconcile and retry dispatch. */
   | "aiNativeCommandReconcileV1"
-  | "aiNativeCommandRetryDispatchV1";
+  | "aiNativeCommandRetryDispatchV1"
+  /* S6-B1 (S6_COMMON routes 10–15): remaining plan, steer (S6-B1); dispatch remaining, controls, revoke, cancel run (S6-B2). */
+  | "aiNativeRemainingPlanV1"
+  | "aiNativePlanSteerV1"
+  | "aiNativeExperimentDispatchRemainingV1"
+  | "aiNativeExperimentControlV1"
+  | "aiNativeApprovalRevokeV1"
+  | "aiNativeCommandRunCancelV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });

@@ -120,7 +120,12 @@ export class AiNativeSessionController {
     const sessionId = this.sessionId(rawSessionId, "AI_NATIVE_SNAPSHOT_INVALID");
     const query = AiNativeSessionSnapshotGetV1RequestSchema.safeParse(rawQuery ?? {});
     if (!query.success) this.invalid("AI_NATIVE_SNAPSHOT_INVALID");
-    const { body, etag } = await this.sessions.snapshot(this.actor(request), sessionId, query.data.view_context_id ?? null);
+    // S6-B1 (DX-184): optional explicit selection (membership + session ownership are checked by the experiment axis; unreadable falls back).
+    const selection = {
+      ...(query.data.experiment_id !== undefined ? { experimentId: query.data.experiment_id } : {}),
+      ...(query.data.node_id !== undefined ? { nodeId: query.data.node_id } : {}),
+    };
+    const { body, etag } = await this.sessions.snapshot(this.actor(request), sessionId, query.data.view_context_id ?? null, selection);
     return sendTagged(reply, request, etag, body);
   }
 

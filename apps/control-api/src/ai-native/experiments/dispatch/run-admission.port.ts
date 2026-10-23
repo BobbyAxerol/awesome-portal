@@ -80,6 +80,14 @@ export interface AiNativeRunAdmission {
   progress(user: PortalUser, scope: ResearchScope, runId: string): Promise<UpstreamResult<Record<string, unknown>>>;
   /** Scope-only, `RS/evidence.service.ts:391` without a user. */
   evidenceAvailability(scope: ResearchScope, runId: string): Promise<UpstreamResult<EvidenceAvailabilityBody>>;
+  /**
+   * S6-B2 (DX-180, Q-05): the upstream cooperative cancel on the request's
+   * PortalUser (`RS/progress.service.ts:604-616`, requester or ADMIN); the
+   * `research.progress-cancel.v1` body verbatim. Optional: a binding without
+   * it (FIXTURE has no canonical cancel answer, BR-77; S5 test stubs) means
+   * cancel is not available, never an invented body.
+   */
+  cancel?(user: PortalUser, scope: ResearchScope, input: { runId: string; reason: string; requestId: string }): Promise<UpstreamResult<Record<string, unknown>>>;
 }
 
 /** What a lookup by `(workspace_id, client_intent_id)` can answer. A NOT_FOUND is never proof of absence here (UXB-T045). */

@@ -20,7 +20,9 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S4-B1 (DX-111): draft, draft revision (two letters), proposal, target / test preview (two letters), validation, registration. */
   | "dft" | "dr" | "pp" | "pv" | "vt" | "val" | "reg"
   /* S5-B1 (DX-140): experiment, plan revision (two letters), plan node, approval, dispatch command, dispatch attempt, reconcile receipt. */
-  | "xpt" | "pl" | "nod" | "apv" | "cmd" | "dsa" | "rcl";
+  | "xpt" | "pl" | "nod" | "apv" | "cmd" | "dsa" | "rcl"
+  /* S6-B1 (DX-186): reuse verification, experiment control, approval revocation, pacing receipt, run cancel receipt. */
+  | "ruv" | "ctl" | "rvk" | "pcr" | "rcx";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

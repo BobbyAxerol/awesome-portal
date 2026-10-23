@@ -50,6 +50,8 @@ import { DraftProposeChangeArgumentsSchema, DraftReadArgumentsSchema } from "../
 import { AuthoringReadValidationArgumentsSchema, PreviewRequestArgumentsSchema } from "../authoring/authoring.tools.args";
 // S5-B1 (DX-153): experiment tool argument schemas.
 import { ExperimentsPrepareArgumentsSchema, ExperimentsReadArgumentsSchema } from "../experiments/experiments.tools.args";
+// S6-B1 (DX-185): steer / review remaining tool argument schemas.
+import { ExperimentsReviewRemainingArgumentsSchema, ExperimentsSteerArgumentsSchema } from "../experiments/experiments.tools.args";
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -64,6 +66,8 @@ export type PolicyEffectClass =
   | "REGISTER_DRAFT"
   | "PREPARE_EXPERIMENT"
   | "APPROVE_DISPATCH"
+  /* S6-B1 (DX-185): cancel a linked run — a person only, never self-granted. */
+  | "RUN_CONTROL"
   | "ACCEPT_DECISION"
   | "EXPORT_NEW_PROVIDER"
   | "ACTIVATE_PUBLISH_BROKER_WRITE";
@@ -90,6 +94,8 @@ const MODEL_MATRIX: Record<PolicyEffectClass, Record<AiNativeSessionMode, Policy
   REGISTER_DRAFT: { ASK: deny("USER_ACTION_ONLY"), BUILD: deny("USER_ACTION_ONLY") },
   PREPARE_EXPERIMENT: { ASK: ALLOW, BUILD: ALLOW },
   APPROVE_DISPATCH: { ASK: deny("NEVER_SELF_GRANTED"), BUILD: deny("NEVER_SELF_GRANTED") },
+  // S6-B1 (DX-185)
+  RUN_CONTROL: { ASK: deny("NEVER_SELF_GRANTED"), BUILD: deny("NEVER_SELF_GRANTED") },
   ACCEPT_DECISION: { ASK: deny("USER_ACTION_ONLY"), BUILD: deny("USER_ACTION_ONLY") },
   EXPORT_NEW_PROVIDER: { ASK: deny("NEVER_AUTOMATIC"), BUILD: deny("NEVER_AUTOMATIC") },
   ACTIVATE_PUBLISH_BROKER_WRITE: { ASK: deny("NOT_IN_AGENT_CATALOG"), BUILD: deny("NOT_IN_AGENT_CATALOG") },
@@ -347,6 +353,22 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments: ExperimentsReadArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.experiments_read.args.v1",
     request_summary: "Read the plan, approval and command facts of a pinned experiment; a plan is not a run",
+  },
+  // S6-B1 (ANX-06, DX-185): DRAFT revisions only; approve, dispatch_remaining, pause / resume, approvals.revoke,
+  // research.cancel_run, reconcile and retry are Portal actions of the user and are never in this catalog (HF-V1-09).
+  {
+    name: "experiments.steer",
+    effect_class: "PREPARE_EXPERIMENT",
+    arguments: ExperimentsSteerArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.experiments_steer.args.v1",
+    request_summary: "Prepare a DRAFT steer of a pinned batch experiment's plan; nothing is compiled, approved or run",
+  },
+  {
+    name: "experiments.review_remaining",
+    effect_class: "PREPARE_EXPERIMENT",
+    arguments: ExperimentsReviewRemainingArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.experiments_review_remaining.args.v1",
+    request_summary: "Prepare a DRAFT remaining plan of a pinned batch experiment; carried nodes keep their commands, nothing is approved or run",
   },
 ]);
 

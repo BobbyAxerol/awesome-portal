@@ -149,6 +149,21 @@ import { FixtureRunAdmission } from "./experiments/dispatch/fixture-run-admissio
 import { RealRunAdmission } from "./experiments/dispatch/real-run-admission";
 import { AiNativeCommandsService } from "./experiments/dispatch/reconcile.service";
 import { AI_NATIVE_RUN_ADMISSION, AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunAdmission } from "./experiments/dispatch/run-admission.port";
+// S6-B1 (ANX-06): batch routes 10–11, the batch flag guard and the default pacing port.
+import { AiNativeBatchEnabledGuard, AiNativeExperimentBatchController } from "./experiments/experiments.controller";
+import { AI_NATIVE_DISPATCH_PACING, UnavailablePacing } from "./experiments/experiments.ports";
+// S6-B2 (ANX-06): pacing, routes 12–15 (Run the rest, controls, revoke, cancel run).
+import {
+  AiNativeCommandRunCancelController,
+  AiNativeExperimentControlsController,
+  AiNativeExperimentDispatchRemainingController,
+  AiNativeRunCancelEnabledGuard,
+} from "./experiments/dispatch/batch.controller";
+import { AiNativeExperimentControlsService } from "./experiments/dispatch/controls.service";
+import { AiNativeDispatchRemainingService } from "./experiments/dispatch/dispatch-remaining.service";
+import { AiNativeDispatchPacingService } from "./experiments/dispatch/pacing.service";
+import { AiNativeApprovalRevokeService } from "./experiments/dispatch/revoke.service";
+import { AiNativeRunCancelService } from "./experiments/dispatch/run-cancel.service";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -160,7 +175,11 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S5-B1 controllers (routes 1–5, route 6 behind the dispatch flag); S5-B2 appends routes 7–9 after it.
   AiNativeExperimentsController, AiNativeExperimentApprovalsController,
   // S5-B2 controllers (routes 7–8; route 9 behind the dispatch flag).
-  AiNativeCommandsController, AiNativeCommandDispatchController];
+  AiNativeCommandsController, AiNativeCommandDispatchController,
+  // S6-B1 controllers (routes 10–11 behind the batch flag); S6-B2 appends routes 12–15 after it.
+  AiNativeExperimentBatchController,
+  // S6-B2 controllers (route 12 behind the dispatch + batch flags, 13–14 behind the batch flag, 15 behind the cancel flag).
+  AiNativeExperimentDispatchRemainingController, AiNativeExperimentControlsController, AiNativeCommandRunCancelController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -333,6 +352,19 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_DISPATCHER, useExisting: AiNativeDispatcherService },
   AiNativeCommandReadService,
   AiNativeCommandsService,
+  /* S6-B1 (DX-172, DX-187): the batch flag guard and the default pacing port (always DEFER PACING_STATUS_NOT_READABLE,
+     consulted only while FEATURE_AI_NATIVE_BATCH is on); S6-B2 re-binds AI_NATIVE_DISPATCH_PACING after this line. */
+  AiNativeBatchEnabledGuard,
+  { provide: AI_NATIVE_DISPATCH_PACING, useClass: UnavailablePacing },
+  /* S6-B2 (DX-172…DX-180): the AI-side pacing re-binding AI_NATIVE_DISPATCH_PACING (this later provider of the token wins over
+     B1's UnavailablePacing), route 12 Run the rest, route 13 controls, route 14 revoke and route 15 cancel run (its flag guard). */
+  AiNativeDispatchPacingService,
+  { provide: AI_NATIVE_DISPATCH_PACING, useExisting: AiNativeDispatchPacingService },
+  AiNativeDispatchRemainingService,
+  AiNativeExperimentControlsService,
+  AiNativeApprovalRevokeService,
+  AiNativeRunCancelService,
+  AiNativeRunCancelEnabledGuard,
 ];
 
 /**

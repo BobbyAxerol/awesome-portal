@@ -284,6 +284,26 @@ const EnvSchema = z.object({
   AI_NATIVE_DISPATCH_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
   // DX-146, Q-05 [SUY RA]: lease of a dispatch command (fencing token CAS); no principal is held with it (Q-02).
   AI_NATIVE_DISPATCH_LEASE_MS: z.coerce.number().int().min(5_000).max(600_000).default(60_000),
+  // S6-B1 (ANX-06, DX-187): batch compile, steer, remaining plan (routes 10, 11),
+  // Run the rest, pause / resume, revoke (routes 12-14, S6-B2) and AI-side
+  // pacing of every approve / dispatch. Needs FEATURE_AI_NATIVE_EXPERIMENTS
+  // (dispatch parts also FEATURE_AI_NATIVE_DISPATCH). Off: those answer 404
+  // AI_NATIVE_BATCH_NOT_ENABLED and S5 behaviour holds; batch history stays
+  // readable and reconcilable. It never continues a batch by itself.
+  FEATURE_AI_NATIVE_BATCH: z.enum(["true", "false"]).default("false"),
+  // S6-B1 (DX-180, lead answer Q-05): in-04 cancel of a linked run (route 15,
+  // REAL runtime only). Needs FEATURE_AI_NATIVE_EXPERIMENTS. Off: 404
+  // AI_NATIVE_RUN_CANCEL_NOT_ENABLED and the S5 copy `cancel run ·
+  // NOT_AVAILABLE · Run Progress only`. Turning it on is an owner decision.
+  FEATURE_AI_NATIVE_RUN_CANCEL: z.enum(["true", "false"]).default("false"),
+  // Q-02 (S6 lead answer) [SUY RA]: active AI runs per actor per workspace before a new node waits (never the governor, BR-74).
+  AI_NATIVE_BATCH_MAX_ACTIVE: z.coerce.number().int().min(1).max(8).default(1),
+  // Q-08 [SUY RA]: nodes of one batch revision (3 configs x 3 window sets); more is 422 BATCH_SPEC_INVALID.
+  AI_NATIVE_BATCH_MAX_NODES: z.coerce.number().int().min(1).max(9).default(9),
+  // Q-09 [SUY RA]: session run budget, reserved + charged new runs (derived from rows); over it approve refuses with nothing persisted.
+  AI_NATIVE_BATCH_RUN_BUDGET: z.coerce.number().int().min(0).max(100).default(8),
+  // DX-187 [SUY RA]: bound of each progress.read(user) a pacing verdict makes in the request; unreadable counts as active.
+  AI_NATIVE_PACING_READ_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

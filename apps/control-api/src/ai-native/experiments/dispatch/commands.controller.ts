@@ -18,7 +18,8 @@
  * command states with native fields, never an HTTP error of these routes.
  *
  * The PortalUser of the request is handed to the services for that call
- * only (Q-02); nothing here keeps it.
+ * only (Q-02); nothing here keeps it. S6-B2 exports the request helpers and
+ * the error filter for routes 12–15 (`batch.controller.ts`).
  */
 
 import {
@@ -61,7 +62,7 @@ import { AiNativeCommandReadService } from "./command-read.service";
 import { commandsErrorDetails } from "./dispatch.errors";
 import { AiNativeCommandsService } from "./reconcile.service";
 
-interface AiNativeCommandsHttpRequest extends FastifyRequest {
+export interface AiNativeCommandsHttpRequest extends FastifyRequest {
   portalUser: PortalUser;
   portalWorkspaceId: string;
   portalSession: AuthSession & { csrfSecretHash: string };
@@ -80,7 +81,7 @@ export class AiNativeCommandsErrorFilter implements ExceptionFilter {
   }
 }
 
-function invalid(): never {
+export function invalid(): never {
   throw new AiNativeError("AI_NATIVE_EXPERIMENTS_INVALID", "Invalid AI Native experiments request.", 400);
 }
 
@@ -88,17 +89,17 @@ function commandId(raw: string): void {
   if (!AiNativeCommandIdSchema.safeParse(raw).success) invalid();
 }
 
-function actorOf(request: AiNativeCommandsHttpRequest) {
+export function actorOf(request: AiNativeCommandsHttpRequest) {
   return { actorUserId: request.portalUser.userId, workspaceId: request.portalWorkspaceId };
 }
 
-function requestIdOf(request: FastifyRequest): string {
+export function requestIdOf(request: FastifyRequest): string {
   const value = request.headers["x-request-id"];
   return typeof value === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(value) ? value : newUlid("req");
 }
 
 /** The same origin + double-submit CSRF proof as the experiments controller's writes. */
-function assertMutationSecurity(request: AiNativeCommandsHttpRequest, publicOrigin: string): void {
+export function assertMutationSecurity(request: AiNativeCommandsHttpRequest, publicOrigin: string): void {
   const origin = request.headers.origin;
   if (typeof origin !== "string" || !originAllowed(request, publicOrigin)) {
     throw new AiNativeError("AI_NATIVE_CSRF_REJECTED", "Request origin is not allowed.", 403);

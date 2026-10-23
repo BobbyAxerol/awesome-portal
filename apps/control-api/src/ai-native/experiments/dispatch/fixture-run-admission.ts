@@ -17,6 +17,9 @@
  *   `ABSENT` with `FIXTURE_BODY_NOT_PUBLISHED`, or `NOT_VERIFIED_FIXTURE` for
  *   link verify; `canCreate` is false so nothing is ever recorded as sent.
  *
+ * S6-B2 (DX-180, DX-188): no canonical cancel answer exists (BR-77), so
+ * `cancel` is not bound here: cancel stays not available in FIXTURE runtime.
+ *
  * What it never does: read a PortalUser, call an upstream service, or mix
  * into a REAL command (the dispatcher refuses a runtime mismatch first).
  */

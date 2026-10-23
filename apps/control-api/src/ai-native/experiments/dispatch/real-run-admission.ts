@@ -17,14 +17,18 @@
  * - requestedSpec = `ResearchProgressService.requestedSpec(scope, run)` (scope-only);
  * - progress = `ResearchProgressService.read(user, scope, run)` (PortalUser, BR-20);
  * - evidenceAvailability = `ResearchEvidenceService.hub(scope, run)` without a
- *   user, availability facts only.
+ *   user, availability facts only;
+ * - cancel (S6-B2, DX-180) = `ResearchProgressService.cancel(user, scope, …)`
+ *   after the route's own `ResearchProgressCancelRequestSchema.safeParse`
+ *   (`RS/progress.controller.ts:281-298`), the body verbatim.
  *
  * Membership of `scope.workspaceId` is re-checked by the caller's experiments
  * store transaction before any call here (the routes' `isMember` is mirrored
  * by `withActor`, never skipped).
  *
  * What it never does: keep the PortalUser (an argument of one call), retry,
- * parse a message, call cancel, or edit anything under `src/research/**`.
+ * parse a message, cancel outside route 15 (S6-B2), or edit anything under
+ * `src/research/**`.
  */
 
 import { Inject, Injectable } from "@nestjs/common";
@@ -36,6 +40,8 @@ import { admissionFieldPath } from "../../../research/preflight-gates";
 import { ResearchRequestedSpecSchema, type ResearchRequestedSpec } from "../../../research/preflight.contract";
 import { asResearchPreflightError, ResearchPreflightService } from "../../../research/preflight.service";
 import { ResearchProgressService, type ResearchRunRequestedSpecResponse } from "../../../research/progress.service";
+// S6-B2 (DX-180): the upstream cancel route's request schema.
+import { ResearchProgressCancelRequestSchema } from "../../../research/progress.contract";
 import { ResearchRunAdmissionService } from "../../../research/run-admission.service";
 import { ResearchRunCreateRequestSchema, type ResearchRunCreateRequest, type ResearchRunCreateResponse } from "../../../research/run-create.contract";
 import { ResearchRunCreateService } from "../../../research/run-create.service";
@@ -65,7 +71,8 @@ export class RealRunAdmission implements AiNativeRunAdmission {
     @Inject(ResearchPreflightService) private readonly preflights: Pick<ResearchPreflightService, "create" | "get">,
     @Inject(ResearchRunAdmissionService) private readonly admission: Pick<ResearchRunAdmissionService, "admissionFacts">,
     @Inject(ResearchRunCreateService) private readonly runs: Pick<ResearchRunCreateService, "create">,
-    @Inject(ResearchProgressService) private readonly progressService: Pick<ResearchProgressService, "read" | "requestedSpec">,
+    @Inject(ResearchProgressService) private readonly progressService: Pick<ResearchProgressService, "read" | "requestedSpec">
+      /* S6-B2 (DX-180) */ & Partial<Pick<ResearchProgressService, "cancel">>,
     @Inject(ResearchEvidenceService) private readonly evidence: Pick<ResearchEvidenceService, "hub">,
   ) {}
 
@@ -116,6 +123,19 @@ export class RealRunAdmission implements AiNativeRunAdmission {
   async progress(user: PortalUser, scope: ResearchScope, runId: string): Promise<UpstreamResult<Record<string, unknown>>> {
     try {
       return { kind: "OK", status: 200, body: (await this.progressService.read(user, scope, runId)) as unknown as Record<string, unknown> };
+    } catch (error) {
+      return upstreamRefusal(error);
+    }
+  }
+
+  /** S6-B2 (DX-180): the same parse as the upstream cancel route, then the service on the request's PortalUser; the body verbatim. */
+  async cancel(user: PortalUser, scope: ResearchScope, input: { runId: string; reason: string; requestId: string }): Promise<UpstreamResult<Record<string, unknown>>> {
+    if (!this.progressService.cancel) return { kind: "ABSENT", reason_code: "CANCEL_NOT_BOUND" };
+    const parsed = ResearchProgressCancelRequestSchema.safeParse({ reason: input.reason });
+    if (!parsed.success) return { kind: "REFUSED", status: 400, code: "RESEARCH_PROGRESS_INVALID", message: "Invalid Research progress request.", details: null };
+    try {
+      const body = await this.progressService.cancel(user, scope, { runId: input.runId, reason: parsed.data.reason, requestId: input.requestId });
+      return { kind: "OK", status: 202, body: body as unknown as Record<string, unknown> };
     } catch (error) {
       return upstreamRefusal(error);
     }

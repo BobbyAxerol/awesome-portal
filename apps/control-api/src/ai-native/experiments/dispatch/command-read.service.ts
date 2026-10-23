@@ -13,6 +13,14 @@
  * verified link reads `link_verified: true`; a mismatch reads
  * `RUN_LINK_MISMATCH` (derived for this answer, attention only).
  *
+ * S6-B2 (F8-02, F8-03): the progress observation adds `native_status`, the
+ * native run status verbatim (`current.effective_status`, else the progress
+ * snapshot status); each sent attempt adds `preflight { expires_at_utc_ms,
+ * resource_estimate }` verbatim from the stored preflight manifest the
+ * attempt used (`preflightGet(scope, token)`, the S5 port's scope-only read of
+ * a stored preflight, one per distinct token; never a new preflight), or
+ * null when it cannot be read.
+ *
  * What it never does: persist anything on GET, re-map a native run status,
  * turn a 404 into absence of the run, read a run of the other runtime, or
  * keep the PortalUser.
@@ -42,10 +50,16 @@ import {
   type ReconcileRow,
 } from "../experiments.store";
 import { deriveEvidenceState, linkMatches, progressNative } from "./classify";
+// S6-B2 (F8-02): the native run status verbatim.
+import { nativeRunStatus } from "../compile.service";
 import { scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
 
-export function toAttempts(attempts: readonly DispatchAttemptRow[], outcomes: readonly DispatchOutcomeRow[]): AiNativeDispatchAttempt[] {
+/** S6-B2 (F8-03): the stored preflight facts of a token, verbatim. */
+export type AttemptPreflight = { expires_at_utc_ms: number | null; resource_estimate: Record<string, unknown> | null };
+
+export function toAttempts(attempts: readonly DispatchAttemptRow[], outcomes: readonly DispatchOutcomeRow[],
+  /* S6-B2 (F8-03) */ preflights: ReadonlyMap<string, AttemptPreflight> | null = null): AiNativeDispatchAttempt[] {
   return attempts.slice(-AI_NATIVE_EXPERIMENT_LIMITS.attemptsMax).map((attempt) => {
     const own = outcomes.filter((row) => row.attempt_id === attempt.attempt_id);
     const outcome = own.find((row) => row.late) ?? own[0] ?? null;
@@ -61,8 +75,28 @@ export function toAttempts(attempts: readonly DispatchAttemptRow[], outcomes: re
         retry_after_seconds: outcome.retry_after_seconds, late: outcome.late, run_id: outcome.run_id, replayed: outcome.replayed, upstream: outcome.upstream_body,
         at_utc_ms: outcome.at_utc_ms,
       } : null,
+      ...(preflights ? { preflight: attempt.preflight_token !== null ? preflights.get(attempt.preflight_token) ?? null : null } : {}),
     };
   });
+}
+
+/** S6-B2 (F8-03): one scope-only read per distinct preflight token of a sent attempt; anything unreadable is absent (null), never invented. */
+async function storedPreflights(admission: AiNativeRunAdmission, scope: ReturnType<typeof scopeOf>, attempts: readonly DispatchAttemptRow[])
+  : Promise<Map<string, AttemptPreflight>> {
+  const tokens = [...new Set(attempts.slice(-AI_NATIVE_EXPERIMENT_LIMITS.attemptsMax).filter((row) => row.sent_at_utc_ms !== null && row.preflight_token !== null)
+    .map((row) => row.preflight_token as string))];
+  const out = new Map<string, AttemptPreflight>();
+  await Promise.all(tokens.map(async (token) => {
+    const read = await settledCall(() => admission.preflightGet(scope, token));
+    if (read.kind !== "OK" || read.body.preflight_token !== token) return;
+    const expires = read.body.expires_at_utc_ms;
+    const estimate = read.body.resource_estimate as unknown;
+    out.set(token, {
+      expires_at_utc_ms: typeof expires === "number" && Number.isSafeInteger(expires) && expires >= 0 ? expires : null,
+      resource_estimate: typeof estimate === "object" && estimate !== null && !Array.isArray(estimate) ? { ...(estimate as Record<string, unknown>) } : null,
+    });
+  }));
+  return out;
 }
 
 export function toReconcile(row: ReconcileRow): AiNativeReconcileReceipt {
@@ -101,6 +135,8 @@ export class AiNativeCommandReadService {
         attempts: await tx.attemptsOfCommand(commandId),
         outcomes: await tx.outcomesOfCommand(commandId),
         reconciles: await tx.reconcilesOfCommand(commandId, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax),
+        /* S6-B2 (DX-179): a revoked approval reads REVOKED here too. */
+        revokedAt: (await tx.revocationsOfApprovals([approval.approval_id]))[0]?.at_utc_ms ?? null,
       };
     });
     const now = this.clock.now();
@@ -126,7 +162,8 @@ export class AiNativeCommandReadService {
       const evidenceBody = evidence.kind === "OK" ? evidence.body : null;
       observation = {
         observed_at_utc_ms: observedAt,
-        progress: progressBody ? { native: progressNative(progressBody) } : { absence: "NOT_READABLE", reason: reasonOf(progress, "progress read failed") },
+        progress: progressBody ? { native: progressNative(progressBody), /* S6-B2 (F8-02) */ native_status: nativeRunStatus(progressBody).status }
+          : { absence: "NOT_READABLE", reason: reasonOf(progress, "progress read failed") },
         evidence: {
           state: deriveEvidenceState(progressBody, evidenceBody),
           native: evidenceBody ? { ...evidenceBody } : null,
@@ -134,11 +171,13 @@ export class AiNativeCommandReadService {
       };
       if (spec.kind === "OK") summary = this.withLink(summary, linkMatches(spec.body, facts.node) ? "MATCH" : "MISMATCH", facts.command, now);
     }
+    // S6-B2 (F8-03): the stored preflight facts of the sent attempts (same runtime only; a FIXTURE manifest is the canonical file).
+    const preflights = facts.command.runtime === this.admission.runtime ? await storedPreflights(this.admission, scopeOf(actor), facts.attempts) : new Map<string, AttemptPreflight>();
     const body = {
       ...summary,
       schema_version: "ai_native.command_read.v1" as const,
-      approval: toApproval(facts.approval, now),
-      attempts: toAttempts(facts.attempts, facts.outcomes),
+      approval: toApproval(facts.approval, now, facts.revokedAt),
+      attempts: toAttempts(facts.attempts, facts.outcomes, preflights),
       reconciles: facts.reconciles.map(toReconcile),
     };
     const { observed_at_utc_ms: _observedAt, ...stable } = observation;

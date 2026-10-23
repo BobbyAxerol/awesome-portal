@@ -1,0 +1,137 @@
+/**
+ * S6-B2 · `AI_NATIVE_DISPATCH_PACING` (DX-172, lead answer Q-02): AI-side
+ * pacing of new dispatches, never the governor.
+ *
+ * Active AI runs of the actor in the workspace = the actor's AI commands (any
+ * experiment, probe or batch) whose latest state is DISPATCHING or
+ * OUTCOME_UNKNOWN, READY under a live lease (a dispatch between its commit and
+ * its D3, S6-B2-F1 / BR-79), plus ADMITTED commands whose live native run
+ * status is not terminal. The status is read with `progress(user, scope, run)` inside the
+ * same user request, every read raced against one deadline
+ * (`AI_NATIVE_PACING_READ_TIMEOUT_MS`) and the request signal; a refusal, a
+ * failure, a timeout, an abort or a command of the other runtime is
+ * unreadable and counts as active (`PACING_STATUS_NOT_READABLE`). A new node
+ * may be dispatched while active < `AI_NATIVE_BATCH_MAX_ACTIVE` (default 1,
+ * `[SUY RA]`). The verdict lists the observed native status verbatim, the
+ * observation time and every candidate it looked at, so the caller's
+ * transaction can re-read the candidate set and defer when it changed.
+ *
+ * Terminal native statuses: COMPLETED and FAILED (`RS/progress.contract.ts:804`)
+ * and CANCELLED, which the progress read's `current.effective_status` also
+ * carries (`RS/progress.service.ts:153`; DX-S6-B2-2).
+ *
+ * What it never does: read a manual run or anything outside the actor's own
+ * AI commands, hold a slot, write a row (callers append the `pcr_` receipt
+ * inside their transaction), keep the PortalUser (an argument of one call;
+ * no read starts after the signal aborts), or claim anything about other
+ * actors or manual jobs (that is the upstream queue's job, BR-74, BR-12).
+ */
+
+import { Inject, Injectable } from "@nestjs/common";
+
+import type { ControlApiConfig } from "../../../config";
+import type { PortalUser } from "../../../domain";
+import { CONTROL_API_CONFIG } from "../../../tokens";
+import { AiNativeClock } from "../../clock";
+import { nativeRunStatus } from "../compile.service";
+import type { AiNativePacingActiveRun } from "../experiments.contract";
+import { effectiveCommandState, latestStateOf } from "../experiments.logic";
+import type { AiNativeDispatchPacing, AiNativePacingVerdict } from "../experiments.ports";
+import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "../experiments.store";
+import { raceDeadline, scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
+import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "./run-admission.port";
+
+export type PacingConfig = Partial<Pick<ControlApiConfig, "AI_NATIVE_BATCH_MAX_ACTIVE" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>;
+
+/** Native run statuses after which a run no longer occupies the actor's pacing slot. */
+export const PACING_TERMINAL_NATIVE: ReadonlySet<string> = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
+
+export const PACING_RUN_ACTIVE = "PACING_RUN_ACTIVE" as const;
+export const PACING_STATUS_NOT_READABLE = "PACING_STATUS_NOT_READABLE" as const;
+
+/** The pacing limit in force (setting, default 1). */
+export function pacingLimitOf(config: PacingConfig): number {
+  return config.AI_NATIVE_BATCH_MAX_ACTIVE ?? 1;
+}
+
+/**
+ * The verdict inside the request, bounded by the read timeout; a binding that
+ * throws or overruns is DEFER `PACING_STATUS_NOT_READABLE` (unreadable counts
+ * as active). The signal aborts in `finally`, so the binding never uses `user`
+ * after this call. Route 12 and route 9 use it; approve keeps B1's own copy.
+ */
+export async function boundedPacingVerdict(pacing: AiNativeDispatchPacing, user: PortalUser, actor: DispatchActor, config: PacingConfig, clock: AiNativeClock)
+  : Promise<AiNativePacingVerdict> {
+  const controller = new AbortController();
+  const fallback = (): AiNativePacingVerdict => ({ decision: "DEFER", reason_code: PACING_STATUS_NOT_READABLE, active: [], limit: pacingLimitOf(config),
+    observed_command_ids: [], observed_at_utc_ms: clock.now() });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<AiNativePacingVerdict>((resolve) => {
+    timer = setTimeout(() => resolve(fallback()), config.AI_NATIVE_PACING_READ_TIMEOUT_MS ?? 5_000);
+  });
+  try {
+    return await Promise.race([pacing.verdict(user, actor, controller.signal).catch(fallback), deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    controller.abort();
+  }
+}
+
+@Injectable()
+export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
+  constructor(
+    @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly store: AiNativeExperimentsStore,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Inject(CONTROL_API_CONFIG) private readonly config: PacingConfig,
+    @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: AiNativeRunAdmission,
+  ) {}
+
+  async verdict(user: PortalUser, actor: DispatchActor, signal: AbortSignal): Promise<AiNativePacingVerdict> {
+    const limit = pacingLimitOf(this.config);
+    const deadline = this.clock.now() + (this.config.AI_NATIVE_PACING_READ_TIMEOUT_MS ?? 5_000);
+    const now = this.clock.now();
+    const facts = await this.store.withActor(actor, "read", async (tx) => {
+      // S6-B2-F1 (BR-79): leased READY commands of any experiment of the actor count too.
+      const listed = [...await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId),
+        ...await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, now)];
+      const commands = listed.filter((row, index) => listed.findIndex((other) => other.command_id === row.command_id) === index);
+      return { commands, states: commands.length > 0 ? await tx.commandStates(commands.map((row) => row.command_id)) : [] };
+    });
+    const scope = scopeOf(actor);
+    const observations = await Promise.all(facts.commands.map(async (command): Promise<{ run: AiNativePacingActiveRun; active: boolean; unreadable: boolean } | null> => {
+      const latest = latestStateOf(command.command_id, facts.states);
+      if (!latest) return null;
+      const state = effectiveCommandState(command, latest, now);
+      const runId = facts.states.find((row) => row.command_id === command.command_id && row.run_id !== null)?.run_id ?? null;
+      if (state !== "ADMITTED") {
+        // DISPATCHING / OUTCOME_UNKNOWN: an intent may be out; READY under a live lease: a dispatch is on its way (S6-B2-F1). Active without a read.
+        const leasedReady = state === "READY" && command.lease_owner !== null && (command.lease_expires_at_utc_ms ?? 0) > now;
+        return state === "DISPATCHING" || state === "OUTCOME_UNKNOWN" || leasedReady
+          ? { run: { command_id: command.command_id, run_id: runId, state, native_status: null, observed_at_utc_ms: null }, active: true, unreadable: false }
+          : null;
+      }
+      const base = { command_id: command.command_id, run_id: runId, state };
+      if (runId === null || command.runtime !== this.admission.runtime || signal.aborted) {
+        return { run: { ...base, native_status: null, observed_at_utc_ms: null }, active: true, unreadable: true };
+      }
+      const read = await raceDeadline(settledCall(() => this.admission.progress(user, scope, runId)), deadline - this.clock.now(), signal);
+      const observedAt = this.clock.now();
+      if (!read.done || read.result.kind !== "OK") return { run: { ...base, native_status: null, observed_at_utc_ms: null }, active: true, unreadable: true };
+      const status = nativeRunStatus(read.result.body).status;
+      if (status === null) return { run: { ...base, native_status: null, observed_at_utc_ms: observedAt }, active: true, unreadable: true };
+      return { run: { ...base, native_status: status, observed_at_utc_ms: observedAt }, active: !PACING_TERMINAL_NATIVE.has(status), unreadable: false };
+    }));
+    const seen = observations.filter((row): row is NonNullable<typeof row> => row !== null);
+    const active = seen.filter((row) => row.active);
+    const readableActive = active.filter((row) => !row.unreadable).length;
+    const decision = active.length < limit ? "DISPATCH" as const : "DEFER" as const;
+    return {
+      decision,
+      reason_code: decision === "DISPATCH" ? null : readableActive >= limit ? PACING_RUN_ACTIVE : PACING_STATUS_NOT_READABLE,
+      active: active.map((row) => row.run).slice(0, 8),
+      limit,
+      observed_command_ids: facts.commands.map((row) => row.command_id),
+      observed_at_utc_ms: this.clock.now(),
+    };
+  }
+}
