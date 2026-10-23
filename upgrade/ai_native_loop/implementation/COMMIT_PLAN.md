@@ -134,9 +134,11 @@ Input: `patches/s5-over-39d139b6.patch`, sha256-16 `10c56f83e77a4af5`, 71 `diff`
 
 | # | Commit subject (from `commit_plan_s5.py`) | SHA |
 |---|---|---|
-| S5-1 | `feat(ai-native): experiments, plans, approval and dispatch command contracts (ANX-05)` | pending |
-| S5-2 | `feat(ai-native): experiment domain, plan compile, one approval per exact plan and agent tools (ANX-05)` | pending |
-| S5-3 | `feat(ai-native): synchronous dispatch, outcome classification, reconcile and command read (ANX-05)` | pending |
-| S5-4 | `feat(ai-native): screen 04 Verify with Budget summary and Stop agent, entries from 02 and 03 (ANX-05)` | pending |
-| S5-5 | `test(ai-native): ANX-05 lanes (experiments, dispatch, fault matrix, crash windows, screen 04)` | pending |
-| S5-6 | `docs(ai-native): ANX-05 report, decisions DX-139..165, gaps BR-63..71` | pending |
+| S5-1 | `feat(ai-native): experiments, plans, approval and dispatch command contracts (ANX-05)` | `f7f6ff6f` |
+| S5-2 | `feat(ai-native): experiment domain, plan compile, one approval per exact plan and agent tools (ANX-05)` | `75e17634` |
+| S5-3 | `feat(ai-native): synchronous dispatch, outcome classification, reconcile and command read (ANX-05)` | `64d652a5` |
+| S5-4 | `feat(ai-native): screen 04 Verify with Budget summary and Stop agent, entries from 02 and 03 (ANX-05)` | `416d067e` |
+| S5-5 | `test(ai-native): ANX-05 lanes (experiments, dispatch, fault matrix, crash windows, screen 04)` | `a1eb5d7b` |
+| S5-6 | `docs(ai-native): ANX-05 report, decisions DX-139..165, gaps BR-63..71` | `2296492f` |
+
+Ran on the server 2026-10-23: 6 commits `f7f6ff6f..2296492f` over `39d139b6`, scope guard over the range 78 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
