@@ -104,3 +104,13 @@ Decisions: DX-01…DX-134 plus the package rows. Gaps: BR-00…BR-58 (BR-55/56 c
 
 Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 
+
+## ANX-05 S5 · added 2026-10-23 · experiments, plans, approval, synchronous dispatch, reconcile, screen 04 Verify
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `patches/s5-over-39d139b6.patch` | Opus 5.5 (S5-B1, S5-B2, S5-D1, S5-A1 + A1-F2, lead DX-159…165) | 71 files over `39d139b6`, +18 640 −92; sha256-16 `10c56f83e77a4af5` | scope guard 71 rows PASS |
+| control-api `experiments/**`, `experiments/dispatch/**`, migration 151, additive shared files | S5-B1, S5-B2 | experiments/plans/approval, synchronous dispatch, classifier, reconcile, command read | server DB lane 452 passed, 0 skipped |
+| `test/ai-native-*` fault matrix and crash windows | S5-D1 | F1–F14, W1–W5 on two pools | server DB lane |
+| frontend `screens/VerifyProbe.tsx`, `state/verify.ts`, `api/experimentsClient.ts`, 02/03 entries | S5-A1 | screen 04 Verify | 355 passed; PV9 rounds 1–2 |
+| `phase-reports/ANX-05.md`, `ANX-00_DECISIONS.md` DX-139…DX-165, `INTEGRATION_GAPS.md` BR-63…BR-71, `F8_TODO.md`, `COMMIT_PLAN.md` "S5", `commit_plan_s5.py` | lead | S5 documentation | — |

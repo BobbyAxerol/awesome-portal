@@ -67,6 +67,15 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-60 | Default pins or a per-revision contract read (`GET drafts/{id}/revisions/{rid}/contract`), so the first preview does not send `{}` and Inputs are evaluated before a preview | before ANX-04 is accepted | screens 02/03 | **OPEN · B_CONTRACT** (thanhvuong): first preview sends `{}`; Inputs NOT_EVALUATED before any preview |
 | BR-61 | Read the latest validation of a revision (`GET authoring/validations?draft_id&revision_id`, or `validation_id` on the draft_validation axis) | before ANX-04 is accepted | screens 02/03 | **OPEN · B_CONTRACT** (thanhvuong): after a reload a FAIL / EXPIRED record shows a typed absence plus the server reason |
 | BR-62 | Structured line/span on a FAIL gate from the analyser | before ANX-04 is accepted | screens 02/03 | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the line appears only inside the verbatim upstream message |
+| BR-63 | Stranded durable intent: after 503 TRANSPORT_UNKNOWN / 502 UPSTREAM_REJECTED / a crash after the intent insert, the upstream run row exists QUEUED but its id was never returned; a same-intent re-POST recovers it only inside the 600 s preflight TTL because admission runs before the replay lookup | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): reconcile replays while the stored preflight is fresh, else UNKNOWN `LOOKUP_UNAVAILABLE_BR14` (F8-10) |
+| BR-64 | Agent-path admission reads (setup options, atlas, catalog, progress) without a PortalUser, or a reviewed bounded delegated permit | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): agent writes DRAFT plans only; the user compiles; snapshot evidence NOT_OBSERVED |
+| BR-65 | Service entry for run setup options and window suggestions (controller-private today) | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the compiler and the REAL preflight mirror the controller composition behind parity tests |
+| BR-66 | Dev cell for VS-B: five research flags on, a dispatching portal-api / NATS / worker, an ADMIN test identity in the AI Native workspace, the imported adapter binding | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST + B_DEPLOY** (Bobby): FIXTURE runtime; every real row NOT_RUN; ANX-05 exit gate NOT_MET |
+| BR-67 | Distinct native code for an intent conflict (today collapsed into RESEARCH_RUN_CREATE_INVALID) | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): classified OUTCOME_UNKNOWN; messages never parsed |
+| BR-68 | SSE for experiment and command transitions | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · T_IN_SCOPE** (thanhvuong): the frontend polls GET commands/{id} with ETag |
+| BR-69 | Canonical fixtures for an admitting preflight, a run-create response and a full progress read | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): the FIXTURE runtime always ends FAILED_BEFORE_ADMISSION |
+| BR-70 | AbortSignal (or a delegated create) on upstream run create, so no PortalUser stays referenced by an in-flight create after our timeout | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · Q_UPSTREAM_REQUEST** (Bobby): we store nothing and start no new call after the abort |
+| BR-71 | A human-only path to a READY plan: a windows input on screen 04 or upstream window suggestions | before ANX-05 is accepted | S5 experiments / dispatch | **OPEN · DECISION** (thanhvuong + Bobby): every 03 / 02 / picker entry lands INCOMPLETE PROBE_WINDOWS_REQUIRED; only an agent DRAFT with windows reaches READY (F8-01) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -823,4 +832,139 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: see the table row
   acceptance_test_ref: S4 wave 2 frontend tests
+- gap_id: BR-63
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "reconcile replays while the stored preflight is fresh, else UNKNOWN `LOOKUP_UNAVAILABLE_BR14` (F8-10)"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-64
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "agent writes DRAFT plans only; the user compiles; snapshot evidence NOT_OBSERVED"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-65
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "the compiler and the REAL preflight mirror the controller composition behind parity tests"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-66
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST + B_DEPLOY
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "FIXTURE runtime; every real row NOT_RUN; ANX-05 exit gate NOT_MET"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-67
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "classified OUTCOME_UNKNOWN; messages never parsed"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-68
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "the frontend polls GET commands/{id} with ETag"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-69
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "the FIXTURE runtime always ends FAILED_BEFORE_ADMISSION"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-70
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "we store nothing and start no new call after the abort"
+  acceptance_test_ref: S5 specs
+- gap_id: BR-71
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong + Bobby
+  category: DECISION
+  upstream_contract_ref:
+    - S5: see phase-reports/ANX-05.md
+  consumer_operation: S5 experiments / dispatch / screen 04
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-05.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "every 03 / 02 / picker entry lands INCOMPLETE PROBE_WINDOWS_REQUIRED; only an agent DRAFT with windows reaches READY (F8-01)"
+  acceptance_test_ref: S5 specs
 ```

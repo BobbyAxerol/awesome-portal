@@ -14,6 +14,8 @@ S4 wave 1 (ANX-04 drafts, previews, authoring, preview sandbox, ChartAdapter, 20
 
 S4 wave 2 (ANX-04 screen 02 Path A, screen 03 Refine, 2026-10-23): patch `patches/s4w2-over-a8494f10.patch` (sha256-16 `488f3a556182f245`, 29 files) over `a8494f10`, 4 commits from `commit_plan_s4w2.py`, commits `35247ee3..f889f3c5` pushed 2026-10-23, guard over the range 36 rows PASS; frontend 21 files 333 passed on the Mac and the server, scope guard 29 rows PASS; PV8 browser rounds 1–3 over a stub API; status stays READY.
 
+S5 (ANX-05 experiments, plans, one approval per exact plan, synchronous dispatch, reconcile, screen 04 Verify, 2026-10-23): patch `patches/s5-over-39d139b6.patch` (sha256-16 `10c56f83e77a4af5`, 71 files) over `39d139b6`, 6 commits from `commit_plan_s5.py`, commits pending; server DB lane 21 files 452 passed 0 skipped, worker suites Ran 83 / Ran 52, frontend 355, contracts 516 match, scope guard 71 rows PASS; PV9 browser rounds over a stub API; ANX-05 exit gate NOT_MET pending BR-66 (dev cell); status stays READY.
+
 ```yaml
 schema_version: ai_native.start_receipt.v1
 status: READY
