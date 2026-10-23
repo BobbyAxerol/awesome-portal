@@ -124,3 +124,14 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | control-api `experiments/dispatch/**` (pacing, gates, dispatch-remaining, controls, revoke, run-cancel) | S6-B2 | one node per request, pacing, controls, revoke, cancel | VS-C fault matrix PASS |
 | frontend `state/verifyBatch.ts`, `screens/VerifyBatch.tsx`, batch mode in `screens/VerifyProbe.tsx` | S6-A1 | screen 04 batch | 372 passed; PV10 round 1 |
 | `phase-reports/ANX-06.md`, `ANX-00_DECISIONS.md` DX-166…DX-198, `INTEGRATION_GAPS.md` BR-72…BR-80, `F9_TODO.md`, `COMMIT_PLAN.md` "S6", `commit_plan_s6.py` | lead | S6 documentation | — |
+
+## ANX-07 S7 · added 2026-10-23 · readout / lineage: reviews, decisions, lineage, packs, compaction, capsules, screens 05 / 06
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `patches/s7-over-80107131.patch` | Opus 5.5 (S7-B1, S7-B2 + B2-F1, S7-A2, S7-A1 + A-F1, lead DX-226…232) | 112 files over `80107131`, +23 969 −250; sha256-16 `8e8feee65793fe07` | scope guard 112 rows PASS |
+| control-api `memory/**`, widened `profile/**` / `drafts/**`, migration 153 | S7-B1 | readout, reviews, decisions, retraction, lineage, child context | server DB lane 598 passed |
+| control-api `context/**`, `capsules/**`, migration 154, gateway hunks | S7-B2 | packs, subsets, compaction, cache hints, capsules | policy matrix pinned unchanged |
+| frontend S7 mode in `screens/ReadResults.tsx`, `state/readout.ts` | S7-A2 | screen 05 readout / review / lesson / decision card | 420 passed; PV11 |
+| frontend `screens/NextVersion.tsx`, `screens/LineageDock.tsx`, `state/nextVersion.ts`, `routes.ts` | S7-A1 | screen 06 Next version | PV11 rounds 1–2 |
+| `phase-reports/ANX-07.md`, `ANX-00_DECISIONS.md` DX-199…DX-232, `INTEGRATION_GAPS.md` BR-81…BR-94, `F10_TODO.md`, `COMMIT_PLAN.md` "S7", `commit_plan_s7.py` | lead | S7 documentation | — |

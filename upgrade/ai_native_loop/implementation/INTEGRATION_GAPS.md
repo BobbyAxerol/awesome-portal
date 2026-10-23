@@ -85,6 +85,20 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-78 | Persisted view-context selection (session + view_context_id → selected experiment/node; agent `UI_SELECTION` component) | before the agent reads the user's selected node | S6 selection | **OPEN · T_IN_SCOPE**: selection by snapshot query only; agent scope by pins |
 | BR-80 | Bounded run-status list or stored terminal marker for the actor's AI runs | before pacing runs on long histories | S6 pacing | **OPEN · Q_UPSTREAM_REQUEST**: pacing reads every ADMITTED AI command of the actor (cost grows with history) |
 | BR-79 | Store read of the actor's leased READY commands for pacing | — | S6 pacing | **CLOSED IN SCOPE** (DX-194, 2026-10-23) |
+| BR-81 | Evidence-ready signal for AI Native (scope-only progress / evidence event or read) so a review can be triggered without a held PortalUser (extends BR-20) | before automatic reviews | S7 reviews | **OPEN · Q_UPSTREAM_REQUEST**: reviews only on the user's request once a session read reports evidence AVAILABLE |
+| BR-82 | Real bridge for model-written compaction summaries, review quality evaluation, native cache receipts and cost per task (extends BR-10) | S8 | S7 context / reviews | **OPEN · P_CONTRACT_DEPENDENCY**: deterministic compaction; review prose UNVERIFIED; cache counters null + UNKNOWN |
+| BR-83 | Capsule export to a provider or external recipient, and capsule import | ANX-08 | S7 capsules | **OPEN · DECISION (thanhvuong + Bobby)**: WORKSPACE_DOWNLOAD refs-only manifest, provider egress NONE |
+| BR-84 | Core idea and invariant profile entries with user approval and revision | before 05 / 06 show core idea | S7 profile | **OPEN · T_IN_SCOPE**: `NOT_RECORDED` rows on 05 / 06 |
+| BR-85 | Research branch object (session branch with context, exposure across threads, `tasks.control BRANCH`) | before Branch is offered | S7 06 | **OPEN · T_IN_SCOPE**: child draft + inherited exposure; Branch disabled with its reason |
+| BR-86 | VS-E entry actions inside the protected Research screens (`Discuss this run`, `Review this branch`, return context) | before Research hands off to AI Native | S7 entries | **OPEN · Q_UPSTREAM_REQUEST**: AI Native entries only from its own screens |
+| BR-87 | Hub read of a stated evidence revision (or revision history) | before older findings can be re-checked | S7 finding checks | **OPEN · Q_UPSTREAM_REQUEST**: `FINDING_REVISION_STALE` for a moved revision |
+| BR-88 | Bobby confirms the real bridge offers `reviews.submit` to REVIEW tasks (task-kind tool subsets on the bridge side) | S8 | S7 reviews | **OPEN · P_CONTRACT_DEPENDENCY**: the plan carries the REVIEW subset and its ref (DX-227); the executor and the gateway subset check refuse it elsewhere |
+| BR-89 | Scope-only native run status read so the EXECUTION diagnosis can report OK | before EXECUTION can read OK | S7 readout | **OPEN · Q_UPSTREAM_REQUEST**: EXECUTION diagnosis never OK, typed reason |
+| BR-94 | Product paths for ANALYSIS / AUTHORING / EXPERIMENT task kinds (every user send is a CHAT task) | before those packs are live | S7 context packs | **OPEN · T_IN_SCOPE**: CHAT pack and full catalog for sends; REVIEW pack for reviews |
+| BR-90 | R2 rows for the S7 routes | — | S7 ledger | **CLOSED** (lead task, DX-232) |
+| BR-91 | Bridge request pack / catalog refs follow the compiled plan | — | S7 gateway | **CLOSED IN SCOPE** (DX-227) |
+| BR-92 | REVIEW packs and subset live for reviews | — | S7 reviews | **CLOSED IN SCOPE** (DX-227) |
+| BR-93 | Manifest / snapshot show the pack actually used | — | S7 context | **CLOSED IN SCOPE** (DX-227) |
 
 ## Blocks (schema `ai_native.integration_gap.v1`)
 
@@ -1096,4 +1110,154 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: "pacing reads every ADMITTED AI command of the actor (cost grows with history)"
   acceptance_test_ref: S6 specs
+- gap_id: BR-81
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 reviews
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "reviews only on the user's request once a session read reports evidence AVAILABLE"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-82
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 context / reviews
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "deterministic compaction; review prose UNVERIFIED; cache counters null + UNKNOWN"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-83
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong + Bobby
+  category: DECISION
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 capsules
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "WORKSPACE_DOWNLOAD refs-only manifest, provider egress NONE"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-84
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 profile
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "`NOT_RECORDED` rows on 05 / 06"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-85
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 06
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "child draft + inherited exposure; Branch disabled with its reason"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-86
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 entries
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "AI Native entries only from its own screens"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-87
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 finding checks
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "`FINDING_REVISION_STALE` for a moved revision"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-88
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: P_CONTRACT_DEPENDENCY
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 reviews
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "the plan carries the REVIEW subset and its ref (DX-227); the executor and the gateway subset check refuse it elsewhere"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-89
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: QUANTBT
+  category: Q_UPSTREAM_REQUEST
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 readout
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "EXECUTION diagnosis never OK, typed reason"
+  acceptance_test_ref: S7 specs
+- gap_id: BR-94
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: thanhvuong
+  category: T_IN_SCOPE
+  upstream_contract_ref:
+    - S7: see phase-reports/ANX-07.md
+  consumer_operation: S7 context packs
+  expected_capability: see the table row
+  observed_response_or_missing_contract: see the table row
+  minimal_reproduction: see phase-reports/ANX-07.md
+  requested_upstream_change: "[ĐỀ XUẤT] see the table row"
+  affected_actions: []
+  safety_behavior_until_resolved: "CHAT pack and full catalog for sends; REVIEW pack for reviews"
+  acceptance_test_ref: S7 specs
 ```

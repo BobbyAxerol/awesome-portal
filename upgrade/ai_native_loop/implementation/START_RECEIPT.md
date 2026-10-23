@@ -18,6 +18,8 @@ S5 (ANX-05 experiments, plans, one approval per exact plan, synchronous dispatch
 
 S6 (ANX-06 mini batch: compiler, exact reuse, pacing, Run the rest, pause / resume, revoke, cancel, screen 04 batch, 2026-10-23): patch `patches/s6-over-01da24d0.patch` (sha256-16 `e8013442d998ba78`, 76 files) over `01da24d0`, 6 commits from `commit_plan_s6.py`, commits `ea810cad..d3e2d9e2` (6), guard over the range 83 rows PASS; server DB lane 25 files 519 passed 0 skipped, frontend 372, contracts 516 match, scope guard 76 rows PASS; PV10 browser round over a stub API; ANX-06 exit gate NOT_MET pending BR-66; status stays READY.
 
+S7 (ANX-07 readout / lineage: reviews, decisions, lineage, packs, compaction, capsules, screens 05 / 06, 2026-10-23): patch `patches/s7-over-80107131.patch` (sha256-16 `8e8feee65793fe07`, 112 files) over `80107131`, 6 commits from `commit_plan_s7.py`, commits pending; server DB lane 31 files 598 passed 0 DB skipped, frontend 420, contracts 516 match, scope guard 112 rows PASS; PV11 browser rounds over a stub API; ANX-07 exit gate NOT_MET pending BR-04 / BR-10; status stays READY.
+
 ```yaml
 schema_version: ai_native.start_receipt.v1
 status: READY
