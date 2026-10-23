@@ -70,6 +70,16 @@ export const AiNativeDispatchAttemptIdSchema = aiNativeId("dsa");
 export const AiNativeReconcileIdSchema = aiNativeId("rcl");
 /** S5-B1: a QuantBT run id exactly as the run authority publishes it (`RS/run-create.contract.ts:82`); never minted here. */
 export const AiNativeQuantbtRunIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
+/*
+ * S6-B1 (DX-186): reuse verification receipt, experiment dispatch control,
+ * approval revocation, dispatch pacing receipt and run cancel receipt keep the
+ * generic three-letter grammar. None of them is ever minted by the browser.
+ */
+export const AiNativeReuseVerificationIdSchema = aiNativeId("ruv");
+export const AiNativeExperimentControlIdSchema = aiNativeId("ctl");
+export const AiNativeApprovalRevocationIdSchema = aiNativeId("rvk");
+export const AiNativePacingReceiptIdSchema = aiNativeId("pcr");
+export const AiNativeRunCancelIdSchema = aiNativeId("rcx");
 
 /** Opaque server-resolved reference (bridge `ref` grammar). Never a URL or path. */
 export const AiNativeRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
@@ -123,6 +133,9 @@ export const AiNativeEffectClassSchema = z.enum(["CHAT", "READ_AUTHORIZED", "CON
   /* S5-B1 (DX-153, DX-154): prepare an experiment plan (model allowed, Ask + Build); approve + dispatch (a person only, never self-granted).
      Placed before the S4 values so the S3 (index 5) and S4 (last three) contract guards keep their positions. */
   "PREPARE_EXPERIMENT", "APPROVE_DISPATCH",
+  /* S6-B1 (DX-185, DX-186): cancel a linked QuantBT run (a person only, never self-granted); inserted after APPROVE_DISPATCH and before
+     the S4 values so the S3 (index 5) and S4 (last three) contract guards keep their positions. */
+  "RUN_CONTROL",
   /* S4-B1 (DX-127): a preview of a candidate, a structured source proposal, a DRAFT registration (user action only). */
   "PREVIEW_CANDIDATE", "PROPOSE_CHANGE", "REGISTER_DRAFT"]);
 export const AiNativeUsageAvailabilitySchema = z.enum(["REPORTED", "PARTIAL", "NOT_REPORTED", "UNKNOWN"]);
@@ -196,6 +209,17 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED",
   "AI_NATIVE_REASON_RETRY_NOT_YET",
   "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE",
+  /* S6-B1 (DX-186): batch, pacing, controls, revoke and in-04 cancel affordances. */
+  "AI_NATIVE_REASON_DISPATCH_PAUSED",
+  "AI_NATIVE_REASON_NOT_PAUSED",
+  "AI_NATIVE_REASON_APPROVAL_REVOKED",
+  "AI_NATIVE_REASON_PACING_RUN_ACTIVE",
+  "AI_NATIVE_REASON_NOTHING_REMAINING",
+  "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED",
+  "AI_NATIVE_REASON_REUSE_UNAVAILABLE",
+  "AI_NATIVE_REASON_STEER_NOT_APPLICABLE",
+  "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE",
+  "AI_NATIVE_REASON_RUN_TERMINAL",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -221,6 +245,15 @@ export const AiNativeActionIdSchema = z.enum([
   "preview.request",
   "authoring.validate",
   "alpha.register_draft",
+  /* S6-B1 (DX-186): `experiments.steer` and `experiments.review_remaining` are also model tools (DRAFT plans only); the five others are
+     Portal actions of a person. Placed before the S5 block so the S5 tail guard (the last four ids) keeps its position (DX-S6-B1-2). */
+  "experiments.steer",
+  "experiments.review_remaining",
+  "experiments.dispatch_remaining",
+  "experiments.pause_dispatch",
+  "experiments.resume_dispatch",
+  "approvals.revoke",
+  "research.cancel_run",
   /* S5-B1 (DX-153, DX-154): `experiments.prepare` is also a model tool (DRAFT plans only); the three others are Portal actions of a person. */
   "experiments.prepare",
   "experiments.approve",
@@ -353,6 +386,25 @@ export const AI_NATIVE_ERROR_CODES = [
   "EXPERIMENT_SOURCE_INVALID",
   "PROBE_PINS_INVALID",
   "PLAN_SETUP_UNAVAILABLE",
+  /* S6-B1 (S6_COMMON §Error codes, incl. S6-B2's dispatch, control, revoke and cancel codes): batches. */
+  "AI_NATIVE_BATCH_NOT_ENABLED",
+  "AI_NATIVE_RUN_CANCEL_NOT_ENABLED",
+  "APPROVAL_NOT_READABLE",
+  "STEER_NOT_APPLICABLE",
+  "REMAINING_NOT_APPLICABLE",
+  "REUSE_UNAVAILABLE",
+  "RUN_BUDGET_EXHAUSTED",
+  "NOTHING_TO_DISPATCH",
+  "DISPATCH_PACING_ACTIVE",
+  "DISPATCH_PAUSED",
+  "APPROVAL_REVOKED",
+  "APPROVAL_NOT_REVOCABLE",
+  "CONTROL_SEQ_CONFLICT",
+  "CONTROL_NOT_APPLICABLE",
+  "RUN_CANCEL_NOT_APPLICABLE",
+  "RUN_CANCEL_REFUSED",
+  "BATCH_SPEC_INVALID",
+  "STEER_SELECTION_INVALID",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -462,7 +514,8 @@ export const AiNativeActionAffordanceSchema = z.object({
   reason_code: AiNativeActionReasonCodeSchema,
   reason_detail: z.string().min(1).max(240).optional(),
   required_inputs: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/)).max(16),
-  approval_requirement: z.enum(["NONE", "CONFIRMATION", "APPROVAL"]),
+  /* S6-B1 (DX-177, DX-186): `NEW_APPROVAL_BEFORE_DISPATCH` = the action writes a new plan revision that needs its own approval. */
+  approval_requirement: z.enum(["NONE", "CONFIRMATION", "APPROVAL", "NEW_APPROVAL_BEFORE_DISPATCH"]),
   effect_class: AiNativeEffectClassSchema,
   cost_summary: z.string().min(1).max(240).nullable(),
   navigation_target: AiNativeNavigationTargetSchema.nullable(),
@@ -478,6 +531,13 @@ export const AiNativeSelectedSchema = z.object({
   run_ref: AiNativeRefSchema.nullable(),
   lane: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).nullable(),
   revision: z.string().min(1).max(160).nullable(),
+  /* S6-B1 (DX-184): the selected experiment scope (snapshot query `experiment_id` / `node_id`, else the latest experiment); never persisted (BR-78). */
+  experiment_id: AiNativeExperimentIdSchema.optional(),
+  plan_revision_id: AiNativePlanRevisionIdSchema.optional(),
+  node_id: AiNativePlanNodeIdSchema.optional(),
+  selection_source: z.enum(["EXPLICIT", "LATEST_EXPERIMENT"]).optional(),
+  /** An explicit selection that could not be read falls back silently; existence is never disclosed. */
+  selection_absence: z.enum(["SELECTION_NOT_READABLE"]).nullable().optional(),
 }).strict();
 
 /**
@@ -574,6 +634,8 @@ export const AiNativeNodeAxisSchema = z.object({
 export const AiNativeRunAxisSchema = z.object({
   run_id: AiNativeQuantbtRunIdSchema,
   link_verified: z.boolean(),
+  /* S6-B1 (DX-184): REUSE = the selected node reuses this run (verified by requested-spec digest); COMMAND = linked from an upstream 202. */
+  link_kind: z.enum(["COMMAND", "REUSE"]).optional(),
 }).strict();
 /** Q-14: with a linked run the snapshot says NOT_OBSERVED (no upstream read per snapshot); never UNBOUND beside a run. */
 export const AiNativeEvidenceAxisSchema = z.enum(["UNBOUND", "NOT_OBSERVED"]);
@@ -586,12 +648,27 @@ export const AiNativeExperimentAxisSchema = z.object({
     admitted_new_runs: z.number().int().nonnegative().max(64),
     not_started_nodes: z.number().int().nonnegative().max(64),
     skipped_nodes: z.number().int().nonnegative().max(64),
+    /* S6-B1 (DX-181, D-13): additive parts so the counts sum to planned_nodes. */
+    unresolved_nodes: z.number().int().nonnegative().max(64).optional(),
+    failed_nodes: z.number().int().nonnegative().max(64).optional(),
   }).strict(),
   probe_allowance: z.object({
     used: z.number().int().nonnegative().max(1_000),
     limit: z.number().int().nonnegative().max(1_000),
   }).strict(),
   runtime: AiNativeExperimentRuntimeSchema,
+  /* S6-B1 (DX-182, DX-178, DX-183): session run budget, experiment dispatch control and the derived experiment task state. */
+  run_budget: z.object({
+    reserved: z.number().int().nonnegative().max(1_000),
+    charged: z.number().int().nonnegative().max(1_000),
+    limit: z.number().int().nonnegative().max(1_000),
+  }).strict().optional(),
+  dispatch_control: z.object({
+    state: z.enum(["ACTIVE", "PAUSED"]),
+    seq: z.number().int().nonnegative().max(INT32),
+  }).strict().optional(),
+  task_state: z.enum(["RUNNING", "WAITING_APPROVAL", "WAITING_RESOURCE", "PAUSED", "COMPLETED"]).nullable().optional(),
+  task_reason_code: AiNativeReasonCodeSchema.nullable().optional(),
 }).strict();
 
 /** Nine axes, never one enum. ANX-01 pinned every axis except task; S4 and S5 widened them additively. */
@@ -621,7 +698,8 @@ export const AiNativeSnapshotAxesSchema = z.object({
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
-  kind: z.enum(["INTERACTION", "PROVIDER_FAILED", "STOPPED"]),
+  /* S6-B1 (DX-186): EXPERIMENT = the selected experiment has a node needing attention (ref = experiment id). */
+  kind: z.enum(["INTERACTION", "PROVIDER_FAILED", "STOPPED", "EXPERIMENT"]),
   ref: AiNativeRefSchema,
 }).strict();
 
@@ -894,6 +972,13 @@ export const AiNativeExperimentPlanCardSchema = z.object({
     reused_runs: z.number().int().nonnegative().max(64),
   }).strict(),
   runtime: AiNativeExperimentRuntimeSchema,
+  /* S6-B1 (DX-185): a batch plan card and the steer / remaining derivation it shows (no metric, no href). */
+  kind_detail: z.enum(["PROBE", "BATCH"]).optional(),
+  steer: z.object({
+    mode: z.enum(["STEER_ONLY", "STEER_FIRST", "STEER_CHEAPEST_ONLY", "STEER_CHEAPEST_FIRST", "REMAINING"]),
+    from_plan_revision_id: AiNativePlanRevisionIdSchema,
+    node_keys: z.array(z.string().regex(/^(probe|[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31})$/)).max(9).nullable(),
+  }).strict().nullable().optional(),
 }).strict();
 
 /** What a `tool.call.completed` event may carry as `card` (additive union on `kind`; S3-B1 adds `ANALYSIS_RECEIPT`, S4-B1 `PROPOSAL` and `PREVIEW_RECEIPT`, S5-B1 `EXPERIMENT_PLAN`). */
@@ -1436,6 +1521,9 @@ export const AiNativeSessionCreateV1ResponseSchema = AiNativeSessionCreateResult
 /** `GET /sessions/{sessionId}/snapshot` query. */
 export const AiNativeSessionSnapshotGetV1RequestSchema = z.object({
   view_context_id: AiNativeViewContextIdSchema.optional(),
+  /* S6-B1 (DX-184): explicit selected scope, checked server-side (membership + session ownership); unreadable falls back. */
+  experiment_id: AiNativeExperimentIdSchema.optional(),
+  node_id: AiNativePlanNodeIdSchema.optional(),
 }).strict();
 export const AiNativeSessionSnapshotGetV1ResponseSchema = AiNativeSessionSnapshotSchema;
 
@@ -2569,3 +2657,17 @@ export type AiNativeRunAxis = z.infer<typeof AiNativeRunAxisSchema>;
 export type AiNativeEvidenceAxis = z.infer<typeof AiNativeEvidenceAxisSchema>;
 export type AiNativeExperimentAxis = z.infer<typeof AiNativeExperimentAxisSchema>;
 export type AiNativeExperimentPlanCard = z.infer<typeof AiNativeExperimentPlanCardSchema>;
+
+// ------------------------------------------- S6-B1 · batch vocabulary types (ANX-06)
+
+/*
+ * S6 frozen contract (S6_COMMON DX-166…DX-190): the ids `ruv ctl rvk pcr rcx`,
+ * the RUN_CONTROL effect class, seven action ids, ten affordance reasons, the
+ * NEW_APPROVAL_BEFORE_DISPATCH requirement, the widened selected scope, run
+ * and experiment axes, the EXPERIMENT attention kind and eighteen error codes
+ * above are shared by the batch API (`experiments/experiments.contract.ts`,
+ * S6-B1) and the dispatch side (`experiments/dispatch/**`, S6-B2).
+ */
+export type AiNativeSelected = z.infer<typeof AiNativeSelectedSchema>;
+export type AiNativePendingAttention = z.infer<typeof AiNativePendingAttentionSchema>;
+export type AiNativeExperimentTaskState = NonNullable<AiNativeExperimentAxis["task_state"]>;

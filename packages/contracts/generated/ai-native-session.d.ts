@@ -873,7 +873,7 @@ export interface paths {
         };
         /**
          * Read an experiment
-         * @description The experiment with its plan revision headers, approvals and command summaries, from the database only (no upstream read, no compile). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         * @description The experiment with its plan revision headers, approvals and command summaries, from the database only (no upstream read, no compile). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. S6-B1 (DX-181…DX-184): adds the head node views, counts, run budget, dispatch control, derived task state, attention, pacing receipts, revocations and cancel receipts.
          */
         get: operations["aiNativeExperimentGetV1"];
         put?: never;
@@ -895,7 +895,7 @@ export interface paths {
         put?: never;
         /**
          * Compile a plan revision
-         * @description DX-142, DX-143: compare-and-set on expected_head_plan_revision_id; a moved head is 409 PLAN_HEAD_CONFLICT with details.current_head_plan_revision_id. Reads the eligibility (scope-only), the foundation atlas and dataset catalog on the caller's session and builds research.requested-spec.v1; never preflights. A setup read failure is 503 PLAN_SETUP_UNAVAILABLE with native fields. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         * @description DX-142, DX-143: compare-and-set on expected_head_plan_revision_id; a moved head is 409 PLAN_HEAD_CONFLICT with details.current_head_plan_revision_id. Reads the eligibility (scope-only), the foundation atlas and dataset catalog on the caller's session and builds research.requested-spec.v1; never preflights. A setup read failure is 503 PLAN_SETUP_UNAVAILABLE with native fields. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. S6-B1 (DX-168): spec may be a FIXED_WINDOW_BATCH (behind FEATURE_AI_NATIVE_BATCH, else 404 AI_NATIVE_BATCH_NOT_ENABLED): setup facts per distinct source, one requested spec per node, declared reuse verified by requested-spec digest + alpha version + COMPLETED; derive_from takes the copy path of a steer / remaining (no upstream read). More nodes than AI_NATIVE_BATCH_MAX_NODES is 422 BATCH_SPEC_INVALID.
          */
         post: operations["aiNativePlanCompileV1"];
         delete?: never;
@@ -935,7 +935,7 @@ export interface paths {
         put?: never;
         /**
          * Approve the exact plan (dispatch intent)
-         * @description DX-145, Q-02: checks the upstream dependency flags before any write (409 DISPATCH_DEPENDENCY_REQUIRED), then in one short transaction the head READY_TO_APPROVE revision, digest and node ids and the session probe allowance, and writes the approval + command (READY). Then the dispatch runs synchronously inside the request on the caller's principal, bounded by AI_NATIVE_DISPATCH_TIMEOUT_MS. 202 · dispatch intent · not a run: run is null; upstream failures are command states, not HTTP errors. A second approve of the same revision returns the existing approval (natural dedupe). Effect APPROVE_DISPATCH (a person only). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.
+         * @description DX-145, Q-02: checks the upstream dependency flags before any write (409 DISPATCH_DEPENDENCY_REQUIRED), then in one short transaction the head READY_TO_APPROVE revision, digest and node ids and the session probe allowance, and writes the approval + command (READY). Then the dispatch runs synchronously inside the request on the caller's principal, bounded by AI_NATIVE_DISPATCH_TIMEOUT_MS. 202 · dispatch intent · not a run: run is null; upstream failures are command states, not HTTP errors. A second approve of the same revision returns the existing approval (natural dedupe). Effect APPROVE_DISPATCH (a person only). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED. S6-B1 (DX-171, DX-172, DX-182): node_ids = the revision's EXECUTE nodes; before the transaction the declared reuse is re-verified (409 REUSE_UNAVAILABLE, nothing approved, never a fresh fallback) and AI-side pacing is read; in the transaction the session run budget (409 RUN_BUDGET_EXHAUSTED, nothing persisted); only the first EXECUTE node gets a command; pacing DEFER leaves it READY (PACING_RUN_ACTIVE) and sends nothing. The receipt adds batch.
          */
         post: operations["aiNativeExperimentApproveV1"];
         delete?: never;
@@ -1004,6 +1004,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/remaining-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review remaining work (new revision)
+         * @description S6-B1 DX-176 (C05 experiments.review_remaining): a new revision over the approved head (compare-and-set on expected_head_plan_revision_id): nodes whose parent command was sent (ADMITTED, DISPATCHING, OUTCOME_UNKNOWN, RUN_LINK_MISMATCH) or natively refused stay CARRIED with the same command key and are never executed again; REUSE nodes are copied with their receipt; not-started nodes, SKIPPED STEER_DEFERRED nodes and nodes settled by our own gate with nothing sent become EXECUTE again. No upstream read. Needs a new approval before dispatch. 409 PLAN_HEAD_CONFLICT, REMAINING_NOT_APPLICABLE; 422 STEER_SELECTION_INVALID. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).
+         */
+        post: operations["aiNativeRemainingPlanV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/steer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Steer the plan (new revision)
+         * @description S6-B1 DX-175: Cheapest check only / first (smallest total window span, ties by order) or explicit node keys; the new revision copies the head's compiled nodes (no upstream read): ONLY keeps the selection EXECUTE and skips the other not-started nodes (STEER_DEFERRED), FIRST reorders; nodes the parent already dispatched are CARRIED. Always a new digest and a new approval. Parent must be the head, READY_TO_APPROVE or approved: 409 STEER_NOT_APPLICABLE; 409 PLAN_HEAD_CONFLICT; 422 STEER_SELECTION_INVALID. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).
+         */
+        post: operations["aiNativePlanSteerV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the rest (one node per request)
+         * @description S6-B2 DX-173 (contract S6-B1): dispatches at most one eligible EXECUTE node of the head revision in dispatch order, synchronously inside the request (Q-02), under the dispatch and batch flags, a VALID head approval, not paused, not revoked, the run budget and AI-side pacing (one active AI run per actor, never the governor). 202 dispatch intent, not a run. 409 NOTHING_TO_DISPATCH, DISPATCH_PACING_ACTIVE (details.active_run_ids), DISPATCH_PAUSED, APPROVAL_EXPIRED, APPROVAL_REVOKED, PLAN_SUPERSEDED, RUN_BUDGET_EXHAUSTED, DISPATCH_DEPENDENCY_REQUIRED; nothing is written on a refusal. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable). When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.
+         */
+        post: operations["aiNativeExperimentDispatchRemainingV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause or resume dispatch
+         * @description S6-B2 DX-178 (contract S6-B1): append-only control under the experiment lock against expected_control_seq; the receipt is the backend acknowledgment and lists in-flight commands a pause cannot stop. Resume re-checks approval, run budget and unresolved commands and reports them; it never dispatches and never approves. Never cancels a run; not Stop agent. 409 CONTROL_SEQ_CONFLICT (details.current_control_seq), CONTROL_NOT_APPLICABLE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).
+         */
+        post: operations["aiNativeExperimentControlV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/approvals/{approvalId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an approval
+         * @description S6-B2 DX-179 (contract S6-B1): the approving actor only; one append-only revocation per approval; effective REVOKED; never-sent READY commands settle FAILED_BEFORE_ADMISSION APPROVAL_REVOKED (refunded); admitted runs continue. Revoke is not cancel. 404 APPROVAL_NOT_READABLE (neutral with 403); 409 APPROVAL_NOT_REVOCABLE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).
+         */
+        post: operations["aiNativeApprovalRevokeV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/commands/{commandId}/cancel-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the linked run
+         * @description S6-B2 DX-180 (contract S6-B1): behind FEATURE_AI_NATIVE_RUN_CANCEL (default off, REAL runtime only): the upstream cancel of the command's linked run in-process on the caller's session; the upstream research.progress-cancel.v1 body is stored verbatim in an append-only receipt; the command state never changes. 404 AI_NATIVE_RUN_CANCEL_NOT_ENABLED / COMMAND_NOT_READABLE; 409 COMMAND_SEQ_CONFLICT, RUN_CANCEL_NOT_APPLICABLE, RUN_CANCEL_REFUSED (details.native_status, native_code). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeCommandRunCancelV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1066,7 +1186,7 @@ export interface components {
          * @description ANX-01 subset of the effect classes (01_IA §18.1); later phases append values. S3-B1 appends ANALYZE_BOUNDED (analysis.execute, market.find_episodes). S4-B1 appends PREVIEW_CANDIDATE, PROPOSE_CHANGE and REGISTER_DRAFT (user action only). S5-B1 adds PREPARE_EXPERIMENT (experiments.prepare, Ask + Build) and APPROVE_DISPATCH (a person only, never self-granted), placed after ANALYZE_BOUNDED.
          * @enum {unknown}
          */
-        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED" | "PREPARE_EXPERIMENT" | "APPROVE_DISPATCH" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE" | "REGISTER_DRAFT";
+        EffectClass: "CHAT" | "READ_AUTHORIZED" | "CONTEXT_ONLY" | "TASK_CONTROL" | "APPLY_WORKSPACE" | "ANALYZE_BOUNDED" | "PREPARE_EXPERIMENT" | "APPROVE_DISPATCH" | "RUN_CONTROL" | "PREVIEW_CANDIDATE" | "PROPOSE_CHANGE" | "REGISTER_DRAFT";
         /**
          * @description REPORTED = every counter came from the provider. PARTIAL = some buckets missing (totals null). NOT_REPORTED = the provider reported nothing. UNKNOWN = no receipt yet.
          * @enum {unknown}
@@ -1173,7 +1293,7 @@ export interface components {
          * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch.
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -1182,19 +1302,18 @@ export interface components {
          * @description Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable).
          * @enum {unknown}
          */
-        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE";
+        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL";
         /** @description 01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check. */
         ActionAffordance: {
             action_id: components["schemas"]["ActionId"];
             target_ref: components["schemas"]["Ref"] | null;
-            context_revision: components["schemas"]["Revision"];
+            context_revision: number;
             enabled: boolean;
             reason_code: components["schemas"]["ActionReasonCode"];
-            /** @description Optional server sentence for a details disclosure; never parsed, never the only place the reason lives. */
             reason_detail?: string;
             required_inputs: string[];
-            /** @enum {unknown} */
-            approval_requirement: "NONE" | "CONFIRMATION" | "APPROVAL";
+            /** @enum {string} */
+            approval_requirement: "NONE" | "CONFIRMATION" | "APPROVAL" | "NEW_APPROVAL_BEFORE_DISPATCH";
             effect_class: components["schemas"]["EffectClass"];
             cost_summary: string | null;
             navigation_target: components["schemas"]["NavigationTarget"] | null;
@@ -1205,6 +1324,12 @@ export interface components {
             run_ref: components["schemas"]["Ref"] | null;
             lane: string | null;
             revision: string | null;
+            experiment_id?: components["schemas"]["AiNativeExperimentId"];
+            plan_revision_id?: components["schemas"]["AiNativePlanRevisionId"];
+            node_id?: components["schemas"]["AiNativePlanNodeId"];
+            /** @enum {string} */
+            selection_source?: "EXPLICIT" | "LATEST_EXPERIMENT";
+            selection_absence?: "SELECTION_NOT_READABLE" | null;
         };
         /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. */
         SnapshotAxes: {
@@ -1224,8 +1349,8 @@ export interface components {
             experiment?: components["schemas"]["AiNativeExperimentAxis"];
         };
         PendingAttention: {
-            /** @enum {unknown} */
-            kind: "INTERACTION" | "PROVIDER_FAILED" | "STOPPED";
+            /** @enum {string} */
+            kind: "INTERACTION" | "PROVIDER_FAILED" | "STOPPED" | "EXPERIMENT";
             ref: components["schemas"]["Ref"];
         };
         /**
@@ -1541,7 +1666,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -3417,6 +3542,8 @@ export interface components {
         AiNativeRunAxis: {
             run_id: components["schemas"]["AiNativeQuantbtRunId"];
             link_verified: boolean;
+            /** @enum {string} */
+            link_kind?: "COMMAND" | "REUSE";
         };
         /** @enum {string} */
         AiNativeEvidenceAxis: "UNBOUND" | "NOT_OBSERVED";
@@ -3429,12 +3556,26 @@ export interface components {
                 admitted_new_runs: number;
                 not_started_nodes: number;
                 skipped_nodes: number;
+                unresolved_nodes?: number;
+                failed_nodes?: number;
             };
             probe_allowance: {
                 used: number;
                 limit: number;
             };
             runtime: components["schemas"]["AiNativeExperimentRuntime"];
+            run_budget?: {
+                reserved: number;
+                charged: number;
+                limit: number;
+            };
+            dispatch_control?: {
+                /** @enum {string} */
+                state: "ACTIVE" | "PAUSED";
+                seq: number;
+            };
+            task_state?: ("RUNNING" | "WAITING_APPROVAL" | "WAITING_RESOURCE" | "PAUSED" | "COMPLETED") | null;
+            task_reason_code?: components["schemas"]["ReasonCode"] | null;
         };
         /** @description S5-B1 (DX-153): the card of experiments.prepare: question, keeps / changes / will_run lines and counts; no metric, no href, no upstream run id (HF-V1-21). */
         AiNativeExperimentPlanCard: {
@@ -3453,6 +3594,14 @@ export interface components {
                 reused_runs: number;
             };
             runtime: components["schemas"]["AiNativeExperimentRuntime"];
+            /** @enum {string} */
+            kind_detail?: "PROBE" | "BATCH";
+            steer?: {
+                /** @enum {string} */
+                mode: "STEER_ONLY" | "STEER_FIRST" | "STEER_CHEAPEST_ONLY" | "STEER_CHEAPEST_FIRST" | "REMAINING";
+                from_plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+                node_keys: string[] | null;
+            } | null;
         };
         AiNativeUpstreamDigest: string;
         AiNativePreflightToken: string;
@@ -3549,15 +3698,28 @@ export interface components {
         /** @description S5-B1: one NEW_QUANTBT_RUN node with the verbatim research.requested-spec.v1 body and its upstream digest (64 hex). */
         AiNativePlanNode: {
             node_id: components["schemas"]["AiNativePlanNodeId"];
-            /** @constant */
-            node_key: "probe";
-            /** @constant */
-            operation: "NEW_QUANTBT_RUN";
+            node_key: components["schemas"]["AiNativeNodeKey"];
+            operation: components["schemas"]["AiNativePlanNodeOperation"];
             /** @constant */
             profile_id: "p17.imported-signal-notional.v1";
             requested_spec: Record<string, never>;
             requested_spec_digest: components["schemas"]["AiNativeUpstreamDigest"];
             node_manifest_digest: components["schemas"]["Digest"];
+            config_key?: components["schemas"]["AiNativeBatchKey"] | null;
+            window_key?: components["schemas"]["AiNativeBatchKey"] | null;
+            disposition?: components["schemas"]["AiNativeNodeDisposition"];
+            dispatch_order?: number;
+            reuse?: {
+                run_id: components["schemas"]["AiNativeQuantbtRunId"];
+                verification: components["schemas"]["AiNativeReuseVerification"];
+            } | null;
+            carried_from?: {
+                plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+                node_id: components["schemas"]["AiNativePlanNodeId"];
+                command_id: components["schemas"]["AiNativeCommandId"];
+            } | null;
+            skip_reason?: string | null;
+            deliberate_rerun_of_run_id?: components["schemas"]["AiNativeQuantbtRunId"] | null;
         };
         /** @description S5-B1 (DX-142, DX-143): an immutable plan revision. DRAFT (agent, never compiled), INCOMPLETE or READY_TO_APPROVE (user compile); SUPERSEDED and CLOSED are derived. execution_manifest_digest is present exactly on READY_TO_APPROVE. A plan is not a run. */
         AiNativePlanRevision: {
@@ -3570,17 +3732,20 @@ export interface components {
             author: components["schemas"]["AiNativePlanAuthor"];
             compilation_status: components["schemas"]["AiNativePlanCompilationStatus"];
             derived: components["schemas"]["AiNativePlanDerived"];
-            spec: components["schemas"]["AiNativeProbeSpec"];
+            spec: components["schemas"]["AiNativeProbeSpec"] | components["schemas"]["AiNativeBatchSpec"];
             protocol: {
-                /** @constant */
-                kind: "FIXED_WINDOW_PROBE";
+                /** @enum {string} */
+                kind: "FIXED_WINDOW_PROBE" | "FIXED_WINDOW_BATCH";
                 fold_refs: string[];
             };
             nodes: components["schemas"]["AiNativePlanNode"][];
             missing: components["schemas"]["AiNativePlanMissing"][];
             refusals: components["schemas"]["AiNativePlanRefusal"][];
             comparability: components["schemas"]["AiNativeComparability"] | null;
-            comparability_absence_reason: "SINGLE_NODE_NO_COMPARATOR" | null;
+            comparability_absence_reason: ("SINGLE_NODE_NO_COMPARATOR" | "BATCH_SEE_COMPARISONS") | null;
+            comparisons?: components["schemas"]["AiNativeBatchComparison"][] | null;
+            stop_policy?: components["schemas"]["AiNativeStopPolicy"] | null;
+            interpretation_limits?: string[];
             budget: components["schemas"]["AiNativePlanBudget"];
             execution_manifest_digest: components["schemas"]["Digest"] | null;
             runtime: components["schemas"]["AiNativeExperimentRuntime"];
@@ -3679,6 +3844,12 @@ export interface components {
             preflight_token: components["schemas"]["AiNativePreflightToken"] | null;
             sent_at_utc_ms: number | null;
             outcome: components["schemas"]["AiNativeDispatchOutcome"] | null;
+            preflight?: {
+                expires_at_utc_ms: number | null;
+                resource_estimate: {
+                    [key: string]: unknown;
+                } | null;
+            } | null;
         };
         /** @enum {string} */
         AiNativeReconcileMethod: "RUN_ID_VERIFY" | "COMMAND_LOOKUP" | "SAME_INTENT_REPLAY" | "NONE";
@@ -3704,6 +3875,7 @@ export interface components {
                 native: {
                     [key: string]: unknown;
                 };
+                native_status?: string | null;
             } | {
                 /** @enum {string} */
                 absence: "NOT_READABLE" | "NOT_BOUND";
@@ -3757,6 +3929,14 @@ export interface components {
             };
             replayed: boolean;
             snapshot_revision?: number;
+            batch?: {
+                executable_nodes: number;
+                dispatched_node_ids: components["schemas"]["AiNativePlanNodeId"][];
+                deferred: {
+                    node_id: components["schemas"]["AiNativePlanNodeId"];
+                    reason_code: string;
+                }[];
+            } | null;
         };
         AiNativeExperimentCreateRequest: {
             session_id?: components["schemas"]["SessionId"];
@@ -3795,10 +3975,21 @@ export interface components {
             };
             as_of_utc_ms: number;
             etag: string;
+            ordinal?: number | null;
+            head_nodes?: components["schemas"]["AiNativeNodeView"][];
+            counts?: components["schemas"]["AiNativeExperimentCounts"];
+            run_budget?: components["schemas"]["AiNativeRunBudget"];
+            dispatch_control?: components["schemas"]["AiNativeDispatchControl"];
+            task_state?: components["schemas"]["AiNativeExperimentTaskState"] | null;
+            task_reason_code?: string | null;
+            attention?: components["schemas"]["AiNativeNodeAttention"][];
+            pacing?: components["schemas"]["AiNativePacingReceipt"][];
+            revocations?: components["schemas"]["AiNativeApprovalRevocation"][];
+            cancels?: components["schemas"]["AiNativeRunCancelSummary"][];
         };
         AiNativePlanCompileRequest: {
             expected_head_plan_revision_id: components["schemas"]["AiNativePlanRevisionId"] | null;
-            spec: components["schemas"]["AiNativeProbeSpecInput"];
+            spec: components["schemas"]["AiNativeProbeSpecInput"] | components["schemas"]["AiNativeBatchSpecInput"];
             idempotency_key: components["schemas"]["IdempotencyKey"];
         };
         AiNativeCommandReconcileRequest: {
@@ -3843,7 +4034,373 @@ export interface components {
                 retry_after_seconds?: number;
                 field_paths?: string[][];
                 current_command_seq?: number;
+                active_run_ids?: components["schemas"]["AiNativeQuantbtRunId"][];
+                run_budget?: components["schemas"]["AiNativeRunBudget"];
+                current_control_seq?: number;
+                node_keys?: components["schemas"]["AiNativeNodeKey"][];
             };
+        };
+        /** @description S6-B1 (DX-186): a reuse verification receipt id (ruv_). */
+        AiNativeReuseVerificationId: string;
+        /** @description S6-B1 (DX-186): an experiment dispatch control id (ctl_). */
+        AiNativeExperimentControlId: string;
+        /** @description S6-B1 (DX-186): an approval revocation id (rvk_). */
+        AiNativeApprovalRevocationId: string;
+        /** @description S6-B1 (DX-186): a dispatch pacing receipt id (pcr_). */
+        AiNativePacingReceiptId: string;
+        /** @description S6-B1 (DX-186): a run cancel receipt id (rcx_). */
+        AiNativeRunCancelId: string;
+        /** @description S6-B1 (DX-166): a config or window key of a batch spec. */
+        AiNativeBatchKey: string;
+        /** @description S6-B1 (DX-167): a batch node key <config_key>.<window_key>, stable across the revisions of one experiment. */
+        AiNativeBatchNodeKey: string;
+        /** @description S6-B1 (DX-167): any node key; the S5 probe node keeps probe. */
+        AiNativeNodeKey: string;
+        /**
+         * @description S6-B1 (DX-167): EXECUTE (new run, needs the approval), REUSE (declared reuse, no run, no command), CARRIED (keeps a parent's command key, never dispatched again), SKIPPED.
+         * @enum {string}
+         */
+        AiNativeNodeDisposition: "EXECUTE" | "REUSE" | "CARRIED" | "SKIPPED";
+        /**
+         * @description S6-B1 (DX-170): NEW_QUANTBT_RUN, or REUSE_RUN for a declared reuse.
+         * @enum {string}
+         */
+        AiNativePlanNodeOperation: "NEW_QUANTBT_RUN" | "REUSE_RUN";
+        /**
+         * @description S6-B1 (DX-170): VERIFIED only when requested-spec digest and alpha version equal the node's and the native status is COMPLETED; a near match is NOT_EXACT, never reuse.
+         * @enum {string}
+         */
+        AiNativeReuseOutcome: "VERIFIED" | "NOT_EXACT" | "NOT_COMPLETED" | "NOT_READABLE" | "NOT_VERIFIED_FIXTURE";
+        /** @description S6-B1 (DX-170): one append-only check of a declared reuse with the native fields verbatim; basis REQUESTED_SPEC_DIGEST, snapshot not re-resolved (BR-72). */
+        AiNativeReuseVerification: {
+            verification_id: components["schemas"]["AiNativeReuseVerificationId"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            outcome: components["schemas"]["AiNativeReuseOutcome"];
+            /** @constant */
+            basis: "REQUESTED_SPEC_DIGEST";
+            native: {
+                requested_spec_digest: string | null;
+                alpha_version_id: string | null;
+                status: string | null;
+                readiness: string | null;
+            };
+            checked_at_utc_ms: number;
+        };
+        /** @description S6-B1 (DX-166): one config of a batch: a registered source and its pins; the label is presentation, never in a digest. */
+        AiNativeBatchConfig: {
+            config_key: components["schemas"]["AiNativeBatchKey"];
+            source: components["schemas"]["AiNativeSourceRef"];
+            pins: components["schemas"]["AiNativeProbePins"];
+            label: string | null;
+        };
+        /** @description S6-B1 (DX-166): a config as a request may name it (pin count checked by the service). */
+        AiNativeBatchConfigInput: {
+            config_key: components["schemas"]["AiNativeBatchKey"];
+            source: components["schemas"]["AiNativeSourceRef"];
+            pins: components["schemas"]["AiNativeProbePinsInput"];
+            label: string | null;
+        };
+        /** @description S6-B1 (DX-166): one fixed window set (research.requested-spec.v1 windows, no folds). */
+        AiNativeBatchWindowSet: {
+            window_key: components["schemas"]["AiNativeBatchKey"];
+            windows: components["schemas"]["AiNativeProbeWindows"];
+        };
+        /** @description S6-B1 (DX-170): a declared exact reuse of one node by a run id. */
+        AiNativeBatchReuseDeclaration: {
+            node_key: components["schemas"]["AiNativeBatchNodeKey"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+        };
+        /**
+         * @description S6-B1 (DX-175, DX-176): how a revision derives from a compiled parent.
+         * @enum {string}
+         */
+        AiNativeBatchDeriveMode: "STEER_ONLY" | "STEER_FIRST" | "STEER_CHEAPEST_ONLY" | "STEER_CHEAPEST_FIRST" | "REMAINING";
+        /** @description S6-B1 (DX-175, DX-176): the compiled parent a steer or remaining revision copies (no upstream read). */
+        AiNativeBatchDeriveFrom: {
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            mode: components["schemas"]["AiNativeBatchDeriveMode"];
+            node_keys: components["schemas"]["AiNativeBatchNodeKey"][] | null;
+        };
+        /** @description S6-B1 (DX-166): FIXED_WINDOW_BATCH, at most 3 configs x 3 window sets; nodes = configs x window sets, one p17 run of one trial each; absent facts stay null. */
+        AiNativeBatchSpec: {
+            /** @constant */
+            kind: "FIXED_WINDOW_BATCH";
+            data: components["schemas"]["AiNativeProbeData"] | null;
+            random_seed: number | null;
+            window_sets: components["schemas"]["AiNativeBatchWindowSet"][];
+            baseline_config_key: components["schemas"]["AiNativeBatchKey"] | null;
+            reuse: components["schemas"]["AiNativeBatchReuseDeclaration"][];
+            dispatch_order: components["schemas"]["AiNativeBatchNodeKey"][] | null;
+            derive_from: components["schemas"]["AiNativeBatchDeriveFrom"] | null;
+            configs: components["schemas"]["AiNativeBatchConfig"][];
+        };
+        /** @description S6-B1 (DX-166): a batch spec as a request may name it. */
+        AiNativeBatchSpecInput: {
+            /** @constant */
+            kind: "FIXED_WINDOW_BATCH";
+            data: components["schemas"]["AiNativeProbeData"] | null;
+            random_seed: number | null;
+            window_sets: components["schemas"]["AiNativeBatchWindowSet"][];
+            baseline_config_key: components["schemas"]["AiNativeBatchKey"] | null;
+            reuse: components["schemas"]["AiNativeBatchReuseDeclaration"][];
+            dispatch_order: components["schemas"]["AiNativeBatchNodeKey"][] | null;
+            derive_from: components["schemas"]["AiNativeBatchDeriveFrom"] | null;
+            configs: components["schemas"]["AiNativeBatchConfigInput"][];
+        };
+        /** @description S6-B1 (DX-169): one candidate node against the baseline node of the same window set; CONFOUNDED never blocks approval. */
+        AiNativeNodeComparability: {
+            status: components["schemas"]["AiNativeComparabilityStatus"];
+            same_axes: string[];
+            intended_differences: string[];
+            uncontrolled_differences: string[];
+            missing_axes: string[];
+            interpretation_limits: string[];
+        };
+        /** @description S6-B1 (DX-169): per-window comparison of a candidate config with the baseline config. */
+        AiNativeBatchComparison: {
+            window_key: components["schemas"]["AiNativeBatchKey"];
+            baseline_node_key: components["schemas"]["AiNativeBatchNodeKey"];
+            candidate_node_key: components["schemas"]["AiNativeBatchNodeKey"];
+            comparability: components["schemas"]["AiNativeNodeComparability"];
+        };
+        /** @description S6-B1 (DX-166, DX-170): a finite node set; new dispatch stops on expiry, revoke or budget; a failure or an unavailable reuse pauses for review; never an automatic new experiment. */
+        AiNativeStopPolicy: {
+            /** @constant */
+            kind: "FINITE_NODE_SET";
+            /** @constant */
+            stop_new_dispatch_on: "GRANT_EXPIRED_REVOKED_OR_BUDGET_EXHAUSTED";
+            /** @constant */
+            on_node_failure: "PAUSE_FOR_REVIEW";
+            /** @constant */
+            on_reuse_unavailable: "PAUSE_FOR_REVIEW";
+            /** @constant */
+            automatic_new_experiment: false;
+        };
+        /** @description S6-B1 (DX-182): the session run budget, reserved + charged, both derived from rows; never summed with the approval allowance or model usage. */
+        AiNativeRunBudget: {
+            reserved: number;
+            charged: number;
+            limit: number;
+        };
+        /** @description S6-B1 (DX-178): the experiment dispatch control (append-only seq; 0 before the first control). */
+        AiNativeDispatchControl: {
+            /** @enum {string} */
+            state: "ACTIVE" | "PAUSED";
+            seq: number;
+        };
+        /**
+         * @description S6-B1 (DX-183): the derived experiment task state; the agent task is never moved.
+         * @enum {string}
+         */
+        AiNativeExperimentTaskState: "RUNNING" | "WAITING_APPROVAL" | "WAITING_RESOURCE" | "PAUSED" | "COMPLETED";
+        /** @description S6-B1 (DX-181): counts over the head revision; the seven parts sum to planned_nodes. */
+        AiNativeExperimentCounts: {
+            planned_nodes: number;
+            reused_nodes: number;
+            admitted_new_runs: number;
+            not_started_nodes: number;
+            skipped_nodes: number;
+            unresolved_nodes: number;
+            failed_nodes: number;
+        };
+        /** @description S6-B1 (DX-181): a node with its derived state (never stored), why, and its command (null when none was minted). */
+        AiNativeNodeView: {
+            node_id: components["schemas"]["AiNativePlanNodeId"];
+            node_key: components["schemas"]["AiNativeNodeKey"];
+            operation: components["schemas"]["AiNativePlanNodeOperation"];
+            /** @constant */
+            profile_id: "p17.imported-signal-notional.v1";
+            requested_spec: Record<string, never>;
+            requested_spec_digest: components["schemas"]["AiNativeUpstreamDigest"];
+            node_manifest_digest: components["schemas"]["Digest"];
+            config_key?: components["schemas"]["AiNativeBatchKey"] | null;
+            window_key?: components["schemas"]["AiNativeBatchKey"] | null;
+            disposition?: components["schemas"]["AiNativeNodeDisposition"];
+            dispatch_order?: number;
+            reuse?: {
+                run_id: components["schemas"]["AiNativeQuantbtRunId"];
+                verification: components["schemas"]["AiNativeReuseVerification"];
+            } | null;
+            carried_from?: {
+                plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+                node_id: components["schemas"]["AiNativePlanNodeId"];
+                command_id: components["schemas"]["AiNativeCommandId"];
+            } | null;
+            skip_reason?: string | null;
+            deliberate_rerun_of_run_id?: components["schemas"]["AiNativeQuantbtRunId"] | null;
+            state: components["schemas"]["AiNativeNodeState"];
+            reason_code: string | null;
+            command: components["schemas"]["AiNativeCommandSummary"] | null;
+        };
+        /** @description S6-B1 (DX-184): a node needing attention and the actions that answer it (hints; every write re-checks). */
+        AiNativeNodeAttention: {
+            node_id: components["schemas"]["AiNativePlanNodeId"];
+            reason_code: string;
+            next_action_ids: components["schemas"]["ActionId"][];
+        };
+        /**
+         * @description S6-B1 (DX-178): pause or resume new dispatch; never cancels a run, never Stop agent.
+         * @enum {string}
+         */
+        AiNativeExperimentControlKind: "PAUSE_DISPATCH" | "RESUME_DISPATCH";
+        /** @description S6-B1 (DX-178): one append-only experiment control row, UNIQUE(experiment_id, seq). */
+        AiNativeExperimentControl: {
+            control_id: components["schemas"]["AiNativeExperimentControlId"];
+            experiment_id: components["schemas"]["AiNativeExperimentId"];
+            seq: number;
+            control: components["schemas"]["AiNativeExperimentControlKind"];
+            reason: string | null;
+            actor_user_id: string;
+            at_utc_ms: number;
+        };
+        /** @description S6-B1 (DX-178, S6-B2 route 13): the backend acknowledgment; resume re-checks and reports, never dispatches or approves. */
+        AiNativeControlReceipt: {
+            /** @constant */
+            schema_version: "ai_native.experiment_control.v1";
+            control: components["schemas"]["AiNativeExperimentControl"];
+            /** @constant */
+            applied: true;
+            /** @enum {string} */
+            effective: "ACTIVE" | "PAUSED";
+            in_flight: components["schemas"]["AiNativeCommandSummary"][];
+            checks: {
+                approval: components["schemas"]["AiNativeApprovalAxis"];
+                run_budget: components["schemas"]["AiNativeRunBudget"];
+                unresolved_command_ids: components["schemas"]["AiNativeCommandId"][];
+            } | null;
+            replayed: boolean;
+        };
+        /** @description S6-B1 (DX-179): one append-only revocation per approval; revoke is not cancel. */
+        AiNativeApprovalRevocation: {
+            revocation_id: components["schemas"]["AiNativeApprovalRevocationId"];
+            approval_id: components["schemas"]["AiNativeApprovalId"];
+            actor_user_id: string;
+            reason: string | null;
+            at_utc_ms: number;
+        };
+        /** @description S6-B1 (DX-179, S6-B2 route 14): never-sent commands settle APPROVAL_REVOKED; admitted runs continue. */
+        AiNativeRevokeReceipt: {
+            /** @constant */
+            schema_version: "ai_native.approval_revoke.v1";
+            approval: components["schemas"]["AiNativeApproval"];
+            revocation: components["schemas"]["AiNativeApprovalRevocation"];
+            settled_command_ids: components["schemas"]["AiNativeCommandId"][];
+            replayed: boolean;
+        };
+        /**
+         * @description S6-B1 (DX-172): AI-side pacing decision for one node; never the governor.
+         * @enum {string}
+         */
+        AiNativePacingDecision: "DISPATCH" | "DEFER";
+        /** @description S6-B1 (DX-172): an active AI run the pacing decision observed, native status verbatim. */
+        AiNativePacingActiveRun: {
+            command_id: components["schemas"]["AiNativeCommandId"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"] | null;
+            state: components["schemas"]["AiNativeCommandState"];
+            native_status: string | null;
+            observed_at_utc_ms: number | null;
+        };
+        /** @description S6-B1 (DX-172): one pacing decision per evaluated node; the trace of AI-side serial dispatch (upstream queue position NOT_PUBLISHED, BR-12). */
+        AiNativePacingReceipt: {
+            pacing_id: components["schemas"]["AiNativePacingReceiptId"];
+            experiment_id: components["schemas"]["AiNativeExperimentId"];
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            node_id: components["schemas"]["AiNativePlanNodeId"];
+            decision: components["schemas"]["AiNativePacingDecision"];
+            reason_code: string | null;
+            limit: number;
+            active: components["schemas"]["AiNativePacingActiveRun"][];
+            at_utc_ms: number;
+        };
+        /** @description S6-B1 (DX-180, S6-B2 route 15): the upstream research.progress-cancel.v1 body verbatim; the command state never changes. */
+        AiNativeRunCancelReceipt: {
+            /** @constant */
+            schema_version: "ai_native.run_cancel.v1";
+            cancel_id: components["schemas"]["AiNativeRunCancelId"];
+            command_id: components["schemas"]["AiNativeCommandId"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            upstream: {
+                [key: string]: unknown;
+            };
+            command: components["schemas"]["AiNativeCommandSummary"];
+            replayed: boolean;
+        };
+        /** @description S6-B1 (DX-173, S6-B2 route 12): one node per request; 202 dispatch intent, not a run. */
+        AiNativeDispatchRemainingResult: {
+            /** @constant */
+            schema_version: "ai_native.dispatch_remaining.v1";
+            /** @constant */
+            label: "202 · dispatch intent · not a run";
+            approval: components["schemas"]["AiNativeApproval"];
+            command: components["schemas"]["AiNativeCommandSummary"];
+            dispatch: {
+                outcome: components["schemas"]["AiNativeDispatchRequestOutcome"];
+                reason_code: string | null;
+            };
+            pacing: components["schemas"]["AiNativePacingReceipt"];
+            replayed: boolean;
+        };
+        /** @description S6-B1 (DX-180): a cancel receipt as the experiment read lists it (no upstream body). */
+        AiNativeRunCancelSummary: {
+            cancel_id: components["schemas"]["AiNativeRunCancelId"];
+            command_id: components["schemas"]["AiNativeCommandId"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            /** @enum {string} */
+            outcome: "ACCEPTED" | "REFUSED";
+            native_status: number | null;
+            native_code: string | null;
+            at_utc_ms: number;
+        };
+        /** @description S6-B1 (DX-176): a remaining-plan revision over the approved head. */
+        AiNativeRemainingPlanRequest: {
+            expected_head_plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            node_keys?: components["schemas"]["AiNativeBatchNodeKey"][];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S6-B1 (DX-175): Cheapest check only / first, or explicit node keys. */
+        AiNativeSteer: {
+            /** @constant */
+            kind: "CHEAPEST_ONLY";
+        } | {
+            /** @constant */
+            kind: "CHEAPEST_FIRST";
+        } | {
+            /** @constant */
+            kind: "ONLY";
+            node_keys: components["schemas"]["AiNativeBatchNodeKey"][];
+        } | {
+            /** @constant */
+            kind: "FIRST";
+            node_keys: components["schemas"]["AiNativeBatchNodeKey"][];
+        };
+        /** @description S6-B1 (DX-175): steer the head into a new revision that needs a new approval. */
+        AiNativePlanSteerRequest: {
+            expected_head_plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            steer: components["schemas"]["AiNativeSteer"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S6-B1 (DX-173): dispatch the next eligible node of the head revision. */
+        AiNativeDispatchRemainingRequest: {
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S6-B1 (DX-178): pause or resume against the expected control seq. */
+        AiNativeExperimentControlRequest: {
+            control: components["schemas"]["AiNativeExperimentControlKind"];
+            expected_control_seq: number;
+            reason?: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S6-B1 (DX-179): revoke a VALID approval (the approving actor only). */
+        AiNativeApprovalRevokeRequest: {
+            reason?: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S6-B1 (DX-180): cancel the run a command linked (FEATURE_AI_NATIVE_RUN_CANCEL, REAL only). */
+        AiNativeCommandRunCancelRequest: {
+            expected_command_seq: number;
+            reason: string;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
         };
     };
     responses: {
@@ -3883,7 +4440,7 @@ export interface components {
                 "application/json": components["schemas"]["AiNativeAuthoringError"];
             };
         };
-        /** @description Typed experiments refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED / AI_NATIVE_DISPATCH_NOT_ENABLED when a flag is off), 409 head conflict / plan not ready / superseded / digest mismatch / node mismatch / allowance exhausted / dependency required / seq conflict / not retryable / reconcile not applicable / retry not yet / approval expired / idempotency conflict, 422 source or pins invalid, 503 unavailable or setup unavailable (Retry-After only when upstream gave one). */
+        /** @description Typed experiments refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED / AI_NATIVE_DISPATCH_NOT_ENABLED when a flag is off), 409 head conflict / plan not ready / superseded / digest mismatch / node mismatch / allowance exhausted / dependency required / seq conflict / not retryable / reconcile not applicable / retry not yet / approval expired / idempotency conflict, 422 source or pins invalid, 503 unavailable or setup unavailable (Retry-After only when upstream gave one). S6-B1: 404 AI_NATIVE_BATCH_NOT_ENABLED / AI_NATIVE_RUN_CANCEL_NOT_ENABLED / APPROVAL_NOT_READABLE; 409 steer or remaining not applicable / reuse unavailable / run budget exhausted / nothing to dispatch / pacing active / paused / revoked / not revocable / control seq conflict / control not applicable / cancel not applicable / cancel refused; 422 batch spec invalid / steer selection invalid. */
         AiNativeExperimentsError: {
             headers: {
                 [name: string]: unknown;
@@ -3951,6 +4508,11 @@ export interface components {
         ExperimentSessionIdQuery: components["schemas"]["SessionId"];
         /** @description Opaque keyset cursor bound to the list it came from. */
         ExperimentsCursor: string;
+        ApprovalId: components["schemas"]["AiNativeApprovalId"];
+        /** @description S6-B1 (DX-184): explicit selected experiment; checked server-side (membership + session ownership); an unreadable selection falls back without disclosing existence. */
+        SnapshotExperimentIdQuery: components["schemas"]["AiNativeExperimentId"];
+        /** @description S6-B1 (DX-184): explicit selected node of the selected experiment's head revision; unreadable falls back. */
+        SnapshotNodeIdQuery: components["schemas"]["AiNativePlanNodeId"];
     };
     requestBodies: never;
     headers: never;
@@ -4039,6 +4601,10 @@ export interface operations {
         parameters: {
             query?: {
                 view_context_id?: components["parameters"]["ViewContextId"];
+                /** @description S6-B1 (DX-184): explicit selected experiment; checked server-side (membership + session ownership); an unreadable selection falls back without disclosing existence. */
+                experiment_id?: components["parameters"]["SnapshotExperimentIdQuery"];
+                /** @description S6-B1 (DX-184): explicit selected node of the selected experiment's head revision; unreadable falls back. */
+                node_id?: components["parameters"]["SnapshotNodeIdQuery"];
             };
             header?: {
                 "If-None-Match"?: components["parameters"]["IfNoneMatch"];
@@ -6143,6 +6709,258 @@ export interface operations {
             403: components["responses"]["AiNativeExperimentsError"];
             404: components["responses"]["AiNativeExperimentsError"];
             409: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeRemainingPlanV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                experimentId: components["parameters"]["ExperimentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeRemainingPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePlanRevision"];
+                };
+            };
+            /** @description Remaining-plan revision */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePlanRevision"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativePlanSteerV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                experimentId: components["parameters"]["ExperimentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativePlanSteerRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePlanRevision"];
+                };
+            };
+            /** @description Steered plan revision */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativePlanRevision"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeExperimentDispatchRemainingV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                experimentId: components["parameters"]["ExperimentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeDispatchRemainingRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDispatchRemainingResult"];
+                };
+            };
+            /** @description Dispatch intent of the next node, not a run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeDispatchRemainingResult"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeExperimentControlV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                experimentId: components["parameters"]["ExperimentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeExperimentControlRequest"];
+            };
+        };
+        responses: {
+            /** @description Control acknowledgment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeControlReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeApprovalRevokeV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                approvalId: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeApprovalRevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Revocation receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRevokeReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeCommandRunCancelV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                commandId: components["parameters"]["CommandId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeCommandRunCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same idempotency key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRunCancelReceipt"];
+                };
+            };
+            /** @description Cancel receipt (upstream body verbatim) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRunCancelReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
             503: components["responses"]["AiNativeExperimentsError"];
         };
     };

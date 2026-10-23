@@ -12,6 +12,16 @@
  * read) builds on the command, attempt, outcome, reconcile and command-read
  * shapes here; it never forks them.
  *
+ * S6-B1 (ANX-06, S6_COMMON DX-166…DX-190) widens it additively: a plan
+ * revision holds a probe spec or a `FIXED_WINDOW_BATCH` spec (≤ 3 configs ×
+ * ≤ 3 window sets = ≤ 9 nodes); a node has a disposition (EXECUTE, REUSE,
+ * CARRIED, SKIPPED) and a dispatch order; REUSE nodes carry a reuse
+ * verification receipt; per-window comparisons; the approval receipt names
+ * the batch it started; the experiment detail carries node views, counts,
+ * the session run budget, the dispatch control, the derived task state,
+ * attention, pacing receipts, revocations and cancel receipts; plus the
+ * components and requests of routes 10–15 (S6-B2 builds 12–15 on them).
+ *
  * What this contract never does: let the browser or the model choose an id,
  * an approver, an approval state, an expiry beyond the server bound, a run id
  * or a command state; carry a fabricated upstream id (`rpft_…` and `rrun_…`
@@ -27,15 +37,20 @@ import { AiNativePreviewPinValueSchema } from "../authoring/authoring.contract";
 import { AiNativeSourceRefSchema } from "../drafts/drafts.contract";
 import {
   AiNativeActionIdSchema,
+  AiNativeApprovalAxisSchema,
   AiNativeApprovalEffectiveSchema,
+  AiNativeApprovalRevocationIdSchema,
   AiNativeApprovalIdSchema,
   AiNativeCommandIdSchema,
   AiNativeCommandStateSchema,
   AiNativeDigestSchema,
   AiNativeDispatchAttemptIdSchema,
+  AiNativeExperimentControlIdSchema,
   AiNativeExperimentIdSchema,
   AiNativeExperimentRuntimeSchema,
   AiNativeIdempotencyKeySchema,
+  AiNativeNodeStateSchema,
+  AiNativePacingReceiptIdSchema,
   AiNativePlanCompilationStatusSchema,
   AiNativePlanDerivedSchema,
   AiNativePlanNodeIdSchema,
@@ -43,6 +58,8 @@ import {
   AiNativeQuantbtRunIdSchema,
   AiNativeReasonCodeSchema,
   AiNativeReconcileIdSchema,
+  AiNativeReuseVerificationIdSchema,
+  AiNativeRunCancelIdSchema,
   AiNativeSessionIdSchema,
   AiNativeTaskIdSchema,
   AiNativeTurnIdSchema,
@@ -61,8 +78,12 @@ export const AI_NATIVE_EXPERIMENT_LIMITS = Object.freeze({
   pinsMax: 12,
   /** What a request may name before the service refuses 422 `PROBE_PINS_INVALID` (the grammar is checked here). */
   pinsInputMax: 64,
-  /** S5: one node per plan revision; ANX-06 widens this bound only. */
-  nodesMax: 1,
+  /** S5: one node per plan revision; S6-B1 (DX-166, Q-08) widens the bound to 3 configs × 3 window sets (runtime bound `AI_NATIVE_BATCH_MAX_NODES`). */
+  nodesMax: 9,
+  /* S6-B1 (DX-166): batch shape bounds and the pacing receipts an experiment read returns. */
+  configsMax: 3,
+  windowSetsMax: 3,
+  pacingReceiptsMax: 20,
   listPageMax: 50,
   revisionHeadersMax: 50,
   missingMax: 32,
@@ -194,15 +215,177 @@ export const AiNativePlanBudgetSchema = z.object({
   profile_id: z.literal(AI_NATIVE_PROBE_PROFILE_ID),
 }).strict();
 
+
+// ------------------------------------------------------------------ S6-B1 batch primitives (DX-166…DX-170, DX-181…DX-183)
+
+/** DX-166: a config or window key of a batch spec. */
+export const AiNativeBatchKeySchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
+/** DX-167: a batch node key `<config_key>.<window_key>`, stable across the revisions of one experiment. */
+export const AiNativeBatchNodeKeySchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$/);
+/** DX-167: any node key (the S5 probe node keeps `probe`). */
+export const AiNativeNodeKeySchema = z.string().regex(/^(probe|[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31})$/);
+/** DX-167: EXECUTE (new run, needs the approval), REUSE (declared reuse, no run, no command), CARRIED (keeps a parent's command key, never dispatched again), SKIPPED. */
+export const AiNativeNodeDispositionSchema = z.enum(["EXECUTE", "REUSE", "CARRIED", "SKIPPED"]);
+export const AiNativePlanNodeOperationSchema = z.enum(["NEW_QUANTBT_RUN", "REUSE_RUN"]);
+
+/** DX-170: one check of a declared reuse against its run; a near match is never reuse (UXB-T037). */
+export const AiNativeReuseOutcomeSchema = z.enum(["VERIFIED", "NOT_EXACT", "NOT_COMPLETED", "NOT_READABLE", "NOT_VERIFIED_FIXTURE"]);
+export const AiNativeReuseVerificationSchema = z.object({
+  verification_id: AiNativeReuseVerificationIdSchema,
+  run_id: AiNativeQuantbtRunIdSchema,
+  outcome: AiNativeReuseOutcomeSchema,
+  basis: z.literal("REQUESTED_SPEC_DIGEST"),
+  /** The run authority's fields verbatim (null when not read); never re-mapped. */
+  native: z.object({
+    requested_spec_digest: z.string().min(1).max(160).nullable(),
+    alpha_version_id: z.string().min(1).max(191).nullable(),
+    status: z.string().min(1).max(40).nullable(),
+    readiness: z.string().min(1).max(40).nullable(),
+  }).strict(),
+  checked_at_utc_ms: UtcMsSchema,
+}).strict();
+
+/** DX-166: one config of a batch: a registered source and its pins (the label is presentation, never in a digest). */
+export const AiNativeBatchConfigSchema = z.object({
+  config_key: AiNativeBatchKeySchema,
+  source: AiNativeSourceRefSchema,
+  pins: AiNativeProbePinsSchema,
+  label: z.string().min(1).max(80).nullable(),
+}).strict();
+export const AiNativeBatchConfigInputSchema = z.object({
+  config_key: AiNativeBatchKeySchema,
+  source: AiNativeSourceRefSchema,
+  pins: AiNativeProbePinsInputSchema,
+  label: z.string().min(1).max(80).nullable(),
+}).strict();
+/** DX-166: one fixed window set (`research.requested-spec.v1` windows, no folds). */
+export const AiNativeBatchWindowSetSchema = z.object({
+  window_key: AiNativeBatchKeySchema,
+  windows: AiNativeProbeWindowsSchema,
+}).strict();
+/** DX-170: a declared exact reuse of one node (verified by requested-spec digest, alpha version and COMPLETED before READY and again before approve). */
+export const AiNativeBatchReuseDeclarationSchema = z.object({
+  node_key: AiNativeBatchNodeKeySchema,
+  run_id: AiNativeQuantbtRunIdSchema,
+}).strict();
+/** DX-175, DX-176: how a revision derives from a compiled parent (copy path, no upstream read). */
+export const AiNativeBatchDeriveModeSchema = z.enum(["STEER_ONLY", "STEER_FIRST", "STEER_CHEAPEST_ONLY", "STEER_CHEAPEST_FIRST", "REMAINING"]);
+export const AiNativeBatchDeriveFromSchema = z.object({
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  mode: AiNativeBatchDeriveModeSchema,
+  node_keys: z.array(AiNativeBatchNodeKeySchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).nullable(),
+}).strict();
+
+const batchSpecShape = {
+  kind: z.literal("FIXED_WINDOW_BATCH"),
+  data: AiNativeProbeDataSchema.nullable(),
+  random_seed: z.number().int().min(0).max(INT32).nullable(),
+  window_sets: z.array(AiNativeBatchWindowSetSchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.windowSetsMax),
+  baseline_config_key: AiNativeBatchKeySchema.nullable(),
+  reuse: z.array(AiNativeBatchReuseDeclarationSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+  dispatch_order: z.array(AiNativeBatchNodeKeySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).nullable(),
+  derive_from: AiNativeBatchDeriveFromSchema.nullable(),
+};
+
+/** DX-166: keys unique, the baseline one of the configs, reuse and dispatch order naming nodes of configs × window sets, each once. */
+function refineBatchSpec(value: { configs: Array<{ config_key: string }>; window_sets: Array<{ window_key: string }>; baseline_config_key: string | null;
+  reuse: Array<{ node_key: string }>; dispatch_order: string[] | null; derive_from: { node_keys: string[] | null } | null }, context: z.RefinementCtx): void {
+  const configs = value.configs.map((row) => row.config_key);
+  const windowKeys = value.window_sets.map((row) => row.window_key);
+  const nodes = new Set(configs.flatMap((config) => windowKeys.map((window) => `${config}.${window}`)));
+  const issue = (path: Array<string | number>, message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path, message });
+  if (new Set(configs).size !== configs.length) issue(["configs"], "config keys must not repeat");
+  if (new Set(windowKeys).size !== windowKeys.length) issue(["window_sets"], "window keys must not repeat");
+  if (value.baseline_config_key !== null && !configs.includes(value.baseline_config_key)) issue(["baseline_config_key"], "the baseline is one of the configs");
+  const reused = value.reuse.map((row) => row.node_key);
+  if (new Set(reused).size !== reused.length) issue(["reuse"], "a node is reused at most once");
+  reused.forEach((key, index) => { if (!nodes.has(key)) issue(["reuse", index, "node_key"], "a reuse names a node of configs × window sets"); });
+  const order = value.dispatch_order ?? [];
+  if (new Set(order).size !== order.length) issue(["dispatch_order"], "dispatch order names a node once");
+  order.forEach((key, index) => { if (!nodes.has(key)) issue(["dispatch_order", index], "dispatch order names a node of configs × window sets"); });
+  (value.derive_from?.node_keys ?? []).forEach((key, index) => { if (!nodes.has(key)) issue(["derive_from", "node_keys", index], "a derivation names a node of configs × window sets"); });
+}
+
+/**
+ * DX-166: the batch input of a plan revision. Nodes = configs × window sets
+ * (config-major); every node is one p17 run of one trial. Nothing is a
+ * default: an absent data binding or seed stays null and is reported missing.
+ */
+export const AiNativeBatchSpecSchema = z.object({ ...batchSpecShape, configs: z.array(AiNativeBatchConfigSchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.configsMax) })
+  .strict().superRefine(refineBatchSpec);
+export const AiNativeBatchSpecInputSchema = z.object({ ...batchSpecShape, configs: z.array(AiNativeBatchConfigInputSchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.configsMax) })
+  .strict().superRefine(refineBatchSpec);
+
+/** DX-169: the comparability of one candidate node against the baseline node of the same window set. */
+export const AiNativeNodeComparabilitySchema = z.object({
+  status: AiNativeComparabilityStatusSchema,
+  same_axes: AxisListSchema,
+  intended_differences: AxisListSchema,
+  uncontrolled_differences: AxisListSchema,
+  missing_axes: AxisListSchema,
+  interpretation_limits: z.array(z.string().min(1).max(240)).max(8),
+}).strict();
+export const AiNativeBatchComparisonSchema = z.object({
+  window_key: AiNativeBatchKeySchema,
+  baseline_node_key: AiNativeBatchNodeKeySchema,
+  candidate_node_key: AiNativeBatchNodeKeySchema,
+  comparability: AiNativeNodeComparabilitySchema,
+}).strict();
+/** DX-166, DX-170: a finite node set; new dispatch stops on expiry, revoke or budget; a failure or an unavailable reuse pauses for review. */
+export const AiNativeStopPolicySchema = z.object({
+  kind: z.literal("FINITE_NODE_SET"),
+  stop_new_dispatch_on: z.literal("GRANT_EXPIRED_REVOKED_OR_BUDGET_EXHAUSTED"),
+  on_node_failure: z.literal("PAUSE_FOR_REVIEW"),
+  on_reuse_unavailable: z.literal("PAUSE_FOR_REVIEW"),
+  automatic_new_experiment: z.literal(false),
+}).strict();
+
+/** DX-182 (c): the session run budget, reserved + charged, both derived from rows (never summed with the allowance or model usage). */
+export const AiNativeRunBudgetSchema = z.object({
+  reserved: z.number().int().nonnegative().max(1_000),
+  charged: z.number().int().nonnegative().max(1_000),
+  limit: z.number().int().nonnegative().max(1_000),
+}).strict();
+/** DX-178: the experiment dispatch control (append-only seq; 0 before the first control). */
+export const AiNativeDispatchControlSchema = z.object({
+  state: z.enum(["ACTIVE", "PAUSED"]),
+  seq: z.number().int().nonnegative().max(INT32),
+}).strict();
+/** DX-183: the derived experiment task state (never written to the agent task). */
+export const AiNativeExperimentTaskStateSchema = z.enum(["RUNNING", "WAITING_APPROVAL", "WAITING_RESOURCE", "PAUSED", "COMPLETED"]);
+/** DX-181: counts over the head revision; the seven parts sum to planned (a typed 0 is a published count). */
+export const AiNativeExperimentCountsSchema = z.object({
+  planned_nodes: z.number().int().nonnegative().max(64),
+  reused_nodes: z.number().int().nonnegative().max(64),
+  admitted_new_runs: z.number().int().nonnegative().max(64),
+  not_started_nodes: z.number().int().nonnegative().max(64),
+  skipped_nodes: z.number().int().nonnegative().max(64),
+  unresolved_nodes: z.number().int().nonnegative().max(64),
+  failed_nodes: z.number().int().nonnegative().max(64),
+}).strict();
+
 /** DX-139, DX-144: the one node of a plan revision; `requested_spec` is `research.requested-spec.v1` verbatim. */
 export const AiNativePlanNodeSchema = z.object({
   node_id: AiNativePlanNodeIdSchema,
-  node_key: z.literal("probe"),
-  operation: z.literal("NEW_QUANTBT_RUN"),
+  /* S6-B1 (DX-167): `<config_key>.<window_key>` for a batch node (was the literal `probe`, still valid). */
+  node_key: AiNativeNodeKeySchema,
+  /* S6-B1 (DX-170): REUSE_RUN for a declared reuse (was the literal NEW_QUANTBT_RUN). */
+  operation: AiNativePlanNodeOperationSchema,
   profile_id: z.literal(AI_NATIVE_PROBE_PROFILE_ID),
   requested_spec: ResearchRequestedSpecSchema,
   requested_spec_digest: AiNativeUpstreamDigestSchema,
   node_manifest_digest: AiNativeDigestSchema,
+  /* S6-B1 (DX-166, DX-167): batch facts of the node; absent on an S5 probe node (reads as EXECUTE, order 1). */
+  config_key: AiNativeBatchKeySchema.nullable().optional(),
+  window_key: AiNativeBatchKeySchema.nullable().optional(),
+  disposition: AiNativeNodeDispositionSchema.optional(),
+  dispatch_order: z.number().int().min(1).max(64).optional(),
+  reuse: z.object({ run_id: AiNativeQuantbtRunIdSchema, verification: AiNativeReuseVerificationSchema }).strict().nullable().optional(),
+  /** The node that owns the command a CARRIED node keeps (never dispatched again, `G:962`). */
+  carried_from: z.object({ plan_revision_id: AiNativePlanRevisionIdSchema, node_id: AiNativePlanNodeIdSchema, command_id: AiNativeCommandIdSchema }).strict().nullable().optional(),
+  skip_reason: z.string().min(1).max(160).nullable().optional(),
+  /** UXB-T050: the node's digest equals a run already linked in this experiment (deliberate rerun, not an independent sample). */
+  deliberate_rerun_of_run_id: AiNativeQuantbtRunIdSchema.nullable().optional(),
 }).strict();
 
 export const AiNativePlanRevisionSchema = z.object({
@@ -214,13 +397,19 @@ export const AiNativePlanRevisionSchema = z.object({
   author: AiNativePlanAuthorSchema,
   compilation_status: AiNativePlanCompilationStatusSchema,
   derived: AiNativePlanDerivedSchema,
-  spec: AiNativeProbeSpecSchema,
-  protocol: z.object({ kind: z.literal("FIXED_WINDOW_PROBE"), fold_refs: z.array(z.string()).max(0) }).strict(),
+  /* S6-B1 (DX-166): a probe spec or a batch spec (a revision holds exactly one of the two kinds). */
+  spec: z.union([AiNativeProbeSpecSchema, AiNativeBatchSpecSchema]),
+  protocol: z.object({ kind: z.enum(["FIXED_WINDOW_PROBE", "FIXED_WINDOW_BATCH"]), fold_refs: z.array(z.string()).max(0) }).strict(),
   nodes: z.array(AiNativePlanNodeSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
   missing: z.array(AiNativePlanMissingSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.missingMax),
   refusals: z.array(AiNativePlanRefusalSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.refusalsMax),
   comparability: AiNativeComparabilitySchema.nullable(),
-  comparability_absence_reason: z.literal("SINGLE_NODE_NO_COMPARATOR").nullable(),
+  /* S6-B1 (DX-169): a batch says BATCH_SEE_COMPARISONS and lists its per-window comparisons. */
+  comparability_absence_reason: z.enum(["SINGLE_NODE_NO_COMPARATOR", "BATCH_SEE_COMPARISONS"]).nullable(),
+  /* S6-B1 (DX-169, DX-170, UXB-T050): derived from the stored nodes on read (presentation, never in a digest). */
+  comparisons: z.array(AiNativeBatchComparisonSchema).max(6).nullable().optional(),
+  stop_policy: AiNativeStopPolicySchema.nullable().optional(),
+  interpretation_limits: z.array(z.string().min(1).max(240)).max(8).optional(),
   budget: AiNativePlanBudgetSchema,
   execution_manifest_digest: AiNativeDigestSchema.nullable(),
   runtime: AiNativeExperimentRuntimeSchema,
@@ -231,14 +420,26 @@ export const AiNativePlanRevisionSchema = z.object({
   if (ready !== (value.execution_manifest_digest !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["execution_manifest_digest"], message: "only a READY_TO_APPROVE plan carries an execution manifest digest" });
   }
-  if (ready && (value.nodes.length !== 1 || value.missing.length > 0 || value.refusals.length > 0)) {
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ["compilation_status"], message: "a READY_TO_APPROVE plan has its node and nothing missing or refused" });
+  // S6-B1 (DX-168): a READY batch has at least one EXECUTE node; a READY probe has its one node.
+  const batch = "kind" in value.spec;
+  const executable = value.nodes.filter((node) => (node.disposition ?? "EXECUTE") === "EXECUTE").length;
+  if (ready && ((batch ? executable < 1 : value.nodes.length !== 1) || value.missing.length > 0 || value.refusals.length > 0)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["compilation_status"], message: "a READY_TO_APPROVE plan has its node(s) and nothing missing or refused" });
   }
   if (value.compilation_status === "DRAFT" && value.nodes.length > 0) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["nodes"], message: "a DRAFT plan is not compiled" });
   }
-  const single = value.spec.baseline_run_id === null;
-  if (single ? value.comparability !== null || value.comparability_absence_reason === null : value.comparability_absence_reason !== null) {
+  if (batch !== (value.protocol.kind === "FIXED_WINDOW_BATCH")) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["protocol", "kind"], message: "the protocol names the spec kind" });
+  }
+  if (batch) {
+    if (value.comparability !== null || value.comparability_absence_reason !== "BATCH_SEE_COMPARISONS") {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["comparability_absence_reason"], message: "a batch → typed absence BATCH_SEE_COMPARISONS and per-window comparisons" });
+    }
+    return;
+  }
+  const single = (value.spec as { baseline_run_id: string | null }).baseline_run_id === null;
+  if (single ? value.comparability !== null || value.comparability_absence_reason !== "SINGLE_NODE_NO_COMPARATOR" : value.comparability_absence_reason !== null) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["comparability_absence_reason"], message: "no comparator → typed absence SINGLE_NODE_NO_COMPARATOR; a comparator → no absence" });
   }
 });
@@ -364,6 +565,8 @@ export const AiNativeDispatchAttemptSchema = z.object({
   preflight_token: AiNativePreflightTokenSchema.nullable(),
   sent_at_utc_ms: UtcMsSchema.nullable(),
   outcome: AiNativeDispatchOutcomeSchema.nullable(),
+  /* S6-B1 contract for S6-B2 (F8-03): the JIT preflight's expiry and resource estimate verbatim, or null when not read. */
+  preflight: z.object({ expires_at_utc_ms: UtcMsSchema.nullable(), resource_estimate: z.record(z.unknown()).nullable() }).strict().nullable().optional(),
 }).strict();
 
 /** DX-149: one receipt per reconcile call; `404` from any read is never CONFIRMED_NOT_ACCEPTED (UXB-T045). */
@@ -389,7 +592,8 @@ export const AiNativeCommandEvidenceStateSchema = z.enum(["UNBOUND", "PENDING", 
 export const AiNativeCommandObservationSchema = z.object({
   observed_at_utc_ms: UtcMsSchema,
   progress: z.union([
-    z.object({ native: z.record(z.unknown()) }).strict(),
+    /* S6-B1 contract for S6-B2 (F8-02): `native_status` = the native run status verbatim (never re-mapped). */
+    z.object({ native: z.record(z.unknown()), native_status: z.string().min(1).max(40).nullable().optional() }).strict(),
     z.object({ absence: z.enum(["NOT_READABLE", "NOT_BOUND"]), reason: z.string().min(1).max(240) }).strict(),
   ]),
   evidence: z.object({
@@ -428,6 +632,130 @@ export const AiNativeApprovalReceiptSchema = z.object({
   }).strict(),
   replayed: z.boolean(),
   snapshot_revision: z.number().int().nonnegative().max(MAX_SAFE).optional(),
+  /* S6-B1 (DX-171): the batch this approval started: executable nodes, the node dispatched in this request, the node pacing deferred. */
+  batch: z.object({
+    executable_nodes: z.number().int().min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+    dispatched_node_ids: z.array(AiNativePlanNodeIdSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+    deferred: z.array(z.object({ node_id: AiNativePlanNodeIdSchema, reason_code: z.string().min(1).max(160) }).strict()).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+  }).strict().nullable().optional(),
+}).strict();
+
+// ------------------------------------------------------------------ S6-B1 batch components (DX-171…DX-186)
+
+/** DX-181: a node of a plan revision with its derived state (never stored), why, and its command (null when none was minted). */
+export const AiNativeNodeViewSchema = AiNativePlanNodeSchema.extend({
+  state: AiNativeNodeStateSchema,
+  reason_code: z.string().min(1).max(160).nullable(),
+  command: AiNativeCommandSummarySchema.nullable(),
+}).strict();
+
+/** DX-184: a node needing attention and the actions that answer it (hints; every write re-checks). */
+export const AiNativeNodeAttentionSchema = z.object({
+  node_id: AiNativePlanNodeIdSchema,
+  reason_code: z.string().min(1).max(160),
+  next_action_ids: z.array(AiNativeActionIdSchema).max(8),
+}).strict();
+
+/** DX-178: one append-only experiment control row (`UNIQUE(experiment_id, seq)`). */
+export const AiNativeExperimentControlKindSchema = z.enum(["PAUSE_DISPATCH", "RESUME_DISPATCH"]);
+export const AiNativeExperimentControlSchema = z.object({
+  control_id: AiNativeExperimentControlIdSchema,
+  experiment_id: AiNativeExperimentIdSchema,
+  seq: z.number().int().min(1).max(INT32),
+  control: AiNativeExperimentControlKindSchema,
+  reason: z.string().min(1).max(500).nullable(),
+  actor_user_id: z.string().min(1).max(256),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+/** DX-178: the backend acknowledgment of a pause / resume (`G:547`); resume re-checks and reports, never dispatches or approves (`G:551`). */
+export const AiNativeControlReceiptSchema = z.object({
+  schema_version: z.literal("ai_native.experiment_control.v1"),
+  control: AiNativeExperimentControlSchema,
+  applied: z.literal(true),
+  effective: z.enum(["ACTIVE", "PAUSED"]),
+  /** Commands with a sent attempt and no outcome: a pause cannot stop them (UXB-T047). */
+  in_flight: z.array(AiNativeCommandSummarySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+  checks: z.object({
+    approval: AiNativeApprovalAxisSchema,
+    run_budget: AiNativeRunBudgetSchema,
+    unresolved_command_ids: z.array(AiNativeCommandIdSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+  }).strict().nullable(),
+  replayed: z.boolean(),
+}).strict();
+
+/** DX-179: one append-only revocation per approval (`UNIQUE(approval_id)`); revoke is not cancel (I09). */
+export const AiNativeApprovalRevocationSchema = z.object({
+  revocation_id: AiNativeApprovalRevocationIdSchema,
+  approval_id: AiNativeApprovalIdSchema,
+  actor_user_id: z.string().min(1).max(256),
+  reason: z.string().min(1).max(500).nullable(),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+export const AiNativeRevokeReceiptSchema = z.object({
+  schema_version: z.literal("ai_native.approval_revoke.v1"),
+  approval: AiNativeApprovalSchema,
+  revocation: AiNativeApprovalRevocationSchema,
+  /** Never-sent READY commands of the approval settled FAILED_BEFORE_ADMISSION `APPROVAL_REVOKED` (refunded); admitted runs continue. */
+  settled_command_ids: z.array(AiNativeCommandIdSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax),
+  replayed: z.boolean(),
+}).strict();
+
+/** DX-172: one AI-side pacing decision for one node (never the governor; fairness is the upstream queue's, BR-74). */
+export const AiNativePacingDecisionSchema = z.enum(["DISPATCH", "DEFER"]);
+export const AiNativePacingActiveRunSchema = z.object({
+  command_id: AiNativeCommandIdSchema,
+  run_id: AiNativeQuantbtRunIdSchema.nullable(),
+  state: AiNativeCommandStateSchema,
+  /** The native run status verbatim from `progress.read(user)` in the same request; null when not read. */
+  native_status: z.string().min(1).max(40).nullable(),
+  observed_at_utc_ms: UtcMsSchema.nullable(),
+}).strict();
+export const AiNativePacingReceiptSchema = z.object({
+  pacing_id: AiNativePacingReceiptIdSchema,
+  experiment_id: AiNativeExperimentIdSchema,
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  node_id: AiNativePlanNodeIdSchema,
+  decision: AiNativePacingDecisionSchema,
+  reason_code: z.string().min(1).max(160).nullable(),
+  limit: z.number().int().nonnegative().max(64),
+  active: z.array(AiNativePacingActiveRunSchema).max(8),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+
+/** DX-180: the in-04 cancel receipt; the upstream `research.progress-cancel.v1` body verbatim; the command state never changes. */
+export const AiNativeRunCancelReceiptSchema = z.object({
+  schema_version: z.literal("ai_native.run_cancel.v1"),
+  cancel_id: AiNativeRunCancelIdSchema,
+  command_id: AiNativeCommandIdSchema,
+  run_id: AiNativeQuantbtRunIdSchema,
+  upstream: z.record(z.unknown()),
+  command: AiNativeCommandSummarySchema,
+  replayed: z.boolean(),
+}).strict();
+
+/** DX-173: `Run the rest` dispatches at most one node per request (pacing 1); a 202 accepts an intent, never a run. */
+export const AiNativeDispatchRemainingResultSchema = z.object({
+  schema_version: z.literal("ai_native.dispatch_remaining.v1"),
+  label: z.literal(AI_NATIVE_APPROVAL_RECEIPT_LABEL),
+  approval: AiNativeApprovalSchema,
+  command: AiNativeCommandSummarySchema,
+  dispatch: z.object({
+    outcome: AiNativeDispatchRequestOutcomeSchema,
+    reason_code: z.string().min(1).max(160).nullable(),
+  }).strict(),
+  pacing: AiNativePacingReceiptSchema,
+  replayed: z.boolean(),
+}).strict();
+
+/** S6-B1 cancel receipt as an experiment read lists it (no upstream body). */
+export const AiNativeRunCancelSummarySchema = z.object({
+  cancel_id: AiNativeRunCancelIdSchema,
+  command_id: AiNativeCommandIdSchema,
+  run_id: AiNativeQuantbtRunIdSchema,
+  outcome: z.enum(["ACCEPTED", "REFUSED"]),
+  native_status: z.number().int().min(100).max(599).nullable(),
+  native_code: z.string().min(1).max(160).nullable(),
+  at_utc_ms: UtcMsSchema,
 }).strict();
 
 // ------------------------------------------------------------------ requests and pages
@@ -471,12 +799,25 @@ export const AiNativeExperimentDetailSchema = z.object({
   probe_allowance: z.object({ used: z.number().int().nonnegative().max(1_000), limit: z.number().int().nonnegative().max(1_000) }).strict(),
   as_of_utc_ms: UtcMsSchema,
   etag: z.string().min(1).max(160),
+  /* S6-B1 (DX-181…DX-184, F8-04, F8-05): the head nodes, counts, budget, control, task state, attention and receipts of a batch. */
+  ordinal: z.number().int().min(1).max(INT32).nullable().optional(),
+  head_nodes: z.array(AiNativeNodeViewSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).optional(),
+  counts: AiNativeExperimentCountsSchema.optional(),
+  run_budget: AiNativeRunBudgetSchema.optional(),
+  dispatch_control: AiNativeDispatchControlSchema.optional(),
+  task_state: AiNativeExperimentTaskStateSchema.nullable().optional(),
+  task_reason_code: z.string().min(1).max(160).nullable().optional(),
+  attention: z.array(AiNativeNodeAttentionSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).optional(),
+  pacing: z.array(AiNativePacingReceiptSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.pacingReceiptsMax).optional(),
+  revocations: z.array(AiNativeApprovalRevocationSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).optional(),
+  cancels: z.array(AiNativeRunCancelSummarySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).optional(),
 }).strict();
 
 /** DX-142: compile a new revision over the expected head (CAS; `null` = no plan yet). */
 export const AiNativePlanCompileRequestSchema = z.object({
   expected_head_plan_revision_id: AiNativePlanRevisionIdSchema.nullable(),
-  spec: AiNativeProbeSpecInputSchema,
+  /* S6-B1 (DX-168): a probe spec or a batch spec (batch behind FEATURE_AI_NATIVE_BATCH). */
+  spec: z.union([AiNativeProbeSpecInputSchema, AiNativeBatchSpecInputSchema]),
   idempotency_key: AiNativeIdempotencyKeySchema,
 }).strict();
 
@@ -522,6 +863,11 @@ export const AiNativeExperimentsErrorSchema = z.object({
     retry_after_seconds: z.number().int().nonnegative().max(86_400).optional(),
     field_paths: z.array(FieldPathSchema).max(16).optional(),
     current_command_seq: z.number().int().min(1).max(INT32).optional(),
+    /* S6-B1 (S6_COMMON §Error codes): pacing, budget, control seq and node keys of a batch refusal. */
+    active_run_ids: z.array(AiNativeQuantbtRunIdSchema).max(8).optional(),
+    run_budget: AiNativeRunBudgetSchema.optional(),
+    current_control_seq: z.number().int().nonnegative().max(INT32).optional(),
+    node_keys: z.array(AiNativeNodeKeySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).optional(),
   }).strict().optional(),
 }).strict();
 
@@ -557,6 +903,70 @@ export const AiNativeCommandReconcileV1ResponseSchema = AiNativeCommandReconcile
 /** Route 9 (S5-B2) `POST commands/{commandId}/dispatch`. */
 export const AiNativeCommandRetryDispatchV1RequestSchema = AiNativeCommandRetryDispatchRequestSchema;
 export const AiNativeCommandRetryDispatchV1ResponseSchema = AiNativeCommandRetryDispatchResultSchema;
+
+// ------------------------------------------------------------------ S6-B1 requests and operations (routes 10–15)
+
+/** Route 10 (DX-176): a remaining-plan revision over the approved head; carried keys never change. */
+export const AiNativeRemainingPlanRequestSchema = z.object({
+  expected_head_plan_revision_id: AiNativePlanRevisionIdSchema,
+  node_keys: z.array(AiNativeBatchNodeKeySchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+/** Route 11 (DX-175): `Cheapest check only` / `first`, or explicit node keys; always a new revision and a new approval. */
+export const AiNativeSteerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("CHEAPEST_ONLY") }).strict(),
+  z.object({ kind: z.literal("CHEAPEST_FIRST") }).strict(),
+  z.object({ kind: z.literal("ONLY"), node_keys: z.array(AiNativeBatchNodeKeySchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax) }).strict(),
+  z.object({ kind: z.literal("FIRST"), node_keys: z.array(AiNativeBatchNodeKeySchema).min(1).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax) }).strict(),
+]);
+export const AiNativePlanSteerRequestSchema = z.object({
+  expected_head_plan_revision_id: AiNativePlanRevisionIdSchema,
+  steer: AiNativeSteerSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+/** Route 12 (DX-173, S6-B2): dispatch the next eligible node of the head revision. */
+export const AiNativeDispatchRemainingRequestSchema = z.object({
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+/** Route 13 (DX-178, S6-B2): pause or resume new dispatch of the experiment. */
+export const AiNativeExperimentControlRequestSchema = z.object({
+  control: AiNativeExperimentControlKindSchema,
+  expected_control_seq: z.number().int().nonnegative().max(INT32),
+  reason: z.string().min(1).max(500).optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+/** Route 14 (DX-179, S6-B2): revoke a VALID approval (the approving actor only). */
+export const AiNativeApprovalRevokeRequestSchema = z.object({
+  reason: z.string().min(1).max(500).optional(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+/** Route 15 (DX-180, S6-B2): cancel the run a command linked, through the upstream cancel. */
+export const AiNativeCommandRunCancelRequestSchema = z.object({
+  expected_command_seq: z.number().int().min(1).max(INT32),
+  /* S6-B2-F1: the upstream cancel route's bound (`RS/progress.contract.ts:921`, 1..256). */
+  reason: z.string().min(1).max(256),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+/** Route 10 `POST experiments/{experimentId}/remaining-plan`. */
+export const AiNativeRemainingPlanV1RequestSchema = AiNativeRemainingPlanRequestSchema;
+export const AiNativeRemainingPlanV1ResponseSchema = AiNativePlanRevisionSchema;
+/** Route 11 `POST experiments/{experimentId}/steer`. */
+export const AiNativePlanSteerV1RequestSchema = AiNativePlanSteerRequestSchema;
+export const AiNativePlanSteerV1ResponseSchema = AiNativePlanRevisionSchema;
+/** Route 12 (S6-B2) `POST experiments/{experimentId}/dispatch`. */
+export const AiNativeExperimentDispatchRemainingV1RequestSchema = AiNativeDispatchRemainingRequestSchema;
+export const AiNativeExperimentDispatchRemainingV1ResponseSchema = AiNativeDispatchRemainingResultSchema;
+/** Route 13 (S6-B2) `POST experiments/{experimentId}/controls`. */
+export const AiNativeExperimentControlV1RequestSchema = AiNativeExperimentControlRequestSchema;
+export const AiNativeExperimentControlV1ResponseSchema = AiNativeControlReceiptSchema;
+/** Route 14 (S6-B2) `POST approvals/{approvalId}/revoke`. */
+export const AiNativeApprovalRevokeV1RequestSchema = AiNativeApprovalRevokeRequestSchema;
+export const AiNativeApprovalRevokeV1ResponseSchema = AiNativeRevokeReceiptSchema;
+/** Route 15 (S6-B2) `POST commands/{commandId}/cancel-run`. */
+export const AiNativeCommandRunCancelV1RequestSchema = AiNativeCommandRunCancelRequestSchema;
+export const AiNativeCommandRunCancelV1ResponseSchema = AiNativeRunCancelReceiptSchema;
 
 // ------------------------------------------------------------------ types
 
@@ -604,3 +1014,42 @@ export type AiNativeCommandReconcileResult = z.infer<typeof AiNativeCommandRecon
 export type AiNativeCommandRetryDispatchRequest = z.infer<typeof AiNativeCommandRetryDispatchRequestSchema>;
 export type AiNativeCommandRetryDispatchResult = z.infer<typeof AiNativeCommandRetryDispatchResultSchema>;
 export type AiNativeExperimentsErrorBody = z.infer<typeof AiNativeExperimentsErrorSchema>;
+// S6-B1 types (ANX-06).
+export type AiNativeNodeDisposition = z.infer<typeof AiNativeNodeDispositionSchema>;
+export type AiNativePlanNodeOperation = z.infer<typeof AiNativePlanNodeOperationSchema>;
+export type AiNativeReuseOutcome = z.infer<typeof AiNativeReuseOutcomeSchema>;
+export type AiNativeReuseVerification = z.infer<typeof AiNativeReuseVerificationSchema>;
+export type AiNativeBatchConfig = z.infer<typeof AiNativeBatchConfigSchema>;
+export type AiNativeBatchWindowSet = z.infer<typeof AiNativeBatchWindowSetSchema>;
+export type AiNativeBatchDeriveMode = z.infer<typeof AiNativeBatchDeriveModeSchema>;
+export type AiNativeBatchDeriveFrom = z.infer<typeof AiNativeBatchDeriveFromSchema>;
+export type AiNativeBatchSpec = z.infer<typeof AiNativeBatchSpecSchema>;
+export type AiNativeBatchSpecInput = z.infer<typeof AiNativeBatchSpecInputSchema>;
+export type AiNativePlanSpec = AiNativeProbeSpec | AiNativeBatchSpec;
+export type AiNativeNodeComparability = z.infer<typeof AiNativeNodeComparabilitySchema>;
+export type AiNativeBatchComparison = z.infer<typeof AiNativeBatchComparisonSchema>;
+export type AiNativeStopPolicy = z.infer<typeof AiNativeStopPolicySchema>;
+export type AiNativeRunBudget = z.infer<typeof AiNativeRunBudgetSchema>;
+export type AiNativeDispatchControl = z.infer<typeof AiNativeDispatchControlSchema>;
+export type AiNativeExperimentTaskStateValue = z.infer<typeof AiNativeExperimentTaskStateSchema>;
+export type AiNativeExperimentCounts = z.infer<typeof AiNativeExperimentCountsSchema>;
+export type AiNativeNodeView = z.infer<typeof AiNativeNodeViewSchema>;
+export type AiNativeNodeAttention = z.infer<typeof AiNativeNodeAttentionSchema>;
+export type AiNativeExperimentControlKind = z.infer<typeof AiNativeExperimentControlKindSchema>;
+export type AiNativeExperimentControl = z.infer<typeof AiNativeExperimentControlSchema>;
+export type AiNativeControlReceipt = z.infer<typeof AiNativeControlReceiptSchema>;
+export type AiNativeApprovalRevocation = z.infer<typeof AiNativeApprovalRevocationSchema>;
+export type AiNativeRevokeReceipt = z.infer<typeof AiNativeRevokeReceiptSchema>;
+export type AiNativePacingDecision = z.infer<typeof AiNativePacingDecisionSchema>;
+export type AiNativePacingActiveRun = z.infer<typeof AiNativePacingActiveRunSchema>;
+export type AiNativePacingReceipt = z.infer<typeof AiNativePacingReceiptSchema>;
+export type AiNativeRunCancelReceipt = z.infer<typeof AiNativeRunCancelReceiptSchema>;
+export type AiNativeRunCancelSummary = z.infer<typeof AiNativeRunCancelSummarySchema>;
+export type AiNativeDispatchRemainingResult = z.infer<typeof AiNativeDispatchRemainingResultSchema>;
+export type AiNativeRemainingPlanRequest = z.infer<typeof AiNativeRemainingPlanRequestSchema>;
+export type AiNativeSteer = z.infer<typeof AiNativeSteerSchema>;
+export type AiNativePlanSteerRequest = z.infer<typeof AiNativePlanSteerRequestSchema>;
+export type AiNativeDispatchRemainingRequest = z.infer<typeof AiNativeDispatchRemainingRequestSchema>;
+export type AiNativeExperimentControlRequest = z.infer<typeof AiNativeExperimentControlRequestSchema>;
+export type AiNativeApprovalRevokeRequest = z.infer<typeof AiNativeApprovalRevokeRequestSchema>;
+export type AiNativeCommandRunCancelRequest = z.infer<typeof AiNativeCommandRunCancelRequestSchema>;

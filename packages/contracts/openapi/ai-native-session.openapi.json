@@ -150,6 +150,12 @@
             "$ref": "#/components/parameters/ViewContextId"
           },
           {
+            "$ref": "#/components/parameters/SnapshotExperimentIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/SnapshotNodeIdQuery"
+          },
+          {
             "$ref": "#/components/parameters/IfNoneMatch"
           }
         ],
@@ -1059,8 +1065,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Resolved binding",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -1069,8 +1075,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Resolved binding",
             "content": {
               "application/json": {
                 "schema": {
@@ -1318,8 +1324,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Accepted analysis (QUEUED)",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -1328,8 +1334,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "202": {
+            "description": "Accepted analysis (QUEUED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1517,8 +1523,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Accepted attempt (QUEUED)",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -1527,8 +1533,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "202": {
+            "description": "Accepted attempt (QUEUED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1650,8 +1656,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Created draft",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -1660,8 +1666,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Created draft",
             "content": {
               "application/json": {
                 "schema": {
@@ -1921,8 +1927,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Saved revision",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -1931,8 +1937,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Saved revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -2060,8 +2066,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Restored revision",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -2070,8 +2076,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Restored revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -2264,8 +2270,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Applied proposal",
+          "200": {
+            "description": "Replay (same key) or the original receipt of an already applied proposal",
             "content": {
               "application/json": {
                 "schema": {
@@ -2274,8 +2280,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay (same key) or the original receipt of an already applied proposal",
+          "201": {
+            "description": "Applied proposal",
             "content": {
               "application/json": {
                 "schema": {
@@ -2381,8 +2387,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Queued preview",
+          "200": {
+            "description": "Replay of the same idempotency key, or a reuse of a succeeded identical preview (nothing new runs)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2391,8 +2397,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key, or a reuse of a succeeded identical preview (nothing new runs)",
+          "202": {
+            "description": "Queued preview",
             "content": {
               "application/json": {
                 "schema": {
@@ -2585,8 +2591,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Check record",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -2595,8 +2601,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Check record",
             "content": {
               "application/json": {
                 "schema": {
@@ -2715,8 +2721,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Registration receipt",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -2725,8 +2731,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Registration receipt",
             "content": {
               "application/json": {
                 "schema": {
@@ -2916,8 +2922,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Created experiment (+ revision 1 when spec was given)",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -2926,8 +2932,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Created experiment (+ revision 1 when spec was given)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3030,7 +3036,7 @@
       "get": {
         "operationId": "aiNativeExperimentGetV1",
         "summary": "Read an experiment",
-        "description": "The experiment with its plan revision headers, approvals and command summaries, from the database only (no upstream read, no compile). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "description": "The experiment with its plan revision headers, approvals and command summaries, from the database only (no upstream read, no compile). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. S6-B1 (DX-181\u2026DX-184): adds the head node views, counts, run budget, dispatch control, derived task state, attention, pacing receipts, revocations and cancel receipts.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ExperimentId"
@@ -3095,7 +3101,7 @@
       "post": {
         "operationId": "aiNativePlanCompileV1",
         "summary": "Compile a plan revision",
-        "description": "DX-142, DX-143: compare-and-set on expected_head_plan_revision_id; a moved head is 409 PLAN_HEAD_CONFLICT with details.current_head_plan_revision_id. Reads the eligibility (scope-only), the foundation atlas and dataset catalog on the caller's session and builds research.requested-spec.v1; never preflights. A setup read failure is 503 PLAN_SETUP_UNAVAILABLE with native fields. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "description": "DX-142, DX-143: compare-and-set on expected_head_plan_revision_id; a moved head is 409 PLAN_HEAD_CONFLICT with details.current_head_plan_revision_id. Reads the eligibility (scope-only), the foundation atlas and dataset catalog on the caller's session and builds research.requested-spec.v1; never preflights. A setup read failure is 503 PLAN_SETUP_UNAVAILABLE with native fields. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. S6-B1 (DX-168): spec may be a FIXED_WINDOW_BATCH (behind FEATURE_AI_NATIVE_BATCH, else 404 AI_NATIVE_BATCH_NOT_ENABLED): setup facts per distinct source, one requested spec per node, declared reuse verified by requested-spec digest + alpha version + COMPLETED; derive_from takes the copy path of a steer / remaining (no upstream read). More nodes than AI_NATIVE_BATCH_MAX_NODES is 422 BATCH_SPEC_INVALID.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ExperimentId"
@@ -3115,8 +3121,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Compiled plan revision",
+          "200": {
+            "description": "Replay of the same idempotency key",
             "content": {
               "application/json": {
                 "schema": {
@@ -3125,8 +3131,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key",
+          "201": {
+            "description": "Compiled plan revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -3228,7 +3234,7 @@
       "post": {
         "operationId": "aiNativeExperimentApproveV1",
         "summary": "Approve the exact plan (dispatch intent)",
-        "description": "DX-145, Q-02: checks the upstream dependency flags before any write (409 DISPATCH_DEPENDENCY_REQUIRED), then in one short transaction the head READY_TO_APPROVE revision, digest and node ids and the session probe allowance, and writes the approval + command (READY). Then the dispatch runs synchronously inside the request on the caller's principal, bounded by AI_NATIVE_DISPATCH_TIMEOUT_MS. 202 \u00b7 dispatch intent \u00b7 not a run: run is null; upstream failures are command states, not HTTP errors. A second approve of the same revision returns the existing approval (natural dedupe). Effect APPROVE_DISPATCH (a person only). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.",
+        "description": "DX-145, Q-02: checks the upstream dependency flags before any write (409 DISPATCH_DEPENDENCY_REQUIRED), then in one short transaction the head READY_TO_APPROVE revision, digest and node ids and the session probe allowance, and writes the approval + command (READY). Then the dispatch runs synchronously inside the request on the caller's principal, bounded by AI_NATIVE_DISPATCH_TIMEOUT_MS. 202 \u00b7 dispatch intent \u00b7 not a run: run is null; upstream failures are command states, not HTTP errors. A second approve of the same revision returns the existing approval (natural dedupe). Effect APPROVE_DISPATCH (a person only). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED. S6-B1 (DX-171, DX-172, DX-182): node_ids = the revision's EXECUTE nodes; before the transaction the declared reuse is re-verified (409 REUSE_UNAVAILABLE, nothing approved, never a fresh fallback) and AI-side pacing is read; in the transaction the session run budget (409 RUN_BUDGET_EXHAUSTED, nothing persisted); only the first EXECUTE node gets a command; pacing DEFER leaves it READY (PACING_RUN_ACTIVE) and sends nothing. The receipt adds batch.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ExperimentId"
@@ -3248,8 +3254,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "Approval receipt: dispatch intent, not a run",
+          "200": {
+            "description": "Replay of the same idempotency key or the existing approval of this plan revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -3258,8 +3264,8 @@
               }
             }
           },
-          "200": {
-            "description": "Replay of the same idempotency key or the existing approval of this plan revision",
+          "202": {
+            "description": "Approval receipt: dispatch intent, not a run",
             "content": {
               "application/json": {
                 "schema": {
@@ -3459,6 +3465,394 @@
             "$ref": "#/components/responses/AiNativeExperimentsError"
           },
           "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/remaining-plan": {
+      "post": {
+        "operationId": "aiNativeRemainingPlanV1",
+        "summary": "Review remaining work (new revision)",
+        "description": "S6-B1 DX-176 (C05 experiments.review_remaining): a new revision over the approved head (compare-and-set on expected_head_plan_revision_id): nodes whose parent command was sent (ADMITTED, DISPATCHING, OUTCOME_UNKNOWN, RUN_LINK_MISMATCH) or natively refused stay CARRIED with the same command key and are never executed again; REUSE nodes are copied with their receipt; not-started nodes, SKIPPED STEER_DEFERRED nodes and nodes settled by our own gate with nothing sent become EXECUTE again. No upstream read. Needs a new approval before dispatch. 409 PLAN_HEAD_CONFLICT, REMAINING_NOT_APPLICABLE; 422 STEER_SELECTION_INVALID. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeRemainingPlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Remaining-plan revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/steer": {
+      "post": {
+        "operationId": "aiNativePlanSteerV1",
+        "summary": "Steer the plan (new revision)",
+        "description": "S6-B1 DX-175: Cheapest check only / first (smallest total window span, ties by order) or explicit node keys; the new revision copies the head's compiled nodes (no upstream read): ONLY keeps the selection EXECUTE and skips the other not-started nodes (STEER_DEFERRED), FIRST reorders; nodes the parent already dispatched are CARRIED. Always a new digest and a new approval. Parent must be the head, READY_TO_APPROVE or approved: 409 STEER_NOT_APPLICABLE; 409 PLAN_HEAD_CONFLICT; 422 STEER_SELECTION_INVALID. Owner only. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativePlanSteerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Steered plan revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativePlanRevision"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/dispatch": {
+      "post": {
+        "operationId": "aiNativeExperimentDispatchRemainingV1",
+        "summary": "Run the rest (one node per request)",
+        "description": "S6-B2 DX-173 (contract S6-B1): dispatches at most one eligible EXECUTE node of the head revision in dispatch order, synchronously inside the request (Q-02), under the dispatch and batch flags, a VALID head approval, not paused, not revoked, the run budget and AI-side pacing (one active AI run per actor, never the governor). 202 dispatch intent, not a run. 409 NOTHING_TO_DISPATCH, DISPATCH_PACING_ACTIVE (details.active_run_ids), DISPATCH_PAUSED, APPROVAL_EXPIRED, APPROVAL_REVOKED, PLAN_SUPERSEDED, RUN_BUDGET_EXHAUSTED, DISPATCH_DEPENDENCY_REQUIRED; nothing is written on a refusal. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable). When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeDispatchRemainingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Dispatch intent of the next node, not a run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDispatchRemainingResult"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDispatchRemainingResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/controls": {
+      "post": {
+        "operationId": "aiNativeExperimentControlV1",
+        "summary": "Pause or resume dispatch",
+        "description": "S6-B2 DX-178 (contract S6-B1): append-only control under the experiment lock against expected_control_seq; the receipt is the backend acknowledgment and lists in-flight commands a pause cannot stop. Resume re-checks approval, run budget and unresolved commands and reports them; it never dispatches and never approves. Never cancels a run; not Stop agent. 409 CONTROL_SEQ_CONFLICT (details.current_control_seq), CONTROL_NOT_APPLICABLE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeExperimentControlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Control acknowledgment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeControlReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/approvals/{approvalId}/revoke": {
+      "post": {
+        "operationId": "aiNativeApprovalRevokeV1",
+        "summary": "Revoke an approval",
+        "description": "S6-B2 DX-179 (contract S6-B1): the approving actor only; one append-only revocation per approval; effective REVOKED; never-sent READY commands settle FAILED_BEFORE_ADMISSION APPROVAL_REVOKED (refunded); admitted runs continue. Revoke is not cancel. 404 APPROVAL_NOT_READABLE (neutral with 403); 409 APPROVAL_NOT_REVOCABLE. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED (batch history stays readable).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApprovalId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeApprovalRevokeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Revocation receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRevokeReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/commands/{commandId}/cancel-run": {
+      "post": {
+        "operationId": "aiNativeCommandRunCancelV1",
+        "summary": "Cancel the linked run",
+        "description": "S6-B2 DX-180 (contract S6-B1): behind FEATURE_AI_NATIVE_RUN_CANCEL (default off, REAL runtime only): the upstream cancel of the command's linked run in-process on the caller's session; the upstream research.progress-cancel.v1 body is stored verbatim in an append-only receipt; the command state never changes. 404 AI_NATIVE_RUN_CANCEL_NOT_ENABLED / COMMAND_NOT_READABLE; 409 COMMAND_SEQ_CONFLICT, RUN_CANCEL_NOT_APPLICABLE, RUN_CANCEL_REFUSED (details.native_status, native_code). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CommandId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeCommandRunCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Cancel receipt (upstream body verbatim)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRunCancelReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Replay of the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRunCancelReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
             "$ref": "#/components/responses/AiNativeExperimentsError"
           },
           "503": {
@@ -3862,6 +4256,32 @@
           "minLength": 1,
           "maxLength": 512
         }
+      },
+      "ApprovalId": {
+        "name": "approvalId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeApprovalId"
+        }
+      },
+      "SnapshotExperimentIdQuery": {
+        "name": "experiment_id",
+        "in": "query",
+        "required": false,
+        "description": "S6-B1 (DX-184): explicit selected experiment; checked server-side (membership + session ownership); an unreadable selection falls back without disclosing existence.",
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeExperimentId"
+        }
+      },
+      "SnapshotNodeIdQuery": {
+        "name": "node_id",
+        "in": "query",
+        "required": false,
+        "description": "S6-B1 (DX-184): explicit selected node of the selected experiment's head revision; unreadable falls back.",
+        "schema": {
+          "$ref": "#/components/schemas/AiNativePlanNodeId"
+        }
       }
     },
     "responses": {
@@ -3906,7 +4326,7 @@
         }
       },
       "AiNativeExperimentsError": {
-        "description": "Typed experiments refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED / AI_NATIVE_DISPATCH_NOT_ENABLED when a flag is off), 409 head conflict / plan not ready / superseded / digest mismatch / node mismatch / allowance exhausted / dependency required / seq conflict / not retryable / reconcile not applicable / retry not yet / approval expired / idempotency conflict, 422 source or pins invalid, 503 unavailable or setup unavailable (Retry-After only when upstream gave one).",
+        "description": "Typed experiments refusal: 400 invalid, 401 session expired, 403/404 one neutral message (404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED / AI_NATIVE_DISPATCH_NOT_ENABLED when a flag is off), 409 head conflict / plan not ready / superseded / digest mismatch / node mismatch / allowance exhausted / dependency required / seq conflict / not retryable / reconcile not applicable / retry not yet / approval expired / idempotency conflict, 422 source or pins invalid, 503 unavailable or setup unavailable (Retry-After only when upstream gave one). S6-B1: 404 AI_NATIVE_BATCH_NOT_ENABLED / AI_NATIVE_RUN_CANCEL_NOT_ENABLED / APPROVAL_NOT_READABLE; 409 steer or remaining not applicable / reuse unavailable / run budget exhausted / nothing to dispatch / pacing active / paused / revoked / not revocable / control seq conflict / control not applicable / cancel not applicable / cancel refused; 422 batch spec invalid / steer selection invalid.",
         "content": {
           "application/json": {
             "schema": {
@@ -4131,6 +4551,7 @@
           "ANALYZE_BOUNDED",
           "PREPARE_EXPERIMENT",
           "APPROVE_DISPATCH",
+          "RUN_CONTROL",
           "PREVIEW_CANDIDATE",
           "PROPOSE_CHANGE",
           "REGISTER_DRAFT"
@@ -4569,6 +4990,13 @@
           "preview.request",
           "authoring.validate",
           "alpha.register_draft",
+          "experiments.steer",
+          "experiments.review_remaining",
+          "experiments.dispatch_remaining",
+          "experiments.pause_dispatch",
+          "experiments.resume_dispatch",
+          "approvals.revoke",
+          "research.cancel_run",
           "experiments.prepare",
           "experiments.approve",
           "commands.reconcile",
@@ -4632,12 +5060,22 @@
           "AI_NATIVE_REASON_DEPENDENCY_REQUIRED",
           "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED",
           "AI_NATIVE_REASON_RETRY_NOT_YET",
-          "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE"
+          "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE",
+          "AI_NATIVE_REASON_DISPATCH_PAUSED",
+          "AI_NATIVE_REASON_NOT_PAUSED",
+          "AI_NATIVE_REASON_APPROVAL_REVOKED",
+          "AI_NATIVE_REASON_PACING_RUN_ACTIVE",
+          "AI_NATIVE_REASON_NOTHING_REMAINING",
+          "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED",
+          "AI_NATIVE_REASON_REUSE_UNAVAILABLE",
+          "AI_NATIVE_REASON_STEER_NOT_APPLICABLE",
+          "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE",
+          "AI_NATIVE_REASON_RUN_TERMINAL"
         ]
       },
       "ActionAffordance": {
-        "type": "object",
         "description": "01_IA \u00a717.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check.",
+        "type": "object",
         "additionalProperties": false,
         "required": [
           "action_id",
@@ -4666,7 +5104,9 @@
             ]
           },
           "context_revision": {
-            "$ref": "#/components/schemas/Revision"
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "enabled": {
             "type": "boolean"
@@ -4675,24 +5115,25 @@
             "$ref": "#/components/schemas/ActionReasonCode"
           },
           "reason_detail": {
-            "description": "Optional server sentence for a details disclosure; never parsed, never the only place the reason lives.",
             "type": "string",
             "minLength": 1,
             "maxLength": 240
           },
           "required_inputs": {
             "type": "array",
-            "maxItems": 16,
             "items": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,63}$"
-            }
+            },
+            "maxItems": 16
           },
           "approval_requirement": {
+            "type": "string",
             "enum": [
               "NONE",
               "CONFIRMATION",
-              "APPROVAL"
+              "APPROVAL",
+              "NEW_APPROVAL_BEFORE_DISPATCH"
             ]
           },
           "effect_class": {
@@ -4780,6 +5221,35 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "selection_source": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "LATEST_EXPERIMENT"
+            ]
+          },
+          "selection_absence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "SELECTION_NOT_READABLE"
+                ]
               },
               {
                 "type": "null"
@@ -4882,10 +5352,12 @@
         ],
         "properties": {
           "kind": {
+            "type": "string",
             "enum": [
               "INTERACTION",
               "PROVIDER_FAILED",
-              "STOPPED"
+              "STOPPED",
+              "EXPERIMENT"
             ]
           },
           "ref": {
@@ -6425,7 +6897,25 @@
           "RETRY_NOT_YET",
           "EXPERIMENT_SOURCE_INVALID",
           "PROBE_PINS_INVALID",
-          "PLAN_SETUP_UNAVAILABLE"
+          "PLAN_SETUP_UNAVAILABLE",
+          "AI_NATIVE_BATCH_NOT_ENABLED",
+          "AI_NATIVE_RUN_CANCEL_NOT_ENABLED",
+          "APPROVAL_NOT_READABLE",
+          "STEER_NOT_APPLICABLE",
+          "REMAINING_NOT_APPLICABLE",
+          "REUSE_UNAVAILABLE",
+          "RUN_BUDGET_EXHAUSTED",
+          "NOTHING_TO_DISPATCH",
+          "DISPATCH_PACING_ACTIVE",
+          "DISPATCH_PAUSED",
+          "APPROVAL_REVOKED",
+          "APPROVAL_NOT_REVOCABLE",
+          "CONTROL_SEQ_CONFLICT",
+          "CONTROL_NOT_APPLICABLE",
+          "RUN_CANCEL_NOT_APPLICABLE",
+          "RUN_CANCEL_REFUSED",
+          "BATCH_SPEC_INVALID",
+          "STEER_SELECTION_INVALID"
         ]
       },
       "AiNativeError": {
@@ -15347,6 +15837,13 @@
           },
           "link_verified": {
             "type": "boolean"
+          },
+          "link_kind": {
+            "type": "string",
+            "enum": [
+              "COMMAND",
+              "REUSE"
+            ]
           }
         }
       },
@@ -15406,6 +15903,16 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 64
+              },
+              "unresolved_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "failed_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
               }
             }
           },
@@ -15431,6 +15938,81 @@
           },
           "runtime": {
             "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          },
+          "run_budget": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reserved",
+              "charged",
+              "limit"
+            ],
+            "properties": {
+              "reserved": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "charged": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            }
+          },
+          "dispatch_control": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "seq"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "PAUSED"
+                ]
+              },
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            }
+          },
+          "task_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "RUNNING",
+                  "WAITING_APPROVAL",
+                  "WAITING_RESOURCE",
+                  "PAUSED",
+                  "COMPLETED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -15519,6 +16101,59 @@
           },
           "runtime": {
             "$ref": "#/components/schemas/AiNativeExperimentRuntime"
+          },
+          "kind_detail": {
+            "type": "string",
+            "enum": [
+              "PROBE",
+              "BATCH"
+            ]
+          },
+          "steer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "from_plan_revision_id",
+                  "node_keys"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "STEER_ONLY",
+                      "STEER_FIRST",
+                      "STEER_CHEAPEST_ONLY",
+                      "STEER_CHEAPEST_FIRST",
+                      "REMAINING"
+                    ]
+                  },
+                  "from_plan_revision_id": {
+                    "$ref": "#/components/schemas/AiNativePlanRevisionId"
+                  },
+                  "node_keys": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^(probe|[a-z][a-z0-9_]{0,31}\\.[a-z][a-z0-9_]{0,31})$"
+                        },
+                        "maxItems": 9
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -16035,10 +16670,10 @@
             "$ref": "#/components/schemas/AiNativePlanNodeId"
           },
           "node_key": {
-            "const": "probe"
+            "$ref": "#/components/schemas/AiNativeNodeKey"
           },
           "operation": {
-            "const": "NEW_QUANTBT_RUN"
+            "$ref": "#/components/schemas/AiNativePlanNodeOperation"
           },
           "profile_id": {
             "const": "p17.imported-signal-notional.v1"
@@ -16051,6 +16686,106 @@
           },
           "node_manifest_digest": {
             "$ref": "#/components/schemas/Digest"
+          },
+          "config_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disposition": {
+            "$ref": "#/components/schemas/AiNativeNodeDisposition"
+          },
+          "dispatch_order": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "run_id",
+                  "verification"
+                ],
+                "properties": {
+                  "run_id": {
+                    "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+                  },
+                  "verification": {
+                    "$ref": "#/components/schemas/AiNativeReuseVerification"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "carried_from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "plan_revision_id",
+                  "node_id",
+                  "command_id"
+                ],
+                "properties": {
+                  "plan_revision_id": {
+                    "$ref": "#/components/schemas/AiNativePlanRevisionId"
+                  },
+                  "node_id": {
+                    "$ref": "#/components/schemas/AiNativePlanNodeId"
+                  },
+                  "command_id": {
+                    "$ref": "#/components/schemas/AiNativeCommandId"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliberate_rerun_of_run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -16115,7 +16850,14 @@
             "$ref": "#/components/schemas/AiNativePlanDerived"
           },
           "spec": {
-            "$ref": "#/components/schemas/AiNativeProbeSpec"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeSpec"
+              },
+              {
+                "$ref": "#/components/schemas/AiNativeBatchSpec"
+              }
+            ]
           },
           "protocol": {
             "type": "object",
@@ -16126,7 +16868,11 @@
             ],
             "properties": {
               "kind": {
-                "const": "FIXED_WINDOW_PROBE"
+                "type": "string",
+                "enum": [
+                  "FIXED_WINDOW_PROBE",
+                  "FIXED_WINDOW_BATCH"
+                ]
               },
               "fold_refs": {
                 "type": "array",
@@ -16142,7 +16888,7 @@
             "items": {
               "$ref": "#/components/schemas/AiNativePlanNode"
             },
-            "maxItems": 1
+            "maxItems": 9
           },
           "missing": {
             "type": "array",
@@ -16171,12 +16917,49 @@
           "comparability_absence_reason": {
             "anyOf": [
               {
-                "const": "SINGLE_NODE_NO_COMPARATOR"
+                "type": "string",
+                "enum": [
+                  "SINGLE_NODE_NO_COMPARATOR",
+                  "BATCH_SEE_COMPARISONS"
+                ]
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "comparisons": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeBatchComparison"
+                },
+                "maxItems": 6
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stop_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeStopPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interpretation_limits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "maxItems": 8
           },
           "budget": {
             "$ref": "#/components/schemas/AiNativePlanBudget"
@@ -16322,7 +17105,7 @@
               "$ref": "#/components/schemas/AiNativePlanNodeId"
             },
             "minItems": 1,
-            "maxItems": 1
+            "maxItems": 9
           },
           "actor_user_id": {
             "type": "string",
@@ -16387,7 +17170,7 @@
               "$ref": "#/components/schemas/AiNativePlanNodeId"
             },
             "minItems": 1,
-            "maxItems": 1
+            "maxItems": 9
           },
           "requested_valid_until_utc_ms": {
             "type": "integer",
@@ -16704,6 +17487,46 @@
                 "type": "null"
               }
             ]
+          },
+          "preflight": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expires_at_utc_ms",
+                  "resource_estimate"
+                ],
+                "properties": {
+                  "expires_at_utc_ms": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resource_estimate": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -16833,6 +17656,18 @@
                   "native": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "native_status": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               },
@@ -17095,6 +17930,58 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "executable_nodes",
+                  "dispatched_node_ids",
+                  "deferred"
+                ],
+                "properties": {
+                  "executable_nodes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  "dispatched_node_ids": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AiNativePlanNodeId"
+                    },
+                    "maxItems": 9
+                  },
+                  "deferred": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "node_id",
+                        "reason_code"
+                      ],
+                      "properties": {
+                        "node_id": {
+                          "$ref": "#/components/schemas/AiNativePlanNodeId"
+                        },
+                        "reason_code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        }
+                      }
+                    },
+                    "maxItems": 9
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -17281,6 +18168,84 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "ordinal": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "head_nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeNodeView"
+            },
+            "maxItems": 9
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AiNativeExperimentCounts"
+          },
+          "run_budget": {
+            "$ref": "#/components/schemas/AiNativeRunBudget"
+          },
+          "dispatch_control": {
+            "$ref": "#/components/schemas/AiNativeDispatchControl"
+          },
+          "task_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeExperimentTaskState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attention": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeNodeAttention"
+            },
+            "maxItems": 9
+          },
+          "pacing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePacingReceipt"
+            },
+            "maxItems": 20
+          },
+          "revocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeApprovalRevocation"
+            },
+            "maxItems": 50
+          },
+          "cancels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeRunCancelSummary"
+            },
+            "maxItems": 50
           }
         }
       },
@@ -17304,7 +18269,14 @@
             ]
           },
           "spec": {
-            "$ref": "#/components/schemas/AiNativeProbeSpecInput"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeSpecInput"
+              },
+              {
+                "$ref": "#/components/schemas/AiNativeBatchSpecInput"
+              }
+            ]
           },
           "idempotency_key": {
             "$ref": "#/components/schemas/IdempotencyKey"
@@ -17458,6 +18430,7 @@
           "details": {
             "type": "object",
             "additionalProperties": false,
+            "required": [],
             "properties": {
               "current_head_plan_revision_id": {
                 "anyOf": [
@@ -17510,8 +18483,1663 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 2147483647
+              },
+              "active_run_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+                },
+                "maxItems": 8
+              },
+              "run_budget": {
+                "$ref": "#/components/schemas/AiNativeRunBudget"
+              },
+              "current_control_seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "node_keys": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeNodeKey"
+                },
+                "maxItems": 9
               }
             }
+          }
+        }
+      },
+      "AiNativeReuseVerificationId": {
+        "description": "S6-B1 (DX-186): a reuse verification receipt id (ruv_).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^ruv_[a-z2-7]{20}$"
+      },
+      "AiNativeExperimentControlId": {
+        "description": "S6-B1 (DX-186): an experiment dispatch control id (ctl_).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^ctl_[a-z2-7]{20}$"
+      },
+      "AiNativeApprovalRevocationId": {
+        "description": "S6-B1 (DX-186): an approval revocation id (rvk_).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^rvk_[a-z2-7]{20}$"
+      },
+      "AiNativePacingReceiptId": {
+        "description": "S6-B1 (DX-186): a dispatch pacing receipt id (pcr_).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^pcr_[a-z2-7]{20}$"
+      },
+      "AiNativeRunCancelId": {
+        "description": "S6-B1 (DX-186): a run cancel receipt id (rcx_).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^rcx_[a-z2-7]{20}$"
+      },
+      "AiNativeBatchKey": {
+        "description": "S6-B1 (DX-166): a config or window key of a batch spec.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      },
+      "AiNativeBatchNodeKey": {
+        "description": "S6-B1 (DX-167): a batch node key <config_key>.<window_key>, stable across the revisions of one experiment.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,31}\\.[a-z][a-z0-9_]{0,31}$"
+      },
+      "AiNativeNodeKey": {
+        "description": "S6-B1 (DX-167): any node key; the S5 probe node keeps probe.",
+        "type": "string",
+        "pattern": "^(probe|[a-z][a-z0-9_]{0,31}\\.[a-z][a-z0-9_]{0,31})$"
+      },
+      "AiNativeNodeDisposition": {
+        "description": "S6-B1 (DX-167): EXECUTE (new run, needs the approval), REUSE (declared reuse, no run, no command), CARRIED (keeps a parent's command key, never dispatched again), SKIPPED.",
+        "type": "string",
+        "enum": [
+          "EXECUTE",
+          "REUSE",
+          "CARRIED",
+          "SKIPPED"
+        ]
+      },
+      "AiNativePlanNodeOperation": {
+        "description": "S6-B1 (DX-170): NEW_QUANTBT_RUN, or REUSE_RUN for a declared reuse.",
+        "type": "string",
+        "enum": [
+          "NEW_QUANTBT_RUN",
+          "REUSE_RUN"
+        ]
+      },
+      "AiNativeReuseOutcome": {
+        "description": "S6-B1 (DX-170): VERIFIED only when requested-spec digest and alpha version equal the node's and the native status is COMPLETED; a near match is NOT_EXACT, never reuse.",
+        "type": "string",
+        "enum": [
+          "VERIFIED",
+          "NOT_EXACT",
+          "NOT_COMPLETED",
+          "NOT_READABLE",
+          "NOT_VERIFIED_FIXTURE"
+        ]
+      },
+      "AiNativeReuseVerification": {
+        "description": "S6-B1 (DX-170): one append-only check of a declared reuse with the native fields verbatim; basis REQUESTED_SPEC_DIGEST, snapshot not re-resolved (BR-72).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "verification_id",
+          "run_id",
+          "outcome",
+          "basis",
+          "native",
+          "checked_at_utc_ms"
+        ],
+        "properties": {
+          "verification_id": {
+            "$ref": "#/components/schemas/AiNativeReuseVerificationId"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AiNativeReuseOutcome"
+          },
+          "basis": {
+            "const": "REQUESTED_SPEC_DIGEST"
+          },
+          "native": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "requested_spec_digest",
+              "alpha_version_id",
+              "status",
+              "readiness"
+            ],
+            "properties": {
+              "requested_spec_digest": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "alpha_version_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "readiness": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "checked_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBatchConfig": {
+        "description": "S6-B1 (DX-166): one config of a batch: a registered source and its pins; the label is presentation, never in a digest.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "config_key",
+          "source",
+          "pins",
+          "label"
+        ],
+        "properties": {
+          "config_key": {
+            "$ref": "#/components/schemas/AiNativeBatchKey"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AiNativeSourceRef"
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativeProbePins"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBatchConfigInput": {
+        "description": "S6-B1 (DX-166): a config as a request may name it (pin count checked by the service).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "config_key",
+          "source",
+          "pins",
+          "label"
+        ],
+        "properties": {
+          "config_key": {
+            "$ref": "#/components/schemas/AiNativeBatchKey"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AiNativeSourceRef"
+          },
+          "pins": {
+            "$ref": "#/components/schemas/AiNativeProbePinsInput"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBatchWindowSet": {
+        "description": "S6-B1 (DX-166): one fixed window set (research.requested-spec.v1 windows, no folds).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "window_key",
+          "windows"
+        ],
+        "properties": {
+          "window_key": {
+            "$ref": "#/components/schemas/AiNativeBatchKey"
+          },
+          "windows": {
+            "$ref": "#/components/schemas/AiNativeProbeWindows"
+          }
+        }
+      },
+      "AiNativeBatchReuseDeclaration": {
+        "description": "S6-B1 (DX-170): a declared exact reuse of one node by a run id.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_key",
+          "run_id"
+        ],
+        "properties": {
+          "node_key": {
+            "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          }
+        }
+      },
+      "AiNativeBatchDeriveMode": {
+        "description": "S6-B1 (DX-175, DX-176): how a revision derives from a compiled parent.",
+        "type": "string",
+        "enum": [
+          "STEER_ONLY",
+          "STEER_FIRST",
+          "STEER_CHEAPEST_ONLY",
+          "STEER_CHEAPEST_FIRST",
+          "REMAINING"
+        ]
+      },
+      "AiNativeBatchDeriveFrom": {
+        "description": "S6-B1 (DX-175, DX-176): the compiled parent a steer or remaining revision copies (no upstream read).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan_revision_id",
+          "mode",
+          "node_keys"
+        ],
+        "properties": {
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativeBatchDeriveMode"
+          },
+          "node_keys": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+                },
+                "minItems": 1,
+                "maxItems": 9
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBatchSpec": {
+        "description": "S6-B1 (DX-166): FIXED_WINDOW_BATCH, at most 3 configs x 3 window sets; nodes = configs x window sets, one p17 run of one trial each; absent facts stay null.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "data",
+          "random_seed",
+          "window_sets",
+          "baseline_config_key",
+          "reuse",
+          "dispatch_order",
+          "derive_from",
+          "configs"
+        ],
+        "properties": {
+          "kind": {
+            "const": "FIXED_WINDOW_BATCH"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchWindowSet"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "baseline_config_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reuse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchReuseDeclaration"
+            },
+            "maxItems": 9
+          },
+          "dispatch_order": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+                },
+                "maxItems": 9
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "derive_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchDeriveFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchConfig"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          }
+        }
+      },
+      "AiNativeBatchSpecInput": {
+        "description": "S6-B1 (DX-166): a batch spec as a request may name it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "data",
+          "random_seed",
+          "window_sets",
+          "baseline_config_key",
+          "reuse",
+          "dispatch_order",
+          "derive_from",
+          "configs"
+        ],
+        "properties": {
+          "kind": {
+            "const": "FIXED_WINDOW_BATCH"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeProbeData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchWindowSet"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "baseline_config_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reuse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchReuseDeclaration"
+            },
+            "maxItems": 9
+          },
+          "dispatch_order": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+                },
+                "maxItems": 9
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "derive_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchDeriveFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchConfigInput"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          }
+        }
+      },
+      "AiNativeNodeComparability": {
+        "description": "S6-B1 (DX-169): one candidate node against the baseline node of the same window set; CONFOUNDED never blocks approval.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "same_axes",
+          "intended_differences",
+          "uncontrolled_differences",
+          "missing_axes",
+          "interpretation_limits"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/AiNativeComparabilityStatus"
+          },
+          "same_axes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "intended_differences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "uncontrolled_differences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "missing_axes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "maxItems": 64
+          },
+          "interpretation_limits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "maxItems": 8
+          }
+        }
+      },
+      "AiNativeBatchComparison": {
+        "description": "S6-B1 (DX-169): per-window comparison of a candidate config with the baseline config.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "window_key",
+          "baseline_node_key",
+          "candidate_node_key",
+          "comparability"
+        ],
+        "properties": {
+          "window_key": {
+            "$ref": "#/components/schemas/AiNativeBatchKey"
+          },
+          "baseline_node_key": {
+            "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+          },
+          "candidate_node_key": {
+            "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+          },
+          "comparability": {
+            "$ref": "#/components/schemas/AiNativeNodeComparability"
+          }
+        }
+      },
+      "AiNativeStopPolicy": {
+        "description": "S6-B1 (DX-166, DX-170): a finite node set; new dispatch stops on expiry, revoke or budget; a failure or an unavailable reuse pauses for review; never an automatic new experiment.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "stop_new_dispatch_on",
+          "on_node_failure",
+          "on_reuse_unavailable",
+          "automatic_new_experiment"
+        ],
+        "properties": {
+          "kind": {
+            "const": "FINITE_NODE_SET"
+          },
+          "stop_new_dispatch_on": {
+            "const": "GRANT_EXPIRED_REVOKED_OR_BUDGET_EXHAUSTED"
+          },
+          "on_node_failure": {
+            "const": "PAUSE_FOR_REVIEW"
+          },
+          "on_reuse_unavailable": {
+            "const": "PAUSE_FOR_REVIEW"
+          },
+          "automatic_new_experiment": {
+            "const": false
+          }
+        }
+      },
+      "AiNativeRunBudget": {
+        "description": "S6-B1 (DX-182): the session run budget, reserved + charged, both derived from rows; never summed with the approval allowance or model usage.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reserved",
+          "charged",
+          "limit"
+        ],
+        "properties": {
+          "reserved": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "charged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      },
+      "AiNativeDispatchControl": {
+        "description": "S6-B1 (DX-178): the experiment dispatch control (append-only seq; 0 before the first control).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "seq"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "AiNativeExperimentTaskState": {
+        "description": "S6-B1 (DX-183): the derived experiment task state; the agent task is never moved.",
+        "type": "string",
+        "enum": [
+          "RUNNING",
+          "WAITING_APPROVAL",
+          "WAITING_RESOURCE",
+          "PAUSED",
+          "COMPLETED"
+        ]
+      },
+      "AiNativeExperimentCounts": {
+        "description": "S6-B1 (DX-181): counts over the head revision; the seven parts sum to planned_nodes.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planned_nodes",
+          "reused_nodes",
+          "admitted_new_runs",
+          "not_started_nodes",
+          "skipped_nodes",
+          "unresolved_nodes",
+          "failed_nodes"
+        ],
+        "properties": {
+          "planned_nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "reused_nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "admitted_new_runs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "not_started_nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "skipped_nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "unresolved_nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "failed_nodes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          }
+        }
+      },
+      "AiNativeNodeView": {
+        "description": "S6-B1 (DX-181): a node with its derived state (never stored), why, and its command (null when none was minted).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "node_key",
+          "operation",
+          "profile_id",
+          "requested_spec",
+          "requested_spec_digest",
+          "node_manifest_digest",
+          "state",
+          "reason_code",
+          "command"
+        ],
+        "properties": {
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "node_key": {
+            "$ref": "#/components/schemas/AiNativeNodeKey"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/AiNativePlanNodeOperation"
+          },
+          "profile_id": {
+            "const": "p17.imported-signal-notional.v1"
+          },
+          "requested_spec": {
+            "type": "object"
+          },
+          "requested_spec_digest": {
+            "$ref": "#/components/schemas/AiNativeUpstreamDigest"
+          },
+          "node_manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "config_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disposition": {
+            "$ref": "#/components/schemas/AiNativeNodeDisposition"
+          },
+          "dispatch_order": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "run_id",
+                  "verification"
+                ],
+                "properties": {
+                  "run_id": {
+                    "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+                  },
+                  "verification": {
+                    "$ref": "#/components/schemas/AiNativeReuseVerification"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "carried_from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "plan_revision_id",
+                  "node_id",
+                  "command_id"
+                ],
+                "properties": {
+                  "plan_revision_id": {
+                    "$ref": "#/components/schemas/AiNativePlanRevisionId"
+                  },
+                  "node_id": {
+                    "$ref": "#/components/schemas/AiNativePlanNodeId"
+                  },
+                  "command_id": {
+                    "$ref": "#/components/schemas/AiNativeCommandId"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliberate_rerun_of_run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeNodeState"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCommandSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeNodeAttention": {
+        "description": "S6-B1 (DX-184): a node needing attention and the actions that answer it (hints; every write re-checks).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "reason_code",
+          "next_action_ids"
+        ],
+        "properties": {
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "reason_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "next_action_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionId"
+            },
+            "maxItems": 8
+          }
+        }
+      },
+      "AiNativeExperimentControlKind": {
+        "description": "S6-B1 (DX-178): pause or resume new dispatch; never cancels a run, never Stop agent.",
+        "type": "string",
+        "enum": [
+          "PAUSE_DISPATCH",
+          "RESUME_DISPATCH"
+        ]
+      },
+      "AiNativeExperimentControl": {
+        "description": "S6-B1 (DX-178): one append-only experiment control row, UNIQUE(experiment_id, seq).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "control_id",
+          "experiment_id",
+          "seq",
+          "control",
+          "reason",
+          "actor_user_id",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "control_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentControlId"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "control": {
+            "$ref": "#/components/schemas/AiNativeExperimentControlKind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeControlReceipt": {
+        "description": "S6-B1 (DX-178, S6-B2 route 13): the backend acknowledgment; resume re-checks and reports, never dispatches or approves.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "control",
+          "applied",
+          "effective",
+          "in_flight",
+          "checks",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.experiment_control.v1"
+          },
+          "control": {
+            "$ref": "#/components/schemas/AiNativeExperimentControl"
+          },
+          "applied": {
+            "const": true
+          },
+          "effective": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ]
+          },
+          "in_flight": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCommandSummary"
+            },
+            "maxItems": 9
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "approval",
+                  "run_budget",
+                  "unresolved_command_ids"
+                ],
+                "properties": {
+                  "approval": {
+                    "$ref": "#/components/schemas/AiNativeApprovalAxis"
+                  },
+                  "run_budget": {
+                    "$ref": "#/components/schemas/AiNativeRunBudget"
+                  },
+                  "unresolved_command_ids": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AiNativeCommandId"
+                    },
+                    "maxItems": 9
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeApprovalRevocation": {
+        "description": "S6-B1 (DX-179): one append-only revocation per approval; revoke is not cancel.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revocation_id",
+          "approval_id",
+          "actor_user_id",
+          "reason",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "revocation_id": {
+            "$ref": "#/components/schemas/AiNativeApprovalRevocationId"
+          },
+          "approval_id": {
+            "$ref": "#/components/schemas/AiNativeApprovalId"
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeRevokeReceipt": {
+        "description": "S6-B1 (DX-179, S6-B2 route 14): never-sent commands settle APPROVAL_REVOKED; admitted runs continue.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "approval",
+          "revocation",
+          "settled_command_ids",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.approval_revoke.v1"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/AiNativeApproval"
+          },
+          "revocation": {
+            "$ref": "#/components/schemas/AiNativeApprovalRevocation"
+          },
+          "settled_command_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCommandId"
+            },
+            "maxItems": 9
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativePacingDecision": {
+        "description": "S6-B1 (DX-172): AI-side pacing decision for one node; never the governor.",
+        "type": "string",
+        "enum": [
+          "DISPATCH",
+          "DEFER"
+        ]
+      },
+      "AiNativePacingActiveRun": {
+        "description": "S6-B1 (DX-172): an active AI run the pacing decision observed, native status verbatim.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command_id",
+          "run_id",
+          "state",
+          "native_status",
+          "observed_at_utc_ms"
+        ],
+        "properties": {
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeCommandState"
+          },
+          "native_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativePacingReceipt": {
+        "description": "S6-B1 (DX-172): one pacing decision per evaluated node; the trace of AI-side serial dispatch (upstream queue position NOT_PUBLISHED, BR-12).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pacing_id",
+          "experiment_id",
+          "plan_revision_id",
+          "node_id",
+          "decision",
+          "reason_code",
+          "limit",
+          "active",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "pacing_id": {
+            "$ref": "#/components/schemas/AiNativePacingReceiptId"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/AiNativePacingDecision"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePacingActiveRun"
+            },
+            "maxItems": 8
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeRunCancelReceipt": {
+        "description": "S6-B1 (DX-180, S6-B2 route 15): the upstream research.progress-cancel.v1 body verbatim; the command state never changes.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "cancel_id",
+          "command_id",
+          "run_id",
+          "upstream",
+          "command",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.run_cancel.v1"
+          },
+          "cancel_id": {
+            "$ref": "#/components/schemas/AiNativeRunCancelId"
+          },
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "upstream": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "command": {
+            "$ref": "#/components/schemas/AiNativeCommandSummary"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeDispatchRemainingResult": {
+        "description": "S6-B1 (DX-173, S6-B2 route 12): one node per request; 202 dispatch intent, not a run.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "label",
+          "approval",
+          "command",
+          "dispatch",
+          "pacing",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.dispatch_remaining.v1"
+          },
+          "label": {
+            "const": "202 \u00b7 dispatch intent \u00b7 not a run"
+          },
+          "approval": {
+            "$ref": "#/components/schemas/AiNativeApproval"
+          },
+          "command": {
+            "$ref": "#/components/schemas/AiNativeCommandSummary"
+          },
+          "dispatch": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outcome",
+              "reason_code"
+            ],
+            "properties": {
+              "outcome": {
+                "$ref": "#/components/schemas/AiNativeDispatchRequestOutcome"
+              },
+              "reason_code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "pacing": {
+            "$ref": "#/components/schemas/AiNativePacingReceipt"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeRunCancelSummary": {
+        "description": "S6-B1 (DX-180): a cancel receipt as the experiment read lists it (no upstream body).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cancel_id",
+          "command_id",
+          "run_id",
+          "outcome",
+          "native_status",
+          "native_code",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "cancel_id": {
+            "$ref": "#/components/schemas/AiNativeRunCancelId"
+          },
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REFUSED"
+            ]
+          },
+          "native_status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeRemainingPlanRequest": {
+        "description": "S6-B1 (DX-176): a remaining-plan revision over the approved head.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_head_plan_revision_id",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_head_plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "node_keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+            },
+            "minItems": 1,
+            "maxItems": 9
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeSteer": {
+        "description": "S6-B1 (DX-175): Cheapest check only / first, or explicit node keys.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "CHEAPEST_ONLY"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "CHEAPEST_FIRST"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "node_keys"
+            ],
+            "properties": {
+              "kind": {
+                "const": "ONLY"
+              },
+              "node_keys": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+                },
+                "minItems": 1,
+                "maxItems": 9
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "node_keys"
+            ],
+            "properties": {
+              "kind": {
+                "const": "FIRST"
+              },
+              "node_keys": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiNativeBatchNodeKey"
+                },
+                "minItems": 1,
+                "maxItems": 9
+              }
+            }
+          }
+        ]
+      },
+      "AiNativePlanSteerRequest": {
+        "description": "S6-B1 (DX-175): steer the head into a new revision that needs a new approval.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_head_plan_revision_id",
+          "steer",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_head_plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "steer": {
+            "$ref": "#/components/schemas/AiNativeSteer"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeDispatchRemainingRequest": {
+        "description": "S6-B1 (DX-173): dispatch the next eligible node of the head revision.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan_revision_id",
+          "idempotency_key"
+        ],
+        "properties": {
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeExperimentControlRequest": {
+        "description": "S6-B1 (DX-178): pause or resume against the expected control seq.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "control",
+          "expected_control_seq",
+          "idempotency_key"
+        ],
+        "properties": {
+          "control": {
+            "$ref": "#/components/schemas/AiNativeExperimentControlKind"
+          },
+          "expected_control_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeApprovalRevokeRequest": {
+        "description": "S6-B1 (DX-179): revoke a VALID approval (the approving actor only).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCommandRunCancelRequest": {
+        "description": "S6-B1 (DX-180): cancel the run a command linked (FEATURE_AI_NATIVE_RUN_CANCEL, REAL only).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_command_seq",
+          "reason",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_command_seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
           }
         }
       }
