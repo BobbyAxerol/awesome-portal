@@ -2065,3 +2065,158 @@ a.an-btn:hover {
   overflow-wrap: anywhere;
 }
 /* end S6-A1 */
+
+/* S7-A2 · 05 readout, review, records (tokens only) */
+.an-chip.an-chip-hollow {
+  background: transparent;
+  border-style: dashed;
+}
+.an-prose {
+  font-size: 10px;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-tombstone {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  border-top: 1px dashed var(--line-strong);
+  padding: 4px 10px;
+  overflow-wrap: anywhere;
+}
+.an-record-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+}
+.an-lesson-as {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+}
+/* S7-A-F1 B1: readout values wrap at every width (counts, pair, review lines read whole), like S5 F2 #4. */
+[data-memory-readout] .an-kv .v,
+[data-memory-readout] .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+}
+/* end S7-A2 */
+
+/* S7-A1 · 06 Next version: lineage dock, decision / registration cards, confirm dialogs (tokens only; long ids wrap, never truncate) */
+.an-next-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-next-lineage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.an-next-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-next-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  background: var(--paper-raised);
+}
+.an-next-node.child {
+  border-left-style: dashed;
+  border-left-color: var(--accent);
+}
+.an-next-node-id {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-next-node-line {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-next-registry {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 4px;
+}
+.an-next-registry-row {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-next-diff {
+  padding: 6px 0;
+  background: var(--paper);
+}
+.an-next-diff-head {
+  padding: 0 12px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* S7-A-F1 B2: 06 card, Context and memory values wrap at every width, never cut. */
+.an-next-card .an-kv .v,
+.an-next-card .an-kv .v.absent,
+[data-screen="06 Next Version"] [data-context-panel] .an-kv .v,
+[data-screen="06 Next Version"] [data-context-panel] .an-kv .v.absent,
+[data-screen="06 Next Version"] [data-profile] .an-kv .v,
+[data-screen="06 Next Version"] [data-profile] .an-kv .v.absent,
+/* PV11 round 2 (lead): the profile records under the 05 readout wrap too. */
+[data-screen="05 Read Results"] [data-profile] .an-kv .v,
+[data-screen="05 Read Results"] [data-profile] .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+}
+.an-next-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.an-next-confirm {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100% - 64px);
+  overflow: auto;
+}
+.an-next-confirm-diff {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+}
+.an-next-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+.an-next-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* end S7-A1 */

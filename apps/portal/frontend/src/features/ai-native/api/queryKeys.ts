@@ -108,6 +108,24 @@ export const aiNativeKeys = {
   selectionSnapshot: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, viewContextId: string, experimentId: string, nodeId: string | null) =>
     [...root(actor, workspace), "snapshot", sessionId, viewContextId, "selection", experimentId, nodeId ?? "@default-node"] as const,
   // end S6-A1
+
+  // S7-A2 · 05 / 06 readout, reviews, lineage, capsules, compactions
+  /** The readout of one session scope; `@default` parts mean the server's own selection (DX-184 / DX-200). */
+  readout: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, scope: { experimentId: string | null; nodeId: string | null; runId: string | null }) =>
+    [...root(actor, workspace), "readout", sessionId, scope.experimentId ?? "@default", scope.nodeId ?? "@default-node", scope.runId ?? "@default-run"] as const,
+
+  /** One review attempt (polled with ETag while GENERATING). */
+  review: (actor: ActorId, workspace: WorkspaceKey, reviewId: string) => [...root(actor, workspace), "review", reviewId] as const,
+
+  /** The research lineage of one alpha. */
+  lineage: (actor: ActorId, workspace: WorkspaceKey, alphaId: string) => [...root(actor, workspace), "lineage", alphaId] as const,
+
+  /** One capsule manifest (creator only). */
+  capsule: (actor: ActorId, workspace: WorkspaceKey, capsuleId: string) => [...root(actor, workspace), "capsule", capsuleId] as const,
+
+  /** The compaction checkpoints of one session. */
+  compactions: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "compactions", sessionId] as const,
+  // end S7-A2
 } as const;
 
 /** True when a cached key still belongs to the current identity. */

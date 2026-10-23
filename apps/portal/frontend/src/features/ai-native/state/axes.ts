@@ -211,6 +211,17 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE: "cancel run · NOT_AVAILABLE · Run Progress only",
   AI_NATIVE_REASON_RUN_TERMINAL: "the run is terminal · nothing to cancel",
   // end S6-A1
+  // S7-A2
+  /* S7-B1 (DX-213): readout, review and memory affordances; spec 05 / 06 §8.4 words where they have them. */
+  AI_NATIVE_REASON_EVIDENCE_NOT_READY: "evidence pending · no scoped run has published evidence yet",
+  AI_NATIVE_REASON_REVIEW_IN_PROGRESS: "review generating · wait for this attempt",
+  AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED: "REVIEW_BUDGET_EXHAUSTED · the review attempts of this scope are used",
+  AI_NATIVE_REASON_NO_ALPHA: "no alpha pinned · a record belongs to an alpha profile",
+  AI_NATIVE_REASON_DECISION_NOT_PROPOSED: "no open decision proposal",
+  AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE: "this record cannot be retracted · accepted decisions keep their history",
+  AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED: "capsule export · workspace download only",
+  AI_NATIVE_REASON_NO_REGISTERED_VERSION: "needs a registered version",
+  // end S7-A2
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */

@@ -41,6 +41,27 @@ import type {
   TurnReceipt,
   TurnRetryRequest,
   UsageSummary,
+  // S7-A2
+  AiNativeCapsuleExportReceipt,
+  AiNativeCapsuleExportRequest,
+  AiNativeCapsuleManifest,
+  AiNativeCompactionPage,
+  AiNativeDecision,
+  AiNativeDecisionAcceptRequest,
+  AiNativeDecisionAcceptResult,
+  AiNativeDecisionCreateRequest,
+  AiNativeDecisionRejectRequest,
+  AiNativeMemoryErrorBody,
+  AiNativeMemoryErrorDetails,
+  AiNativeProfileConflictErrorBody,
+  AiNativeReadout,
+  AiNativeRecordRetraction,
+  AiNativeRecordRetractRequest,
+  AiNativeResearchLineage,
+  AiNativeReviewAttempt,
+  AiNativeReviewAttemptReceipt,
+  AiNativeReviewRequest,
+  // end S7-A2
 } from "./types";
 
 export const AI_NATIVE_API = "/api/v1/quantbt/ai-native";
@@ -235,6 +256,137 @@ export const aiNativeApi = {
       options.signal,
     ),
 } as const;
+
+// S7-A2
+/* ------------------------------------------------- S7 · ANX-07 (S7_COMMON)
+ *
+ * The nine S7 routes (S7-1…S7-9) and the widened S2 writes, shared by
+ * screens 05 and 06. A memory refusal keeps its typed `details` (per-run
+ * readiness of `REVIEW_EVIDENCE_NOT_READY`, the budget of
+ * `REVIEW_BUDGET_EXHAUSTED`, check / metric / revisions of a finding refusal)
+ * and an accept conflict keeps `current_profile_revision` + `merge_view`, so
+ * a screen prints them verbatim without reading the server's sentence.
+ * Accept, reject and retract are user routes only; nothing here is called
+ * from a model answer, and no write is retried by this module.
+ */
+
+/** A refusal of an S7 route with its typed details (never parsed from the message). */
+export class MemoryApiError extends PortalApiError {
+  readonly details: AiNativeMemoryErrorDetails | null;
+  /** `PROFILE_REVISION_CONFLICT` of an accept: the revision now current and what was accepted since. */
+  readonly profileConflict: Pick<AiNativeProfileConflictErrorBody, "current_profile_revision" | "merge_view"> | null;
+
+  constructor(
+    message: string,
+    status: number,
+    code: string | null,
+    requestId: string | null,
+    details: AiNativeMemoryErrorDetails | null,
+    profileConflict: Pick<AiNativeProfileConflictErrorBody, "current_profile_revision" | "merge_view"> | null,
+  ) {
+    super(message, status, code, requestId);
+    this.name = "MemoryApiError";
+    this.details = details;
+    this.profileConflict = profileConflict;
+  }
+}
+
+/** The typed details of a refusal, when it is a memory refusal that carried them. */
+export function memoryDetails(error: unknown): AiNativeMemoryErrorDetails | null {
+  return error instanceof MemoryApiError ? error.details : null;
+}
+
+async function memoryFailure(response: Response): Promise<MemoryApiError> {
+  let message = `${response.status} ${response.statusText}`;
+  let code: string | null = null;
+  let requestId: string | null = response.headers.get("x-request-id");
+  let details: AiNativeMemoryErrorDetails | null = null;
+  let profileConflict: MemoryApiError["profileConflict"] = null;
+  try {
+    const problem = (await response.json()) as Partial<AiNativeMemoryErrorBody> & Partial<AiNativeProfileConflictErrorBody>;
+    if (problem?.error?.message) message = problem.error.message;
+    code = problem?.error?.code ?? null;
+    requestId = problem?.request_id ?? requestId;
+    details = problem?.details ?? null;
+    if (problem?.merge_view !== undefined || problem?.current_profile_revision !== undefined) {
+      profileConflict = { current_profile_revision: problem.current_profile_revision ?? null, merge_view: problem.merge_view };
+    }
+  } catch {
+    /* non-JSON error body: keep the status line the server gave */
+  }
+  return new MemoryApiError(message, response.status, code, requestId, details, profileConflict);
+}
+
+async function memoryRead<T>(path: string, etag: string | null | undefined, signal?: AbortSignal): Promise<Fresh<T>> {
+  const response = await send(path, { etag, signal });
+  if (response.status === 304) return NOT_MODIFIED;
+  if (!response.ok) throw await memoryFailure(response);
+  return { body: (await response.json()) as T, etag: response.headers.get("ETag") };
+}
+
+async function memoryWrite<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await send(path, { method: "POST", body, signal });
+  if (!response.ok) throw await memoryFailure(response);
+  return (await response.json()) as T;
+}
+
+export const memoryApi = {
+  /** S7-1 `aiNativeReviewRequestV1` (`reviews.request`) — 202 GENERATING receipt, 200 on a replay; never a QuantBT run. */
+  requestReview: (body: AiNativeReviewRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeReviewAttemptReceipt>(`${AI_NATIVE_API}/reviews`, body, signal),
+
+  /** S7-2 `aiNativeReviewGetV1` — one attempt with its derived state (GENERATING / READY / FAILED_PROVIDER / STALE). */
+  review: (reviewId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeReviewAttempt>(`${AI_NATIVE_API}/reviews/${seg(reviewId)}`, options.etag, options.signal),
+
+  /** S7-3 `aiNativeReadoutGetV1` — derived from persisted rows; the explicit scope falls back without disclosure. */
+  readout: (
+    sessionId: string,
+    options: { experimentId?: string | null; nodeId?: string | null; runId?: string | null; etag?: string | null; signal?: AbortSignal } = {},
+  ) =>
+    memoryRead<AiNativeReadout>(
+      `${AI_NATIVE_API}/sessions/${seg(sessionId)}/readout${query({ experiment_id: options.experimentId, node_id: options.nodeId, run_id: options.runId })}`,
+      options.etag,
+      options.signal,
+    ),
+
+  /** S7-4 `aiNativeDecisionRejectV1` (`decisions.reject`, user only) — PROPOSED only; no profile revision. */
+  rejectDecision: (decisionId: string, body: AiNativeDecisionRejectRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeDecision>(`${AI_NATIVE_API}/decisions/${seg(decisionId)}/reject`, body, signal),
+
+  /** S7-5 `aiNativeProfileRecordRetractV1` (`records.retract`, user only) — once per record; the body stays, a tombstone follows. */
+  retractRecord: (recordId: string, body: AiNativeRecordRetractRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeRecordRetraction>(`${AI_NATIVE_API}/profile-records/${seg(recordId)}/retract`, body, signal),
+
+  /** S7-6 `aiNativeResearchLineageGetV1` — research edges derived on read, the registry lifecycle apart. */
+  lineage: (alphaId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeResearchLineage>(`${AI_NATIVE_API}/profiles/${seg(alphaId)}/lineage${query({ cursor: options.cursor })}`, options.etag, options.signal),
+
+  /** S7-7 `aiNativeCapsuleExportCreateV1` (`capsules.prepare_export`) — refs-only, WORKSPACE_DOWNLOAD, provider egress NONE. */
+  createCapsuleExport: (body: AiNativeCapsuleExportRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeCapsuleExportReceipt>(`${AI_NATIVE_API}/capsules/exports`, body, signal),
+
+  /** S7-8 `aiNativeCapsuleExportGetV1` — the refs-only manifest, creator only. */
+  capsuleExport: (capsuleId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeCapsuleManifest>(`${AI_NATIVE_API}/capsules/exports/${seg(capsuleId)}`, options.etag, options.signal),
+
+  /** S7-9 `aiNativeCompactionListV1` — COMPACTION checkpoints of a session (ids only, never turn text). */
+  compactions: (sessionId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeCompactionPage>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/compactions${query({ cursor: options.cursor })}`, options.etag, options.signal),
+
+  /** Widened `POST observations` (role, Hub value check while the readout flag is on); refusals keep their check details. */
+  createObservation: (body: AiNativeObservationCreateRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeObservation>(`${AI_NATIVE_API}/observations`, body, signal),
+
+  /** Widened `POST decisions` (`decisions.create`) — always PROPOSED; 422 DECISION_EVIDENCE_REQUIRED without evidence unless PAUSE / DEPRIORITIZE. */
+  createDecision: (body: AiNativeDecisionCreateRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeDecision>(`${AI_NATIVE_API}/decisions`, body, signal),
+
+  /** `POST decisions/{id}/accept` (`decisions.accept`, user only, 06) — CAS on the profile revision; 409 keeps the merge view. */
+  acceptDecision: (decisionId: string, body: AiNativeDecisionAcceptRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeDecisionAcceptResult>(`${AI_NATIVE_API}/decisions/${seg(decisionId)}/accept`, body, signal),
+} as const;
+// end S7-A2
 
 /** A fresh client key. Never derived from content, never reused across commands. */
 export function newClientKey(): string {

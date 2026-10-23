@@ -15,6 +15,8 @@
  *   /research/quantbt/ai-native/refine/:sessionId       03 bound to one session (S4-A2)
  *   /research/quantbt/ai-native/verify                  04 Verify with QuantBT, cold entry (S5-A1)
  *   /research/quantbt/ai-native/verify/:sessionId       04 bound to one session (S5-A1)
+ *   /research/quantbt/ai-native/next                    06 Next version, cold entry (S7-A1)
+ *   /research/quantbt/ai-native/next/:sessionId         06 bound to one session (S7-A1)
  *
  * The stores live above the routes, so the first Send — which creates the
  * session and moves `/start` to `/s/:id` — keeps its conversation state.
@@ -41,6 +43,10 @@ import { RefineCandidate } from "./screens/RefineCandidate";
 import { verifyPath } from "./routes";
 import { VerifyProbe } from "./screens/VerifyProbe";
 // end S5-A1
+// S7-A1
+import { nextPath } from "./routes";
+import { NextVersion } from "./screens/NextVersion";
+// end S7-A1
 import { LoopMap } from "./screens/LoopMap";
 import { ReadResults } from "./screens/ReadResults";
 import { StartResearch } from "./screens/StartResearch";
@@ -67,8 +73,12 @@ export function AiNativeModule() {
   const verifyMatch = useMatch(`${AI_NATIVE_ROOT}/verify/:sessionId`);
   const onVerify = useMatch(`${AI_NATIVE_ROOT}/verify/*`) !== null;
   // end S5-A1
+  // S7-A1 · 06 Next version
+  const nextMatch = useMatch(`${AI_NATIVE_ROOT}/next/:sessionId`);
+  const onNext = useMatch(`${AI_NATIVE_ROOT}/next/*`) !== null;
+  // end S7-A1
   const sessionId =
-    startMatch?.params.sessionId ?? readMatch?.params.sessionId ?? writeMatch?.params.sessionId ?? refineMatch?.params.sessionId ?? verifyMatch?.params.sessionId ?? null;
+    startMatch?.params.sessionId ?? readMatch?.params.sessionId ?? writeMatch?.params.sessionId ?? refineMatch?.params.sessionId ?? verifyMatch?.params.sessionId ?? nextMatch?.params.sessionId ?? null;
 
   /* The list read is also the flag probe: one GET, shared with 00's Resume. */
   const list = useSessionList(actor);
@@ -84,7 +94,7 @@ export function AiNativeModule() {
   return (
     <ViewStateProvider actor={actor}>
       <WorkspaceProvider actor={actor} sessionId={sessionId}>
-        <ConversationProvider sessionRoute={onRead ? readResultsPath : onWrite ? writePath : onRefine ? refinePath : onVerify ? verifyPath : sessionPath}>
+        <ConversationProvider sessionRoute={onRead ? readResultsPath : onWrite ? writePath : onRefine ? refinePath : onVerify ? verifyPath : onNext ? nextPath : sessionPath}>
           <Routes>
             <Route index element={<LoopMap actor={actor} workspaceKey={SESSION_WORKSPACE} />} />
             <Route path="start" element={<StartResearch />} />
@@ -99,6 +109,9 @@ export function AiNativeModule() {
             {/* S5-A1 · 04 Verify with QuantBT, cold entry and bound to a session */}
             <Route path="verify" element={<VerifyProbe />} />
             <Route path="verify/:sessionId" element={<VerifyProbe />} />
+            {/* S7-A1 · 06 Next version, cold entry and bound to a session */}
+            <Route path="next" element={<NextVersion />} />
+            <Route path="next/:sessionId" element={<NextVersion />} />
             <Route path="*" element={<Navigate to={AI_NATIVE_ROOT} replace />} />
           </Routes>
         </ConversationProvider>

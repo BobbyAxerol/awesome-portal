@@ -37,7 +37,14 @@ type Kind =
   | "VALUE_UNSOURCED"
   | "EVIDENCE_INSUFFICIENT"
   | "PROFILE_CONFLICT"
-  | "NOT_PROPOSED";
+  | "NOT_PROPOSED"
+  // S7-A2
+  | "EVIDENCE_NOT_READY"
+  | "REVIEW_BUDGET"
+  | "VALUE_REFUSED"
+  | "VALUE_STALE"
+  | "NOT_RETRACTABLE";
+// end S7-A2
 
 /** Every code the contract declares, each with its kind. Exhaustive by type. */
 const CODES: Record<AiNativeErrorCode, Kind> = {
@@ -173,6 +180,33 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   BATCH_SPEC_INVALID: "INVALID",
   STEER_SELECTION_INVALID: "INVALID",
   // end S6-A1
+  // S7-A2
+  /* S7-B1 (S7_COMMON §Error codes): readout, reviews, memory checks, retraction, capsules; screens 05 / 06 word them in MEMORY_COPY. */
+  AI_NATIVE_READOUT_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_REVIEWS_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_CAPSULES_NOT_ENABLED: "NOT_ENABLED",
+  /* No scoped run has evidence AVAILABLE: nothing was written; the per-run readiness rides in details. */
+  REVIEW_EVIDENCE_NOT_READY: "EVIDENCE_NOT_READY",
+  /* The attempts of this scope are used: nothing was written, no fallback, never retried by the reader. */
+  REVIEW_BUDGET_EXHAUSTED: "REVIEW_BUDGET",
+  /* Tool-only (one submission per attempt); a browser never receives it. */
+  REVIEW_ALREADY_SUBMITTED: "SUPERSEDED",
+  FINDING_REVISION_STALE: "VALUE_STALE",
+  DECISION_NOT_REJECTABLE: "NOT_PROPOSED",
+  RECORD_NOT_RETRACTABLE: "NOT_RETRACTABLE",
+  /* Only WORKSPACE_DOWNLOAD is offered: a refused target, not a flag-off module. */
+  CAPSULE_TARGET_NOT_ENABLED: "INVALID",
+  REVIEW_SCOPE_INVALID: "INVALID",
+  FINDING_REF_NOT_RESOLVABLE: "REF_NOT_RESOLVABLE",
+  FINDING_VALUE_UNSOURCED: "VALUE_UNSOURCED",
+  FINDING_VALUE_MISMATCH: "VALUE_REFUSED",
+  FINDING_SCOPE_INVALID: "INVALID",
+  STRENGTH_EVIDENCE_REQUIRED: "EVIDENCE_INSUFFICIENT",
+  DECISION_EVIDENCE_REQUIRED: "EVIDENCE_INSUFFICIENT",
+  RESEARCH_CONTEXT_NOT_RESOLVABLE: "REF_NOT_RESOLVABLE",
+  CAPSULE_SELECTION_INVALID: "INVALID",
+  CAPSULE_TOO_LARGE: "INVALID",
+  // end S7-A2
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -205,6 +239,16 @@ const KIND_STATE: Record<Kind, ResearchState["state"]> = {
   /* The profile moved (another acceptance) or the decision left PROPOSED: reload, nothing was accepted. */
   PROFILE_CONFLICT: "stale",
   NOT_PROPOSED: "stale",
+  // S7-A2
+  /* Evidence may publish later: the reader may ask again, nothing was written now. */
+  EVIDENCE_NOT_READY: "failed-retryable",
+  REVIEW_BUDGET: "terminal",
+  /* The value or unit differs from the Hub at the cited revision: nothing was saved, fix the input. */
+  VALUE_REFUSED: "terminal",
+  /* The Hub revision moved since the read: read the lane again, nothing was saved. */
+  VALUE_STALE: "stale",
+  NOT_RETRACTABLE: "terminal",
+  // end S7-A2
 };
 
 /** The screen's sentences this module needs beyond the shared Research copy. */
@@ -311,6 +355,39 @@ export const BATCH_COPY = {
 } as const;
 // end S6-A1
 
+// S7-A2
+/**
+ * S7-A2 · readout, reviews and research memory (screens 05 / 06): the S7
+ * codes keep the kind above (state, retry) and read their own words; spec 05
+ * §5 / §9 strings where it has them (`unsourced number blocked`, `nothing
+ * rerun`), the others name what did not happen and the next valid action.
+ * Never the server's text; a refused review never claims a run, a refused
+ * record never claims it was saved.
+ */
+export const MEMORY_COPY = {
+  readoutNotEnabled: "The readout is not enabled here · the evidence panel and chat still work",
+  reviewsNotEnabled: "Reviews are not enabled here · nothing was requested · the readout still works",
+  capsulesNotEnabled: "Capsule export is not enabled here · nothing was exported",
+  evidenceNotReady: "REVIEW_EVIDENCE_NOT_READY · no scoped run has published evidence yet · nothing was requested · nothing rerun",
+  reviewBudget: "REVIEW_BUDGET_EXHAUSTED · the review attempts of this scope are used · nothing was requested · no fallback",
+  reviewScopeInvalid: "this scope cannot be reviewed · nothing was requested",
+  reviewAlreadySubmitted: "this review attempt already submitted its findings",
+  findingRevisionStale: "FINDING_REVISION_STALE · the evidence revision moved since your read · nothing was saved · read the lane again",
+  findingValueMismatch: "FINDING_VALUE_MISMATCH · the value or unit differs from the Evidence Hub at the cited revision · nothing was saved · read the lane again",
+  findingValueUnsourced: "unsourced number blocked · the Evidence Hub has no such value at the cited revision · nothing was saved",
+  findingRefNotResolvable: "a ref this record cites cannot be resolved for you · nothing was saved",
+  findingScopeInvalid: "fixed windows are not folds · this scope cannot be recorded · nothing was saved",
+  strengthEvidenceRequired: "a strength needs a sourced value · nothing was saved",
+  decisionEvidenceRequired: "DECISION_EVIDENCE_REQUIRED · without evidence only PAUSE or DEPRIORITIZE with a reason · nothing was saved",
+  decisionNotRejectable: "this decision is no longer a proposal · nothing was rejected · reload the profile",
+  recordNotRetractable: "this record cannot be retracted · accepted decisions keep their history · nothing was changed",
+  researchContextNotResolvable: "the decision or observation this child cites cannot be resolved · nothing was created",
+  capsuleTargetNotEnabled: "capsule export · workspace download only · nothing was exported",
+  capsuleSelectionInvalid: "capsule selection refused · nothing was exported",
+  capsuleTooLarge: "capsule selection too large · narrow it · nothing was exported",
+} as const;
+// end S7-A2
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -363,6 +440,28 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   BATCH_SPEC_INVALID: BATCH_COPY.batchSpecInvalid,
   STEER_SELECTION_INVALID: BATCH_COPY.steerSelectionInvalid,
   // end S6-A1
+  // S7-A2
+  AI_NATIVE_READOUT_NOT_ENABLED: MEMORY_COPY.readoutNotEnabled,
+  AI_NATIVE_REVIEWS_NOT_ENABLED: MEMORY_COPY.reviewsNotEnabled,
+  AI_NATIVE_CAPSULES_NOT_ENABLED: MEMORY_COPY.capsulesNotEnabled,
+  REVIEW_EVIDENCE_NOT_READY: MEMORY_COPY.evidenceNotReady,
+  REVIEW_BUDGET_EXHAUSTED: MEMORY_COPY.reviewBudget,
+  REVIEW_ALREADY_SUBMITTED: MEMORY_COPY.reviewAlreadySubmitted,
+  FINDING_REVISION_STALE: MEMORY_COPY.findingRevisionStale,
+  DECISION_NOT_REJECTABLE: MEMORY_COPY.decisionNotRejectable,
+  RECORD_NOT_RETRACTABLE: MEMORY_COPY.recordNotRetractable,
+  CAPSULE_TARGET_NOT_ENABLED: MEMORY_COPY.capsuleTargetNotEnabled,
+  REVIEW_SCOPE_INVALID: MEMORY_COPY.reviewScopeInvalid,
+  FINDING_REF_NOT_RESOLVABLE: MEMORY_COPY.findingRefNotResolvable,
+  FINDING_VALUE_UNSOURCED: MEMORY_COPY.findingValueUnsourced,
+  FINDING_VALUE_MISMATCH: MEMORY_COPY.findingValueMismatch,
+  FINDING_SCOPE_INVALID: MEMORY_COPY.findingScopeInvalid,
+  STRENGTH_EVIDENCE_REQUIRED: MEMORY_COPY.strengthEvidenceRequired,
+  DECISION_EVIDENCE_REQUIRED: MEMORY_COPY.decisionEvidenceRequired,
+  RESEARCH_CONTEXT_NOT_RESOLVABLE: MEMORY_COPY.researchContextNotResolvable,
+  CAPSULE_SELECTION_INVALID: MEMORY_COPY.capsuleSelectionInvalid,
+  CAPSULE_TOO_LARGE: MEMORY_COPY.capsuleTooLarge,
+  // end S7-A2
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

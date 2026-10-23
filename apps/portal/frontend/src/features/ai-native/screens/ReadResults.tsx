@@ -31,24 +31,38 @@
  * composer. `Retry review` and `experiments.prepare` are not in this wave
  * (DX-86): drawn disabled with their reason.
  *
+ * S7-A2 (ANX-07, flags `FEATURE_AI_NATIVE_READOUT` / `_REVIEWS`): while the
+ * snapshot carries the S7 rows, the readout card is the server's readout of
+ * the selected scope (`GET sessions/{sid}/readout`: question, scope, ran /
+ * reused / skipped, sourced values with their check, pair, diagnosis, keep,
+ * limits, rivals, next, assessment, exposure per evaluation unit, review),
+ * every row a value or a typed absence; `Request review` / `Retry review`
+ * (`reviews.request`, one POST per click, zero QuantBT runs) and the attempt
+ * polled with its ETag while GENERATING, stopping on READY / FAILED_PROVIDER /
+ * STALE; `Save lesson` records an observation with a role or a decision
+ * draft; the actor's records offer `Retract`; a decision card offers `Review
+ * decision` (06 Next), never an accept; one always-mounted polite live region
+ * says each receipt and each review move once. Flags off: the S2 screen.
+ *
  * What this screen never does: compute or show a metric the session does not
  * carry, read "the latest run", combine two lanes, accept a decision, rerun
  * anything, or build a route from a string it was sent.
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { iso } from "../../../research/utcMinute";
 import { findAffordance } from "../api/actionDispatcher";
-import { aiNativeApi, newClientKey, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClient";
+import { aiNativeApi, memoryApi, memoryDetails, newClientKey, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { EvidenceHub } from "../../../research/evidenceClient";
 import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, ContextRef, ReadLane } from "../api/types";
 import type { ActivityRow } from "../state/axes";
-import { AI_NATIVE_CAPABILITY, readResultsPath } from "../routes";
+import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, readResultsPath, type VerifyEntryState } from "../routes";
+import type { NextEntryState } from "../routes"; // S7-A1
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
@@ -72,6 +86,7 @@ import {
   mergeReadiness,
   pinnedAlphaOf,
   presentCells,
+  profileRefsOf,
   pinnedLane,
   readinessText,
   receiptLane,
@@ -83,6 +98,54 @@ import {
 import { useRunEvidence, type ReadSlot } from "../state/useRunEvidence";
 import type { WalkForwardWindow } from "../../../research/retainedLane";
 import { useSessionList, useWorkspace } from "../state/WorkspaceStore";
+// S7-A2
+import { experimentsApi } from "../api/experimentsClient";
+import type {
+  ActionAffordance,
+  AiNativeDecision,
+  AiNativeDecisionKind,
+  AiNativeObservation,
+  AiNativeObservationRole,
+  AiNativeReadout,
+  AiNativeReviewAttempt,
+  AiNativeReviewAttemptReceipt,
+  AiNativeReviewState,
+} from "../api/types";
+import { isTransit, useIntentKeys } from "../state/drafts";
+import {
+  AGENT_TEXT,
+  PROSE_UNVERIFIED, // S7-A-F1 (a)
+  budgetLine,
+  buildDecision,
+  DECISION_KINDS,
+  evidenceReadLines,
+  findingFacts,
+  isTerminalReview,
+  memoryFlags,
+  NOT_A_VERDICT,
+  prepareReasons,
+  PROPOSED_CHIP,
+  PROVIDER_UNAVAILABLE,
+  readoutHead,
+  readoutRows,
+  RECORD_AS_DECISION,
+  recoverText,
+  RELOAD_RESTORED,
+  REVIEW_CHIP,
+  REVIEW_PENDING,
+  REVIEW_REQUEST_TITLE,
+  RETRY_REVIEW,
+  reviewActionLabel,
+  reviewMoveLine,
+  reviewReceiptLine,
+  reviewScopeOf,
+  ROLE_WORD,
+  ROLES,
+  type ReadoutRow,
+} from "../state/readout";
+import { probeQuestion, runLabel, VERIFY_TIMING } from "../state/verify";
+import type { ProfileRecord, RecordActions } from "./ProfileRecords";
+// end S7-A2
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
 import { EvidenceCard, EvidenceSourceNotice, evidenceSourceLabel, timestampText } from "./EvidenceCard";
 import { ProfileRecords } from "./ProfileRecords";
@@ -158,6 +221,8 @@ export function ReadResults() {
   const [navRefusal, setNavRefusal] = useState<string | null>(null);
   /* BUG-2: the lane live region speaks only after the reader switched a lane and the server answered. */
   const [laneSwitched, setLaneSwitched] = useState(false);
+  /* S7-A2: the lane a switch moved to, said once in the live region when the snapshot pins it. */
+  const [lanePendingAnnounce, setLanePendingAnnounce] = useState<ReadLane | null>(null);
   const laneReasonId = useId();
   const sessions = useSessionListItems(actor, sessionId === null);
 
@@ -196,6 +261,63 @@ export function ReadResults() {
     if (sessionId !== null && receiptCount > 0) void refetchExposures();
   }, [receiptCount, refetchExposures, sessionId]);
 
+  // S7-A2
+  /* ------------------------------------------- readout, review, live region */
+  const flags = memoryFlags(snapshot?.available_actions);
+  const memory = flags.readout && sessionId !== null;
+  const readoutKey = aiNativeKeys.readout(actor, workspaceKey, sessionId ?? "@none", SERVER_SCOPE);
+  /* The server's own selection (DX-184 / DX-200): the latest experiment, else the pinned run. */
+  const readoutQuery = useRevalidated<AiNativeReadout>(readoutKey, memory, (etag, signal) => memoryApi.readout(sessionId as string, { etag, signal }));
+  const readout = memory ? readoutQuery.data?.body ?? null : null;
+  const { refetch: refetchReadout } = readoutQuery;
+  /* A new snapshot revision (REVIEW_CHANGED, a record, a run) revalidates the readout once; the first revision is the query's own read. */
+  const snapshotRevision = snapshot?.snapshot_revision ?? null;
+  const seenRevision = useRef<number | null>(null);
+  useEffect(() => {
+    if (!memory || snapshotRevision === null) return;
+    if (seenRevision.current !== null && seenRevision.current !== snapshotRevision) void refetchReadout();
+    seenRevision.current = snapshotRevision;
+  }, [memory, refetchReadout, snapshotRevision]);
+
+  const [liveText, setLiveText] = useState("");
+  const liveSeen = useRef(new Set<string>());
+  const announce = useCallback((line: string, key?: string) => {
+    if (key !== undefined) {
+      if (liveSeen.current.has(key)) return;
+      liveSeen.current.add(key);
+    }
+    setLiveText(line);
+  }, []);
+
+  const [reviewReceipt, setReviewReceipt] = useState<AiNativeReviewAttemptReceipt | null>(null);
+  const watchedReview = reviewReceipt?.review_id ?? (readout?.review.state === "GENERATING" ? readout.review.review_id : null);
+  const watch = useReviewWatch(watchedReview, () => {
+    void refetchReadout();
+    void client.invalidateQueries({ queryKey: profileKey });
+  });
+  const reviewState: AiNativeReviewState | null =
+    readout === null
+      ? null
+      : watch.attempt !== null && watch.attempt.review_id === (reviewReceipt?.review_id ?? readout.review.review_id)
+        ? watch.attempt.state
+        : reviewReceipt !== null && readout.review.review_id !== reviewReceipt.review_id
+          ? reviewReceipt.state
+          : readout.review.state;
+  const currentReviewId = reviewReceipt?.review_id ?? readout?.review.review_id ?? null;
+  /* Each review state move is said once; the state found on load is seeded quietly. */
+  const reviewSeeded = useRef(false);
+  useEffect(() => {
+    if (reviewState === null) return;
+    const key = `review:${currentReviewId ?? "none"}:${reviewState}`;
+    if (!reviewSeeded.current) {
+      reviewSeeded.current = true;
+      liveSeen.current.add(key);
+      return;
+    }
+    if (currentReviewId !== null) announce(reviewMoveLine(currentReviewId, reviewState), key);
+  }, [announce, currentReviewId, reviewState]);
+  // end S7-A2
+
   /* --------------------------------------------------------------- actions */
   const navigationAffordance = snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null;
   const navigateTo = useCallback(
@@ -233,12 +355,13 @@ export function ReadResults() {
         if (outcome.kind === "ok") {
           setLaneSwitched(true);
           void workspace.refetchSnapshot();
+          if (memory) setLanePendingAnnounce(next);
         }
       } finally {
         setLanePending(false);
       }
     },
-    [sessionId, snapshot, workspace],
+    [memory, sessionId, snapshot, workspace],
   );
 
   const pinRun = useCallback(
@@ -262,6 +385,111 @@ export function ReadResults() {
     },
     [sessionId, snapshot, workspace],
   );
+
+  // S7-A2
+  /* ------------------------------------------------------------ S7 writes */
+  const intentKeys = useIntentKeys();
+  const routerNavigate = useNavigate();
+  const reviewAffordance = memory ? findAffordance(snapshot?.available_actions, "reviews.request") : null;
+  const [reviewPending, setReviewPending] = useState(false);
+  const [reviewRefusal, setReviewRefusal] = useState<{ refusal: AiNativeRefusal; lines: string[] } | null>(null);
+  /** `reviews.request`: one POST per click, one key per intent reused on a resend; nothing optimistic, the receipt is the server's. */
+  // S7-A-F1 (b): a synchronous in-flight guard (S5 `inFlight`): two clicks in one task send one POST, before React state updates.
+  const reviewInFlight = useRef(false);
+  // end S7-A-F1
+  const requestReview = useCallback(async () => {
+    if (readout === null || sessionId === null || reviewPending || reviewInFlight.current) return;
+    reviewInFlight.current = true; // S7-A-F1 (b)
+    const scope = reviewScopeOf(readout);
+    const intent = `review:${sessionId}:${JSON.stringify(scope)}:${readout.review.ordinal ?? 0}`;
+    setReviewPending(true);
+    setReviewRefusal(null);
+    try {
+      const receipt = await memoryApi.requestReview({ session_id: sessionId, scope, idempotency_key: intentKeys.keyFor(intent) });
+      intentKeys.settle(intent);
+      liveSeen.current.add(`review:${receipt.review_id}:${receipt.state}`);
+      setReviewReceipt(receipt);
+      announce(reviewReceiptLine(receipt), `receipt:${receipt.review_id}`);
+      /* The snapshot carries REVIEW_CHANGED; its new revision revalidates the readout once. */
+      void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) intentKeys.settle(intent);
+      const details = memoryDetails(error);
+      const budget = budgetLine(details);
+      setReviewRefusal({ refusal: toAiNativeRefusal(error), lines: [...evidenceReadLines(details, readout.source_kind), ...(budget ? [budget] : [])] });
+    } finally {
+      reviewInFlight.current = false; // S7-A-F1 (b)
+      setReviewPending(false);
+    }
+  }, [announce, intentKeys, readout, reviewPending, sessionId, workspace]);
+
+  /** `records.retract` (user route): the reason the dialog asked, once; the tombstone comes with the re-read profile. */
+  const retractRecord = useCallback(
+    async (record: ProfileRecord, reason: string): Promise<AiNativeRefusal | null> => {
+      const intent = `retract:${record.record_id}:${reason}`;
+      try {
+        const receipt = await memoryApi.retractRecord(record.record_id, { reason, idempotency_key: intentKeys.keyFor(intent) });
+        intentKeys.settle(intent);
+        announce(`retracted · ${receipt.record_id} · ${receipt.retraction_id} · ${receipt.reason}`, `retract:${receipt.retraction_id}`);
+        void client.invalidateQueries({ queryKey: profileKey });
+        /* A retracted observation leaves the readout's sourced values. */
+        void refetchReadout();
+        return null;
+      } catch (error) {
+        if (!isTransit(error)) intentKeys.settle(intent);
+        return toAiNativeRefusal(error);
+      }
+    },
+    [announce, client, intentKeys, profileKey, refetchReadout],
+  );
+
+  /* Propose next experiment (S05:112): the S5 prepare wiring, from the registered version the head plan names. */
+  const prepareAffordance = memory ? findAffordance(snapshot?.available_actions, "experiments.prepare") : null;
+  const registeredVersion = memory ? findAffordance(snapshot?.available_actions, "drafts.create") : null;
+  const canPrepare = memory && prepareAffordance?.enabled === true && registeredVersion?.enabled === true && registeredVersion.target_ref !== null && readout?.scope.plan_revision_id != null;
+  const [preparing, setPreparing] = useState(false);
+  const [prepareRefusal, setPrepareRefusal] = useState<string | null>(null);
+  const prepare = useCallback(
+    async (which: "test" | "probe") => {
+      if (!canPrepare || readout === null || sessionId === null || preparing || registeredVersion?.target_ref == null || readout.scope.plan_revision_id === null) return;
+      const versionId = registeredVersion.target_ref;
+      const intent = `prepare:${which}:${readout.scope.plan_revision_id}:${versionId}`;
+      setPreparing(true);
+      setPrepareRefusal(null);
+      try {
+        const plan = await experimentsApi.plan(readout.scope.plan_revision_id);
+        if (plan === NOT_MODIFIED) throw new Error("plan answered 304 with no copy held");
+        const spec = plan.body.spec;
+        const sources = "configs" in spec ? spec.configs.map((config) => config.source) : [spec.source];
+        const source = sources.find((item) => item.kind === "REGISTERED_ALPHA_VERSION" && item.alpha_version_id === versionId) ?? null;
+        if (source === null || source.kind !== "REGISTERED_ALPHA_VERSION") {
+          setPrepareRefusal(reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"));
+          return;
+        }
+        const output = readout.review.output;
+        const question =
+          which === "test"
+            ? output?.next_test?.question ?? ("absence" in readout.question ? probeQuestion(versionId) : readout.question.text)
+            : probeQuestion(versionId);
+        const answer = await experimentsApi.create({
+          session_id: sessionId,
+          question,
+          spec: { source, data: null, windows: null, random_seed: null, baseline_run_id: null, pins: {} },
+          idempotency_key: intentKeys.keyFor(intent),
+        });
+        intentKeys.settle(intent);
+        const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
+        routerNavigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+      } catch (error) {
+        if (!isTransit(error)) intentKeys.settle(intent);
+        setPrepareRefusal(toAiNativeRefusal(error).message);
+      } finally {
+        setPreparing(false);
+      }
+    },
+    [canPrepare, intentKeys, preparing, readout, registeredVersion, routerNavigate, sessionId],
+  );
+  // end S7-A2
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -441,7 +669,7 @@ export function ReadResults() {
           {receiptsOf(projection.receipts, runId, lane, "series_episodes").length > 0 ? <span className="an-note">series ≤ 192 · sampled</span> : null}
         </div>
         {/* BUG-2: announced politely once context.update resolved; the words follow the new lane's readiness (a 409 included). */}
-        <div className="an-status-line mono" role="status" data-lane-status>
+        <div className="an-status-line mono" role={memory ? undefined : "status"} data-lane-status>
           {laneSwitched ? `lane: ${LANE_WORD[lane]} · ${readinessText(view)}` : ""}
         </div>
         {laneDisabled && !lanePending ? (
@@ -481,6 +709,208 @@ export function ReadResults() {
     ),
   };
 
+  // S7-A2
+  /* ------------------------------------------------- the S7 readout entry */
+  useLaneAnnounce(memory, lanePendingAnnounce, lane, `lane: ${LANE_WORD[lane]} · ${readinessText(view)}`, announce, () => setLanePendingAnnounce(null));
+  const observationsAffordance = memory ? findAffordance(snapshot?.available_actions, "observations.create") : null;
+  const decisionsAffordance = memory ? findAffordance(snapshot?.available_actions, "decisions.create") : null;
+  // S7-A1 · `Review decision` → 06 Next bound to this session (target `ai_native_next`, ref = session id), the decision in focus as router state (`NextEntryState`, like `VerifyEntryState`).
+  const openNextDecision = (decisionId: string) => {
+    setNavRefusal(null);
+    if (navigationAffordance !== null && !navigationAffordance.enabled) {
+      setNavRefusal(reasonText(navigationAffordance.reason_code));
+      return;
+    }
+    const path = sessionId ? NAVIGATION_TARGETS.ai_native_next(sessionId) : null;
+    if (path === null) {
+      setNavRefusal("this target is not offered here");
+      return;
+    }
+    const state: NextEntryState = { decision_id: decisionId };
+    routerNavigate(path, { state });
+  };
+  // end S7-A1
+  const recordActions: RecordActions | undefined = memory
+    ? {
+        actor,
+        retractAffordance: findAffordance(snapshot?.available_actions, "records.retract"),
+        onRetract: retractRecord,
+        onReviewDecision: openNextDecision, // S7-A1 (was navigateTo("ai_native_next", decisionId): a decision id is not a session route)
+      }
+    : undefined;
+  const lessonMemory: LessonMemory | undefined = memory
+    ? {
+        observationsAffordance,
+        decisionsAffordance,
+        assessmentIds: readout?.review.output?.assessment_id ? [readout.review.output.assessment_id] : [],
+        runtime: readout?.source_kind ?? null,
+        onObservation: (record) => {
+          setLessonOpen(false);
+          const line = `Lesson saved as ${record.record_id}${record.role ? ` · ${ROLE_WORD[record.role]}` : ""}${record.run_id ? ` · relation tested_by_run → ${runLabel(record.run_id, readout?.source_kind ?? null)}` : ""}. ${NOT_A_VERDICT}`;
+          setLessonNote(line);
+          announce(line, `record:${record.record_id}`);
+          void client.invalidateQueries({ queryKey: profileKey });
+          /* A checked value enters the readout's sourced row. */
+          void refetchReadout();
+        },
+        onDecision: (record) => {
+          setLessonOpen(false);
+          const line = `decision draft recorded · ${record.record_id} · ${record.decision} · ${record.state} · review it on 06 Next. ${NOT_A_VERDICT}`;
+          setLessonNote(line);
+          announce(line, `record:${record.record_id}`);
+          void client.invalidateQueries({ queryKey: profileKey });
+        },
+      }
+    : undefined;
+  const lessonGate = alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : observationsAffordance && !observationsAffordance.enabled ? reasonText(observationsAffordance.reason_code) : null;
+  const reviewsOn = flags.reviews;
+  const memoryEntry =
+    readout === null ? (
+      <div className="an-msg" data-entry="readout">
+        <div className="who">
+          <span className="agent">evidence analyst</span>
+          <span className="mono an-note">from the readout</span>
+        </div>
+        {readoutQuery.error ? (
+          <StateNotice title="Readout" state={aiNativeRefusalState(toAiNativeRefusal(readoutQuery.error))} />
+        ) : (
+          <span className="mono an-note">reading the readout of this session…</span>
+        )}
+      </div>
+    ) : (
+      <>
+        {reviewState === "FAILED_PROVIDER" ? (
+          <div className="an-msg" data-entry="recover-review">
+            <div className="who">
+              <span className="agent">agent</span>
+              <span className="an-chip grey" title={`${PROVIDER_UNAVAILABLE} · engine evidence persisted · review turn not produced · retry review, never rerun compute`}>
+                {PROVIDER_UNAVAILABLE}
+              </span>
+              <span className="an-chip grey" title={`${REVIEW_PENDING} · run evidence persisted · the readout stays readable`}>
+                {REVIEW_PENDING}
+              </span>
+            </div>
+            <div className="txt" data-recover-text>
+              {recoverText(readout)}
+            </div>
+          </div>
+        ) : null}
+        <div className="an-msg" data-entry="readout">
+          <div className="who">
+            <span className="agent">evidence analyst</span>
+            <span className="mono an-note">from the readout</span>
+          </div>
+          <MemoryReadoutCard
+            readout={readout}
+            reviewState={reviewState ?? readout.review.state}
+            rows={readoutRows(readout, { review: reviewState ?? readout.review.state, profile })}
+            lead={
+              runId !== null ? (
+                <>
+                  <Kv k="evidence" v={readinessText(view)} absent={!readable} title={`${readinessText(view)} · evidence readiness of the pinned run and lane`} width={88} />
+                  {conflict ? <Kv k="lane" v={`${view.code} · ${view.laneState ?? "lane state not published"}`} title={`${view.code} · lanes are never combined`} width={88} /> : null}
+                </>
+              ) : null
+            }
+          >
+            {conflict ? (
+              <button type="button" className="an-btn accent" title="switch to the readable lane · context.update" disabled={lanePending || contextReason !== null} onClick={() => void switchLane("HISTORICAL")}>
+                Read historical lane
+              </button>
+            ) : null}
+            {runId === null ? (
+              <AbsentAction label={CTA_LABEL} reason={NO_RUN_REASON} does="no run pinned · navigation.resolve" variant="quiet" />
+            ) : ctaReason ? (
+              <AbsentAction label={CTA_LABEL} reason={ctaReason} does={`${CTA_LABEL} · ${runLabel(runId, readout.source_kind)} · navigation.resolve`} variant="quiet" />
+            ) : (
+              <button type="button" className="an-btn quiet" title={conflict ? ctaTitle : `open the evidence of ${runLabel(runId, readout.source_kind)} · navigation.resolve`} onClick={openHub}>
+                {CTA_LABEL}
+              </button>
+            )}
+            {runId !== null ? (
+              <button type="button" className="an-btn quiet" title={`replay ${runLabel(runId, readout.source_kind)} · modelled events · navigation.resolve`} onClick={openReplay}>
+                Open replay
+              </button>
+            ) : null}
+            {lessonGate ? (
+              <AbsentAction label="Save lesson" reason={lessonGate} does={SAVE_LESSON_TITLE} />
+            ) : (
+              <button
+                type="button"
+                className="an-btn accent"
+                title={SAVE_LESSON_TITLE}
+                aria-expanded={lessonOpen}
+                onClick={() => {
+                  setLessonNote(null);
+                  setLessonOpen((open) => !open);
+                }}
+              >
+                Save lesson
+              </button>
+            )}
+            {reviewsOn ? (
+              <ActionButton
+                affordance={reviewAffordance}
+                label={reviewReceipt !== null ? RETRY_REVIEW : reviewActionLabel(readout)}
+                reasonLabel={reviewReceipt !== null ? RETRY_REVIEW : reviewActionLabel(readout)}
+                localReason={reviewState === "GENERATING" ? reasonText("AI_NATIVE_REASON_REVIEW_IN_PROGRESS") : null}
+                absentReason={reasonText("AI_NATIVE_REASON_FLAG_OFF")}
+                does={REVIEW_REQUEST_TITLE}
+                variant={reviewState === "FAILED_PROVIDER" || reviewState === "STALE" ? "primary" : "quiet"}
+                pending={reviewPending}
+                onClick={() => void requestReview()}
+              />
+            ) : providerFailed ? (
+              <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does={`disabled · ${NOT_IN_WAVE} · reviews.request`} />
+            ) : null}
+          </MemoryReadoutCard>
+          {reviewRefusal ? (
+            <div className="an-reason mono" role="alert" data-review-refusal>
+              <div>not requested · {reviewRefusal.refusal.message}</div>
+              {reviewRefusal.lines.map((line) => (
+                <div key={line} data-review-fact>
+                  {line}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {watch.refusal ? (
+            <div className="an-reason mono" data-review-read-refusal>
+              review state not read · {watch.refusal.message}
+            </div>
+          ) : null}
+          {lessonOpen ? (
+            <LessonForm
+              alphaId={alphaId}
+              runId={runId}
+              sessionId={sessionId}
+              lane={lane}
+              receipts={laneReceipts}
+              cells={citable}
+              memory={lessonMemory}
+              onSaved={() => undefined}
+            />
+          ) : null}
+          {lessonNote ? (
+            <div className="mono an-note" data-lesson-saved>
+              {lessonNote}
+            </div>
+          ) : null}
+          {navRefusal ? (
+            <div className="mono an-reason" role="alert">
+              not opened · {navRefusal}
+            </div>
+          ) : null}
+        </div>
+        {reviewState === "FAILED_PROVIDER" ? (
+          <div className="an-msg" data-entry="restored">
+            <div className="txt">{RELOAD_RESTORED}</div>
+          </div>
+        ) : null}
+      </>
+    );
+  // end S7-A2
+
   /* ---------------------------------------------------------- conversation */
   const failure = projection.lastFailure;
   const entries = readEntries(projection);
@@ -510,7 +940,8 @@ export function ReadResults() {
         </div>
       ) : null}
 
-      {runId !== null ? (
+      {memory ? memoryEntry : null}
+      {!memory && runId !== null ? (
         <div className="an-msg" data-entry="readout">
           <div className="who">
             <span className="agent">evidence analyst</span>
@@ -634,7 +1065,7 @@ export function ReadResults() {
             <StateNotice title="Research memory" state={aiNativeRefusalState(toAiNativeRefusal(profileQuery.error))} />
           </div>
         ) : profile ? (
-          <ProfileRecords profile={profile} />
+          <ProfileRecords profile={profile} actions={recordActions} />
         ) : (
           <span className="mono an-note" style={{ padding: "0 12px" }}>
             reading the research memory of {alphaId}…
@@ -699,7 +1130,15 @@ export function ReadResults() {
           <span>{conversation.actionRefusal.message}</span>
         </div>
       ) : null}
-      <div className="an-line">{NEXT_LINE}</div>
+      {memory ? (
+        <div className="an-line">
+          <button type="button" className="an-btn quiet" title={`${NEXT_LINE} · navigation.resolve · ai_native_next · nothing reruns`} onClick={() => void navigateTo("ai_native_next", sessionId)} data-next-line>
+            {NEXT_LINE}
+          </button>
+        </div>
+      ) : (
+        <div className="an-line">{NEXT_LINE}</div>
+      )}
     </>
   );
 
@@ -757,7 +1196,8 @@ export function ReadResults() {
       {conversation.activityState.state !== "available" && conversation.activityState.state !== "empty" ? (
         <StateNotice title="Activity" state={conversation.activityState} />
       ) : null}
-      <div aria-live="polite" data-activity-list>
+      {/* S7-A2 (DX-136): with the readout on, the one live region below speaks; the Activity list is not live. */}
+      <div aria-live={memory ? undefined : "polite"} data-activity-list>
         {projection.activity.map((row) => (
           <div key={row.sequence} className="an-activity-row">
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -847,8 +1287,20 @@ export function ReadResults() {
     <ActionsList
       readable={readable}
       onVerify={() => void navigateTo("new_run", null)}
-      onLesson={alphaId !== null && laneReceipts.length > 0 ? () => setLessonOpen(true) : null}
-      lessonReason={alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : null}
+      onLesson={(memory ? lessonGate === null : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
+      lessonReason={memory ? lessonGate : alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : null}
+      prepare={
+        memory
+          ? {
+              enabled: canPrepare,
+              pending: preparing,
+              reasons: prepareReasons(readout, readable),
+              refusal: prepareRefusal,
+              onTest: () => void prepare("test"),
+              onProbe: () => void prepare("probe"),
+            }
+          : undefined
+      }
     />
   );
 
@@ -890,7 +1342,14 @@ export function ReadResults() {
       }
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
       overlay={
-        detailsOpen ? (
+        <>
+          {/* S7-A2 (DX-136): one always-mounted polite live region while the readout is on. */}
+          {memory ? (
+            <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region>
+              {liveText}
+            </div>
+          ) : null}
+          {detailsOpen ? (
           <Drawer label="Details" title={`Details · ${runId ?? "no run selected"}`} onClose={() => setDetailsOpen(false)}>
             <DetailsBody
               runId={runId}
@@ -908,13 +1367,167 @@ export function ReadResults() {
               usage={snapshot ? usageLine(snapshot.usage_summary) : null}
             />
           </Drawer>
-        ) : null
+          ) : null}
+        </>
       }
     />
   );
 }
 
 /* ------------------------------------------------------------------- parts */
+
+// S7-A2
+/** The readout is read with the server's own selection: no explicit experiment, node or run. */
+const SERVER_SCOPE = { experimentId: null, nodeId: null, runId: null } as const;
+
+/**
+ * The latest review attempt, polled with its ETag while GENERATING (S5
+ * backoff: 2 s doubling to 10 s); the loop stops on the first terminal
+ * answer (READY, FAILED_PROVIDER, STALE) or on a refusal that is not
+ * retryable, and calls `onTerminal` once. A 304 keeps the held attempt.
+ */
+function useReviewWatch(reviewId: string | null, onTerminal: () => void): { attempt: AiNativeReviewAttempt | null; refusal: AiNativeRefusal | null } {
+  const [attempt, setAttempt] = useState<AiNativeReviewAttempt | null>(null);
+  const [refusal, setRefusal] = useState<AiNativeRefusal | null>(null);
+  const terminal = useRef(onTerminal);
+  terminal.current = onTerminal;
+  useEffect(() => {
+    if (reviewId === null) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let delay = VERIFY_TIMING.pollFirstMs;
+    let etag: string | null = null;
+    let held: AiNativeReviewAttempt | null = null;
+    setAttempt(null);
+    setRefusal(null);
+    const tick = async () => {
+      try {
+        const answer = await memoryApi.review(reviewId, { etag });
+        if (cancelled) return;
+        if (answer !== NOT_MODIFIED) {
+          held = answer.body;
+          etag = answer.etag;
+          setAttempt(answer.body);
+        }
+        if (held !== null && isTerminalReview(held.state)) {
+          terminal.current();
+          return;
+        }
+      } catch (error) {
+        if (cancelled) return;
+        const refused = toAiNativeRefusal(error);
+        setRefusal(refused);
+        if (!refused.mayRetry) return;
+      }
+      delay = Math.min(delay * 2, VERIFY_TIMING.pollMaxMs);
+      timer = setTimeout(() => void tick(), delay);
+    };
+    timer = setTimeout(() => void tick(), delay);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [reviewId]);
+  return { attempt, refusal };
+}
+
+/** What the S7 `Save lesson` form needs from the screen (readout flag on). */
+interface LessonMemory {
+  observationsAffordance: ActionAffordance | null;
+  decisionsAffordance: ActionAffordance | null;
+  /** The assessment the review produced, cited by a decision draft when present. */
+  assessmentIds: string[];
+  runtime: string | null;
+  onObservation: (record: AiNativeObservation) => void;
+  onDecision: (record: AiNativeDecision) => void;
+}
+
+/** The three `experiments.prepare` rows of the Actions popover. */
+interface PrepareRows {
+  enabled: boolean;
+  pending: boolean;
+  reasons: { test: string; probe: string; batch: string };
+  refusal: string | null;
+  onTest: () => void;
+  onProbe: () => void;
+}
+
+/** `[SUY RA]` the enabled prepare rows' title. */
+const PREPARE_TITLE = "experiments.prepare · opens 04 Verify with a new experiment · approval on 04 · nothing runs here";
+
+/** After a lane switch, says the new lane and its readiness once, when the snapshot pins it (S7 live region). */
+function useLaneAnnounce(memory: boolean, target: ReadLane | null, lane: ReadLane, line: string, announce: (line: string) => void, done: () => void) {
+  useEffect(() => {
+    if (!memory || target === null || lane !== target) return;
+    announce(line);
+    done();
+  }, [announce, done, lane, line, memory, target]);
+}
+
+/** The S7 readout card (`S05:53-64`): head chips, the pinned run's evidence rows, every readout row, the actions. */
+function MemoryReadoutCard({
+  readout,
+  reviewState,
+  rows,
+  lead,
+  children,
+}: {
+  readout: AiNativeReadout;
+  reviewState: AiNativeReviewState;
+  rows: readonly ReadoutRow[];
+  lead: ReactNode;
+  children: ReactNode;
+}) {
+  const head = readoutHead(readout);
+  const chip = REVIEW_CHIP[reviewState] ?? { label: reviewState, tone: "grey" as const };
+  return (
+    <div className="an-acard" data-readout-card data-memory-readout data-review-state={reviewState}>
+      <div className="ah">
+        <span className="an-chip green">{head.kind}</span>
+        <span className="t mono">{head.title}</span>
+        <span className="an-chip an-chip-hollow" title={`${PROPOSED_CHIP} · a readout is derived from persisted rows · nothing here is a verdict`} data-readout-proposed>
+          {PROPOSED_CHIP}
+        </span>
+        {reviewState === "WAITING_EVIDENCE" ? (
+          <span className="an-chip gold" title="WAITING_EVIDENCE · the review waits for published evidence">
+            WAITING_EVIDENCE
+          </span>
+        ) : null}
+        <span className={`an-chip ${chip.tone}`} title={`${chip.label} · review axis of this scope · a review never reruns QuantBT`} data-review-chip>
+          {chip.label}
+        </span>
+      </div>
+      <div className="ab">
+        {lead}
+        {rows.map((item) => (
+          <div key={item.key} className="an-kv" data-readout-row={item.key}>
+            <span className="k" style={{ width: 88 }}>
+              {item.label}
+              {/* S7-A-F1 (a): the contract's `prose: "UNVERIFIED"` verbatim beside the label. */}
+              {item.prose ? (
+                <span className="an-prose mono" data-prose-unverified>
+                  {item.label ? " " : ""}
+                  {PROSE_UNVERIFIED}
+                </span>
+              ) : null}
+            </span>
+            <span className={`v ${item.absent ? "absent" : ""}`.trim()} title={item.title}>
+              {item.value}
+              {item.prose ? (
+                <span className="an-prose mono" data-prose>
+                  {" "}
+                  · {AGENT_TEXT}
+                </span>
+              ) : null}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="af">{children}</div>
+    </div>
+  );
+}
+// end S7-A2
 
 const NO_SOURCED = "no sourced value in this session";
 
@@ -1017,6 +1630,7 @@ function LessonForm({
   receipts,
   cells,
   onSaved,
+  memory,
 }: {
   alphaId: string | null;
   runId: string | null;
@@ -1026,6 +1640,8 @@ function LessonForm({
   /** The dock's metric cells: their C06 value as read, or null when not read. */
   cells: readonly ResultRow[];
   onSaved: (recordId: string) => void;
+  /** S7-A2: role, decision draft and the server's value-check refusals (readout flag on). Absent → the S2 form. */
+  memory?: LessonMemory;
 }) {
   const [assertion, setAssertion] = useState("");
   const [method, setMethod] = useState("");
@@ -1036,8 +1652,65 @@ function LessonForm({
   /* One key per form: a resend after a dropped answer replays the stored record, never a second one. */
   const [idempotencyKey] = useState(newClientKey);
   const blockedId = useId();
+  // S7-A2
+  const [recordAs, setRecordAs] = useState<"observation" | "decision">("observation");
+  const [role, setRole] = useState<AiNativeObservationRole>("FINDING");
+  const [decisionKind, setDecisionKind] = useState<AiNativeDecisionKind>("CONTINUE");
+  const [refusalFacts, setRefusalFacts] = useState<string | null>(null);
+  const intentKeys = useIntentKeys();
+
+  /* S7 path: one key per body (a resend of the same body replays; a changed body is a new intent); the server's check refusal is shown with its facts. */
+  const saveMemory = async (lesson: LessonMemory) => {
+    setRefusal(null);
+    setRefusalFacts(null);
+    if (recordAs === "decision") {
+      const built = buildDecision({ alphaId, kind: decisionKind, rationale: assertion, refs: profileRefsOf(receipts), assessmentIds: lesson.assessmentIds });
+      if (built.kind === "blocked") {
+        setBlocked(built.reason);
+        return;
+      }
+      setBlocked(null);
+      const intent = `decision:${JSON.stringify(built.body)}`;
+      setSaving(true);
+      try {
+        const recorded = await memoryApi.createDecision({ ...built.body, idempotency_key: intentKeys.keyFor(intent) });
+        intentKeys.settle(intent);
+        lesson.onDecision(recorded);
+      } catch (error) {
+        if (!isTransit(error)) intentKeys.settle(intent);
+        setRefusal(toAiNativeRefusal(error));
+        setRefusalFacts(findingFacts(memoryDetails(error)));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+    const cell = cells.find((row) => row.key === cellKey) ?? null;
+    const built = buildLesson({ alphaId, runId, sessionId, lane, assertion, method, cell: cell ? { label: cell.label, c06: cell.c06 ?? null } : null, receipts });
+    if (built.kind === "blocked") {
+      setBlocked(built.reason);
+      return;
+    }
+    setBlocked(null);
+    const body = { ...built.body, role };
+    const intent = `observation:${JSON.stringify(body)}`;
+    setSaving(true);
+    try {
+      const recorded = await memoryApi.createObservation({ ...body, idempotency_key: intentKeys.keyFor(intent) });
+      intentKeys.settle(intent);
+      lesson.onObservation(recorded);
+    } catch (error) {
+      if (!isTransit(error)) intentKeys.settle(intent);
+      setRefusal(toAiNativeRefusal(error));
+      setRefusalFacts(findingFacts(memoryDetails(error)));
+    } finally {
+      setSaving(false);
+    }
+  };
+  // end S7-A2
 
   const save = async () => {
+    if (memory) return saveMemory(memory);
     setRefusal(null);
     const cell = cells.find((row) => row.key === cellKey) ?? null;
     const built = buildLesson({ alphaId, runId, sessionId, lane, assertion, method, cell: cell ? { label: cell.label, c06: cell.c06 ?? null } : null, receipts });
@@ -1067,14 +1740,64 @@ function LessonForm({
         void save();
       }}
     >
+      {/* S7-A2: record as an observation (with its role) or as a decision draft (kind + rationale; refs = this card's receipts). */}
+      {memory ? (
+        <fieldset className="an-lesson-as">
+          <legend className="an-lbl">record as</legend>
+          <label>
+            <input type="radio" name="record-as" checked={recordAs === "observation"} onChange={() => setRecordAs("observation")} /> observation · POST /observations
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="record-as"
+              checked={recordAs === "decision"}
+              disabled={memory.decisionsAffordance !== null && !memory.decisionsAffordance.enabled}
+              onChange={() => setRecordAs("decision")}
+            />{" "}
+            {RECORD_AS_DECISION} · POST /decisions
+          </label>
+          {memory.decisionsAffordance !== null && !memory.decisionsAffordance.enabled ? (
+            <span className="an-reason mono" data-reason>
+              {RECORD_AS_DECISION} · {reasonText(memory.decisionsAffordance.reason_code)}
+            </span>
+          ) : null}
+        </fieldset>
+      ) : null}
+      {memory && recordAs === "decision" ? (
+        <label className="an-lesson-field">
+          <span className="an-lbl">kind</span>
+          <select className="mono" value={decisionKind} onChange={(event) => setDecisionKind(event.target.value as AiNativeDecisionKind)}>
+            {DECISION_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <label className="an-lesson-field">
-        <span className="an-lbl">lesson</span>
+        <span className="an-lbl">{memory && recordAs === "decision" ? "rationale" : "lesson"}</span>
         <textarea rows={2} value={assertion} onChange={(event) => setAssertion(event.target.value)} aria-describedby={blocked ? blockedId : undefined} />
       </label>
+      {memory && recordAs === "decision" ? null : (
+      <>
       <label className="an-lesson-field">
         <span className="an-lbl">method</span>
         <input value={method} onChange={(event) => setMethod(event.target.value)} />
       </label>
+      {memory ? (
+        <label className="an-lesson-field">
+          <span className="an-lbl">role</span>
+          <select className="mono" value={role} onChange={(event) => setRole(event.target.value as AiNativeObservationRole)}>
+            {ROLES.map((item) => (
+              <option key={item} value={item}>
+                {ROLE_WORD[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <label className="an-lesson-field">
         <span className="an-lbl">value</span>
         <select className="mono" value={cellKey} onChange={(event) => setCellKey(event.target.value)}>
@@ -1086,8 +1809,10 @@ function LessonForm({
           ))}
         </select>
       </label>
+      </>
+      )}
       <span className="mono an-note">
-        cites {receipts.length} receipt{receipts.length === 1 ? "" : "s"} of this card · no judgement · POST /observations
+        cites {receipts.length} receipt{receipts.length === 1 ? "" : "s"} of this card · no judgement · {memory && recordAs === "decision" ? "POST /decisions · stays PROPOSED · accepted on 06 Next" : "POST /observations"}
       </span>
       {blocked ? (
         <div id={blockedId} className="an-reason mono" role="alert" data-lesson-blocked>
@@ -1097,11 +1822,12 @@ function LessonForm({
       {refusal ? (
         <div className="an-reason mono" role="alert" data-lesson-refusal>
           not saved · {refusal.message}
+          {refusalFacts ? <div data-lesson-refusal-facts>{refusalFacts}</div> : null}
         </div>
       ) : null}
       <div style={{ display: "flex", gap: 6 }}>
         <button type="submit" className="an-btn primary" disabled={saving} aria-busy={saving || undefined}>
-          Record observation
+          {memory && recordAs === "decision" ? "Record decision draft" : "Record observation"}
         </button>
       </div>
     </form>
@@ -1114,24 +1840,40 @@ function ActionsList({
   onVerify,
   onLesson,
   lessonReason,
+  prepare,
 }: {
   readable: boolean;
   onVerify: () => void;
   onLesson: (() => void) | null;
   lessonReason: string | null;
+  /** S7-A2: `experiments.prepare` through the S5 wiring when a registered version is named; else the S05:112 reasons. */
+  prepare?: PrepareRows;
 }) {
   const absent = (label: string, actionId: string, reason: string) => (
     <AbsentAction key={label} label={label} reason={reason} does={`disabled · ${reason} · ${actionId}`} variant="quiet" />
   );
+  const prepareRow = (label: string, reason: string, onClick: () => void) =>
+    prepare && prepare.enabled ? (
+      <button key={label} type="button" className="an-btn quiet" disabled={prepare.pending} aria-busy={prepare.pending || undefined} title={PREPARE_TITLE} onClick={onClick}>
+        {label}
+      </button>
+    ) : (
+      absent(label, "experiments.prepare", reason)
+    );
   return (
     <>
-      {absent("Test this claim", "experiments.prepare", PREPARE_REASON)}
+      {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest) : absent("Test this claim", "experiments.prepare", PREPARE_REASON)}
       {absent("Analyze this", "analysis.execute", NOT_IN_WAVE)}
-      {absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
+      {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
       {absent("Find counterexamples", "market.find_episodes", NOT_IN_WAVE)}
       {absent("Compare with baseline", "comparability read", NOT_IN_WAVE)}
       {absent("Keep this, try another direction", "tasks.control", NOT_IN_WAVE)}
-      {absent("Run this batch", "experiments.prepare", PREPARE_REASON)}
+      {absent("Run this batch", "experiments.prepare", prepare ? prepare.reasons.batch : PREPARE_REASON)}
+      {prepare?.refusal ? (
+        <span className="an-reason mono" role="alert" data-prepare-refusal>
+          not prepared · {prepare.refusal}
+        </span>
+      ) : null}
       {readable ? (
         <button type="button" className="an-btn quiet" title="opens New Run · protocol reviewed by you · navigation.resolve" onClick={onVerify}>
           Send to full verification

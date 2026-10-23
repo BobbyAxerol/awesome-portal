@@ -305,3 +305,68 @@ export type AiNativeApprovalRevokeRequest = S["AiNativeApprovalRevokeRequest"];
 export type AiNativeCommandRunCancelRequest = S["AiNativeCommandRunCancelRequest"];
 export type AiNativeSelected = S["Selected"];
 // end S6-A1
+
+/* ------------------------------------------------------------- S7-A2 · 05
+ *
+ * ANX-07 readout, reviews and research memory (S7_COMMON DX-199…DX-221
+ * frozen contract) as S7-B1 generated it: the readout read model, review
+ * attempts and receipts, finding checks, widened records (role, check,
+ * retracted, REJECTED, derived effects), retraction receipts, research
+ * lineage, the MEMORY_PROPOSAL card, capsule export and compactions (schemas
+ * for B2) and the memory refusal with its typed details. Aliases only; shared
+ * by screens 05 and 06.
+ */
+// S7-A2
+export type AiNativeReviewState = S["AiNativeReviewState"];
+export type AiNativeReviewScope = S["AiNativeReviewScope"];
+export type AiNativeReviewRequest = S["AiNativeReviewRequest"];
+export type AiNativeReviewEvidenceRead = S["AiNativeReviewEvidenceRead"];
+export type AiNativeFindingCheck = S["AiNativeFindingCheck"];
+export type AiNativeFindingCheckResult = S["AiNativeFindingCheckResult"];
+export type AiNativeReviewOutput = S["AiNativeReviewOutput"];
+export type AiNativeReviewAttempt = S["AiNativeReviewAttempt"];
+export type AiNativeReviewAttemptReceipt = S["AiNativeReviewAttemptReceipt"];
+export type AiNativeReadout = S["AiNativeReadout"];
+export type AiNativeReadoutScope = S["AiNativeReadoutScope"];
+export type AiNativeReadoutQuestion = S["AiNativeReadoutQuestion"];
+export type AiNativeReadoutRan = S["AiNativeReadoutRan"];
+export type AiNativeReadoutNode = S["AiNativeReadoutNode"];
+export type AiNativeReadoutRun = S["AiNativeReadoutRun"];
+export type AiNativeReadoutCounts = S["AiNativeReadoutCounts"];
+export type AiNativeReadoutSourced = S["AiNativeReadoutSourced"];
+export type AiNativeReadoutComparisons = S["AiNativeReadoutComparisons"];
+export type AiNativeDiagnosisRow = S["AiNativeDiagnosisRow"];
+export type AiNativeReadoutLimit = S["AiNativeReadoutLimit"];
+export type AiNativeReadoutReview = S["AiNativeReadoutReview"];
+export type AiNativeExposureUnit = S["AiNativeExposureUnit"];
+export type AiNativeObservationRole = S["AiNativeObservationRole"];
+export type AiNativeValueCheck = S["AiNativeValueCheck"];
+export type AiNativeRecordRetracted = S["AiNativeRecordRetracted"];
+export type AiNativeDecisionRejected = S["AiNativeDecisionRejected"];
+export type AiNativeDecisionProposedEffects = S["AiNativeDecisionProposedEffects"];
+export type AiNativeDecisionKind = S["DecisionKind"];
+export type AiNativeDecisionState = S["DecisionState"];
+export type AiNativeDecisionCreateRequest = S["AiNativeDecisionCreateRequest"];
+export type AiNativeDecisionAcceptRequest = S["AiNativeDecisionAcceptRequest"];
+export type AiNativeDecisionAcceptResult = S["AiNativeDecisionAcceptResult"];
+export type AiNativeDecisionRejectRequest = S["AiNativeDecisionRejectRequest"];
+export type AiNativeRecordRetraction = S["AiNativeRecordRetraction"];
+export type AiNativeRecordRetractRequest = S["AiNativeRecordRetractRequest"];
+export type AiNativeResearchRelation = S["AiNativeResearchRelation"];
+export type AiNativeResearchLineage = S["AiNativeResearchLineage"];
+export type AiNativeResearchLineageNode = S["AiNativeResearchLineageNode"];
+export type AiNativeResearchEdge = S["AiNativeResearchEdge"];
+export type AiNativeRegistryLifecycle = S["AiNativeRegistryLifecycle"];
+export type AiNativeDraftResearchContext = S["AiNativeDraftResearchContext"];
+export type AiNativeMemoryProposalCard = S["AiNativeMemoryProposalCard"];
+export type AiNativeAttemptContext = S["AiNativeAttemptContext"];
+export type AiNativeCapsuleTarget = S["AiNativeCapsuleTarget"];
+export type AiNativeCapsuleExportRequest = S["AiNativeCapsuleExportRequest"];
+export type AiNativeCapsuleManifest = S["AiNativeCapsuleManifest"];
+export type AiNativeCapsuleExportReceipt = S["AiNativeCapsuleExportReceipt"];
+export type AiNativeCompaction = S["AiNativeCompaction"];
+export type AiNativeCompactionPage = S["AiNativeCompactionPage"];
+export type AiNativeMemoryErrorBody = S["AiNativeMemoryError"];
+export type AiNativeMemoryErrorDetails = NonNullable<AiNativeMemoryErrorBody["details"]>;
+export type AiNativeProfileConflictErrorBody = S["AiNativeProfileConflictError"];
+// end S7-A2

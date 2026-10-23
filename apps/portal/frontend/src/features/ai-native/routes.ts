@@ -77,6 +77,26 @@ export interface VerifyEntryState {
 }
 // end S5-A1
 
+// S7-A1
+/** `/research/quantbt/ai-native/next` — 06 Next version, cold entry (no session: source picker, chat usable, no run required). */
+export const AI_NATIVE_NEXT = `${AI_NATIVE_ROOT}/next`;
+
+/** 06 Next version bound to one session (its draft, pinned alpha and profile are the session's). */
+export function nextPath(sessionId: string): string {
+  return `${AI_NATIVE_NEXT}/${encodeURIComponent(sessionId)}`;
+}
+
+/**
+ * Router state 05 `Review decision` hands to 06: the decision in focus, never
+ * a decision body. The target key `ai_native_next` takes a session id (the
+ * route); a decision id travels here, in history state, not in the URL. 06
+ * looks the id up in the profile it reads and says so when it is not there.
+ */
+export interface NextEntryState {
+  decision_id: string;
+}
+// end S7-A1
+
 /** 00 opened on its capability card (01's route chip links here). */
 export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
 
@@ -110,6 +130,8 @@ export const NAVIGATION_TARGETS = {
   /* S5-A1 · `Open Run Library` when a submit outcome stays unknown (lookup unavailable · BR-14): the library, nothing carried. */
   run_library: () => `${QUANTBT_ROOT}/runs`,
   // end S5-A1
+  // S7-A1 · 06 Next version, cold entry or bound to a session (target key `ai_native_next`, spec 06 header); the ref is a session id, a decision in focus travels as `NextEntryState`.
+  ai_native_next: (ref: string | null) => (ref ? nextPath(ref) : AI_NATIVE_NEXT),
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;

@@ -64,7 +64,8 @@ export const STEPS: readonly StepLink[] = [
   // S5-A1: 04 exists in S5 (target key `ai_native_verify`, cold entry; 03 `Prepare experiment` carries the experiment).
   { n: "04", label: "Verify", title: "04 Verify with QuantBT", to: resolveNavigationTarget("ai_native_verify", null) },
   { n: "05", label: "Read", title: "05 Read Results", to: null },
-  { n: "06", label: "Next", title: "06 Next Version", to: null },
+  // S7-A1: 06 exists in S7 (target key `ai_native_next`, cold entry; 05 `Next:` / `Review decision` carry the session and the decision in focus).
+  { n: "06", label: "Next", title: "06 Next Version", to: resolveNavigationTarget("ai_native_next", null) },
 ];
 
 export interface AiNativeShellProps {
