@@ -164,9 +164,11 @@ Input: `patches/s7-over-80107131.patch`, sha256-16 `8e8feee65793fe07`, 112 `diff
 
 | # | Commit subject (from `commit_plan_s7.py`) | SHA |
 |---|---|---|
-| S7-1 | `feat(ai-native): readout, review, decision, lineage, context and capsule contracts (ANX-07)` | pending |
-| S7-2 | `feat(ai-native): readout and diagnosis, reviews on the turn worker, decision lifecycle, retraction and lineage (ANX-07)` | pending |
-| S7-3 | `feat(ai-native): instruction packs, task tool subsets, compaction, cache hints and capsule export (ANX-07)` | pending |
-| S7-4 | `feat(ai-native): screen 05 readout, review and decision card; screen 06 Next version (ANX-07)` | pending |
-| S7-5 | `test(ai-native): ANX-07 lanes (memory, reviews, context, capsules, PostgreSQL, screens 05 and 06)` | pending |
-| S7-6 | `docs(ai-native): ANX-07 report, decisions DX-199..232, gaps BR-81..94` | pending |
+| S7-1 | `feat(ai-native): readout, review, decision, lineage, context and capsule contracts (ANX-07)` | `bfaf943d` |
+| S7-2 | `feat(ai-native): readout and diagnosis, reviews on the turn worker, decision lifecycle, retraction and lineage (ANX-07)` | `8b69f547` |
+| S7-3 | `feat(ai-native): instruction packs, task tool subsets, compaction, cache hints and capsule export (ANX-07)` | `ca8595ed` |
+| S7-4 | `feat(ai-native): screen 05 readout, review and decision card; screen 06 Next version (ANX-07)` | `91ae5cd8` |
+| S7-5 | `test(ai-native): ANX-07 lanes (memory, reviews, context, capsules, PostgreSQL, screens 05 and 06)` | `d6e27b81` |
+| S7-6 | `docs(ai-native): ANX-07 report, decisions DX-199..232, gaps BR-81..94` | `6ee11aaa` |
+
+Ran on the server 2026-10-23: 6 commits `bfaf943d..6ee11aaa` over `80107131`, scope guard over the range 119 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
