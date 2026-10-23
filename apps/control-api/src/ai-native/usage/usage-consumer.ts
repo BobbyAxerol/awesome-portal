@@ -18,6 +18,8 @@ import type { BridgeUsageBasis, UsageReceiptV1 } from "../bridge/contract";
 import { newAiNativeId } from "../ids";
 import type { AiNativeUsageAvailability, AiNativeUsageCounters } from "../session.contract";
 import type { AiNativeTx, UsageReceiptRow } from "../session.store";
+// S8-D1 (DX-246)
+import { receiptFacts } from "./facts";
 
 export interface NormalizedUsage {
   ordinary_input_tokens: number | null;
@@ -82,7 +84,13 @@ export interface AggregatedUsage {
   final: boolean;
 }
 
-type ReceiptLike = Pick<UsageReceiptRow, "provider_request_ref" | "usage_revision" | "cumulative" | "final" | "availability" | CounterKey>;
+type ReceiptLike = Pick<UsageReceiptRow, "provider_request_ref" | "usage_revision" | "cumulative" | "final" | "availability" | CounterKey>
+  // S8-D1-F1: the attempt is part of the request key (stored rows always carry it).
+  & { attempt_id?: string };
+
+/** S8-D1-F1: one provider request = (attempt, provider_request_ref); equal refs of two attempts never collapse. */
+const requestKey = (receipt: ReceiptLike) =>
+  receipt.attempt_id === undefined ? receipt.provider_request_ref : `${receipt.attempt_id}\u0000${receipt.provider_request_ref}`;
 
 const add = (left: number | null, right: number | null) => (left === null || right === null ? null : left + right);
 
@@ -96,7 +104,7 @@ export function aggregateUsage(receipts: readonly ReceiptLike[]): AggregatedUsag
     };
   }
   const byRequest = new Map<string, ReceiptLike[]>();
-  for (const receipt of receipts) byRequest.set(receipt.provider_request_ref, [...(byRequest.get(receipt.provider_request_ref) ?? []), receipt]);
+  for (const receipt of receipts) byRequest.set(requestKey(receipt), [...(byRequest.get(requestKey(receipt)) ?? []), receipt]); // S8-D1-F1
   const totals: Record<CounterKey, number | null> = { ordinary_input_tokens: 0, cache_read_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 0 };
   let allFinal = true;
   for (const group of byRequest.values()) {
@@ -161,6 +169,11 @@ export class AiNativeUsageConsumer {
       created_at: at,
     };
     const inserted = await tx.insertUsageReceipt(row);
+    // S8-D1 (DX-246): one facts row in the same transaction, only for an inserted receipt and only under FEATURE_AI_NATIVE_USAGE_V2.
+    if (inserted && tx.usageFactsEnabled()) {
+      const facts = receiptFacts(row.usage_id, receipt, at);
+      if (facts) await tx.insertUsageReceiptFacts(facts);
+    }
     return { row, inserted };
   }
 }

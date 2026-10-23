@@ -330,7 +330,61 @@ export interface AiNativeTx {
   insertExposure(row: ExposureRow): Promise<void>;
   /** Newest first (`delivered_at_utc_ms DESC, exposure_id DESC`), strictly after `before` when given. */
   listExposures(sessionId: string, before: ExposureBoundary | null, limit: number): Promise<ExposureRow[]>;
+
+  // S8-D1 (DX-246, DX-248): usage receipt facts (migration 156) and the bounded reads of usage v2.
+  /** True when FEATURE_AI_NATIVE_USAGE_V2 is on for this store: the usage consumer then writes one facts row per inserted receipt. */
+  usageFactsEnabled(): boolean;
+  /** Append-only; the receipt row must exist (FK) and a second row for one usage id is refused. */
+  insertUsageReceiptFacts(row: UsageReceiptFactsRow): Promise<void>;
+  usageFactsByUsageIds(usageIds: readonly string[]): Promise<UsageReceiptFactsRow[]>;
+  usageFactsByAttempts(attemptIds: readonly string[]): Promise<UsageReceiptFactsRow[]>;
+  /** Facts of the receipts of these sessions recorded at or after `fromUtcMs` (≤ USAGE_V2_READ_LIMITS.receipts). */
+  usageFactsOfSessions(sessionIds: readonly string[], fromUtcMs: number): Promise<UsageReceiptFactsRow[]>;
+  /** Receipts of these sessions recorded at or after `fromUtcMs`, oldest first (≤ USAGE_V2_READ_LIMITS.receipts). */
+  usageReceiptsOfSessions(sessionIds: readonly string[], fromUtcMs: number): Promise<UsageSessionReceiptRow[]>;
+  /** Attempts of these sessions with their start facts, oldest first (≤ USAGE_V2_READ_LIMITS.attempts). */
+  usageAttemptsOfSessions(sessionIds: readonly string[]): Promise<UsageAttemptRow[]>;
+  /** The owner's sessions in a workspace active at or after `fromUtcMs`, newest activity first. */
+  actorUsageSessions(workspaceId: string, ownerUserId: string, fromUtcMs: number, limit: number): Promise<UsageSessionRef[]>;
 }
+
+/** S8-D1 (DX-246): one `usage_receipt_facts` row (migration 156); the shape of `AiNativeReceiptFactsRowSchema`. */
+export interface UsageReceiptFactsRow {
+  usage_id: string;
+  model_profile_ref: string;
+  mapping_version: string;
+  usage_schema_ref: string;
+  receipt_availability: "REPORTED" | "PARTIAL" | "NOT_REPORTED" | "ESTIMATED";
+  cache_outcome: "NO_CACHE_SUPPORT" | "USAGE_NOT_REPORTED" | "COLD_WRITE" | "PARTIAL_READ" | "WARM_READ" | "CACHE_OPTION_REJECTED" | "NO_READ_NO_WRITE" | "UNKNOWN";
+  category_basis: Record<"ordinary_input" | "cache_read" | "cache_write" | "output", "REPORTED" | "DERIVED" | "CONFIRMED_ABSENT" | "UNKNOWN">;
+  cache_write_buckets: { bucket_ref: string; tokens: number }[];
+  reasoning_tokens_in_output: number | null;
+  cost_state: "UNKNOWN" | "SUBSCRIPTION_QUOTA_NOT_PRICED" | "PRICEABLE_BY_SNAPSHOT";
+  pricing_ref: string | null;
+  created_at_utc_ms: number;
+}
+
+/** S8-D1 (DX-248): an attempt with what usage v2 needs to know about its start (`bridge_version` set = the bridge started a turn). */
+export interface UsageAttemptRow {
+  attempt_id: string;
+  turn_id: string;
+  task_id: string;
+  session_id: string;
+  bridge_version: string | null;
+  started_at: number | null;
+}
+
+export interface UsageSessionRef {
+  session_id: string;
+  last_activity_at: number;
+}
+
+export interface UsageSessionReceiptRow extends SessionUsageRow {
+  session_id: string;
+}
+
+/** S8-D1: bounds of the usage v2 reads (a read past a bound reports `complete: false`). */
+export const USAGE_V2_READ_LIMITS = Object.freeze({ sessions: 200, attempts: 10_000, receipts: 20_000 });
 
 export interface AiNativeActorScope {
   actorUserId: string;

@@ -33,6 +33,8 @@ import {
   type UsageReceiptRow,
 } from "./session.store";
 import type { ExposureRow } from "./session.store";
+// S8-D1 (DX-246, DX-248)
+import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow } from "./session.store";
 import { AiNativeError } from "./ai-native.error";
 import { newAiNativeId } from "./ids";
 import { invalidationFor } from "./invalidation";
@@ -53,6 +55,8 @@ interface MemoryState {
   receipts: CommandReceiptRow[];
   /** S2-B3 exposure ledger (append-only, DX-81). */
   exposures?: ExposureRow[];
+  /** S8-D1 usage receipt facts (append-only, migration 156). */
+  usage_facts?: UsageReceiptFactsRow[];
 }
 
 function emptyState(): MemoryState {
@@ -78,6 +82,8 @@ const clone = <T>(value: T): T => structuredClone(value);
 
 export class AiNativeMemoryStore implements AiNativeStore {
   state: MemoryState = emptyState();
+  /** S8-D1 (DX-246): FEATURE_AI_NATIVE_USAGE_V2 for this store (default off: no facts row is written). */
+  usageV2 = false;
   private queue: Promise<unknown> = Promise.resolve();
 
   addMember(workspaceId: string, userId: string): void {
@@ -128,6 +134,15 @@ export class AiNativeMemoryStore implements AiNativeStore {
     const tasksOf = (sessionId: string) => byNewest(Object.values(s().tasks).filter((task) => task.session_id === sessionId), (task) => task.task_id);
     /* F3 N3: an interaction row written in this transaction invalidates the next append. */
     let interactionChanged = false;
+    /* S8-D1: receipts of sessions at or after a time, oldest first, with their session. */
+    const receiptsOfSessions = (sessionIds: readonly string[], fromUtcMs: number): UsageSessionReceiptRow[] =>
+      s().usage.flatMap((receipt): UsageSessionReceiptRow[] => {
+        const attempt = s().attempts[receipt.attempt_id];
+        const turn = attempt ? s().turns[attempt.turn_id] : undefined;
+        return turn && sessionIds.includes(turn.session_id) && receipt.created_at >= fromUtcMs
+          ? [{ ...clone(receipt), turn_id: turn.turn_id, task_id: turn.task_id, session_id: turn.session_id }]
+          : [];
+      });
 
     return {
       isMember: async (workspaceId, userId) => s().members.includes(`${workspaceId}\u0000${userId}`),
@@ -310,6 +325,39 @@ export class AiNativeMemoryStore implements AiNativeStore {
             || (row.delivered_at_utc_ms === before.deliveredAtUtcMs && row.exposure_id < before.exposureId))
           .sort((left, right) => right.delivered_at_utc_ms - left.delivered_at_utc_ms || (right.exposure_id > left.exposure_id ? 1 : -1))
           .slice(0, limit)),
+
+      // S8-D1 (DX-246, DX-248): usage receipt facts and the bounded usage v2 reads; same FK / PK / append-only rules as migration 156.
+      usageFactsEnabled: () => this.usageV2,
+      insertUsageReceiptFacts: async (row) => {
+        const facts = (s().usage_facts ??= []);
+        if (!s().usage.some((item) => item.usage_id === row.usage_id)) throw new Error("usage receipt facts need their receipt");
+        if (facts.some((item) => item.usage_id === row.usage_id)) throw new Error("duplicate usage receipt facts");
+        facts.push(clone(row));
+      },
+      usageFactsByUsageIds: async (usageIds) => clone((s().usage_facts ?? []).filter((row) => usageIds.includes(row.usage_id))),
+      usageFactsByAttempts: async (attemptIds) => {
+        const usageIds = new Set(s().usage.filter((row) => attemptIds.includes(row.attempt_id)).map((row) => row.usage_id));
+        return clone((s().usage_facts ?? []).filter((row) => usageIds.has(row.usage_id)));
+      },
+      usageFactsOfSessions: async (sessionIds, fromUtcMs) => {
+        const usageIds = new Set(receiptsOfSessions(sessionIds, fromUtcMs).map((row) => row.usage_id));
+        return clone((s().usage_facts ?? []).filter((row) => usageIds.has(row.usage_id)).slice(0, USAGE_V2_READ_LIMITS.receipts));
+      },
+      usageReceiptsOfSessions: async (sessionIds, fromUtcMs) => receiptsOfSessions(sessionIds, fromUtcMs).slice(0, USAGE_V2_READ_LIMITS.receipts),
+      usageAttemptsOfSessions: async (sessionIds) =>
+        Object.values(s().attempts).flatMap((attempt): UsageAttemptRow[] => {
+          const turn = s().turns[attempt.turn_id];
+          return turn && sessionIds.includes(turn.session_id)
+            ? [{ attempt_id: attempt.attempt_id, turn_id: turn.turn_id, task_id: turn.task_id, session_id: turn.session_id,
+              bridge_version: attempt.bridge_version, started_at: attempt.started_at }]
+            : [];
+        }).slice(0, USAGE_V2_READ_LIMITS.attempts),
+      actorUsageSessions: async (workspaceId, ownerUserId, fromUtcMs, limit) =>
+        Object.values(s().sessions)
+          .filter((row) => row.workspace_id === workspaceId && row.owner_user_id === ownerUserId && row.last_activity_at >= fromUtcMs)
+          .sort((left, right) => right.last_activity_at - left.last_activity_at || (right.session_id > left.session_id ? 1 : -1))
+          .slice(0, limit)
+          .map((row) => ({ session_id: row.session_id, last_activity_at: row.last_activity_at })),
     };
   }
 }

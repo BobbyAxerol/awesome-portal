@@ -60,6 +60,11 @@ import type { AiNativeStore, SessionListBoundary, SessionRow } from "./session.s
 // S7-B1 (DX-213)
 import { AI_NATIVE_MEMORY_AXIS, type AiNativeMemoryAxisReader } from "./memory/memory.axis";
 import { aggregateUsage } from "./usage/usage-consumer";
+// S8-B1 (DX-241)
+import type { AiNativeProviderAxisReader } from "./provider/provider.axis";
+import { AI_NATIVE_PROVIDER_AXIS } from "./provider/provider.tokens";
+// S8-D1 (DX-248)
+import { AI_NATIVE_USAGE_V2, type AiNativeUsageV2Reader } from "./usage/usage-v2.tokens";
 
 export interface AiNativeActor {
   actorUserId: string;
@@ -107,6 +112,10 @@ export class AiNativeSessionService {
     @Optional() @Inject(AI_NATIVE_MEMORY_AXIS) private readonly memoryAxis: AiNativeMemoryAxisReader | null = null,
     /* S7-B2-F1 (BR-93): the context v1 flag; absent → manifests exactly as before. */
     @Optional() @Inject(CONTROL_API_CONFIG) private readonly contextConfig: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1"> | null = null,
+    /* S8-B1 (DX-241): the provider axis, affordances and attention; absent (or the provider flag off) → the S7 snapshot byte for byte. */
+    @Optional() @Inject(AI_NATIVE_PROVIDER_AXIS) private readonly providerAxis: AiNativeProviderAxisReader | null = null,
+    /* S8-D1 (DX-248): usage facts, cost and metrics on the usage read; absent (or FEATURE_AI_NATIVE_USAGE_V2 off) → the S7 body and ETag byte for byte. */
+    @Optional() @Inject(AI_NATIVE_USAGE_V2) private readonly usageV2: AiNativeUsageV2Reader | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
     this.evidenceSource = evidence?.kind ?? null;
@@ -255,10 +264,18 @@ export class AiNativeSessionService {
       body.axes = { ...body.axes, review: memory.axes.review };
       body.available_actions = [...body.available_actions, ...memory.actions].slice(0, 64);
     }
+    // S8-B1 (DX-241): persisted rows and the capability memo only (no bridge call); it never fails the snapshot.
+    const provider = this.providerAxis ? await this.providerAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision) : null;
+    if (provider) {
+      body.axes = { ...body.axes, provider: provider.axis };
+      body.available_actions = provider.adjust([...body.available_actions, ...provider.actions]).slice(0, 64);
+      if (provider.attention.length > 0) body.pending_attention = [...body.pending_attention, ...provider.attention].slice(0, 32);
+    }
     return {
       body,
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
-        ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : []), ...(memory ? [memory] : [])]),
+        ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : []), ...(memory ? [memory] : []),
+        ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : [])]),
     };
   }
 
@@ -355,9 +372,11 @@ export class AiNativeSessionService {
   }
 
   async usage(actor: AiNativeActor, sessionId: string): Promise<{ body: AiNativeUsageSummary; etag: string }> {
-    const { rows, attempts, revision } = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
+    const { rows, attempts, revision, v2 } = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId);
-      return { rows: await tx.sessionUsage(sessionId), attempts: await tx.sessionAttempts(sessionId), revision: session.snapshot_revision };
+      const read = { rows: await tx.sessionUsage(sessionId), attempts: await tx.sessionAttempts(sessionId), revision: session.snapshot_revision };
+      // S8-D1 (DX-248): the facts and attempt starts in the same read transaction; null while usage v2 is off.
+      return { ...read, v2: this.usageV2?.enabled() ? { session, facts: await this.usageV2.readSession(tx, sessionId) } : null };
     });
     const taskOrder: string[] = [];
     const byTask = new Map<string, { attempt_id: string; turn_id: string }[]>();
@@ -396,7 +415,9 @@ export class AiNativeSessionService {
       }),
       as_of_utc_ms: this.clock.now(),
     };
-    return { body, etag: etagOf("usage", [sessionId, revision, rows.length, actor.actorUserId]) };
+    const result = { body, etag: etagOf("usage", [sessionId, revision, rows.length, actor.actorUserId]) };
+    // S8-D1 (DX-248): attempt provider / facts / cost, task and session cost / metrics; the S7 counters stay as computed above.
+    return v2 && this.usageV2 ? this.usageV2.widen(actor, v2.session, rows, result.body, result.etag, v2.facts) : result;
   }
 
   async activity(actor: AiNativeActor, sessionId: string, query: AiNativeActivityListQuery): Promise<{ body: AiNativeActivityPage; etag: string }> {

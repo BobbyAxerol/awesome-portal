@@ -51,7 +51,11 @@ export type AiNativeOperationId =
   | "aiNativeReviewRequestV1"
   | "aiNativeDecisionRejectV1"
   | "aiNativeProfileRecordRetractV1"
-  | "aiNativeCapsuleExportCreateV1";
+  | "aiNativeCapsuleExportCreateV1"
+  /* S8-B1 (S8_COMMON routes S8-2…S8-4): session provider preference, egress consent create and revoke. */
+  | "aiNativeSessionProviderSetV1"
+  | "aiNativeEgressConsentCreateV1"
+  | "aiNativeEgressConsentRevokeV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });

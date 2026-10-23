@@ -24,7 +24,9 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S6-B1 (DX-186): reuse verification, experiment control, approval revocation, pacing receipt, run cancel receipt. */
   | "ruv" | "ctl" | "rvk" | "pcr" | "rcx"
   /* S7-B1 (DX-221): review attempt, research relation, record retraction, capsule export. */
-  | "rvw" | "rel" | "rtr" | "cap";
+  | "rvw" | "rel" | "rtr" | "cap"
+  /* S8-B1 (DX-251): provider attempt binding (actor context), egress consent, consent revocation, session provider preference. */
+  | "acx" | "egc" | "egr" | "prf";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

@@ -26,7 +26,7 @@
  * reuses the receipt all carry the same card.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { z } from "zod";
 
 import { AI_NATIVE_BRIDGE, AI_NATIVE_STORE } from "../ai-native.tokens";
@@ -71,6 +71,10 @@ import { checkToolCall, modelMayInvoke } from "./policy";
 import { checkAttemptSubset, recordedToolSubset } from "./policy";
 import { recordExposures } from "../profile/exposure.service";
 import { AiNativeToolExecutor, ToolOutcomeError, ToolReadFailure } from "./tools";
+// S8-B1 (DX-236…DX-239): provider selection, attempt binding and egress hooks; absent or flag off → the S7 path.
+import type { ToolCheck } from "./policy";
+import type { AiNativeProviderGateway, PreparePhase, PreparedProvider, ProviderFailure } from "../provider/gateway-hooks";
+import { AI_NATIVE_PROVIDER_GATEWAY } from "../provider/provider.tokens";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -109,6 +113,8 @@ interface LiveRun {
   results: Map<string, ToolResult>;
   interactionByBridgeRef: Map<string, string>;
   buffer: { text: string; blockIndex: number; stepIndex: number; firstAt: number; lastSequence: number } | null;
+  /** S8-B1 (DX-237): the attempt's provider binding and egress rules (provider flag on only). */
+  provider?: PreparedProvider;
 }
 
 type StepOutcome =
@@ -118,7 +124,7 @@ type StepOutcome =
   | { kind: "CLOSED" };
 
 type FailurePayload = {
-  code: BridgeErrorV1["code"];
+  code: BridgeErrorV1["code"] | /* S8-B1 (DX-242) */ ProviderFailure["code"];
   retryable: boolean;
   consumer_action: BridgeErrorV1["consumer_action"];
   side_effect_state: BridgeErrorV1["side_effect_state"];
@@ -139,6 +145,8 @@ export class AgentGateway {
     @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(AiNativeToolExecutor) private readonly tools: AiNativeToolExecutor,
+    /* S8-B1 (DX-236…DX-239): provider hooks; absent (or FEATURE_AI_NATIVE_PROVIDER off) → the S7 gateway byte for byte. */
+    @Optional() @Inject(AI_NATIVE_PROVIDER_GATEWAY) private readonly provider: AiNativeProviderGateway | null = null,
   ) {}
 
   /** Run one claimed outbox row to its next durable boundary. */
@@ -204,14 +212,14 @@ export class AgentGateway {
       await this.recover(ctx, run);
       return;
     }
-    const selected = await this.selectProfile(ctx);
+    const selected = this.provider?.enabled() ? await this.prepareProvider(ctx, run, "START") /* S8-B1 */ : await this.selectProfile(ctx);
     if (!selected) return;
     const verdict = modelMayInvoke("CHAT", ctx.task.binding.mode);
     if (!verdict.allowed) {
       await this.fail(ctx, { ...failure("CAPABILITY_UNSUPPORTED", "This conversation is not allowed in the current mode."), retryable: false, consumer_action: "NONE" });
       return;
     }
-    run.request = this.request(ctx, selected.capabilities, selected.profile);
+    run.request = this.request(ctx, selected.capabilities, selected.profile, run.provider?.binding.binding_id /* S8-B1 (DX-237) */);
     run.runtimeLabel = selected.profile.runtime_label;
     try {
       run.handle = await this.bridge.startTurn(run.request);
@@ -231,9 +239,9 @@ export class AgentGateway {
   /** A claimed TURN_START whose attempt already streamed (process restart): resume once from the persisted cursor. */
   private async recover(ctx: AttemptContext, run: LiveRun): Promise<void> {
     if (ctx.attempt.status === "AWAITING_INTERACTION") return;
-    const selected = await this.selectProfile(ctx);
+    const selected = this.provider?.enabled() ? await this.prepareProvider(ctx, run, "RECOVER") /* S8-B1 */ : await this.selectProfile(ctx);
     if (!selected) return;
-    run.request = this.request(ctx, selected.capabilities, selected.profile);
+    run.request = this.request(ctx, selected.capabilities, selected.profile, run.provider?.binding.binding_id /* S8-B1 (DX-237) */);
     run.runtimeLabel = selected.profile.runtime_label;
     try {
       run.handle = await this.bridge.resumeTurn({ ...run.request, resume: { after_sequence: run.seen, reason: "CONSUMER_RESTART" } });
@@ -253,12 +261,12 @@ export class AgentGateway {
     const interaction = await this.store.withSystem((tx) => tx.getInteraction(interactionId));
     if (!interaction || interaction.attempt_id !== ctx.attempt.attempt_id
       || (interaction.status !== "ANSWERED" && interaction.status !== "SKIPPED")) return;
-    const selected = await this.selectProfile(ctx);
+    const selected = this.provider?.enabled() ? await this.prepareProvider(ctx, run, "CONTINUE") /* S8-B1 (DX-239 c) */ : await this.selectProfile(ctx);
     if (!selected) return;
     // Policy is checked again before the continuation; the answer is CONTEXT_ONLY and widens nothing.
     const verdict = modelMayInvoke("CONTEXT_ONLY", ctx.task.binding.mode);
     if (!verdict.allowed) return;
-    run.request = this.request(ctx, selected.capabilities, selected.profile);
+    run.request = this.request(ctx, selected.capabilities, selected.profile, run.provider?.binding.binding_id /* S8-B1 (DX-237) */);
     run.runtimeLabel = selected.profile.runtime_label;
     run.handle = this.handleOf(ctx);
     const answers = (interaction.answer?.answers ?? []) as { question_id: string; option_ids: string[]; free_text: string | null }[];
@@ -305,6 +313,8 @@ export class AgentGateway {
         await this.flush(ctx, run);
         if (run.abort.signal.aborted) return;
         if (error instanceof BridgeStreamLostError && resumes < MAXIMUM_RESUMES_PER_RUN && run.request) {
+          // S8-B1 (DX-239 c): membership and consents are re-checked before a resume; a loss cancels the model turn (POLICY).
+          if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
           resumes += 1;
           try {
             run.handle = await this.bridge.resumeTurn({ ...run.request, resume: { after_sequence: run.seen, reason: "STREAM_LOST" } });
@@ -321,6 +331,8 @@ export class AgentGateway {
         return;
       }
       if (outcome.kind !== "AWAITING_TOOL_RESULTS") return;
+      // S8-B1 (DX-239 c): membership and consents are re-checked before tool results leave; a loss cancels the model turn (POLICY).
+      if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
       let ack: unknown;
       try {
         ack = await this.bridge.submitToolResults(run.handle as TurnHandle, outcome.results);
@@ -358,6 +370,7 @@ export class AgentGateway {
   }
 
   private async apply(ctx: AttemptContext, run: LiveRun, event: BridgeEvent): Promise<StepOutcome | null> {
+    if (this.provider?.enabled()) this.provider.observe(ctx.session, event, run.provider?.binding ?? null); // S8-B1 (DX-236, DX-242)
     if (event.type === "text.delta") {
       await this.bufferText(ctx, run, event.sequence, event.step_index, event.payload.block_index, event.payload.text);
       return null;
@@ -438,11 +451,11 @@ export class AgentGateway {
     }
     // A retry (DX-30): an earlier attempt of this turn already answered this call; reuse its receipt, never run it again.
     const earlier = await this.store.withSystem((tx) => tx.findTurnCheckpoint(ctx.agentTurn.turn_id, "TOOL_RESULT", toolCallId));
-    if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id) {
+    if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id && (await this.egressAllows(run, publicName)) /* S8-B1 (DX-239 b) */) {
       return this.reuseToolResult(ctx, run, event, toolCallId, publicName, requestKey, earlier.checkpoint_id, earlier.payload.result as ToolResult, earlier.payload.card);
     }
     // S7-B2 (DX-215): a call outside the attempt's recorded task tool subset is refused like a policy refusal (no stale subset).
-    const check = checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode), ctx.attempt.context_plan);
+    const check = await this.egressCheck(run, checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode), ctx.attempt.context_plan)); // S8-B1 (DX-239 b)
     if (!check.ok) {
       const result: ToolResult = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
@@ -466,7 +479,7 @@ export class AgentGateway {
         await tx.insertCheckpoint({
           checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id,
           attempt_id: ctx.attempt.attempt_id, kind: "TOOL_RESULT", tool_call_id: toolCallId,
-          payload: { result, dispatched: false }, created_at: now,
+          payload: { result, dispatched: false, ...egressFact(check) /* S8-B1 */ }, created_at: now,
         });
         return [];
       }, event.sequence);
@@ -858,7 +871,7 @@ export class AgentGateway {
     return { capabilities: { ...capabilities, connections: [connection] }, profile };
   }
 
-  private request(ctx: AttemptContext, capabilities: Capabilities, profile: BridgeModelProfileV1): BridgeRequest {
+  private request(ctx: AttemptContext, capabilities: Capabilities, profile: BridgeModelProfileV1, /* S8-B1 (DX-237) */ actorContext?: string): BridgeRequest {
     const plan = ctx.attempt.context_plan as { plan?: BridgeRequest["context_delivery_plan"]; fixture?: string | null } | null;
     const fixture = typeof plan?.fixture === "string" && /^[a-z_]{3,32}$/.test(plan.fixture) ? plan.fixture : null;
     // S7-B2-F1 (BR-91): a plan compiled under FEATURE_AI_NATIVE_CONTEXT_V1 (layout v1, a recorded tool subset) sends the
@@ -871,7 +884,7 @@ export class AgentGateway {
       turn_id: ctx.agentTurn.turn_id,
       attempt_id: ctx.attempt.attempt_id,
       request_key: ctx.attempt.request_key,
-      actor_context_ref: actorContextRef(ctx.session),
+      actor_context_ref: actorContext ?? actorContextRef(ctx.session),
       connection_ref: capabilities.connections[0].connection_ref,
       model_profile_ref: profile.model_profile_ref,
       instruction_pack_ref: v1?.instruction_pack_ref ?? CORE_POLICY_PACK.ref,
@@ -883,6 +896,54 @@ export class AgentGateway {
       ...(capabilities.contract.accepts_context_delivery_plan && plan?.plan ? { context_delivery_plan: plan.plan } : {}),
     };
   }
+
+  // ------------------------------------------------------------ S8-B1 (DX-236…DX-239)
+
+  /** Provider selection, binding and egress before any bridge call; a refusal fails (or, for a continuation, cancels POLICY) typed. */
+  private async prepareProvider(ctx: AttemptContext, run: LiveRun, phase: PreparePhase): Promise<PreparedProvider | null> {
+    const outcome = await (this.provider as AiNativeProviderGateway).prepare({ session: ctx.session, attempt: ctx.attempt }, phase).catch(() => null);
+    if (outcome === null) {
+      await this.fail(ctx, { ...failure("PROVIDER_UNAVAILABLE", "The AI provider could not be prepared; nothing was sent."), retryable: false, consumer_action: "NONE" });
+      return null;
+    }
+    if (outcome.ok) {
+      run.provider = outcome;
+      return outcome;
+    }
+    if (outcome.cancel) {
+      // HF-V1-15, H:647: nothing more is submitted; the model turn is cancelled by policy and the reason is typed on the task.
+      const handle = run.handle ?? (ctx.attempt.status !== "PENDING" ? this.handleOf(ctx) : null);
+      if (handle) await this.bridge.cancelModelTurn(handle, "POLICY").catch(() => null);
+      await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, undefined, outcome.reason);
+      return null;
+    }
+    await this.fail(ctx, outcome.failure);
+    return null;
+  }
+
+  /** DX-239 b: a tool whose class is not admitted for the bound profile is refused DENIED before it runs. */
+  private async egressCheck(run: LiveRun, check: ToolCheck): Promise<ToolCheck> {
+    if (!check.ok || !run.provider || !this.provider?.enabled()) return check;
+    const verdict = await this.provider.checkTool(run.provider.binding, run.provider.rules, check.tool.name);
+    if (verdict.ok) return check;
+    const refused: ToolCheck & { egress?: { data_class: string; code: string; model_profile_ref: string } } = {
+      ok: false, outcome: "DENIED", failure_code: verdict.code, message_safe: verdict.message_safe,
+      ...(verdict.dataClass ? { egress: { data_class: verdict.dataClass, code: verdict.code, model_profile_ref: run.provider.binding.model_profile_ref } } : {}),
+    };
+    return refused;
+  }
+
+  /** DX-239 b: an earlier attempt's tool output is reused only when its class is admitted for this attempt's profile. */
+  private async egressAllows(run: LiveRun, toolName: string): Promise<boolean> {
+    if (!run.provider || !this.provider?.enabled()) return true;
+    return (await this.provider.checkTool(run.provider.binding, run.provider.rules, toolName)).ok;
+  }
+}
+
+/** S8-B1 (DX-239 b): the egress fact of a tool-time refusal, kept on its TOOL_RESULT checkpoint for the provider axis; {} otherwise. */
+function egressFact(check: ToolCheck): Record<string, unknown> {
+  const egress = (check as { egress?: unknown }).egress;
+  return egress ? { egress } : {};
 }
 
 function actorContextRef(session: SessionRow): string {

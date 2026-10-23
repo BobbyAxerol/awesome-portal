@@ -14,7 +14,7 @@
  * never reads `research.*`, and never puts database text into a public error.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 
 import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "../research/bounded-read";
@@ -32,6 +32,10 @@ import {
   type SessionListRow,
 } from "./session.store";
 import type { ExposureRow } from "./session.store";
+// S8-D1 (DX-246, DX-248): usage receipt facts (migration 156) behind FEATURE_AI_NATIVE_USAGE_V2.
+import type { ControlApiConfig } from "../config";
+import { CONTROL_API_CONFIG as USAGE_V2_CONFIG } from "../tokens";
+import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow, type UsageSessionRef } from "./session.store";
 
 /** AI Native share of the pool (the global pool stays capped at ten). */
 export const AI_NATIVE_DB_BUDGET = Object.freeze({
@@ -132,7 +136,11 @@ export class AiNativeSessionRepository implements AiNativeStore {
     unavailable: () => AiNativeError.unavailable("AI Native writes are saturated; retry shortly."),
   });
 
-  constructor(@Inject(CONTROL_API_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(CONTROL_API_POOL) private readonly pool: Pool,
+    /* S8-D1 (DX-246): absent, or FEATURE_AI_NATIVE_USAGE_V2 off → no facts row is written (the S7 usage path byte for byte). */
+    @Optional() @Inject(USAGE_V2_CONFIG) private readonly usageConfig: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_USAGE_V2"> | null = null,
+  ) {}
 
   withActor<T>(scope: AiNativeActorScope, mode: "read" | "write", work: (tx: AiNativeTx) => Promise<T>): Promise<T> {
     if (!scope.actorUserId?.trim()) return Promise.reject(AiNativeError.notFound());
@@ -397,8 +405,81 @@ export class AiNativeSessionRepository implements AiNativeStore {
             ORDER BY delivered_at_utc_ms DESC, exposure_id DESC LIMIT $2`, params);
         return result.rows.map((row: Record<string, unknown>) => exposureFromDb(row));
       },
+
+      // S8-D1 (DX-246, DX-248): migration 156 facts and the bounded usage v2 reads (identifiers are code constants).
+      usageFactsEnabled: () => this.usageConfig?.FEATURE_AI_NATIVE === "true" && this.usageConfig.FEATURE_AI_NATIVE_USAGE_V2 === "true",
+      insertUsageReceiptFacts: async (row) => {
+        await client.query(
+          `INSERT INTO ${USAGE_FACTS_TABLE} (usage_id, model_profile_ref, mapping_version, usage_schema_ref, receipt_availability, cache_outcome,
+                                            category_basis, cache_write_buckets, reasoning_tokens_in_output, cost_state, pricing_ref, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12)`,
+          [row.usage_id, row.model_profile_ref, row.mapping_version, row.usage_schema_ref, row.receipt_availability, row.cache_outcome,
+            JSON.stringify(row.category_basis), JSON.stringify(row.cache_write_buckets), row.reasoning_tokens_in_output, row.cost_state, row.pricing_ref,
+            row.created_at_utc_ms],
+        );
+      },
+      usageFactsByUsageIds: async (usageIds) => {
+        const result = await client.query(`SELECT * FROM ${USAGE_FACTS_TABLE} WHERE usage_id = ANY($1::text[]) ORDER BY usage_id LIMIT $2`,
+          [[...usageIds], USAGE_V2_READ_LIMITS.receipts]);
+        return result.rows.map((row: Record<string, unknown>) => usageFactsFromDb(row));
+      },
+      usageFactsByAttempts: async (attemptIds) => {
+        const result = await client.query(`SELECT f.* FROM ${USAGE_FACTS_TABLE} f JOIN ${T.usage} u ON u.usage_id = f.usage_id
+           WHERE u.attempt_id = ANY($1::text[]) ORDER BY u.created_at ASC, u.usage_id ASC LIMIT $2`, [[...attemptIds], USAGE_V2_READ_LIMITS.receipts]);
+        return result.rows.map((row: Record<string, unknown>) => usageFactsFromDb(row));
+      },
+      usageFactsOfSessions: async (sessionIds, fromUtcMs) => {
+        const result = await client.query(`SELECT f.* FROM ${USAGE_FACTS_TABLE} f
+            JOIN ${T.usage} u ON u.usage_id = f.usage_id
+            JOIN ${T.attempts} a ON a.attempt_id = u.attempt_id
+            JOIN ${T.turns} t ON t.turn_id = a.turn_id
+           WHERE t.session_id = ANY($1::text[]) AND u.created_at >= $2
+           ORDER BY u.created_at ASC, u.usage_id ASC LIMIT $3`, [[...sessionIds], new Date(fromUtcMs), USAGE_V2_READ_LIMITS.receipts]);
+        return result.rows.map((row: Record<string, unknown>) => usageFactsFromDb(row));
+      },
+      usageReceiptsOfSessions: (sessionIds, fromUtcMs) =>
+        many<UsageSessionReceiptRow>(`SELECT u.*, t.turn_id, t.task_id, t.session_id
+                FROM ${T.usage} u
+                JOIN ${T.attempts} a ON a.attempt_id = u.attempt_id
+                JOIN ${T.turns} t ON t.turn_id = a.turn_id
+               WHERE t.session_id = ANY($1::text[]) AND u.created_at >= $2
+               ORDER BY u.created_at ASC, u.usage_id ASC
+               LIMIT $3`, [[...sessionIds], new Date(fromUtcMs), USAGE_V2_READ_LIMITS.receipts]),
+      usageAttemptsOfSessions: (sessionIds) =>
+        many<UsageAttemptRow>(`SELECT a.attempt_id, t.turn_id, t.task_id, t.session_id, a.bridge_version, a.started_at
+                FROM ${T.attempts} a JOIN ${T.turns} t ON t.turn_id = a.turn_id
+               WHERE t.session_id = ANY($1::text[])
+               ORDER BY t.created_at ASC, a.ordinal ASC, a.attempt_id ASC
+               LIMIT $2`, [[...sessionIds], USAGE_V2_READ_LIMITS.attempts]),
+      actorUsageSessions: (workspaceId, ownerUserId, fromUtcMs, limit) =>
+        many<UsageSessionRef>(`SELECT session_id, last_activity_at FROM ${T.sessions}
+               WHERE workspace_id = $1 AND owner_user_id = $2 AND last_activity_at >= $3
+               ORDER BY last_activity_at DESC, session_id DESC
+               LIMIT $4`, [workspaceId, ownerUserId, new Date(fromUtcMs), limit]),
     };
   }
+}
+
+/** S8-D1: migration 156 facts table (a code constant, never a caller value). */
+const USAGE_FACTS_TABLE = "ai_native.usage_receipt_facts";
+
+/** S8-D1: bigint columns arrive as strings from pg; jsonb columns arrive parsed. */
+export function usageFactsFromDb(row: Record<string, unknown>): UsageReceiptFactsRow {
+  const json = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value);
+  return {
+    usage_id: String(row.usage_id),
+    model_profile_ref: String(row.model_profile_ref),
+    mapping_version: String(row.mapping_version),
+    usage_schema_ref: String(row.usage_schema_ref),
+    receipt_availability: row.receipt_availability as UsageReceiptFactsRow["receipt_availability"],
+    cache_outcome: row.cache_outcome as UsageReceiptFactsRow["cache_outcome"],
+    category_basis: json(row.category_basis) as UsageReceiptFactsRow["category_basis"],
+    cache_write_buckets: json(row.cache_write_buckets) as UsageReceiptFactsRow["cache_write_buckets"],
+    reasoning_tokens_in_output: row.reasoning_tokens_in_output === null ? null : Number(row.reasoning_tokens_in_output),
+    cost_state: row.cost_state as UsageReceiptFactsRow["cost_state"],
+    pricing_ref: row.pricing_ref === null ? null : String(row.pricing_ref),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
 }
 
 /** S2-B3: migration 147 exposure ledger (a code constant, never a caller value). */

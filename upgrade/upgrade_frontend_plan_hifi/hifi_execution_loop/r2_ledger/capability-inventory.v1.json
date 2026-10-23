@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 323,
+ "route_count": 329,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -2984,6 +2984,66 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S7-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CONTEXT_V1 off by default): the session's COMPACTION checkpoints, ids and counts only, newest first, at most 50. Consumed by screen 06 Context compaction row and Details.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/provider/capabilities",
+   "controller": "ai-native/provider/provider.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S8-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_PROVIDER off by default): capability projection of the bound bridge (connections by index, admitted model profiles, contract version, egress policy digest), cached per actor; no provider call when unavailable. Consumed by the Context provider row, Switch provider and the Details Provider drawer.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions/:sessionId/provider",
+   "controller": "ai-native/provider/provider.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S8-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_PROVIDER off by default): select the session's model profile; refused while an attempt is live (409 AI_NATIVE_TASK_BUSY); effective at the next attempt; the new profile needs its own consent; origin + CSRF; idempotency key. Consumed by the Switch provider confirmation.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/provider/consents",
+   "controller": "ai-native/provider/provider.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S8-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_PROVIDER off by default): record the actor's egress consent for (workspace, model profile, classes) bound to the shown policy digest (409 EGRESS_POLICY_CHANGED on mismatch); append-only; origin + CSRF; idempotency key. Consumed by the consent card Allow for this provider.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/provider/consents/:consentId/revoke",
+   "controller": "ai-native/provider/provider.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S8-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_PROVIDER off by default): revoke a consent (append-only, blocks future egress only); origin + CSRF; idempotency key. Consumed by the Details Revoke dialog.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/provider/consents",
+   "controller": "ai-native/provider/provider.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S8-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_PROVIDER off by default): the actor's consents with VALID / STALE / REVOKED state against the current policy digest. Consumed by the Details consent list.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/usage/actor",
+   "controller": "ai-native/usage/usage.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S8-D1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_USAGE_V2 off by default): the actor's own usage in a workspace over a clamped window (caps 200 sessions / 10 000 attempts / 20 000 receipts, complete:false past a cap); cost priced only from a configured snapshot, else typed UNKNOWN; metrics as numerator / denominator. Consumed by the Details your usage in this workspace.",
    "owner": "claude",
    "test_owner": "claude"
   }

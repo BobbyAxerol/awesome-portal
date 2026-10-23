@@ -2,6 +2,8 @@ import { readFileSync } from "fs";
 import { z } from "zod";
 import { AUTH_MODES } from "./domain";
 import {executionRecipes} from "./research/execution-recipes";
+// S8-B1 (DX-238): the egress policy setting is parsed at boot.
+import { refineEgressPolicySetting } from "./ai-native/provider/egress";
 
 const ServiceOriginSchema = z
   .string()
@@ -330,6 +332,33 @@ const EnvSchema = z.object({
   AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS: z.coerce.number().int().min(1).max(200).default(8),
   // DX-220 [SUY RA] (S7-B2): refs of one capsule manifest; more is 422 CAPSULE_TOO_LARGE.
   AI_NATIVE_CAPSULE_MAX_REFS: z.coerce.number().int().min(1).max(256).default(64),
+  // S8-B1 (ANX-08, DX-233): the validating boundary on the bound bridge, the
+  // capability read, the provider snapshot axis, per-attempt provider binding
+  // and actor context, the egress policy + consent + provider switch and the
+  // typed provider failures. Needs FEATURE_AI_NATIVE. Off: the S7 behaviour
+  // byte for byte and every S8 route answers 404 AI_NATIVE_PROVIDER_NOT_ENABLED.
+  FEATURE_AI_NATIVE_PROVIDER: z.enum(["true", "false"]).default("false"),
+  // S8-B1 (DX-234): bind the in-process adapter registered under
+  // AI_NATIVE_PROVIDER_ADAPTER (Bobby's PR). Needs FEATURE_AI_NATIVE_PROVIDER
+  // and refuses boot together with FEATURE_AI_NATIVE_FIXTURE_BRIDGE
+  // (AI_NATIVE_BRIDGE_CONFLICT); on with no adapter = typed absence.
+  FEATURE_AI_NATIVE_PROVIDER_ADAPTER: z.enum(["true", "false"]).default("false"),
+  // S8-D1 (DX-246…DX-248): usage facts, cost-or-unknown, metrics and actor
+  // totals. Needs FEATURE_AI_NATIVE. Off: the S7 usage read byte for byte.
+  FEATURE_AI_NATIVE_USAGE_V2: z.enum(["true", "false"]).default("false"),
+  // DX-238 [SUY RA]: ai_native.egress_policy.v1 JSON (ordered first-match rules); "" = no
+  // operator rule, so no REAL_PROVIDER profile is admitted. Invalid → boot refuses with the parse path.
+  AI_NATIVE_EGRESS_POLICY: z.string().max(65_536).default("").superRefine(refineEgressPolicySetting),
+  // DX-236 [SUY RA]: deployment default model profile ("" = none); never a fallback when it is not admitted.
+  AI_NATIVE_DEFAULT_MODEL_PROFILE: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/)]).default(""),
+  // DX-236 [SUY RA]: capability cache per (workspace, actor, egress digest); dropped on AUTH_REVOKED, consent or preference change.
+  AI_NATIVE_CAPABILITY_TTL_MS: z.coerce.number().int().min(1_000).max(3_600_000).default(60_000),
+  // DX-235 [SUY RA]: bound of every non-stream bridge call; a timeout is PROVIDER_UNAVAILABLE and the boundary never retries.
+  AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
+  // DX-247 [SUY RA]: Bobby-configured ai_native.pricing_snapshot.v1 file ("" = every cost UNKNOWN PRICING_NOT_CONFIGURED).
+  AI_NATIVE_PRICING_SNAPSHOT_PATH: z.string().max(1_024).default(""),
+  // DX-248 [SUY RA]: window of the actor usage read (31 days).
+  AI_NATIVE_USAGE_ACTOR_WINDOW_MS: z.coerce.number().int().min(60_000).max(31_622_400_000).default(2_678_400_000),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -601,6 +630,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
     resolved.EXECUTION_DATABASE_URL = readFileSync(env.EXECUTION_DATABASE_URL_FILE, "utf8").trim();
   }
   const config = EnvSchema.parse(resolved);
+  // S8-B1 (DX-233, DX-234): a deployment never mixes fixture and real turns, and no adapter egress exists without the provider policy.
+  if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true" && config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true") {
+    throw new Error("AI_NATIVE_BRIDGE_CONFLICT: FEATURE_AI_NATIVE_PROVIDER_ADAPTER and FEATURE_AI_NATIVE_FIXTURE_BRIDGE are mutually exclusive");
+  }
+  if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true" && config.FEATURE_AI_NATIVE_PROVIDER !== "true") {
+    throw new Error("FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true requires FEATURE_AI_NATIVE_PROVIDER=true");
+  }
   if (config.EXECUTION_DATABASE_URL) {
     const core = new URL(config.DATABASE_URL), domain = new URL(config.EXECUTION_DATABASE_URL);
     // Changing a role, URL spelling or omitted default port is not isolation.

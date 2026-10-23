@@ -187,6 +187,28 @@ import { AiNativeContextController } from "./context/context.controller";
 import { AI_NATIVE_CAPSULES_STORE, AiNativeCapsulesRepository } from "./capsules/capsules.repository";
 import { AiNativeCapsulesService } from "./capsules/capsules.service";
 import { AiNativeCapsulesController, AiNativeCapsulesEnabledGuard } from "./capsules/capsules.controller";
+// S8-B1 (ANX-08): validating boundary, adapter seam, capability read, binding + actor context, egress + consent, provider axis, S8-1…S8-5.
+import { AiNativeActorContextService } from "./provider/actor-context";
+import { AiNativeCapabilityService } from "./provider/capability.service";
+import { AiNativeProviderGateway } from "./provider/gateway-hooks";
+import { AiNativeProviderAxisService } from "./provider/provider.axis";
+import { AiNativeProviderController, AiNativeProviderEnabledGuard } from "./provider/provider.controller";
+import { AiNativeProviderRepository } from "./provider/provider.repository";
+import { AiNativeProviderService } from "./provider/provider.service";
+import {
+  AI_NATIVE_ACTOR_CONTEXT,
+  AI_NATIVE_PROVIDER_ADAPTER,
+  AI_NATIVE_PROVIDER_AXIS,
+  AI_NATIVE_PROVIDER_GATEWAY,
+  AI_NATIVE_PROVIDER_STORE,
+} from "./provider/provider.tokens";
+import { ValidatingBridge } from "./provider/validating-bridge";
+import { AI_NATIVE_MATERIALIZER_PROVIDERS } from "./provider/materialize"; // S8-B2 (DX-244): AI_NATIVE_CONTEXT_MATERIALIZER
+// S8-D1 (ANX-08): usage facts, pricing snapshot port, usage v2 read model, S8-6.
+import { AI_NATIVE_PRICING_SNAPSHOT_PROVIDER } from "./usage/pricing";
+import { AiNativeUsageController, AiNativeUsageV2EnabledGuard } from "./usage/usage.controller";
+import { AiNativeUsageV2Service } from "./usage/usage-v2.service";
+import { AI_NATIVE_USAGE_V2 } from "./usage/usage-v2.tokens";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -206,7 +228,11 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S7-B1 controllers (S7-1, S7-2 behind the reviews flag; S7-3 and S7-4…S7-6 (profile controller file) behind the readout flag).
   AiNativeReviewsController, AiNativeReadoutController, AiNativeProfileMemoryController,
   // S7-B2 controllers (S7-9 behind the module gate only; S7-7, S7-8 behind the capsules + readout flags).
-  AiNativeContextController, AiNativeCapsulesController];
+  AiNativeContextController, AiNativeCapsulesController,
+  // S8-B1 controllers (S8-1…S8-5 behind the provider flag).
+  AiNativeProviderController,
+  // S8-D1 controllers (S8-6 behind the usage v2 flag).
+  AiNativeUsageController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -216,11 +242,12 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_STORE, useExisting: AiNativeSessionRepository },
   {
     provide: AI_NATIVE_BRIDGE,
-    useFactory: (config: ControlApiConfig): AgentBridgePort =>
-      config.FEATURE_AI_NATIVE === "true" && config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true"
-        ? new FixtureBridge()
-        : new UnavailableBridge(),
-    inject: [CONTROL_API_CONFIG],
+    useFactory: (config: ControlApiConfig, /* S8-B1 (DX-234) */ adapter: AgentBridgePort | null = null): AgentBridgePort =>
+      providerBridge(config, adapter, // S8-B1 (DX-235): flag off → the S7 binding object itself
+        config.FEATURE_AI_NATIVE === "true" && config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true"
+          ? new FixtureBridge()
+          : new UnavailableBridge()),
+    inject: [CONTROL_API_CONFIG, { token: AI_NATIVE_PROVIDER_ADAPTER, optional: true }],
   },
   /* F2-07: ANX-01 resolves no pin against Research; a real resolver replaces this binding. */
   { provide: AI_NATIVE_REF_ACCESS, useClass: AdmitAllRefAccess },
@@ -424,7 +451,45 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_CAPSULES_STORE, useExisting: AiNativeCapsulesRepository },
   AiNativeCapsulesService,
   AiNativeCapsulesEnabledGuard,
+  /* S8-B1 (DX-233…DX-243): the provider store over migration 155, the scope-only actor context resolver, the capability read, the
+     gateway hooks (taken optionally by the gateway), the snapshot axis (taken optionally by the session service), S8-1…S8-5 and the
+     provider flag guard. Bobby's adapter registers AI_NATIVE_PROVIDER_ADAPTER with his own two-line hunk (provider.tokens.ts). */
+  AiNativeProviderRepository,
+  { provide: AI_NATIVE_PROVIDER_STORE, useExisting: AiNativeProviderRepository },
+  AiNativeActorContextService,
+  { provide: AI_NATIVE_ACTOR_CONTEXT, useExisting: AiNativeActorContextService },
+  AiNativeCapabilityService,
+  AiNativeProviderGateway,
+  { provide: AI_NATIVE_PROVIDER_GATEWAY, useExisting: AiNativeProviderGateway },
+  AiNativeProviderAxisService,
+  { provide: AI_NATIVE_PROVIDER_AXIS, useExisting: AiNativeProviderAxisService },
+  AiNativeProviderService,
+  AiNativeProviderEnabledGuard,
+  ...AI_NATIVE_MATERIALIZER_PROVIDERS, // S8-B2 (DX-244): the content materializer pull port; nothing in the module calls it.
+  /* S8-D1 (DX-246…DX-248): the pricing snapshot read once at boot (absent → every cost UNKNOWN PRICING_NOT_CONFIGURED), the usage v2
+     read model (taken optionally by the session service through AI_NATIVE_USAGE_V2), S8-6 and its flag guard. */
+  AI_NATIVE_PRICING_SNAPSHOT_PROVIDER,
+  AiNativeUsageV2Service,
+  { provide: AI_NATIVE_USAGE_V2, useExisting: AiNativeUsageV2Service },
+  AiNativeUsageV2EnabledGuard,
 ];
+
+/**
+ * S8-B1 (DX-234, DX-235, Q-03): the bridge the module binds. Provider flag
+ * off → the S7 binding object itself (same instance). On → the validating
+ * boundary around the adapter registered under `AI_NATIVE_PROVIDER_ADAPTER`
+ * when `FEATURE_AI_NATIVE_PROVIDER_ADAPTER` is on (none registered → the
+ * UnavailableBridge, absence PROVIDER_ADAPTER_NOT_REGISTERED), else around
+ * the S7 binding (FixtureBridge or UnavailableBridge).
+ */
+export function providerBridge(config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_PROVIDER" | "FEATURE_AI_NATIVE_PROVIDER_ADAPTER"
+  | "FEATURE_AI_NATIVE_FIXTURE_BRIDGE" | "AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS">, adapter: AgentBridgePort | null, s7: AgentBridgePort): AgentBridgePort {
+  if (config.FEATURE_AI_NATIVE !== "true" || config.FEATURE_AI_NATIVE_PROVIDER !== "true") return s7;
+  if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true") {
+    return new ValidatingBridge(adapter ?? new UnavailableBridge(), { timeoutMs: config.AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS, origin: adapter ? "ADAPTER" : "ADAPTER_NOT_REGISTERED" });
+  }
+  return new ValidatingBridge(s7, { timeoutMs: config.AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS, origin: s7 instanceof FixtureBridge ? "FIXTURE" : "UNAVAILABLE" });
+}
 
 /**
  * S2: register the REAL reader class and bind `token` to it, or to the
