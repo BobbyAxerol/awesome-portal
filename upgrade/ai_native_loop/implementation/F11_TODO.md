@@ -11,3 +11,9 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 · opened 2026-10-23 by the lead.
 | F11-05 | `tooling/snapshot.py` does not track `transcript_read_evidence.json`, the bridge README, `bridge/evidence/*`, `ai-native/evals/*`, `ai-native/benchmark/*` | S8-PLAN §Facts, S8-D1 | OPEN |
 | F11-06 | Conformance lane `provider`, benchmark provider lane, cold / warm / expiry / concurrent cohorts, quality and latency | BR-10, BR-98, BR-102 | NOT_RUN |
 | F11-07 | Capability cache is per instance (memo in process); a multi-instance deployment re-reads per instance | DX-S8-B1-4 | OPEN |
+
+## S9 amendments (append-only, 2026-10-24, ANX-09)
+
+Status corrections for rows closed by S9-F12; the rows above are not rewritten (DX-278). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines.
+
+- amend F11-01 · **CLOSED · S9-F12-A** · one Retry per failure: the consent / provider card owns it, the screen recover card shows the reason only (01, 05); test `__tests__/s9F12a.test.tsx`; PV13 round 2 F11-01 PASS

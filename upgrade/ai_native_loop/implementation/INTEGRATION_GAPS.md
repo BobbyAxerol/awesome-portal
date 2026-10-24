@@ -107,6 +107,12 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-104 | Membership or consent revocation is caught only at the next continuation or resume, not inside one long streaming step | before long streaming steps on a real provider | S8 egress gates | **OPEN · P_CONTRACT_DEPENDENCY**: gates at turn start, before each tool and before every continuation |
 | BR-105 | Invalid bridge events with the provider flag on | — | S8 boundary | **CLOSED** (DX-258: S7 handling kept) |
 | BR-106 | `EGRESS_CLASS_UNKNOWN` refusal at materialize time | — | S8 materializer | **CLOSED** (DX-259: fail closed as DENIED) |
+| BR-107 | AI Native artifact / staging retention and orphan cleanup: owner and policy (H:1499); no deletion path exists under `AN/analysis` or `AN/authoring`, lexical builds are append-only (BR-24) | before production enable | analysis artifacts, preview staging, lexical builds | **OPEN · Q_UPSTREAM_REQUEST (T drafts the policy)**: nothing is deleted; disk growth bounded by per-job caps; the runbook lists the paths |
+| BR-108 | Metrics export for the H:1096 measures (queue wait, model latency, TTFT, tool / preview latency, sandbox RSS, DB write rate, artifact IO, admission and review delay); control-api has no metrics library | before production enable | operations, ANX-09 observability | **OPEN · Q_UPSTREAM_REQUEST**: Nest logs + S9 harness distributions, labelled `IN_PROCESS_FIXTURE_*` |
+| BR-109 | Browser lane on the server or in CI (no Chrome on the server, installs forbidden) | before server-side browser evidence is required | A1 lane, PV rounds | **OPEN · DECISION (Bobby)**: Mac-only browser evidence on a server-built bundle; server browser NOT_RUN |
+| BR-110 | pg client tools or Bobby's window for the backup / restore drill (`pg_dump -n ai_native`, restore into a disposable database, read check) | before production enable | rollback proof, DX-272 drill | **OPEN · B_DEPLOY**: retention by design (down sections keep data); drill NOT_RUN |
+| BR-111 | Resource envelope for load runs on the shared server (HV1-D09, H:1643, G:1914): ≤ 20 sessions, ≤ 2 Python workers, ≤ 15 min, test DB only, at a time Bobby names | before the test-DB load profile runs | L1 test-DB load profile | **OPEN · DECISION (Bobby, HV1-D09)**: Mac memory-store load lane only; test-DB load NOT_RUN |
+| BR-112 | Causal tasks have no typed cutoff refusal and no retrospective switch: the contract has no refusal or result for a cutoff, every `label_available` sample is true, and no retrospective action, mode or field exists (S9 A1 Q-5, Backend request @codex) | before VS-G is accepted | VS-G causal scope and retrospective research | **OPEN · B_CONTRACT** (Backend request @codex): VS-G stays partial, exposure half only; the frontend invents no refusal, action or field |
 | BR-90 | R2 rows for the S7 routes | — | S7 ledger | **CLOSED** (lead task, DX-232) |
 | BR-91 | Bridge request pack / catalog refs follow the compiled plan | — | S7 gateway | **CLOSED IN SCOPE** (DX-227) |
 | BR-92 | REVIEW packs and subset live for reviews | — | S7 reviews | **CLOSED IN SCOPE** (DX-227) |
@@ -1422,4 +1428,121 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   affected_actions: []
   safety_behavior_until_resolved: "gates at turn start, before each tool and before every continuation"
   acceptance_test_ref: S8 specs
+```
+
+## S9 amendments (append-only, 2026-10-23, ANX-09)
+
+Status corrections for summary rows whose last cell went stale. The rows and blocks above are not rewritten (DX-278, S9 Q-14); `tools/gen_open_items.py` reads these lines. Format: `- amend <gap_id> · **<status>** · <evidence>`. Code locators are relative to the branch head `7fa9910b`.
+
+- amend BR-41 · **CLOSED IN SCOPE · T_IN_SCOPE (S7, DX-215)** · with `FEATURE_AI_NATIVE_CONTEXT_V1` on, the task tool subset is catalog ∩ mode ∩ task allowlist ∩ enabled flags (`apps/control-api/src/ai-native/gateway/policy.ts:479`, `:533`; `context/context-planner.ts:148`), test `apps/control-api/test/ai-native-context.spec.ts::BR-41 / HF-V11-16: a flagged-off tool leaves the next subset, is refused if called (TOOL_NOT_IN_TASK_SUBSET, nothing runs) and that attempt is scope_reset` (line 385, S7 commit `ca8595ed`, server lane `phase-reports/ANX-07.md:16`); residual: with the flag off the ANX-01 compile stays byte for byte (`message.service.ts:21-25`) and the executor's typed refusal `AI_NATIVE_ANALYSIS_NOT_ENABLED` (F6-06) stays the guard
+- amend BR-45 · **CLOSED · T_IN_SCOPE (delivered S3 wave 2)** · screen 02 Write Indicator Path B consumes the S3 analysis operations: `phase-reports/ANX-03.md:236-245` (S3 wave 2 report, commits `17dc85a7..c2f91cf5`), browser rounds PV7 1–3 `phase-reports/ANX-03.md:274-278`
+- amend BR-29 · **CLOSED · T_IN_SCOPE (S9 F12-B, behind `FEATURE_AI_NATIVE_READOUT`)** · `ReaderRefAccess` bound when `FEATURE_AI_NATIVE` and `FEATURE_AI_NATIVE_READOUT` are on, `AdmitAllRefAccess` otherwise (Q-10); tests `apps/control-api/test/ai-native-ref-access.spec.ts` lines 152, 169, 178, 198 and `ai-native-ref-access.db.spec.ts::BR-29: own pinned ref and a readable unpinned ref resolve; an unreadable ref of the same workspace and another workspace's ref are refused, nothing stored` (line 153); server AI Native DB lane 46 passed / 1 skipped files, 848 passed (lead audit 2026-10-24, `phase-reports/ANX-09.md` §2); residual: with the readout flag off ref access stays admit-all
+- amend BR-32 · **CLOSED · T_IN_SCOPE (S9 F12-B, behind `FEATURE_AI_NATIVE_READOUT`)** · in the record write transaction every timed ref must match a persisted READ_RECEIPT / EVIDENCE card of the cited session, else 422 `OBSERVATION_VALUE_UNSOURCED`; tests `apps/control-api/test/ai-native-ref-access.spec.ts` lines 225, 231, 243, 260, 269 and `ai-native-ref-access.db.spec.ts::BR-32: a lesson citing a READ_RECEIPT persisted in ai_native.events is stored; a forged read time is 422 and writes nothing` (line 165); same server lane; residual: with the readout flag off the S8 rule applies byte for byte
+- amend BR-58 · **CLOSED · T_IN_SCOPE (S9 F12-B)** · `AiNativeErrorStatus` carries 502 (`apps/control-api/src/ai-native/ai-native.error.ts:18`); an Import 502 maps to 502 with `details.native_status` 502, other 5xx stay 503 (`authoring/authoring.logic.ts:292`); tests under `apps/control-api/test/ai-native-authoring.spec.ts::S9-F12 · BR-58 upstream 502 keeps its status (no more 503 for a bad gateway)` (line 967); same server lane
+
+## S9 blocks (append-only, 2026-10-24, ANX-09 final pass 1)
+
+BR-107…BR-111 confirmed by the lead (S9-D1 lead audit, Q1) with the groupings of S9_OPEN_QUESTIONS, applied from `s9_staged/INTEGRATION_GAPS_S9_ROWS.md`; BR-112 is the Backend request @codex from the A1 lane (Q-5). Summary rows are appended after BR-106 in the table at the top of this file.
+
+```yaml
+- gap_id: BR-107
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby (Q) + thanhvuong (policy draft)
+  category: Q_UPSTREAM_REQUEST
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - H:1499 artifact retention and orphan cleanup need an owner and a policy
+    - apps/control-api/migrations/1723680000145_ai-native-session-v1.sql:258 down section retains data by design
+  consumer_operation: analysis artifacts, preview staging, lexical index builds
+  expected_capability: a named owner and a retention / orphan cleanup policy for AI Native artifacts
+  observed_response_or_missing_contract: no rm / unlink under AN/analysis or AN/authoring; lexical builds append-only (BR-24)
+  minimal_reproduction: grep -rn "unlink\|rmSync\|rm(" apps/control-api/src/ai-native/analysis apps/control-api/src/ai-native/authoring → none
+  requested_upstream_change: "[ĐỀ XUẤT] Q names the owner; T drafts the policy (paths, age, size caps, never workspace data without the owner)"
+  affected_actions: [artifact growth, dev cleanup]
+  safety_behavior_until_resolved: "nothing deleted; per-job caps bound growth; runbook lists the paths"
+  acceptance_test_ref: none yet
+- gap_id: BR-108
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby (Q, platform)
+  category: Q_UPSTREAM_REQUEST
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - H:1094-1098 observability measures
+    - apps/control-api/package.json has no prom-client or OpenTelemetry dependency
+  consumer_operation: operations of every AI Native capability
+  expected_capability: a platform metrics pipeline that AI Native can publish the H:1096 measures to
+  observed_response_or_missing_contract: control-api logs through Nest Logger only (AN/analysis/outbox.service.ts:56)
+  minimal_reproduction: grep prom-client apps/control-api/package.json → none
+  requested_upstream_change: "[ĐỀ XUẤT] Q provides the metrics pipeline; T publishes the measures behind it"
+  affected_actions: [operations dashboards, alerting]
+  safety_behavior_until_resolved: "Nest logs + S9 harness distributions, labelled"
+  acceptance_test_ref: none yet
+- gap_id: BR-109
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: DECISION
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - S9 Q-24 browser evidence on the server
+  consumer_operation: A1 browser lane, PV rounds
+  expected_capability: a server or CI browser, or a written acceptance of Mac browser evidence
+  observed_response_or_missing_contract: no Chrome on the server; installs forbidden
+  minimal_reproduction: command -v google-chrome chromium on the server → none [SUY RA]
+  requested_upstream_change: "[ĐỀ XUẤT] Bobby accepts Mac browser evidence for S9 or provides a CI browser"
+  affected_actions: [server-side browser lanes]
+  safety_behavior_until_resolved: "Mac-only browser evidence on a server-built bundle"
+  acceptance_test_ref: A1 lane (Mac)
+- gap_id: BR-110
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby (deploy)
+  category: B_DEPLOY
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - G:1813 restore; H:1499 backup before enable
+  consumer_operation: rollback proof, backup / restore drill (DX-272)
+  expected_capability: pg client tools where the drill runs, or Bobby's window
+  observed_response_or_missing_contract: no pg_dump / psql on the Mac (command -v empty); server [SUY RA]
+  minimal_reproduction: command -v pg_dump psql → empty on the Mac
+  requested_upstream_change: "[ĐỀ XUẤT] Bobby runs the runbook drill in his window"
+  affected_actions: [restore proof]
+  safety_behavior_until_resolved: "retention by design; drill NOT_RUN"
+  acceptance_test_ref: ACCEPTANCE_AND_RUNBOOK.md backup / restore section
+- gap_id: BR-111
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: Bobby
+  category: DECISION
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - H:1643 HV1-D09 dev identity, environment, resource caps
+    - G:1914 dev infrastructure only, no load test on production from an agent
+  consumer_operation: L1 test-DB load profile
+  expected_capability: an approved envelope (≤ 20 sessions, ≤ 2 Python workers, ≤ 15 min, test DB 127.0.0.1:55432 only, no port) and a time window
+  observed_response_or_missing_contract: shared server also serves Bobby's services
+  minimal_reproduction: none (resource decision)
+  requested_upstream_change: "[ĐỀ XUẤT] Bobby approves the envelope once and names a window"
+  affected_actions: [UXB-T090 test-DB half]
+  safety_behavior_until_resolved: "Mac memory-store load lane only; the server load profile is opt-in behind an env switch nobody sets"
+  acceptance_test_ref: apps/control-api/test/ai-native-load.db.spec.ts (L1; NOT_RUN until the envelope is approved)
+- gap_id: BR-112
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: codex
+  category: B_CONTRACT
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - G:1493 VS-G causal scope and retrospective research
+    - S9 A1 Q-5 (lane report S9_A1_ASBUILT, findings on VS-G)
+  consumer_operation: VS-G cutoff refusal and retrospective switch
+  expected_capability: a typed refusal or typed result when a causal task asks for data past its label cutoff, and a retrospective switch action, mode or field
+  observed_response_or_missing_contract: no typed refusal or result for a cutoff in the contract; every label_available sample is true; no retrospective action, mode or field
+  minimal_reproduction: A1 walker vs-g at 1280 / 1440 / 1680 covers 3 steps, the exposure half only (implementation/evidence/browser/s9-a1/vs-g.json)
+  requested_upstream_change: "[ĐỀ XUẤT] codex: an additive typed cutoff refusal for causal tasks and a retrospective switch action or field; codex decides the schema"
+  affected_actions: [VS-G cutoff refusal, VS-G retrospective switch]
+  safety_behavior_until_resolved: "VS-G stays partial (exposure half); the frontend invents no refusal, action or field"
+  acceptance_test_ref: apps/portal/frontend/e2e/ai-native/vs-g.spec.ts (partial)
 ```

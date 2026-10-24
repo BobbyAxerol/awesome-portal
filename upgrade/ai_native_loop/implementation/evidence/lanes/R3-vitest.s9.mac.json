@@ -1,0 +1,39 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R3-vitest",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b",
+  "command": "cd apps/portal/frontend && npx vitest run --reporter=default --reporter=json --outputFile.json=<raw>",
+  "exit_code": 1,
+  "files": 493,
+  "passed": 27812,
+  "failed": 263,
+  "skipped": 3,
+  "failing_files": [
+    "apps/portal/frontend/src/execution/disabledReason.test.ts",
+    "apps/portal/frontend/src/execution/realtimeProducerConsumer.test.tsx",
+    "apps/portal/frontend/src/execution/v2/screens/account/account.test.tsx",
+    "apps/portal/frontend/src/research/coveragePrefill.exact.test.tsx",
+    "apps/portal/frontend/src/research/coveragePrefill.test.tsx",
+    "apps/portal/frontend/src/research/dataDeclaration.b7.test.tsx",
+    "apps/portal/frontend/src/research/dataDeclaration.test.tsx",
+    "apps/portal/frontend/src/research/dataDeclaration.v2.test.tsx",
+    "apps/portal/frontend/src/research/declarationEstimate.test.tsx",
+    "apps/portal/frontend/src/research/newRun.atlasDeclare.test.tsx",
+    "apps/portal/frontend/src/research/newRun.f1.test.tsx",
+    "apps/portal/frontend/src/research/newRun.f3.test.tsx",
+    "apps/portal/frontend/src/research/newRun.polish2.test.tsx",
+    "apps/portal/frontend/src/research/newRun.qa02.test.tsx",
+    "apps/portal/frontend/src/research/newRun.qa02b.test.tsx",
+    "apps/portal/frontend/src/research/newRun.s02linked.test.tsx",
+    "apps/portal/frontend/src/research/newRun.test.tsx",
+    "apps/portal/frontend/src/research/newRun.w2a.test.tsx",
+    "apps/portal/frontend/src/research/w4.test.tsx"
+  ],
+  "file_counts": {
+    "passed": 474,
+    "failed": 19,
+    "skipped": 0
+  },
+  "source_format": "vitest-json"
+}

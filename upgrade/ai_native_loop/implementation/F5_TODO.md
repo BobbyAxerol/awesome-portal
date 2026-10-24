@@ -51,3 +51,12 @@ Wave 2 closure items, opened 2026-10-23 by S2-PD3 from the PV6 rounds and the le
 | F5-34 | At 1280 the dock status and the `window: fixed · … exclusive` chip clip at the dock's right edge; let the head wrap or shrink the chip without FE date formatting | PV6 round 3 `r05_recover-1280-r3-02dock.png`, D-21, OI-S2-17 | OPEN · visual nit |
 | F5-35 | The NA-05 `evidenceCard` fixture in `__tests__/fixtures.ts:180-184` keeps a readable `revision` and `etag` below the contract regexes, with a comment, because wave 1 tests assert those strings; move it to contract-valid values and update the wave 1 assertions together | F-02, DX-88, OI-S2-18 | OPEN · test fixture |
 | F5-36 | `evidence_ref` on observations is only `z.string().min(1).max(200)` at `session.contract.ts:1090`; [ĐỀ XUẤT] add a grammar check `<run>@<revision or UNREVISIONED>#<lane>/<registry>/<metric>` in zod and the openapi, and check the bound against the longest published revision | BR-35 residual, OI-S2-19 | OPEN · AI Native backend owner T |
+
+## S9 amendments (append-only, 2026-10-24, ANX-09)
+
+Status corrections for rows closed by S9-F12; the rows above are not rewritten (DX-278). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines.
+
+- amend F5-28 · **CLOSED · S9-F12-B (BR-32)** · receipt read time must match a persisted READ_RECEIPT / EVIDENCE card of the cited session inside the write transaction, else 422 `OBSERVATION_VALUE_UNSOURCED`, behind `FEATURE_AI_NATIVE_READOUT`; tests `apps/control-api/test/ai-native-memory.spec.ts` (forged time) + `ai-native-ref-access.db.spec.ts`; `phase-reports/ANX-09.md` §6
+- amend F5-29 · **CLOSED · S9-F12-B (BR-29)** · `AN/context/reader-ref-access.ts` scope-only reader-backed ref access bound under READOUT (flag off byte-identical); tests `ai-native-ref-access.spec.ts`, `ai-native-ref-access.db.spec.ts`
+- amend F5-34 · **CLOSED · S9-F12-A** · dock head and 05 window chip wrap at 1280 without FE date formatting; test `__tests__/s9F12a.test.tsx`; PV13 round 2 `f12-wrap-*`
+- amend F5-36 · **CLOSED · S9-F12-B** · `evidence_ref` grammar in zod + openapi component `AiNativeEvidenceRef` (additive, READOUT flag, stored rows readable); contract sample + negative probe

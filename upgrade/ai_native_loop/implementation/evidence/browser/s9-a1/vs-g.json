@@ -1,0 +1,270 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-g@1280",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch UNREACHABLE (no contract sample)",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 238,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 37,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 272,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "UNREACHABLE · cutoff refusal: the contract has no typed refusal or result for a causal task asking labels / evidence / summary past the cutoff (only AiNativeEpisodeForward.label_available, every sample true); the FE draws none. Missing: an analysis or turn sample with a cutoff refusal (Backend request).",
+        "UNREACHABLE · retrospective switch: no action id, mode or field for a retrospective switch exists in ai-native-session.openapi.json; the FE offers none (checked: no 'retrospective' text on 05 / 06).",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-g@1440",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch UNREACHABLE (no contract sample)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 210,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 42,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 270,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "UNREACHABLE · cutoff refusal: the contract has no typed refusal or result for a causal task asking labels / evidence / summary past the cutoff (only AiNativeEpisodeForward.label_available, every sample true); the FE draws none. Missing: an analysis or turn sample with a cutoff refusal (Backend request).",
+        "UNREACHABLE · retrospective switch: no action id, mode or field for a retrospective switch exists in ai-native-session.openapi.json; the FE offers none (checked: no 'retrospective' text on 05 / 06).",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-g@1680",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch UNREACHABLE (no contract sample)",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 251,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 37,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 254,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "UNREACHABLE · cutoff refusal: the contract has no typed refusal or result for a causal task asking labels / evidence / summary past the cutoff (only AiNativeEpisodeForward.label_available, every sample true); the FE draws none. Missing: an analysis or turn sample with a cutoff refusal (Backend request).",
+        "UNREACHABLE · retrospective switch: no action id, mode or field for a retrospective switch exists in ai-native-session.openapi.json; the FE offers none (checked: no 'retrospective' text on 05 / 06).",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

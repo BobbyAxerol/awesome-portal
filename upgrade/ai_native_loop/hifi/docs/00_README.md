@@ -454,3 +454,37 @@ V1.1 digests of the docs edited on 2026-10-22, measured on the copies of this up
 | `docs/screens/04_verify_with_quantbt.md` | 60444 | `1a1a5ff599bd9d73` |
 | `docs/screens/05_read_results.md` | 58101 | `d75471b3f69032a9` |
 | `docs/screens/06_next_version.md` | 62137 | `927a172ae31e6dd7` |
+
+
+## 14. V1.1 implementation: reading order, build ref and slices on fixtures (S9)
+
+### 14.1 Reading order
+
+1. `upgrade/ai_native_loop/implementation/phase-reports/ANX-09.md`: status, gate ledger, P1 register, release note, known limitations, owner hand-off.
+2. `implementation/ACCEPTANCE_MATRIX.md`: the 163 ids with fixture and real results, generated from `implementation/acceptance/acceptance_matrix.v1.json`.
+3. `implementation/ACCEPTANCE_AND_RUNBOOK.md`: flags, enable and rollback order, incident cards, how to rerun every lane.
+4. `implementation/COMPATIBILITY_MATRIX.md`: runtimes, flags × runtimes, versions, widths.
+5. `implementation/INTEGRATION_GAPS.md` and `implementation/INTEGRATION_MATRIX.md`: requests to Bobby, endpoints.
+6. Phase reports ANX-00…ANX-08, then this README §3.1 and the screen specs.
+
+### 14.2 Branch and build ref
+
+Branch `feat/ai-native/anx-00-01-thanhvuong` on primus-origin over the baseline `7818d563`; head before S9 `7fa9910b`; S9 commits `PENDING · lead` (filled at commit time). No deployed dev build is granted yet (§2.1, BR-66); the frontend builds with `npx vite build` on the server (`implementation/phase-reports/ANX-08.md:20`). Provider label: `test adapter · scripted, in process` with the provider flag on, `FIXTURE` otherwise; a real adapter name appears only after BR-10.
+
+### 14.3 Try each slice on fixtures
+
+Every flag defaults off. On a dev or test cell turn on `FEATURE_AI_NATIVE` with `FEATURE_AI_NATIVE_FIXTURE_BRIDGE` and `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE`, then the flags of the slice (dependencies: `implementation/ACCEPTANCE_AND_RUNBOOK.md` §2). Routes are the ones the code serves (`apps/portal/frontend/src/features/ai-native/routes.ts`); §2.2 above lists the proposed routes of the hi-fi, and 05 is served at `read-results`, not `read` (D-22 of the ANX-09 report). Fixture runs are labelled `FIXTURE` everywhere; nothing here is a real QuantBT run or a real model.
+
+| Slice | Extra flags | Entry route | What a fixture walk shows | Real half |
+|---|---|---|---|---|
+| VS-A | `FEATURE_AI_NATIVE_ANALYSIS`, `FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER` | `/research/quantbt/ai-native/start` → `/research/quantbt/ai-native/write` | chat without an alpha, data pin, `Analyze this` with QUEUED → RUNNING → terminal, code / table / plot, no registry or run side effect | NOT_RUN · BR-04 |
+| VS-B | `_DRAFTS`, `_PREVIEW`, `_AUTHORING`, `_EXPERIMENTS`, `_DISPATCH`, `_FIXTURE_RUNS` | `/research/quantbt/ai-native/write` → `/refine` → `/verify` | proposal Apply / Undo, preview, Check candidate, Register DRAFT, one approval, a `FIXTURE` run id | NOT_RUN · BR-66 |
+| VS-C | VS-B flags + `_BATCH` | `/research/quantbt/ai-native/verify/:session` | batch of nodes with reuse, unknown → reconcile → same run, expiry → Review remaining work | NOT_RUN · BR-66 |
+| VS-D | `_READOUT`, `_REVIEWS`, `_DRAFTS` | `/research/quantbt/ai-native/read-results` → `/next` | readout from receipts, Request review, decision card, child draft and Prepare next experiment | NOT_RUN · BR-04, BR-10 |
+| VS-E | `_READOUT` | `/research/quantbt/ai-native/read-results` (cold entry with the in-screen picker) | AI Native side of the return; entry actions inside Research screens are protected (BR-86) | NOT_RUN · BR-86, BR-66 |
+| VS-F | `_PROVIDER`, `_USAGE_V2` | `/research/quantbt/ai-native/read-results/:session` | provider card on failure, Retry as a new attempt with zero new runs, consent and switch rules | NOT_RUN · BR-10 |
+| VS-G | `_READOUT`, `_CONTEXT_V1` | Details drawer on 02, 04 or 05 | cutoff and exposure rows, retrospective switch only through an explicit action | NOT_RUN · BR-04 |
+
+Browser evidence of these walks: committed lane `apps/portal/frontend/e2e/ai-native/` (final strict lane 71 / 71 `PASS · fixture` on the Mac with system Chrome, `implementation/evidence/browser/s9-final/`; wave 1 run in `s9-a1/`), the lead's PV13 rounds 1 and 2 (`implementation/phase-reports/ANX-09.md` §2) and the PV rounds listed in each phase report.
+
+2026-10-24 · S9 implementation reading order, build ref and slices (thanhvuong) · this §14 only.

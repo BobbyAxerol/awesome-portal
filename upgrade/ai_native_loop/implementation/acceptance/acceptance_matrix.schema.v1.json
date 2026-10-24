@@ -1,0 +1,310 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "ai_native.acceptance_matrix.schema.v1",
+ "title": "AI Native Loop V1.1 consolidated acceptance matrix (DX-274)",
+ "description": "163 rows: UXB-T001…T100 (G:1506-1634), VS-A…G (G:1449-1495), HF-V1-01…24 (H:1347-1372), HF-V11-01…32 (H:1406-1439). Ids never change. Validated by tools/gen_acceptance_matrix.py (stdlib subset: type, const, enum, pattern, required, properties, additionalProperties, items, minItems, maxItems, minLength).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "status",
+  "baseline",
+  "head_for_prior_receipts",
+  "vocabulary",
+  "rows"
+ ],
+ "properties": {
+  "schema": {
+   "const": "ai_native.acceptance_matrix.v1"
+  },
+  "status": {
+   "type": "string",
+   "minLength": 1
+  },
+  "baseline": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{40}$"
+  },
+  "head_for_prior_receipts": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{40}$"
+  },
+  "vocabulary": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "result",
+    "ladder_cap",
+    "mapping"
+   ],
+   "properties": {
+    "result": {
+     "type": "string"
+    },
+    "ladder_cap": {
+     "type": "string"
+    },
+    "mapping": {
+     "type": "string"
+    }
+   }
+  },
+  "rows": {
+   "type": "array",
+   "minItems": 163,
+   "maxItems": 163,
+   "items": {
+    "$ref": "#/$defs/row"
+   }
+  }
+ },
+ "$defs": {
+  "result": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "value"
+   ],
+   "properties": {
+    "value": {
+     "type": "string",
+     "pattern": "^(PASS|PARTIAL|FAIL|NOT_RUN|NOT_APPLICABLE|PENDING)( · .+)?$"
+    },
+    "receipt": {
+     "type": "string",
+     "minLength": 1
+    },
+    "tree": {
+     "type": "string",
+     "minLength": 1
+    },
+    "final_rerun": {
+     "type": "string",
+     "pattern": "^(PENDING · .+|PASS · .+|PARTIAL · .+|FAIL · .+|NOT_RUN( · .+)?)$"
+    },
+    "owner": {
+     "enum": [
+      "T",
+      "P",
+      "Q"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "locator": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "ref",
+    "mapping"
+   ],
+   "properties": {
+    "kind": {
+     "enum": [
+      "test",
+      "test_todo",
+      "test_candidate",
+      "report",
+      "impl",
+      "shot",
+      "comment",
+      "receipt"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 3
+    },
+    "mapping": {
+     "type": "string",
+     "pattern": "^(TITLE|REPORT( .+)?|\\[SUY RA\\]( .+)?)$"
+    }
+   }
+  },
+  "row": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "family",
+    "title",
+    "spec_ref",
+    "applicability",
+    "owner",
+    "evidence_kind",
+    "locators",
+    "fixture_result",
+    "real_result",
+    "ladder",
+    "commit_build",
+    "runner",
+    "blocking_br"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^(UXB-T(0[0-9]{2}|100)|VS-[A-G]|HF-V1-[0-9]{2}|HF-V11-[0-9]{2})$"
+    },
+    "family": {
+     "enum": [
+      "UXB",
+      "VS",
+      "HF-V1",
+      "HF-V11"
+     ]
+    },
+    "title": {
+     "type": "string",
+     "minLength": 3
+    },
+    "spec_ref": {
+     "type": "string",
+     "pattern": "^(G|H):[0-9]+$"
+    },
+    "acc_ref": {
+     "type": "string",
+     "pattern": "^ACC:[0-9]+$"
+    },
+    "applicability": {
+     "enum": [
+      "CORE",
+      "OPTIONAL",
+      "NOT_APPLICABLE"
+     ]
+    },
+    "applicability_reason": {
+     "type": "string",
+     "minLength": 1
+    },
+    "owner": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "enum": [
+       "T",
+       "P",
+       "Q"
+      ]
+     }
+    },
+    "evidence_kind": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "enum": [
+       "api-spec",
+       "db",
+       "fe-unit",
+       "browser-pv",
+       "browser-lane",
+       "load",
+       "report",
+       "none",
+       "PROCESS"
+      ]
+     }
+    },
+    "evidence_needed": {
+     "type": "string"
+    },
+    "hifi_status": {
+     "type": "string"
+    },
+    "locators": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/locator"
+     }
+    },
+    "fixture_result": {
+     "$ref": "#/$defs/result"
+    },
+    "real_result": {
+     "$ref": "#/$defs/result"
+    },
+    "ladder": {
+     "enum": [
+      "SPECIFIED",
+      "CONTRACT_DEFINED",
+      "MOCKED",
+      "IMPLEMENTED",
+      "INTEGRATION_TESTED",
+      "QUALIFIED"
+     ]
+    },
+    "commit_build": {
+     "type": "string",
+     "minLength": 1
+    },
+    "runner": {
+     "type": "string",
+     "minLength": 1
+    },
+    "blocking_br": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^BR-[0-9]{2,3}$"
+     }
+    },
+    "vs_steps": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "steps",
+      "hifi_mocked",
+      "hifi_partial",
+      "hifi_absent",
+      "hifi_na",
+      "source",
+      "fixture_steps_pass",
+      "real_steps_pass"
+     ],
+     "properties": {
+      "steps": {
+       "type": "integer"
+      },
+      "hifi_mocked": {
+       "type": "integer"
+      },
+      "hifi_partial": {
+       "type": "integer"
+      },
+      "hifi_absent": {
+       "type": "integer"
+      },
+      "hifi_na": {
+       "type": "integer"
+      },
+      "source": {
+       "type": "string",
+       "pattern": "^ACC:[0-9]+(-[0-9]+)?$"
+      },
+      "fixture_steps_pass": {
+       "type": "string"
+      },
+      "real_steps_pass": {
+       "type": "string"
+      }
+     }
+    },
+    "notes": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  }
+ }
+}

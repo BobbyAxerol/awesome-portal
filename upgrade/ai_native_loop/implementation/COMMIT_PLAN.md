@@ -187,3 +187,17 @@ Input: `patches/s8-over-a5f1fe97.patch`, sha256-16 `a7d6da89f1a4a9a0`, 119 `diff
 | S8-6 | `docs(ai-native): ANX-08 report, decisions DX-233..263, gaps BR-95..106, cost and RAG benchmark` | `3ea1b8fd` |
 
 Ran on the server 2026-10-23: 6 commits `aa7d8414..3ea1b8fd` over `a5f1fe97`, scope guard over the range 128 rows PASS, author Vuong, trailer Opus 5.5; SHAs recorded by a follow-up docs commit.
+
+## S9 (ANX-09 qualification core, operations and hand-off, 2026-10-23)
+
+Input: `patches/s9-over-7fa9910b.patch`, sha256-16 `156a1f3a9093079f`, `diff` headers `PENDING · lead`, over `7fa9910b` (the S8 SHA record). On the server: apply, copy the docs, apply the final pack appendices (`hifi_appendix/`: `05_ACCEPTANCE` §10 block through `tools/gen_acceptance_matrix.py --apply-acc`, `06_HANDOFF` §11, `00_README` §14) into `upgrade/ai_native_loop/hifi/docs/` (BR-107…BR-112 are already in `INTEGRATION_GAPS.md` since final pass 1), scope guard over the S9 range and over `7818d563..HEAD`, `commit_plan_s9.py --dry-run`, then without the flag; trailer Opus 5.5.
+
+| # | Commit subject (DX-283) | SHA |
+|---|---|---|
+| S9-1 | `test(ai-native): load and concurrency harness (ANX-09)` | `PENDING · lead` |
+| S9-2 | `test(ai-native): flag-off, rollback, upgrade and browser lanes (ANX-09)` | `PENDING · lead` |
+| S9-3 | `fix(ai-native): ANX-09 fixes (ref access resolver, receipt read time, …)` | `PENDING · lead` |
+| S9-4 | `docs(ai-native): ANX-09 report, matrix, runbook, compatibility, hand-off` | `PENDING · lead` |
+| S9-5 | `docs(ai-native): record the S9 commit SHAs (ANX-09)` | `PENDING · lead` |
+
+Ran on the server: `PENDING · lead`.

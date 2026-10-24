@@ -1,0 +1,46 @@
+{
+  "command": "cd sb_s9_q2/apps/portal/frontend && RESEARCH_QUAL_BASE_URL=http://127.0.0.1:4418 P23_SHOT_DIR=scratchpad/s9q2/p23 npx playwright test --config scratchpad/s9q2/pw.research.config.ts",
+  "exit_code": 1,
+  "failed": 31,
+  "failing_files": [
+    "e2e/research-qualification/_probe-p23-cycles.spec.ts",
+    "e2e/research-qualification/_probe-p23-interaction.spec.ts",
+    "e2e/research-qualification/_probe-p23-matrix.spec.ts",
+    "e2e/research-qualification/_probe-p23-stale.spec.ts"
+  ],
+  "file_counts": {
+    "e2e/research-qualification/_probe-p23-cycles.spec.ts": {
+      "failed": 1,
+      "passed": 0,
+      "skipped": 0
+    },
+    "e2e/research-qualification/_probe-p23-interaction.spec.ts": {
+      "failed": 4,
+      "passed": 3,
+      "skipped": 0
+    },
+    "e2e/research-qualification/_probe-p23-load.spec.ts": {
+      "failed": 0,
+      "passed": 1,
+      "skipped": 0
+    },
+    "e2e/research-qualification/_probe-p23-matrix.spec.ts": {
+      "failed": 23,
+      "passed": 93,
+      "skipped": 0
+    },
+    "e2e/research-qualification/_probe-p23-stale.spec.ts": {
+      "failed": 3,
+      "passed": 6,
+      "skipped": 0
+    }
+  },
+  "files": 5,
+  "lane": "R9",
+  "machine": "mac Darwin arm64 system Chrome (channel chrome)",
+  "passed": 103,
+  "schema_version": "ai_native.lane_receipt.v1",
+  "skipped": 0,
+  "source_format": "playwright-json",
+  "tree": "pv/dist19 (server vite build of S8 SHA-record commit + S9 wave-1 patch) served by s9q2/stub_q2.mjs on 127.0.0.1:4418; specs from sb_s9_q2"
+}

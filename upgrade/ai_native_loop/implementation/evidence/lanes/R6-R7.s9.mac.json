@@ -1,0 +1,19 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R6-R7-mac",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b+Q2",
+  "command": "cd apps/control-api && npx vitest run test/ai-native-flag-off.spec.ts test/ai-native-flag-off.db.spec.ts test/ai-native-upgrade.db.spec.ts (no TEST_DATABASE_URL)",
+  "exit_code": 0,
+  "files": 3,
+  "passed": 8,
+  "failed": 0,
+  "skipped": 11,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 2
+  },
+  "source_format": "vitest-json"
+}

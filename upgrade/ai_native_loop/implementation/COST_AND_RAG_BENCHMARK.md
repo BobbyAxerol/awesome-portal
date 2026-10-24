@@ -3,7 +3,7 @@
 ```text
 status:            PROPOSED · FIXTURE ONLY · generated view; do not edit by hand
 workload:          anx08_cost_rag_fixture 1.0.0 · sha256-16 fa066e9f47a50a67 · 19 cases in 8 groups
-result:            ai_native.benchmark_result.v1 · sha256-16 872d55d10de5bacd · workload match yes
+result:            ai_native.benchmark_result.v1 · sha256-16 eb612e127e29d9d1 · workload match yes
 rag coverage:      RAG_COVERAGE_REPORT.md · sha256-16 9a282599b53b8899
 rubric:            review_evaluator 1.0.0 (PROPOSED) · sha256-16 5ed247d7976c7cf6
 generator:         tools/gen_cost_benchmark.py (python3 -I, stdlib only, deterministic)
@@ -109,8 +109,8 @@ Per case (fixture lane):
 | SOURCE_OR_SCHEMA_CHANGE | 3 | 165 | 195 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
 | SCOPE_CHANGE | 2 | 170 | 170 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
 | NO_CACHE_OR_UNREPORTED | 3 | 80 | 80 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
-| COLD_WARM_EXPIRY_CONCURRENT | 2 | 155 | 195 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
-| **all** | 19 | 165 | 195 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
+| COLD_WARM_EXPIRY_CONCURRENT | 2 | 155 | 200 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
+| **all** | 19 | 165 | 200 | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
 
 ## 5. Tokens, cache and cost
 

@@ -1,0 +1,21 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R10-delta-fe",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b+Q2",
+  "command": "cd apps/portal/frontend && npx vitest run src/research/{freezeDetail,searchDetail,newRun,runLibrary.fidelity,compareDetail}.test.tsx",
+  "exit_code": 1,
+  "files": 5,
+  "passed": 266,
+  "failed": 24,
+  "skipped": 0,
+  "failing_files": [
+    "apps/portal/frontend/src/research/newRun.test.tsx"
+  ],
+  "file_counts": {
+    "passed": 4,
+    "failed": 1,
+    "skipped": 0
+  },
+  "source_format": "vitest-json"
+}

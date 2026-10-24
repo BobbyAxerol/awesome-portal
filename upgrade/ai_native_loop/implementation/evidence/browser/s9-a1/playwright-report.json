@@ -1,0 +1,179 @@
+{
+  "config": {
+    "argv": [
+      "/usr/local/bin/node",
+      "<frontend>/node_modules/.bin/playwright",
+      "test",
+      "-c",
+      "e2e/ai-native/playwright.config.ts",
+      "a11y",
+      "-g",
+      "axe · vs-a$"
+    ],
+    "configFile": "<frontend>/e2e/ai-native/playwright.config.ts",
+    "rootDir": "<frontend>/e2e/ai-native",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "<scratchpad>/a1/out/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chrome",
+        "name": "chrome",
+        "testDir": "<frontend>/e2e/ai-native",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.spec.ts"
+        ],
+        "timeout": 240000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "<scratchpad>/a1/out/playwright-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "a11y.spec.ts",
+      "file": "a11y.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "a11y · axe on every settled journey state (1440)",
+          "file": "a11y.spec.ts",
+          "line": 56,
+          "column": 6,
+          "specs": [
+            {
+              "title": "axe · vs-a",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 240000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chrome",
+                  "projectName": "chrome",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 14185,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "steps": [
+                        {
+                          "title": "A1 cold 02: source UNBOUND, chat and analysis usable",
+                          "duration": 195
+                        },
+                        {
+                          "title": "A2 resolver: range outside the fixture → typed refusal with the available range (nothing resolved)",
+                          "duration": 86
+                        },
+                        {
+                          "title": "A3 Use the available range → Resolve → FIXTURE bars drawn, gap listed",
+                          "duration": 102
+                        },
+                        {
+                          "title": "A4 first Send creates the session with the MARKET pin and the agent answers",
+                          "duration": 1893
+                        },
+                        {
+                          "title": "A5 Rectangle → brush bars 1..3 → Ask this range pins a UTC range ref (context.update)",
+                          "duration": 211
+                        },
+                        {
+                          "title": "A6 Analyze this → 202 QUEUED card (position 1), never RUNNING before the server says so",
+                          "duration": 126
+                        },
+                        {
+                          "title": "A7 polling: QUEUED → RUNNING → SUCCEEDED, each shown only after it was served",
+                          "duration": 7940
+                        },
+                        {
+                          "title": "A8 Open code → Conversation · expanded (code digest kept, no rendered code) → Esc returns focus",
+                          "duration": 486
+                        },
+                        {
+                          "title": "A9 Find counterexamples → POST episodes with the negated predicate on the same binding",
+                          "duration": 69
+                        },
+                        {
+                          "title": "A10 Save lesson: disabled with the server-honest reason (no alpha pinned in VS-A)",
+                          "duration": 3
+                        },
+                        {
+                          "title": "A11 05 for the same session: Save lesson absent with its reason; no Import, experiment or run request was issued",
+                          "duration": 195
+                        }
+                      ],
+                      "startTime": "2026-10-23T16:47:46.065Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "aa3ad05f8c0e05077efb-8ae4728b485a742725e3",
+              "file": "a11y.spec.ts",
+              "line": 58,
+              "column": 5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-10-23T16:47:45.675Z",
+    "duration": 15313.003,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

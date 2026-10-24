@@ -146,3 +146,15 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | control-api `usage/**`, migration 156, `ai-native/benchmark/*` | S8-D1 | usage facts v2, pricing port, metrics, actor usage, benchmark | fixture lane 19 / 19 |
 | frontend `state/provider.ts`, `shell/ProviderPanel.tsx`, Context hunks | S8-A1 | provider row, switch, consent card, Details drawer | 449 passed; PV12 rounds 1–2 |
 | `phase-reports/ANX-08.md`, `ANX-00_DECISIONS.md` DX-233…DX-263, `INTEGRATION_GAPS.md` BR-95…BR-106, `F11_TODO.md`, `COST_AND_RAG_BENCHMARK.md`, `tools/gen_cost_benchmark.py`, `COMMIT_PLAN.md` "S8", `commit_plan_s8.py` | lead, S8-D1 | S8 documentation | — |
+
+## ANX-09 S9 · added 2026-10-24 · acceptance: load, regression, flag-off / upgrade, browser lane, F12 fixes, hand-off
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `patches/s9-over-7fa9910b.patch` | Opus 5.5 (S9-L1, S9-Q2, S9-A1, S9-F12-B, S9-F12-A, S9-D1, lead DX-285…290) | 75 files over `7fa9910b`, +10488 −104; sha256-16 `156a1f3a9093079f` | scope guard 75 rows PASS |
+| control-api `test/ai-native-load.*` | S9-L1 | in-process load harness, profiles, 9 invariants | Mac 24 runs PASS · fixture; test-DB load NOT_RUN · BR-111 |
+| control-api `test/ai-native-{flag-off,upgrade}*` | S9-Q2 | flag-off / rollback, migration fresh + 154 → 156 | server test DB 19 passed |
+| frontend `e2e/ai-native/**`, `__tests__/unknownEnum.test.tsx` | S9-A1 (+ lead DX-286) | Playwright lane, system Chrome over a pipe | strict 71 / 71 |
+| control-api `context/reader-ref-access.ts`, `gateway/turn-worker.ts`, profile / contract / error hunks | S9-F12-B | BR-29, BR-32, F5-36, BR-58, F12-L1-01 | server DB lane 848 passed |
+| frontend `FE/**` hunks, `state/disabledReason.ts` | S9-F12-A (+ lead DX-287) | 05 hook order, disabled reasons, scroll regions, unknown enums, one Retry, wraps, 502 | server FE 504 ×2; PV13 rounds 1–2 |
+| `phase-reports/ANX-09.md`, `ACCEPTANCE_MATRIX.md`, `acceptance/**`, `ACCEPTANCE_AND_RUNBOOK.md`, `COMPATIBILITY_MATRIX.md`, `evidence/**`, `tools/gen_acceptance_matrix.py`, `tools/gen_open_items.py`, `tools/lane_receipts.py`, `ANX-00_DECISIONS.md` DX-264…DX-290, `INTEGRATION_GAPS.md` BR-107…BR-112 + amendments, `F13_TODO.md`, F5 / F6 / F11 amendments, `COMMIT_PLAN.md` "S9", `commit_plan_s9.py` | lead, S9-D1 | S9 documentation and hand-off | generators `--check` 0 |

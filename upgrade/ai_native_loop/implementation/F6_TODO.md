@@ -26,3 +26,9 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · opened 2026-10-23
 | F6-20 | Session-less navigation affordance so screen 02 cold entry can offer Import source | BR-49, DX-110 | OPEN · B |
 | F6-21 | Dataset catalog v2 read: the client falls back to v1 on 404 (seen in every PV7 flow); confirm which catalog the cell serves | PV7 console/network | OPEN · Q |
 | F6-22 | Screen 01 unbound range-bar note `no bars read · pin a dataset first` ellipses at 1280 without a title on the note (the reason is on each 1D…All button); add the title | PV7 round 3 | OPEN · T |
+
+## S9 amendments (append-only, 2026-10-24, ANX-09)
+
+Status corrections for rows closed by S9-F12; the rows above are not rewritten (DX-278). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines.
+
+- amend F6-22 · **CLOSED · S9-F12-A** · the unbound range-bar note carries its title; test `__tests__/s9F12a.test.tsx`

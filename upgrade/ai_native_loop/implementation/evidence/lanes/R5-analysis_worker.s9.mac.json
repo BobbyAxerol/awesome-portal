@@ -1,0 +1,19 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R5-analysis_worker",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b+Q2",
+  "command": "cd apps/portal/backend/tests/ai_native/analysis_worker && python3 -I -B -m unittest discover -s . -t . -v",
+  "exit_code": 0,
+  "files": 23,
+  "passed": 82,
+  "failed": 0,
+  "skipped": 1,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 23,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_format": "unittest"
+}
