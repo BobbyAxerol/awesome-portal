@@ -1,10 +1,11 @@
-"""Write the S4-C1 preview job samples (``samples/``) and their expected outcomes.
+"""Render the S4-C1 preview job samples and write their expected outcomes (``samples/expected.json``).
 
-S4-B2 owns ``packages/contracts/ai-native/preview/samples/``; until it lands
-these follow S4_COMMON §Job and the bundled ``job.schema.json``. Regenerate:
-``python3 -I -B ai_native_preview_make_samples.py`` (deterministic; the CLI test
-checks that the files on disk equal a fresh rendering).
-status: PROPOSED · BASELINE_RECEIVED 7818d563 (S4-C1, 2026-10-23)
+S4-B2 publishes the job samples in ``packages/contracts/ai-native/preview/samples/``;
+the tests read them there (S10-C1, F7-12: no copy under ``samples/``) and
+``test_ai_native_preview_samples.py`` checks that the published documents equal
+this rendering (drift check). Regenerate ``expected.json``:
+``python3 -I -B ai_native_preview_make_samples.py`` (deterministic).
+status: PROPOSED · BASELINE_RECEIVED 7818d563 (S4-C1, 2026-10-23; S10-C1 2026-10-24)
 """
 
 from __future__ import annotations
@@ -58,8 +59,7 @@ def text_of(doc: dict) -> str:
 
 def main() -> int:
     s.SAMPLES.mkdir(exist_ok=True)
-    for name, doc in render().items():
-        (s.SAMPLES / name).write_text(text_of(doc), encoding="utf-8")
+    (s.SAMPLES / "expected.json").write_text(text_of(render()["expected.json"]), encoding="utf-8")
     return 0
 
 

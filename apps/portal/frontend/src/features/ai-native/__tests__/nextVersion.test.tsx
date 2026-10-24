@@ -47,6 +47,11 @@ import {
   RUN_A,
   S4_SOURCE_BASE,
   S4_SOURCE_CANDIDATE,
+  barsPage, // S10-A1
+  marketBinding, // S10-A1
+  MKT, // S10-A1
+  r3Parity, // S10-A1
+  r3ParityList, // S10-A1
   s7aAccepted,
   s7aCapsule,
   s7aCompactions,
@@ -681,3 +686,75 @@ describe("06 PV11 round 1 fixes", () => {
   });
 });
 // end S7-A-F1
+
+// S10-A1
+describe("S10-A1 · 06 closeout items", () => {
+  it("F10-01: an older PROPOSED decision opened from 05 is accepted against itself, not the newest proposal the affordance names", async () => {
+    const newest = s7aProposed();
+    const older: AiNativeDecision = { ...newest, record_id: "dcn_s10olderaaaaaaaaaaa", created_at_utc_ms: newest.created_at_utc_ms - 1000 };
+    await open(
+      {
+        snapshot: s7aSnapshot({ decision: newest.record_id }),
+        profile: { ...s7Profile({ decisions: [newest, older] }), profile_revision: S7_PROFILE_REVISION },
+        extra: (url, method) => (url.endsWith(`/decisions/${older.record_id}/accept`) && method === "POST" ? json(200, s7aAccepted(older)) : undefined),
+      },
+      { decision_id: older.record_id },
+    );
+    await waitFor(() => expect(decisionCard(older.record_id)).not.toBeNull());
+    const button = within(decisionCard(older.record_id)).getByRole("button", { name: ACCEPT }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(decisionCard(older.record_id).textContent).not.toContain("the newest proposal first");
+    fireEvent.click(button);
+    await waitFor(() => expect(posts("/accept")).toHaveLength(1));
+    expect(posts("/accept")[0].url).toContain(`/decisions/${older.record_id}/accept`);
+  });
+
+  it("F10-01: a decision that is no longer a proposal stays disabled with its state", async () => {
+    const newest = s7aProposed();
+    const rejected: AiNativeDecision = { ...newest, record_id: "dcn_s10rejectedaaaaaaaa", state: "REJECTED" };
+    await open({ snapshot: s7aSnapshot({ decision: newest.record_id }), profile: { ...s7Profile({ decisions: [newest, rejected] }), profile_revision: S7_PROFILE_REVISION } }, { decision_id: rejected.record_id });
+    await waitFor(() => expect(decisionCard(rejected.record_id)).not.toBeNull());
+    expect(within(decisionCard(rejected.record_id)).queryByRole("button", { name: ACCEPT })).toBeNull();
+  });
+
+  it("BR-84: the Context core rows read the approved core when the profile publishes one, the S7 absence otherwise", async () => {
+    const core = {
+      core_revision: "crv_s10cccccccccccccccc",
+      revision_seq: 2,
+      core_idea: { entry_id: "cor_s10nextideaaaaaaaaa", workspace_id: "ws1", alpha_id: S7_ALPHA, kind: "CORE_IDEA" as const, text: "regime gate before entry", refs: [], author: { actor_user_id: S7_ACTOR, source: "USER" as const }, session_id: SID, created_at_utc_ms: 1 },
+      invariants: [],
+      approved_by: S7_ACTOR,
+      approved_at_utc_ms: 2,
+      drafts: [],
+      absence: null,
+    };
+    await open({ profile: { ...s7Profile(), profile_revision: S7_PROFILE_REVISION, core } });
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    await waitFor(() => expect(document.querySelector("[data-context-panel]")?.textContent).toContain("regime gate before entry · cor_s10nextideaaaaaaaaa"));
+    expect(document.querySelector("[data-context-panel]")?.textContent).toContain("none approved in this revision");
+    cleanup();
+    await open();
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    await waitFor(() => expect(document.querySelector("[data-context-panel]")?.textContent).toContain("NOT_RECORDED · BR-84"));
+  });
+
+  it("F10-07: with a parity preview the chart draws the parent solid and the child dashed, as the layer rows and the chip say", async () => {
+    const snap = s7aSnapshot();
+    const parity = r3Parity();
+    await open({
+      snapshot: { ...snap, context: { ...snap.context, pinned_refs: [...snap.context.pinned_refs, { ref_kind: "MARKET", ref: MKT }] } },
+      extra: (url) => {
+        if (url.startsWith(`${API}/market-context/${MKT}/bars`)) return json(200, barsPage());
+        if (url.startsWith(`${API}/market-context/${MKT}`)) return json(200, marketBinding());
+        if (url.startsWith(`${API}/drafts/${S7A1_DFT}/previews?mode=REFACTOR_PARITY`)) return json(200, r3ParityList([parity]));
+        if (url.startsWith(`${API}/previews/${parity.preview_id}`)) return json(200, parity);
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(document.querySelector('[data-next-chart] [data-role="BASELINE"]')).not.toBeNull());
+    expect(document.querySelector('[data-next-chart] [data-role="BASELINE"]')?.getAttribute("data-stroke")).toBe("SOLID");
+    expect(document.querySelector('[data-next-chart] [data-role="CANDIDATE"]')?.getAttribute("data-stroke")).toBe("DASHED");
+    expect(document.body.textContent ?? "").toContain("parent solid · child dashed");
+  });
+});
+// end S10-A1

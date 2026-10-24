@@ -74,7 +74,7 @@ class ResultContract(unittest.TestCase):
         expected = json.loads((s.SAMPLES / "expected.json").read_text(encoding="utf-8"))
         validator = s.result_validator()
         for name, want in expected.items():
-            job = json.loads((s.SAMPLES / name).read_text(encoding="utf-8"))
+            job = s.job_sample(name)
             r = s.run_inproc(job)
             self.assertTrue(validator.is_valid(r), (name, validator.errors(r)))
             self.assertEqual((r["status"], r["terminal_reason"]), (want["status"], want["terminal_reason"]), name)
@@ -84,7 +84,7 @@ class ResultContract(unittest.TestCase):
             self.assertEqual(loader["label"], LABEL)
 
     def test_no_metric_or_link_field_is_ever_written(self):
-        r = s.run_inproc(json.loads((s.SAMPLES / "job.preview.refactor_parity.json").read_text(encoding="utf-8")))
+        r = s.run_inproc(s.job_sample("job.preview.refactor_parity.json"))
         text = json.dumps(r).lower()
         for word in ("sharpe", "final_equity", "num_trades", "drawdown", "href", "http"):
             self.assertNotIn(word, text)
@@ -107,7 +107,7 @@ class ResultContract(unittest.TestCase):
         self.assertTrue(s.result_validator().is_valid(inline))
 
     def test_determinism_same_job_same_digests(self):
-        job = json.loads((s.SAMPLES / "job.preview.overlap.json").read_text(encoding="utf-8"))
+        job = s.job_sample("job.preview.overlap.json")
         a, b = s.run_inproc(job), s.run_inproc(job)
         self.assertEqual(s.deterministic_view(a), s.deterministic_view(b))
         self.assertEqual(a["reproducibility"]["code_digest"], job["targets"][0]["source_digest"])
@@ -143,7 +143,7 @@ class Limits(unittest.TestCase):
         self.assertEqual(r["enforcement"]["rlimit_cpu"], "ENFORCED")
 
     def test_enforcement_record_names_every_limit(self):
-        code, r, proc, tmp = s.run_cli(json.loads((s.SAMPLES / "job.preview.target.json").read_text(encoding="utf-8")))
+        code, r, proc, tmp = s.run_cli(s.job_sample("job.preview.target.json"))
         self.addCleanup(shutil.rmtree, tmp, True)
         self.assertEqual(code, 0, proc.stderr)
         enf = r["enforcement"]
@@ -157,26 +157,23 @@ class Limits(unittest.TestCase):
 
 @s.needs_definition_file
 class Cli(unittest.TestCase):
-    def _samples_dir(self):
-        return s.B2_SAMPLES if s.B2_SAMPLES.is_dir() else s.SAMPLES
-
     def test_cli_end_to_end_with_the_samples(self):
-        directory = self._samples_dir()
         expected = json.loads((s.SAMPLES / "expected.json").read_text(encoding="utf-8"))
-        jobs = sorted(directory.glob("job.preview.*.json")) if directory != s.SAMPLES else [s.SAMPLES / n for n in expected]
-        self.assertTrue(jobs)
-        for path in jobs:
-            code, r, proc, tmp = s.run_cli(path)
+        # S10-C1 (F7-12): the published files; without packages/ the rendered documents.
+        names = sorted(p.name for p in s.B2_SAMPLES.glob("job.preview.*.json")) if s.B2_SAMPLES.is_dir() else sorted(expected)
+        self.assertTrue(names)
+        for name in names:
+            code, r, proc, tmp = s.run_cli(s.job_sample_path(name) or s.job_sample(name))
             self.addCleanup(shutil.rmtree, tmp, True)
-            self.assertEqual(code, 0, (path.name, proc.stderr))
-            self.assertTrue(s.result_validator().is_valid(r), path.name)
-            if path.name in expected:
-                self.assertEqual(r["status"], expected[path.name]["status"], path.name)
+            self.assertEqual(code, 0, (name, proc.stderr))
+            self.assertTrue(s.result_validator().is_valid(r), name)
+            if name in expected:
+                self.assertEqual(r["status"], expected[name]["status"], name)
             self.assertIn("modules: numpy=absent", r["stderr_tail"])
             self.assertIsNone(r["reproducibility"]["numpy"])
 
     def test_results_do_not_depend_on_numpy_being_hidden(self):
-        job = json.loads((s.SAMPLES / "job.preview.prefix_invariance.json").read_text(encoding="utf-8"))
+        job = s.job_sample("job.preview.prefix_invariance.json")
         views = []
         for env in ({"AI_NATIVE_ANALYSIS_NO_NUMPY": "1"}, {"AI_NATIVE_ANALYSIS_NO_NUMPY": ""}):
             code, r, proc, tmp = s.run_cli(job, env=env)
@@ -202,10 +199,12 @@ class ContractCopies(unittest.TestCase):
     def test_samples_validate_and_are_freshly_rendered(self):
         contract = load_contract()
         rendered = make_samples.render()
+        # S10-C1 (F7-12): only expected.json lives here; the published job samples are checked in test_ai_native_preview_samples.py.
+        self.assertEqual((s.SAMPLES / "expected.json").read_text(encoding="utf-8"), make_samples.text_of(rendered["expected.json"]))
         for name, doc in rendered.items():
-            self.assertEqual((s.SAMPLES / name).read_text(encoding="utf-8"), make_samples.text_of(doc), name)
             if name.startswith("job."):
                 self.assertEqual(contract.job_validator.errors(doc), [], name)
+                self.assertEqual(contract.job_validator.errors(s.job_sample(name)), [], name)
 
     def test_result_schema_is_the_s3_one(self):
         self.assertEqual(load_contract().result_path.name, "result.schema.json")

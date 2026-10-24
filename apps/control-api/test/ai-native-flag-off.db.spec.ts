@@ -109,11 +109,11 @@ function matrix(): Array<{ label: string; flags: Flags }> {
 
 /** Gated route counts per boot, proven route by route in the memory spec (`ai-native-flag-off.spec.ts`). */
 const GATED_COUNTS: Record<string, number> = {
-  "ALL_ON": 0, "FEATURE_AI_NATIVE=false": 76, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
-  "FEATURE_AI_NATIVE_ANALYSIS=false": 10, "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false": 0, "FEATURE_AI_NATIVE_DRAFTS=false": 19,
+  "ALL_ON": 0, "FEATURE_AI_NATIVE=false": 81 /* S10 */, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
+  "FEATURE_AI_NATIVE_ANALYSIS=false": 11 /* S10-B1 cancel */, "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false": 0, "FEATURE_AI_NATIVE_DRAFTS=false": 19,
   "FEATURE_AI_NATIVE_PREVIEW=false": 3, "FEATURE_AI_NATIVE_AUTHORING=false": 5, "FEATURE_AI_NATIVE_EXPERIMENTS=false": 15, "FEATURE_AI_NATIVE_DISPATCH=false": 3,
-  "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0, "FEATURE_AI_NATIVE_BATCH=false": 5, "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1, "FEATURE_AI_NATIVE_READOUT=false": 8,
-  "FEATURE_AI_NATIVE_REVIEWS=false": 2, "FEATURE_AI_NATIVE_CONTEXT_V1=false": 0, "FEATURE_AI_NATIVE_CAPSULES=false": 2, "FEATURE_AI_NATIVE_PROVIDER=false": 5,
+  "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0, "FEATURE_AI_NATIVE_BATCH=false": 5, "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1, "FEATURE_AI_NATIVE_READOUT=false": 11 /* S10-B2 */,
+  "FEATURE_AI_NATIVE_REVIEWS=false": 2, "FEATURE_AI_NATIVE_CONTEXT_V1=false": 1 /* S10-B1 selection */, "FEATURE_AI_NATIVE_CAPSULES=false": 2, "FEATURE_AI_NATIVE_PROVIDER=false": 5,
   [ADAPTER_ROW]: 0, "FEATURE_AI_NATIVE_USAGE_V2=false": 1,
 };
 
@@ -462,7 +462,7 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · flag-off and rollback on disposabl
 
   it("gates exactly the expected routes per boot with and without the session, and no read under any flag set deletes, changes or adds a row", async () => {
     const all = routes();
-    expect(all).toHaveLength(76);
+    expect(all).toHaveLength(81); // S10-B1 + 2 (cancel, selection), S10-B2 + 3 (accept, core entries, core approve)
     const lost: string[] = [];
     const added: string[] = [];
     const gatedCounts: Record<string, number> = {};

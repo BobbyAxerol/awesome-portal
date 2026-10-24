@@ -374,8 +374,34 @@ export class Stub {
         return ok({ schema_version: "ai_native.interaction_reply.v1", interaction: i, turn: null, replayed: false }, "ENGINE interaction reply");
       });
     }
+    if ((m = sub.match(/^\/sessions\/([^/]+)\/view-contexts\/([^/]+)\/selection$/)) && method === "POST") return this.selection(ctx, decodeURIComponent(m[1]), decodeURIComponent(m[2]));
     this.unhandled.push(`${method} ${ctx.path}`);
     return refuse(404, "AI_NATIVE_SESSION_NOT_FOUND", NEUTRAL, "BUILT unhandled route");
+  }
+
+  /**
+   * S10-A1 · `POST sessions/{sid}/view-contexts/{vc}/selection` (S10-B1
+   * BR-78) for every stub session: the `live/view-selection.stored` sample
+   * re-keyed to the request; the seq grows only when the selection changes,
+   * with one `SELECTION_CHANGED` carrying the VIEW_SELECTION subject; a repeat
+   * replays and announces nothing (`view-selection.service.ts`).
+   */
+  private selection(ctx: RouteCtx, sid: string, vc: string): Reply {
+    const { world } = ctx;
+    const s = world.byId.get(sid);
+    if (!s || s.session_id !== sid) return refuse(404, "AI_NATIVE_SELECTION_NOT_FOUND", NEUTRAL);
+    const body = (ctx.body ?? {}) as { experiment_id?: string | null; node_id?: string | null };
+    const held = ((s.ext.selections as Record<string, Record<string, unknown>> | undefined) ?? {})[vc] ?? null;
+    if (held && held.experiment_id === (body.experiment_id ?? null) && held.node_id === (body.node_id ?? null)) return ok({ ...held, replayed: true }, "SAMPLE live/view-selection.stored (replayed)");
+    const sample = readJson<Record<string, unknown>>(join(CONTRACTS, "ai-native", "live", "samples", "view-selection.stored.json"));
+    const seq = held ? Number(held.seq) + 1 : 1;
+    const row = { ...sample, selection_id: newId("vsl"), session_id: s.session_id, view_context_id: vc, seq, experiment_id: body.experiment_id ?? null, node_id: body.node_id ?? null, selected_at_utc_ms: now(), replayed: false };
+    s.ext.selections = { ...((s.ext.selections as Record<string, unknown> | undefined) ?? {}), [vc]: row };
+    world.appendRaw(s, {
+      type: "snapshot.invalidated",
+      payload: { snapshot_revision: s.snapshot_revision + 1, reason_code: "SELECTION_CHANGED", subject: { kind: "VIEW_SELECTION", id: row.selection_id, parent_id: row.experiment_id, revision: seq, state: null } },
+    });
+    return ok(row, "SAMPLE live/view-selection.stored re-keyed");
   }
 
   /* --------------------------------------------------------- shell API */

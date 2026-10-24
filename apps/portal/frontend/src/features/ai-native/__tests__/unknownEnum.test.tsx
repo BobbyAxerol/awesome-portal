@@ -218,3 +218,21 @@ describe("unknown enum values · 01 screen", () => {
   });
   // end S9-F12
 });
+
+// S10 lead (PV14): the 04 command live line and the 05 review row say the typed words for an unknown state (F13-02, F13-03).
+describe("unknown command and review states in announcements and rows (PV14)", () => {
+  it("announces an unknown command state with the typed words and keeps a known one verbatim", async () => {
+    const { commandAnnouncement } = await import("../state/verify");
+    const command = { command_id: "cmd_aaaaaaaaaaaaaaaaaaaa", state: "FUTURE_STATE_X", run_id: null, reason_code: "LOOKUP_UNAVAILABLE_BR14" } as never;
+    expect(commandAnnouncement(command, null)).toBe("cmd_aaaaaaaaaaaaaaaaaaaa · unknown state · not supported by this client · LOOKUP_UNAVAILABLE_BR14");
+    expect(commandAnnouncement({ command_id: "cmd_aaaaaaaaaaaaaaaaaaaa", state: "ADMITTED", run_id: null, reason_code: null } as never, null)).toBe("cmd_aaaaaaaaaaaaaaaaaaaa · ADMITTED");
+  });
+
+  it("reads an unknown review state as the typed words in the 05 review row", async () => {
+    const { reviewRow } = await import("../state/readout");
+    const readout = { review: { review_id: "rvw_aaaaaaaaaaaaaaaaaaaa", ordinal: 1, budget: { used: 1, limit: 3 } } } as never;
+    const row = reviewRow(readout, "FUTURE_STATE_X" as never);
+    expect(row.value).toBe("unknown state · not supported by this client · rvw_aaaaaaaaaaaaaaaaaaaa · attempt 1 · attempts used 1 of 3");
+    expect(row.value).not.toMatch(/FUTURE_STATE_X/);
+  });
+});

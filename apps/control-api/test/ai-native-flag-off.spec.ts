@@ -120,6 +120,8 @@ const GATE_CHAINS: Readonly<Record<string, readonly GateStep[]>> = {
   AiNativeCapsulesController: [MODULE, step("AI_NATIVE_CAPSULES_NOT_ENABLED", "FEATURE_AI_NATIVE_CAPSULES", "FEATURE_AI_NATIVE_READOUT")],
   AiNativeProviderController: [MODULE, step("AI_NATIVE_PROVIDER_NOT_ENABLED", "FEATURE_AI_NATIVE_PROVIDER")],
   AiNativeUsageController: [MODULE, step("AI_NATIVE_USAGE_V2_NOT_ENABLED", "FEATURE_AI_NATIVE_USAGE_V2")],
+  // S10-B1 (BR-78): the view-context selection route behind the context v1 flag.
+  AiNativeViewSelectionController: [MODULE, step("AI_NATIVE_CONTEXT_V1_NOT_ENABLED", "FEATURE_AI_NATIVE_CONTEXT_V1")],
 };
 
 /** What an unauthenticated request meets once every flag step passes. */
@@ -302,7 +304,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       expect(fastify.hasRoute({ method: route.method, url: route.pattern }), `${route.method} ${route.pattern}`).toBe(true);
     }
     expect(new Set(routes.map((route) => `${route.method} ${route.pattern}`)).size).toBe(routes.length);
-    expect(routes.length).toBe(76);
+    expect(routes.length).toBe(81); // S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT)
   });
 
   it("refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off", async () => {
@@ -364,8 +366,9 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       }
     }
     // The flags without a route of their own gate nothing: they select runtimes, plans or the bridge.
-    for (const flag of ["FEATURE_AI_NATIVE_FIXTURE_BRIDGE", "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE", "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER", "FEATURE_AI_NATIVE_FIXTURE_RUNS",
-      "FEATURE_AI_NATIVE_CONTEXT_V1"] as const) {
+    // S10-B1 (BR-78): FEATURE_AI_NATIVE_CONTEXT_V1 now gates the selection route (counted below), so it left this list.
+    for (const flag of ["FEATURE_AI_NATIVE_FIXTURE_BRIDGE", "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE", "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER",
+      "FEATURE_AI_NATIVE_FIXTURE_RUNS"] as const) {
       expect(gatedBy[`${flag}=false`], flag).toEqual([]);
     }
     expect(gatedBy["ALL_ON"]).toEqual([]);
@@ -375,10 +378,10 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     const counts = Object.fromEntries(Object.entries(gatedBy).map(([label, list]) => [label, list.length]));
     expect(counts).toEqual({
       "ALL_ON": 0,
-      "FEATURE_AI_NATIVE=false": 76,
+      "FEATURE_AI_NATIVE=false": 81, // S10-B1 + S10-B2
       "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0,
       "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
-      "FEATURE_AI_NATIVE_ANALYSIS=false": 10,
+      "FEATURE_AI_NATIVE_ANALYSIS=false": 11, // S10-B1: + cancel
       "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false": 0,
       "FEATURE_AI_NATIVE_DRAFTS=false": 19,
       "FEATURE_AI_NATIVE_PREVIEW=false": 3,
@@ -388,9 +391,9 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0,
       "FEATURE_AI_NATIVE_BATCH=false": 5,
       "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1,
-      "FEATURE_AI_NATIVE_READOUT=false": 8,
+      "FEATURE_AI_NATIVE_READOUT=false": 8 + 3, // S10-B2
       "FEATURE_AI_NATIVE_REVIEWS=false": 2,
-      "FEATURE_AI_NATIVE_CONTEXT_V1=false": 0,
+      "FEATURE_AI_NATIVE_CONTEXT_V1=false": 1, // S10-B1: the selection route
       "FEATURE_AI_NATIVE_CAPSULES=false": 2,
       "FEATURE_AI_NATIVE_PROVIDER=false": 5,
       "FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true (fixture bridge off)": 0,
@@ -520,5 +523,205 @@ describe("AI Native S9-Q2 · S7 snapshot, usage and activity with the S8 flags o
     const usageOff = usageHarness({ provider: true, usageV2: false, contextV1: false });
     const b = await conversation(usageOff.sessions, usageOff.messages, usageOff.worker, usageOff.clock, texts);
     expect(normalized(b.usage)).toBe(normalized(before.usage));
+  });
+});
+
+// S10-C1 (DX-292) rows: send actions (BR-94) and the BR-27 reads leave every flag-off path as it was at aa9a9939.
+import { buildManifest } from "../src/ai-native/context/manifest";
+import { AI_NATIVE_REPLAY_READER } from "../src/ai-native/context/readers/replay";
+import { toolsForMode } from "../src/ai-native/gateway/policy";
+import { readViewsGateFor } from "../src/ai-native/gateway/read-gate";
+
+describe("AI Native S10-C1 · flag-off rows: send actions and BR-27 reads (DX-292)", () => {
+  /** The ANX-01 tool lists of aa9a9939 (`toolsForMode`, no task kind): an ANX-01 compile offers exactly these. */
+  const ANX01_ASK = ["research.read_session_context", "research.read_evidence", "research.read_alpha", "research.read_capabilities", "research.read_run_spec",
+    "research.list_runs", "research.read_evidence_bundle", "research.read_split", "research.read_search", "research.read_freeze", "research.read_replay",
+    "research.read_series", "research.read_compare", "research.read_lineage", "research.read_report", "research.read_release_candidate", "research.search_lexical",
+    "market.resolve_context", "market.read_bars", "market.find_episodes", "analysis.execute", "draft.read", "authoring.read_validation", "experiments.prepare",
+    "experiments.read", "experiments.steer", "experiments.review_remaining", "observations.propose", "decisions.propose", "profiles.read", "readouts.read"];
+
+  it("an ANX-01 compile offers the aa9a9939 tool list; research.read_run_progress only reaches context v1 subsets", () => {
+    expect(toolsForMode("ASK").map((tool) => tool.name)).toEqual(ANX01_ASK);
+    expect(toolsForMode("BUILD").map((tool) => tool.name)).toEqual([...ANX01_ASK.slice(0, 22), "draft.propose_change", "preview.request", ...ANX01_ASK.slice(22)]);
+  });
+
+  it("a send without action_id is the CHAT send it was; a classified action without its flags writes nothing", async () => {
+    const s7 = s7Wiring();
+    const session = (await s7.sessions.create(ACTOR_A, { workspace_id: WS_A, mode: "ASK", idempotency_key: "s10c1-create-0001" }, WS_A)).session;
+    const revision = (await s7.sessions.snapshot(ACTOR_A, session.session_id, null)).body.context.revision;
+    const before = JSON.stringify(s7.store.state);
+    const refused = await s7.messages.send(ACTOR_A, session.session_id, { client_message_id: "s10c1-msg-1", idempotency_key: "s10c1-send-1", text: "scan", mode: "ASK",
+      context_revision: revision, action_id: "analysis.request" }).then(() => null, (error: unknown) => error);
+    expect(refused).toMatchObject({ code: "AI_NATIVE_SEND_ACTION_NOT_ENABLED", status: 409 });
+    expect(JSON.stringify(s7.store.state)).toBe(before);
+    const plain = await s7.messages.send(ACTOR_A, session.session_id, { client_message_id: "s10c1-msg-2", idempotency_key: "s10c1-send-2", text: "scan", mode: "ASK",
+      context_revision: revision });
+    expect(plain.task.kind).toBe("CHAT");
+  });
+
+  it("the BR-27 reads answer a typed absence and call no reader without FEATURE_AI_NATIVE_CONTEXT_V1", async () => {
+    expect(readViewsGateFor({})).toEqual({ enabled: false });
+    expect(readViewsGateFor({ FEATURE_AI_NATIVE_CONTEXT_V1: "false" })).toEqual({ enabled: false });
+    let reads = 0;
+    const read = async () => { reads += 1; throw new Error("no reader call expected"); };
+    const tools = new AiNativeToolExecutor(null, { get: <T>(token: symbol) => (token === AI_NATIVE_REPLAY_READER ? { kind: "REAL", read } as T : null) });
+    const run = `rrun_${"5".repeat(32)}`;
+    const context = { contextRevision: 1, manifest: buildManifest({ actorUserId: ACTOR_A.actorUserId, workspaceId: WS_A, mode: "ASK", pinnedRefs: [{ ref_kind: "RUN", ref: run }] }),
+      pinnedRefs: [{ ref_kind: "RUN" as const, ref: run }], actorUserId: ACTOR_A.actorUserId, workspaceId: WS_A, nowUtcMs: 1 };
+    const output = await tools.execute("research.read_replay", { run_id: run, view: "WINDOW_ANALYTICS" }, context);
+    expect(output.card).toMatchObject({ absence: { code: "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" }, complete: true });
+    expect(reads).toBe(0);
+  });
+});
+
+// S10-B1 (append only; dynamic imports keep the rows above untouched).
+describe("AI Native S10-B1 · flags off keep the S9 reads (DX-291)", () => {
+  async function selectionWiring(contextV1: boolean, stored: boolean) {
+    const { AiNativeExperimentsMemoryStore } = await import("../src/ai-native/experiments/experiments.memory-store");
+    const { AiNativeViewSelectionService } = await import("../src/ai-native/experiments/view-selection.service");
+    const store = new AiNativeMemoryStore();
+    store.addMember(WS_A, ACTOR_A.actorUserId);
+    const clock = new StepClock();
+    const fanout = new AiNativeEventsFanout();
+    const experiments = new AiNativeExperimentsMemoryStore();
+    experiments.addMember(WS_A, ACTOR_A.actorUserId);
+    const selections = new AiNativeViewSelectionService(experiments, clock, { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_CONTEXT_V1: contextV1 ? "true" : "false" });
+    const sessions = new AiNativeSessionService(store, fanout, clock, undefined, null, null, null, null, null, null, null, null, selections);
+    const session = (await sessions.create(ACTOR_A, { workspace_id: WS_A, mode: "ASK", idempotency_key: "flagoff-s10b1-0001" }, WS_A)).session;
+    if (stored) {
+      experiments.state.selections!.push({ selection_id: "vsl_aaaaaaaaaaaaaaaaaaaa", workspace_id: WS_A, session_id: session.session_id, view_context_id: "view_main", seq: 1,
+        experiment_id: "xpt_aaaaaaaaaaaaaaaaaaaa", node_id: null, actor_user_id: ACTOR_A.actorUserId, created_at_utc_ms: 1 });
+    }
+    clock.t = 1_793_000_000_000;
+    const snapshot = await sessions.snapshot(ACTOR_A, session.session_id, "view_main");
+    return { body: snapshot.body, etag: snapshot.etag.replace(/[0-9a-f]{16,}/g, "<d>") };
+  }
+
+  it("FEATURE_AI_NATIVE_CONTEXT_V1 off: a snapshot with stored selection rows equals the S9 snapshot (no reader) byte for byte; on with none stored too", async () => {
+    const s9 = s7Wiring();
+    const session = (await s9.sessions.create(ACTOR_A, { workspace_id: WS_A, mode: "ASK", idempotency_key: "flagoff-s10b1-0001" }, WS_A)).session;
+    s9.clock.t = 1_793_000_000_000;
+    const before = await s9.sessions.snapshot(ACTOR_A, session.session_id, "view_main");
+    const baseline = { body: before.body, etag: before.etag.replace(/[0-9a-f]{16,}/g, "<d>") };
+    for (const [contextV1, stored] of [[false, true], [true, false]] as const) {
+      const after = await selectionWiring(contextV1, stored);
+      expect(normalized(after.body)).toBe(normalized(baseline.body));
+      expect(after.etag).toBe(baseline.etag);
+    }
+  });
+
+  it("FEATURE_AI_NATIVE_ANALYSIS off: an attempt transition appends no event; an invalidation without subject is the S9 payload", async () => {
+    const { AiNativeAnalysisEvents } = await import("../src/ai-native/analysis/analysis.events");
+    const { AiNativeAnalysisMemoryStore } = await import("../src/ai-native/analysis/analysis.store");
+    const { AiNativeSnapshotInvalidatedPayloadSchema } = await import("../src/ai-native/session.contract");
+    const s9 = s7Wiring();
+    const session = (await s9.sessions.create(ACTOR_A, { workspace_id: WS_A, mode: "ASK", idempotency_key: "flagoff-s10b1-0002" }, WS_A)).session;
+    const events = new AiNativeAnalysisEvents(new AiNativeAnalysisMemoryStore(), s9.clock, { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_ANALYSIS: "false" } as never,
+      s9.store, new AiNativeEventsFanout());
+    const before = await s9.sessions.activity(ACTOR_A, session.session_id, { after_seq: 0, limit: 200 });
+    expect(await events.attemptChanged("ana_aaaaaaaaaaaaaaaaaaaa")).toBeNull();
+    expect((await s9.sessions.activity(ACTOR_A, session.session_id, { after_seq: 0, limit: 200 })).body.items).toEqual(before.body.items);
+    expect((await s9.sessions.snapshot(ACTOR_A, session.session_id, null)).body.snapshot_revision).toBe(1);
+    expect(AiNativeSnapshotInvalidatedPayloadSchema.parse({ snapshot_revision: 2, reason_code: "CONTEXT_UPDATED" })).toEqual({ snapshot_revision: 2, reason_code: "CONTEXT_UPDATED" });
+  });
+});
+
+// S10-B2 (BR-30, BR-31, BR-33, BR-84, F5-02) · CONTEXT_V1 off and READOUT off
+// read the S9 bytes even when the S10 rows exist (facts on exposure rows,
+// acceptances, core entries and revisions). Modules load inside the block so
+// the S9 imports above stay as they were.
+describe("AI Native S10-B2 · memory, exposure and profile reads with their flags off (DX-295)", () => {
+  const WS = "ws_s10_b2_off";
+  const USER = "usr_s10_b2_off";
+  const ALPHA = "a-s10-b2-off";
+  const RUN = `rrun_${"3".repeat(32)}`;
+
+  const load = async () => ({
+    exposure: await import("../src/ai-native/profile/exposure.service"),
+    profileStore: await import("../src/ai-native/profile/profile.memory-store"),
+    profile: await import("../src/ai-native/profile/profile.service"),
+    memoryStore: await import("../src/ai-native/memory/memory.memory-store"),
+    proposals: await import("../src/ai-native/memory/proposals.service"),
+    experiments: await import("../src/ai-native/experiments/experiments.memory-store"),
+    ids: await import("../src/ai-native/ids"),
+  });
+
+  const exposureRow = (sessionId: string, exposureId: string): import("../src/ai-native/session.store").ExposureRow => ({
+    exposure_id: exposureId, workspace_id: WS, session_id: sessionId, task_id: "tsk_s10b2offaaaaaaaaaaa", turn_id: "trn_s10b2offaaaaaaaaaaa", tool_call_id: "tc_1",
+    channel: "TOOL" as const, operation_id: "researchEvidenceHubGetV1", group: "evidence_claims", source_kind: "FIXTURE" as const, ref: { run_id: RUN, alpha_id: ALPHA },
+    complete: true, truncated: false, lane_state: null, delivered_at_utc_ms: 1_780_000_000_500, policy: "EXPOSED" as const,
+  });
+
+  it("CONTEXT_V1 off: rows stored with facts read byte for byte like rows without them (exposure page, profile, ETags)", async () => {
+    const m = await load();
+    const read = async (withFacts: boolean) => {
+      const store = new AiNativeMemoryStore();
+      const profiles = new m.profileStore.AiNativeProfileMemoryStore();
+      store.addMember(WS, USER);
+      profiles.addMember(WS, USER);
+      const clock = new StepClock();
+      const config = { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_READOUT: "true", FEATURE_AI_NATIVE_CONTEXT_V1: "false" };
+      const sessionId = "ses_s10b2offexposureaaaa";
+      store.state.sessions[sessionId] = { session_id: sessionId, workspace_id: WS, owner_user_id: USER } as never;
+      profiles.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER });
+      for (const index of [1, 2]) {
+        const row = exposureRow(sessionId, `exp_s10b2off${String(index).repeat(10)}`);
+        const stored = withFacts ? { ...row, facts: m.exposure.exposureFactsOf(row.ref, "CHAT", "READ_RESULT") } : row;
+        await store.withSystem((tx) => tx.insertExposure(stored));
+        profiles.addExposure(stored);
+      }
+      const page = await new m.exposure.AiNativeExposureService(store, clock, config as never).list({ actorUserId: USER }, sessionId, undefined);
+      const profile = await new m.profile.AiNativeProfileService(profiles, clock, undefined, config as never).profile({ actorUserId: USER }, WS, ALPHA, undefined);
+      return JSON.stringify({ page, profile });
+    };
+    const bare = await read(false);
+    expect(await read(true)).toBe(bare);
+    expect(bare).not.toMatch(/"facts"/);
+  });
+
+  it("READOUT off: an accepted proposal and an approved core leave the profile body and ETag of the S9 read unchanged", async () => {
+    const m = await load();
+    const store = new AiNativeMemoryStore();
+    const profiles = new m.profileStore.AiNativeProfileMemoryStore();
+    const experiments = new m.experiments.AiNativeExperimentsMemoryStore();
+    store.addMember(WS, USER);
+    profiles.addMember(WS, USER);
+    experiments.addMember(WS, USER);
+    const clock = new StepClock();
+    const on = { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_READOUT: "true", FEATURE_AI_NATIVE_CONTEXT_V1: "true" };
+    const off = { ...on, FEATURE_AI_NATIVE_READOUT: "false" };
+    const findings = { async checkValues() { return []; }, async evidenceRead() { return []; } };
+    const created = await new AiNativeSessionService(store, new AiNativeEventsFanout(), clock).create({ actorUserId: USER },
+      { workspace_id: WS, mode: "ASK", initial_context: { refs: [{ ref_kind: "ALPHA", ref: ALPHA }] }, idempotency_key: "s10b2-off-create-0001" }, WS);
+    const sessionId = created.session.session_id;
+    profiles.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER, pinned_refs: [{ ref_kind: "ALPHA", ref: ALPHA }] });
+    experiments.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER });
+    const card = { kind: "READ_RECEIPT", operation_id: "researchEvidenceHubGetV1", group: "evidence_claims", source_kind: "FIXTURE",
+      ref: { run_id: RUN, lane: "HISTORICAL" }, read_at_utc_ms: 1_780_000_000_001, complete: true, continuation: null, truncated: false };
+    await store.withActor({ actorUserId: USER }, "write", (tx) => tx.appendEvents(sessionId, [{ task_id: null, turn_id: null, attempt_id: null,
+      type: "tool.call.completed", payload: { tool_call_id: "tc_s10b2off", name: "research.read_evidence_bundle", outcome: "SUCCEEDED",
+        operation_receipt_ref: null, truncated: false, failure_code: null, summary: "evidence read", card } }], clock.now()));
+    profiles.addSessionCard(sessionId, card);
+    const memory = new m.memoryStore.AiNativeMemoryTablesMemoryStore(store, profiles, experiments);
+    const proposals = new m.proposals.AiNativeMemoryProposalsService(memory, clock, findings as never, on as never, null);
+    const scope = { actorUserId: USER, workspaceId: WS, sessionId, taskId: m.ids.newAiNativeId("tsk"), taskKind: "CHAT" as const, turnId: m.ids.newAiNativeId("trn"),
+      pinnedRefs: [{ ref_kind: "ALPHA" as const, ref: ALPHA }] };
+    const proposed = (await proposals.proposeObservation(scope, { alpha_id: ALPHA, observation: { assertion: "holds", value: null, method: null,
+      scope: { lane: "HISTORICAL", window: null, fold: null }, run_id: null,
+      refs: [{ operation_id: "researchEvidenceHubGetV1", ref: { run_id: RUN, lane: "HISTORICAL" }, receipt_read_at_utc_ms: null }] } })).record_ids[0];
+    const offService = new m.profile.AiNativeProfileService(profiles, clock, undefined, off as never, findings as never);
+    const onService = new m.profile.AiNativeProfileService(profiles, clock, undefined, on as never, findings as never);
+    /** The read instant moves with the clock; every other byte (and the ETag) must not. */
+    const readAt = (read: unknown) => JSON.stringify(read).replace(/"as_of_utc_ms":\d+/g, '"as_of_utc_ms":"<read instant>"');
+    const before = readAt(await offService.profile({ actorUserId: USER }, WS, ALPHA, undefined));
+    await onService.acceptRecord({ actorUserId: USER }, WS, proposed, { idempotency_key: "s10b2-off-accept-0001" });
+    const idea = await onService.createCoreEntry({ actorUserId: USER }, WS, ALPHA, { kind: "CORE_IDEA", text: "idea", refs: [], session_id: null,
+      idempotency_key: "s10b2-off-core-00001" });
+    await onService.approveCore({ actorUserId: USER }, WS, ALPHA, { expected_core_revision: null, core_idea_entry_id: idea.entry_id, invariant_entry_ids: [],
+      idempotency_key: "s10b2-off-approve-001" });
+    const after = readAt(await offService.profile({ actorUserId: USER }, WS, ALPHA, undefined));
+    expect(after).toBe(before);
+    expect(after).not.toMatch(/"accepted"|"core"|"RECORDED"/);
+    expect((await offService.readForTool({ actorUserId: USER }, WS, ALPHA)) as object).not.toHaveProperty("core");
   });
 });

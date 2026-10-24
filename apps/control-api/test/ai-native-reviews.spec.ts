@@ -189,7 +189,8 @@ const settleTurn = (h: Harness, turnId: string, status: "FAILED" | "COMPLETED") 
   task.state = status === "FAILED" ? "FAILED" : "COMPLETED";
 };
 
-const runRef = (runId: string): AiNativeProfileRef => ({ operation_id: "researchEvidenceHubGetV1", ref: { run_id: runId, lane: "HISTORICAL" }, receipt_read_at_utc_ms: 1 });
+// S10-B2 (BR-33): an agent ref states a read time only when it is a receipt the session persisted; a run the review request read has none.
+const runRef = (runId: string): AiNativeProfileRef => ({ operation_id: "researchEvidenceHubGetV1", ref: { run_id: runId, lane: "HISTORICAL" }, receipt_read_at_utc_ms: null });
 const observation = (runId: string, revision: string, value: string, window: string): MemoryObservationArgument => ({
   assertion: `${runId.slice(0, 9)} net return ${value}`, method: null, run_id: runId, scope: { lane: "HISTORICAL", window, fold: null }, refs: [runRef(runId)],
   value: { state: "PRESENT", metric_id: "NET_RETURN_FRACTION", value_decimal: value, unit: "FRACTION", evidence_ref: `${runId}@${revision}#HISTORICAL/metrics/NET_RETURN_FRACTION` },
@@ -375,7 +376,8 @@ describe("S7-B2-F1 · review turns under FEATURE_AI_NATIVE_CONTEXT_V1 (BR-92)", 
     expect(plan.plan.instruction_pack_ref).toBe("core-policy:0.2.0");
     expect(plan.plan.blocks.filter((block) => block.kind === "APPROVED_SKILL").map((block) => block.ref)).toEqual(reviewPacks.skills.map((pack) => pack.ref));
     expect(reviewPacks.skills.length).toBeGreaterThan(0);
-    expect(plan).toMatchObject({ task_kind: "REVIEW", context: { skill_refs: reviewPacks.skills.map((pack) => pack.ref) }, compaction: { state: "NONE", reason: "NOT_EVALUATED" } });
+    expect(plan).toMatchObject({ task_kind: "REVIEW", context: { skill_refs: reviewPacks.skills.map((pack) => pack.ref) },
+      compaction: { state: "NONE", reason: "NOTHING_DROPPED" /* S10-B2 (F10-04): a review turn evaluates compaction like a chat turn */ } });
     const subset = plan.tool_subset as { ref: string; names: string[] };
     expect(subset.ref).toMatch(/^tool_catalog:review:[0-9a-f]{16}$/);
     expect(subset.names).toEqual(toolsForTask("REVIEW", "BUILD", contextConfig(true)).map((tool) => tool.name));

@@ -367,7 +367,8 @@ describe("AI Native S7-B2 · flag off, stable prefix, prefix diagnostics (DX-218
 describe("AI Native S7-B2 · task tool subsets (DX-215, BR-41)", () => {
   it("toolsForTask = catalog ∩ mode ∩ task allowlist ∩ flags; REVIEW is DX-203's subset; a flag off removes its tools", () => {
     const all: Flags = { FEATURE_AI_NATIVE_ANALYSIS: "true", FEATURE_AI_NATIVE_DRAFTS: "true", FEATURE_AI_NATIVE_PREVIEW: "true", FEATURE_AI_NATIVE_AUTHORING: "true",
-      FEATURE_AI_NATIVE_EXPERIMENTS: "true", FEATURE_AI_NATIVE_BATCH: "true", FEATURE_AI_NATIVE_READOUT: "true", FEATURE_AI_NATIVE_REVIEWS: "true" };
+      FEATURE_AI_NATIVE_EXPERIMENTS: "true", FEATURE_AI_NATIVE_BATCH: "true", FEATURE_AI_NATIVE_READOUT: "true", FEATURE_AI_NATIVE_REVIEWS: "true",
+      FEATURE_AI_NATIVE_CONTEXT_V1: "true" /* S10-C1 (BR-27): a v1 subset is compiled with context v1 on; research.read_run_progress needs it */ };
     const names = (kind: Parameters<typeof toolsForTask>[0], mode: "ASK" | "BUILD", flags: Flags) => toolsForTask(kind, mode, flags as never).map((tool) => tool.name);
     expect(names("REVIEW", "ASK", all).sort()).toEqual(["experiments.read", "profiles.read", "readouts.read", "research.read_compare", "research.read_evidence",
       "research.read_run_spec", "reviews.submit"]);

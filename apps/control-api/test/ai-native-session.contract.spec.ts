@@ -380,7 +380,7 @@ describe("AI Native session contract · responses and events", () => {
     // S4-B1 (DX-127) appends AUTHORING_CHANGED; no new event type.
     // S5-B1 (DX-154) appends EXPERIMENT_CHANGED; S7-B1 (DX-221) appends REVIEW_CHANGED.
     expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED",
-      "EXPERIMENT_CHANGED", "REVIEW_CHANGED", /* S8-B1 */ "PROVIDER_CHANGED", "CONSENT_CHANGED"]);
+      "EXPERIMENT_CHANGED", "REVIEW_CHANGED", /* S8-B1 */ "PROVIDER_CHANGED", "CONSENT_CHANGED", /* S10-B1 */ "ANALYSIS_CHANGED", "SELECTION_CHANGED"]);
   });
 
   it("names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)", () => {
@@ -392,6 +392,8 @@ describe("AI Native session contract · responses and events", () => {
       "reviews.request", "observations.create", "decisions.create", "decisions.accept", "decisions.reject", "records.retract", "capsules.prepare_export",
       // S8-B1 (DX-S8-B1-1): the provider actions, after capsules.prepare_export.
       "provider.select", "provider.consent", "provider.consent_revoke",
+      // S10-B2 (DX-295): accept an agent proposal, approve the core idea / invariants, after the provider actions.
+      "records.accept", "profile_core.approve",
       // S6-B1 (DX-186): the batch actions, placed before the S5 block (DX-S6-B1-2).
       "experiments.steer", "experiments.review_remaining", "experiments.dispatch_remaining", "experiments.pause_dispatch", "experiments.resume_dispatch",
       "approvals.revoke", "research.cancel_run",
@@ -569,6 +571,13 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeEgressConsentRevokeV1",
       "aiNativeProviderCapabilitiesGetV1",
       "aiNativeSessionProviderSetV1",
+      // S10-B1 (BR-43, BR-78): analysis attempt cancel and the persisted view-context selection.
+      "aiNativeAnalysisCancelV1",
+      "aiNativeViewSelectionSetV1",
+      // S10-B2 (DX-295, BR-33, BR-84): record acceptance, core entries, core approval.
+      "aiNativeProfileCoreApproveV1",
+      "aiNativeProfileCoreEntryCreateV1",
+      "aiNativeProfileRecordAcceptV1",
     ].sort());
   });
 

@@ -614,7 +614,7 @@ describe("04 batch", () => {
     await waitFor(() => expect(chipText()).toBe("dispatch paused"), READ_WAIT);
     await waitFor(() => expect((screen.getByRole("button", { name: "Resume" }) as HTMLButtonElement).disabled).toBe(false), READ_WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(document.querySelector("[data-control-ack]")?.textContent).toContain("dispatch ACTIVE · ctl_screenresumeaaaaaaa · seq 2 · nothing in flight · approval VALID"));
+    await waitFor(() => expect(document.querySelector("[data-control-ack]")?.textContent).toContain(`dispatch ACTIVE · ${s6ResumeReceipt(receipt, "VALID").control.control_id} · seq 2 · nothing in flight · approval VALID` /* S10-A1: the C1 route13-resume sample's id */));
     expect(document.querySelector("[data-control-ack]")?.textContent).toContain("nothing dispatched");
     expect(posts("/controls")[1].body).toMatchObject({ control: "RESUME_DISPATCH", expected_control_seq: 1 });
     await settle();
@@ -708,7 +708,7 @@ describe("04 batch", () => {
     fireEvent.click(document.querySelector("[data-confirm-go]") as HTMLButtonElement);
     await waitFor(() => expect(resultValue("cancel run")).toBe("CANCEL_REQUESTED"));
     expect(posts("/cancel-run")).toHaveLength(1);
-    await waitFor(() => expect(live.join(" | ")).toContain(`cancel run · ${admitted.run_id} · CANCEL_REQUESTED · rcx_screencancelaaaaaaa`));
+    await waitFor(() => expect(live.join(" | ")).toContain(`cancel run · ${admitted.run_id} · CANCEL_REQUESTED · ${s6CancelReceipt(admitted).cancel_id}` /* S10-A1: the C1 route15-accepted sample's id */));
   });
 
   it("cancel run 503: the outcome is unknown, Run Progress holds the run state, nothing claimed (S6-B2 DX 7)", async () => {
@@ -834,3 +834,53 @@ function sampleError(sample: string): { operation: string; status: number; body:
   const doc = JSON.parse(readFileSync(join(process.cwd(), "..", "..", "..", "packages", "contracts", "ai-native", "experiments", "samples", `${sample}.json`), "utf8")) as { error: { operation: string; status: number; body: unknown } };
   return doc.error;
 }
+
+describe("S10-A1 · BR-78: a node selection is stored for the view context, ids only", () => {
+  const stored = (patch: Record<string, unknown>) => ({
+    schema_version: "ai_native.view_selection.v1",
+    selection_id: "vsl_bflnts4l62duzmcpambi",
+    session_id: SID,
+    view_context_id: "vc_main",
+    seq: 1,
+    experiment_id: "xpt_x",
+    node_id: "nod_x",
+    selected_at_utc_ms: 1790900001000,
+    replayed: false,
+    ...patch,
+  });
+
+  it("POSTs {experiment_id, node_id} on a node click and prints the server's receipt; nothing else is written", async () => {
+    const rec = s6Detail("batch-recover");
+    const admitted = rec.commands[0];
+    const state = makeServer(rec, s6PlanOf(rec));
+    state.commands[admitted.command_id] = s6Read(admitted, rec.approvals[0], "admitted");
+    state.post = (path) => (path.includes("/view-contexts/") && path.endsWith("/selection") ? json(200, stored({ experiment_id: rec.experiment.experiment_id, node_id: nodeOf(rec, "a.w2").node_id })) : undefined);
+    await openVerify(state, () => expect(resultValue("selected")).toBe("b w1 · node 4 of 6"));
+    expect(posts("/selection")).toHaveLength(0);
+    fireEvent.click(document.querySelector("[data-select-node='a.w2']") as HTMLButtonElement);
+    await waitFor(() => expect(posts("/selection")).toHaveLength(1));
+    const call = posts("/selection")[0];
+    expect(call.url).toMatch(new RegExp(`/sessions/${SID}/view-contexts/[^/]+/selection$`));
+    expect(call.body).toEqual({ experiment_id: rec.experiment.experiment_id, node_id: nodeOf(rec, "a.w2").node_id });
+    await waitFor(() => expect(document.querySelector("[data-selection-note]")?.textContent).toBe("selection kept for the next turn · vsl_bflnts4l62duzmcpambi · seq 1"));
+    expect(allPosts().every((item) => item.url.endsWith("/selection"))).toBe(true);
+  });
+
+  it("a flag-off answer stops further selection calls quietly; the client-side selection still moves", async () => {
+    const rec = s6Detail("batch-recover");
+    const admitted = rec.commands[0];
+    const state = makeServer(rec, s6PlanOf(rec));
+    state.commands[admitted.command_id] = s6Read(admitted, rec.approvals[0], "admitted");
+    state.post = (path) => (path.endsWith("/selection") ? json(409, { error: { code: "AI_NATIVE_CONTEXT_V1_NOT_ENABLED", message: "x" }, request_id: "r" }) : undefined);
+    await openVerify(state, () => expect(resultValue("selected")).toBe("b w1 · node 4 of 6"));
+    fireEvent.click(document.querySelector("[data-select-node='a.w2']") as HTMLButtonElement);
+    await waitFor(() => expect(resultValue("selected")).toBe("a w2 · node 2 of 6"));
+    await waitFor(() => expect(posts("/selection")).toHaveLength(1));
+    await settle();
+    fireEvent.click(document.querySelector("[data-select-node='a.w1']") as HTMLButtonElement);
+    await waitFor(() => expect(resultValue("selected")).toBe("a w1 · node 1 of 6"));
+    await settle();
+    expect(posts("/selection")).toHaveLength(1);
+    expect(document.querySelector("[data-selection-note]")).toBeNull();
+  });
+});

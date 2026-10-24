@@ -723,3 +723,19 @@ describe("05 browser-round fixes", () => {
     expect(within(audit).getByText("model usage")).toBeTruthy();
   });
 });
+
+describe("S10-A1 · F5-20 / F13-03: the S2 readout chip, its receipt row and the typed review words", () => {
+  it("reads `proposed` on the chip, the receipt source on its own row, and the typed words for a review state this client does not know", async () => {
+    const fixture = readFixture("available");
+    await openView("available", (url) =>
+      url.includes("/snapshot") ? json(200, { ...fixture.snapshot, axes: { ...fixture.snapshot.axes, review: "MYSTERY" } }) : undefined,
+    );
+    const card = readout();
+    expect(card.querySelector("[data-readout-proposed]")?.textContent).toBe("proposed");
+    const rows = [...card.querySelectorAll(".an-kv")];
+    const receiptRow = rows.find((element) => element.querySelector(".k")?.textContent === "receipt");
+    expect(receiptRow?.querySelector(".v")?.textContent).not.toBe("no read yet");
+    await waitFor(() => expect(card.textContent).toContain("unknown state · not supported by this client"));
+    expect(card.textContent).not.toContain("MYSTERY");
+  });
+});

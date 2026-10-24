@@ -41,6 +41,8 @@ import {
 import {
   AGENT_TRN,
   affordance,
+  ATT,
+  ev,
   DFT,
   draftRevision,
   json,
@@ -741,5 +743,47 @@ describe("04 · PV9 findings (S5-A1 F2)", () => {
     expect(chips).toEqual(["no plan yet"]);
     expect(stageDetail()).toBe("no plan yet · pick a registered version or Prepare experiment on 03");
     expect(document.body.textContent).not.toMatch(/register NOT_REGISTERED|run · awaiting your approval/);
+  });
+});
+
+describe("S10-A1 · F9-02 (DX-193): a probe approved while dispatch is paused reads the pause text", () => {
+  it("READY · DISPATCH_PAUSED on a probe head says dispatch is paused, never `submitting`", async () => {
+    const paused = { ...s5Command("ready"), reason_code: "DISPATCH_PAUSED" } as AiNativeCommandRead;
+    await openVerify(approvedServer("ready", paused), () => expect(document.querySelector("[data-entry='experiment'] .txt")).not.toBeNull());
+    await waitFor(() => expect(document.querySelector("[data-entry='experiment'] .txt")?.textContent).toMatch(/^Dispatch is paused/));
+    expect(document.querySelector("[data-entry='experiment'] .txt")?.textContent).toContain("nothing new is sent until you resume");
+  });
+
+  it("READY without a pause keeps the S5 intent text", async () => {
+    await openVerify(approvedServer("ready"), () => expect(document.querySelector("[data-entry='experiment'] .txt")).not.toBeNull());
+    expect(document.querySelector("[data-entry='experiment'] .txt")?.textContent).not.toMatch(/Dispatch is paused/);
+  });
+});
+
+describe("S10-A1 · F8-06: the agent's EXPERIMENT_PLAN cards render on 04 from the conversation", () => {
+  it("renders each plan card verbatim once, marked `on screen` when it is the revision 04 reads", async () => {
+    const state = approvedServer("ready");
+    const card = {
+      kind: "EXPERIMENT_PLAN",
+      experiment_id: S5_XPT,
+      plan_revision_id: S5_PL,
+      compilation_status: "READY_TO_APPROVE",
+      question: "does the gate change entry timing",
+      keeps: ["data", "fees"],
+      changes: [],
+      will_run: "1 new run",
+      counts: { planned_nodes: 1, new_runs: 1, reused_runs: 0 },
+      runtime: "FIXTURE",
+    };
+    const completed = { ...ev("tool.call.completed", { tool_call_id: "tc_s10_plan", name: "experiments.prepare", outcome: "SUCCEEDED", operation_receipt_ref: null, truncated: false, failure_code: null, summary: "x", card }, 4), turn_id: AGENT_TRN, attempt_id: ATT };
+    state.extra = (url) =>
+      url.includes("/activity") ? json(200, { schema_version: "ai_native.activity_page.v1", session_id: SID, items: [completed, { ...completed, sequence: 5 }], next_after_seq: null, has_more: false, event_cursor: 5, as_of_utc_ms: 1 }) : undefined;
+    await openVerify(state, () => expect(document.querySelector("[data-entry='plan-card']")).not.toBeNull());
+    expect(document.querySelectorAll("[data-entry='plan-card']")).toHaveLength(1);
+    const view = document.querySelector(`[data-plan-card="${S5_PL}"]`) as HTMLElement;
+    await waitFor(() => expect(view.textContent).toContain("on screen"), READ_WAIT);
+    expect(view.textContent).toContain("does the gate change entry timing");
+    expect(view.textContent).toContain("planned 1 · new runs 1 · reused 0");
+    expect(rowOf(view, "changes")).toBe("nothing named");
   });
 });

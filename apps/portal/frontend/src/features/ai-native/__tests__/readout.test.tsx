@@ -42,7 +42,9 @@ import {
   s7Profile,
   s7Readout,
   s7Sample,
+  affordance, // S10-A1
   S7_ACTOR,
+  S7_ALPHA, // S10-A1
   S7_REGISTERED,
   S7_RETRACTABLE_OBS,
   session,
@@ -611,3 +613,239 @@ describe("05 flags off and accessibility", () => {
     }
   });
 });
+
+// S10-A1
+/* ------------------------------------------- S10-A1 · 05 closeout items */
+
+const S10_PLAN = "pl_kldbjlzhijecy3rrvhc3";
+const S10_XPT = "xpt_i2y4daxjdm6jvxbaik3o";
+const S10_SOURCE = { kind: "REGISTERED_ALPHA_VERSION" as const, alpha_id: "a-memory", alpha_version_id: S7_REGISTERED, digest: `sha256:${"cd".repeat(32)}` };
+
+function withSnapshot(fixture: ReturnType<typeof s7Fixture>, patch: (snap: ReturnType<typeof s7Fixture>["snapshot"]) => Partial<ReturnType<typeof s7Fixture>["snapshot"]>) {
+  return { ...fixture, snapshot: { ...fixture.snapshot, ...patch(fixture.snapshot) } };
+}
+
+const planAxis = (registered: typeof S10_SOURCE | null | undefined) => ({
+  experiment_id: S10_XPT,
+  plan_revision_id: S10_PLAN,
+  seq: 1,
+  compilation_status: "READY_TO_APPROVE" as const,
+  derived: "CURRENT" as const,
+  ...(registered === undefined ? {} : { registered_source: registered }),
+});
+
+describe("S10-A1 · 05 Prepare reads the registered source from the plan axis (F10-03)", () => {
+  it("with `axes.plan.registered_source` there is no plan read; the POST carries that source verbatim", async () => {
+    const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(S10_SOURCE) } }));
+    await open(fixture, (url, method) =>
+      url.endsWith("/experiments") && method === "POST" ? json(201, { schema_version: "ai_native.experiment_create.v1", experiment: { experiment_id: "xpt_nextaaaaaaaaaaaaaaaa" } }) : undefined,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test this claim" }));
+    await waitFor(() => expect(posts("/experiments")).toHaveLength(1));
+    expect(gets("/plans/")).toHaveLength(0);
+    expect(posts("/experiments")[0].body).toMatchObject({ spec: { source: S10_SOURCE } });
+  });
+
+  it("a published null (no registered source) refuses with the typed reason and posts nothing", async () => {
+    const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(null) } }));
+    await open(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test this claim" }));
+    await waitFor(() => {
+      if (!screen.queryByRole("button", { name: "Test this claim" })) fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+      expect(document.querySelector("[data-prepare-refusal]")).not.toBeNull();
+    });
+    expect(gets("/plans/")).toHaveLength(0);
+    expect(posts("/experiments")).toHaveLength(0);
+  });
+});
+
+describe("S10-A1 · 05 Run this batch (F10-02)", () => {
+  it("offered only with the snapshot's `experiments.dispatch_remaining` for this scope's plan: one route-12 POST, the receipt said once, then 04", async () => {
+    const dispatch = affordance({ action_id: "experiments.dispatch_remaining", target_ref: S10_PLAN, effect_class: "RUN_CONTROL" });
+    const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(S10_SOURCE) }, available_actions: [...snap.available_actions, dispatch] }));
+    await open(fixture, (url, method) => {
+      if (url.endsWith(`/experiments/${S10_XPT}/dispatch`) && method === "POST") {
+        return json(202, {
+          schema_version: "ai_native.dispatch_remaining.v1",
+          label: "202 · dispatch intent · not a run",
+          approval: {},
+          command: { command_id: "cmd_s10batchaaaaaaaaaaaa", state: "DISPATCHING" },
+          dispatch: { outcome: "SETTLED", reason_code: null },
+          pacing: {},
+          replayed: false,
+        });
+      }
+      return undefined;
+    });
+    const live = recordLive();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run this batch" }));
+    await waitFor(() => expect(posts(`/experiments/${S10_XPT}/dispatch`)).toHaveLength(1));
+    expect(posts(`/experiments/${S10_XPT}/dispatch`)[0].body).toMatchObject({ plan_revision_id: S10_PLAN });
+    await waitFor(() => expect(screen.getByTestId("verify-screen")).toBeTruthy());
+    live.stop();
+    expect(live.texts.filter((text) => text.includes("cmd_s10batchaaaaaaaaaaaa"))).toHaveLength(1);
+  });
+
+  it("without the affordance it stays disabled with the S05:112 reason", async () => {
+    await open(s7Fixture("recover"));
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(document.querySelector("[data-run-batch]")).toBeNull();
+    expect(document.body.textContent ?? "").toContain("Run this batch · batch finished · evidence pending");
+  });
+});
+
+describe("S10-A1 · 05 agent proposals, core idea, exposure facts (DX-295, BR-31, BR-84)", () => {
+  const AGENT_OBS = "obs_s10agentaaaaaaaaaaa";
+  const agentObservation = () => ({ ...s7Profile().observations[0], record_id: AGENT_OBS, review_status: "PROPOSED" as const, author: { actor_user_id: S7_ACTOR, source: "AGENT" as const }, retracted: null, accepted: null });
+  const acceptRow = () => affordance({ action_id: "records.accept", target_ref: null, effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION" });
+
+  it("an AGENT proposal reads `agent proposal`, Accept asks once in a modal, posts once, and the re-read profile shows the acceptance row", async () => {
+    const proposal = agentObservation();
+    const profile = s7Profile({ observations: [proposal] });
+    const fixture = withSnapshot(s7Fixture("available", { profile }), (snap) => ({ available_actions: [...snap.available_actions, acceptRow()] }));
+    await open(fixture, (url, method) => {
+      if (url.includes(`/profile-records/${AGENT_OBS}/accept`) && method === "POST") {
+        server.fixture = {
+          ...server.fixture,
+          profile: { ...profile, observations: profile.observations.map((record) => (record.record_id === AGENT_OBS ? { ...record, review_status: "RECORDED" as const, accepted: { acceptance_id: "rac_s10aaaaaaaaaaaaaaaa", actor_user_id: S7_ACTOR, at_utc_ms: 1791000000500 } } : record)) },
+        };
+        return json(200, { schema_version: "ai_native.record_acceptance.v1", acceptance_id: "rac_s10aaaaaaaaaaaaaaaa", record_id: AGENT_OBS, actor_user_id: S7_ACTOR, at_utc_ms: 1791000000500 });
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(document.querySelector(`[data-accept="${AGENT_OBS}"]`)).not.toBeNull());
+    expect(document.querySelector(`[data-agent-proposal="${AGENT_OBS}"]`)?.textContent).toBe("agent proposal");
+    fireEvent.click(document.querySelector(`[data-accept="${AGENT_OBS}"]`) as HTMLButtonElement);
+    const dialog = screen.getByRole("dialog", { name: "Accept proposal" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Keep as proposal" }));
+    expect(posts("/accept")).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Accept proposal" }));
+    await waitFor(() => expect(document.querySelector(`[data-accepted="${AGENT_OBS}"]`)).not.toBeNull());
+    expect(posts("/accept")).toHaveLength(1);
+    expect(posts("/accept")[0].body).toHaveProperty("idempotency_key");
+    expect(document.querySelector(`[data-accept="${AGENT_OBS}"]`)).toBeNull();
+    expect(document.querySelector(`[data-agent-proposal="${AGENT_OBS}"]`)).toBeNull();
+  });
+
+  it("a refused accept keeps the proposal and says why in the dialog; with no affordance Accept is disabled with its reason", async () => {
+    const profile = s7Profile({ observations: [agentObservation()] });
+    const fixture = withSnapshot(s7Fixture("available", { profile }), (snap) => ({ available_actions: [...snap.available_actions, acceptRow()] }));
+    await open(fixture, (url, method) =>
+      url.includes("/accept") && method === "POST" ? json(409, { error: { code: "RECORD_NOT_ACCEPTABLE", message: "server text" }, request_id: "req_a" }) : undefined,
+    );
+    await waitFor(() => expect(document.querySelector(`[data-accept="${AGENT_OBS}"]`)).not.toBeNull());
+    fireEvent.click(document.querySelector(`[data-accept="${AGENT_OBS}"]`) as HTMLButtonElement);
+    const dialog = screen.getByRole("dialog", { name: "Accept proposal" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Accept proposal" }));
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toContain("RECORD_NOT_ACCEPTABLE"));
+    expect(document.querySelector(`[data-agent-proposal="${AGENT_OBS}"]`)).not.toBeNull();
+    cleanup();
+
+    await open(s7Fixture("available", { profile }));
+    await waitFor(() => expect(document.querySelector(`[data-accept="${AGENT_OBS}"]`)).not.toBeNull());
+    expect((document.querySelector(`[data-accept="${AGENT_OBS}"]`) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.textContent ?? "").toContain("Accept proposal · accept is not offered in this session");
+  });
+
+  it("a retracted proposal keeps its body and tombstone and offers no Accept", async () => {
+    const retracted = { ...agentObservation(), retracted: { retraction_id: "rtr_s10aaaaaaaaaaaaaaaa", actor_user_id: S7_ACTOR, reason: "agent cited the wrong lane", at_utc_ms: 1791000000600 } };
+    const fixture = withSnapshot(s7Fixture("available", { profile: s7Profile({ observations: [retracted] }) }), (snap) => ({ available_actions: [...snap.available_actions, acceptRow()] }));
+    await open(fixture);
+    await waitFor(() => expect(document.querySelector(`[data-tombstone="${AGENT_OBS}"]`)).not.toBeNull());
+    expect(document.querySelector(`[data-accept="${AGENT_OBS}"]`)).toBeNull();
+    expect(document.querySelector(`[data-record="${AGENT_OBS}"]`)?.textContent).toContain(retracted.assertion);
+  });
+
+  it("the core idea and invariants: rows instead of NOT_RECORDED when approved, drafts approved against the revision read (CAS), a conflict names the current revision", async () => {
+    const entry = (entry_id: string, kind: "CORE_IDEA" | "INVARIANT", text: string) => ({ entry_id, workspace_id: "ws1", alpha_id: S7_ALPHA, kind, text, refs: [], author: { actor_user_id: S7_ACTOR, source: "USER" as const }, session_id: SID, created_at_utc_ms: 1791000000700 });
+    const core = {
+      core_revision: "crv_s10aaaaaaaaaaaaaaaa",
+      revision_seq: 1,
+      core_idea: entry("cor_s10ideaaaaaaaaaaaaa", "CORE_IDEA", "momentum after a volume shock"),
+      invariants: [entry("cor_s10invaaaaaaaaaaaaa", "INVARIANT", "never trade the first bar of a session")],
+      approved_by: S7_ACTOR,
+      approved_at_utc_ms: 1791000000800,
+      drafts: [entry("cor_s10drafaaaaaaaaaaaa", "INVARIANT", "fees always matched")],
+      absence: null,
+    };
+    const approveRow = affordance({ action_id: "profile_core.approve", target_ref: S7_ALPHA, effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION" });
+    const fixture = withSnapshot(s7Fixture("available", { profile: { ...s7Profile(), core } }), (snap) => ({ available_actions: [...snap.available_actions, approveRow] }));
+    await open(fixture, (url, method) =>
+      url.includes(`/profiles/${S7_ALPHA}/core/approve`) && method === "POST"
+        ? json(409, { error: { code: "CORE_REVISION_CONFLICT", message: "server text" }, request_id: "req_c", details: { current_core_revision: "crv_s10bbbbbbbbbbbbbbbb" } })
+        : undefined,
+    );
+    const panel = await waitFor(() => {
+      const found = document.querySelector("[data-core-panel]") as HTMLElement | null;
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(panel.textContent).toContain("momentum after a volume shock · cor_s10ideaaaaaaaaaaaaa");
+    expect(panel.textContent).toContain("never trade the first bar of a session · cor_s10invaaaaaaaaaaaaa");
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /fees always matched/ }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Approve core" }));
+    await waitFor(() => expect(panel.querySelector("[data-core-note]")?.textContent).toContain("current crv_s10bbbbbbbbbbbbbbbb"));
+    expect(posts("/core/approve")).toHaveLength(1);
+    expect(posts("/core/approve")[0].body).toMatchObject({
+      expected_core_revision: "crv_s10aaaaaaaaaaaaaaaa",
+      core_idea_entry_id: "cor_s10ideaaaaaaaaaaaaa",
+      invariant_entry_ids: ["cor_s10invaaaaaaaaaaaaa", "cor_s10drafaaaaaaaaaaaa"],
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    const context = document.querySelector("[data-context-panel]") as HTMLElement;
+    expect(context.textContent).toContain("momentum after a volume shock");
+    expect(context.textContent).toContain("never trade the first bar of a session");
+  });
+
+  it("a core that was never approved reads NOT_RECORDED; a draft needs its text before anything is sent", async () => {
+    const core = { core_revision: null, revision_seq: null, core_idea: null, invariants: [], approved_by: null, approved_at_utc_ms: null, drafts: [], absence: "NOT_RECORDED" as const };
+    const approveRow = affordance({ action_id: "profile_core.approve", target_ref: S7_ALPHA });
+    await open(withSnapshot(s7Fixture("available", { profile: { ...s7Profile(), core } }), (snap) => ({ available_actions: [...snap.available_actions, approveRow] })));
+    const panel = await waitFor(() => {
+      const found = document.querySelector("[data-core-panel]") as HTMLElement | null;
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(panel.getAttribute("data-core-panel")).toBe("NOT_RECORDED");
+    expect(panel.textContent).toContain("NOT_RECORDED · no approved core yet");
+    fireEvent.click(within(panel).getByRole("button", { name: "Save draft entry" }));
+    expect(panel.querySelector("[data-core-note]")?.textContent).toBe("write the entry first");
+    expect(posts("/core-entries")).toHaveLength(0);
+  });
+
+  it("Details shows each exposure row's facts with their typed absences; a row without facts says so; no facts key draws nothing", async () => {
+    const fixture = s7Fixture("available");
+    const facts = {
+      schema_version: "ai_native.exposure_facts.v1" as const,
+      purpose: "ANALYSIS" as const,
+      information_set: "REF_IDENTITY" as const,
+      evaluation_unit: { run_id: RUN_A, lane: "HISTORICAL" as const },
+      dataset_coverage: { value: null, absence: "NOT_PUBLISHED_BY_READER" as const },
+      window_coverage: { value: null, absence: "NOT_PUBLISHED_BY_READER" as const },
+      label_coverage: { value: null, absence: "NOT_PUBLISHED_BY_READER" as const },
+      source_availability: { value: null, absence: "NOT_PUBLISHED_BY_READER" as const },
+      branch: { ref: null, absence: "NO_BRANCH_OBJECT" as const },
+      holdout_touch: "EXPOSURE_REQUIRES_REVIEW" as const,
+    };
+    const base = fixture.exposures.items[0];
+    const rows = [
+      { ...base, exposure_id: "exp_s10factsaaaaaaaaaa", channel: "PROMPT" as const, facts },
+      { ...base, exposure_id: "exp_s10nofactsaaaaaaaa", facts: null },
+      { ...base, exposure_id: "exp_s10oldaaaaaaaaaaaa" },
+    ];
+    await open({ ...fixture, exposures: { ...fixture.exposures, items: rows } });
+    fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Details ›" }));
+    await waitFor(() => expect(document.querySelector('[data-exposure-facts="exp_s10factsaaaaaaaaaa"]')).not.toBeNull());
+    expect(document.querySelector('[data-exposure-facts="exp_s10factsaaaaaaaaaa"]')?.textContent).toBe(
+      `purpose ANALYSIS · information REF_IDENTITY · unit ${RUN_A} · HISTORICAL · dataset NOT_PUBLISHED_BY_READER · window NOT_PUBLISHED_BY_READER · label NOT_PUBLISHED_BY_READER · source NOT_PUBLISHED_BY_READER · branch NO_BRANCH_OBJECT · holdout EXPOSURE_REQUIRES_REVIEW`,
+    );
+    expect(document.querySelector('[data-exposure-facts="exp_s10nofactsaaaaaaaa"]')?.textContent).toBe("facts not recorded for this row");
+    expect(document.querySelector('[data-exposure-facts="exp_s10oldaaaaaaaaaaaa"]')).toBeNull();
+  });
+});
+// end S10-A1

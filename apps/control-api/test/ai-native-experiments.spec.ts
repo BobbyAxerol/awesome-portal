@@ -205,7 +205,9 @@ describe("S5-B1 · contract (DX-140, DX-154, DX-157)", () => {
     expect(contract.AiNativeActionIdSchema.options.slice(-4)).toEqual(["experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch"]);
     // S7-B1 (DX-221) appends REVIEW_CHANGED after EXPERIMENT_CHANGED.
     // S8-B1 (DX-S8-B1-1) appends PROVIDER_CHANGED and CONSENT_CHANGED after REVIEW_CHANGED.
-    expect(contract.AI_NATIVE_INVALIDATION_REASONS.slice(-4, -2)).toEqual(["EXPERIMENT_CHANGED", "REVIEW_CHANGED"]);
+    // S10-B1 (BR-40, BR-78) appends ANALYSIS_CHANGED and SELECTION_CHANGED at the end: asserted by position relative to EXPERIMENT_CHANGED.
+    const reasons = contract.AI_NATIVE_INVALIDATION_REASONS as readonly string[];
+    expect(reasons.slice(reasons.indexOf("EXPERIMENT_CHANGED"), reasons.indexOf("EXPERIMENT_CHANGED") + 2)).toEqual(["EXPERIMENT_CHANGED", "REVIEW_CHANGED"]);
     expect(contract.AiNativeReadGroupSchema.options).toContain("workspace_experiment");
     for (const code of ["AI_NATIVE_EXPERIMENTS_NOT_ENABLED", "AI_NATIVE_DISPATCH_NOT_ENABLED", "PLAN_HEAD_CONFLICT", "PLAN_NOT_READY", "PLAN_SUPERSEDED",
       "PLAN_DIGEST_MISMATCH", "APPROVAL_NODE_MISMATCH", "APPROVAL_EXPIRED", "PROBE_ALLOWANCE_EXHAUSTED", "DISPATCH_DEPENDENCY_REQUIRED", "COMMAND_SEQ_CONFLICT",

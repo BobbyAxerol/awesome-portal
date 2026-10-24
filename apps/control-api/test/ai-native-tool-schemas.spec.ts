@@ -68,7 +68,9 @@ const SAMPLES: Record<string, Samples> = {
     negative: [{ run_id: RUN, lane: "CURRENT_SOURCE", limit: 201 }, { run_id: RUN, lane: "CURRENT_SOURCE", continuation: "abc" }] },
   "research.read_freeze": { positive: [{ run_id: RUN, lane: "HISTORICAL", fold: 3 }, { run_id: RUN, lane: "CURRENT_SOURCE", view: "WHAT_IF_BASIS" }],
     negative: [{ run_id: RUN, lane: "HISTORICAL", fold: 0 }, { run_id: RUN, lane: "HISTORICAL", view: "LATEST" }] },
-  "research.read_replay": { positive: [{ run_id: RUN, view: "CHILD_AUDIT", fold: "fold_0" }, { run_id: RUN, view: "HISTORICAL", at_ordinal: 3 }],
+  "research.read_replay": { positive: [{ run_id: RUN, view: "CHILD_AUDIT", fold: "fold_0" }, { run_id: RUN, view: "HISTORICAL", at_ordinal: 3 },
+    /* S10-C1 (BR-27, F5-01) */ { run_id: RUN, view: "WINDOW_ANALYTICS", window: "HOLDOUT" }, { run_id: RUN, view: "WINDOW_COMPARE", other_run_id: OTHER_RUN },
+    { run_id: RUN, view: "CHILD_AUDIT_COMPANION", fold: "fold_0" }, { run_id: RUN, view: "FIXED_OBSERVATIONS" }],
     negative: [{ run_id: RUN }, { run_id: RUN, view: "HISTORICAL", cursor: "bad cursor" }, { run_id: RUN, view: "HISTORICAL", at_ordinal: -1 }] },
   "research.read_series": { positive: [{ run_id: RUN, lane: "CURRENT_SOURCE", kind: "EQUITY" }], negative: [{ run_id: RUN, lane: "CURRENT_SOURCE", kind: "PRICE" }, { run_id: RUN, kind: "EQUITY" }] },
   "research.read_compare": { positive: [{ alpha_id: ALPHA, mode: "pair", run_ids: [RUN, OTHER_RUN] }, { alpha_id: ALPHA, mode: "attempts" }],
@@ -124,6 +126,9 @@ const SAMPLES: Record<string, Samples> = {
     negative: [{ alpha_id: ALPHA, decision: "SHIP", rationale: "x", refs: [], assessment_ids: [] }, { alpha_id: ALPHA, decision: "CONTINUE", rationale: "x", refs: [] }] },
   "profiles.read": { positive: [{ alpha_id: ALPHA }], negative: [{}, { alpha_id: ALPHA, depth: 2 }] },
   "readouts.read": { positive: [{ experiment_id: XPT }, { run_id: "r1" }, { experiment_id: XPT, node_id: id("nod") }], negative: [{ experiment_id: "x" }, { node_id: "nod_1" }] },
+  // S10-C1 (BR-27)
+  "research.read_run_progress": { positive: [{ run_id: RUN, view: "CONSOLE" }, { run_id: RUN, view: "CONSOLE", after_seq: 40, limit: 100 }, { run_id: RUN, view: "SPARKLINE" }],
+    negative: [{ run_id: RUN }, { run_id: RUN, view: "STREAM" }, { run_id: RUN, view: "CONSOLE", limit: 201 }, { run_id: "../run", view: "CONSOLE" }] },
 };
 
 const ajv = () => new Ajv2020({ strict: true, allErrors: true });
@@ -160,7 +165,7 @@ describe("AI Native S8-B2 · tool argument JSON Schemas (DX-245)", () => {
     expect(Object.keys(SAMPLES).sort()).toEqual(AI_NATIVE_TOOL_CATALOG.map((tool) => tool.name).sort());
     const converted = catalogToolSchemas();
     expect(converted).toHaveLength(AI_NATIVE_TOOL_CATALOG.length);
-    expect(converted).toHaveLength(34);
+    expect(converted).toHaveLength(35); // S10-C1 (BR-27): + research.read_run_progress
     for (const [index, entry] of converted.entries()) {
       const definition = AI_NATIVE_TOOL_CATALOG[index];
       expect(entry.tool).toMatchObject({ name: definition.name, description: definition.request_summary, effect_class: definition.effect_class,

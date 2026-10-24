@@ -1,21 +1,33 @@
 /**
- * S9-Q2 (DX-272, `G:1902`, `G:1908`) · migration proof on disposable
- * PostgreSQL databases: a fresh database up through 156 in order, and a
- * database stopped at 154, seeded with S7 rows (the S7 DB spec seeds:
- * session, turn, usage receipt, observation, rejected decision, retraction,
- * review attempt, compaction checkpoint, capsule export), then upgraded with
- * 155 and 156.
+ * S9-Q2 (DX-272, `G:1902`, `G:1908`), S10 update · migration proof on
+ * disposable PostgreSQL databases: a fresh database up through the latest
+ * migration in order, and a database stopped at 154, seeded with S7 rows
+ * (session, turn, usage receipt, observation, rejected decision, retraction,
+ * review attempt, compaction checkpoint with its TOOL and SUMMARY exposure
+ * rows, capsule export), then upgraded with every later migration (155 …
+ * latest: S8 155 / 156, S10 157 / 158).
  *
  * Skips cleanly without `TEST_DATABASE_URL`. Proves: the runner applies
- * every migration file once, in file order, and 145…156 are the last twelve;
- * at 154 no 155 / 156 object exists; after 155 and 156 every S7 row is byte
- * for byte the same (row digests per table), every S7 read (snapshot,
- * activity, usage, profile, exposures, review, compactions, capsule) answers
- * the same body and ETag, no constraint, trigger, index, function or grant of
- * 145…154 is renamed, dropped or redefined (only new tables and their guard
- * functions appear), and every append-only guard still raises 55000. `-- Down`
- * sections retain data by design and are not executed (the runner only
- * migrates up, `src/cli/migrate.ts`). Uses named constraints only.
+ * every migration file once, in file order, and the AI Native files 145 … are
+ * the last ones; at 154 no later object exists; after the upgrade every S7 row
+ * is the same (row digests per table, over `to_jsonb(row)` minus the columns a
+ * later migration added, which must be NULL on every old row), the new tables
+ * are empty, every S7 read (snapshot, activity, usage, exposures, profile,
+ * review, compactions, capsule) answers the same body and ETag, no
+ * constraint, trigger, index, function or grant of 145 … 154 is renamed,
+ * dropped or redefined (only the listed new objects appear), and every
+ * append-only guard still raises 55000. `-- Down` sections retain data by
+ * design and are not executed (the runner only migrates up,
+ * `src/cli/migrate.ts`). Uses named constraints only.
+ *
+ * S10: the seed runs the current code on a 154 schema, so it avoids the code
+ * paths that need 157 / 158 objects. The COMPACTION checkpoint and its
+ * SUMMARY rows are built with the S7 pure builders of `context/compaction.ts`
+ * (unchanged since ANX-07) and written through the S7 statements
+ * (`insertCheckpoint`, `insertExposure` without `facts`) instead of a context
+ * v1 send, whose planner now reads `view_selections` (157) and writes
+ * `exposure_events.facts` (158). The one read that asks a 158 table at 154 is
+ * the profile with the readout flag on; see `withoutMemoryV2`.
  */
 
 import { randomUUID } from "node:crypto";
@@ -29,7 +41,8 @@ import { UnavailableBridge } from "../src/ai-native/bridge/port";
 import { AiNativeCapsulesRepository } from "../src/ai-native/capsules/capsules.repository";
 import { AiNativeCapsulesService } from "../src/ai-native/capsules/capsules.service";
 import { AiNativeClock } from "../src/ai-native/clock";
-import { AiNativeContextPlanner } from "../src/ai-native/context/context-planner";
+import { canonicalJson, sha256Digest } from "../src/ai-native/context/canonical";
+import { buildCompaction, summaryExposureRows } from "../src/ai-native/context/compaction";
 import { AiNativeContextRepository } from "../src/ai-native/context/context.repository";
 import { AiNativeContextService } from "../src/ai-native/context/context.service";
 import { AiNativeEventsFanout } from "../src/ai-native/events.fanout";
@@ -44,10 +57,11 @@ import { AiNativeMemoryRepository } from "../src/ai-native/memory/memory.reposit
 import { AiNativeReviewsService } from "../src/ai-native/memory/reviews.service";
 import { AiNativeMessageService } from "../src/ai-native/message.service";
 import { AiNativeExposureService } from "../src/ai-native/profile/exposure.service";
-import { AiNativeProfileRepository } from "../src/ai-native/profile/profile.repository";
+import { AiNativeProfileRepository, type AiNativeProfileStore, type AiNativeProfileTx } from "../src/ai-native/profile/profile.repository";
 import { AiNativeProfileService } from "../src/ai-native/profile/profile.service";
 import { AiNativeSessionRepository } from "../src/ai-native/session.repository";
 import { AiNativeSessionService } from "../src/ai-native/session.service";
+import type { ExposureRow } from "../src/ai-native/session.store";
 import { migrateTestDatabase } from "./harness";
 
 /**
@@ -70,11 +84,29 @@ const runnerOrder = (a: string, b: string) => Number(a.split("_")[0]) - Number(b
   || a.localeCompare(b, undefined, { usage: "sort", numeric: true, sensitivity: "variant", ignorePunctuation: true });
 const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort(runnerOrder);
 const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, ""));
-const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-6])_ai-native-/.test(name));
+// S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
+const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
-/** Tables 155 and 156 add (their absence at 154 and their presence after are asserted). */
+/**
+ * Objects the migrations after 154 add (absent at 154, present after). A new
+ * migration with a new object must extend these lists, or the catalog test
+ * names it.
+ */
 const S8_TABLES = ["provider_attempt_bindings", "egress_consents", "egress_consent_revocations", "session_provider_preferences", "usage_receipt_facts"] as const;
 const S8_FUNCTIONS = ["provider_binding_target_guard", "egress_revocation_target_guard", "provider_preference_target_guard"] as const;
+/** 157 (S10-B1, live state) and 158 (S10-B2, memory v2). */
+const S10_TABLES = ["reuse_verification_order", "view_selections", "record_acceptances", "profile_core_entries", "profile_core_revisions", "lexical_observed_terms"] as const;
+const S10_FUNCTIONS = ["view_selections_target_guard", "memory_v2_target_guard"] as const;
+const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES];
+const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS];
+/** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
+const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"] };
+const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_facts_shape_check ", "index ai_native_exposure_events_prompt_once_idx "] as const;
+/** Purpose-named CHECK / UNIQUE constraints of 155 … 158 (DX-192: never `<table>_<column>_check` for a table constraint). */
+const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_events_facts_shape_check", "lexical_observed_terms_term_shape_check",
+  "profile_core_entries_refs_shape_check", "profile_core_revisions_invariants_shape_check", "provider_attempt_bindings_consents_shape_check",
+  "reuse_verification_order_seq_unique", "usage_receipt_facts_basis_shape_check", "usage_receipt_facts_buckets_shape_check", "view_selections_node_shape_check",
+  "view_selections_seq_unique"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";
@@ -128,15 +160,58 @@ async function aiNativeTables(database: Pool): Promise<string[]> {
     WHERE table_schema = 'ai_native' AND table_type = 'BASE TABLE'`)).rows.map((row) => row.table_name).sort();
 }
 
-/** Row count and an order-independent digest of every row's text, per ai_native table. */
+/**
+ * Row count and an order-independent digest per ai_native table, over
+ * `to_jsonb(row)` minus the columns a later migration added (`NEW_COLUMNS`):
+ * at 154 the key is absent and removing it is a no-op, after the upgrade it
+ * is removed, so an old row digests the same unless an old column changed.
+ * The added columns are checked to be NULL on every old row separately.
+ */
 async function rowDigests(database: Pool): Promise<Record<string, { rows: number; digest: string }>> {
   const out: Record<string, { rows: number; digest: string }> = {};
   for (const table of await aiNativeTables(database)) {
     const result = await database.query<{ rows: number; digest: string }>(`SELECT count(*)::int AS rows,
-      md5(coalesce(string_agg(t::text, E'\\n' ORDER BY t::text), '')) AS digest FROM ai_native."${table.replaceAll('"', '""')}" t`);
+      md5(coalesce(string_agg((to_jsonb(t) - $1::text[])::text, E'\\n' ORDER BY (to_jsonb(t) - $1::text[])::text), '')) AS digest
+      FROM ai_native."${table.replaceAll('"', '""')}" t`, [[...(NEW_COLUMNS[table] ?? [])]]);
     out[table] = result.rows[0];
   }
   return out;
+}
+
+/** Column names per ai_native table, in ordinal order. */
+async function aiNativeColumns(database: Pool): Promise<Record<string, string[]>> {
+  const result = await database.query<{ table_name: string; column_name: string }>(`SELECT table_name::text AS table_name, column_name::text AS column_name
+    FROM information_schema.columns WHERE table_schema = 'ai_native' ORDER BY table_name, ordinal_position`);
+  const out: Record<string, string[]> = {};
+  for (const row of result.rows) (out[row.table_name] ??= []).push(row.column_name);
+  return out;
+}
+
+/**
+ * At 154 the migration 158 tables do not exist, and the current profile read
+ * with the readout flag on asks them for the acceptances of the listed records
+ * and the approved core (`profile.service.ts` `profile`: `acceptancesOf`,
+ * `readCore`). For the read at 154 only, exactly those four statements answer
+ * what the empty 158 tables answer after the upgrade ([] / null); every other
+ * statement runs on the database. After the upgrade the read runs unwrapped
+ * against the real (asserted empty) tables, so byte equality proves both that
+ * the S7 rows read the same and that the new tables add nothing for them. The
+ * readout-off profile read, which asks no 158 table, is compared unwrapped too.
+ */
+const EMPTY_MEMORY_V2: Pick<AiNativeProfileTx, "acceptancesOf" | "currentCoreRevision" | "listCoreEntries" | "coreEntriesByIds"> = {
+  acceptancesOf: async () => [],
+  currentCoreRevision: async () => null,
+  listCoreEntries: async () => [],
+  coreEntriesByIds: async () => [],
+};
+function withoutMemoryV2(store: AiNativeProfileStore): AiNativeProfileStore {
+  return {
+    withActor: (scope, mode, work) => store.withActor(scope, mode, (tx) => work(new Proxy(tx, {
+      get: (target, property, receiver) => (typeof property === "string" && Object.hasOwn(EMPTY_MEMORY_V2, property)
+        ? EMPTY_MEMORY_V2[property as keyof typeof EMPTY_MEMORY_V2]
+        : Reflect.get(target, property, receiver)),
+    }))),
+  };
 }
 
 /** Constraints, triggers, indexes, functions and runtime grants of the ai_native schema, one line each. */
@@ -155,17 +230,18 @@ async function catalog(database: Pool): Promise<string[]> {
   return lines.sort();
 }
 
-/** True when a catalog line belongs to an object of 155 / 156: on one of their tables, a grant on one, or one of their guard functions. */
-const isS8Object = (line: string) =>
-  S8_TABLES.some((table) => line.includes(`ai_native.${table} `) || line.startsWith(`grant portal_research_runtime ${table} `))
-  || S8_FUNCTIONS.some((fn) => line.startsWith(`function ${fn} `));
+/** True when a catalog line belongs to an object of 155 … 158: on one of their tables, a grant on one, one of their guard functions, or a listed 158 object on `exposure_events`. */
+const isNewObject = (line: string) =>
+  NEW_TABLES.some((table) => line.includes(`ai_native.${table} `) || line.startsWith(`grant portal_research_runtime ${table} `))
+  || NEW_FUNCTIONS.some((fn) => line.startsWith(`function ${fn} `))
+  || NEW_ON_EXISTING.some((prefix) => line.startsWith(prefix));
 
 async function sqlState(promise: Promise<unknown>): Promise<string | undefined> {
   const caught = await promise.then(() => null, (error: unknown) => error);
   return (caught as { code?: string } | null)?.code;
 }
 
-describe.skipIf(!baseUrl)("AI Native S9-Q2 · fresh database up through 156 in order (DX-272)", () => {
+describe.skipIf(!baseUrl)("AI Native S9-Q2 · fresh database up through the latest migration in order (DX-272)", () => {
   let database: Pool;
 
   beforeAll(async () => {
@@ -181,9 +257,9 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · fresh database up through 156 in o
     try { await admin.query(`DROP DATABASE IF EXISTS ${freshName} WITH (FORCE)`); } finally { await admin.end(); }
   });
 
-  it("records every migration file once, in file order; 145…156 are the last twelve, each applied after the previous", async () => {
-    expect(AI_NATIVE_NAMES).toHaveLength(12);
-    expect(MIGRATION_NAMES.slice(-12)).toEqual(AI_NATIVE_NAMES);
+  it("records every migration file once, in file order; the AI Native files 145 … latest are the last ones, each applied after the previous", async () => {
+    expect(AI_NATIVE_NAMES.length).toBeGreaterThanOrEqual(12); // S10-B2: 145…156 plus the S10 files present
+    expect(MIGRATION_NAMES.slice(-AI_NATIVE_NAMES.length)).toEqual(AI_NATIVE_NAMES);
     const applied = await appliedNames(database);
     expect(applied).toEqual(MIGRATION_NAMES);
     expect([...applied].sort()).toEqual([...new Set(applied)].sort());
@@ -193,16 +269,19 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · fresh database up through 156 in o
       expect(order.rows[index].run_on.getTime()).toBeGreaterThanOrEqual(order.rows[index - 1].run_on.getTime());
     }
     const tables = await aiNativeTables(database);
-    for (const table of S8_TABLES) expect(tables, table).toContain(table);
+    for (const table of NEW_TABLES) expect(tables, table).toContain(table);
   });
 });
 
-describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (DX-272)", () => {
+describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → latest with S7 rows (DX-272)", () => {
   let database: Pool;
   let clock: StepClock;
   let sessionRepository: AiNativeSessionRepository;
   let sessions: AiNativeSessionService;
   let profiles: AiNativeProfileService;
+  /** The same service over `withoutMemoryV2` (the read at 154 only), and the readout-off profile (asks no 158 table). */
+  let profilesAt154: AiNativeProfileService;
+  let profilesReadoutOff: AiNativeProfileService;
   let reviews: AiNativeReviewsService;
   let contexts: AiNativeContextService;
   let capsules: AiNativeCapsulesService;
@@ -215,11 +294,13 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
   };
   const ids = { chat: "", review: "", reviewSession: "", compaction: "", capsule: "", capsuleSession: "" };
   let readAt: number | undefined;
-  let before154: { digests: Record<string, { rows: number; digest: string }>; catalog: string[]; reads: Record<string, string>; tables: string[] };
+  let before154: { digests: Record<string, { rows: number; digest: string }>; catalog: string[]; reads: Record<string, string>; tables: string[];
+    columns: Record<string, string[]> };
 
-  /** Twelve completed CHAT tasks older than any send (the S7 context DB spec seed), so the next v1 send writes a COMPACTION checkpoint. */
-  async function seedHistory(sessionId: string): Promise<void> {
-    await sessionRepository.withSystem(async (tx) => {
+  /** Twelve completed CHAT tasks older than any send (the S7 context DB spec seed); returns the 24 turns in order. */
+  async function seedHistory(sessionId: string): Promise<Array<{ turn_id: string; task_id: string; role: "USER" | "AGENT" }>> {
+    const turns: Array<{ turn_id: string; task_id: string; role: "USER" | "AGENT" }> = [];
+    return sessionRepository.withSystem(async (tx) => {
       const context = (await tx.getContext(sessionId, 1))!;
       for (let index = 0; index < 12; index += 1) {
         const at = clock.t - 1_000_000 + index * 10;
@@ -231,13 +312,15 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
           const turnId = newAiNativeId("trn");
           await tx.insertTurn({ turn_id: turnId, task_id: taskId, session_id: sessionId, role, client_message_id: role === "USER" ? `seed-${turnId}` : null,
             text: `${role} ${index} `.padEnd(2_000, "x"), context_manifest_ref: context.context_manifest_ref, status: "COMPLETED", created_at: at + offset, completed_at: at + offset });
+          turns.push({ turn_id: turnId, task_id: taskId, role });
         }
       }
+      return turns;
     });
   }
 
   /** Every S7 read the upgrade must leave byte for byte, at a frozen clock. */
-  async function s7Reads(): Promise<Record<string, string>> {
+  async function s7Reads(profileService: AiNativeProfileService): Promise<Record<string, string>> {
     // One instant for both reads, a second after the last seeded write.
     readAt ??= clock.t + 1_000;
     clock.frozen = readAt;
@@ -252,7 +335,9 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
       put("chat.exposures", await exposures.list(a, ids.chat, undefined));
       put("compaction.session.snapshot", await sessions.snapshot(a, ids.compaction, null));
       put("compaction.compactions", await contexts.compactions(a, ids.compaction, undefined));
-      put("profile", await profiles.profile(a, WS, ALPHA, undefined));
+      put("compaction.exposures", await exposures.list(a, ids.compaction, undefined));
+      put("profile", await profileService.profile(a, WS, ALPHA, undefined));
+      put("profile.readout_off", await profilesReadoutOff.profile(a, WS, ALPHA, undefined));
       put("review", await reviews.get(a, WS, ids.review));
       put("review.session.activity", await sessions.activity(a, ids.reviewSession, { after_seq: 0, limit: 200 }));
       put("capsule", await capsules.read(a, WS, ids.capsule));
@@ -275,14 +360,14 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
     const profileRepository = new AiNativeProfileRepository(database);
     const experimentsRepository = new AiNativeExperimentsRepository(database);
     const contextRepository = new AiNativeContextRepository(database, sessionRepository, profileRepository, experimentsRepository);
-    const planner = new AiNativeContextPlanner(contextRepository, config as never);
     const fanout = new AiNativeEventsFanout();
     const gateway = new AgentGateway(sessionRepository, new UnavailableBridge(), fanout, clock, new AiNativeToolExecutor(null));
     const worker = new AiNativeTurnWorker(sessionRepository, gateway, clock, { FEATURE_AI_NATIVE: "false" });
     sessions = new AiNativeSessionService(sessionRepository, fanout, clock);
     const plainMessages = new AiNativeMessageService(sessionRepository, fanout, clock, gateway, worker, { FEATURE_AI_NATIVE_FIXTURE_BRIDGE: "false" });
-    const v1Messages = new AiNativeMessageService(sessionRepository, fanout, clock, gateway, worker, { FEATURE_AI_NATIVE_FIXTURE_BRIDGE: "false" }, null, planner);
     profiles = new AiNativeProfileService(profileRepository, clock, undefined, config as never, findings);
+    profilesAt154 = new AiNativeProfileService(withoutMemoryV2(profileRepository), clock, undefined, config as never, findings);
+    profilesReadoutOff = new AiNativeProfileService(profileRepository, clock, undefined, { ...config, FEATURE_AI_NATIVE_READOUT: "false" } as never, findings);
     const memory = new AiNativeMemoryRepository(database, sessionRepository, profileRepository, experimentsRepository);
     reviews = new AiNativeReviewsService(memory, clock, findings, null, null, config as never);
     contexts = new AiNativeContextService(contextRepository, clock, config as never);
@@ -313,11 +398,30 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
       idempotency_key: key() }, WS);
     ids.reviewSession = reviewSession.session.session_id;
     ids.review = (await reviews.request(a, WS, { session_id: ids.reviewSession, scope: { run_ids: [RUN] }, idempotency_key: key() })).review_id;
-    // Context v1 (154): history, then one v1 send that commits a COMPACTION checkpoint.
+    // Context v1 (154): history with one TOOL exposure, a send, then the COMPACTION checkpoint and SUMMARY rows that S7 commits with that send.
+    // Built with the S7 pure builders and written through the S7 statements (see the file header): no 157 / 158 object is read or written.
     const compaction = await sessions.create(a, { workspace_id: WS, mode: "ASK", idempotency_key: key() }, WS);
     ids.compaction = compaction.session.session_id;
-    await seedHistory(ids.compaction);
-    await v1Messages.send(a, ids.compaction, { client_message_id: key(), idempotency_key: key(), text: "long history", mode: "ASK", context_revision: 1 });
+    const history = await seedHistory(ids.compaction);
+    const tool: ExposureRow = { exposure_id: newAiNativeId("exp"), workspace_id: WS, session_id: ids.compaction, task_id: history[1].task_id, turn_id: history[1].turn_id,
+      tool_call_id: "tc_upgrade_1", channel: "TOOL", operation_id: "researchEvidenceHubGetV1", group: "evidence_claims", source_kind: "FIXTURE", ref: { run_id: RUN },
+      complete: true, truncated: false, lane_state: null, delivered_at_utc_ms: clock.t - 500_000, policy: "EXPOSED" };
+    await sessionRepository.withSystem((tx) => tx.insertExposure(tool));
+    const long = await plainMessages.send(a, ids.compaction, { client_message_id: key(), idempotency_key: key(), text: "long history", mode: "ASK", context_revision: 1 });
+    const payload = buildCompaction({
+      previous: null,
+      coveredTurns: history.map((turn) => ({ turn_id: turn.turn_id, role: turn.role })),
+      facts: { pinned_refs: [], experiment_ids: [], plan_revision_ids: [], approval_ids: [], command_ids: [], records: [], tool_checkpoints: [], exposures: [tool] },
+      basis: { instruction_pack_digest: sha256Digest("upgrade-db instruction pack"), pins_digest: sha256Digest(canonicalJson([])) },
+      reason: "THRESHOLD",
+    });
+    const compactedAt = clock.now();
+    await sessionRepository.withSystem(async (tx) => {
+      await tx.insertCheckpoint({ checkpoint_id: newAiNativeId("chk"), task_id: long.task.task_id, turn_id: long.attempt.turn_id, attempt_id: long.attempt.attempt_id,
+        kind: "COMPACTION", tool_call_id: null, payload: payload as unknown as Record<string, unknown>, created_at: compactedAt });
+      for (const row of summaryExposureRows({ payload, sources: [tool], session: { session_id: ids.compaction, workspace_id: WS }, task_id: long.task.task_id,
+        turn_id: long.attempt.turn_id, deliveredAtUtcMs: compactedAt, newId: () => newAiNativeId("exp") })) await tx.insertExposure(row);
+    });
     // Capsule (154): one refs-only export.
     const capsuleSession = await sessions.create(a, { workspace_id: WS, mode: "ASK", initial_context: { refs: [{ ref_kind: "RUN", ref: RUN }] }, idempotency_key: key() }, WS);
     ids.capsuleSession = capsuleSession.session.session_id;
@@ -325,8 +429,8 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
       selection: { alpha_id: ALPHA, experiment_ids: [], run_ids: [RUN], record_ids: [], include_decisions: false }, target: "WORKSPACE_DOWNLOAD", idempotency_key: key() })).capsule_id;
 
     // Reads first: a read that wrote would then show up as a changed digest at the second read, never as an upgrade change.
-    const reads = await s7Reads();
-    before154 = { reads, digests: await rowDigests(database), catalog: await catalog(database), tables: await aiNativeTables(database) };
+    const reads = await s7Reads(profilesAt154);
+    before154 = { reads, digests: await rowDigests(database), catalog: await catalog(database), tables: await aiNativeTables(database), columns: await aiNativeColumns(database) };
     await runUp(databaseUrlFor(upgradeName), Infinity);
   }, 240_000);
 
@@ -336,46 +440,56 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → 156 with S7 rows (
     try { await admin.query(`DROP DATABASE IF EXISTS ${upgradeName} WITH (FORCE)`); } finally { await admin.end(); }
   });
 
-  it("stopped at 154 without any 155 / 156 object; the upgrade applies exactly 155 then 156", async () => {
-    for (const table of S8_TABLES) expect(before154.tables, table).not.toContain(table);
-    expect(before154.catalog.filter((line) => S8_FUNCTIONS.some((fn) => line.startsWith(`function ${fn} `)))).toEqual([]);
+  it("stopped at 154 without any later object; the upgrade applies exactly 155 … latest, in order", async () => {
+    for (const table of NEW_TABLES) expect(before154.tables, table).not.toContain(table);
+    expect(before154.catalog.filter((line) => NEW_FUNCTIONS.some((fn) => line.startsWith(`function ${fn} `)) || NEW_ON_EXISTING.some((prefix) => line.startsWith(prefix))))
+      .toEqual([]);
+    expect(before154.columns.exposure_events).not.toContain("facts");
     const applied = await appliedNames(database);
     expect(applied).toEqual(MIGRATION_NAMES);
-    expect(applied.slice(UPTO_154)).toEqual(MIGRATION_NAMES.filter((name) => /^172368000015[56]_/.test(name)));
+    const later = AI_NATIVE_NAMES.filter((name) => Number(name.split("_")[0]) > 1723680000154);
+    expect(later.slice(0, 4).map((name) => name.split("_")[0])).toEqual(["1723680000155", "1723680000156", "1723680000157", "1723680000158"]);
+    expect(applied.slice(UPTO_154)).toEqual(later);
     const tables = await aiNativeTables(database);
-    expect(tables).toEqual([...before154.tables, ...S8_TABLES].sort());
+    expect(tables).toEqual([...before154.tables, ...NEW_TABLES].sort());
+    // Old tables keep their columns in order; the only added column is the nullable `exposure_events.facts` (158).
+    const columns = await aiNativeColumns(database);
+    for (const [table, names] of Object.entries(before154.columns)) expect(columns[table], table).toEqual([...names, ...(NEW_COLUMNS[table] ?? [])]);
   });
 
-  it("keeps every S7 row byte for byte (row count and digest per table) and writes nothing into the new tables", async () => {
+  it("keeps every S7 row byte for byte (row count and digest per table, new columns NULL) and writes nothing into the new tables", async () => {
     const after = await rowDigests(database);
     const seeded = Object.entries(before154.digests).filter(([, value]) => value.rows > 0).map(([table]) => table);
     for (const table of ["sessions", "tasks", "turns", "turn_attempts", "events", "usage_receipts", "profile_records", "decision_states", "record_retractions",
-      "review_attempts", "checkpoints", "capsule_exports"]) {
+      "review_attempts", "checkpoints", "capsule_exports", "exposure_events"]) {
       expect(seeded, `seeded ${table}`).toContain(table);
     }
     for (const [table, value] of Object.entries(before154.digests)) expect(after[table], table).toEqual(value);
-    for (const table of S8_TABLES) expect(after[table], table).toEqual({ rows: 0, digest: "d41d8cd98f00b204e9800998ecf8427e" });
+    for (const table of NEW_TABLES) expect(after[table], table).toEqual({ rows: 0, digest: "d41d8cd98f00b204e9800998ecf8427e" });
+    const filled = await database.query<{ n: number }>("SELECT count(*)::int AS n FROM ai_native.exposure_events WHERE facts IS NOT NULL");
+    expect(filled.rows[0].n).toBe(0);
   });
 
-  it("answers every S7 read with the same body and ETag after 155 and 156", async () => {
-    const after = await s7Reads();
+  it("answers every S7 read with the same body and ETag after the upgrade", async () => {
+    // The profile now runs unwrapped against the real (empty) 158 tables; see `withoutMemoryV2`.
+    const after = await s7Reads(profiles);
     expect(Object.keys(after)).toEqual(Object.keys(before154.reads));
     for (const [name, value] of Object.entries(before154.reads)) expect(after[name], name).toBe(value);
   });
 
-  it("renames, drops or redefines no constraint, trigger, index, function or grant of 145…154; only 155 / 156 objects are new", async () => {
+  it("renames, drops or redefines no constraint, trigger, index, function or grant of 145…154; only the 155 … 158 objects are new", async () => {
     const after = await catalog(database);
     const missing = before154.catalog.filter((line) => !after.includes(line));
     expect(missing).toEqual([]);
     const added = after.filter((line) => !before154.catalog.includes(line));
     expect(added.length).toBeGreaterThan(0);
-    expect(added.filter((line) => !isS8Object(line))).toEqual([]);
-    // DX-192 names of 155 / 156: purpose-named table CHECKs, never `<table>_<column>_check` for a table constraint.
-    const named = await database.query<{ conname: string }>(`SELECT conname FROM pg_constraint WHERE connamespace = 'ai_native'::regnamespace
-      AND conname IN ('usage_receipt_facts_basis_shape_check', 'usage_receipt_facts_buckets_shape_check', 'egress_consents_classes_shape_check',
-        'provider_attempt_bindings_consents_shape_check') ORDER BY conname`);
-    expect(named.rows.map((row) => row.conname)).toEqual(["egress_consents_classes_shape_check", "provider_attempt_bindings_consents_shape_check",
-      "usage_receipt_facts_basis_shape_check", "usage_receipt_facts_buckets_shape_check"]);
+    expect(added.filter((line) => !isNewObject(line))).toEqual([]);
+    for (const prefix of NEW_ON_EXISTING) expect(added.filter((line) => line.startsWith(prefix)), prefix).toHaveLength(1);
+    for (const fn of NEW_FUNCTIONS) expect(added.filter((line) => line.startsWith(`function ${fn} `)), fn).toHaveLength(1);
+    // DX-192 names of 155 … 158: purpose-named table constraints, never `<table>_<column>_check` for a table constraint.
+    const named = await database.query<{ conname: string }>(`SELECT conname::text AS conname FROM pg_constraint WHERE connamespace = 'ai_native'::regnamespace
+      AND conname = ANY($1::text[])`, [[...NEW_NAMED_CONSTRAINTS]]);
+    expect(named.rows.map((row) => row.conname).sort()).toEqual([...NEW_NAMED_CONSTRAINTS].sort());
   });
 
   it("still raises 55000 from every append-only guard on the S7 rows after the upgrade", async () => {

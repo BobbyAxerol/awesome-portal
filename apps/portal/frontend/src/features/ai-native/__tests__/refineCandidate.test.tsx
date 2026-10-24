@@ -34,11 +34,14 @@ import {
   utcTime,
 } from "../state/refine";
 import {
+  AGENT_TRN,
+  ATT,
   barsPage,
   DFT,
   DR,
   draftDoc,
   draftRevision,
+  ev,
   json,
   listPage,
   marketBinding,
@@ -86,6 +89,7 @@ interface Server {
   onDraftCreate: (body: Body) => Response;
   onSave: (body: Body) => Response;
   draftRead?: () => Response | undefined;
+  activity?: AiNativeEvent[]; // S10-A1 (F7-19)
   created: ReturnType<typeof draftDoc>[];
 }
 
@@ -153,7 +157,7 @@ function serve(state: Server) {
       calls.push({ url, method, body });
       const s = server;
       if (url.includes("/snapshot")) return json(200, s.snapshot);
-      if (url.includes("/activity")) return json(200, activityPage());
+      if (url.includes("/activity")) return json(200, activityPage(s.activity ?? []));
       if (url.startsWith(`${API}/market-context/${MKT}/bars`)) return json(200, barsPage());
       if (url.startsWith(`${API}/market-context/${MKT}`)) return json(200, marketBinding());
       if (url === `${API}/authoring/validations` && method === "POST") return s.onValidate(body);
@@ -710,5 +714,22 @@ describe("03 F-05b", () => {
     expect(retryHint({ retryAfterSeconds: null, details: { retry_after_ms: 1500 } })).toBe("try again in 2 s");
     expect(retryHint(new Error("x"))).toBeNull();
     expect(toAiNativeRefusal(new Error("x")).message).not.toContain("try again in");
+  });
+});
+
+describe("S10-A1 · F7-19: the agent's preview receipts of this draft render on 03", () => {
+  it("renders a PREVIEW_RECEIPT card of this draft from the conversation and ignores one of another draft", async () => {
+    const state = baseServer();
+    const card = (draftId: string, previewId: string) => ({ kind: "PREVIEW_RECEIPT", preview_id: previewId, draft_id: draftId, mode: "REFACTOR_PARITY", status: "QUEUED", current: false, source_digest: sha("7"), label: "Preview — not a QuantBT result" });
+    const completed = (sequence: number, body: unknown, toolCallId: string) => ({
+      ...ev("tool.call.completed", { tool_call_id: toolCallId, name: "preview.request", outcome: "SUCCEEDED", operation_receipt_ref: null, truncated: false, failure_code: null, summary: "x", card: body }, sequence),
+      turn_id: AGENT_TRN,
+      attempt_id: ATT,
+    }) as AiNativeEvent;
+    state.activity = [completed(3, card(DFT, R3_VT), "tc_pv_1"), completed(4, card("dft_otherdraftaaaaaaaaa", "vt_otherpreviewaaaaaaa"), "tc_pv_2")];
+    await openRefine(state);
+    await waitFor(() => expect(document.querySelector(`[data-entry="preview-receipt"] [data-preview-receipt="${R3_VT}"]`)).not.toBeNull());
+    expect(document.querySelectorAll('[data-entry="preview-receipt"]')).toHaveLength(1);
+    expect(document.querySelector('[data-preview-receipt="vt_otherpreviewaaaaaaa"]')).toBeNull();
   });
 });

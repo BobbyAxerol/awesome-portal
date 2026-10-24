@@ -10,8 +10,8 @@ import { AI_NATIVE_CODES, AI_NATIVE_COPY, EXPERIMENT_COPY, toAiNativeRefusal } f
 
 describe("AI Native refusals", () => {
   it("classifies every contract code", () => {
-    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs) + 36 of S4 (DX-127 drafts, proposals, preview, validation, registration) + 21 of S5-B1 (experiments, plans, approvals, commands) + 18 of S6-B1 (batch, pacing, controls, revoke, cancel) + 20 of S7-B1 (readout, reviews, memory checks, retraction, capsules) + 7 of S8-B1 (provider, consent, actor usage). */
-    expect(AI_NATIVE_CODES).toHaveLength(146);
+    /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs) + 36 of S4 (DX-127 drafts, proposals, preview, validation, registration) + 21 of S5-B1 (experiments, plans, approvals, commands) + 18 of S6-B1 (batch, pacing, controls, revoke, cancel) + 20 of S7-B1 (readout, reviews, memory checks, retraction, capsules) + 7 of S8-B1 (provider, consent, actor usage) + 9 of S10 wave 1 (C1 send action, read gate; B1 cancel, selection; B2 acceptance, core). */
+    expect(AI_NATIVE_CODES).toHaveLength(155); // S10-A1
   });
 
   it("reads the wave-2 refusals in their own words, 403/404 still one neutral sentence", () => {

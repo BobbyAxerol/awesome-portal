@@ -30,6 +30,7 @@ import {
   TID,
   TRN,
   toolCompletedWithCard,
+  CARD_REVISION, // S10-A1 (F5-35)
 } from "./fixtures";
 
 type Handler = (url: string, init: RequestInit | undefined) => Response | Promise<Response>;
@@ -125,7 +126,7 @@ describe("evidence card", () => {
     renderCard();
     expect(screen.getByText("Evidence · REAL run").className).toContain("teal");
     expect(screen.getAllByText(RUN_A).length).toBeGreaterThan(0);
-    expect(screen.getByText("p13h1_0001")).toBeTruthy();
+    expect(screen.getByText(CARD_REVISION)).toBeTruthy(); // S10-A1 (F5-35)
     expect(screen.getByText("readiness COMPLETE")).toBeTruthy();
     expect(screen.getByText("availability AVAILABLE")).toBeTruthy();
     /* A published zero is a value, not an absence. */

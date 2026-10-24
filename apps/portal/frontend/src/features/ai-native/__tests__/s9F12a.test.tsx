@@ -179,7 +179,8 @@ describe("F7-07 / BR-58 · the 502 refusal kind", () => {
 });
 
 describe("Q-1 · 01 live region without a provider axis (check)", () => {
-  it("a cold session renders the Activity list as the tab's one polite region; the other tabs have at most one", async () => {
+  // S10-A1 (F13-01, DX-296): the one region is now the screen's always-mounted region on every tab; the list is a plain list.
+  it("a cold session has exactly one polite region on every tab, and the Activity list is not a second one", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => (url.startsWith("/api/v1/research/datasets") ? json(404, {}) : json(200, listPage([session()])))),
@@ -187,13 +188,13 @@ describe("Q-1 · 01 live region without a provider axis (check)", () => {
     renderAt("/research/quantbt/ai-native/start");
     await screen.findByRole("textbox", { name: "Message" });
     const polite = () => document.querySelectorAll('[aria-live="polite"]').length;
-    expect(polite()).toBeLessThanOrEqual(1);
+    expect(polite()).toBe(1);
     fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
     const list = document.querySelector<HTMLElement>("[data-activity-list]");
-    expect(list?.getAttribute("aria-live")).toBe("polite");
+    expect(list?.getAttribute("aria-live")).toBeNull();
     expect(list?.textContent).toContain("waiting for input");
     expect(polite()).toBe(1);
     fireEvent.click(screen.getByRole("tab", { name: "Context" }));
-    expect(polite()).toBeLessThanOrEqual(1);
+    expect(polite()).toBe(1);
   });
 });

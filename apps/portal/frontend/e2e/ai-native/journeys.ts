@@ -17,6 +17,7 @@ import { batchScenario, batchState } from "./sc-batch";
 import { memoryScenario, memoryState } from "./sc-memory";
 import { evidenceScenario } from "./sc-evidence";
 import { providerScenario, providerState } from "./sc-provider";
+import { cancelScenario, cancelState, profileS10, proposalScenario } from "./sc-s10";
 
 const SCREEN = {
   map: screenRoot("00 Loop Map"),
@@ -731,5 +732,123 @@ export const VS_G: Journey = {
     j.note("UNREACHABLE · cutoff refusal: the contract has no typed refusal or result for a causal task asking labels / evidence / summary past the cutoff (only AiNativeEpisodeForward.label_available, every sample true); the FE draws none. Missing: an analysis or turn sample with a cutoff refusal (Backend request).");
     j.note("UNREACHABLE · retrospective switch: no action id, mode or field for a retrospective switch exists in ai-native-session.openapi.json; the FE offers none (checked: no 'retrospective' text on 05 / 06).");
     j.note("UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION.");
+  },
+};
+
+/* ================================================================ S10-A1 */
+
+/**
+ * S10 · 02 Cancel on a queued analysis (BR-43) and the ANALYSIS_ATTEMPT
+ * event (DX-293): one POST cancel with `{}`, the card reads CANCELLED from
+ * the answer, the event re-reads the analysis with its validator (304), and
+ * nothing else is written.
+ */
+export const S10_CANCEL: Journey = {
+  id: "s10-cancel",
+  title: "S10 · 02 Cancel analysis → CANCELLED from the answer → ANALYSIS_ATTEMPT event → re-read with If-None-Match",
+  scenario: () => cancelScenario(),
+  async walk(j) {
+    const { page } = j;
+    const s = [...j.stub.world.sessions.values()][0];
+    const x = cancelState(s);
+    const card = page.locator(`[data-analysis-card="${x.analysisId}"]`).first();
+    await j.step("K1 02: the queued analysis offers Cancel analysis", async () => {
+      await go(j, `${ROOT}/write/${s.session_id}`, SCREEN.write);
+      await expect(card).toHaveAttribute("data-analysis-status", "QUEUED");
+      await expect(card.getByRole("button", { name: "Cancel analysis", exact: true })).toBeEnabled();
+    });
+    await j.settled("02 analysis queued (cancel offered)");
+    await j.step("K2 Cancel analysis → one POST `{}` → CANCELLED from the server's answer, the note says what happened", async () => {
+      const mark = j.stub.net.mark();
+      await card.getByRole("button", { name: "Cancel analysis", exact: true }).click();
+      await until(async () => j.stub.bodiesOf("POST", "/cancel").length === 1, 10_000, "one POST cancel");
+      expect(j.stub.bodiesOf("POST", "/cancel")[0]).toEqual({});
+      await expect(card).toHaveAttribute("data-analysis-status", "CANCELLED");
+      await expect(card.locator("[data-analysis-cancel-note]")).toHaveText("CANCELLED · attempt 1 · the queued attempt will not run · its slot is released");
+      await expect(card.getByRole("button", { name: "Cancel analysis", exact: true })).toBeDisabled();
+      const writes = j.stub.net.since(mark).filter((r) => r.write).map((r) => `${r.method} ${r.path}`);
+      expect(writes).toEqual([`POST /api/v1/quantbt/ai-native/analyses/${x.analysisId}/attempts/1/cancel`]);
+    });
+    await j.step("K3 the ANALYSIS_ATTEMPT event re-reads the analysis with its ETag (304), nothing optimistic", async () => {
+      await until(async () => x.eventSeq !== null, 10_000, "the ANALYSIS_ATTEMPT event appended");
+      /* a poll already in flight when the answer landed may carry the queued validator (200); the event's re-read carries the answer's (304) */
+      await until(async () => x.rereads.some((r) => r.inm === String(x.cancelled?.etag) && r.status === 304), 10_000, "the event re-reads the analysis with the answer's validator");
+      expect(x.rereads.filter((r) => r.inm === null)).toEqual([]);
+      await expect(card).toHaveAttribute("data-analysis-status", "CANCELLED");
+    });
+    await j.settled("02 analysis cancelled");
+  },
+};
+
+/**
+ * S10 · 05 agent proposals (BR-33, DX-295): `agent proposal` chips, Accept
+ * in a modal (one POST, the acceptance row from the re-read), Retract with a
+ * reason (tombstone, no Accept), and the core idea (BR-84): NOT_RECORDED,
+ * a draft saved, then approved against the null revision (CAS).
+ */
+export const S10_PROPOSALS: Journey = {
+  id: "s10-proposals",
+  title: "S10 · 05 agent proposals → Accept / Retract → core idea draft → Approve core (CAS) → Context rows",
+  scenario: () => proposalScenario(),
+  async walk(j) {
+    const { page } = j;
+    const s = j.stub.world.byId.get(SID)!;
+    const p = profileS10(s);
+    const root = page.locator(SCREEN.read);
+    await j.step("P1 05: two agent proposals, Accept offered; the core reads NOT_RECORDED", async () => {
+      await go(j, `${ROOT}/read-results/${SID}`, SCREEN.read);
+      await expect(root.locator(`[data-agent-proposal="${p.proposalId}"]`)).toHaveText("agent proposal");
+      await expect(root.locator(`[data-agent-proposal="${p.retractId}"]`)).toHaveText("agent proposal");
+      await expect(root.locator(`[data-accept="${p.proposalId}"]`)).toBeEnabled();
+      await expect(root.locator("[data-core-panel]").first()).toHaveAttribute("data-core-panel", "NOT_RECORDED");
+      await expect(root.locator("[data-core-panel]").first()).toContainText("NOT_RECORDED · no approved core yet");
+    });
+    await j.settled("05 agent proposals");
+    await j.step("P2 Accept proposal → modal (safe button focused) → one POST → the acceptance row from the re-read profile", async () => {
+      await root.locator(`[data-accept="${p.proposalId}"]`).click();
+      const dialog = page.getByRole("dialog", { name: "Accept proposal" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Keep as proposal" })).toBeFocused();
+      expect(j.stub.bodiesOf("POST", "/accept")).toHaveLength(0);
+      await dialog.getByRole("button", { name: "Accept proposal", exact: true }).click();
+      await until(async () => j.stub.bodiesOf("POST", `/profile-records/${p.proposalId}/accept`).length === 1, 10_000, "one POST accept");
+      await expect(root.locator(`[data-accepted="${p.proposalId}"]`)).toContainText(`accepted · ${p.accepted?.acceptance_id}`);
+      await expect(root.locator(`[data-agent-proposal="${p.proposalId}"]`)).toHaveCount(0);
+      await expect(root.locator(`[data-accept="${p.proposalId}"]`)).toHaveCount(0);
+      expect(Object.keys(j.stub.bodiesOf("POST", "/accept")[0] as object)).toEqual(["idempotency_key"]);
+    });
+    await j.settled("05 proposal accepted");
+    await j.step("P3 Retract the other proposal with a reason → tombstone, body kept, no Accept", async () => {
+      await root.locator(`[data-retract="${p.retractId}"]`).click();
+      const dialog = page.getByRole("dialog", { name: "Retract record" });
+      await dialog.getByRole("textbox").fill("the fee claim cites the wrong lane");
+      await dialog.locator("[data-confirm-go]").click();
+      await until(async () => j.stub.bodiesOf("POST", `/profile-records/${p.retractId}/retract`).length === 1, 10_000, "one POST retract");
+      await expect(root.locator(`[data-tombstone="${p.retractId}"]`)).toContainText(`retracted · ${p.retracted?.retraction_id} · the fee claim cites the wrong lane`);
+      await expect(root.locator(`[data-record="${p.retractId}"]`)).toContainText("the fee model is the dominant driver of the gap");
+      await expect(root.locator(`[data-accept="${p.retractId}"]`)).toHaveCount(0);
+    });
+    await j.settled("05 proposal retracted");
+    await j.step("P4 core idea: write → Save draft entry (one POST) → select → Approve core against no revision → rows", async () => {
+      const panel = root.locator("[data-core-panel]").first();
+      await panel.getByRole("textbox").fill("momentum after a volume shock");
+      await panel.getByRole("button", { name: "Save draft entry" }).click();
+      await until(async () => j.stub.bodiesOf("POST", "/core-entries").length === 1, 10_000, "one POST core-entries");
+      const draft = p.core.drafts[0];
+      await expect(panel.locator(`[data-core-choice="${String(draft.entry_id)}"]`)).toBeVisible();
+      expect(j.stub.bodiesOf("POST", "/core/approve")).toHaveLength(0);
+      await panel.locator(`[data-core-choice="${String(draft.entry_id)}"] input`).check();
+      await panel.getByRole("button", { name: "Approve core" }).click();
+      await until(async () => j.stub.bodiesOf("POST", "/core/approve").length === 1, 10_000, "one POST core/approve");
+      expect(j.stub.bodiesOf("POST", "/core/approve")[0]).toMatchObject({ expected_core_revision: null, core_idea_entry_id: draft.entry_id, invariant_entry_ids: [] });
+      await expect(root.locator("[data-core-panel]").first()).toHaveAttribute("data-core-panel", String(p.core.core_revision));
+      await expect(root.locator("[data-core-panel]").first()).toContainText(`momentum after a volume shock · ${String(draft.entry_id)}`);
+    });
+    await j.settled("05 core approved");
+    await j.step("P5 Context tab names the approved core idea", async () => {
+      await page.getByRole("tab", { name: "Context" }).click();
+      await expect(page.locator("[data-context-panel]").first()).toContainText("momentum after a volume shock");
+    });
+    await j.settled("05 context core");
   },
 };

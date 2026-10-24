@@ -63,6 +63,23 @@ from ai_native_analysis.digests import sha256_digest  # noqa: E402
 
 SAMPLES = Path(__file__).resolve().parent / "samples"
 B2_SAMPLES = REPO_ROOT / "packages" / "contracts" / "ai-native" / "preview" / "samples"
+
+
+# S10-C1 (F7-12): job samples are read from the published S4-B2 directory, never duplicated here
+# (``samples/`` keeps ``expected.json`` only); without ``packages/`` they are rendered in memory.
+def job_sample_path(name: str) -> Path | None:
+    """The published job sample file, or None when the published directory is not in this tree."""
+    return B2_SAMPLES / name if B2_SAMPLES.is_dir() else None
+
+
+def job_sample(name: str) -> dict[str, Any]:
+    """One preview job sample: the published copy, else the generator's rendering (same document)."""
+    path = job_sample_path(name)
+    if path is not None:
+        return json.loads(path.read_text(encoding="utf-8"))
+    import ai_native_preview_make_samples as make_samples  # noqa: PLC0415 - only without packages/
+
+    return copy.deepcopy(make_samples.render()[name])
 TEMPLATE_B1 = REPO_ROOT / "packages" / "contracts" / "ai-native" / "templates" / "sma_regime_example.py"
 TEMPLATE_EXAMPLES = REPO_ROOT / "upgrade" / "ai_native_loop" / "examples" / "sma_regime_example.py"
 TEMPLATE_PATH = TEMPLATE_B1 if TEMPLATE_B1.is_file() else TEMPLATE_EXAMPLES

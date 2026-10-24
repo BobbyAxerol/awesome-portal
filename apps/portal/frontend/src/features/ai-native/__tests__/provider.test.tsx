@@ -761,3 +761,21 @@ describe("S9-F12 · F11-01 one Retry per failure", () => {
   }
 });
 // end S9-F12
+
+describe("S10-A1 · F11-03: one consent card state for the inline and the expanded conversation", () => {
+  it("Not now inline also hides the card in Expand; nothing is sent", async () => {
+    serve();
+    await openSession(PSID);
+    const notNow = await waitFor(() => {
+      const element = document.querySelector<HTMLButtonElement>("[data-consent-not-now]");
+      if (!element) throw new Error("no card");
+      return element;
+    });
+    fireEvent.click(notNow);
+    expect(document.querySelector("[data-consent-card]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand conversation" }));
+    await screen.findByRole("dialog");
+    expect(document.querySelector("[data-consent-card]")).toBeNull();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+  });
+});

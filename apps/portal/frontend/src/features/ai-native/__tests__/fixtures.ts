@@ -186,11 +186,13 @@ export function json(status: number, body: unknown, headers: Record<string, stri
 export const RUN_A = "rrun_0123456789abcdef0123456789abcdef";
 export const RUN_B = "rrun_fedcba9876543210fedcba9876543210";
 
+/** S10-A1 (F5-35): the card's revision and etag as the contract writes them (`p13r1_<64 hex>`, `W/"p13h1_<64 hex>"`). */
+export const CARD_REVISION = `p13r1_${"0123456789abcdef".repeat(4)}`;
+export const CARD_ETAG = `W/"p13h1_${"fedcba9876543210".repeat(4)}"`;
+
 /**
  * An evidence card as the gateway persists it on `tool.call.completed` (S1B_COMMON DX-64).
- * `revision` and `etag` are readable placeholders below the contract regexes
- * (`p13r1_<64 hex>`, `W/"p13h1_<64 hex>"`, session.contract.ts lines 370-371);
- * wave-1 tests assert these exact strings, so they stay.
+ * S10-A1 (F5-35): `revision` and `etag` now match the contract regexes (were readable placeholders below them).
  */
 export function evidenceCard(patch: Partial<AiNativeEvidenceCard> = {}): AiNativeEvidenceCard {
   return {
@@ -198,8 +200,8 @@ export function evidenceCard(patch: Partial<AiNativeEvidenceCard> = {}): AiNativ
     source_kind: "REAL",
     run_id: RUN_A,
     workspace_id: "ws1",
-    revision: "p13h1_0001",
-    etag: "\"ev-1\"",
+    revision: CARD_REVISION,
+    etag: CARD_ETAG,
     readiness: "COMPLETE",
     availability: { state: "AVAILABLE", reason_code: null },
     as_of_utc_ms: 1760000000000,
@@ -2175,43 +2177,55 @@ export function s6Snapshot(
   };
 }
 
-/** Route 12's answer for one node (stub of the frozen contract). */
+// S10-A1 (C1 leftover, F9-01): routes 12, 13 and 15 read the S10-C1 samples (`experiments/samples/dispatch/*.json`,
+// generated from the S6-B2 services) and rebase only the ids onto this screen's fixture; no body is built from zod any more.
+const S10_DISPATCH_SAMPLES = join(process.cwd(), "..", "..", "..", "packages", "contracts", "ai-native", "experiments", "samples", "dispatch");
+
+/** One operation's response of one C1 dispatch sample, verbatim (a fresh copy per call). */
+export function s10DispatchSample<T>(sample: string, operationId: string): T {
+  const doc = JSON.parse(readFileSync(join(S10_DISPATCH_SAMPLES, `${sample}.json`), "utf8")) as { responses: Record<string, unknown> };
+  const body = doc.responses[operationId];
+  if (body === undefined) throw new Error(`dispatch sample ${sample} has no ${operationId}`);
+  return body as T;
+}
+
+/** Route 12's answer for one node: the `route12-accepted` sample, rebased on this approval, command and plan. */
 export function s6DispatchResult(approval: AiNativeApproval, command: AiNativeCommandSummary, plan: AiNativePlanRevision): AiNativeDispatchRemainingResult {
+  const sample = s10DispatchSample<AiNativeDispatchRemainingResult>("route12-accepted", "aiNativeExperimentDispatchRemainingV1");
   return {
-    schema_version: "ai_native.dispatch_remaining.v1",
-    label: "202 · dispatch intent · not a run",
+    ...sample,
     approval,
     command,
-    dispatch: { outcome: "SETTLED", reason_code: null },
-    pacing: { pacing_id: "pcr_screendispatchaaaaaa", experiment_id: plan.experiment_id, plan_revision_id: plan.plan_revision_id, node_id: command.node_id, decision: "DISPATCH", reason_code: null, limit: 1, active: [], at_utc_ms: command.updated_at_utc_ms },
+    pacing: { ...sample.pacing, experiment_id: plan.experiment_id, plan_revision_id: plan.plan_revision_id, node_id: command.node_id, at_utc_ms: command.updated_at_utc_ms },
     replayed: false,
   };
 }
 
-/** Route 13's resume answer (stub): re-checks reported, nothing dispatched. */
+/** Route 13's resume answer: the `route13-resume` sample (effective ACTIVE, nothing dispatched), rebased on the paused receipt. */
 export function s6ResumeReceipt(paused: AiNativeControlReceipt, approvalAxis: AiNativeApproval["effective"]): AiNativeControlReceipt {
+  const sample = s10DispatchSample<AiNativeControlReceipt>("route13-resume", "aiNativeExperimentControlV1");
   return {
-    ...paused,
-    control: { ...paused.control, control_id: "ctl_screenresumeaaaaaaa", seq: paused.control.seq + 1, control: "RESUME_DISPATCH", reason: null, at_utc_ms: paused.control.at_utc_ms + 1000 },
-    effective: "ACTIVE",
+    ...sample,
+    control: { ...sample.control, experiment_id: paused.control.experiment_id, seq: paused.control.seq + 1, actor_user_id: paused.control.actor_user_id, at_utc_ms: paused.control.at_utc_ms + 1000 },
     in_flight: [],
-    checks: { approval: approvalAxis, run_budget: { reserved: 3, charged: 1, limit: 8 }, unresolved_command_ids: [] },
+    checks: { ...sample.checks, approval: approvalAxis, unresolved_command_ids: [] } as AiNativeControlReceipt["checks"],
     replayed: false,
   };
 }
 
-/** Route 15's answer (stub; upstream `research.progress-cancel.v1` shape, no canonical fixture, BR-77). */
+/** Route 15's answer: the `route15-accepted` sample (the upstream cancel body verbatim), rebased on this command. */
 export function s6CancelReceipt(command: AiNativeCommandSummary): AiNativeRunCancelReceipt {
+  const sample = s10DispatchSample<AiNativeRunCancelReceipt>("route15-accepted", "aiNativeCommandRunCancelV1");
   return {
-    schema_version: "ai_native.run_cancel.v1",
-    cancel_id: "rcx_screencancelaaaaaaa",
+    ...sample,
     command_id: command.command_id,
-    run_id: command.run_id ?? "",
-    upstream: { schema_version: "research.progress-cancel.v1", run_id: command.run_id, status: "CANCEL_REQUESTED", source_marker: "screen-test-stub" },
+    run_id: command.run_id ?? sample.run_id,
+    upstream: { ...sample.upstream, run_id: command.run_id ?? sample.run_id },
     command,
     replayed: false,
   };
 }
+// end S10-A1
 // end S6-A1
 
 // S7-A2
