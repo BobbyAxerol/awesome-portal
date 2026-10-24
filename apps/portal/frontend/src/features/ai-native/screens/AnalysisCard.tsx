@@ -58,6 +58,10 @@ import { asPolled, useAnalysisRead } from "../state/useAnalysis";
 import {
   ACTION_TITLES,
   analysisRows,
+  CANCEL_ANALYSIS_IDLE,
+  CANCEL_ANALYSIS_LABEL,
+  CANCEL_ANALYSIS_TITLE,
+  cancelOutcomeText,
   attemptChips,
   buildAnalysisLesson,
   cellText,
@@ -72,7 +76,6 @@ import {
   latestAttempt,
   negatePredicate,
   NO_CURSOR,
-  NOT_IN_WAVE,
   plotOf,
   plotRuns,
   PLOT_FIXTURE_CAPTION,
@@ -160,6 +163,7 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
   const [pages, setPages] = useState<AiNativeArtifactRowsPage[]>([]);
   const [lessonOpen, setLessonOpen] = useState(false);
   const [lessonNote, setLessonNote] = useState<string | null>(null);
+  const [cancelNote, setCancelNote] = useState<string | null>(null); // S10-A1
   const rememberOpener = useExpandOpener();
   const lessonFor = context.lessonFor;
   useEffect(() => {
@@ -220,6 +224,18 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
       context.onStarted();
     });
 
+  // S10-A1 (BR-43): one POST per click; the answer carries the server's document (a queued attempt is CANCELLED, a running one stays RUNNING until the worker ends it).
+  const cancel = () =>
+    run(CANCEL_ANALYSIS_LABEL, async () => {
+      if (attempt === null) return;
+      setCancelNote(null);
+      const answer = await analysisApi.cancel(analysisId, attempt.ordinal);
+      /* The document's own validator is the GET's ETag (analysis.controller.ts sends `analysis.etag`), so the event that follows revalidates it (304) instead of reading it again. */
+      client.setQueryData(key, { ...asPolled(answer.analysis), etag: answer.analysis.etag ?? null });
+      setCancelNote(cancelOutcomeText(answer));
+    });
+  // end S10-A1
+
   const nextPage = () =>
     run("Next page", async () => {
       if (!cursor) return;
@@ -254,6 +270,17 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
       does: `reruns ${analysisId} on the same bars, cutoff and code digest · new revision, old output kept`,
       onClick: () => void rerun(),
     },
+    // S10-A1 (BR-43 / DX-294): offered while the server's newest attempt is QUEUED or RUNNING; the server decides (409 terminal / not available).
+    {
+      name: CANCEL_ANALYSIS_LABEL,
+      label: CANCEL_ANALYSIS_LABEL,
+      variant: "quiet",
+      state: sessionId === null ? off("no session") : !active ? off(CANCEL_ANALYSIS_IDLE) : on,
+      pending: busy(CANCEL_ANALYSIS_LABEL),
+      does: `${CANCEL_ANALYSIS_TITLE} · ${analysisId}${attempt ? ` attempt ${attempt.ordinal}` : ""}`,
+      onClick: () => void cancel(),
+    },
+    // end S10-A1
     {
       name: "Next page",
       label: "Next page",
@@ -283,13 +310,13 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
         context.onOpenCode(analysisId);
       },
     },
-    /* DX-99: Path A (a draft from this analysis) is S4; drawn with its reason, never hidden. */
+    /* DX-99: drawn with its reason, never hidden. S10-A1 (F7-15): no draft origin names an analysis, so it stays disabled with that reason. */
     {
       name: "Draft a source from this",
       label: "Draft a source from this",
       variant: "quiet",
       state: off(DRAFTS_IN_S4),
-      does: `${NOT_IN_WAVE} · Build proposes a new workspace draft · nothing is written until you apply`,
+      does: "a draft from an analysis needs a draft origin that cites it · nothing is written here",
     },
     {
       name: "Test this claim",
@@ -344,6 +371,11 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
         <div className="an-reason mono an-card-refusal" role="alert" data-analysis-refusal={refusal.refusal.code ?? ""}>
           {refusal.action} · not done · {refusal.refusal.message}
           {refusal.details ? ` · ${refusal.details}` : ""}
+        </div>
+      ) : null}
+      {cancelNote ? (
+        <div className="mono an-note" data-analysis-cancel-note>
+          {cancelNote}
         </div>
       ) : null}
       {lessonOpen ? (

@@ -109,6 +109,10 @@ export function StartResearch() {
   const { projection } = conversation;
   const rangeReasonId = useId();
   const [runPinPending, setRunPinPending] = useState(false);
+  // S10-A1 (F13-01, DX-296): one always-mounted polite region on 01, fed by new Activity rows and provider receipts.
+  const [liveText, setLiveText] = useState("");
+  useActivityAnnouncement(projection.activity, sessionId, conversation.activityState.state, setLiveText);
+  // end S10-A1
 
   const catalogQuery = useQuery({
     queryKey: aiNativeKeys.capability(workspace.actor, workspace.workspaceKey, "datasets"),
@@ -568,8 +572,8 @@ export function StartResearch() {
         <StateNotice title="Activity" state={conversation.activityState} />
       ) : null}
       {conversation.activityTruncated ? <span className="mono an-note">older activity not loaded · the stream continues from here</span> : null}
-      {/* PV12 r2 (lead): with the provider axis the shell provider region is this tab's one live region (DX-136); flag off keeps the S1 list region. */}
-      <div aria-live={snapshot?.axes.provider ? undefined : "polite"} data-activity-list>
+      {/* S10-A1 (F13-01, DX-296): the screen's one always-mounted region below says each new Activity row on every tab; the list itself is no region (was: PV12 r2 / S1). */}
+      <div data-activity-list>
         {projection.activity.map((row) => (
           <div key={row.sequence} className="an-activity-row">
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -692,9 +696,52 @@ export function StartResearch() {
             : "no session yet · nothing is created until you send"
       }
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
+      announce={setLiveText} /* S10-A1 (F13-01): the provider receipts share this screen's one region */
+      overlay={
+        <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region data-activity-live>
+          {liveText}
+        </div>
+      }
     />
   );
 }
+
+// S10-A1 (F13-01, DX-296)
+/**
+ * The words the 01 live region says for the Activity rows that arrived after
+ * the history read: the newest row's label and detail, once per sequence.
+ * Rows read with the history are never announced.
+ */
+export function useActivityAnnouncement(
+  rows: readonly { sequence: number; label: string; detail: string }[],
+  sessionId: string | null,
+  activityState: string,
+  announce: (line: string) => void,
+): void {
+  /* Per session: the history read must have started (loading) and ended before a row counts as new; no session has no history. */
+  const scope = useRef<{ sessionId: string | null; sawRead: boolean; baseline: number | null }>({ sessionId, sawRead: sessionId === null, baseline: sessionId === null ? 0 : null });
+  const last = rows.length > 0 ? rows[rows.length - 1] : null;
+  useEffect(() => {
+    const current = scope.current;
+    if (current.sessionId !== sessionId) {
+      scope.current = { sessionId, sawRead: sessionId === null, baseline: sessionId === null ? 0 : null };
+    }
+    const at = scope.current;
+    if (activityState === "loading") {
+      at.sawRead = true;
+      return;
+    }
+    if (!at.sawRead) return;
+    if (at.baseline === null) {
+      at.baseline = last?.sequence ?? 0;
+      return;
+    }
+    if (last === null || last.sequence <= at.baseline) return;
+    at.baseline = last.sequence;
+    announce(`${last.label} · ${last.detail}`);
+  }, [activityState, announce, last, sessionId]);
+}
+// end S10-A1
 
 /* ---------------------------------------------------------------- parts */
 
@@ -762,6 +809,8 @@ export interface ComposerChip {
   label: string;
   title: (data: string | null) => string;
   on: (data: string | null) => boolean;
+  /** S10-A1 (F5-23): false → the chip is drawn disabled, its title is the reason; absent → always pressable (the S1 chips). */
+  offered?: (data: string | null) => boolean;
 }
 
 const CHIPS: ComposerChip[] = [
@@ -897,6 +946,7 @@ export function Composer({
             type="button"
             className={`an-chip an-chip-btn ${chip.on(dataLabel) ? "teal" : "grey"}`}
             title={chip.title(dataLabel)}
+            disabled={chip.offered ? !chip.offered(dataLabel) : undefined /* S10-A1 (F5-23) */}
             onClick={() => conversation.setDraft(conversation.draft.length > 0 ? `${conversation.draft.replace(/\s+$/, "")} ${chip.label} ` : `${chip.label} `)}
           >
             {chip.label}

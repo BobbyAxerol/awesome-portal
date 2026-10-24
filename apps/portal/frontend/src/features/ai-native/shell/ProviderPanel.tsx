@@ -112,15 +112,25 @@ export function ProviderAnnounce({ announce, children }: { announce?: (line: str
   }, []);
   const consentRetry = useMemo(() => ({ shown: consentMounts.length > 0, mark: markConsent }), [consentMounts.length, markConsent]);
   // end S9-F12
+  // S10-A1 (F11-03): one consent card state (Not now, receipt) for every mount of the screen (inline and Expand).
+  const [consentDismissed, setConsentDismissed] = useState<readonly string[]>([]);
+  const [consentReceipt, setConsentReceipt] = useState<ConsentReceipt | null>(null);
+  const consentState = useMemo(
+    () => ({ dismissed: consentDismissed, dismiss: (key: string) => setConsentDismissed((current) => (current.includes(key) ? current : [...current, key])), receipt: consentReceipt, setReceipt: setConsentReceipt }),
+    [consentDismissed, consentReceipt],
+  );
+  // end S10-A1
   return (
     <ProviderAnnounceContext.Provider value={once}>
     <ConsentRetryContext.Provider value={consentRetry} /* S9-F12 */>
+    <ConsentStateContext.Provider value={consentState} /* S10-A1 */>
       {children}
       {!announce && snapshot?.axes.provider ? (
         <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region data-provider-live>
           {fallback}
         </div>
       ) : null}
+    </ConsentStateContext.Provider>
     </ConsentRetryContext.Provider>
     </ProviderAnnounceContext.Provider>
   );
@@ -672,12 +682,30 @@ interface ConsentReceipt {
   revision: number;
 }
 
+// S10-A1 (F11-03)
+interface ConsentState {
+  dismissed: readonly string[];
+  dismiss: (key: string) => void;
+  receipt: ConsentReceipt | null;
+  setReceipt: (receipt: ConsentReceipt) => void;
+}
+/** The consent card state the shell's provider scope holds for every mount; null outside a shell (each mount keeps its own). */
+const ConsentStateContext = createContext<ConsentState | null>(null);
+// end S10-A1
+
 function ProviderConversationBody({ snapshot, sessionId }: { snapshot: SessionSnapshot; sessionId: string }) {
   const conversation = useConversation();
   const failure = conversation.projection.lastFailure;
   const model = consentCardModel(snapshot.axes.provider, snapshot.pending_attention, failure ? { attemptId: failure.attemptId, code: failure.payload.code } : null);
-  const [dismissed, setDismissed] = useState<readonly string[]>([]);
-  const [receipt, setReceipt] = useState<ConsentReceipt | null>(null);
+  // S10-A1 (F11-03): the shell's shared state when there is one (inline and Expand show the same card state), else this mount's own.
+  const shared = useContext(ConsentStateContext);
+  const [ownDismissed, setOwnDismissed] = useState<readonly string[]>([]);
+  const [ownReceipt, setOwnReceipt] = useState<ConsentReceipt | null>(null);
+  const dismissed = shared ? shared.dismissed : ownDismissed;
+  const receipt = shared ? shared.receipt : ownReceipt;
+  const setReceipt = shared ? shared.setReceipt : setOwnReceipt;
+  const dismiss = (key: string) => (shared ? shared.dismiss(key) : setOwnDismissed((current) => [...current, key]));
+  // end S10-A1
   /* A receipt belongs to the card it answered; a new ask (another attempt, profile or class set) gets its own card. */
   const activeReceipt = receipt && (model === null || model.key === receipt.model.key) ? receipt : null;
   const shownModel = activeReceipt?.model ?? (model && !dismissed.includes(model.key) ? model : null);
@@ -713,7 +741,7 @@ function ProviderConversationBody({ snapshot, sessionId }: { snapshot: SessionSn
           sessionId={sessionId}
           receipt={activeReceipt}
           onReceipt={setReceipt}
-          onNotNow={() => setDismissed((current) => [...current, shownModel.key])}
+          onNotNow={() => dismiss(shownModel.key)}
           retry={retry}
         />
       ) : null}

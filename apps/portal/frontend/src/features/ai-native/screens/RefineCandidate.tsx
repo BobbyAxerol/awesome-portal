@@ -124,6 +124,7 @@ import { DiffView } from "./DiffView";
 import { InteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SourceEditor } from "./SourceEditor";
+import { PreviewReceiptCard } from "./WritePathA"; // S10-A1 (F7-19)
 import { Composer, Kv, LayerGroup, LayerRow, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 // S5-A1 · `Prepare experiment` (experiments.prepare → 04 Verify)
 import { experimentsApi } from "../api/experimentsClient";
@@ -1186,6 +1187,18 @@ export function RefineCandidate() {
         }
         return null;
       })}
+      {/* S10-A1 (F7-19): the agent's preview.request cards of this draft, from the conversation (the status at request; the list says which one is current). */}
+      {(projection.authoringCards ?? [])
+        .filter((item) => item.card.kind === "PREVIEW_RECEIPT" && (draftId === null || item.card.draft_id === draftId))
+        .map((item) => (
+          <div key={item.key} className="an-msg" data-entry="preview-receipt">
+            <div className="who">
+              <span className="agent">agent · {item.toolName}</span>
+              <span>{time(item.atUtcMs)}</span>
+            </div>
+            <PreviewReceiptCard card={item.card} current={item.card.kind === "PREVIEW_RECEIPT" && item.card.preview_id === facts.currentId} running={item.card.kind === "PREVIEW_RECEIPT" && item.card.preview_id === facts.runningId} />
+          </div>
+        ))}
       {receiptEntries.map((item) => (
         <div key={item.key} className="an-msg" data-entry="receipt">
           <div className="who">

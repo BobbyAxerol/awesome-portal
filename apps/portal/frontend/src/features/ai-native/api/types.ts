@@ -409,3 +409,26 @@ export type AttemptUsage = S["AttemptUsage"];
 export type TaskUsage = S["TaskUsage"];
 export type UsageCounters = S["UsageCounters"];
 // end S8-A1
+
+// S10-A1 · aliases for the S10 wave-1 contract (B1 live state and control, B2 memory / exposure / profile, C1 send action).
+/** B1 (DX-293): why a snapshot went out of date; ANALYSIS_CHANGED / SELECTION_CHANGED are S10. */
+export type InvalidationReason = S["InvalidationReason"];
+/** B1 (DX-293): the entity an invalidation names (facts for an ETag re-read only). */
+export type InvalidationSubject = S["InvalidationSubject"];
+export type AiNativeAnalysisCancelResult = S["AiNativeAnalysisCancelResult"];
+export type AiNativeViewSelection = S["AiNativeViewSelection"];
+export type AiNativeViewSelectionRequest = S["AiNativeViewSelectionRequest"];
+/** B2 (BR-33, DX-295): the acceptance of an AGENT proposal on a record. */
+export type AiNativeRecordAccepted = S["AiNativeRecordAccepted"];
+export type AiNativeRecordAcceptance = S["AiNativeRecordAcceptance"];
+/** B2 (BR-84): core idea / invariants. */
+export type AiNativeCoreEntry = S["AiNativeCoreEntry"];
+export type AiNativeProfileCore = S["AiNativeProfileCore"];
+export type AiNativeCoreEntryCreateRequest = S["AiNativeCoreEntryCreateRequest"];
+export type AiNativeCoreApproveRequest = S["AiNativeCoreApproveRequest"];
+export type AiNativeCoreApproveResult = S["AiNativeCoreApproveResult"];
+/** B2 (BR-31): guide v1.1 §17.6 facts of an exposure row (CONTEXT_V1). */
+export type AiNativeExposureFacts = S["AiNativeExposureFacts"];
+/** C1 (BR-94): the user action a send came from. */
+export type MessageSendActionId = NonNullable<S["MessageSendRequest"]["action_id"]>;
+// end S10-A1

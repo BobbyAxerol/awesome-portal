@@ -8,7 +8,10 @@
  * its ETag: a `304` keeps the copy in hand, and a `304` with no copy held is
  * read again without a validator (never an empty document).
  *
- * The one poll loop (BR-40: there is no SSE for analysis transitions): an
+ * The one poll loop (BR-40: before S10 there was no SSE for analysis
+ * transitions; S10-A1: an analysis whose session stream is open and whose
+ * server announces attempt moves, `snapshot.invalidated` ANALYSIS_CHANGED
+ * with a subject, is read on that event instead, `state/live.ts`): an
  * analysis whose newest attempt is QUEUED or RUNNING is read again with
  * `If-None-Match`, 1 s → 2 s → 4 s → 5 s while the answer does not change
  * (a `304` or the same `etag`), back to 1 s when it does, and not at all once
@@ -25,6 +28,7 @@ import { analysisApi, BARS_PAGE_MAX } from "../api/analysisClient";
 import { aiNativeApi, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { AiNativeAnalysis, AiNativeAnalysisListPage, AiNativeBarsPage, AiNativeExposurePage, AiNativeMarketBinding } from "../api/types";
+import { liveCovers } from "./live"; // S10-A1
 import { isActive, pollDelay } from "./writeIndicator";
 
 /** A revalidated copy plus how many reads in a row returned it unchanged (the poll back-off). */
@@ -101,18 +105,28 @@ export function useSessionAnalyses(actor: string, workspaceKey: string, sessionI
   );
 }
 
-const ANALYSIS_POLL: ReadOptions<AiNativeAnalysis> = {
-  refetchInterval: (data) => (data && isActive(data.body) ? pollDelay(data.unchanged) : false),
-  same: (held, next) => held.etag === next.etag,
-};
+/**
+ * The poll of one analysis: while its newest attempt is QUEUED or RUNNING,
+ * unless an event covers it (S10-A1: the session's stream is open and the
+ * server announced an attempt move in this session; a closed stream re-reads
+ * it, which puts the poll back).
+ */
+export function analysisPoll(client: QueryClient, actor: string, workspaceKey: string): ReadOptions<AiNativeAnalysis> {
+  return {
+    refetchInterval: (data) =>
+      data && isActive(data.body) && !liveCovers(client, actor, workspaceKey, data.body.session_id, "ANALYSIS_ATTEMPT") ? pollDelay(data.unchanged) : false,
+    same: (held, next) => held.etag === next.etag,
+  };
+}
 
 /** One analysis, polled while its newest attempt is QUEUED or RUNNING, never after it is terminal. */
 export function useAnalysisRead(actor: string, workspaceKey: string, analysisId: string | null) {
+  const client = useQueryClient();
   return useRevalidated<AiNativeAnalysis>(
     aiNativeKeys.analysis(actor, workspaceKey, analysisId ?? "@none"),
     analysisId !== null,
     (etag, signal) => analysisApi.get(analysisId as string, { etag, signal }),
-    ANALYSIS_POLL,
+    analysisPoll(client, actor, workspaceKey),
   );
 }
 
@@ -125,7 +139,7 @@ export function useAnalysesRead(actor: string, workspaceKey: string, analysisIds
   const client = useQueryClient();
   const results = useQueries({
     queries: analysisIds.map((id) =>
-      readOptions<AiNativeAnalysis>(client, aiNativeKeys.analysis(actor, workspaceKey, id), true, (etag, signal) => analysisApi.get(id, { etag, signal }), ANALYSIS_POLL),
+      readOptions<AiNativeAnalysis>(client, aiNativeKeys.analysis(actor, workspaceKey, id), true, (etag, signal) => analysisApi.get(id, { etag, signal }), analysisPoll(client, actor, workspaceKey)),
     ),
   });
   return results.flatMap((result) => (result.data ? [result.data.body] : []));

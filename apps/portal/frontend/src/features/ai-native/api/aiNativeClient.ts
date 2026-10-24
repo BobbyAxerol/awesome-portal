@@ -57,6 +57,15 @@ import type {
   AiNativeReadout,
   AiNativeRecordRetraction,
   AiNativeRecordRetractRequest,
+  // S10-A1
+  AiNativeCoreApproveRequest,
+  AiNativeCoreApproveResult,
+  AiNativeCoreEntry,
+  AiNativeCoreEntryCreateRequest,
+  AiNativeRecordAcceptance,
+  AiNativeViewSelection,
+  AiNativeViewSelectionRequest,
+  // end S10-A1
   AiNativeResearchLineage,
   AiNativeReviewAttempt,
   AiNativeReviewAttemptReceipt,
@@ -395,8 +404,33 @@ export const memoryApi = {
   /** `POST decisions/{id}/accept` (`decisions.accept`, user only, 06) — CAS on the profile revision; 409 keeps the merge view. */
   acceptDecision: (decisionId: string, body: AiNativeDecisionAcceptRequest, signal?: AbortSignal) =>
     memoryWrite<AiNativeDecisionAcceptResult>(`${AI_NATIVE_API}/decisions/${seg(decisionId)}/accept`, body, signal),
+
+  // S10-A1 (S10-B2, DX-295): user routes only, never called from a model answer.
+  /** `aiNativeProfileRecordAcceptV1` (`records.accept`) — the owner accepts one AGENT PROPOSED observation or assessment, once; 409 RECORD_NOT_ACCEPTABLE. */
+  acceptRecord: (recordId: string, idempotencyKey: string, signal?: AbortSignal) =>
+    memoryWrite<AiNativeRecordAcceptance>(`${AI_NATIVE_API}/profile-records/${seg(recordId)}/accept`, { idempotency_key: idempotencyKey }, signal),
+
+  /** `aiNativeProfileCoreEntryCreateV1` — one USER draft core idea or invariant; not a profile fact until an approval names it. */
+  createCoreEntry: (alphaId: string, body: AiNativeCoreEntryCreateRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeCoreEntry>(`${AI_NATIVE_API}/profiles/${seg(alphaId)}/core-entries`, body, signal),
+
+  /** `aiNativeProfileCoreApproveV1` (`profile_core.approve`) — the whole set against the core revision read (CAS; 409 CORE_REVISION_CONFLICT). */
+  approveCore: (alphaId: string, body: AiNativeCoreApproveRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeCoreApproveResult>(`${AI_NATIVE_API}/profiles/${seg(alphaId)}/core/approve`, body, signal),
+  // end S10-A1
 } as const;
 // end S7-A2
+
+// S10-A1
+/**
+ * S10-B1 (BR-78) `aiNativeViewSelectionSetV1` — the user's selection of an experiment / node in this view context, stored
+ * append-only so the next turn's context names it (`UI_SELECTION`, ids only); a repeat writes nothing (`replayed`).
+ */
+export const selectionApi = {
+  set: (sessionId: string, viewContextId: string, body: AiNativeViewSelectionRequest, signal?: AbortSignal) =>
+    write<AiNativeViewSelection>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/view-contexts/${seg(viewContextId)}/selection`, "POST", body, signal),
+} as const;
+// end S10-A1
 
 // S8-A1
 /* ------------------------------------------------- S8 · ANX-08 (S8_COMMON)

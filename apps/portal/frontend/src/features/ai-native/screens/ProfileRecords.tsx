@@ -23,6 +23,13 @@
  * appears only when the caller passes `actions` (the readout flag is on):
  * without it the S2 cards render byte for byte.
  *
+ * S10-A1 (DX-295, S10-B2): an AGENT record still PROPOSED is drawn as a
+ * proposal (`agent proposal` chip) with `Accept proposal` (`records.accept`,
+ * user only, confirmation dialog) beside Retract; an accepted record keeps
+ * its body and shows the acceptance row; the core idea and the invariants
+ * have their own panel (approved set, drafts, one CAS approval). Both appear
+ * only when the caller passes the S10 actions.
+ *
  * What this component never does: accept a decision, upgrade an assessment,
  * or count anything into a verdict.
  */
@@ -33,6 +40,8 @@ import type { AiNativeRefusal } from "../api/aiNativeRefusal";
 import type {
   ActionAffordance,
   AiNativeAlphaProfile,
+  AiNativeCoreEntry,
+  AiNativeProfileCore,
   AiNativeAssessment,
   AiNativeDecision,
   AiNativeDecisionProposedEffects,
@@ -46,6 +55,31 @@ import { c06Text } from "../state/readResults";
 import { NO_EFFECTS, REVIEW_DECISION, REVIEW_DECISION_TITLE, ROLE_WORD } from "../state/readout";
 import { timestampText } from "./EvidenceCard";
 import { Kv } from "./StartResearch";
+// S10-A1
+import {
+  ACCEPT_KEEP,
+  ACCEPT_LABEL,
+  ACCEPT_TITLE,
+  acceptable,
+  acceptedText,
+  AGENT_PROPOSAL,
+  approvedSelection,
+  CORE_ADD,
+  CORE_ADD_TITLE,
+  CORE_APPROVE,
+  CORE_APPROVE_TITLE,
+  CORE_HEAD,
+  CORE_NO_TEXT,
+  coreCandidates,
+  coreIdeaText,
+  coreRevisionText,
+  INVARIANTS_MAX,
+  invariantTexts,
+  type AcceptableRecord,
+  type CoreSelection,
+  type ProfileWrites,
+} from "../state/profileWrites";
+// end S10-A1
 
 function refText(ref: AiNativeProfileRef): string {
   const parts = [ref.operation_id, ref.ref.run_id, ref.ref.lane, ref.ref.revision].filter((part) => part !== undefined);
@@ -81,6 +115,7 @@ export function ObservationCard({ record, actions }: { record: AiNativeObservati
         <span className="an-chip" title="review status of this observation">
           {record.review_status === "PROPOSED" ? "proposed" : "recorded"}
         </span>
+        <ProposalChip record={record} />
       </div>
       <div className="ab">
         <Kv k="finding" v={record.assertion} width={104} />
@@ -123,6 +158,7 @@ export function AssessmentCard({ record, actions }: { record: AiNativeAssessment
         <span className="an-chip" title="review status · an AI draft keeps PROPOSED beside the evidence status">
           review · {record.review_status}
         </span>
+        <ProposalChip record={record} />
       </div>
       <div className="ab">
         <Kv k="hypothesis" v={record.hypothesis} width={104} />
@@ -208,6 +244,14 @@ export type ProfileRecord = AiNativeObservation | AiNativeAssessment | AiNativeD
 export interface RecordActions {
   /** The signed-in actor: only their records offer Retract (the server checks again). */
   actor: string;
+  // S10-A1 (DX-295): the user's acceptance of an AGENT proposal; absent → no Accept control (the S7 cards).
+  /** The snapshot's `records.accept` affordance (null when not offered). */
+  acceptAffordance?: ActionAffordance | null;
+  onAccept?: (record: AcceptableRecord) => Promise<AiNativeRefusal | null>;
+  /** The snapshot's `profile_core.approve` affordance and the writes behind it; absent → the core panel reads only. */
+  coreAffordance?: ActionAffordance | null;
+  coreWrites?: ProfileWrites;
+  // end S10-A1
   /** The snapshot's `records.retract` affordance (null when not offered). */
   retractAffordance: ActionAffordance | null;
   onRetract: (record: ProfileRecord, reason: string) => Promise<AiNativeRefusal | null>;
@@ -260,10 +304,22 @@ export function RecordFoot({ record, actions }: { record: ProfileRecord; actions
       </div>
     );
   }
-  if (!actions || !retractable(record, actions.actor)) return null;
+  /* S10-A1: the acceptance row of an accepted proposal, and Accept on a proposal still open. */
+  const acceptedRow = record.kind !== "DECISION" && record.accepted ? <AcceptedRow accepted={record.accepted} recordId={record.record_id} /> : null;
+  const accept = actions?.onAccept && record.kind !== "DECISION" && acceptable(record) ? <AcceptControl record={record} affordance={actions.acceptAffordance ?? null} onAccept={actions.onAccept} /> : null;
+  if (!actions || !retractable(record, actions.actor)) {
+    return acceptedRow || accept ? (
+      <div className="an-record-foot">
+        {acceptedRow}
+        {accept}
+      </div>
+    ) : null;
+  }
   const state = actionState(actions.retractAffordance, "retract is not offered in this session");
   return (
     <div className="an-record-foot">
+      {acceptedRow}
+      {accept}
       <button
         type="button"
         className="an-btn quiet"
@@ -366,6 +422,236 @@ function RetractDialog({
 }
 /* end S7-A2 */
 
+/* ------------------------------------------------------------ S10-A1 parts */
+
+/** `agent proposal` on an AGENT record still PROPOSED (presentation; the review status is the server's). */
+function ProposalChip({ record }: { record: AiNativeObservation | AiNativeAssessment }) {
+  if (!acceptable(record)) return null;
+  return (
+    <span className="an-chip gold" title={`${AGENT_PROPOSAL} · written by the agent · yours only once you accept it`} data-agent-proposal={record.record_id}>
+      {AGENT_PROPOSAL}
+    </span>
+  );
+}
+
+function AcceptedRow({ accepted, recordId }: { accepted: NonNullable<AiNativeObservation["accepted"]>; recordId: string }) {
+  const text = acceptedText(accepted, timestampText);
+  return (
+    <div className="mono an-note" data-accepted={recordId} title={`${text} · the agent's body is kept as written`}>
+      {text}
+    </div>
+  );
+}
+
+/** Accept on one proposal: the affordance decides; the dialog asks once; nothing reads accepted before the receipt. */
+function AcceptControl({ record, affordance, onAccept }: { record: AcceptableRecord; affordance: ActionAffordance | null; onAccept: (record: AcceptableRecord) => Promise<AiNativeRefusal | null> }) {
+  const [open, setOpen] = useState(false);
+  const reasonId = useId();
+  const state = actionState(affordance, "accept is not offered in this session");
+  return (
+    <>
+      <button
+        type="button"
+        className="an-btn quiet"
+        disabled={!state.enabled}
+        aria-describedby={state.reason ? reasonId : undefined}
+        title={`${ACCEPT_TITLE} · ${record.record_id}`}
+        onClick={() => setOpen(true)}
+        data-accept={record.record_id}
+      >
+        {ACCEPT_LABEL}
+      </button>
+      {state.reason ? (
+        <span id={reasonId} className="an-reason mono" data-reason>
+          {ACCEPT_LABEL} · {state.reason}
+        </span>
+      ) : null}
+      {open ? <AcceptDialog record={record} onAccept={onAccept} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function AcceptDialog({ record, onAccept, onClose }: { record: AcceptableRecord; onAccept: (record: AcceptableRecord) => Promise<AiNativeRefusal | null>; onClose: () => void }) {
+  const panel = useRef<HTMLDivElement | null>(null);
+  const safe = useRef<HTMLButtonElement | null>(null);
+  const [refusal, setRefusal] = useState<AiNativeRefusal | null>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    safe.current?.focus();
+    return () => {
+      if (opener && opener.isConnected) opener.focus();
+    };
+  }, []);
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    trapTab(event, panel.current);
+  };
+  const submit = async () => {
+    if (pending) return;
+    setPending(true);
+    try {
+      const refused = await onAccept(record);
+      if (refused === null) onClose();
+      else setRefusal(refused);
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <div className="an-expand an-confirm" data-confirm={ACCEPT_LABEL}>
+      <div className="an-expand-backdrop" onClick={onClose} aria-hidden="true" />
+      <div ref={panel} className="an-confirm-panel" role="dialog" aria-modal="true" aria-label={ACCEPT_LABEL} onKeyDown={onKeyDown}>
+        <div className="an-confirm-title mono">{`${ACCEPT_LABEL} ${record.record_id} · ${record.kind}`}</div>
+        <div className="an-confirm-line mono">records it as yours · the agent's body is kept as written · evidence is unchanged</div>
+        {refusal ? (
+          <div className="an-reason mono" role="alert" data-accept-refusal>
+            not accepted · {refusal.message}
+          </div>
+        ) : null}
+        <div className="an-verify-actions">
+          <button ref={safe} type="button" className="an-btn primary" onClick={onClose} data-confirm-safe>
+            {ACCEPT_KEEP}
+          </button>
+          <button type="button" className="an-btn quiet" disabled={pending} aria-busy={pending || undefined} onClick={() => void submit()} data-confirm-go>
+            {ACCEPT_LABEL}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The core idea and invariants of the alpha (S10-B2 BR-84): the approved set
+ * as published (or `NOT_RECORDED`), the drafts written since, a selection
+ * that starts from the approved set, and one approval against the revision
+ * read. Writes appear only with the caller's `writes` and the snapshot's
+ * `profile_core.approve` affordance.
+ */
+export function CorePanel({ core, approveAffordance, writes }: { core: AiNativeProfileCore; approveAffordance: ActionAffordance | null; writes?: ProfileWrites }) {
+  const [selection, setSelection] = useState<CoreSelection>(() => approvedSelection(core));
+  const revision = core.core_revision;
+  /* A new approved revision restarts the selection from it; a re-read of the same revision keeps the user's ticks. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setSelection(approvedSelection(core)), [revision]);
+  const [kind, setKind] = useState<AiNativeCoreEntry["kind"]>("CORE_IDEA");
+  const [text, setText] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const reasonId = useId();
+  const groupName = useId();
+  const state = actionState(approveAffordance, "core approval is not offered in this session", pending ? "one request per click" : null);
+  const candidates = coreCandidates(core);
+  const idea = coreIdeaText(core);
+  const toggleInvariant = (entryId: string) =>
+    setSelection((current) =>
+      current.invariants.includes(entryId) ? { ...current, invariants: current.invariants.filter((id) => id !== entryId) } : { ...current, invariants: [...current.invariants, entryId] },
+    );
+  const save = async () => {
+    if (!writes || pending) return;
+    if (text.trim().length === 0) {
+      setNote(CORE_NO_TEXT);
+      return;
+    }
+    setPending(CORE_ADD);
+    setNote(null);
+    try {
+      const refused = await writes.createCoreEntry({ kind, text: text.trim() });
+      if (refused) setNote(`not saved · ${refused.message}`);
+      else setText("");
+    } finally {
+      setPending(null);
+    }
+  };
+  const approve = async () => {
+    if (!writes || pending) return;
+    setPending(CORE_APPROVE);
+    setNote(null);
+    try {
+      const refused = await writes.approveCore(revision, selection);
+      if (refused) setNote(`not approved · ${refused.refusal.message}${refused.currentRevision ? ` · current ${refused.currentRevision}` : ""}`);
+    } finally {
+      setPending(null);
+    }
+  };
+  return (
+    <div className="an-acard" data-core-panel={core.core_revision ?? "NOT_RECORDED"}>
+      <div className="ah">
+        <span className="an-chip teal">{CORE_HEAD}</span>
+        <span className="t mono" title="core revision · one gapless chain per alpha">
+          {coreRevisionText(core, timestampText)}
+        </span>
+      </div>
+      <div className="ab">
+        <Kv k="core idea" v={idea.v} absent={idea.absent} width={104} />
+        {invariantTexts(core).map((row, index) => (
+          <Kv key={`${row.v}-${index}`} k="invariant" v={row.v} absent={row.absent} width={104} />
+        ))}
+      </div>
+      {writes ? (
+        <div className="af an-core-edit" data-core-edit>
+          {candidates.length > 0 ? (
+            <fieldset className="an-core-choices">
+              <legend className="an-lbl">approve these</legend>
+              {candidates.map((entry) =>
+                entry.kind === "CORE_IDEA" ? (
+                  <label key={entry.entry_id} className="mono an-note" data-core-choice={entry.entry_id}>
+                    <input type="radio" name={groupName} checked={selection.coreIdea === entry.entry_id} onChange={() => setSelection((current) => ({ ...current, coreIdea: entry.entry_id }))} />
+                    {` core idea · ${entry.text} · ${entry.entry_id}`}
+                  </label>
+                ) : (
+                  <label key={entry.entry_id} className="mono an-note" data-core-choice={entry.entry_id}>
+                    <input
+                      type="checkbox"
+                      checked={selection.invariants.includes(entry.entry_id)}
+                      disabled={!selection.invariants.includes(entry.entry_id) && selection.invariants.length >= INVARIANTS_MAX}
+                      title={!selection.invariants.includes(entry.entry_id) && selection.invariants.length >= INVARIANTS_MAX ? `at most ${INVARIANTS_MAX} invariants per approval` : undefined}
+                      onChange={() => toggleInvariant(entry.entry_id)}
+                    />
+                    {` invariant · ${entry.text} · ${entry.entry_id}`}
+                  </label>
+                ),
+              )}
+            </fieldset>
+          ) : null}
+          <label className="an-lesson-field">
+            <span className="an-lbl">new entry</span>
+            <select value={kind} onChange={(event) => setKind(event.target.value === "INVARIANT" ? "INVARIANT" : "CORE_IDEA")}>
+              <option value="CORE_IDEA">core idea</option>
+              <option value="INVARIANT">invariant</option>
+            </select>
+            <textarea rows={2} maxLength={1000} value={text} onChange={(event) => setText(event.target.value)} />
+          </label>
+          <div className="an-verify-actions">
+            <button type="button" className="an-btn quiet" disabled={!state.enabled} aria-describedby={state.reason ? reasonId : undefined} aria-busy={pending === CORE_ADD || undefined} title={CORE_ADD_TITLE} onClick={() => void save()} data-core-add>
+              {CORE_ADD}
+            </button>
+            <button type="button" className="an-btn accent" disabled={!state.enabled} aria-describedby={state.reason ? reasonId : undefined} aria-busy={pending === CORE_APPROVE || undefined} title={`${CORE_APPROVE_TITLE} · against ${revision ?? "no revision yet"}`} onClick={() => void approve()} data-core-approve>
+              {CORE_APPROVE}
+            </button>
+            {state.reason ? (
+              <span id={reasonId} className="an-reason mono" data-reason>
+                {CORE_APPROVE} · {state.reason}
+              </span>
+            ) : null}
+          </div>
+          {note ? (
+            <div className="an-reason mono" role="alert" data-core-note>
+              {note}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+/* end S10-A1 */
+
 /** The profile's three lists, newest first as published; a cut page says what was not loaded. */
 export function ProfileRecords({ profile, actions }: { profile: AiNativeAlphaProfile; actions?: RecordActions }) {
   const empty = profile.observations.length === 0 && profile.assessments.length === 0 && profile.decisions.length === 0;
@@ -379,6 +665,8 @@ export function ProfileRecords({ profile, actions }: { profile: AiNativeAlphaPro
         </span>
       </div>
       {empty ? <div className="txt an-absent">no observation, assessment or decision recorded for this alpha</div> : null}
+      {/* S10-A1: the core panel, only when the server publishes `core` (readout flag on). */}
+      {profile.core !== undefined ? <CorePanel core={profile.core} approveAffordance={actions?.coreAffordance ?? null} writes={actions?.coreWrites} /> : null}
       {profile.observations.map((record) => (
         <ObservationCard key={record.record_id} record={record} actions={actions} />
       ))}

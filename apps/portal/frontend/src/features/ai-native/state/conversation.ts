@@ -49,6 +49,7 @@ import type {
   AiNativePreviewReceiptCard, // S4-A1
   AiNativeProposalCard, // S4-A1
   AiNativeEvidenceCard,
+  AiNativeExperimentPlanCard, // S10-A1
   AiNativeReadReceipt,
   Interaction,
   RuntimeLabel,
@@ -145,6 +146,25 @@ export interface AuthoringCardEntry {
 }
 // end S4-A1
 
+// S10-A1 (F8-06): the agent's experiment plan cards (`experiments.prepare` / steer tools), drawn on 04 beside the plan read.
+/** One EXPERIMENT_PLAN card, at the sequence of the `tool.call.completed` that carried it. */
+export interface PlanCardEntry {
+  /** `plan:<tool_call_id>`. */
+  key: string;
+  toolCallId: string;
+  toolName: string;
+  card: AiNativeExperimentPlanCard;
+  sequence: number;
+  atUtcMs: number;
+}
+
+/** The experiment plan card a `tool.call.completed` payload carries, when it carries one. */
+export function planCardOf(payload: ToolCallCompletedPayload): AiNativeExperimentPlanCard | null {
+  const card = payload.card as { kind?: string } | undefined | null;
+  return card !== undefined && card !== null && card.kind === "EXPERIMENT_PLAN" ? (card as AiNativeExperimentPlanCard) : null;
+}
+// end S10-A1
+
 /** The last stopped or failed attempt, while no later attempt started. `turnId` is the AGENT turn a retry targets. */
 export interface RecoverPoint {
   turnId: string | null;
@@ -170,6 +190,8 @@ export interface ConversationProjection {
   analysisReceipts: AnalysisReceiptEntry[];
   /** S4-A1: proposal and preview receipt cards in the order their tool calls completed. */
   authoringCards: AuthoringCardEntry[];
+  /** S10-A1 (F8-06): experiment plan cards in the order their tool calls completed (optional: older projections lack it). */
+  planCards?: PlanCardEntry[];
   activity: ActivityRow[];
   /** The most recent failed attempt, while no later turn superseded it. */
   lastFailure: (RecoverPoint & { payload: TurnFailedPayload }) | null;
@@ -189,6 +211,7 @@ export const EMPTY_PROJECTION: ConversationProjection = {
   receipts: [],
   analysisReceipts: [],
   authoringCards: [],
+  planCards: [], // S10-A1
   activity: [],
   lastFailure: null,
   lastCancelled: null,
@@ -526,6 +549,15 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
         };
       }
       // end S4-A1
+      // S10-A1 (F8-06)
+      const plan = planCardOf(payload);
+      if (plan !== null && !(next.planCards ?? []).some((entry) => entry.toolCallId === payload.tool_call_id)) {
+        next = {
+          ...next,
+          planCards: [...(next.planCards ?? []), { key: `plan:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, toolName: payload.name, card: plan, sequence: event.sequence, atUtcMs: event.created_at_utc_ms }],
+        };
+      }
+      // end S10-A1
       break;
     }
     case "interaction.answered": {

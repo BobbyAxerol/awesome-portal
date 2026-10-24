@@ -114,6 +114,13 @@ function knownValue(known: Record<string, true>, value: unknown): value is strin
 }
 // end S9-F12
 
+// S10-A1 (F13-03)
+/** The review axis as a row value: the server's value when this client knows it, else the typed `unknown state` words (raw value in the title only). */
+export function reviewAxisText(value: unknown): { text: string; known: boolean } {
+  return knownValue(KNOWN_REVIEW, value) ? { text: value, known: true } : { text: UNKNOWN_STATE_VALUE, known: false };
+}
+// end S10-A1
+
 export function taskChip(state: string | null): AxisChip {
   if (state === null) {
     return { axis: "task", label: "task", value: "none yet", tone: "grey", absent: true, title: "no task in this session yet" };

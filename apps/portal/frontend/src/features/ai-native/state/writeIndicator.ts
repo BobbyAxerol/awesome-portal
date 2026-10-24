@@ -70,8 +70,12 @@ export const COLD_TITLES = {
 } as const;
 /** DX-99 / DX-86: a control that exists on the page but not in this wave, disabled with its typed reason. */
 export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";
-/** Path B `Draft a source from this` (AnalysisCard) is still not offered: S4-A1 enables only the Path A cold entry, card and dock. */
-export const DRAFTS_IN_S4 = `${NOT_IN_WAVE} · drafts and source proposals arrive in S4`;
+/**
+ * Path B `Draft a source from this` (AnalysisCard). S10-A1 (F7-15): drafts exist since S4, but no draft origin names an
+ * analysis (`AiNativeDraftOriginRequest` is BLANK / TEMPLATE / PARENT_REVISION / REGISTERED_VERSION), so a draft made here
+ * would carry no link to it; the reason says where a draft starts instead. The export keeps its S3 name for the importers.
+ */
+export const DRAFTS_IN_S4 = "NO_ANALYSIS_ORIGIN · a draft cannot cite an analysis yet · start one from Blank study or a template above";
 export const DOCK_STATUS_UNBOUND = "source UNBOUND · no draft";
 export const INPUTS_NA = "Inputs · NOT_APPLICABLE · no source pinned";
 export const PLOTS_NA = "plot binding · NOT_APPLICABLE · no source pinned";
@@ -88,6 +92,24 @@ export const TIMED_OUT_CHIP = "analysis timed out";
 export const TRUNCATED_CHIP = "output truncated";
 export const RESOURCE_REASON = "RESOURCE_UNAVAILABLE · queue or rescope";
 export const RERUN_LABEL = "Rerun · same binding";
+// S10-A1 (BR-43 / DX-294): cancel the newest attempt of an analysis; the server answers, the card shows its document.
+export const CANCEL_ANALYSIS_LABEL = "Cancel analysis";
+export const CANCEL_ANALYSIS_TITLE = "cancels the newest attempt · a queued one never runs · a running one is stopped by the runner · earlier output kept";
+export const CANCEL_ANALYSIS_IDLE = "no queued or running attempt · nothing to cancel";
+
+/** The receipt line of a cancel, verbatim outcome first; the card's status chip is the server's document, not this line. */
+export function cancelOutcomeText(result: { outcome: string; attempt_ordinal: number; replayed: boolean }): string {
+  const words =
+    result.outcome === "CANCELLED"
+      ? "the queued attempt will not run · its slot is released"
+      : result.outcome === "CANCEL_REQUESTED"
+        ? "stop sent to the runner · the attempt ends when the worker reports it"
+        : result.outcome === "ALREADY_CANCELLED"
+          ? "already cancelled · nothing changed"
+          : "outcome not supported by this client · read the card status";
+  return `${result.outcome} · attempt ${result.attempt_ordinal} · ${words}${result.replayed ? " · replayed" : ""}`;
+}
+// end S10-A1
 export const LEVEL_E1 = "E1 · exploratory analysis";
 export const AUTHORITY_E1 = "Exploratory analysis";
 export const SOURCE_NOT_NEEDED = "UNBOUND · not needed for E1";

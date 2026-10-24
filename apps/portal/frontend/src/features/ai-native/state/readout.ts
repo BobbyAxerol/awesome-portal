@@ -39,6 +39,7 @@ import type {
   AiNativeReviewState,
 } from "../api/types";
 import { c06Text } from "./researchEvidence";
+import { reviewAxisText } from "./axes"; // S10 lead (F13-03)
 import { runLabel } from "./verify";
 
 /* ------------------------------------------------------------ the flags */
@@ -370,7 +371,8 @@ export function reviewRow(readout: AiNativeReadout, state: AiNativeReviewState):
   const review = readout.review;
   const attempt = review.review_id ? ` · ${review.review_id} · attempt ${review.ordinal ?? "not numbered"}` : "";
   const budget = ` · attempts used ${review.budget.used} of ${review.budget.limit}`;
-  const words = state === "STALE" ? REVIEW_STALE_LINE : `${state} · ${REVIEW_CHIP[state]?.label ?? state}`;
+  const axis = reviewAxisText(state); // S10 lead (PV14, F13-03): an unknown review state reads the typed words, never the raw value
+  const words = state === "STALE" ? REVIEW_STALE_LINE : axis.known ? `${state} · ${REVIEW_CHIP[state]?.label ?? state}` : axis.text;
   const value = `${words}${attempt}${budget}`;
   return { key: "review", label: "review", value, absent: state !== "READY", title: `${value} · a review never reruns QuantBT` };
 }

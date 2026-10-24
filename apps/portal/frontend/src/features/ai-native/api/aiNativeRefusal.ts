@@ -49,8 +49,13 @@ type Kind =
   | "PROVIDER_MOVED"
 // end S8-A1
   // S9-F12 (F7-07, BR-58): an upstream bad gateway; told by the status, not by the code.
-  | "BAD_GATEWAY";
+  | "BAD_GATEWAY"
 // end S9-F12
+  // S10-A1: analysis cancel (DX-294) and the agent-proposal acceptance (DX-295).
+  | "ALREADY_TERMINAL"
+  | "CANCEL_NOT_AVAILABLE"
+  | "NOT_ACCEPTABLE";
+// end S10-A1
 
 /** Every code the contract declares, each with its kind. Exhaustive by type. */
 const CODES: Record<AiNativeErrorCode, Kind> = {
@@ -224,6 +229,24 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   EGRESS_CLASS_NOT_CONSENTABLE: "INVALID",
   EGRESS_CLASS_INVALID: "INVALID",
   // end S8-A1
+  // S10-A1 (S10-B1 / B2 / C1 codes)
+  /* C1 (BR-94): the send names an action whose flags are off; nothing was written. */
+  AI_NATIVE_SEND_ACTION_NOT_ENABLED: "NOT_ENABLED",
+  /* B1 (BR-43): the attempt ended before the cancel arrived; read it again. */
+  ANALYSIS_ATTEMPT_TERMINAL: "ALREADY_TERMINAL",
+  /* B1 (BR-43, F14-04): no live process here can be signalled. */
+  ANALYSIS_CANCEL_NOT_AVAILABLE: "CANCEL_NOT_AVAILABLE",
+  AI_NATIVE_CONTEXT_V1_NOT_ENABLED: "NOT_ENABLED",
+  /* B1 (BR-78): the selection call names a shape or an object the server refuses. */
+  AI_NATIVE_SELECTION_INVALID: "INVALID",
+  AI_NATIVE_SELECTION_NOT_FOUND: "NOT_FOUND", // neutral 404: the shared denied sentence (F-04)
+  /* B2 (BR-84): a named core entry is the wrong kind or another alpha's. */
+  CORE_ENTRY_INVALID: "INVALID",
+  /* B2 (BR-84): the core moved since the read (CAS). */
+  CORE_REVISION_CONFLICT: "PROFILE_CONFLICT",
+  /* B2 (BR-33): not an AGENT proposal any more (accepted, retracted, a USER record or a decision). */
+  RECORD_NOT_ACCEPTABLE: "NOT_ACCEPTABLE",
+  // end S10-A1
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -274,6 +297,14 @@ const KIND_STATE: Record<Kind, ResearchState["state"]> = {
   /* The module answered 502: an upstream service gave a bad gateway; the code and details.native_status ride along; trying again is allowed. */
   BAD_GATEWAY: "unavailable",
   // end S9-F12
+  // S10-A1
+  /* The attempt is already terminal: read it again, nothing was cancelled. */
+  ALREADY_TERMINAL: "stale",
+  /* No process this server can signal (F14-04): not retryable here. */
+  CANCEL_NOT_AVAILABLE: "terminal",
+  /* The record left the proposal state (accepted, retracted): reload the profile. */
+  NOT_ACCEPTABLE: "stale",
+  // end S10-A1
 };
 
 /** The screen's sentences this module needs beyond the shared Research copy. */
@@ -435,6 +466,24 @@ export const PROVIDER_COPY = {
 } as const;
 // end S8-A1
 
+// S10-A1
+/**
+ * S10-A1 · the S10 wave-1 codes (analysis cancel, selection, send action,
+ * agent-proposal acceptance, core idea / invariants). `[SUY RA]` words: each
+ * says what did not happen and the next valid action, never the server's text.
+ */
+export const S10_COPY = {
+  sendActionNotEnabled: "AI_NATIVE_SEND_ACTION_NOT_ENABLED · this action is not enabled here · nothing was sent · plain chat still works",
+  attemptTerminal: "ANALYSIS_ATTEMPT_TERMINAL · the attempt already ended · nothing was cancelled · the card shows its state",
+  cancelNotAvailable: "ANALYSIS_CANCEL_NOT_AVAILABLE · no live process here can be stopped · nothing was cancelled",
+  contextV1NotEnabled: "context v1 is not enabled here · nothing was read",
+  selectionInvalid: "this selection was refused · nothing was stored",
+  coreEntryInvalid: "CORE_ENTRY_INVALID · an entry is the wrong kind or belongs to another alpha · nothing was approved",
+  coreRevisionConflict: "CORE_REVISION_CONFLICT · the core changed since you read it · reload the profile · nothing was approved",
+  recordNotAcceptable: "RECORD_NOT_ACCEPTABLE · this record is no longer an agent proposal · reload the profile · nothing was accepted",
+} as const;
+// end S10-A1
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -518,6 +567,16 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   EGRESS_CLASS_NOT_CONSENTABLE: PROVIDER_COPY.classNotConsentable,
   EGRESS_CLASS_INVALID: PROVIDER_COPY.classInvalid,
   // end S8-A1
+  // S10-A1
+  AI_NATIVE_SEND_ACTION_NOT_ENABLED: S10_COPY.sendActionNotEnabled,
+  ANALYSIS_ATTEMPT_TERMINAL: S10_COPY.attemptTerminal,
+  ANALYSIS_CANCEL_NOT_AVAILABLE: S10_COPY.cancelNotAvailable,
+  AI_NATIVE_CONTEXT_V1_NOT_ENABLED: S10_COPY.contextV1NotEnabled,
+  AI_NATIVE_SELECTION_INVALID: S10_COPY.selectionInvalid,
+  CORE_ENTRY_INVALID: S10_COPY.coreEntryInvalid,
+  CORE_REVISION_CONFLICT: S10_COPY.coreRevisionConflict,
+  RECORD_NOT_ACCEPTABLE: S10_COPY.recordNotAcceptable,
+  // end S10-A1
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

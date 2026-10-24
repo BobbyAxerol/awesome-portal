@@ -59,7 +59,7 @@ import { aiNativeApi, memoryApi, memoryDetails, newClientKey, NOT_MODIFIED, type
 import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { EvidenceHub } from "../../../research/evidenceClient";
-import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, ContextRef, ReadLane } from "../api/types";
+import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, AiNativeProbeSpecInput, ContextRef, ReadLane } from "../api/types"; // S10-A1: AiNativeProbeSpecInput
 import type { ActivityRow } from "../state/axes";
 import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, readResultsPath, type VerifyEntryState } from "../routes";
 import type { NextEntryState } from "../routes"; // S7-A1
@@ -73,7 +73,7 @@ import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F1
 // S8-A-F1
 import { providerOwnsFailure } from "../state/provider";
 // end S8-A-F1
-import { failureLabel, headerActivity, reasonText, usageLine } from "../state/axes";
+import { failureLabel, headerActivity, reasonText, reviewAxisText, usageLine } from "../state/axes"; // S10-A1: reviewAxisText (F13-03)
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
 import {
@@ -83,6 +83,7 @@ import {
   dockStatusText,
   evidenceView,
   exposureSummary,
+  exposureFactsText, // S10-A1
   hubLaneRead,
   LANE_WORD,
   LANES,
@@ -118,6 +119,9 @@ import type {
   AiNativeReviewState,
 } from "../api/types";
 import { isTransit, useIntentKeys } from "../state/drafts";
+import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
+import { pinnedMarketOf } from "../state/writeIndicator"; // S10-A1 (F5-23)
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S10-A1 (F10-02)
 import {
   AGENT_TEXT,
   PROSE_UNVERIFIED, // S7-A-F1 (a)
@@ -465,11 +469,20 @@ export function ReadResults() {
       setPreparing(true);
       setPrepareRefusal(null);
       try {
-        const plan = await experimentsApi.plan(readout.scope.plan_revision_id);
-        if (plan === NOT_MODIFIED) throw new Error("plan answered 304 with no copy held");
-        const spec = plan.body.spec;
-        const sources = "configs" in spec ? spec.configs.map((config) => config.source) : [spec.source];
-        const source = sources.find((item) => item.kind === "REGISTERED_ALPHA_VERSION" && item.alpha_version_id === versionId) ?? null;
+        // S10-A1 (F10-03): the plan axis now names the head plan's registered source (S10-B1); the plan is read only when the server does not publish it.
+        const axisPlan = snapshot?.axes.plan ?? null;
+        const axisSource = axisPlan !== null && axisPlan.plan_revision_id === readout.scope.plan_revision_id ? axisPlan.registered_source : undefined;
+        let source: AiNativeProbeSpecInput["source"] | null;
+        if (axisSource !== undefined) {
+          source = axisSource !== null && axisSource.alpha_version_id === versionId ? { kind: axisSource.kind, alpha_id: axisSource.alpha_id, alpha_version_id: axisSource.alpha_version_id, digest: axisSource.digest } : null;
+        } else {
+          const plan = await experimentsApi.plan(readout.scope.plan_revision_id);
+          if (plan === NOT_MODIFIED) throw new Error("plan answered 304 with no copy held");
+          const spec = plan.body.spec;
+          const sources = "configs" in spec ? spec.configs.map((config) => config.source) : [spec.source];
+          source = sources.find((item) => item.kind === "REGISTERED_ALPHA_VERSION" && item.alpha_version_id === versionId) ?? null;
+        }
+        // end S10-A1
         if (source === null || source.kind !== "REGISTERED_ALPHA_VERSION") {
           setPrepareRefusal(reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"));
           return;
@@ -495,9 +508,39 @@ export function ReadResults() {
         setPreparing(false);
       }
     },
-    [canPrepare, intentKeys, preparing, readout, registeredVersion, routerNavigate, sessionId],
+    [canPrepare, intentKeys, preparing, readout, registeredVersion, routerNavigate, sessionId, snapshot],
   );
   // end S7-A2
+
+  // S10-A1 (F10-02): `Run this batch` is the 04 route-12 path, offered only when the snapshot offers it for this scope's plan.
+  const batchAffordance = memory ? findAffordance(snapshot?.available_actions, "experiments.dispatch_remaining") : null;
+  const batchPlan = snapshot?.axes.plan ?? null;
+  const batchOffered =
+    batchAffordance !== null && batchAffordance.enabled && batchPlan !== null && batchAffordance.target_ref === batchPlan.plan_revision_id && readout?.scope.plan_revision_id === batchPlan.plan_revision_id;
+  const [batchRunning, setBatchRunning] = useState(false);
+  const runBatch = useCallback(async () => {
+    if (!batchOffered || batchPlan === null || sessionId === null || batchRunning) return;
+    const intent = `dispatch-remaining:${batchPlan.plan_revision_id}`;
+    setBatchRunning(true);
+    setPrepareRefusal(null);
+    try {
+      const answer = await experimentsApi.dispatchRemaining(batchPlan.experiment_id, { plan_revision_id: batchPlan.plan_revision_id, idempotency_key: intentKeys.keyFor(intent) });
+      intentKeys.settle(intent);
+      announce(`${answer.body.label} · ${answer.body.command.command_id} ${answer.body.command.state}${answer.body.dispatch.reason_code ? ` · ${answer.body.dispatch.reason_code}` : ""}`, `dispatch:${answer.body.command.command_id}`);
+      const state: VerifyEntryState = { experiment_id: batchPlan.experiment_id };
+      routerNavigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+    } catch (error) {
+      if (!isTransit(error)) intentKeys.settle(intent);
+      setPrepareRefusal(toAiNativeRefusal(error).message);
+    } finally {
+      setBatchRunning(false);
+    }
+  }, [announce, batchOffered, batchPlan, batchRunning, intentKeys, routerNavigate, sessionId]);
+  // end S10-A1
+
+  // S10-A1 (DX-295): accept an agent proposal, draft and approve the core idea / invariants (user routes; one live region).
+  const profileWrites = useProfileWrites({ actor, workspaceKey, alphaId, sessionId, announce });
+  // end S10-A1
 
   // S9-F12 (F12-A1-4): every hook runs before the neutral early return; a hook below it crashed the page (React error 300) on an unknown session and with the flag off.
   useLaneAnnounce(memory, lanePendingAnnounce, lane, `lane: ${LANE_WORD[lane]} · ${readinessText(view)}`, announce, () => setLanePendingAnnounce(null));
@@ -749,6 +792,12 @@ export function ReadResults() {
         retractAffordance: findAffordance(snapshot?.available_actions, "records.retract"),
         onRetract: retractRecord,
         onReviewDecision: openNextDecision, // S7-A1 (was navigateTo("ai_native_next", decisionId): a decision id is not a session route)
+        // S10-A1 (DX-295)
+        acceptAffordance: findAffordance(snapshot?.available_actions, "records.accept"),
+        onAccept: profileWrites.accept,
+        coreAffordance: findAffordance(snapshot?.available_actions, "profile_core.approve"),
+        coreWrites: profileWrites,
+        // end S10-A1
       }
     : undefined;
   const lessonMemory: LessonMemory | undefined = memory
@@ -964,16 +1013,21 @@ export function ReadResults() {
             <div className="ah">
               <span className="an-chip green">Evidence finding</span>
               <span className="t">Readout · {LANE_WORD[lane]} lane</span>
-              {/* Not a record: the readout is read from receipts, so it carries their source, not a proposal state. */}
-              <span
-                className={`an-chip ${view.receipt?.receipt.source_kind === "FIXTURE" ? "gold" : ""}`.trim()}
-                title="the readout is read from receipts · nothing here is a verdict"
-              >
-                {view.receipt ? evidenceSourceLabel(view.receipt.receipt.source_kind) : view.card ? evidenceSourceLabel(view.card.card.source_kind) : "no read yet"}
+              {/* S10-A1 (F5-20, spec §8.4): the chip reads `proposed`; the receipts' source moves to the `receipt` row below. */}
+              <span className="an-chip an-chip-hollow" title={`${PROPOSED_CHIP} · the readout is read from receipts · nothing here is a verdict`} data-readout-proposed>
+                {PROPOSED_CHIP}
               </span>
             </div>
             <div className="ab">
               <Kv k="scope" v={`${runId} · ${view.revision ?? "revision not published"} · ${LANE_WORD[lane]}`} width={72} />
+              {/* S10-A1 (F5-20): the source label of the receipt the readout is read from. */}
+              <Kv
+                k="receipt"
+                v={view.receipt ? evidenceSourceLabel(view.receipt.receipt.source_kind) : view.card ? evidenceSourceLabel(view.card.card.source_kind) : "no read yet"}
+                absent={!view.receipt && !view.card}
+                title="the source of the receipt this readout is read from"
+                width={72}
+              />
               <Kv k="evidence" v={readinessText(view)} absent={!readable} title="evidence readiness of the selected run and lane" width={72} />
               {conflict ? (
                 <Kv k="lane" v={`${view.code} · ${view.laneState ?? "lane state not published"}`} title="lanes are never combined" width={72} />
@@ -982,7 +1036,7 @@ export function ReadResults() {
               <Kv k="pair" v="INSUFFICIENT_BINDING · one run bound" absent title="comparability needs two bound runs and the experiment compiler" width={72} />
               <Kv
                 k="review"
-                v={`${snapshot?.axes.review ?? "NOT_REQUESTED"}${providerFailed ? " · provider unavailable" : ""}`}
+                v={`${reviewAxisText(snapshot?.axes.review ?? "NOT_REQUESTED").text}${providerFailed ? " · provider unavailable" : ""}`}
                 absent
                 title="review axis of the snapshot · a review never reruns QuantBT"
                 width={72}
@@ -1258,6 +1312,15 @@ export function ReadResults() {
         title="profile revision · the latest accepted decision's revision"
         width={64}
       />
+      {/* S10-A1 (BR-84): the approved core idea and invariants, when the server publishes the profile `core`. */}
+      {profile?.core !== undefined ? (
+        <>
+          <Kv k="core idea" v={coreIdeaText(profile.core).v} absent={coreIdeaText(profile.core).absent} width={64} />
+          {invariantTexts(profile.core).map((row, index) => (
+            <Kv key={`inv-${index}`} k="invariant" v={row.v} absent={row.absent} width={64} />
+          ))}
+        </>
+      ) : null}
       {snapshot && sessionId ? (
         <ModelUsage actor={actor} workspaceKey={workspaceKey} sessionId={sessionId} summary={snapshot.usage_summary} revision={snapshot.snapshot_revision} />
       ) : (
@@ -1286,7 +1349,15 @@ export function ReadResults() {
   );
 
   /* -------------------------------------------------------------- composer */
+  // S10-A1 (F5-23): the 01 chips on 05 too; each is offered only when the session pins what it names, else disabled with its reason.
+  const marketPin = pinnedMarketOf(pins);
+  const sourcePin = sourceRefOf(pins);
   const chips: ComposerChip[] = [
+    { label: "@chart", title: () => (marketPin ? `@chart → ${marketPin} · the pinned market context` : "@chart · UNBOUND · no market context pinned in this session"), on: () => marketPin !== null, offered: () => marketPin !== null },
+    { label: "@source", title: () => (sourcePin ? `@source → ${sourcePin} · the pinned source` : "@source · UNBOUND · no source pinned in this session"), on: () => sourcePin !== null, offered: () => sourcePin !== null },
+    { label: "@indicator", title: () => "@indicator · not offered on 05 · indicators are read on 02", on: () => false, offered: () => false },
+    { label: "@selected-range", title: () => "@selected-range · no chart selection on 05", on: () => false, offered: () => false },
+    // end S10-A1
     {
       label: "@run",
       title: () => (runId ? `@run → ${runId} · lane ${LANE_WORD[lane]} · ${readinessText(view)}` : "@run · UNBOUND · no run selected"),
@@ -1315,6 +1386,7 @@ export function ReadResults() {
               refusal: prepareRefusal,
               onTest: () => void prepare("test"),
               onProbe: () => void prepare("probe"),
+              runBatch: batchOffered ? { pending: batchRunning, onRun: () => void runBatch() } : null, // S10-A1 (F10-02)
             }
           : undefined
       }
@@ -1468,7 +1540,12 @@ interface PrepareRows {
   refusal: string | null;
   onTest: () => void;
   onProbe: () => void;
+  /** S10-A1 (F10-02): `Run this batch` through route 12 when the snapshot offers `experiments.dispatch_remaining` for this scope's plan; null otherwise. */
+  runBatch?: { pending: boolean; onRun: () => void } | null;
 }
+
+/** `[SUY RA]` S10-A1 (F10-02): the enabled `Run this batch` title. */
+const RUN_BATCH_TITLE = "experiments.dispatch_remaining · sends the next node of this batch · 202 · dispatch intent · not a run · opens 04 Verify";
 
 /** `[SUY RA]` the enabled prepare rows' title. */
 const PREPARE_TITLE = "experiments.prepare · opens 04 Verify with a new experiment · approval on 04 · nothing runs here";
@@ -1497,7 +1574,7 @@ function MemoryReadoutCard({
   children: ReactNode;
 }) {
   const head = readoutHead(readout);
-  const chip = REVIEW_CHIP[reviewState] ?? { label: reviewState, tone: "grey" as const };
+  const chip = REVIEW_CHIP[reviewState] ?? { label: reviewAxisText(reviewState).text, tone: "grey" as const }; // S10-A1 (F13-03): never the raw value
   return (
     <div className="an-acard" data-readout-card data-memory-readout data-review-state={reviewState}>
       <div className="ah">
@@ -1886,7 +1963,13 @@ function ActionsList({
       {absent("Find counterexamples", "market.find_episodes", NOT_IN_WAVE)}
       {absent("Compare with baseline", "comparability read", NOT_IN_WAVE)}
       {absent("Keep this, try another direction", "tasks.control", NOT_IN_WAVE)}
-      {absent("Run this batch", "experiments.prepare", prepare ? prepare.reasons.batch : PREPARE_REASON)}
+      {prepare?.runBatch ? (
+        <button type="button" className="an-btn quiet" disabled={prepare.runBatch.pending} aria-busy={prepare.runBatch.pending || undefined} title={prepare.runBatch.pending ? LOCAL_DISABLED_REASON.pending : RUN_BATCH_TITLE} onClick={prepare.runBatch.onRun} data-run-batch>
+          Run this batch
+        </button>
+      ) : (
+        absent("Run this batch", "experiments.prepare", prepare ? prepare.reasons.batch : PREPARE_REASON)
+      )}
       {prepare?.refusal ? (
         <span className="an-reason mono" role="alert" data-prepare-refusal>
           not prepared · {prepare.refusal}
@@ -1911,7 +1994,7 @@ function ActionsList({
 }
 
 /** Context exposure rows (V11 §17.6): one row per delivery, its policy chip, never written from the UI. */
-function ExposureRows({ rows }: { rows: readonly AiNativeExposure[] }) {
+function ExposureRows({ rows, withFacts = false }: { rows: readonly AiNativeExposure[]; withFacts?: boolean }) {
   return (
     <div data-exposure-rows>
       {rows.map((row) => (
@@ -1929,6 +2012,12 @@ function ExposureRows({ rows }: { rows: readonly AiNativeExposure[] }) {
             {row.truncated ? " · truncated" : ""}
             {row.lane_state ? ` · ${row.lane_state}` : ""}
           </span>
+          {/* S10-A1 (BR-31): the row's facts in Details, typed absences verbatim; nothing when the server sends none. */}
+          {withFacts && exposureFactsText(row) ? (
+            <span className={`mono an-exposure-line ${exposureFactsText(row)?.absent ? "an-absent" : ""}`.trim()} data-exposure-facts={row.exposure_id} title="exposure facts · as the server derived them · unpublished facts stay typed absences">
+              {exposureFactsText(row)?.text}
+            </span>
+          ) : null}
         </div>
       ))}
     </div>
@@ -2020,7 +2109,7 @@ function DetailsBody({
         })}
       </DrawerSection>
       <DrawerSection title="exposure">
-        {exposures === null ? <span className="mono an-absent">exposure ledger not read</span> : <ExposureRows rows={exposures} />}
+        {exposures === null ? <span className="mono an-absent">exposure ledger not read</span> : <ExposureRows rows={exposures} withFacts /* S10-A1 */ />}
         {exposures !== null && exposures.length === 0 ? <span className="mono an-absent">nothing delivered to the model yet</span> : null}
       </DrawerSection>
       <DrawerSection title="audit">

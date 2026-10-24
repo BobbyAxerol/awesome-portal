@@ -37,6 +37,7 @@
  * not send. The reader's own message is shown as `SENDING` until its receipt.
  */
 
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -72,6 +73,7 @@ import {
   type ConversationProjection,
 } from "./conversation";
 import { reasonText } from "./axes";
+import { applyLiveEvent, noteLive } from "./live"; // S10-A1
 import { useWorkspace } from "./WorkspaceStore";
 
 /** At most this many Activity pages are read on load; the stream covers the rest. */
@@ -184,6 +186,10 @@ export function ConversationProvider({
   const workspace = useWorkspace();
   const { actor, sessionId, snapshot, dispatcher } = workspace;
   const navigate = useNavigate();
+  // S10-A1 (DX-293): the subject of an invalidation re-reads the reads it names, with their ETag.
+  const queryClient = useQueryClient();
+  const workspaceKey = workspace.workspaceKey;
+  // end S10-A1
 
   const [projection, setProjection] = useState<ConversationProjection>(EMPTY_PROJECTION);
   const projectionRef = useRef(projection);
@@ -240,6 +246,8 @@ export function ConversationProvider({
       .then(({ items, truncated }) => {
         if (controller.signal.aborted) return;
         setProjection((current) => items.reduce(applyActivityItem, current));
+        /* S10-A1: a subject in the history proves the server announces its kind (the poll may stop); nothing is re-read for it. */
+        for (const item of items) applyLiveEvent(queryClient, actor, workspaceKey, sessionId, item, { reread: false });
         setActivityTruncated(truncated);
         setActivityState(researchState({ kind: "ok", rowCount: Math.max(items.length, 1) }));
         setCursor(items.length > 0 ? items[items.length - 1].sequence : projectionRef.current.lastSeq);
@@ -251,6 +259,8 @@ export function ConversationProvider({
         setCursor(projectionRef.current.lastSeq);
       });
     return () => controller.abort();
+    // S10-A1: the live state is keyed by actor and workspace too; the Activity is still read once per session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   const recovering = useRef(false);
@@ -261,6 +271,7 @@ export function ConversationProvider({
       onEvent: (event) => {
         setProjection((current) => applyEvent(current, event));
         if (SNAPSHOT_EVENTS.has(event.type)) void refetchRef.current();
+        if (sessionId !== null) applyLiveEvent(queryClient, actor, workspaceKey, sessionId, event, { reread: true }); // S10-A1
       },
       onUnknown: (sequence, type) => setProjection((current) => applyUnknown(current, sequence, type)),
       onGap: () => {
@@ -283,6 +294,19 @@ export function ConversationProvider({
     },
     EventSourceImpl,
   );
+
+  // S10-A1: the transport says whether an event can replace a poll right now (a closed stream puts the polls back).
+  const transport = stream.transport;
+  useEffect(() => {
+    if (sessionId !== null) noteLive(queryClient, actor, workspaceKey, sessionId, { transport });
+  }, [actor, queryClient, sessionId, transport, workspaceKey]);
+  useEffect(
+    () => () => {
+      if (sessionId !== null) noteLive(queryClient, actor, workspaceKey, sessionId, { transport: "closed" });
+    },
+    [actor, queryClient, sessionId, workspaceKey],
+  );
+  // end S10-A1
 
   const setDraft = useCallback(
     (text: string) => {

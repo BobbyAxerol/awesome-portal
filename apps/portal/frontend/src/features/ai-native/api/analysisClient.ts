@@ -25,6 +25,7 @@ import { PortalApiError } from "../../../lib/api";
 import { AI_NATIVE_API, NOT_MODIFIED, type Fresh } from "./aiNativeClient";
 import type {
   AiNativeAnalysis,
+  AiNativeAnalysisCancelResult,
   AiNativeAnalysisCreateRequest,
   AiNativeAnalysisErrorBody,
   AiNativeAnalysisErrorDetails,
@@ -151,6 +152,16 @@ export const analysisApi = {
   /** `aiNativeAnalysisRerunV1` — `Rerun · same binding`: a new attempt, earlier attempts and artifacts kept. */
   rerun: (analysisId: string, idempotencyKey: string, signal?: AbortSignal) =>
     write<AiNativeAnalysis>(`${AI_NATIVE_API}/analyses/${seg(analysisId)}/attempts`, { idempotency_key: idempotencyKey }, signal),
+
+  // S10-A1
+  /**
+   * `aiNativeAnalysisCancelV1` (S10-B1, DX-294) — body `{}`, no key (idempotent by itself): 200 CANCELLED (a queued attempt,
+   * written by the control side), 202 CANCEL_REQUESTED (SIGTERM sent; the worker ends it), 200 ALREADY_CANCELLED on a replay;
+   * 409 ANALYSIS_ATTEMPT_TERMINAL / ANALYSIS_CANCEL_NOT_AVAILABLE; neutral 404.
+   */
+  cancel: (analysisId: string, attemptOrdinal: number, signal?: AbortSignal) =>
+    write<AiNativeAnalysisCancelResult>(`${AI_NATIVE_API}/analyses/${seg(analysisId)}/attempts/${seg(String(attemptOrdinal))}/cancel`, {}, signal),
+  // end S10-A1
 
   /** `aiNativeAnalysisRowsV1` — `Next page`: persisted rows past the inline cap, by the cursor the server published. */
   rows: (analysisId: string, cursor: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>

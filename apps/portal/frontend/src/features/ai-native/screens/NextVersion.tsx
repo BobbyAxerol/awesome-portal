@@ -83,6 +83,7 @@ import { headerActivity, reasonText, type ActivityRow, type ChipTone } from "../
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
 import { digestHead, draftKeys, isTransit, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
+import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
 import {
   acceptedRows,
   acceptReceiptLine,
@@ -482,9 +483,17 @@ export function NextVersion() {
       binding: head?.plot_binding ?? null,
       max_display_rows: 600,
     });
+    // S10-A1 (F10-07): 06 draws the parity parent solid and the child dashed, as its layer rows and chip say (the shared scene draws 03's dotted baseline).
+    if (parity) {
+      for (const layer of built.layers) {
+        if (layer.kind !== "TARGET_PREVIEW") continue;
+        built = applyPresentation(built, { op: "SET_STROKE", layer_id: layer.layer_id, stroke: layer.role === "BASELINE" ? "SOLID" : "DASHED" });
+      }
+    }
+    // end S10-A1
     for (const patch of patches) built = applyPresentation(built, patch);
     return withCursor(built, cursor);
-  }, [page, binding, chartPreview, target, draft, head, patches, cursor]);
+  }, [page, binding, chartPreview, target, draft, head, patches, cursor, parity]);
 
   /* ----------------------------------------------------- write plumbing */
   const inFlight = useRef<Set<string>>(new Set());
@@ -756,6 +765,9 @@ export function NextVersion() {
   // S7-A-F1 B3: the sources are read only while the picker is shown (cold entry without a session, or Switch), never on a session load.
   const pickerShown = (sessionId === null && draftId === null) || pickerOpen;
   const sourcesQuery = useAuthoringSources(actor, workspaceKey, pickerShown);
+  // S10-A1 (DX-295): accept an agent proposal, draft and approve the core idea / invariants (user routes).
+  const profileWrites = useProfileWrites({ actor, workspaceKey, alphaId, sessionId, announce });
+  // end S10-A1
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -797,7 +809,13 @@ export function NextVersion() {
     if (pending[actionId]) return blocked("waiting for the receipt · one command per click");
     const row = findAffordance(actions, actionId);
     if (row === null) return blocked("not offered in this session");
-    if (row.target_ref !== decision.record_id) return blocked(row.enabled ? `offered on ${row.target_ref ?? "another proposal"} · the newest proposal first` : reasonText(row.reason_code));
+    // S10-A1 (F10-01): the affordance says a proposal can be accepted / rejected (it names the newest); every decision the profile read shows PROPOSED is reachable, and the route re-checks it (409 DECISION_NOT_PROPOSED / NOT_REJECTABLE).
+    if (row.target_ref !== decision.record_id) {
+      if (!row.enabled) return blocked(reasonText(row.reason_code));
+      if (decision.state !== "PROPOSED" || decision.retracted) return blocked(`${decision.state}${decision.retracted ? " · retracted" : ""} · not a proposal`);
+      return ENABLED;
+    }
+    // end S10-A1
     return actionState(row, "not offered in this session");
   };
   const noteState: ActionState = !memory ? blocked(MEMORY_OFF) : alphaId === null ? blocked(NO_ALPHA_DECISION) : actionState(findAffordance(actions, "decisions.create"), "decisions.create is not offered in this session");
@@ -1128,7 +1146,7 @@ export function NextVersion() {
     const state = acceptedHere ? "ACCEPTED" : decision.state;
     const acceptState = decisionAffordance("decisions.accept", decision);
     const rejectState = decisionAffordance("decisions.reject", decision);
-    const recordActions: RecordActions | undefined = memory ? { actor, retractAffordance: findAffordance(actions, "records.retract"), onRetract: retractRecord } : undefined;
+    const recordActions: RecordActions | undefined = memory ? { actor, retractAffordance: findAffordance(actions, "records.retract"), onRetract: retractRecord } : undefined; // decisions: no Accept proposal (decisions.accept above)
     return (
       <div key={decision.record_id} className="an-acard an-next-card" data-record={decision.record_id} data-record-kind="DECISION" data-next-card="decision">
         <div className="ah">
@@ -1266,7 +1284,21 @@ export function NextVersion() {
   const memoryList = profile ? (
     <ProfileRecords
       profile={{ ...profile, decisions: [] }}
-      actions={memory ? { actor, retractAffordance: findAffordance(actions, "records.retract"), onRetract: retractRecord } : undefined}
+      actions={
+        memory
+          ? {
+              actor,
+              retractAffordance: findAffordance(actions, "records.retract"),
+              onRetract: retractRecord,
+              // S10-A1 (DX-295)
+              acceptAffordance: findAffordance(actions, "records.accept"),
+              onAccept: profileWrites.accept,
+              coreAffordance: findAffordance(actions, "profile_core.approve"),
+              coreWrites: profileWrites,
+              // end S10-A1
+            }
+          : undefined
+      }
     />
   ) : null;
 
@@ -1442,8 +1474,20 @@ export function NextVersion() {
         <Kv k="decisions" v="NOT_RECORDED · no decision yet" absent width={72} />
       )}
       {strengths.length > 0 ? strengths.map((line) => <Kv key={line} k="strengths" v={line} width={72} />) : <Kv k="strengths" v="NOT_RECORDED · no strength observation" absent width={72} />}
-      <Kv k="core idea" v={CORE_IDEA_ABSENT} absent width={72} />
-      <Kv k="invariants" v={CORE_IDEA_ABSENT} absent width={72} />
+      {/* S10-A1 (BR-84): the approved core when the profile publishes `core`; the S7 absence otherwise. */}
+      {profile?.core !== undefined ? (
+        <>
+          <Kv k="core idea" v={coreIdeaText(profile.core).v} absent={coreIdeaText(profile.core).absent} width={72} />
+          {invariantTexts(profile.core).map((row, index) => (
+            <Kv key={`inv-${index}`} k="invariants" v={row.v} absent={row.absent} width={72} />
+          ))}
+        </>
+      ) : (
+        <>
+          <Kv k="core idea" v={CORE_IDEA_ABSENT} absent width={72} />
+          <Kv k="invariants" v={CORE_IDEA_ABSENT} absent width={72} />
+        </>
+      )}
       {units.map((unit, index) => (
         <div key={`unit-${unit.run_id}-${index}`} data-exposure-unit>
           <Kv k="exposure" v={exposureUnitText(unit, runtime)} title={`${exposureUnitText(unit, runtime)} · exposure ledger · per evaluation unit`} width={72} />

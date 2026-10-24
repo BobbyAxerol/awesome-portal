@@ -306,10 +306,20 @@ export interface VerifyCta {
   reason: string | null;
 }
 
-/** `approve Experiment #<seq> · probe <profile> · <trials> trial · returns a dispatch intent, not a run` from the plan itself. */
-export function approveTitle(plan: AiNativePlanRevision | null): string {
+// S10-A1 (F8-05): `Experiment #n` is the experiment's ordinal when the detail publishes one (S6-B1); a probe detail without the
+// field keeps the S5 label from the plan revision seq; a published null reads its typed absence.
+/** The experiment's label: `Experiment #<ordinal>`, else the S5 `Experiment #<plan seq>`, else `Experiment · ordinal not published`. */
+export function experimentLabel(ordinal: number | null | undefined, plan: Pick<AiNativePlanRevision, "seq"> | null): string {
+  if (typeof ordinal === "number") return `Experiment #${ordinal}`;
+  if (ordinal === null) return "Experiment · ordinal not published";
+  return plan ? `Experiment #${plan.seq}` : "Experiment · no plan";
+}
+// end S10-A1
+
+/** `approve Experiment #<n> · probe <profile> · <trials> trial · returns a dispatch intent, not a run` from the plan itself. */
+export function approveTitle(plan: AiNativePlanRevision | null, ordinal?: number | null): string {
   if (plan === null) return "approve · no plan · returns a dispatch intent, not a run";
-  return `approve Experiment #${plan.seq} · probe ${plan.budget.profile_id} · ${plan.budget.max_trials} trial · returns a dispatch intent, not a run`;
+  return `approve ${experimentLabel(ordinal, plan)} · probe ${plan.budget.profile_id} · ${plan.budget.max_trials} trial · returns a dispatch intent, not a run`;
 }
 
 export function ctaModel(input: {
@@ -320,12 +330,14 @@ export function ctaModel(input: {
   compileBlocked: string | null;
   approving: boolean;
   compiling: boolean;
+  /** S10-A1 (F8-05): the experiment's ordinal from the detail (absent: the S5 label). */
+  ordinal?: number | null;
 }): VerifyCta {
   const approve = (enabled: boolean, reason: string | null): VerifyCta => ({
     label: CTA_APPROVE,
     action: "APPROVE",
     actionId: "experiments.approve",
-    title: approveTitle(input.plan),
+    title: approveTitle(input.plan, input.ordinal),
     enabled,
     reason,
   });
@@ -403,11 +415,30 @@ export function quotaFacts(command: AiNativeCommandSummary | AiNativeCommandRead
   };
 }
 
-/** The native run status from the progress read, verbatim; null when the read publishes none. */
+/** The native run status from the progress read, verbatim; null when the read publishes none. S10-A1 (F8-02): `native_status` (the progress read's own `status`, carried verbatim by S6-B1) first. */
 export function runStatus(read: AiNativeCommandRead | null): string | null {
   if (!read || !("native" in read.observation.progress)) return null;
+  const carried = read.observation.progress.native_status;
+  if (typeof carried === "string" && carried.length > 0) return carried;
   return nativeField(read.observation.progress.native, ["status"]);
 }
+
+// S10-A1 (F8-03): the preflight resource facts of the latest attempt that carried a token, verbatim (expiry, estimate), typed absences otherwise.
+export function preflightFactsText(attempts: readonly AiNativeDispatchAttempt[]): string | null {
+  const sorted = [...attempts].sort((left, right) => left.ordinal - right.ordinal).reverse();
+  const withToken = sorted.find((attempt) => attempt.preflight_token !== null) ?? null;
+  if (withToken === null || withToken.preflight === undefined) return null;
+  const facts = withToken.preflight;
+  if (facts === null) return "preflight facts not published";
+  const expiry = facts.expires_at_utc_ms !== null ? `expires ${utcTime(facts.expires_at_utc_ms)}` : "expiry not published";
+  const estimate = facts.resource_estimate
+    ? Object.entries(facts.resource_estimate)
+        .map(([key, value]) => `${key} ${typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "not a scalar"}`)
+        .join(" · ") || "resource estimate empty"
+    : "resource estimate not published";
+  return `${expiry} · ${estimate}`;
+}
+// end S10-A1
 
 export function stageChips(input: {
   view: VerifyView;
@@ -490,7 +521,8 @@ export function stageChips(input: {
       detail: `preflight · JIT at dispatch · ${quota.status ?? "status not published"} · ${quota.gate ?? quota.code ?? "gate not published"}`,
     });
   } else if (facts.preflightToken !== null) {
-    chips.push({ key: "preflight", label: "preflight", tone: "green", endpoint: "POST /research/preflights", detail: `preflight · JIT at dispatch · ${facts.preflightToken}` });
+    const preflight = preflightFactsText(attempts); // S10-A1 (F8-03)
+    chips.push({ key: "preflight", label: "preflight", tone: "green", endpoint: "POST /research/preflights", detail: `preflight · JIT at dispatch · ${facts.preflightToken}${preflight ? ` · ${preflight}` : ""}` });
   } else {
     chips.push({ key: "preflight", label: "preflight · JIT", tone: "grey", endpoint: "POST /research/preflights", detail: "preflight · not created · the dispatcher takes it at dispatch, after approval" });
   }
@@ -672,8 +704,13 @@ export function willRun(plan: AiNativePlanRevision): string {
 
 /* ---------------------------------------------------------- live region */
 
+// S10 lead (PV14, F13-02): the live region says the typed words for a command state this client does not know.
+function announcedCommandState(state: string): string {
+  return Object.prototype.hasOwnProperty.call(COMMAND_VIEW, state) ? state : UNSUPPORTED_COMMAND;
+}
+
 export function approvalAnnouncement(approval: AiNativeApproval, command: AiNativeCommandSummary, runtime: string | null): string {
-  return `${approval.approval_id} · ${INTENT_LABEL} · ${command.command_id} ${command.state}${command.run_id ? ` · ${runLabel(command.run_id, runtime)}` : ""}`;
+  return `${approval.approval_id} · ${INTENT_LABEL} · ${command.command_id} ${announcedCommandState(command.state)}${command.run_id ? ` · ${runLabel(command.run_id, runtime)}` : ""}`;
 }
 
 /** What makes a command transition (state and linked run), so a reason or sequence change alone is not said again. */
@@ -682,7 +719,7 @@ export function commandTransitionKey(command: Pick<AiNativeCommandSummary, "comm
 }
 
 export function commandAnnouncement(command: AiNativeCommandSummary, runtime: string | null): string {
-  return `${command.command_id} · ${command.state}${command.run_id ? ` · ${runLabel(command.run_id, runtime)}` : ""}${command.reason_code ? ` · ${command.reason_code}` : ""}`;
+  return `${command.command_id} · ${announcedCommandState(command.state)}${command.run_id ? ` · ${runLabel(command.run_id, runtime)}` : ""}${command.reason_code ? ` · ${command.reason_code}` : ""}`;
 }
 
 export function reconcileAnnouncement(receipt: AiNativeReconcileReceipt, runtime: string | null): string {

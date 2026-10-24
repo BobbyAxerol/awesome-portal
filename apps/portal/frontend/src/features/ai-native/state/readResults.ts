@@ -412,3 +412,33 @@ export function exposureSummary(exposures: readonly AiNativeExposure[], complete
   const review = exposures.filter((row) => row.policy === "EXPOSURE_REQUIRES_REVIEW").length;
   return `${exposures.length} delivered · ${review} EXPOSURE_REQUIRES_REVIEW${complete ? "" : " · older rows not loaded"}`;
 }
+
+// S10-A1 (S10-B2 BR-31): the guide v1.1 §17.6 facts of one exposure row, for the Details drawer.
+/**
+ * The facts line of one exposure row: `null` when the server sends no `facts`
+ * key (context v1 off, an older server: nothing is drawn), else the facts as
+ * the server derived them, every unpublished fact as its typed absence. A
+ * row the server publishes with `facts: null` reads `facts not recorded`.
+ */
+export function exposureFactsText(row: Pick<AiNativeExposure, "facts">): { text: string; absent: boolean } | null {
+  if (row.facts === undefined) return null;
+  if (row.facts === null) return { text: "facts not recorded for this row", absent: true };
+  const facts = row.facts;
+  const unit = facts.evaluation_unit ? `unit ${facts.evaluation_unit.run_id} · ${facts.evaluation_unit.lane ?? "lane not named"}` : "no evaluation unit";
+  const absent = (name: string, fact: { absence: string }) => `${name} ${fact.absence}`;
+  return {
+    text: [
+      `purpose ${facts.purpose}`,
+      `information ${facts.information_set}`,
+      unit,
+      absent("dataset", facts.dataset_coverage),
+      absent("window", facts.window_coverage),
+      absent("label", facts.label_coverage),
+      absent("source", facts.source_availability),
+      `branch ${facts.branch.absence}`,
+      `holdout ${facts.holdout_touch}`,
+    ].join(" · "),
+    absent: false,
+  };
+}
+// end S10-A1

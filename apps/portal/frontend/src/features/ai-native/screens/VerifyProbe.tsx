@@ -38,9 +38,11 @@ import { Link, useLocation } from "react-router-dom";
 
 import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeRefusalState, reconcileRefusalLine, toAiNativeRefusal } from "../api/aiNativeRefusal";
+import { selectionApi } from "../api/aiNativeClient"; // S10-A1 (BR-78)
 import { experimentsApi, experimentsDetails } from "../api/experimentsClient";
 import { aiNativeKeys } from "../api/queryKeys";
 import type {
+  AiNativeExperimentPlanCard, // S10-A1 (F8-06)
   ActionAffordance,
   ActionId,
   AiNativeApprovalReceipt,
@@ -106,6 +108,7 @@ import {
   REVIEW_SETUP_REASON,
   REVIEW_SETUP_TITLE,
   runStatus,
+  experimentLabel, // S10-A1 (F8-05)
   SCREEN_TITLE,
   stageChips,
   STOP_DOES,
@@ -262,6 +265,35 @@ function newer<T extends AiNativeCommandSummary>(read: AiNativeCommandRead | nul
   return read && read.command_id === summary.command_id && read.seq >= summary.seq ? read : summary;
 }
 
+// S10-A1 (F8-06)
+/** One EXPERIMENT_PLAN card as the tool returned it (lines verbatim); `on screen` when it is the revision this screen reads. */
+function PlanCardView({ card, onScreen }: { card: AiNativeExperimentPlanCard; onScreen: boolean }) {
+  return (
+    <div className="an-acard" data-plan-card={card.plan_revision_id}>
+      <div className="ah">
+        <span className="an-chip gold">{card.kind_detail === "BATCH" ? "Experiment plan" : "Experiment"}</span>
+        <span className="t mono">{card.plan_revision_id}</span>
+        <span className={`an-chip ${onScreen ? "teal" : "grey"}`} title={onScreen ? "the revision this screen reads" : "another revision · the screen reads the head plan"}>
+          {onScreen ? "on screen" : "other revision"}
+        </span>
+      </div>
+      <div className="ab">
+        <Kv k="question" v={card.question} width={72} />
+        <Kv k="status" v={card.compilation_status} width={72} />
+        <Kv k="keeps" v={card.keeps.length > 0 ? card.keeps.join(" · ") : "nothing named"} absent={card.keeps.length === 0} width={72} />
+        <Kv k="changes" v={card.changes.length > 0 ? card.changes.join(" · ") : "nothing named"} absent={card.changes.length === 0} width={72} />
+        <Kv k="will run" v={card.will_run} width={72} />
+        <Kv k="counts" v={`planned ${card.counts.planned_nodes} · new runs ${card.counts.new_runs} · reused ${card.counts.reused_runs}`} width={72} />
+        <Kv k="runtime" v={card.runtime} width={72} />
+        {card.steer ? <Kv k="steer" v={`${card.steer.mode} · from ${card.steer.from_plan_revision_id}`} width={72} /> : null}
+      </div>
+    </div>
+  );
+}
+// end S10-A1
+
+/** S10-A1 (BR-78) `[SUY RA]`: the receipt words of a stored view selection. */
+export const SELECTION_STORED = "selection kept for the next turn";
 const COMMAND_VIEWS = new Set<string>(["intent", "running", "quota", "unknown", "rejected", "mismatch", "unsupported"]); // S9-F12 (F12-A1-6): an unknown command state keeps its own view in a batch
 // end S6-A1
 
@@ -614,9 +646,33 @@ export function VerifyProbe() {
       },
     );
   };
+  // S10-A1 (BR-78): the user's node selection is also stored for this view context, so the next turn's context names it
+  // (ids only, `UI_SELECTION`); a repeat writes nothing on the server; a flag-off answer stops further calls quietly.
+  const [selectionNote, setSelectionNote] = useState<string | null>(null);
+  const selectionOff = useRef(false);
+  const storeSelection = useCallback(
+    async (experimentId: string, nodeId: string) => {
+      if (sessionId === null || selectionOff.current) return;
+      try {
+        const stored = await selectionApi.set(sessionId, viewContextId, { experiment_id: experimentId, node_id: nodeId });
+        setSelectionNote(`${SELECTION_STORED} · ${stored.selection_id ?? "no selection id"} · seq ${stored.seq}${stored.replayed ? " · unchanged" : ""}`);
+      } catch (error) {
+        const refusal = toAiNativeRefusal(error);
+        if (refusal.notEnabled || refusal.code === "AI_NATIVE_CONTEXT_V1_NOT_ENABLED") {
+          selectionOff.current = true;
+          setSelectionNote(null);
+          return;
+        }
+        setSelectionNote(`selection not stored · ${refusal.message}`);
+      }
+    },
+    [sessionId, viewContextId],
+  );
+  // end S10-A1
   const selectNode = (nodeId: string) => {
     if (detail === null) return;
     setSelection({ experimentId: detail.experiment.experiment_id, nodeId });
+    void storeSelection(detail.experiment.experiment_id, nodeId); // S10-A1 (BR-78)
   };
   // end S6-A1
 
@@ -882,7 +938,7 @@ export function VerifyProbe() {
               : serverApproveBlock ?? (plan?.execution_manifest_digest ? null : "no manifest digest on this plan");
   /* S6-A1: a declared reuse that failed its re-check blocks this revision's approve; no fresh run is offered (UXB-T038). */
   const reuseRefusal = batch ? refusals.find((item) => item.action === "experiments.approve" && item.code === "REUSE_UNAVAILABLE" && item.planId === plan?.plan_revision_id) ?? null : null;
-  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: flagOff ? flagOff.message : null, approving, compiling });
+  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: flagOff ? flagOff.message : null, approving, compiling, ordinal: detail?.ordinal }); // S10-A1 (F8-05): + ordinal
   const notStarted = detail?.counts?.not_started_nodes ?? 0;
   const remainingAffordance = affordanceFor(actions, "experiments.review_remaining", plan?.plan_revision_id ?? null);
   const remainingState = actionState(remainingAffordance, "experiments.review_remaining not offered in this session");
@@ -1453,6 +1509,11 @@ export function VerifyProbe() {
       <>
         <BatchNodeTable plan={plan} nodes={headNodes} selectedId={selectedNodeId} cheapestId={cheapestNodeId(plan)} reads={reads} dispatched={dispatched} runtime={runtime} onSelect={selectNode} />
         <BatchAttention rows={detail?.attention ?? []} nodes={headNodes} actionFor={actionFor} onSelect={selectNode} />
+        {selectionNote ? (
+          <div className="mono an-note" data-selection-note>
+            {selectionNote}
+          </div>
+        ) : null}
         <BatchPlanJson plan={plan} />
       </>
     ) : null;
@@ -1569,7 +1630,9 @@ export function VerifyProbe() {
     revoked: `The approval was revoked at ${utcTime(revocation?.at_utc_ms ?? null)}${revocation ? ` (${revocation.revocation_id})` : ""}. The ${notStarted} runs not started need a new approval; runs already admitted keep running. Revoke is not cancel.`,
     paused: `Dispatch is paused${detail?.dispatch_control ? ` (control seq ${detail.dispatch_control.seq})` : ""}. Runs already sent keep running; nothing new is sent until you resume.`,
   };
-  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : viewText[view];
+  // S10-A1 (F9-02, DX-193): a probe head under the batch flag approved while dispatch is paused reads the same pause text as a batch head (its command stays READY · DISPATCH_PAUSED).
+  const probePaused = !batch && command !== null && command.state === "READY" && (command.reason_code === "DISPATCH_PAUSED" || detail?.dispatch_control?.state === "PAUSED");
+  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : probePaused ? batchText.paused : viewText[view];
   const refusalLine =
     refusals.length > 0 ? (
       <div className="an-banner an-verify-refusal" role="alert" data-verify-refusal>
@@ -1627,6 +1690,16 @@ export function VerifyProbe() {
           <ReceiptCard entry={item} />
         </div>
       ))}
+      {/* S10-A1 (F8-06): the agent's experiment plan cards from the conversation; the plan on screen is still the API read. */}
+      {(projection.planCards ?? []).map((item) => (
+        <div key={item.key} className="an-msg" data-entry="plan-card">
+          <div className="who">
+            <span className="agent">agent · {item.toolName}</span>
+            <span>{utcTime(item.atUtcMs)}</span>
+          </div>
+          <PlanCardView card={item.card} onScreen={plan?.plan_revision_id === item.card.plan_revision_id} />
+        </div>
+      ))}
       {experimentCard ? (
         <div className="an-msg" data-entry="experiment">
           <div className="who">
@@ -1682,7 +1755,7 @@ export function VerifyProbe() {
     { name: "Branch", label: "Branch", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
   ];
   const localRows: { key: string; at: number | null; label: string; tone: string; detail: string }[] = [];
-  if (approval) localRows.push({ key: `apv-${approval.approval_id}`, at: approval.issued_at_utc_ms, label: "approved", tone: "teal", detail: `Experiment #${plan?.seq ?? "?"} · ${INTENT_LABEL}${fx}` });
+  if (approval) localRows.push({ key: `apv-${approval.approval_id}`, at: approval.issued_at_utc_ms, label: "approved", tone: "teal", detail: `${experimentLabel(detail?.ordinal, plan)} · ${INTENT_LABEL}${fx}` }); // S10-A1 (F8-05)
   for (const attempt of read?.attempts ?? []) {
     const outcome = attempt.outcome;
     if (!outcome) continue;
@@ -1887,7 +1960,7 @@ export function VerifyProbe() {
   ];
   const composerActions = (
     <>
-      <AbsentAction label="Quick QuantBT probe" reason={plan ? (batch ? "covered by the batch" : `covered by Experiment #${plan.seq}`) : "pick a registered version first"} does="experiments.prepare" variant="quiet" />
+      <AbsentAction label="Quick QuantBT probe" reason={plan ? (batch ? "covered by the batch" : `covered by ${experimentLabel(detail?.ordinal, plan)}`) : "pick a registered version first"} /* S10-A1 (F8-05) */ does="experiments.prepare" variant="quiet" />
       <AbsentAction label="Find counterexamples" reason="after the run" variant="quiet" />
       <AbsentAction label="Send to full verification" reason="no evidence yet" variant="quiet" />
     </>

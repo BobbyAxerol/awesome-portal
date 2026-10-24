@@ -2374,3 +2374,23 @@ a.an-btn:hover {
   overflow-wrap: anywhere;
 }
 /* end S9-F12 */
+/* S10-A1 (B2 core panel, DX-295): the core idea / invariants approval form; tokens only. */
+.an-core-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.an-core-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  min-width: 0;
+}
+.an-core-choices label {
+  overflow-wrap: anywhere;
+}
+/* end S10-A1 */

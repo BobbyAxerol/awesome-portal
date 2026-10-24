@@ -58,6 +58,7 @@ import {
   resultRows,
   runLabel,
   runStatus,
+  UNSUPPORTED_COMMAND, // S10-A1 (F13-02)
   utcTime,
   type ResultRow,
   type VerifyView,
@@ -539,8 +540,38 @@ export function nodeTransitionKey(node: AiNativeNodeView, command: Pick<AiNative
   return `${node.node_id}:${command?.state ?? node.state}:${command?.run_id ?? node.reuse?.run_id ?? ""}`;
 }
 
+// S10-A1 (F13-02): a node or command state this client does not know is said in the typed words, never verbatim (the raw value stays in Details).
+const KNOWN_NODE_STATE: Record<AiNativeNodeView["state"], true> = {
+  PLANNED: true,
+  READY: true,
+  WAITING_RESOURCE: true,
+  DISPATCHING: true,
+  OUTCOME_UNKNOWN: true,
+  ADMITTED: true,
+  REUSED: true,
+  SKIPPED: true,
+  FAILED_BEFORE_ADMISSION: true,
+  RUN_LINK_MISMATCH: true,
+};
+const KNOWN_COMMAND_STATE: Record<AiNativeCommandSummary["state"], true> = {
+  READY: true,
+  DISPATCHING: true,
+  WAITING_RESOURCE: true,
+  OUTCOME_UNKNOWN: true,
+  ADMITTED: true,
+  FAILED_BEFORE_ADMISSION: true,
+  RUN_LINK_MISMATCH: true,
+};
+
+/** The state words of one node announcement: the server's value when this client knows it, else `unknown state · not supported by this client`. */
+export function announcedState(state: string, fromCommand: boolean): string {
+  const known = fromCommand ? KNOWN_COMMAND_STATE : KNOWN_NODE_STATE;
+  return Object.prototype.hasOwnProperty.call(known, state) ? state : UNSUPPORTED_COMMAND;
+}
+// end S10-A1
+
 export function nodeAnnouncement(node: AiNativeNodeView, command: Pick<AiNativeCommandSummary, "state" | "run_id" | "reason_code"> | null, runtime: string | null): string {
-  const state = command?.state ?? node.state;
+  const state = announcedState(command?.state ?? node.state, command !== null); // S10-A1 (F13-02)
   const run = command?.run_id ?? (node.state === "REUSED" ? node.reuse?.run_id ?? null : null);
   const reason = command?.reason_code ?? node.reason_code;
   return `${nodeLabel(node)} · ${state}${run ? ` · ${runLabel(run, runtime)}` : ""}${reason ? ` · ${reason}` : ""}`;
