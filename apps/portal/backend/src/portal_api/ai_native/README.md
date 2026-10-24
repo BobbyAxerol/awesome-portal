@@ -101,3 +101,50 @@ python3 -I -m unittest discover -s $T -t $T
 AI_NATIVE_ANALYSIS_NO_NUMPY=1 python3 -I -m unittest discover -s $T -t $T
 python3 -I $T/ai_native_analysis_make_samples.py   # regenerate samples/ (S3-C1 extra jobs)
 ```
+
+## Worker runtime (S11-B3)
+
+`ai_native_runtime/` adds what a deployed worker needs around the two job
+packages. Standard library only; every launcher is safe under `python3 -I -B`.
+
+| Piece | Launcher | What it does |
+|---|---|---|
+| Sandbox profiles | `sandbox_exec.py` | `ai_native_runtime/config/sandbox.json` profiles `analysis_v1` / `preview_v1` (non-root uid 65534, egress NONE, read-only mounts except the job dir, pids 1, 512 MiB, 30 s CPU, 60 s wall, 16 MiB outputs). Applied in-process: root drops to the profile uid (refuses to stay root, exit 5), `RLIMIT_NPROC` = 1, `RLIMIT_CORE` = 0, umask 077, and an audit guard (`sys.addaudithook`) that refuses sockets, name resolution, process creation, `ctypes` (so numpy is never loaded under the sandbox: the pure path is bit-identical by design) and any write / rename / mkdir / link outside the job dir. The result's `enforcement` gains `non_root`, `rlimit_nproc`, `egress_guard`, `spawn_guard`, `fs_write_guard`. |
+| File staging transport | `transport_worker.py` | Worker side of the `FILE_STAGING` analysis transport (bound when `AI_NATIVE_ARTIFACT_ROOT` is set and the local runner is off; `apps/control-api/src/ai-native/analysis/file-transport.ts`): heartbeat in `<root>/transport/workers/`, claim `jobs/<attempt>.json` by rename into `claims/`, run `sandbox_exec.py` → `worker.py` / `preview.py` with an empty environment and its own process group, write `running/` and `results/` markers, stop on `cancel/<attempt>.json` (SIGTERM, SIGKILL 2 s later) and at wall + 10 s. |
+| Staging cleanup | `cleanup_staging.py` | BR-107 mechanism, dry run by default (see the runbook below). |
+| Packaging check | `package_check.py` | `pyproject.toml` (this directory) is the packaging manifest of a source-tree worker image; the check lists the shipped files with sha256 and fails on an undeclared module or package, a package without `__init__.py`, a data glob that matches nothing. |
+
+| Limit | Mechanism here | macOS | Linux | Container |
+|---|---|---|---|---|
+| non-root | identity drop when started as root, else already non-root | ENFORCED (non-root) | ENFORCED | image user: NOT_PROVEN |
+| pids | `RLIMIT_NPROC` = 1 + audit guard on fork / exec / spawn | ENFORCED | ENFORCED (not for root) | pids cgroup: NOT_PROVEN |
+| egress | audit guard on socket creation and name resolution | BEST_EFFORT | BEST_EFFORT | network namespace: NOT_PROVEN |
+| writes | audit guard: writes only under the job dir | BEST_EFFORT | BEST_EFFORT | read-only mounts: NOT_PROVEN |
+| memory | worker `RLIMIT_AS` (S3) | NOT_ENFORCED | ENFORCED | cgroup memory: NOT_PROVEN |
+
+Isolation stays NOT_PROVEN until a container runtime runs the negative tests
+(`tests/ai_native/runtime_worker/test_ai_native_runtime_sandbox.py`) inside
+the image (Q-ACCESS, BR-38 / BR-46).
+
+```bash
+# deployed worker (dev cell; compose wiring is a proposal in the S11-B3 as-built)
+python3 -I -B apps/portal/backend/src/portal_api/ai_native/transport_worker.py --root "$AI_NATIVE_ARTIFACT_ROOT"
+# tests of the runtime (stdlib)
+T=apps/portal/backend/tests/ai_native/runtime_worker
+python3 -I -m unittest discover -s $T -t $T
+```
+
+### Staging cleanup runbook (BR-107)
+
+1. Dry run and read the report (nothing is deleted):
+   `python3 -I -B cleanup_staging.py --root "$AI_NATIVE_ARTIFACT_ROOT"`.
+   Candidates are `staging/<analysis>/<attempt>/` directories and
+   `transport/{acked,tmp}/` files older than `--min-age-hours` (72) that no live
+   transport claim names; symlinks are never followed or deleted.
+2. Finalized artifacts `<root>/<workspace>/<analysis>/<artifact>.jsonl` are
+   workspace data and are never listed; their retention needs an owner and a
+   policy (Bobby, A: §8 Q-19).
+3. Apply only on a dev cell, with the report in hand:
+   `… --apply [--max-entries 500] [--max-bytes 1073741824]`; each run stops at
+   the first cap and reports `RUN_CAP_REACHED` for the rest.
+4. Not run on any shared cell (no policy, no owner yet).

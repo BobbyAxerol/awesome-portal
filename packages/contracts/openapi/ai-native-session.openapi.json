@@ -2636,6 +2636,72 @@
             "$ref": "#/components/responses/AiNativeAuthoringError"
           }
         }
+      },
+      "get": {
+        "operationId": "aiNativeAuthoringValidationLatestGetV1",
+        "summary": "Read the latest Check candidate record of a revision",
+        "description": "S11-B1 (BR-61): the newest record on the revision's exact bytes (the head when revision_id is absent), FAIL and EXPIRED included, with the snapshot's axis; the newest record of the draft on other bytes is a fact (other_bytes), never valid for this source. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_AUTHORING or FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_AUTHORING_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ValidationDraftIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/ValidationRevisionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeValidationLatest"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          }
+        }
       }
     },
     "/api/v1/quantbt/ai-native/authoring/validations/{validationId}": {
@@ -4427,7 +4493,7 @@
       "post": {
         "operationId": "aiNativeCapsuleExportCreateV1",
         "summary": "Prepare a refs-only capsule export",
-        "description": "S7-B2 S7-7 (DX-220, contract S7-B1): each ref resolved under membership, session ownership and ref access; unreadable, retracted or foreign refs are redacted and counted; target WORKSPACE_DOWNLOAD only (409 CAPSULE_TARGET_NOT_ENABLED otherwise); provider egress NONE; audit EXPORT_NEW_PROVIDER. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "description": "S7-B2 S7-7 (DX-220, contract S7-B1): each ref resolved under membership, session ownership and ref access; unreadable, retracted or foreign refs are redacted and counted; target WORKSPACE_DOWNLOAD only (409 CAPSULE_TARGET_NOT_ENABLED otherwise); provider egress NONE; audit EXPORT_NEW_PROVIDER. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message. S11-B4 (BR-83): with FEATURE_AI_NATIVE_PROVIDER on, a PROVIDER or EXTERNAL_RECIPIENT target answers 409 AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED with details.egress_gate / egress_class (connection, egress rule and consent are checked; the provider export transport is absent, so it always ends refused); with it off the S7 refusal is unchanged.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PortalCsrf"
@@ -4480,6 +4546,72 @@
             "$ref": "#/components/responses/AiNativeMemoryError"
           },
           "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "aiNativeCapsuleExportListV1",
+        "summary": "List the capsules of a session",
+        "description": "S11-B4 (BR-116): the creator's capsules of one owned session (scope-only: no workspace-wide list), newest first, 20 per page with an opaque cursor; retention state against AI_NATIVE_CAPSULE_RETENTION_MS; the capsules.import affordance. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BranchSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/CapsuleListCursor"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the capsules of a session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCapsuleList"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
             "$ref": "#/components/responses/AiNativeMemoryError"
           },
           "503": {
@@ -5120,6 +5252,724 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/continuation": {
+      "post": {
+        "operationId": "aiNativeExperimentContinuationV1",
+        "summary": "Start or stop the batch continuation",
+        "description": "S11-B5 (BR-76): START records the approving person's consent to dispatch the remaining EXECUTE nodes of the approved head one at a time without a click (each step is a route 12 request with continuation_id, re-checked under the experiment lock: own gates, pacing, run budget, one node, the node's own client intent); STOP ends it. Never dispatches, never cancels a run, never extends an approval. 409 PLAN_SUPERSEDED, APPROVAL_EXPIRED, APPROVAL_REVOKED, DISPATCH_PAUSED, DISPATCH_DEPENDENCY_REQUIRED, NOTHING_TO_DISPATCH, RUN_BUDGET_EXHAUSTED, CONTROL_SEQ_CONFLICT (details.current_control_seq = the continuation seq), CONTROL_NOT_APPLICABLE (details.continuation). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message. When FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED. When FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeBatchContinuationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Continuation acknowledgment (also a replay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBatchContinuationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/cold-entry": {
+      "get": {
+        "operationId": "aiNativeDraftColdEntryGetV1",
+        "summary": "Cold-entry affordances (no session)",
+        "description": "S11-B1 (BR-49): the session-less affordances of screen 02's cold entry: Import source (navigation.resolve to alpha_import) and drafts.create, for a member of the workspace (membership checked here, neutral 404 otherwise). Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cold-entry affordances",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftColdEntry"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/drafts/{draftId}/revisions/{revisionId}/contract": {
+      "get": {
+        "operationId": "aiNativeDraftRevisionContractGetV1",
+        "summary": "Read a revision's declared contract",
+        "description": "S11-B1 (BR-60): the static ALPHA_CONTRACT read of one revision (never executed): parse state, declared version label, Import projection, every declared parameter with fixed / default / suggested / user-selected kept apart, the pins a preview must carry, and AI-side line spans. Members read. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DraftId"
+          },
+          {
+            "$ref": "#/components/parameters/DraftRevisionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revision contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeDraftRevisionContract"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/branches": {
+      "post": {
+        "operationId": "aiNativeSessionBranchCreateV1",
+        "summary": "Branch a session from a settled turn",
+        "description": "S11-B4 (BR-85): a Portal action of a person (never a model tool). Creates a child session from the parent's settled turn (default: the latest AGENT turn whose task is terminal); the child's context revision carries the parent's pins as the task bound them (denied pins re-checked). The source is immutable; parent exposure through that turn is inherited, never reset; a RETROSPECTIVE parent scope is carried. 409 AI_NATIVE_BRANCH_PARENT_NOT_SETTLED, AI_NATIVE_BRANCH_DEPTH_EXCEEDED (depth 8), AI_NATIVE_IDEMPOTENCY_CONFLICT. 404 AI_NATIVE_BRANCHES_NOT_ENABLED while FEATURE_AI_NATIVE_BRANCHES or FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeBranchCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBranchCreateResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Branch created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBranchCreateResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      },
+      "get": {
+        "operationId": "aiNativeSessionBranchListV1",
+        "summary": "Read the branches of a session",
+        "description": "S11-B4 (BR-85): the branch this session is the child of, its lineage up to the root, its children (newest first, at most 50; complete=false beyond) and the branches.create affordance (NO_SETTLED_TURN / BRANCH_DEPTH_EXCEEDED). 404 AI_NATIVE_BRANCHES_NOT_ENABLED while FEATURE_AI_NATIVE_BRANCHES or FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the branches of a session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBranchList"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/evaluation-scope": {
+      "get": {
+        "operationId": "aiNativeEvaluationScopeGetV1",
+        "summary": "Read the evaluation scope of a session",
+        "description": "S11-B4 (BR-112, F6-13): CAUSAL until a user switches it; causal task kinds (AUTHORING) read only bars with t_open + interval <= cutoff, else 409 AI_NATIVE_ANALYSIS_CUTOFF_REFUSED with the facts; history newest first (at most 20) and the evaluation_scope.switch_retrospective affordance. 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED while FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the evaluation scope of a session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEvaluationScope"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/evaluation-scope/retrospective": {
+      "post": {
+        "operationId": "aiNativeEvaluationScopeSwitchV1",
+        "summary": "Switch the session to a retrospective scope",
+        "description": "S11-B4 (BR-112): an explicit, versioned Portal action of a person: appends a RETROSPECTIVE revision against expected_seq (409 AI_NATIVE_SCOPE_REVISION_CONFLICT with details.current_scope_seq); every exposure is kept; 409 AI_NATIVE_SCOPE_NOT_SWITCHABLE when already retrospective. 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED while FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeEvaluationScopeSwitchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEvaluationScopeSwitchResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Scope revision created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeEvaluationScopeSwitchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/capsules/selection": {
+      "get": {
+        "operationId": "aiNativeCapsuleSelectionGetV1",
+        "summary": "Read the server-bounded capsule selection",
+        "description": "S11-B4 (BR-116): the records, runs and experiments a capsule of this owned session and alpha may name, chosen and bounded by the server (records 32, runs 9, experiments 4; truncated flags; retracted and unreadable refs counted, never listed). 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BranchSessionIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/CapsuleSelectionAlphaIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the server-bounded capsule selection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCapsuleSelection"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/capsules/imports": {
+      "post": {
+        "operationId": "aiNativeCapsuleImportCreateV1",
+        "summary": "Import a capsule manifest as reference data",
+        "description": "S11-B4 (BR-83): the manifest is parsed strictly (400 AI_NATIVE_CAPSULE_IMPORT_INVALID with details.field_path), its digest recomputed (409 AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH), every ref re-resolved under the importer's membership and ref access (unreadable, retracted, foreign or malformed refs redacted and counted). Imported content is untrusted reference data, never instructions. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. 404 AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULE_IMPORT is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeCapsuleImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCapsuleImportReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Import stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCapsuleImportReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/capsules/imports/{importId}": {
+      "get": {
+        "operationId": "aiNativeCapsuleImportGetV1",
+        "summary": "Read a capsule import",
+        "description": "S11-B4 (BR-83): importer only. 404 AI_NATIVE_CAPSULES_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULES is off. 404 AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED while FEATURE_AI_NATIVE_CAPSULE_IMPORT is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CapsuleImportId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a capsule import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCapsuleImport"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/usage/totals": {
+      "get": {
+        "operationId": "aiNativeUsageTotalsGetV1",
+        "summary": "Read usage totals by an existing capability",
+        "description": "S11-B4 (BR-101): ACTOR sums the actor's own sessions; WORKSPACE sums every session of the workspace only for a Portal ADMIN (the existing cross-user capability), otherwise the actor's own totals with scope_reason WORKSPACE_TOTALS_NOT_PERMITTED. At most 200 sessions (complete=false beyond). 404 AI_NATIVE_USAGE_V2_NOT_ENABLED while FEATURE_AI_NATIVE_USAGE_V2 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UsageWorkspaceIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/FromUtcMsQuery"
+          },
+          {
+            "$ref": "#/components/parameters/UsageTotalsScopeQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read usage totals by an existing capability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeUsageTotals"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5653,6 +6503,74 @@
         "required": true,
         "schema": {
           "$ref": "#/components/schemas/ViewContextId"
+        }
+      },
+      "ValidationDraftIdQuery": {
+        "name": "draft_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeDraftId"
+        }
+      },
+      "ValidationRevisionIdQuery": {
+        "name": "revision_id",
+        "in": "query",
+        "required": false,
+        "description": "The revision whose bytes are read; the draft head when absent.",
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+        }
+      },
+      "BranchSessionIdQuery": {
+        "name": "session_id",
+        "in": "query",
+        "required": true,
+        "description": "S11-B4: the session whose capsules / selection are read (ownership is checked).",
+        "schema": {
+          "$ref": "#/components/schemas/SessionId"
+        }
+      },
+      "CapsuleListCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "S11-B4 (BR-116): opaque keyset continuation (created_at desc, capsule_id desc); absent on the first page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "CapsuleSelectionAlphaIdQuery": {
+        "name": "alpha_id",
+        "in": "query",
+        "required": true,
+        "description": "S11-B4 (BR-116): the alpha the capsule names.",
+        "schema": {
+          "$ref": "#/components/schemas/Ref"
+        }
+      },
+      "CapsuleImportId": {
+        "name": "importId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeCapsuleImportId"
+        }
+      },
+      "UsageTotalsScopeQuery": {
+        "name": "scope",
+        "in": "query",
+        "required": false,
+        "description": "S11-B4 (BR-101): ACTOR (default) or WORKSPACE (answered only to a Portal ADMIN).",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "ACTOR",
+            "WORKSPACE"
+          ],
+          "default": "ACTOR"
         }
       }
     },
@@ -6358,7 +7276,7 @@
         }
       },
       "ActionId": {
-        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch.",
+        "description": "ANX-01 allowlisted actions (API_AND_TOOL \u00a74); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch. S11-B2 (BR-114) inserts analysis.request, authoring.request and experiment.request after profile_core.approve: the non-CHAT send actions as affordances (effect CHAT, published with context v1 only); the browser passes one as the send action_id only while it is enabled. S11-B4 appends then branches.create, evaluation_scope.switch_retrospective and capsules.import (Portal actions of a person, never model tools) after profile_core.approve.",
         "enum": [
           "conversation.send",
           "context.update",
@@ -6386,6 +7304,12 @@
           "provider.consent_revoke",
           "records.accept",
           "profile_core.approve",
+          "analysis.request",
+          "authoring.request",
+          "experiment.request",
+          "branches.create",
+          "evaluation_scope.switch_retrospective",
+          "capsules.import",
           "experiments.steer",
           "experiments.review_remaining",
           "experiments.dispatch_remaining",
@@ -6393,6 +7317,8 @@
           "experiments.resume_dispatch",
           "approvals.revoke",
           "research.cancel_run",
+          "experiments.start_continuation",
+          "experiments.stop_continuation",
           "experiments.prepare",
           "experiments.approve",
           "commands.reconcile",
@@ -6424,7 +7350,7 @@
         }
       },
       "ActionReasonCode": {
-        "description": "Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable).",
+        "description": "Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable). S11-B4 appends NO_SETTLED_TURN, BRANCH_DEPTH_EXCEEDED and SCOPE_ALREADY_RETROSPECTIVE.",
         "enum": [
           "AI_NATIVE_REASON_NO_SESSION",
           "AI_NATIVE_REASON_NO_WORKSPACE",
@@ -6479,7 +7405,10 @@
           "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED",
           "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED",
           "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED",
-          "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE"
+          "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE",
+          "AI_NATIVE_REASON_NO_SETTLED_TURN",
+          "AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED",
+          "AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE"
         ]
       },
       "ActionAffordance": {
@@ -8425,7 +9354,19 @@
           "AI_NATIVE_SELECTION_NOT_FOUND",
           "RECORD_NOT_ACCEPTABLE",
           "CORE_ENTRY_INVALID",
-          "CORE_REVISION_CONFLICT"
+          "CORE_REVISION_CONFLICT",
+          "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE",
+          "AI_NATIVE_PREVIEW_PINS_REQUIRED",
+          "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED",
+          "AI_NATIVE_SCOPE_REVISION_CONFLICT",
+          "AI_NATIVE_SCOPE_NOT_SWITCHABLE",
+          "AI_NATIVE_BRANCHES_NOT_ENABLED",
+          "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED",
+          "AI_NATIVE_BRANCH_DEPTH_EXCEEDED",
+          "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED",
+          "AI_NATIVE_CAPSULE_IMPORT_INVALID",
+          "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH",
+          "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED"
         ]
       },
       "AiNativeError": {
@@ -10348,6 +11289,26 @@
                 "type": "null"
               }
             ]
+          },
+          "inherited_from_branch": {
+            "description": "S11-B4 (BR-85): present only on a row a branch child inherits from an ancestor session (FEATURE_AI_NATIVE_BRANCHES on); never on own rows.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "branch_id",
+              "parent_session_id"
+            ],
+            "properties": {
+              "branch_id": {
+                "type": "string",
+                "minLength": 24,
+                "maxLength": 24,
+                "pattern": "^brn_[a-z2-7]{20}$"
+              },
+              "parent_session_id": {
+                "$ref": "#/components/schemas/SessionId"
+              }
+            }
           }
         },
         "if": {
@@ -12916,6 +13877,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "rows_dropped": {
+            "description": "S11-B3 (F14-01, migration 160): rows the output cap cut from this artifact (STAGED: rows not in the file; truncated INLINE: rows past the inline prefix). Absent when the worker did not count; never on NOT_PERSISTED; above zero only when truncated.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "description": "S3-B1-F1: a persisted PLOT_SPEC carries AiNativePlotSpecRow rows in inline_rows; a PLOT_SPEC that does not match is stored NOT_PERSISTED with PLOT_SPEC_INVALID."
@@ -13379,11 +14346,14 @@
               },
               "estimate": {
                 "$ref": "#/components/schemas/AiNativeAnalysisEstimate"
+              },
+              "cutoff": {
+                "$ref": "#/components/schemas/AiNativeCutoffRefusalFacts"
               }
             }
           }
         },
-        "description": "The module refusal plus the typed details of an analysis error: queue_position / retry_after_ms for 503 ANALYSIS_RESOURCE_UNAVAILABLE, available_range for 409 MARKET_RANGE_UNAVAILABLE, interaction_id / next_action_id / estimate for 409 ANALYSIS_ALLOWANCE_EXHAUSTED."
+        "description": "The module refusal plus the typed details of an analysis error: queue_position / retry_after_ms for 503 ANALYSIS_RESOURCE_UNAVAILABLE, available_range for 409 MARKET_RANGE_UNAVAILABLE, interaction_id / next_action_id / estimate for 409 ANALYSIS_ALLOWANCE_EXHAUSTED. S11-B4 (BR-112): cutoff for 409 AI_NATIVE_ANALYSIS_CUTOFF_REFUSED."
       },
       "AiNativeAnalysisReceipt": {
         "type": "object",
@@ -13546,6 +14516,12 @@
             "maximum": 10000
           },
           "queued": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "queued_previews": {
+            "description": "S11-B3 (F7-09, DX-S11-B3-3): how many of `queued` are previews (they share the analysis_v1 slot); present only while FEATURE_AI_NATIVE_PREVIEW is on.",
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
@@ -14287,7 +15263,7 @@
       },
       "AiNativeDraftRevisionHeader": {
         "type": "object",
-        "description": "DX-112: one immutable checkpoint; the head is the highest seq. APPLY names its proposal, RESTORE the revision it copied.",
+        "description": "DX-112: one immutable checkpoint; the head is the highest seq. APPLY names its proposal, RESTORE the revision it copied. S11-B1 (BR-59): version_label and contract_parse (optional for receipts stored before S11; every S11 read and write carries both).",
         "additionalProperties": false,
         "required": [
           "revision_id",
@@ -14384,12 +15360,25 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftVersionLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract_parse": {
+            "$ref": "#/components/schemas/AiNativeDraftContractParseSummary"
           }
         }
       },
       "AiNativeDraftRevision": {
         "type": "object",
-        "description": "A revision header plus its exact UTF-8 source (source_digest = sha256 of these bytes) and plot binding.",
+        "description": "A revision header plus its exact UTF-8 source (source_digest = sha256 of these bytes) and plot binding. S11-B1 (BR-59): version_label and contract_parse (optional for receipts stored before S11; every S11 read and write carries both).",
         "additionalProperties": false,
         "required": [
           "revision_id",
@@ -14495,11 +15484,24 @@
           },
           "plot_binding": {
             "$ref": "#/components/schemas/AiNativePlotBinding"
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftVersionLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract_parse": {
+            "$ref": "#/components/schemas/AiNativeDraftContractParseSummary"
           }
         }
       },
       "AiNativeDraftOriginRequest": {
-        "description": "DX-118: BLANK, TEMPLATE (index.json), PARENT_REVISION (a readable dr_), REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest; built-in refused).",
+        "description": "DX-118: BLANK, TEMPLATE (index.json), PARENT_REVISION (a readable dr_), REGISTERED_VERSION (only when an AI Native registration or revision holds the same digest; built-in refused). S11-B1 (BR-115): ANALYSIS, one SUCCEEDED or PARTIAL attempt of an analysis the actor may read (404 AI_NATIVE_ANALYSIS_NOT_ENABLED with the analysis flag off; 422 DRAFT_ORIGIN_NOT_READABLE; 409 AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE).",
         "oneOf": [
           {
             "type": "object",
@@ -14558,6 +15560,28 @@
               },
               "alpha_version_id": {
                 "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "analysis_id",
+              "attempt_ordinal"
+            ],
+            "properties": {
+              "kind": {
+                "const": "ANALYSIS"
+              },
+              "analysis_id": {
+                "$ref": "#/components/schemas/AiNativeAnalysisId"
+              },
+              "attempt_ordinal": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
               }
             }
           }
@@ -14628,8 +15652,60 @@
                 "$ref": "#/components/schemas/AiNativeAlphaVersionId"
               }
             }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "analysis_id",
+              "attempt_ordinal",
+              "attempt_id",
+              "analysis_kind",
+              "spec_digest",
+              "code_digest",
+              "source_map"
+            ],
+            "properties": {
+              "kind": {
+                "const": "ANALYSIS"
+              },
+              "analysis_id": {
+                "$ref": "#/components/schemas/AiNativeAnalysisId"
+              },
+              "attempt_ordinal": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "attempt_id": {
+                "$ref": "#/components/schemas/AiNativeAnalysisAttemptId"
+              },
+              "analysis_kind": {
+                "$ref": "#/components/schemas/AiNativeAnalysisKind"
+              },
+              "spec_digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "code_digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "source_map": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "definition"
+                ],
+                "properties": {
+                  "definition": {
+                    "$ref": "#/components/schemas/AiNativeDraftLineSpan"
+                  }
+                }
+              }
+            }
           }
-        ]
+        ],
+        "description": "S11-B1 (BR-115): ANALYSIS, one SUCCEEDED or PARTIAL attempt of an analysis the actor may read (404 AI_NATIVE_ANALYSIS_NOT_ENABLED with the analysis flag off; 422 DRAFT_ORIGIN_NOT_READABLE; 409 AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE). The stored origin keeps the attempt id, digests and the source mapping of the cited definition."
       },
       "AiNativeDraftRegistrationState": {
         "type": "object",
@@ -19421,6 +20497,17 @@
                 ]
               }
             }
+          },
+          "projection": {
+            "description": "S11-B3 (F14-05): the stored projection (null: none stored yet); absent where no projector is bound.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRunStatusProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -19949,6 +21036,9 @@
               "$ref": "#/components/schemas/AiNativeRunCancelSummary"
             },
             "maxItems": 50
+          },
+          "continuation": {
+            "$ref": "#/components/schemas/AiNativeBatchContinuation"
           }
         }
       },
@@ -20097,7 +21187,7 @@
         }
       },
       "AiNativeExperimentsError": {
-        "description": "The module refusal plus typed details: the current head on 409 PLAN_HEAD_CONFLICT; native_code / native_status / retry_after_seconds on 503 PLAN_SETUP_UNAVAILABLE; flags on 409 DISPATCH_DEPENDENCY_REQUIRED; field_paths on 422 PROBE_PINS_INVALID; current_command_seq on 409 COMMAND_SEQ_CONFLICT. Never database text or a path.",
+        "description": "The module refusal plus typed details: the current head on 409 PLAN_HEAD_CONFLICT; native_code / native_status / retry_after_seconds on 503 PLAN_SETUP_UNAVAILABLE; flags on 409 DISPATCH_DEPENDENCY_REQUIRED; field_paths on 422 PROBE_PINS_INVALID; current_command_seq on 409 COMMAND_SEQ_CONFLICT. Never database text or a path. S11-B5 (BR-76): continuation on 409 CONTROL_NOT_APPLICABLE of the continuation route and of a route 12 step.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -20208,6 +21298,9 @@
                   "$ref": "#/components/schemas/AiNativeNodeKey"
                 },
                 "maxItems": 9
+              },
+              "continuation": {
+                "$ref": "#/components/schemas/AiNativeBatchContinuation"
               }
             }
           }
@@ -21577,6 +22670,9 @@
           },
           "replayed": {
             "type": "boolean"
+          },
+          "continuation": {
+            "$ref": "#/components/schemas/AiNativeBatchContinuation"
           }
         }
       },
@@ -21772,6 +22868,13 @@
           },
           "idempotency_key": {
             "$ref": "#/components/schemas/IdempotencyKey"
+          },
+          "continuation_id": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 24,
+            "pattern": "^bcn_[a-z2-7]{20}$",
+            "description": "S11-B5 (BR-76): a step of this ACTIVE continuation (no click); re-checked under the experiment lock, else 409 CONTROL_NOT_APPLICABLE with details.continuation."
           }
         }
       },
@@ -22255,20 +23358,44 @@
             "$ref": "#/components/schemas/AiNativeExposureFactAbsent"
           },
           "branch": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "ref",
-              "absence"
-            ],
-            "properties": {
-              "ref": {
-                "type": "null"
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ref",
+                  "absence"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "null"
+                  },
+                  "absence": {
+                    "const": "NO_BRANCH_OBJECT"
+                  }
+                }
               },
-              "absence": {
-                "const": "NO_BRANCH_OBJECT"
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ref",
+                  "absence"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 24,
+                    "maxLength": 24,
+                    "pattern": "^brn_[a-z2-7]{20}$"
+                  },
+                  "absence": {
+                    "type": "null"
+                  }
+                }
               }
-            }
+            ],
+            "description": "S11-B4 (BR-85): widened additively; a row written in a branch child names its branch (exactly one of ref / absence is set)."
           },
           "holdout_touch": {
             "const": "EXPOSURE_REQUIRES_REVIEW"
@@ -24450,7 +25577,7 @@
         }
       },
       "AiNativeMemoryError": {
-        "description": "S7-B1: the module refusal plus typed details (evidence reads on 409 REVIEW_EVIDENCE_NOT_READY, the budget on 409 REVIEW_BUDGET_EXHAUSTED, check / field_path / metric_id / revisions on a finding refusal). Never database text.",
+        "description": "S7-B1: the module refusal plus typed details (evidence reads on 409 REVIEW_EVIDENCE_NOT_READY, the budget on 409 REVIEW_BUDGET_EXHAUSTED, check / field_path / metric_id / revisions on a finding refusal). Never database text. S11-B4: current_scope_seq on 409 AI_NATIVE_SCOPE_REVISION_CONFLICT; egress_gate / egress_class on 409 AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -24563,6 +25690,28 @@
                     "type": "null"
                   }
                 ]
+              },
+              "current_scope_seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "description": "S11-B4 (BR-112): the evaluation scope revision an AI_NATIVE_SCOPE_REVISION_CONFLICT found (0 = none yet)."
+              },
+              "egress_gate": {
+                "description": "S11-B4 (BR-83): the gate an AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED refusal stopped at.",
+                "type": "string",
+                "enum": [
+                  "PROVIDER_NOT_ENABLED",
+                  "PROVIDER_NOT_CONNECTED",
+                  "EGRESS_DENIED",
+                  "EGRESS_CONSENT_REQUIRED",
+                  "PROVIDER_EXPORT_TRANSPORT_ABSENT",
+                  "EXTERNAL_RECIPIENT_NOT_SUPPORTED"
+                ]
+              },
+              "egress_class": {
+                "description": "S11-B4 (BR-83): the egress class the refusal checked.",
+                "const": "WORKSPACE_REFERENCE"
               }
             }
           }
@@ -26607,7 +27756,7 @@
         }
       },
       "InvalidationSubject": {
-        "description": "S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a snapshot.invalidated announces: its id, its parent (the analysis of an attempt, the experiment of a command), the new revision (attempt state seq, command state seq, selection seq) and the state verbatim. Facts for an ETag re-read only, never a copy of the read.",
+        "description": "S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a snapshot.invalidated announces: its id, its parent (the analysis of an attempt, the experiment of a command), the new revision (attempt state seq, command state seq, selection seq) and the state verbatim. Facts for an ETag re-read only, never a copy of the read. S11-B3 (BR-53) appends PREVIEW: a preview's attempt moved (id = the preview, parent_id = its draft, revision = attempt state seq, state = status), sent with AUTHORING_CHANGED.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -26624,7 +27773,8 @@
               "ANALYSIS_ATTEMPT",
               "EXPERIMENT",
               "COMMAND",
-              "VIEW_SELECTION"
+              "VIEW_SELECTION",
+              "PREVIEW"
             ]
           },
           "id": {
@@ -26828,6 +27978,2369 @@
           },
           "replayed": {
             "type": "boolean"
+          }
+        }
+      },
+      "AiNativeRunStatusProjection": {
+        "description": "S11-B3 (F14-05, migration 160): the newest stored change of the linked run's status a command read observed, verbatim, with its observation time and source. authority PROJECTION: never the run's own word (the live progress is).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "authority",
+          "run_id",
+          "native_status",
+          "terminal",
+          "seq",
+          "source",
+          "observed_at_utc_ms"
+        ],
+        "properties": {
+          "authority": {
+            "type": "string",
+            "const": "PROJECTION"
+          },
+          "run_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "native_status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "terminal": {
+            "type": "boolean"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "source": {
+            "type": "string",
+            "const": "COMMAND_READ"
+          },
+          "observed_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBatchContinuationState": {
+        "description": "S11-B5 (BR-76): derived on every read, never stored. NONE never started; ACTIVE the next approved node may be dispatched without a click while the page drives it; HELD a node waits for the user (reconcile an unknown outcome, retry after a quota refusal) and it resumes once that clears; STOPPED sticky (steer / supersede, expiry, revocation, pause, budget, a node that needs review, or Stop), a new START is needed; DONE no approved node is left to dispatch.",
+        "type": "string",
+        "enum": [
+          "NONE",
+          "ACTIVE",
+          "HELD",
+          "STOPPED",
+          "DONE"
+        ]
+      },
+      "AiNativeBatchContinuation": {
+        "description": "S11-B5 (BR-76): the consented continuation of a finite approved batch, derived from the START / STOP rows, the head approval and its revocation, the dispatch controls, the node states and the run budget. It never dispatches by itself: each step is a route 12 request of the page that holds the session.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "continuation_id",
+          "experiment_id",
+          "approval_id",
+          "plan_revision_id",
+          "seq",
+          "state",
+          "reason_code",
+          "next_node_id",
+          "started_at_utc_ms",
+          "stopped_at_utc_ms"
+        ],
+        "properties": {
+          "continuation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 24,
+                "maxLength": 24,
+                "pattern": "^bcn_[a-z2-7]{20}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeApprovalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiNativeBatchContinuationState"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_node_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanNodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stopped_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBatchContinuationRequest": {
+        "description": "S11-B5 (BR-76): START (the approving person) or STOP of the continuation of the head revision, against the expected continuation seq.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "plan_revision_id",
+          "expected_continuation_seq",
+          "idempotency_key"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "START",
+              "STOP"
+            ]
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "expected_continuation_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeBatchContinuationReceipt": {
+        "description": "S11-B5 (BR-76): the continuation derived right after the write; a replay answers the same.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "continuation",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.batch_continuation.v1"
+          },
+          "continuation": {
+            "$ref": "#/components/schemas/AiNativeBatchContinuation"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeDraftVersionLabel": {
+        "type": "string",
+        "description": "S11-B1 (BR-59): ALPHA_CONTRACT[\"version\"] as the draft declares it; a declared label, never a registered version (av_...).",
+        "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$"
+      },
+      "AiNativeDraftContractParseState": {
+        "description": "S11-B1 (BR-59): the static ALPHA_CONTRACT read (never executed); NOT_PARSED = a revision stored before migration 159 whose bytes were not read.",
+        "enum": [
+          "PARSED",
+          "NO_CONTRACT",
+          "PARSE_FAILED",
+          "NOT_PARSED"
+        ]
+      },
+      "AiNativeDraftContractParseReason": {
+        "enum": [
+          "CONTRACT_NOT_DECLARED",
+          "CONTRACT_AMBIGUOUS",
+          "CONTRACT_NOT_LITERAL",
+          "CONTRACT_NOT_A_DICT",
+          "CONTRACT_TOO_LARGE",
+          "CONTRACT_STRING_UNSUPPORTED",
+          "CONTRACT_NUMBER_UNSUPPORTED",
+          "CONTRACT_NOT_PARSED"
+        ]
+      },
+      "AiNativeDraftContractParseSummary": {
+        "type": "object",
+        "description": "S11-B1 (BR-59): a parsed contract has no reason; every other state names one.",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "reason_code"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/AiNativeDraftContractParseState"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftContractParseReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeDraftLineSpan": {
+        "type": "object",
+        "description": "S11-B1: 1-based inclusive line span of a draft source (end_line >= start_line).",
+        "additionalProperties": false,
+        "required": [
+          "start_line",
+          "end_line"
+        ],
+        "properties": {
+          "start_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262145
+          },
+          "end_line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262145
+          }
+        }
+      },
+      "AiNativeDraftParameterDeclaration": {
+        "description": "S11-B1 (BR-60): one declaration of the Import vocabulary (research.alpha-version-declaration.v1), never widened.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "const": "fixed"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "decimal"
+                    ],
+                    "properties": {
+                      "decimal": {
+                        "$ref": "#/components/schemas/AiNativeDecimalString"
+                      }
+                    }
+                  }
+                ],
+                "description": "No float on the wire: a non-integer declared number is {decimal}."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "low",
+              "high",
+              "step"
+            ],
+            "properties": {
+              "kind": {
+                "const": "int_range"
+              },
+              "low": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "high": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "step": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "low",
+              "high",
+              "step"
+            ],
+            "properties": {
+              "kind": {
+                "const": "float_range"
+              },
+              "low": {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              },
+              "high": {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              },
+              "step": {
+                "$ref": "#/components/schemas/AiNativeDecimalString"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "values"
+            ],
+            "properties": {
+              "kind": {
+                "const": "categorical"
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "decimal"
+                      ],
+                      "properties": {
+                        "decimal": {
+                          "$ref": "#/components/schemas/AiNativeDecimalString"
+                        }
+                      }
+                    }
+                  ],
+                  "description": "No float on the wire: a non-integer declared number is {decimal}."
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeDraftPinProvenance": {
+        "type": "object",
+        "description": "S11-B1 (BR-60): a pin value with the preview it was read from.",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "preview_id"
+        ],
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/AiNativePreviewPinValue"
+          },
+          "preview_id": {
+            "$ref": "#/components/schemas/AiNativeAnyPreviewId"
+          }
+        }
+      },
+      "AiNativeDraftContractParameter": {
+        "type": "object",
+        "description": "S11-B1 (BR-60): fixed (declared kind fixed), default (always NOT_DECLARED: the V1 vocabulary declares none, a range never gets an invented default), suggested (newest agent preview of these bytes) and user_selected (newest user preview of these bytes) kept apart.",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "declaration",
+          "role",
+          "fixed",
+          "default",
+          "suggested",
+          "user_selected",
+          "span"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "declaration": {
+            "$ref": "#/components/schemas/AiNativeDraftParameterDeclaration"
+          },
+          "role": {
+            "enum": [
+              "FIXED",
+              "RANGE",
+              "CATEGORICAL"
+            ]
+          },
+          "fixed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4096
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "decimal"
+                        ],
+                        "properties": {
+                          "decimal": {
+                            "$ref": "#/components/schemas/AiNativeDecimalString"
+                          }
+                        }
+                      }
+                    ],
+                    "description": "No float on the wire: a non-integer declared number is {decimal}."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "const": "NOT_DECLARED"
+              }
+            }
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftPinProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_selected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftPinProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "span": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftLineSpan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeDraftRevisionContract": {
+        "type": "object",
+        "description": "S11-B1 (BR-60, BR-59, F7-18): the static ALPHA_CONTRACT read of one revision (never executed), its Import projection, every declared parameter with its value sources, the pins a preview must carry and line spans located by this AI Native parse (never by the upstream analyser). pins_source NOT_READ = previews are off.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "draft_id",
+          "revision_id",
+          "source_digest",
+          "parse",
+          "version_label",
+          "declaration",
+          "parameters",
+          "required_pins",
+          "pins_source",
+          "spans",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.draft_revision_contract.v1"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "parse": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "reason_code",
+              "message",
+              "line"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "PARSED",
+                  "NO_CONTRACT",
+                  "PARSE_FAILED"
+                ]
+              },
+              "reason_code": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeDraftContractParseReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 262145
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "version_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeDraftVersionLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "declaration": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "reason",
+                  "schema_version",
+                  "entrypoint",
+                  "timeframes",
+                  "required_columns",
+                  "warmup_bars",
+                  "seed_required"
+                ],
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "VALID",
+                      "INVALID"
+                    ]
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "schema_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "entrypoint": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "timeframes": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    }
+                  },
+                  "required_columns": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "enum": [
+                        "open",
+                        "high",
+                        "low",
+                        "close",
+                        "volume"
+                      ]
+                    }
+                  },
+                  "warmup_bars": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "seed_required": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parameters": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeDraftContractParameter"
+            }
+          },
+          "required_pins": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            }
+          },
+          "pins_source": {
+            "enum": [
+              "PREVIEWS",
+              "NOT_READ"
+            ]
+          },
+          "spans": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "contract",
+              "keys",
+              "entrypoint",
+              "located_by"
+            ],
+            "properties": {
+              "contract": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeDraftLineSpan"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "keys": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/AiNativeDraftLineSpan"
+                }
+              },
+              "entrypoint": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeDraftLineSpan"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "located_by": {
+                "const": "AI_NATIVE_PARSE"
+              }
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeDraftColdEntry": {
+        "type": "object",
+        "description": "S11-B1 (BR-49): session-less affordances of screen 02's cold entry for a workspace member: navigation.resolve to alpha_import (Import source) and drafts.create; context_revision 0 (no session). The Import routes check the Portal user and workspace again when used.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "available_actions",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.draft_cold_entry.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "available_actions": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/ActionAffordance"
+            }
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeValidationLatest": {
+        "type": "object",
+        "description": "S11-B1 (BR-61): the newest Check candidate record on the revision's exact bytes (FAIL / EXPIRED read again after a reload) and, as a fact only, the newest record of the draft on other bytes; a record on older bytes is never returned as this source's.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "draft_id",
+          "revision_id",
+          "source_digest",
+          "axis",
+          "validation",
+          "other_bytes",
+          "as_of_utc_ms",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.validation_latest.v1"
+          },
+          "draft_id": {
+            "$ref": "#/components/schemas/AiNativeDraftId"
+          },
+          "revision_id": {
+            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "axis": {
+            "$ref": "#/components/schemas/AiNativeDraftValidationAxis"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeValidation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_bytes": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "validation_id",
+                  "revision_id",
+                  "source_digest",
+                  "outcome",
+                  "created_at_utc_ms"
+                ],
+                "properties": {
+                  "validation_id": {
+                    "$ref": "#/components/schemas/AiNativeValidationId"
+                  },
+                  "revision_id": {
+                    "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+                  },
+                  "source_digest": {
+                    "$ref": "#/components/schemas/Digest"
+                  },
+                  "outcome": {
+                    "$ref": "#/components/schemas/AiNativeValidationOutcome"
+                  },
+                  "created_at_utc_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeCutoffRefusalFacts": {
+        "description": "S11-B4 (BR-112, F6-13): the facts of a 409 AI_NATIVE_ANALYSIS_CUTOFF_REFUSED: a causal task kind in a CAUSAL evaluation scope asked for a bar or a label past the binding's cutoff (rule t_open + interval <= cutoff). Never a bar value.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "task_kind",
+          "scope_mode",
+          "scope_id",
+          "binding_ref",
+          "cutoff_utc_ms",
+          "interval_ms",
+          "requested_end_utc_ms",
+          "requested_cutoff_utc_ms"
+        ],
+        "properties": {
+          "rule": {
+            "const": "T_OPEN_PLUS_INTERVAL_LE_CUTOFF"
+          },
+          "task_kind": {
+            "$ref": "#/components/schemas/TaskKind"
+          },
+          "scope_mode": {
+            "const": "CAUSAL"
+          },
+          "scope_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 24,
+                "maxLength": 24,
+                "pattern": "^esc_[a-z2-7]{20}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_ref": {
+            "$ref": "#/components/schemas/AiNativeMarketBindingId"
+          },
+          "cutoff_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "interval_ms": {
+            "type": "integer",
+            "minimum": 60000,
+            "maximum": 86400000
+          },
+          "requested_end_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requested_cutoff_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBranchId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^brn_[a-z2-7]{20}$",
+        "description": "S11-B4 (BR-85): server-generated branch id `brn_` + 20 lowercase base32 characters."
+      },
+      "AiNativeEvaluationScopeId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^esc_[a-z2-7]{20}$",
+        "description": "S11-B4 (BR-112): server-generated evaluation scope revision id `esc_` + 20 lowercase base32 characters."
+      },
+      "AiNativeEvaluationScopeMode": {
+        "description": "S11-B4 (BR-112): CAUSAL (default; causal task kinds read only bars with t_open + interval <= cutoff) or RETROSPECTIVE (an explicit user switch).",
+        "type": "string",
+        "enum": [
+          "CAUSAL",
+          "RETROSPECTIVE"
+        ]
+      },
+      "AiNativeBranch": {
+        "description": "S11-B4 (BR-85): a research branch: a child session created from a settled turn of its parent. The source stays immutable; parent exposure delivered at or before parent_through_utc_ms is inherited (never copied, never reset).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "branch_id",
+          "workspace_id",
+          "parent_session_id",
+          "parent_turn_id",
+          "parent_checkpoint_id",
+          "parent_context_revision",
+          "parent_through_utc_ms",
+          "child_session_id",
+          "root_session_id",
+          "depth",
+          "created_by",
+          "reason",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.branch.v1"
+          },
+          "branch_id": {
+            "$ref": "#/components/schemas/AiNativeBranchId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "parent_session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "parent_turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "parent_checkpoint_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent_context_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "parent_through_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "child_session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "root_session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "created_by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBranchCreateRequest": {
+        "description": "S11-B4 (BR-85): branch a session; parent_turn_id absent = the latest AGENT turn whose task is terminal.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "parent_turn_id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeBranchCreateResult": {
+        "description": "S11-B4 (BR-85): the branch and the child session; a replay answers the same with replayed=true.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "branch",
+          "child_session",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.branch_create.v1"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/AiNativeBranch"
+          },
+          "child_session": {
+            "$ref": "#/components/schemas/Session"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeBranchLineageStep": {
+        "description": "S11-B4 (BR-85): one step of the chain from the session up to its root (self first); through_utc_ms null on the session itself.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "branch_id",
+          "depth",
+          "through_utc_ms"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "branch_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBranchId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "through_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBranchList": {
+        "description": "S11-B4 (BR-85): the branch this session is the child of, its lineage, its children (newest first, at most 50) and the branches.create affordance.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "parent",
+          "lineage",
+          "items",
+          "complete",
+          "inherited_exposure",
+          "available_actions",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.branch_list.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBranch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lineage": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 9,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBranchLineageStep"
+            }
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBranch"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "inherited_exposure": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sessions",
+              "holdout_touch"
+            ],
+            "properties": {
+              "sessions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "holdout_touch": {
+                "const": "EXPOSURE_REQUIRES_REVIEW"
+              }
+            }
+          },
+          "available_actions": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/ActionAffordance"
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeEvaluationScopeRevision": {
+        "description": "S11-B4 (BR-112): one append-only evaluation scope revision.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope_id",
+          "seq",
+          "mode",
+          "inherited_from_branch_id",
+          "reason",
+          "actor_user_id",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "scope_id": {
+            "$ref": "#/components/schemas/AiNativeEvaluationScopeId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativeEvaluationScopeMode"
+          },
+          "inherited_from_branch_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBranchId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeEvaluationScope": {
+        "description": "S11-B4 (BR-112, guide \u00a717.7): the evaluation scope of a session: CAUSAL until a user switches it; causal task kinds read only bars with t_open + interval <= cutoff; a switch is a new revision and keeps every exposure.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "mode",
+          "scope_id",
+          "seq",
+          "cutoff_rule",
+          "causal_task_kinds",
+          "inherited_from_branch_id",
+          "exposure",
+          "history",
+          "available_actions",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.evaluation_scope.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AiNativeEvaluationScopeMode"
+          },
+          "scope_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeEvaluationScopeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "cutoff_rule": {
+            "const": "T_OPEN_PLUS_INTERVAL_LE_CUTOFF"
+          },
+          "causal_task_kinds": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/TaskKind"
+            }
+          },
+          "inherited_from_branch_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBranchId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exposure": {
+            "const": "KEPT"
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeEvaluationScopeRevision"
+            }
+          },
+          "available_actions": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/ActionAffordance"
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeEvaluationScopeSwitchRequest": {
+        "description": "S11-B4 (BR-112): switch to RETROSPECTIVE against the revision the user read (0 = none yet).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_seq",
+          "reason",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeEvaluationScopeSwitchResult": {
+        "description": "S11-B4 (BR-112): the new revision; a replay answers the same with replayed=true.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "revision",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.evaluation_scope_switch.v1"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/AiNativeEvaluationScopeRevision"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeCapsuleImportId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^cim_[a-z2-7]{20}$",
+        "description": "S11-B4 (BR-83): server-generated capsule import id `cim_` + 20 lowercase base32 characters."
+      },
+      "AiNativeCapsuleImportRedactionReason": {
+        "description": "S11-B4 (BR-83): why an imported ref was left out; INVALID_REF = an id outside its kind's grammar.",
+        "type": "string",
+        "enum": [
+          "NOT_READABLE",
+          "RETRACTED",
+          "OTHER_WORKSPACE",
+          "LIMIT_EXCEEDED",
+          "INVALID_REF"
+        ]
+      },
+      "AiNativeCapsuleSummary": {
+        "description": "S11-B4 (BR-116): one capsule as the scope-only list shows it (refs and digests only); retention against AI_NATIVE_CAPSULE_RETENTION_MS (PAST_RETENTION is listed, never deleted; NO_POLICY when none is configured).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "capsule_id",
+          "session_id",
+          "alpha_id",
+          "manifest_digest",
+          "ref_count",
+          "redacted_count",
+          "target",
+          "egress",
+          "created_at_utc_ms",
+          "retention"
+        ],
+        "properties": {
+          "capsule_id": {
+            "$ref": "#/components/schemas/AiNativeCapsuleId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "ref_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "redacted_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "target": {
+            "const": "WORKSPACE_DOWNLOAD"
+          },
+          "egress": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider_egress"
+            ],
+            "properties": {
+              "provider_egress": {
+                "const": "NONE"
+              }
+            }
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "retention": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "retained_until_utc_ms"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "RETAINED",
+                  "PAST_RETENTION",
+                  "NO_POLICY"
+                ]
+              },
+              "retained_until_utc_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativeCapsuleList": {
+        "description": "S11-B4 (BR-116): the creator's capsules of one session, newest first, 20 per page; complete=false while next_cursor is set; capsules.import affordance.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "items",
+          "next_cursor",
+          "complete",
+          "imports_enabled",
+          "available_actions",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.capsule_list.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCapsuleSummary"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "imports_enabled": {
+            "type": "boolean"
+          },
+          "available_actions": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/ActionAffordance"
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeCapsuleSelection": {
+        "description": "S11-B4 (BR-116): the refs a capsule of this scope may name, chosen and bounded by the server (records 32, runs 9, experiments 4). Ids only.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "alpha_id",
+          "records",
+          "runs",
+          "experiments",
+          "limits",
+          "truncated",
+          "excluded",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.capsule_selection.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "records": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record_id",
+                "kind",
+                "run_id"
+              ],
+              "properties": {
+                "record_id": {
+                  "type": "string",
+                  "minLength": 24,
+                  "maxLength": 24,
+                  "pattern": "^(obs|asm|dcn)_[a-z2-7]{20}$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "OBSERVATION",
+                    "ASSESSMENT",
+                    "DECISION"
+                  ]
+                },
+                "run_id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "runs": {
+            "type": "array",
+            "maxItems": 9,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "run_id",
+                "linked_by"
+              ],
+              "properties": {
+                "run_id": {
+                  "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+                },
+                "linked_by": {
+                  "type": "string",
+                  "enum": [
+                    "PIN",
+                    "LEDGER",
+                    "RECORD"
+                  ]
+                }
+              }
+            }
+          },
+          "experiments": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "experiment_id"
+              ],
+              "properties": {
+                "experiment_id": {
+                  "$ref": "#/components/schemas/AiNativeExperimentId"
+                }
+              }
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "records",
+              "runs",
+              "experiments"
+            ],
+            "properties": {
+              "records": {
+                "const": 32
+              },
+              "runs": {
+                "const": 9
+              },
+              "experiments": {
+                "const": 4
+              }
+            }
+          },
+          "truncated": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "records",
+              "runs",
+              "experiments"
+            ],
+            "properties": {
+              "records": {
+                "type": "boolean"
+              },
+              "runs": {
+                "type": "boolean"
+              },
+              "experiments": {
+                "type": "boolean"
+              }
+            }
+          },
+          "excluded": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "retracted",
+              "not_readable"
+            ],
+            "properties": {
+              "retracted": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "not_readable": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeCapsuleImportRequest": {
+        "description": "S11-B4 (BR-83): import an exported manifest as received; validated strictly on the server (never trusted, never instructions).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "session_id",
+          "manifest",
+          "idempotency_key"
+        ],
+        "properties": {
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "manifest": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCapsuleImport": {
+        "description": "S11-B4 (BR-83): an import as stored: the digest recomputed, the refs the importer can read re-resolved now; untrusted reference data, never instructions.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "import_id",
+          "session_id",
+          "source_capsule_id",
+          "source_manifest_digest",
+          "digest_verified",
+          "alpha_id",
+          "trust",
+          "instructions",
+          "refs",
+          "ref_count",
+          "redactions",
+          "actor_user_id",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.capsule_import.v1"
+          },
+          "import_id": {
+            "$ref": "#/components/schemas/AiNativeCapsuleImportId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "source_capsule_id": {
+            "$ref": "#/components/schemas/AiNativeCapsuleId"
+          },
+          "source_manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "digest_verified": {
+            "const": true
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "trust": {
+            "const": "UNTRUSTED_REFERENCE_DATA"
+          },
+          "instructions": {
+            "const": "NONE"
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "state",
+                "body_digest"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "OBSERVATION",
+                    "ASSESSMENT",
+                    "DECISION",
+                    "EXPERIMENT",
+                    "PLAN_REVISION",
+                    "RUN",
+                    "ALPHA_VERSION"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body_digest": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Digest"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "ref_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "redactions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "by_reason"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "by_reason": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "NOT_READABLE",
+                  "RETRACTED",
+                  "OTHER_WORKSPACE",
+                  "LIMIT_EXCEEDED",
+                  "INVALID_REF"
+                ],
+                "properties": {
+                  "NOT_READABLE": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "RETRACTED": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "OTHER_WORKSPACE": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "LIMIT_EXCEEDED": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "INVALID_REF": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  }
+                }
+              }
+            }
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeCapsuleImportReceipt": {
+        "description": "S11-B4 (BR-83): the import plus replayed.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "import_id",
+          "session_id",
+          "source_capsule_id",
+          "source_manifest_digest",
+          "digest_verified",
+          "alpha_id",
+          "trust",
+          "instructions",
+          "refs",
+          "ref_count",
+          "redactions",
+          "actor_user_id",
+          "created_at_utc_ms",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.capsule_import.v1"
+          },
+          "import_id": {
+            "$ref": "#/components/schemas/AiNativeCapsuleImportId"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "source_capsule_id": {
+            "$ref": "#/components/schemas/AiNativeCapsuleId"
+          },
+          "source_manifest_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "digest_verified": {
+            "const": true
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "trust": {
+            "const": "UNTRUSTED_REFERENCE_DATA"
+          },
+          "instructions": {
+            "const": "NONE"
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "state",
+                "body_digest"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "OBSERVATION",
+                    "ASSESSMENT",
+                    "DECISION",
+                    "EXPERIMENT",
+                    "PLAN_REVISION",
+                    "RUN",
+                    "ALPHA_VERSION"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body_digest": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Digest"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "ref_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "redactions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "by_reason"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "by_reason": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "NOT_READABLE",
+                  "RETRACTED",
+                  "OTHER_WORKSPACE",
+                  "LIMIT_EXCEEDED",
+                  "INVALID_REF"
+                ],
+                "properties": {
+                  "NOT_READABLE": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "RETRACTED": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "OTHER_WORKSPACE": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "LIMIT_EXCEEDED": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "INVALID_REF": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  }
+                }
+              }
+            }
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeUsageTotals": {
+        "description": "S11-B4 (BR-101): usage totals by an existing capability: WORKSPACE is answered only to a Portal ADMIN; anyone else asking for it gets their own sessions with scope_reason WORKSPACE_TOTALS_NOT_PERMITTED. No new aggregate permission; complete=false beyond 200 sessions.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "scope_requested",
+          "scope_applied",
+          "scope_reason",
+          "from_utc_ms",
+          "to_utc_ms",
+          "sessions",
+          "actors",
+          "availability",
+          "counters",
+          "cost",
+          "metrics",
+          "complete",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.usage_totals.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "scope_requested": {
+            "type": "string",
+            "enum": [
+              "ACTOR",
+              "WORKSPACE"
+            ]
+          },
+          "scope_applied": {
+            "type": "string",
+            "enum": [
+              "ACTOR",
+              "WORKSPACE"
+            ]
+          },
+          "scope_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WORKSPACE_TOTALS_NOT_PERMITTED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "to_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "actors": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "availability": {
+            "$ref": "#/components/schemas/UsageAvailability"
+          },
+          "counters": {
+            "$ref": "#/components/schemas/UsageCounters"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/AiNativeUsageCost"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/AiNativeUsageMetrics"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         }
       }

@@ -1,13 +1,13 @@
 {
   "schema_version": "ai_native.analysis_cancel.v1",
-  "analysis_id": "an_a3c4fcwg7xms6or2ac4v",
-  "attempt_id": "ana_pailswsxmo63kbdine4a",
+  "analysis_id": "an_2a2lqc4xclfkat45fdae",
+  "attempt_id": "ana_dffxu6r7r2v7mqsbkdba",
   "attempt_ordinal": 1,
-  "outcome": "CANCEL_REQUESTED",
+  "outcome": "CANCELLED",
   "replayed": false,
   "analysis": {
     "schema_version": "ai_native.analysis.v1",
-    "analysis_id": "an_a3c4fcwg7xms6or2ac4v",
+    "analysis_id": "an_2a2lqc4xclfkat45fdae",
     "workspace_id": "ws_s10b1_a",
     "session_id": "ses_p5e7x4uucybif6kcao23",
     "task_id": null,
@@ -65,33 +65,38 @@
     },
     "source_kind": "FIXTURE",
     "labels_allowed": false,
-    "status": "QUEUED",
+    "status": "CANCELLED",
     "attempts": [
       {
-        "attempt_id": "ana_pailswsxmo63kbdine4a",
+        "attempt_id": "ana_dffxu6r7r2v7mqsbkdba",
         "ordinal": 1,
         "runner": "WORKER",
-        "status": "QUEUED",
-        "terminal_reason": null,
-        "queue_position": 1,
-        "reservation_ref": "rsv_dtffoa5be5qavvo76srw",
+        "status": "CANCELLED",
+        "terminal_reason": "USER_CANCELLED",
+        "queue_position": null,
+        "reservation_ref": null,
         "transitions": [
           {
             "status": "QUEUED",
-            "at_utc_ms": 1792814727313,
+            "at_utc_ms": 1792814727314,
             "reason_code": null
+          },
+          {
+            "status": "CANCELLED",
+            "at_utc_ms": 1792814727315,
+            "reason_code": "USER_CANCELLED"
           }
         ],
-        "stdout_tail": null,
-        "stderr_tail": null,
+        "stdout_tail": "",
+        "stderr_tail": "",
         "usage": null,
         "reproducibility": null,
         "coverage": null,
         "bars_digest": null,
         "enforcement": null,
-        "created_at_utc_ms": 1792814727313,
+        "created_at_utc_ms": 1792814727314,
         "started_at_utc_ms": null,
-        "ended_at_utc_ms": null
+        "ended_at_utc_ms": 1792814727315
       }
     ],
     "artifacts": [],
@@ -106,8 +111,8 @@
     "coverage": null,
     "episode_set": null,
     "cursor": null,
-    "created_at_utc_ms": 1792814727313,
-    "updated_at_utc_ms": 1792814727313,
-    "etag": "W/\"aian_f165af26cb1833b5da2c90f440483417e230c7f5\""
+    "created_at_utc_ms": 1792814727314,
+    "updated_at_utc_ms": 1792814727315,
+    "etag": "W/\"aian_f94906f33ed07c9e07a797725b47edef0ea9747d\""
   }
 }
