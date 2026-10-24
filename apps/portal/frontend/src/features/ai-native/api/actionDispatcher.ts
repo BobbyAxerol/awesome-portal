@@ -46,6 +46,7 @@ import type {
   TaskControlResult,
   TurnReceipt,
 } from "./types";
+import type { ReadLane } from "./types"; // S11-C4 (BR-34)
 
 export type DispatchInput =
   | {
@@ -65,6 +66,8 @@ export type DispatchInput =
       pin?: ContextRef[];
       unpin?: ContextRef[];
       mode?: SessionMode;
+      /* S11-C4 (BR-34, F5-30): the evidence lane, sent only when the server names a selected lane (readout on). */
+      lane?: ReadLane;
     }
   | { action_id: "tasks.control"; taskId: string; control: TaskControl; note?: string; idempotencyKey?: string }
   | {
@@ -168,6 +171,7 @@ export function createActionDispatcher(deps: DispatcherDeps): ActionDispatcher {
           ...(input.pin ? { pin: input.pin } : {}),
           ...(input.unpin ? { unpin: input.unpin } : {}),
           ...(input.mode ? { mode: input.mode } : {}),
+          ...(input.lane ? { lane: input.lane } : {}), // S11-C4 (BR-34)
         });
       case "tasks.control":
         return api.controlTask(input.taskId, {

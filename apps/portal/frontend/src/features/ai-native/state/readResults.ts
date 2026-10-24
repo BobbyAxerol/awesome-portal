@@ -39,6 +39,7 @@ import type {
   ReadGroup,
   ReadLane,
 } from "../api/types";
+import type { SessionSnapshot } from "../api/types"; // S11-C4 (BR-34, F5-30)
 import type { ConversationProjection, EvidenceEntry, ReceiptEntry } from "./conversation";
 import { currentSourceRows, HUB_CELLS, hubRows, type ResultRow } from "./researchEvidence";
 import type { CurrentSourceRead, ReadSlot } from "./useRunEvidence";
@@ -442,3 +443,42 @@ export function exposureFactsText(row: Pick<AiNativeExposure, "facts">): { text:
   };
 }
 // end S10-A1
+
+// S11-C4 (BR-34, F5-30)
+/** The snapshot's derived evidence axis in this module's readiness words (readout on; `NOT_OBSERVED` = nothing read). */
+const SERVER_READINESS: Partial<Record<SessionSnapshot["axes"]["evidence"], Readiness>> = {
+  NOT_OBSERVED: "NOT_READ", PENDING: "PENDING", AVAILABLE: "AVAILABLE", PARTIAL: "PARTIAL", UNAVAILABLE_IN_LANE: "UNAVAILABLE_IN_LANE", ABSENT: "ABSENT",
+};
+
+/**
+ * The server's evidence readiness for exactly this run and lane: the snapshot
+ * axis derived from the persisted receipts (readout on), only when the
+ * snapshot's `selected` names this run and lane. Null otherwise (the S10
+ * snapshot selects nothing; another lane or run is not what the server read).
+ */
+export function serverEvidenceView(snapshot: Pick<SessionSnapshot, "selected" | "axes"> | null, runId: string | null, lane: ReadLane): EvidenceView | null {
+  if (snapshot === null || runId === null) return null;
+  if (snapshot.selected.run_ref !== runId || snapshot.selected.lane !== lane) return null;
+  const readiness = SERVER_READINESS[snapshot.axes.evidence];
+  if (readiness === undefined) return null;
+  const detail = snapshot.axes.evidence_detail ?? null;
+  return { readiness, code: detail?.code ?? null, laneState: detail?.lane_state ?? null, revision: snapshot.selected.revision, receipt: null, card: null };
+}
+
+/** Screen 05's readiness: the server's derived axis when it read this run and lane (the receipt / card refs kept from the projection for Details), else `evidenceView`. */
+export function evidenceViewFor(projection: ConversationProjection, snapshot: Pick<SessionSnapshot, "selected" | "axes"> | null, runId: string | null, lane: ReadLane): EvidenceView {
+  const local = evidenceView(projection, runId, lane);
+  const server = serverEvidenceView(snapshot, runId, lane);
+  return server === null ? local : { ...local, readiness: server.readiness, code: server.code, laneState: server.laneState, revision: server.revision };
+}
+
+/**
+ * The `context.update` body of a lane switch: `{ lane }` when the server names
+ * a selected lane (it then stores the one lane pin itself), else the S2 pin
+ * edit (`lanePatch`). Null when the view already reads that lane.
+ */
+export function laneContextPatch(snapshot: Pick<SessionSnapshot, "selected" | "context">, lane: ReadLane): { lane: ReadLane } | { pin: ContextRef[]; unpin: ContextRef[] } | null {
+  if (snapshot.selected.lane !== null) return pinnedLane(snapshot.context.pinned_refs) === lane ? null : { lane };
+  return lanePatch(snapshot.context.pinned_refs, lane);
+}
+// end S11-C4

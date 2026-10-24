@@ -173,10 +173,7 @@ export function hubRows(hub: EvidenceHub, runId: string): ResultRow[] {
     absent: certificate.state !== "ISSUED",
     title: "methodology certificate as the Hub published it",
   });
-  rows.push(
-    { key: "notional_unit", label: "notional unit", value: "not measured · inferred", absent: true, title: "source basis · not a verified fact (spec 05 §6)" },
-    { key: "fill_timing", label: "fill timing", value: "not measured · inferred", absent: true, title: "source basis · not a verified fact (spec 05 §6)" },
-  );
+  rows.push(...executionRows(hub)); // S11-C4 (F5-18)
   return rows;
 }
 
@@ -195,17 +192,15 @@ export function currentSourceRows(answer: CurrentSourceEvidence | CurrentSourceN
   }
   const evidence = answer as CurrentSourceEvidence;
   const ref = (path: string) => evidenceRefOf(runId, evidence.revision, "CURRENT_SOURCE", path);
+  // S11-C4 (F5-19): no unit is published on the passport or the v2 analytics; the value is shown with `unit not published` and is not citable.
+  const v2 = (evidence as { summary_analytics_v2?: { metrics?: Record<string, { state: string; reason_code: string | null; value: string | null } | undefined> } }).summary_analytics_v2?.metrics ?? null;
   return [
-    missingRow("sharpe", "sharpe", "OOS_SHARPE", ref("passport"), "the current-source passport carries no Sharpe"),
-    c06Row("max_drawdown_fraction", "max_drawdown_fraction", {
-      state: "PRESENT",
-      metric_id: "max_drawdown_fraction",
-      value_decimal: evidence.passport.max_drawdown_fraction,
-      /* The passport names the field a fraction and publishes no separate unit. */
-      unit: "FRACTION",
-      evidence_ref: ref("passport/max_drawdown_fraction"),
-    }),
+    unitlessRow("sharpe", "sharpe", "OOS_SHARPE", v2?.sharpe ?? null, "summary_analytics_v2.metrics.sharpe", ref),
+    unitlessRow("max_drawdown_fraction", "max_drawdown_fraction", "max_drawdown_fraction",
+      { state: "AVAILABLE", reason_code: null, value: evidence.passport.max_drawdown_fraction }, "passport.max_drawdown_fraction", ref),
     missingRow("TRADE_COUNT", "TRADE_COUNT · regimes", "TRADE_COUNT", ref("passport"), "the current-source passport carries no trade count"),
+    unitlessRow("decay", "decay", "OOS_SHARPE_DECAY", v2?.sharpe_decay ?? null, "summary_analytics_v2.metrics.sharpe_decay", ref),
+    // end S11-C4
     {
       key: "claim_family",
       label: "claim_family",
@@ -215,3 +210,48 @@ export function currentSourceRows(answer: CurrentSourceEvidence | CurrentSourceN
     },
   ];
 }
+
+// S11-C4 (F5-18, F5-19)
+const UNIT_NOT_PUBLISHED = "unit not published";
+
+/**
+ * F5-18: notional unit and fill timing from the Hub's published
+ * `core.native_execution` (`position_unit`, `target_notional`, `clock`,
+ * `execution_route`), verbatim. The target notional's currency is not
+ * published (named in the title, never guessed). A Hub without the block
+ * keeps the typed absence and names the missing producer field.
+ */
+function executionRows(hub: EvidenceHub): ResultRow[] {
+  const native = (hub.core as { native_execution?: { position_unit: string; target_notional: string; clock: string; execution_route: string } }).native_execution;
+  if (!native) {
+    const title = "source basis · not a verified fact (spec 05 §6) · core.native_execution not published by this Hub";
+    return [
+      { key: "notional_unit", label: "notional unit", value: "not measured · inferred", absent: true, title },
+      { key: "fill_timing", label: "fill timing", value: "not measured · inferred", absent: true, title },
+    ];
+  }
+  return [
+    { key: "notional_unit", label: "notional unit", value: `${native.position_unit} · target notional ${native.target_notional}`, absent: false,
+      title: "as the Hub published it · core.native_execution.position_unit and target_notional · the target notional's currency not published" },
+    { key: "fill_timing", label: "fill timing", value: `${native.clock} · ${native.execution_route}`, absent: false,
+      title: "as the Hub published it · core.native_execution.clock and execution_route" },
+  ];
+}
+
+/**
+ * F5-19: a current-source value the lane publishes without a unit: shown as
+ * `<value> · unit not published` and not citable (`c06: null`); a fact that is
+ * not AVAILABLE, or a field the read does not carry, is its typed absence.
+ */
+function unitlessRow(
+  key: string, label: string, metricId: string, fact: { state: string; reason_code: string | null; value: string | null } | null, path: string, ref: (path: string) => string,
+): ResultRow {
+  if (fact === null) return missingRow(key, label, metricId, ref(path), `the current-source read carries no ${path}`);
+  if (fact.state !== "AVAILABLE" || fact.value === null) {
+    const reason = fact.reason_code ?? fact.state;
+    return { ...c06Row(key, label, { state: fact.state === "NOT_APPLICABLE" ? "NOT_APPLICABLE" : "NOT_PUBLISHED", metric_id: metricId, native_reason_code: reason, source_ref: ref(path) }), c06: null };
+  }
+  return { key, label, value: `${fact.value} · ${UNIT_NOT_PUBLISHED}`, absent: false, c06: null,
+    title: `as the current-source read published it · ${path} · ${UNIT_NOT_PUBLISHED} · not citable until the lane publishes a unit` };
+}
+// end S11-C4

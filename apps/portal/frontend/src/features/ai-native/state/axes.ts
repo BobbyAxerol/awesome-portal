@@ -100,7 +100,9 @@ const UNKNOWN_STATE_VALUE = `${UNKNOWN_STATE} · not supported by this client`;
 
 /** The values this client knows per enum axis. Exhaustive by type: a new contract value fails the build here. */
 const KNOWN_APPROVAL: Record<SnapshotAxes["approval"], true> = { NONE: true, VALID: true, EXPIRED: true, REVOKED: true, SCOPE_MISMATCH: true, AUTH_REQUIRED: true };
-const KNOWN_EVIDENCE: Record<SnapshotAxes["evidence"], true> = { UNBOUND: true, NOT_OBSERVED: true };
+const KNOWN_EVIDENCE: Record<SnapshotAxes["evidence"], true> = { UNBOUND: true, NOT_OBSERVED: true,
+  /* S11-C4 (BR-34, F5-30): readout on — derived from the persisted evidence reads of the selected run and lane. */
+  PENDING: true, AVAILABLE: true, PARTIAL: true, UNAVAILABLE_IN_LANE: true, ABSENT: true };
 const KNOWN_REVIEW: Record<SnapshotAxes["review"], true> = { NOT_REQUESTED: true, WAITING_EVIDENCE: true, GENERATING: true, READY: true, FAILED_PROVIDER: true, STALE: true };
 const KNOWN_DRAFT: Record<SnapshotAxes["draft_validation"], true> = { NOT_CHECKED: true, CHECKING: true, PASS: true, FAIL: true, STALE: true, EXPIRED: true };
 
@@ -145,6 +147,17 @@ const ABSENT: Record<"plan" | "node" | "run" | "proposal", { value: string; titl
 };
 
 /** The nine axes of one snapshot, each its own chip, in 01_IA §17.1 order. */
+// S11-C4 (BR-34, F5-30)
+/** Derived evidence values that are a typed absence, not a read value. */
+const DERIVED_EVIDENCE_ABSENT: ReadonlySet<string> = new Set(["PENDING", "UNAVAILABLE_IN_LANE", "ABSENT"]);
+
+/** The derived evidence chip's title: which persisted read it came from, its code and lane state verbatim (never a metric). */
+function derivedEvidenceTitle(detail: NonNullable<SnapshotAxes["evidence_detail"]>): string {
+  const from = detail.source === "READ_RECEIPT" ? "the newest persisted evidence receipt" : "the newest persisted evidence card";
+  return ["Evidence readiness", `from ${from} of the selected run and lane`, ...(detail.code ? [detail.code] : []), ...(detail.lane_state ? [detail.lane_state] : [])].join(" · ");
+}
+// end S11-C4
+
 export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
   const nullable = (axis: "plan" | "node" | "run" | "proposal", value: unknown): AxisChip =>
     value === null || value === undefined
@@ -184,8 +197,8 @@ export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
       label: "evidence",
       value: axes.evidence,
       tone: "grey",
-      absent: axes.evidence === "UNBOUND",
-      title: axes.evidence === "UNBOUND" ? "Evidence readiness · no run, profile or source bound" : "Evidence readiness · a run is linked · read on the command",
+      absent: axes.evidence === "UNBOUND" || DERIVED_EVIDENCE_ABSENT.has(axes.evidence), // S11-C4
+      title: axes.evidence === "UNBOUND" ? "Evidence readiness · no run, profile or source bound" : axes.evidence_detail ? derivedEvidenceTitle(axes.evidence_detail) : "Evidence readiness · a run is linked · read on the command",
     },
     !reviewKnown ? unknownAxisChip("review", "review", String(axes.review), "Review") : { axis: "review", label: "review", value: axes.review, tone: "grey", absent: false, title: "Review · nothing to review without evidence" },
     nullable("proposal", axes.proposal),

@@ -51,6 +51,7 @@ export const INVALIDATION_READS: Record<InvalidationReason, readonly LiveRead[]>
   CONSENT_CHANGED: ["snapshot", "provider"],
   ANALYSIS_CHANGED: ["snapshot", "subject"],
   SELECTION_CHANGED: ["snapshot"],
+  BRANCH_CHANGED: ["snapshot", "subject"], // S11-C2 (B4-F15-05)
 };
 
 /** The reads of one reason; an unknown reason reads the snapshot only. */
@@ -76,7 +77,8 @@ export function attentionWords(kind: string): string {
 
 /** The subject kinds this client re-reads on (the others are ignored, DX-271). */
 export type SubjectKind = InvalidationSubject["kind"];
-const KNOWN_SUBJECTS: Record<SubjectKind, true> = { ANALYSIS_ATTEMPT: true, EXPERIMENT: true, COMMAND: true, VIEW_SELECTION: true, PREVIEW: true /* S11-B3 (BR-53) */ };
+const KNOWN_SUBJECTS: Record<SubjectKind, true> = { ANALYSIS_ATTEMPT: true, EXPERIMENT: true, COMMAND: true, VIEW_SELECTION: true, PREVIEW: true /* S11-B3 (BR-53) */,
+  BRANCH: true /* S11-C2 (B4-F15-05) */ };
 
 /** The subject of a `snapshot.invalidated`, when it names one of a known kind; null otherwise. */
 export function subjectOf(event: Pick<AiNativeEvent, "type" | "payload">): InvalidationSubject | null {
@@ -122,6 +124,9 @@ export function subjectKeys(actor: string, workspaceKey: string, sessionId: stri
         [...aiNativeKeys.scope(actor, workspaceKey), "drafts", "preview", subject.id],
         ...(subject.parent_id ? [[...aiNativeKeys.scope(actor, workspaceKey), "drafts", "previews", subject.parent_id]] : []),
       ];
+    case "BRANCH":
+      // S11-C2 (B4-F15-05): a child was created from the session whose stream carried the event; its branch list re-reads with its ETag.
+      return [aiNativeKeys.branches(actor, workspaceKey, sessionId)];
   }
 }
 

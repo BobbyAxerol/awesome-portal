@@ -18,6 +18,7 @@
  */
 
 import type { AiNativePlanRevision, AiNativePreviewPinValue, AiNativeProbeSpec } from "../api/types";
+import type { AiNativeDraftRevisionContract } from "../api/types"; // S11-C4 (B5-F15-02)
 
 export const PLAN_INPUTS_TITLE = "experiments.prepare · your windows, pins and seed · compiles a new revision · no preflight, no run, no model";
 export const PLAN_INPUTS_LIMITS = Object.freeze({ spanMaxDays: 18_300, pinsMax: 12 });
@@ -50,12 +51,38 @@ export function boundMs(value: string): number | null {
   return calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month - 1 && calendar.getUTCDate() === day ? ms : null;
 }
 
-/** The pin names the plan asks for (`parameter_space_overrides.<name>` missing) then the ones it already holds, in that order, at most 12. */
-export function pinNamesOf(plan: Pick<AiNativePlanRevision, "missing" | "spec">): string[] {
+/**
+ * The pin names the plan asks for (`parameter_space_overrides.<name>` missing) then the ones it already holds, in that order, at most 12.
+ * S11-C4 (B5-F15-02): with the B1 contract read of the plan's own workspace revision, its `required_pins` come first.
+ */
+export function pinNamesOf(plan: Pick<AiNativePlanRevision, "missing" | "spec">, contract: AiNativeDraftRevisionContract | null = null): string[] {
   const asked = plan.missing.filter((row) => row.field_path[0] === "parameter_space_overrides" && row.field_path.length === 2).map((row) => row.field_path[1]);
   const held = Object.keys(((plan.spec as Partial<AiNativeProbeSpec>).pins ?? {}) as Record<string, unknown>);
-  return [...new Set([...asked, ...held])].slice(0, PLAN_INPUTS_LIMITS.pinsMax);
+  const required = contractOfPlan(plan, contract)?.required_pins ?? []; // S11-C4 (B5-F15-02)
+  return [...new Set([...required, ...asked, ...held])].slice(0, PLAN_INPUTS_LIMITS.pinsMax);
 }
+
+// S11-C4 (B5-F15-02)
+/**
+ * The B1 revision contract read (`GET drafts/{id}/revisions/{rev}/contract`)
+ * when it describes the plan's own source: a WORKSPACE_REVISION source of the
+ * same draft and revision whose static parse succeeded. Anything else (a
+ * registered alpha, another revision, NO_CONTRACT / PARSE_FAILED, no read)
+ * → null, and the inputs stay the S11-B5 ones.
+ */
+export function contractOfPlan(plan: Pick<AiNativePlanRevision, "spec">, contract: AiNativeDraftRevisionContract | null): AiNativeDraftRevisionContract | null {
+  if (contract === null || contract.parse.state !== "PARSED") return null;
+  const source = (plan.spec as Partial<AiNativeProbeSpec>).source as { kind?: string; draft_id?: string; revision_id?: string } | undefined;
+  return source?.kind === "WORKSPACE_REVISION" && source.draft_id === contract.draft_id && source.revision_id === contract.revision_id ? contract : null;
+}
+
+/** A declared FIXED parameter's value as pin text (the source's own declaration; never a suggestion, never a range default). */
+function declaredFixedText(contract: AiNativeDraftRevisionContract | null, name: string): string {
+  const parameter = contract?.parameters.find((row) => row.name === name);
+  if (!parameter || parameter.role !== "FIXED" || parameter.fixed === null || parameter.fixed.value === null) return "";
+  return pinText(parameter.fixed.value as AiNativePreviewPinValue);
+}
+// end S11-C4
 
 function pinText(value: AiNativePreviewPinValue | undefined): string {
   if (value === undefined) return "";
@@ -64,7 +91,7 @@ function pinText(value: AiNativePreviewPinValue | undefined): string {
 }
 
 /** The form as the plan holds it today (nothing invented: an absent value stays empty). */
-export function planInputsOf(plan: Pick<AiNativePlanRevision, "missing" | "spec">): PlanInputs {
+export function planInputsOf(plan: Pick<AiNativePlanRevision, "missing" | "spec">, contract: AiNativeDraftRevisionContract | null = null): PlanInputs { // S11-C4 (B5-F15-02): + contract
   const spec = plan.spec as Partial<AiNativeProbeSpec>;
   const windows = spec.windows ?? null;
   const contiguous = windows !== null && windows.is.end_exclusive === windows.oos.start && windows.oos.end_exclusive === windows.holdout.start;
@@ -74,7 +101,8 @@ export function planInputsOf(plan: Pick<AiNativePlanRevision, "missing" | "spec"
     symbol: spec.data?.symbol ?? "",
     timeframe: spec.data?.timeframe ?? "",
     bounds: windows && contiguous ? [windows.is.start, windows.oos.start, windows.holdout.start, windows.holdout.end_exclusive] : ["", "", "", ""],
-    pins: Object.fromEntries(pinNamesOf(plan).map((name) => [name, pinText(pins[name])])),
+    /* S11-C4 (B5-F15-02): a held pin first, else the contract's declared FIXED value, else empty. */
+    pins: Object.fromEntries(pinNamesOf(plan, contract).map((name) => [name, pinText(pins[name]) || declaredFixedText(contractOfPlan(plan, contract), name)])),
     seed: spec.random_seed === null || spec.random_seed === undefined ? "" : String(spec.random_seed),
   };
 }
