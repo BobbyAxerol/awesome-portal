@@ -55,6 +55,7 @@ import {
   type PathAFixture,
   type PathAView,
 } from "./fixtures";
+import { contractDoc, rangeParameter, s4Parameters } from "./s11B1Fixtures"; // S11-B1
 
 type Call = { url: string; method: string; body: unknown };
 let calls: Call[] = [];
@@ -805,3 +806,70 @@ describe("F-06 · chart below the sum of minimums, one live region, no re-announ
     expect(liveChanges(seen, [subject])).toEqual([]);
   });
 });
+
+// S11-B1
+describe("S11-B1 · BR-60 the pins a preview carries, BR-59 the declared label, F7-22 the preview after Apply", () => {
+  const VOL_LEN_MISSING = "pins required · vol_len · no value selected · a range gets no invented default";
+
+  function applyServer(contractOfDr2: unknown) {
+    const state = stateOf("proposal");
+    const dr2 = draftRevision({ revision_id: DR(2), seq: 2, kind: "APPLY", parent_revision_id: DR(1), proposal_id: PP, author: "AGENT_PROPOSAL" }, S4_SOURCE_CANDIDATE);
+    const { source_text: _s, plot_binding: _b, ...dr2Head } = dr2;
+    const pv2: AiNativePreview = previewDoc(2, { kind: "WORKSPACE_REVISION", revision: 2, text: S4_SOURCE_CANDIDATE }, { status: "RUNNING", current: false });
+    const extra: Override = (url, method, _body, s) => {
+      if (method === "POST" && url === `${API}/proposals/${PP}/apply`) {
+        s.revisions = [...s.revisions, dr2];
+        s.draft = draftDoc(dr2Head);
+        s.proposal = { ...(s.proposal as NonNullable<typeof s.proposal>), state: "ACCEPTED", resulting_revision_id: DR(2) };
+        s.snapshot = { ...s.snapshot, snapshot_revision: 5, axes: { ...s.snapshot.axes, proposal: { proposal_id: PP, state: "ACCEPTED" }, draft: { ...s.snapshot.axes.draft!, head_revision_id: DR(2), head_seq: 2 } } };
+        return json(201, writeReceipt(dr2Head, { proposal_id: PP }));
+      }
+      if (method === "GET" && url === `${API}/drafts/${DFT}/revisions/${DR(2)}/contract`) return json(200, contractOfDr2, { ETag: '"contract-dr2"' });
+      if (method === "POST" && url === `${API}/previews`) return json(202, pv2);
+      return undefined;
+    };
+    return { state, extra };
+  }
+
+  async function applyNow() {
+    const apply = within(headerCta()).getByRole("button", { name: "Apply change" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    await act(async () => {
+      fireEvent.click(apply);
+    });
+    await waitFor(() => expect(posts("/apply").length).toBe(1));
+  }
+
+  it("after Apply, a declared range with no value sends no preview and says why (never `{}`, never the agent's suggestion)", async () => {
+    const { state, extra } = applyServer(contractDoc([...s4Parameters(), rangeParameter("vol_len", 24, 80, { suggested: { value: 24, preview_id: PV(1) } })]));
+    await open(state, extra);
+    await applyNow();
+    await waitFor(() => expect(calls.some((call) => call.url === `${API}/drafts/${DFT}/revisions/${DR(2)}/contract`)).toBe(true));
+    await waitFor(() => expect(document.querySelector('[data-path-a-note="preview"]')?.textContent).toBe(`Update chart · not requested · ${VOL_LEN_MISSING}`));
+    expect(posts("/previews")).toEqual([]);
+  });
+
+  it("after Apply, every declared pin carried: the request repeats the proposal preview's pins verbatim, so the server reuses it (F7-22)", async () => {
+    const { state, extra } = applyServer(contractDoc(s4Parameters()));
+    await open(state, extra);
+    await applyNow();
+    await waitFor(() => expect(posts("/previews").length).toBe(1));
+    const body = posts("/previews")[0].body as { pins: unknown; target: unknown };
+    expect(body.target).toEqual({ kind: "WORKSPACE_REVISION", revision_id: DR(2) });
+    expect(body.pins).toEqual(state.previews[0].spec.pins);
+    expect(body.pins).toEqual({ fast: 12, slow: 48, gate: { decimal: "0.006" }, notional: 1000 });
+  });
+
+  it("prints the head's declared label in the identity and closes Update chart when a head range has no value", async () => {
+    const state = stateOf("proposal");
+    state.draft = draftDoc({ ...state.draft.head, version_label: "1.0.0", contract_parse: { state: "PARSED", reason_code: null } });
+    state.list = previewList(state.previews, null, null);
+    const contract = contractDoc([...s4Parameters(), rangeParameter("vol_len", 24, 80)], {}, S4_SOURCE_BASE, DR(1));
+    await open(state, (url, method) => (method === "GET" && url === `${API}/drafts/${DFT}/revisions/${DR(1)}/contract` ? json(200, contract) : undefined));
+    await waitFor(() => expect(document.querySelector(".an-identity-rest")?.textContent).toContain(`· ${DR(1)} · declared 1.0.0 · workspace draft ·`));
+    const update = screen.getByRole("button", { name: "Update chart" }) as HTMLButtonElement;
+    await waitFor(() => expect(update.getAttribute("title")).toBe(VOL_LEN_MISSING));
+    expect(update.disabled).toBe(true);
+  });
+});
+// end S11-B1

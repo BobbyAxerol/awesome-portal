@@ -88,6 +88,8 @@ import {
   type WriteFixture,
   type WriteView,
 } from "./fixtures";
+import { affordance, attempt as s11Attempt, DFT, draftDoc, draftRevision, previewList } from "./fixtures"; // S11-B1
+import { coldEntryDoc } from "./s11B1Fixtures"; // S11-B1
 
 type Call = { url: string; method: string; body: unknown };
 let calls: Call[] = [];
@@ -1038,3 +1040,100 @@ describe("02 accessibility facts", () => {
     }
   });
 });
+
+// S11-B1
+describe("S11-B1 · BR-49 Import source without a session, BR-115 Path B `Draft a source from this`", () => {
+  const COLD = "/research/quantbt/ai-native/write";
+
+  it("offers Import source from the session-less cold-entry read and navigates through navigation.resolve only", async () => {
+    serve(null, (url) => (url === `${API}/drafts/cold-entry` ? json(200, coldEntryDoc(), { ETag: '"cold-1"' }) : undefined));
+    renderAt(COLD);
+    const button = (await screen.findByRole("button", { name: "Import source" })) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false));
+    fireEvent.click(button);
+    await screen.findByTestId("alpha-import");
+    expect(calls.some((call) => call.url === `${API}/drafts/cold-entry`)).toBe(true);
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
+  it("keeps Import source disabled with its reason when the cold-entry read is refused or offers it disabled", async () => {
+    serve(null, (url) => (url === `${API}/drafts/cold-entry` ? json(404, { error: { code: "AI_NATIVE_DRAFTS_NOT_ENABLED", message: "off" }, request_id: "r" }) : undefined));
+    renderAt(COLD);
+    const button = (await screen.findByRole("button", { name: "Import source" })) as HTMLButtonElement;
+    await waitFor(() => expect(calls.some((call) => call.url === `${API}/drafts/cold-entry`)).toBe(true));
+    expect(button.disabled).toBe(true);
+    expect(document.body.textContent).toContain("Import source · navigation.resolve is not offered yet");
+    cleanup();
+    const refused = coldEntryDoc();
+    refused.available_actions = refused.available_actions.map((action) => (action.action_id === "navigation.resolve" ? { ...action, enabled: false, reason_code: "AI_NATIVE_REASON_PERMISSION" as const } : action));
+    serve(null, (url) => (url === `${API}/drafts/cold-entry` ? json(200, refused) : undefined));
+    renderAt(COLD);
+    const again = (await screen.findByRole("button", { name: "Import source" })) as HTMLButtonElement;
+    await waitFor(() => expect(calls.some((call) => call.url === `${API}/drafts/cold-entry`)).toBe(true));
+    expect(again.disabled).toBe(true);
+    expect(document.body.textContent).not.toContain("Import source · navigation.resolve is not offered yet");
+  });
+
+  function pathBFixture(withAffordance = true) {
+    const fixture = writeFixture("study");
+    if (withAffordance) {
+      fixture.snapshot = { ...fixture.snapshot, available_actions: [...fixture.snapshot.available_actions, affordance({ action_id: "drafts.create", effect_class: "APPLY_WORKSPACE" })] };
+    }
+    return fixture;
+  }
+
+  function draftReads(url: string, method: string): Response | undefined {
+    if (method !== "GET") return undefined;
+    if (url === `${API}/drafts/${DFT}`) return json(200, draftDoc());
+    if (url.startsWith(`${API}/drafts/${DFT}/revisions/`) && !url.endsWith("/contract")) return json(200, draftRevision());
+    if (url.startsWith(`${API}/drafts/${DFT}/previews`)) return json(200, previewList([], null, null));
+    return undefined;
+  }
+
+  it("drafts a source from the SUCCEEDED attempt with an ANALYSIS origin, and prints the server's refusal of a second click", async () => {
+    let answer: Response = json(201, draftDoc());
+    serve(pathBFixture(), (url, method) => (method === "POST" && url === `${API}/drafts` ? answer : draftReads(url, method)));
+    renderAt(WRITE);
+    await waitFor(() => expect(document.querySelector(`[data-analysis-card="${AN_STUDY}"] .af`)).not.toBeNull());
+    const button = within(card(AN_STUDY)).getByRole("button", { name: "Draft a source from this" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("data-action-id")).toBe("drafts.create");
+    expect(button.title).toBe(`drafts.create · cites ${AN_STUDY} attempt 1 · definition copied as comments · write ALPHA_CONTRACT yourself · nothing registered`);
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    await waitFor(() => expect(calls.filter((call) => call.method === "POST" && call.url === `${API}/drafts`).length).toBe(1));
+    const sent = calls.find((call) => call.method === "POST" && call.url === `${API}/drafts`)?.body as Record<string, unknown>;
+    expect(sent.origin).toEqual({ kind: "ANALYSIS", analysis_id: AN_STUDY, attempt_ordinal: 1 });
+    expect(sent.session_id).toBe(SID);
+    expect(typeof sent.idempotency_key).toBe("string");
+    answer = json(409, { error: { code: "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE", message: "Only a SUCCEEDED or PARTIAL analysis attempt can start a draft." }, request_id: "r" });
+    await act(async () => {
+      fireEvent.click(within(card(AN_STUDY)).getByRole("button", { name: "Draft a source from this" }));
+    });
+    const note = await waitFor(() => {
+      const element = document.querySelector(`[data-analysis-card="${AN_STUDY}"] [data-analysis-draft-note]`);
+      if (!element) throw new Error("no draft note");
+      return element;
+    });
+    expect(note.textContent).toContain("Draft a source from this · not created");
+  });
+
+  it("stays closed with its reason for an attempt that is still running and without the drafts.create affordance", async () => {
+    const running = pathBFixture();
+    running.analyses = [analysisDoc({ status: "RUNNING", attempts: [s11Attempt({ status: "RUNNING" })] })];
+    serve(running);
+    renderAt(WRITE);
+    await waitFor(() => expect(document.querySelector(`[data-analysis-card="${AN_STUDY}"] .af`)).not.toBeNull());
+    expect((within(card(AN_STUDY)).getByRole("button", { name: "Draft a source from this" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(card(AN_STUDY).textContent).toContain("attempt 1 is RUNNING · only a SUCCEEDED or PARTIAL attempt can start a draft");
+    cleanup();
+    serve(pathBFixture(false));
+    renderAt(WRITE);
+    await waitFor(() => expect(document.querySelector(`[data-analysis-card="${AN_STUDY}"] .af`)).not.toBeNull());
+    expect((within(card(AN_STUDY)).getByRole("button", { name: "Draft a source from this" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(card(AN_STUDY).textContent).toContain("drafts.create is not offered on this view");
+    expect(calls.filter((call) => call.method === "POST" && call.url === `${API}/drafts`)).toEqual([]);
+  });
+});
+// end S11-B1

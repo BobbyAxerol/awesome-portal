@@ -43,7 +43,7 @@ import { testConfig } from "./harness";
 
 const CLOSED_DB = "postgres://nobody:nothing@127.0.0.1:1/none";
 
-/** The 20 AI Native flags in `config.ts` order (asserted against the parsed config below). */
+/** The 22 AI Native flags in `config.ts` order (asserted against the parsed config below; S11-B4 appends BRANCHES and CAPSULE_IMPORT). */
 const AI_NATIVE_FLAGS = [
   "FEATURE_AI_NATIVE",
   "FEATURE_AI_NATIVE_FIXTURE_BRIDGE",
@@ -65,6 +65,9 @@ const AI_NATIVE_FLAGS = [
   "FEATURE_AI_NATIVE_PROVIDER",
   "FEATURE_AI_NATIVE_PROVIDER_ADAPTER",
   "FEATURE_AI_NATIVE_USAGE_V2",
+  // S11-B4 (DX-302): research branches (BR-85) and capsule import (BR-83), default off.
+  "FEATURE_AI_NATIVE_BRANCHES",
+  "FEATURE_AI_NATIVE_CAPSULE_IMPORT",
 ] as const;
 type AiNativeFlag = (typeof AI_NATIVE_FLAGS)[number];
 
@@ -122,6 +125,11 @@ const GATE_CHAINS: Readonly<Record<string, readonly GateStep[]>> = {
   AiNativeUsageController: [MODULE, step("AI_NATIVE_USAGE_V2_NOT_ENABLED", "FEATURE_AI_NATIVE_USAGE_V2")],
   // S10-B1 (BR-78): the view-context selection route behind the context v1 flag.
   AiNativeViewSelectionController: [MODULE, step("AI_NATIVE_CONTEXT_V1_NOT_ENABLED", "FEATURE_AI_NATIVE_CONTEXT_V1")],
+  // S11-B4 (BR-85, BR-112, BR-83): branches need BRANCHES and CONTEXT_V1; the evaluation scope rides CONTEXT_V1; import sits behind the capsules gate.
+  AiNativeBranchesController: [MODULE, step("AI_NATIVE_BRANCHES_NOT_ENABLED", "FEATURE_AI_NATIVE_BRANCHES", "FEATURE_AI_NATIVE_CONTEXT_V1")],
+  AiNativeEvaluationScopeController: [MODULE, step("AI_NATIVE_CONTEXT_V1_NOT_ENABLED", "FEATURE_AI_NATIVE_CONTEXT_V1")],
+  AiNativeCapsuleImportsController: [MODULE, step("AI_NATIVE_CAPSULES_NOT_ENABLED", "FEATURE_AI_NATIVE_CAPSULES", "FEATURE_AI_NATIVE_READOUT"),
+    step("AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED", "FEATURE_AI_NATIVE_CAPSULE_IMPORT")],
 };
 
 /** What an unauthenticated request meets once every flag step passes. */
@@ -288,12 +296,12 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     await close(allOn);
   });
 
-  it("lists the 20 flags in config.ts order, every one defaulting to false", () => {
+  it("lists the 22 flags in config.ts order, every one defaulting to false", () => {
     const parsed = Object.keys(testConfig()).filter((key) => key.startsWith("FEATURE_AI_NATIVE"));
     expect(parsed).toEqual([...AI_NATIVE_FLAGS]);
     const defaults = testConfig() as unknown as Record<string, string>;
     expect(AI_NATIVE_FLAGS.every((flag) => defaults[flag] === "false")).toBe(true);
-    expect(matrix).toHaveLength(21);
+    expect(matrix).toHaveLength(23); // S11-B4: + BRANCHES, + CAPSULE_IMPORT
   });
 
   it("enumerates every mounted AI Native route from the controllers and has a gate chain for each controller", () => {
@@ -304,7 +312,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       expect(fastify.hasRoute({ method: route.method, url: route.pattern }), `${route.method} ${route.pattern}`).toBe(true);
     }
     expect(new Set(routes.map((route) => `${route.method} ${route.pattern}`)).size).toBe(routes.length);
-    expect(routes.length).toBe(81); // S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT)
+    expect(routes.length).toBe(94); // S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
   });
 
   it("refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off", async () => {
@@ -318,7 +326,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     expect(testConfig({ ...ALL_ON }).FEATURE_AI_NATIVE).toBe("true");
   });
 
-  it("answers the typed 404 on exactly the gated routes for each of the 21 boots, before the session lookup and without a database touch, and never changes the route table", async () => {
+  it("answers the typed 404 on exactly the gated routes for each of the 23 boots, before the session lookup and without a database touch, and never changes the route table", async () => {
     const gatedBy: Record<string, string[]> = {};
     for (const row of matrix) {
       const booted = row.label === "ALL_ON" ? allOn : await boot(row.flags);
@@ -378,26 +386,28 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     const counts = Object.fromEntries(Object.entries(gatedBy).map(([label, list]) => [label, list.length]));
     expect(counts).toEqual({
       "ALL_ON": 0,
-      "FEATURE_AI_NATIVE=false": 81, // S10-B1 + S10-B2
+      "FEATURE_AI_NATIVE=false": 94, // S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4
       "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0,
       "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
       "FEATURE_AI_NATIVE_ANALYSIS=false": 11, // S10-B1: + cancel
       "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false": 0,
-      "FEATURE_AI_NATIVE_DRAFTS=false": 19,
+      "FEATURE_AI_NATIVE_DRAFTS=false": 19 + 3, // S11-B1: cold entry and revision contract (drafts), latest validation (authoring, gated by drafts too)
       "FEATURE_AI_NATIVE_PREVIEW=false": 3,
-      "FEATURE_AI_NATIVE_AUTHORING=false": 5,
-      "FEATURE_AI_NATIVE_EXPERIMENTS=false": 15,
-      "FEATURE_AI_NATIVE_DISPATCH=false": 3,
+      "FEATURE_AI_NATIVE_AUTHORING=false": 5 + 1, // S11-B1: latest validation
+      "FEATURE_AI_NATIVE_EXPERIMENTS=false": 16, // S11-B5: + continuation
+      "FEATURE_AI_NATIVE_DISPATCH=false": 4, // S11-B5: + continuation
       "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0,
-      "FEATURE_AI_NATIVE_BATCH=false": 5,
+      "FEATURE_AI_NATIVE_BATCH=false": 6, // S11-B5: + continuation
       "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1,
-      "FEATURE_AI_NATIVE_READOUT=false": 8 + 3, // S10-B2
+      "FEATURE_AI_NATIVE_READOUT=false": 8 + 3 + 4, // S10-B2; S11-B4: capsule list, selection, imports (behind the capsules gate)
       "FEATURE_AI_NATIVE_REVIEWS=false": 2,
-      "FEATURE_AI_NATIVE_CONTEXT_V1=false": 1, // S10-B1: the selection route
-      "FEATURE_AI_NATIVE_CAPSULES=false": 2,
+      "FEATURE_AI_NATIVE_CONTEXT_V1=false": 1 + 4, // S10-B1: the selection route; S11-B4: branches 2, evaluation scope 2
+      "FEATURE_AI_NATIVE_CAPSULES=false": 2 + 4, // S11-B4: capsule list, selection, imports
       "FEATURE_AI_NATIVE_PROVIDER=false": 5,
       "FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true (fixture bridge off)": 0,
-      "FEATURE_AI_NATIVE_USAGE_V2=false": 1,
+      "FEATURE_AI_NATIVE_USAGE_V2=false": 1 + 1, // S11-B4: usage totals
+      "FEATURE_AI_NATIVE_BRANCHES=false": 2, // S11-B4
+      "FEATURE_AI_NATIVE_CAPSULE_IMPORT=false": 2, // S11-B4
     });
   }, 240_000);
 
@@ -723,5 +733,174 @@ describe("AI Native S10-B2 · memory, exposure and profile reads with their flag
     expect(after).toBe(before);
     expect(after).not.toMatch(/"accepted"|"core"|"RECORDED"/);
     expect((await offService.readForTool({ actorUserId: USER }, WS, ALPHA)) as object).not.toHaveProperty("core");
+  });
+});
+
+// S11-B2 (DX-300) rows: send-kind affordances (BR-114) and the ANX-01 catalog (F6-06) with their flags off. Modules load inside the block.
+describe("AI Native S11-B2 · send kinds and the ANX-01 catalog with their flags off (DX-300)", () => {
+  it("FEATURE_AI_NATIVE_CONTEXT_V1 off: no send kind is published whatever the family flags; snapshot, activity and ETag unchanged", async () => {
+    const wiring = (config: Record<string, string>) => {
+      const store = new AiNativeMemoryStore();
+      store.addMember(WS_A, ACTOR_A.actorUserId);
+      const clock = new StepClock();
+      const fanout = new AiNativeEventsFanout();
+      const gateway = new AgentGateway(store, new FixtureBridge(), fanout, clock, new AiNativeToolExecutor(null));
+      const worker = new AiNativeTurnWorker(store, gateway, clock, { FEATURE_AI_NATIVE: "false" } as never);
+      const sessions = new AiNativeSessionService(store, fanout, clock, undefined, null, null, null, null, null, config as never);
+      const messages = new AiNativeMessageService(store, fanout, clock, gateway, worker, { FEATURE_AI_NATIVE_FIXTURE_BRIDGE: "true" });
+      return conversation(sessions, messages, worker, clock, ["Is the gate timing different?"]);
+    };
+    const bare = await wiring({ FEATURE_AI_NATIVE_CONTEXT_V1: "false" });
+    const families = await wiring({ FEATURE_AI_NATIVE_CONTEXT_V1: "false", FEATURE_AI_NATIVE_ANALYSIS: "true", FEATURE_AI_NATIVE_DRAFTS: "true",
+      FEATURE_AI_NATIVE_EXPERIMENTS: "true" });
+    expect(normalized(families.snapshot)).toBe(normalized(bare.snapshot));
+    expect(normalized(families.activity)).toBe(normalized(bare.activity));
+    expect(families.etags).toEqual(bare.etags);
+    expect((families.snapshot as { available_actions: { action_id: string }[] }).available_actions.map((row) => row.action_id))
+      .toEqual(["conversation.send", "context.update", "tasks.control", "interactions.reply", "navigation.resolve"]);
+  });
+
+  it("an ANX-01 compile whose config does not say FEATURE_AI_NATIVE_ANALYSIS=false offers the aa9a9939 list (toolsForMode) byte for byte", async () => {
+    const { toolsForConfig } = await import("../src/ai-native/gateway/policy");
+    for (const mode of ["ASK", "BUILD"] as const) {
+      expect(toolsForConfig(mode, {})).toEqual(toolsForMode(mode));
+      expect(toolsForConfig(mode, { FEATURE_AI_NATIVE_ANALYSIS: "true" })).toEqual(toolsForMode(mode));
+    }
+  });
+});
+
+// S11-B3 (append only; dynamic imports keep the rows above untouched): the worker runtime leaves every flag-off path as it was at 5939a3a5.
+describe("AI Native S11-B3 · flags off keep the S10 worker runtime (DX-300)", () => {
+  it("binds the unavailable transport with the analysis and preview flags off even with an artifact root; the file transport only with one of them on", async () => {
+    const { AI_NATIVE_ANALYSIS_TRANSPORT } = await import("../src/ai-native/analysis/analysis.ports");
+    const root = "/tmp/ai-native-s11b3-flag-off-root";
+    const off = await boot({ FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_ANALYSIS: "false", FEATURE_AI_NATIVE_PREVIEW: "false" }, { AI_NATIVE_ARTIFACT_ROOT: root });
+    const on = await boot({ FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_ANALYSIS: "true" }, { AI_NATIVE_ARTIFACT_ROOT: root });
+    const none = await boot({ FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_ANALYSIS: "true" }, { AI_NATIVE_ARTIFACT_ROOT: "" });
+    try {
+      const nameOf = (booted: Booted) => (booted.app.get(AI_NATIVE_ANALYSIS_TRANSPORT) as { name: string; available(): boolean });
+      expect(nameOf(off).name).toBe("UNAVAILABLE");
+      expect(nameOf(none).name).toBe("UNAVAILABLE");
+      expect([nameOf(on).name, nameOf(on).available()]).toEqual(["FILE_STAGING", false]); // no worker heartbeat: create keeps its 503
+    } finally {
+      await close(off);
+      await close(on);
+      await close(none);
+    }
+  }, 60_000);
+
+  it("FEATURE_AI_NATIVE_PREVIEW off: a preview attempt transition appends no event (the S10 behaviour)", async () => {
+    const { AiNativeAnalysisEvents } = await import("../src/ai-native/analysis/analysis.events");
+    const { AiNativeAnalysisMemoryStore } = await import("../src/ai-native/analysis/analysis.store");
+    const s9 = s7Wiring();
+    const session = (await s9.sessions.create(ACTOR_A, { workspace_id: WS_A, mode: "ASK", idempotency_key: "flagoff-s11b3-0001" }, WS_A)).session;
+    const analyses = new AiNativeAnalysisMemoryStore();
+    analyses.state.analyses.push({ analysis_id: "an_aaaaaaaaaaaaaaaaaaaa", workspace_id: WS_A, session_id: session.session_id, task_id: null, actor_user_id: ACTOR_A.actorUserId,
+      origin: "USER", kind: "ALPHA_PREVIEW" as never, definition_version: "alpha_preview.v1", spec: {} as never, spec_digest: `sha256:${"a".repeat(64)}`,
+      code_digest: `sha256:${"b".repeat(64)}`, binding_ref: null, source_kind: "FIXTURE", labels_allowed: false, estimate: {} as never, allowance_grant_ref: null,
+      idempotency_key: null, created_at_utc_ms: 1 });
+    analyses.state.states.push({ attempt_id: "ana_aaaaaaaaaaaaaaaaaaaa", seq: 1, analysis_id: "an_aaaaaaaaaaaaaaaaaaaa", ordinal: 1, runner: "WORKER", fencing_token: 1,
+      status: "QUEUED", reason_code: null, detail: null, at_utc_ms: 1 });
+    const authoring = { withSystem: async (work: (tx: unknown) => Promise<unknown>) => work({ previewByAnalysis: async () => ({ preview_id: "pv_aaaaaaaaaaaaaaaaaaaa",
+      draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", session_id: session.session_id, actor_user_id: ACTOR_A.actorUserId, workspace_id: WS_A }) }) };
+    const events = new AiNativeAnalysisEvents(analyses, s9.clock, { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_ANALYSIS: "true", FEATURE_AI_NATIVE_PREVIEW: "false" } as never,
+      s9.store, new AiNativeEventsFanout(), authoring as never);
+    const before = await s9.sessions.activity(ACTOR_A, session.session_id, { after_seq: 0, limit: 200 });
+    expect(await events.attemptChanged("ana_aaaaaaaaaaaaaaaaaaaa")).toBeNull();
+    expect((await s9.sessions.activity(ACTOR_A, session.session_id, { after_seq: 0, limit: 200 })).body.items).toEqual(before.body.items);
+  });
+});
+
+// S11-B5 (BR-76, DX-300) · the batch flag off reads the S10 bytes even when
+// continuation rows exist (no `continuation` on the detail, the same ETag).
+// Modules load inside the block so the imports above stay as they were.
+describe("AI Native S11-B5 · batch off: continuation rows leave the experiment read as it was", () => {
+  const WS = "ws_s11_b5_off";
+  const USER = "usr_s11_b5_off";
+
+  it("FEATURE_AI_NATIVE_BATCH=false: the detail body and ETag are byte-identical before and after a START row; no continuation key", async () => {
+    const m = {
+      store: await import("../src/ai-native/experiments/experiments.memory-store"),
+      service: await import("../src/ai-native/experiments/experiments.service"),
+      imported: await import("../src/research/imported-alpha.profile"),
+    };
+    const memory = new m.store.AiNativeExperimentsMemoryStore();
+    memory.addMember(WS, USER);
+    const clock = new StepClock();
+    const ALPHA = { alpha_id: "a_s11b5_off", alpha_version_id: "av_s11b5_off_1_0_0" };
+    const source = { kind: "REGISTERED_ALPHA_VERSION" as const, ...ALPHA, digest: `sha256:${"c".repeat(64)}` };
+    const profile = m.imported.IMPORTED_ALPHA_PROFILE as { engine_release_id: string; execution_route: string };
+    const compiler = {
+      facts: async () => ({ source: { kind: "REGISTERED", ...ALPHA, built_in: false }, configDigest: "a".repeat(64), baseline: null,
+        parameterSpace: { rsi_length: { kind: "int", low: 2, high: 64 } },
+        setup: { profiles: [{ profile_id: "p17.imported-signal-notional.v1", state: "ENABLED", reason_code: null, refusals: [], engine_release_id: profile.engine_release_id,
+          execution_route: profile.execution_route, protocol: "three_window_decay", optimization_mode: "mode_1_decay", optimization_schedule: "global", trial_default: 1,
+          seed_policy: "REQUIRED" }] } }),
+      verifyReuse: async () => [],
+    };
+    const base = { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_EXPERIMENTS: "true", FEATURE_AI_NATIVE_DISPATCH: "false", FEATURE_AI_NATIVE_FIXTURE_RUNS: "false",
+      AI_NATIVE_APPROVAL_TTL_MS: 1_800_000, AI_NATIVE_PROBE_ALLOWANCE: 3, AI_NATIVE_DISPATCH_TIMEOUT_MS: 2_000, AI_NATIVE_DISPATCH_LEASE_MS: 60_000,
+      AI_NATIVE_BATCH_MAX_ACTIVE: 1, AI_NATIVE_BATCH_MAX_NODES: 9, AI_NATIVE_BATCH_RUN_BUDGET: 8, AI_NATIVE_PACING_READ_TIMEOUT_MS: 1_000 };
+    const on = new m.service.AiNativeExperimentsService(memory, clock, { ...base, FEATURE_AI_NATIVE_BATCH: "true" } as never, compiler as never, null, null, null);
+    const off = new m.service.AiNativeExperimentsService(memory, clock, { ...base, FEATURE_AI_NATIVE_BATCH: "false" } as never, compiler as never, null, null, null);
+    const user = { userId: USER } as never;
+    const actor = { actorUserId: USER, workspaceId: WS };
+    const { result } = await on.create(user, actor, { question: "Does RSI 9 beat RSI 14?", idempotency_key: "s11b5-off-create-01" });
+    const interval = (start: string, end: string) => ({ start, end_exclusive: end });
+    const windows = { is: interval("2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z"), oos: interval("2026-06-08T00:00:00Z", "2026-06-15T00:00:00Z"),
+      holdout: interval("2026-06-15T00:00:00Z", "2026-06-17T00:00:00Z") };
+    const { plan } = await on.compile(user, actor, result.experiment.experiment_id, { expected_head_plan_revision_id: null, idempotency_key: "s11b5-off-compile-1",
+      spec: { kind: "FIXED_WINDOW_BATCH", data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" }, random_seed: 7,
+        configs: [{ config_key: "a", source, pins: { rsi_length: 14 }, label: null }, { config_key: "b", source, pins: { rsi_length: 9 }, label: null }],
+        window_sets: [{ window_key: "w1", windows }], baseline_config_key: "a", reuse: [], dispatch_order: null, derive_from: null } });
+    const read = async () => JSON.stringify(await off.get(actor, result.experiment.experiment_id)).replace(/"as_of_utc_ms":\d+/g, '"as_of_utc_ms":"<read instant>"');
+    const before = await read();
+    memory.state.continuations!.push({ continuation_id: "bcn_aaaaaaaaaaaaaaaaaaaa", workspace_id: WS, experiment_id: result.experiment.experiment_id,
+      approval_id: "apv_aaaaaaaaaaaaaaaaaaaa", plan_revision_id: plan.plan_revision_id, seq: 1, action: "START", reason_code: null, actor_user_id: USER, at_utc_ms: 1 });
+    const after = await read();
+    expect(after).toBe(before);
+    expect(after).not.toMatch(/"continuation"/);
+    expect(JSON.stringify(await on.get(actor, result.experiment.experiment_id))).toMatch(/"continuation":\{/);
+  });
+});
+
+// S11-B1 (BR-115, BR-60; DX-300) · append only: the analysis flag off refuses an ANALYSIS draft origin before any read or write, and the
+// preview flag off leaves the contract read without preview pins (no preview store touched); dynamic imports keep the rows above untouched.
+describe("AI Native S11-B1 · ANALYSIS origin and contract read with their flags off (DX-300)", () => {
+  it("FEATURE_AI_NATIVE_ANALYSIS off: an ANALYSIS origin answers 404 AI_NATIVE_ANALYSIS_NOT_ENABLED, reads no analysis and creates nothing", async () => {
+    const { AiNativeDraftsMemoryStore } = await import("../src/ai-native/drafts/drafts.memory-store");
+    const { AiNativeDraftsService } = await import("../src/ai-native/drafts/drafts.service");
+    const { AiNativeDraftTemplates } = await import("../src/ai-native/drafts/templates");
+    const { AiNativeError } = await import("../src/ai-native/ai-native.error");
+    const store = new AiNativeDraftsMemoryStore();
+    store.addMember(WS_A, ACTOR_A.actorUserId);
+    let reads = 0;
+    const lookup = { attempt: async () => { reads += 1; return null; } };
+    const drafts = new AiNativeDraftsService(store, new StepClock(), { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_DRAFTS: "true", FEATURE_AI_NATIVE_ANALYSIS: "false" } as never,
+      new AiNativeDraftTemplates(), null, null, null, null, null, lookup);
+    const refused = await drafts.create({ ...ACTOR_A, workspaceId: WS_A }, { origin: { kind: "ANALYSIS", analysis_id: "an_aaaaaaaaaaaaaaaaaaaa", attempt_ordinal: 1 },
+      idempotency_key: "flagoff-s11b1-0001" }).then(() => null, (error: unknown) => error);
+    expect(refused).toBeInstanceOf(AiNativeError);
+    expect([(refused as InstanceType<typeof AiNativeError>).code, (refused as InstanceType<typeof AiNativeError>).status, reads]).toEqual(["AI_NATIVE_ANALYSIS_NOT_ENABLED", 404, 0]);
+    expect(store.state.drafts).toEqual([]);
+    expect(store.state.receipts).toEqual([]);
+  });
+
+  it("FEATURE_AI_NATIVE_PREVIEW off: the contract read invents no pin and says pins_source NOT_READ", async () => {
+    const { AiNativeDraftsMemoryStore } = await import("../src/ai-native/drafts/drafts.memory-store");
+    const { AiNativeDraftsService } = await import("../src/ai-native/drafts/drafts.service");
+    const { AiNativeDraftTemplates } = await import("../src/ai-native/drafts/templates");
+    const store = new AiNativeDraftsMemoryStore();
+    store.addMember(WS_A, ACTOR_A.actorUserId);
+    let asked = 0;
+    const previews = { axis: async () => null, latestPins: async () => { asked += 1; return null; } };
+    const drafts = new AiNativeDraftsService(store, new StepClock(), { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_DRAFTS: "true" } as never,
+      new AiNativeDraftTemplates(), null, null, null, null, previews);
+    const actor = { ...ACTOR_A, workspaceId: WS_A };
+    const { draft } = await drafts.create(actor, { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, idempotency_key: "flagoff-s11b1-0002" });
+    const read = await drafts.contract(actor, draft.draft_id, draft.head.revision_id);
+    // The port answers null while previews are off (`AiNativePreviewService.latestPins`); the read says so and invents no pin.
+    expect([read.pins_source, asked]).toEqual(["NOT_READ", 1]);
+    expect(read.parameters.every((row) => row.user_selected === null && row.suggested === null)).toBe(true);
   });
 });

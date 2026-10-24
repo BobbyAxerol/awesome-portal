@@ -85,7 +85,8 @@ const runnerOrder = (a: string, b: string) => Number(a.split("_")[0]) - Number(b
 const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort(runnerOrder);
 const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, ""));
 // S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
-const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9])_ai-native-/.test(name));
+// S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162); the regex takes the 16x files too.
+const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
 /**
  * Objects the migrations after 154 add (absent at 154, present after). A new
@@ -97,16 +98,36 @@ const S8_FUNCTIONS = ["provider_binding_target_guard", "egress_revocation_target
 /** 157 (S10-B1, live state) and 158 (S10-B2, memory v2). */
 const S10_TABLES = ["reuse_verification_order", "view_selections", "record_acceptances", "profile_core_entries", "profile_core_revisions", "lexical_observed_terms"] as const;
 const S10_FUNCTIONS = ["view_selections_target_guard", "memory_v2_target_guard"] as const;
-const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES];
-const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS];
+/** S11-B3 (160, worker runtime): the durable cancel requests (F14-04) and the run status projection (F14-05). */
+const S11_B3_TABLES = ["analysis_cancel_requests", "run_status_observations"] as const;
+const S11_B3_FUNCTIONS = ["worker_runtime_target_guard"] as const;
+/** S11-B4: 161 (branches, evaluation scopes, capsule imports). */
+const S11_B4_TABLES = ["branches", "evaluation_scopes", "capsule_imports"] as const;
+const S11_B4_FUNCTIONS = ["branch_scope_target_guard"] as const;
+/** S11-B5: 162 (the consented batch continuation, BR-76). */
+const S11_B5_TABLES = ["batch_continuations"] as const;
+const S11_B5_FUNCTIONS = ["batch_continuation_target_guard"] as const;
+const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES]; // S11-B3, S11-B4, S11-B5
+const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS]; // S11-B3, S11-B4, S11-B5
 /** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
-const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"] };
-const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_facts_shape_check ", "index ai_native_exposure_events_prompt_once_idx "] as const;
+const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"], /* S11-B1 (159) */ draft_revisions: ["contract_summary"],
+  /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"] };
+const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_facts_shape_check ", "index ai_native_exposure_events_prompt_once_idx ",
+  // S11-B1 (159): the named CHECK of `draft_revisions.contract_summary` and the purpose-named replacement of the 149 origin_kind column CHECK.
+  "constraint ai_native.draft_revisions draft_revisions_contract_summary_shape_check ", "constraint ai_native.drafts drafts_origin_kind_shape_check ",
+  /* S11-B3 (160, F14-01) */ "constraint ai_native.artifact_manifests artifact_manifests_rows_dropped_shape_check ",
+  /* S11-B4: 161 keyset index of the capsule list on the existing capsule_exports. */ "index ai_native_capsule_exports_session_idx "] as const;
+/* S11-B1 (159, DX-S11-B1-3): the one 145…154 object replaced, not dropped in effect: the 149 inline CHECK `drafts_origin_kind_check` gives way to
+   `drafts_origin_kind_shape_check`, which admits every value it admitted plus ANALYSIS (BR-115). */
+const REPLACED_ON_EXISTING = ["constraint ai_native.drafts drafts_origin_kind_check "] as const;
 /** Purpose-named CHECK / UNIQUE constraints of 155 … 158 (DX-192: never `<table>_<column>_check` for a table constraint). */
 const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_events_facts_shape_check", "lexical_observed_terms_term_shape_check",
   "profile_core_entries_refs_shape_check", "profile_core_revisions_invariants_shape_check", "provider_attempt_bindings_consents_shape_check",
   "reuse_verification_order_seq_unique", "usage_receipt_facts_basis_shape_check", "usage_receipt_facts_buckets_shape_check", "view_selections_node_shape_check",
-  "view_selections_seq_unique"] as const;
+  "view_selections_seq_unique", /* S11-B1 (159) */ "draft_revisions_contract_summary_shape_check", "drafts_origin_kind_shape_check",
+  /* S11-B3 (160) */ "artifact_manifests_rows_dropped_shape_check", "run_status_observations_status_shape_check", "run_status_observations_seq_unique",
+  /* S11-B4 (161) */ "branches_lineage_shape_check", "branches_child_unique", "evaluation_scopes_seq_unique", "capsule_imports_refs_shape_check",
+  /* S11-B5 (162) */ "batch_continuations_reason_shape_check", "batch_continuations_seq_unique"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";
@@ -445,6 +466,7 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → latest with S7 row
     expect(before154.catalog.filter((line) => NEW_FUNCTIONS.some((fn) => line.startsWith(`function ${fn} `)) || NEW_ON_EXISTING.some((prefix) => line.startsWith(prefix))))
       .toEqual([]);
     expect(before154.columns.exposure_events).not.toContain("facts");
+    expect(before154.columns.draft_revisions).not.toContain("contract_summary"); // S11-B1 (159)
     const applied = await appliedNames(database);
     expect(applied).toEqual(MIGRATION_NAMES);
     const later = AI_NATIVE_NAMES.filter((name) => Number(name.split("_")[0]) > 1723680000154);
@@ -468,6 +490,12 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → latest with S7 row
     for (const table of NEW_TABLES) expect(after[table], table).toEqual({ rows: 0, digest: "d41d8cd98f00b204e9800998ecf8427e" });
     const filled = await database.query<{ n: number }>("SELECT count(*)::int AS n FROM ai_native.exposure_events WHERE facts IS NOT NULL");
     expect(filled.rows[0].n).toBe(0);
+    // S11-B1 (159): no old revision claims a contract summary.
+    const summarized = await database.query<{ n: number }>("SELECT count(*)::int AS n FROM ai_native.draft_revisions WHERE contract_summary IS NOT NULL");
+    expect(summarized.rows[0].n).toBe(0);
+    // S11-B3 (160): the new manifest column is NULL on every old row.
+    const counted = await database.query<{ n: number }>("SELECT count(*)::int AS n FROM ai_native.artifact_manifests WHERE rows_dropped IS NOT NULL");
+    expect(counted.rows[0].n).toBe(0);
   });
 
   it("answers every S7 read with the same body and ETag after the upgrade", async () => {
@@ -480,7 +508,9 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → latest with S7 row
   it("renames, drops or redefines no constraint, trigger, index, function or grant of 145…154; only the 155 … 158 objects are new", async () => {
     const after = await catalog(database);
     const missing = before154.catalog.filter((line) => !after.includes(line));
-    expect(missing).toEqual([]);
+    // S11-B1 (159): only the listed replaced CHECK is gone, and its purpose-named replacement is present.
+    expect(missing.filter((line) => !REPLACED_ON_EXISTING.some((prefix) => line.startsWith(prefix)))).toEqual([]);
+    for (const prefix of REPLACED_ON_EXISTING) expect(missing.filter((line) => line.startsWith(prefix)), prefix).toHaveLength(before154.catalog.some((line) => line.startsWith(prefix)) ? 1 : 0);
     const added = after.filter((line) => !before154.catalog.includes(line));
     expect(added.length).toBeGreaterThan(0);
     expect(added.filter((line) => !isNewObject(line))).toEqual([]);

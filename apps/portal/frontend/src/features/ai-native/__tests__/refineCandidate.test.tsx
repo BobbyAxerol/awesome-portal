@@ -65,6 +65,7 @@ import {
   sha,
   SID,
 } from "./fixtures";
+import { contractDoc, latestDoc, NOTIONAL, rangeParameter, userSelected } from "./s11B1Fixtures"; // S11-B1
 
 type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
 let calls: Call[] = [];
@@ -733,3 +734,61 @@ describe("S10-A1 · F7-19: the agent's preview receipts of this draft render on 
     expect(document.querySelector('[data-preview-receipt="vt_otherpreviewaaaaaaa"]')).toBeNull();
   });
 });
+
+// S11-B1
+describe("S11-B1 · BR-61 the latest validation after a reload, F7-18 gate lines, BR-60 Inputs with provenance", () => {
+  /** The refine server plus the two S11-B1 reads (the latest validation of the head, the head's contract read). */
+  async function openWith(state: Server, latest: unknown, contract: unknown) {
+    serve(state);
+    const inner = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.startsWith(`${API}/authoring/validations?`)) {
+          calls.push({ url, method: "GET", body: undefined });
+          return json(200, latest, { ETag: '"latest-1"' });
+        }
+        if (url === `${API}/drafts/${DFT}/revisions/${DR(2)}/contract`) {
+          calls.push({ url, method: "GET", body: undefined });
+          return json(200, contract, { ETag: '"contract-1"' });
+        }
+        return inner(url, init);
+      }),
+    );
+    const utils = renderAt(REFINE);
+    await waitFor(() => expect(cta().textContent).not.toBe(""));
+    return utils;
+  }
+
+  it("reads the FAIL record of the head bytes back after a reload (no id in hand) and prints the gate's lines as located by the AI Native parse", async () => {
+    const fail = r3Validation("FAIL");
+    await openWith(baseServer("FAIL"), latestDoc(fail), contractDoc([rangeParameter("fast", 5, 20)]));
+    await waitFor(() => expect(calls.some((call) => call.url === `${API}/authoring/validations?draft_id=${DFT}&revision_id=${DR(2)}`)).toBe(true));
+    openDock("Problems");
+    const row = await found('[data-problem="FAIL"]');
+    await waitFor(() => expect(row.textContent).toContain(`gate 2 · entrypoint-importable · ${R3_FAIL_MESSAGE} · lines 3–7`));
+    expect((row.querySelector("[title]") as HTMLElement).title).toContain("lines located by the AI Native parse · not by the upstream analyser");
+    expect(document.body.textContent).not.toContain("the receipt is not held in this view");
+  });
+
+  it("never shows a record of older bytes as this source's: the latest read naming other bytes leaves the view on the axis", async () => {
+    const old = r3Validation("PASS", {}, S4_SOURCE_CANDIDATE);
+    const latest = latestDoc(null, { axis: "STALE", other_bytes: { validation_id: old.validation_id, revision_id: DR(1), source_digest: sha("older bytes"), outcome: "PASS", created_at_utc_ms: 1 } });
+    await openWith(baseServer("NOT_CHECKED"), latest, contractDoc([]));
+    await waitFor(() => expect(calls.some((call) => call.url.startsWith(`${API}/authoring/validations?`))).toBe(true));
+    expect(cta().textContent).toBe("Check candidate");
+    expect(chipLabels().join(" ")).not.toContain("✓");
+  });
+
+  it("draws Inputs from the head's contract read with fixed / default / user / agent kept apart", async () => {
+    const contract = contractDoc([rangeParameter("fast", 5, 20, { user_selected: userSelected(9, 2), suggested: { value: 12, preview_id: R3_VT } }), NOTIONAL]);
+    await openWith(baseServer("NOT_CHECKED"), latestDoc(null), contract);
+    openDock("Inputs");
+    const fast = await found('[data-input-provenance="fast"]');
+    const userPreview = contract.parameters[0].user_selected?.preview_id;
+    expect(fast.textContent).toBe(`default · not declared · user 9 · ${userPreview} · agent 12 · ${R3_VT}`);
+    expect(document.querySelector('[data-input-provenance="notional"]')?.textContent).toBe("fixed · declared · user · not selected · agent · no suggestion");
+    expect(document.querySelector("[data-refine-inputs]")?.textContent).toContain("Inputs · declared in ALPHA_CONTRACT · fixed / default / user / agent kept apart");
+  });
+});
+// end S11-B1

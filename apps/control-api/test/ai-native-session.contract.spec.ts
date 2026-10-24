@@ -24,6 +24,8 @@ import * as memoryContract from "../src/ai-native/memory/memory.contract";
 // S8-B1: the provider and usage v2 zod.
 import * as providerContract from "../src/ai-native/provider/provider.contract";
 import * as usageV2Contract from "../src/ai-native/usage/usage-v2.contract";
+// S11-B4: the research branch and evaluation scope zod.
+import * as branchesContract from "../src/ai-native/branches/branches.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -394,9 +396,15 @@ describe("AI Native session contract · responses and events", () => {
       "provider.select", "provider.consent", "provider.consent_revoke",
       // S10-B2 (DX-295): accept an agent proposal, approve the core idea / invariants, after the provider actions.
       "records.accept", "profile_core.approve",
+      // S11-B2 (BR-114): the non-CHAT send actions as affordances, after the S10-B2 actions.
+      "analysis.request", "authoring.request", "experiment.request",
+      // S11-B4 (BR-85, BR-112, BR-83): branch, retrospective switch, capsule import, after the S10-B2 actions.
+      "branches.create", "evaluation_scope.switch_retrospective", "capsules.import",
       // S6-B1 (DX-186): the batch actions, placed before the S5 block (DX-S6-B1-2).
       "experiments.steer", "experiments.review_remaining", "experiments.dispatch_remaining", "experiments.pause_dispatch", "experiments.resume_dispatch",
       "approvals.revoke", "research.cancel_run",
+      // S11-B5 (BR-76): start / stop the consented continuation, after the batch actions.
+      "experiments.start_continuation", "experiments.stop_continuation",
       // S5-B1 (DX-154): the experiment actions.
       "experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch",
     ]);
@@ -578,13 +586,29 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeProfileCoreApproveV1",
       "aiNativeProfileCoreEntryCreateV1",
       "aiNativeProfileRecordAcceptV1",
+      // S11-B5 (BR-76): the consented continuation of a finite approved batch.
+      "aiNativeExperimentContinuationV1",
+      // S11-B1 (BR-49, BR-60, BR-61): cold-entry affordances, revision contract, latest validation of a revision.
+      "aiNativeDraftColdEntryGetV1",
+      "aiNativeDraftRevisionContractGetV1",
+      "aiNativeAuthoringValidationLatestGetV1",
+      // S11-B4 (BR-85, BR-112, BR-116, BR-83, BR-101): branches, evaluation scope, capsule list / selection / import, usage totals.
+      "aiNativeCapsuleExportListV1",
+      "aiNativeCapsuleImportCreateV1",
+      "aiNativeCapsuleImportGetV1",
+      "aiNativeCapsuleSelectionGetV1",
+      "aiNativeEvaluationScopeGetV1",
+      "aiNativeEvaluationScopeSwitchV1",
+      "aiNativeSessionBranchCreateV1",
+      "aiNativeSessionBranchListV1",
+      "aiNativeUsageTotalsGetV1",
     ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {
     const exports = { ...contract, ...draftsContract, ...authoringContract, ...experimentsContract,
       /* S7-B1 */ ...memoryContract, ...capsulesContract, ...contextContract,
-      /* S8-B1 */ ...providerContract, ...usageV2Contract } as unknown as Record<string, unknown>;
+      /* S8-B1 */ ...providerContract, ...usageV2Contract, /* S11-B4 */ ...branchesContract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);

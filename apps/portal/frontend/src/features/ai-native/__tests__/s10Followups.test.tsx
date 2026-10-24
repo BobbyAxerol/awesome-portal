@@ -17,7 +17,7 @@ import { reviewAxisText } from "../state/axes";
 import { applyEvent, EMPTY_PROJECTION } from "../state/conversation";
 import { experimentLabel, preflightFactsText, runStatus, UNSUPPORTED_COMMAND } from "../state/verify";
 import { announcedState, nodeAnnouncement } from "../state/verifyBatch";
-import { DRAFTS_IN_S4 } from "../state/writeIndicator";
+import { DRAFT_FROM_ANALYSIS, draftFromAnalysisNotCitable } from "../state/writeIndicator"; // S11-B1: DRAFTS_IN_S4 replaced (BR-115)
 import { AGENT_TRN, ATT, ev, json, listPage, readFixture, session, SID, snapshot, TID, TRN } from "./fixtures";
 
 const API = "/api/v1/quantbt/ai-native";
@@ -148,9 +148,11 @@ describe("S10-A1 · F13-02 / F13-03 / F5-23: typed unknown words and the 05 comp
 });
 
 describe("S10-A1 · F7-15, F7-19, F8-06: Path B wording and the conversation projection of authoring and plan cards", () => {
-  it("Path B `Draft a source from this` no longer promises a later sprint; it names why it is closed and where a draft starts", () => {
-    expect(DRAFTS_IN_S4).not.toMatch(/arrive in S4|NOT_AVAILABLE_IN_WAVE/);
-    expect(DRAFTS_IN_S4).toContain("Blank study");
+  // S11-B1 (BR-115): the S10 closed reason is replaced by the enabled action; only a non-terminal attempt keeps it closed, with its reason.
+  it("Path B `Draft a source from this` no longer promises a later sprint; it is an action, closed only for an attempt it cannot cite", () => {
+    expect(DRAFT_FROM_ANALYSIS).toBe("Draft a source from this");
+    expect(draftFromAnalysisNotCitable(2, "RUNNING")).not.toMatch(/arrive in S4|NOT_AVAILABLE_IN_WAVE|NO_ANALYSIS_ORIGIN/);
+    expect(draftFromAnalysisNotCitable(2, "RUNNING")).toBe("attempt 2 is RUNNING · only a SUCCEEDED or PARTIAL attempt can start a draft");
   });
 
   it("folds an EXPERIMENT_PLAN card once per tool call and a PREVIEW_RECEIPT card into the authoring cards", () => {
