@@ -449,6 +449,8 @@ export type ToolCheck =
 export function checkToolCall(
   call: { name: unknown; arguments: unknown; arguments_complete: unknown },
   mode: AiNativeSessionMode,
+  /* S11-B2 (F14-02): the attempt's task kind; the gateway always passes it (null = unknown, refused for a kind-scoped tool), undefined = no kind check. */
+  taskKind?: TaskKind | null,
 ): ToolCheck {
   if (call.arguments_complete !== true || call.arguments === null || typeof call.arguments !== "object" || Array.isArray(call.arguments)) {
     return { ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INCOMPLETE", message_safe: "Tool arguments were incomplete; nothing was dispatched." };
@@ -464,6 +466,10 @@ export function checkToolCall(
   // S4-B1 (Q-07): a tool-level mode restriction on top of the matrix (`draft.propose_change` is Build only: Ask never edits).
   if (tool.modes !== undefined && !tool.modes.includes(mode)) {
     return { ok: false, outcome: "DENIED", failure_code: "BUILD_MODE_REQUIRED", message_safe: "This tool works in Build mode only; nothing was dispatched." };
+  }
+  // S11-B2 (F14-02): a tool's task kinds hold on every attempt, a v0 attempt without a recorded subset included.
+  if (taskKind !== undefined && tool.task_kinds !== undefined && (taskKind === null || !tool.task_kinds.includes(taskKind))) {
+    return { ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_IN_TASK_KIND", message_safe: "This tool is not offered in this kind of task; nothing was dispatched." };
   }
   const parsed = tool.arguments.safeParse(call.arguments);
   if (!parsed.success) {
@@ -572,6 +578,51 @@ export function checkAttemptSubset(check: ToolCheck, contextPlan: unknown): Tool
   return { ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_IN_TASK_SUBSET", message_safe: "This tool is not offered in this task; nothing was dispatched." };
 }
 
+// ------------------------------------------------------------ S11-B2 (F14-02, F6-06 / BR-41) config-aware catalog and gate
+
+/**
+ * F14-02: the gateway's flag gate on every attempt (v0 included): a tool
+ * whose flags (TOOL_FLAGS, the flags its executor refuses typed without) are
+ * not all on is refused DENIED `TOOL_NOT_ENABLED` before anything runs.
+ * `null` flags = a wiring without config (old harnesses): no gate here, the
+ * executor's typed refusal stays the guard.
+ */
+export function checkToolFlags(check: ToolCheck, flags: ToolSubsetFlags | null): ToolCheck {
+  if (!check.ok || flags === null || flagsOn(check.tool, flags)) return check;
+  return { ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_ENABLED", message_safe: "This tool is not enabled in this deployment; nothing was dispatched." };
+}
+
+/** F6-06 / BR-41: the ANX-01 tools a deployment flag removes from the offered catalog (the four analysis tools). */
+const ANX01_CONFIG_TOOLS: Readonly<Record<string, SubsetFlag>> = Object.freeze({
+  "market.resolve_context": "FEATURE_AI_NATIVE_ANALYSIS",
+  "market.read_bars": "FEATURE_AI_NATIVE_ANALYSIS",
+  "market.find_episodes": "FEATURE_AI_NATIVE_ANALYSIS",
+  "analysis.execute": "FEATURE_AI_NATIVE_ANALYSIS",
+});
+
+/**
+ * F6-06 / BR-41: the catalog an ANX-01 compile offers in this deployment —
+ * `toolsForMode` without the four analysis tools while the config says
+ * `FEATURE_AI_NATIVE_ANALYSIS` is `"false"` (the parsed config always carries
+ * the key). A wiring that does not name the flag keeps the pinned ANX-01 list
+ * byte for byte; with the flag on the list is `toolsForMode` exactly. The
+ * context v1 planner (`toolsForTask`) drops the same tools, so catalog and
+ * planner agree; a call to one is still refused typed (gateway flag gate,
+ * then the executor).
+ */
+export function toolsForConfig(mode: AiNativeSessionMode, flags: Readonly<Record<string, unknown>>, taskKind: TaskKind | null = null): ToolDefinition[] {
+  return toolsForMode(mode, taskKind).filter((tool) => {
+    const flag = ANX01_CONFIG_TOOLS[tool.name];
+    return flag === undefined || flags[flag] !== "false";
+  });
+}
+
+/** The tool lists an ANX-01 plan may have been compiled with, for the materializer's digest match (S8-B2 `attemptTools`). */
+export function anx01ToolCandidates(mode: AiNativeSessionMode, taskKind: TaskKind): ToolDefinition[][] {
+  const off = { FEATURE_AI_NATIVE_ANALYSIS: "false" };
+  return [toolsForMode(mode), toolsForMode(mode, taskKind), toolsForConfig(mode, off), toolsForConfig(mode, off, taskKind)];
+}
+
 // ------------------------------------------------------------ S10-C1 (BR-94) send action → task kind
 
 /**
@@ -596,6 +647,50 @@ export function classifySendAction(action: AiNativeSendAction | undefined, flags
   const entry = SEND_ACTION_KINDS[action ?? "conversation.send"];
   const missing = entry.flags.filter((flag) => flags[flag] !== "true");
   return missing.length === 0 ? { ok: true, kind: entry.kind } : { ok: false, missing };
+}
+
+// ------------------------------------------------------------ S11-B2 (BR-114) send kinds as affordances
+
+/** The send actions other than the default `conversation.send` (already offered by `availableActions`), in table order. */
+export const SEND_KIND_ACTIONS = ["analysis.request", "authoring.request", "experiment.request"] as const satisfies readonly AiNativeSendAction[];
+
+export interface SendKindAffordanceInput {
+  contextRevision: number;
+  taskState: AiNativeTaskState | null;
+}
+
+/**
+ * BR-114: each non-CHAT send action as an affordance, so the browser passes
+ * `action_id` only when the server offers it. The reason comes from the same
+ * table the send re-checks (`classifySendAction`, flags) and the same busy
+ * rule as `conversation.send` (`TASK_BUSY`); the actor's permission is the
+ * snapshot read itself (owner + membership) and is checked again by the send.
+ * `enabled` stays a hint: the send refuses a kind whose flags are off (409
+ * `AI_NATIVE_SEND_ACTION_NOT_ENABLED`) and a busy session (409
+ * `AI_NATIVE_TASK_BUSY`) before anything is written.
+ */
+export function sendKindAffordances(input: SendKindAffordanceInput, flags: Readonly<Record<string, unknown>>): AiNativeActionAffordance[] {
+  const busy = input.taskState !== null && BUSY.has(input.taskState);
+  return SEND_KIND_ACTIONS.map((action) => {
+    const verdict = classifySendAction(action, flags);
+    const reason: Reason = !verdict.ok
+      ? { reason_code: "AI_NATIVE_REASON_FLAG_OFF", reason_detail: `${verdict.missing.join(", ")} off · send it as a message instead` }
+      : busy
+        ? { reason_code: "AI_NATIVE_REASON_TASK_BUSY", reason_detail: `task ${input.taskState} · stop it or wait for the reply` }
+        : NONE;
+    return {
+      action_id: action,
+      target_ref: null,
+      context_revision: input.contextRevision,
+      enabled: reason === NONE,
+      ...reason,
+      required_inputs: ["text"],
+      approval_requirement: "NONE",
+      effect_class: "CHAT",
+      cost_summary: null,
+      navigation_target: null,
+    };
+  });
 }
 
 // -------------------------------------------------------------- affordances

@@ -36,6 +36,8 @@ import type { ExposureRow } from "./session.store";
 import type { ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG as USAGE_V2_CONFIG } from "../tokens";
 import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow, type UsageSessionRef } from "./session.store";
+// S11-B4 (BR-85, BR-112; migration 161)
+import type { BranchRow, EvaluationScopeRow } from "./session.store";
 
 /** AI Native share of the pool (the global pool stays capped at ten). */
 export const AI_NATIVE_DB_BUDGET = Object.freeze({
@@ -468,8 +470,82 @@ export class AiNativeSessionRepository implements AiNativeStore {
                WHERE workspace_id = $1 AND owner_user_id = $2 AND last_activity_at >= $3
                ORDER BY last_activity_at DESC, session_id DESC
                LIMIT $4`, [workspaceId, ownerUserId, new Date(fromUtcMs), limit]),
+
+      // S11-B4 (BR-85, BR-112, BR-101; migration 161): branches, evaluation scope revisions, the workspace usage read (code-constant tables).
+      insertBranch: async (row) => {
+        await client.query(
+          `INSERT INTO ${BRANCHES_TABLE} (branch_id, workspace_id, parent_session_id, parent_turn_id, parent_checkpoint_id, parent_context_revision,
+                                          parent_through_utc_ms, child_session_id, root_session_id, depth, created_by, reason, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [row.branch_id, row.workspace_id, row.parent_session_id, row.parent_turn_id, row.parent_checkpoint_id, row.parent_context_revision,
+            row.parent_through_utc_ms, row.child_session_id, row.root_session_id, row.depth, row.created_by, row.reason, row.created_at_utc_ms],
+        );
+      },
+      branchOfSession: async (sessionId) => {
+        const result = await client.query(`SELECT * FROM ${BRANCHES_TABLE} WHERE child_session_id = $1`, [sessionId]);
+        return result.rows[0] ? branchFromDb(result.rows[0] as Record<string, unknown>) : null;
+      },
+      branchesOfParent: async (sessionId, limit) => {
+        const result = await client.query(
+          `SELECT * FROM ${BRANCHES_TABLE} WHERE parent_session_id = $1 ORDER BY created_at_utc_ms DESC, branch_id DESC LIMIT $2`, [sessionId, limit]);
+        return result.rows.map((row: Record<string, unknown>) => branchFromDb(row));
+      },
+      insertEvaluationScope: async (row) => {
+        await client.query(
+          `INSERT INTO ${SCOPES_TABLE} (scope_id, workspace_id, session_id, seq, mode, inherited_from_branch_id, reason, actor_user_id, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [row.scope_id, row.workspace_id, row.session_id, row.seq, row.mode, row.inherited_from_branch_id, row.reason, row.actor_user_id, row.created_at_utc_ms],
+        );
+      },
+      evaluationScopes: async (sessionId, limit) => {
+        const result = await client.query(`SELECT * FROM ${SCOPES_TABLE} WHERE session_id = $1 ORDER BY seq DESC LIMIT $2`, [sessionId, limit]);
+        return result.rows.map((row: Record<string, unknown>) => scopeFromDb(row));
+      },
+      workspaceUsageSessions: (workspaceId, fromUtcMs, limit) =>
+        many<UsageSessionRef & { owner_user_id: string }>(`SELECT session_id, owner_user_id, last_activity_at FROM ${T.sessions}
+               WHERE workspace_id = $1 AND last_activity_at >= $2
+               ORDER BY last_activity_at DESC, session_id DESC
+               LIMIT $3`, [workspaceId, new Date(fromUtcMs), limit]),
     };
   }
+}
+
+/** S11-B4: migration 161 tables (code constants, never a caller value). */
+const BRANCHES_TABLE = "ai_native.branches";
+const SCOPES_TABLE = "ai_native.evaluation_scopes";
+
+/** S11-B4: a migration 161 branch row (bigint columns arrive as strings). */
+function branchFromDb(row: Record<string, unknown>): BranchRow {
+  return {
+    branch_id: String(row.branch_id),
+    workspace_id: String(row.workspace_id),
+    parent_session_id: String(row.parent_session_id),
+    parent_turn_id: String(row.parent_turn_id),
+    parent_checkpoint_id: row.parent_checkpoint_id === null ? null : String(row.parent_checkpoint_id),
+    parent_context_revision: Number(row.parent_context_revision),
+    parent_through_utc_ms: Number(row.parent_through_utc_ms),
+    child_session_id: String(row.child_session_id),
+    root_session_id: String(row.root_session_id),
+    depth: Number(row.depth),
+    created_by: String(row.created_by),
+    reason: row.reason === null ? null : String(row.reason),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
+}
+
+/** S11-B4: a migration 161 evaluation scope row. */
+function scopeFromDb(row: Record<string, unknown>): EvaluationScopeRow {
+  return {
+    scope_id: String(row.scope_id),
+    workspace_id: String(row.workspace_id),
+    session_id: String(row.session_id),
+    seq: Number(row.seq),
+    mode: row.mode === "RETROSPECTIVE" ? "RETROSPECTIVE" : "CAUSAL",
+    inherited_from_branch_id: row.inherited_from_branch_id === null ? null : String(row.inherited_from_branch_id),
+    reason: String(row.reason),
+    actor_user_id: String(row.actor_user_id),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
 }
 
 /** S8-D1: migration 156 facts table (a code constant, never a caller value). */

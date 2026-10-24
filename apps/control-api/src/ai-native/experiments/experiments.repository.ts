@@ -86,6 +86,8 @@ const T = {
   /* S10-B1 (migration 157). */
   verificationOrder: "ai_native.reuse_verification_order",
   selections: "ai_native.view_selections",
+  // S11-B5 (migration 162).
+  continuations: "ai_native.batch_continuations",
 } as const;
 
 function pgCode(error: unknown): string {
@@ -782,6 +784,23 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
           actor_user_id: String(row.actor_user_id), created_at_utc_ms: Number(row.created_at_utc_ms),
         } : null;
       },
+
+      // ------------------------------------------------------------ S11-B5 (migration 162)
+      insertContinuation: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.continuations} (continuation_id, workspace_id, experiment_id, approval_id, plan_revision_id, seq, action, reason_code, actor_user_id, at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [row.continuation_id, row.workspace_id, row.experiment_id, row.approval_id, row.plan_revision_id, row.seq, row.action, row.reason_code, row.actor_user_id,
+            row.at_utc_ms],
+        );
+      },
+      continuationsOfExperiment: async (experimentId, limit) =>
+        (await many(`SELECT * FROM ${T.continuations} WHERE experiment_id = $1 ORDER BY seq DESC LIMIT $2`, [experimentId, limit])).map((row) => ({
+          continuation_id: String(row.continuation_id), workspace_id: String(row.workspace_id), experiment_id: String(row.experiment_id),
+          approval_id: String(row.approval_id), plan_revision_id: String(row.plan_revision_id), seq: Number(row.seq),
+          action: row.action === "STOP" ? "STOP" as const : "START" as const, reason_code: text(row.reason_code), actor_user_id: String(row.actor_user_id),
+          at_utc_ms: Number(row.at_utc_ms),
+        })),
     };
   }
 }

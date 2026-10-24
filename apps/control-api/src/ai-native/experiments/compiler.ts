@@ -168,6 +168,52 @@ export function executionManifestDigest(manifest: Record<string, unknown>): stri
   return sha256Digest(manifest);
 }
 
+// ---------------------------------------------------------------- S11-B5 windows (BR-71)
+
+/**
+ * S11-B5 (BR-71): bounds of the three fixed probe windows a person types on
+ * 04 (or the agent drafts). A window bound is an ISO-8601 date
+ * (`2024-01-01`, UTC midnight) or a date-time with an explicit zone
+ * (`2024-01-01T00:00:00Z`); a zone-less time is refused (it would read as
+ * local time). Each window is non-empty, IS before OOS before holdout without
+ * overlap, and the three span at most `spanMaxDays` [SUY RA]. Never a
+ * suggestion: an issue is a missing binding with its path.
+ */
+export const PROBE_WINDOW_LIMITS = Object.freeze({ spanMaxDays: 18_300 });
+const WINDOW_BOUND = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2}))?$/;
+const WINDOW_NAMES = ["is", "oos", "holdout"] as const;
+
+/** Epoch milliseconds of one window bound, or null when it is not a valid bound (calendar checked: `2024-02-30` is refused). */
+export function windowBoundMs(value: string): number | null {
+  if (!WINDOW_BOUND.test(value)) return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  return calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month - 1 && calendar.getUTCDate() === day ? ms : null;
+}
+
+/** BR-71: the issues of a probe's windows (empty when valid or absent; absence is `PROBE_WINDOWS_REQUIRED` elsewhere). */
+export function probeWindowIssues(windows: AiNativeProbeSpec["windows"]): AiNativePlanMissing[] {
+  if (windows === null) return [];
+  const issues: AiNativePlanMissing[] = [];
+  const bounds: Array<{ name: (typeof WINDOW_NAMES)[number]; start: number; end: number } | null> = WINDOW_NAMES.map((name) => {
+    const start = windowBoundMs(windows[name].start);
+    const end = windowBoundMs(windows[name].end_exclusive);
+    if (start === null) issues.push({ field_path: path("windows", name, "start"), reason_code: "PROBE_WINDOW_FORMAT_INVALID" });
+    if (end === null) issues.push({ field_path: path("windows", name, "end_exclusive"), reason_code: "PROBE_WINDOW_FORMAT_INVALID" });
+    if (start === null || end === null) return null;
+    if (end <= start) issues.push({ field_path: path("windows", name), reason_code: "PROBE_WINDOW_EMPTY" });
+    return { name, start, end };
+  });
+  if (issues.length > 0) return issues;
+  const [first, second, third] = bounds as Array<{ name: string; start: number; end: number }>;
+  if (second.start < first.end) issues.push({ field_path: path("windows", "oos", "start"), reason_code: "PROBE_WINDOWS_ORDER_INVALID" });
+  if (third.start < second.end) issues.push({ field_path: path("windows", "holdout", "start"), reason_code: "PROBE_WINDOWS_ORDER_INVALID" });
+  if (third.end - first.start > PROBE_WINDOW_LIMITS.spanMaxDays * 86_400_000) issues.push({ field_path: path("windows"), reason_code: "PROBE_WINDOWS_SPAN_EXCEEDED" });
+  return issues;
+}
+
 // ---------------------------------------------------------------- comparator
 
 const COMPARED_AXES: ReadonlyArray<readonly [string, (spec: Record<string, unknown>) => unknown]> = [
@@ -277,6 +323,9 @@ export function compileProbePlan(input: {
   // required inputs: never defaulted
   if (spec.data === null) missing.push({ field_path: path("data"), reason_code: "PROBE_DATA_REQUIRED" });
   if (spec.windows === null) missing.push({ field_path: path("windows"), reason_code: "PROBE_WINDOWS_REQUIRED" });
+  // S11-B5 (BR-71): typed window issues; the requested spec is built only from valid windows.
+  const windowIssues = probeWindowIssues(spec.windows);
+  missing.push(...windowIssues);
   for (const issue of facts.dataIssues ?? []) {
     const field = issue.filter((segment) => segment !== "data");
     missing.push({ field_path: path("data", ...(field.length > 0 ? field : ["binding"])), reason_code: "DATA_BINDING_INVALID" });
@@ -314,7 +363,7 @@ export function compileProbePlan(input: {
         missing.push({ field_path: path("client", "config_digest"), reason_code: "CONFIG_DIGEST_NOT_PUBLISHED" });
       }
       // (5) build and parse; issues become missing paths
-      if (spec.windows !== null && facts.configDigest !== null) {
+      if (spec.windows !== null && windowIssues.length === 0 && facts.configDigest !== null) {
         candidate = buildRequestedSpec({ alphaId: registered.alpha_id, alphaVersionId: registered.alpha_version_id, spec, profile, configDigest: facts.configDigest });
         const parsed = ResearchRequestedSpecSchema.safeParse(candidate);
         if (parsed.success) {

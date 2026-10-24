@@ -47,6 +47,7 @@ import {
   type ReuseVerificationRow,
   type RunCancelRow,
   type ViewSelectionRow,
+  type BatchContinuationRow, // S11-B5
 } from "./experiments.store";
 
 interface ExperimentsMemoryState {
@@ -73,6 +74,8 @@ interface ExperimentsMemoryState {
   verificationSeq?: Record<string, number>;
   /* S10-B1 (BR-78, migration 157): persisted view-context selections (append-only). */
   selections?: ViewSelectionRow[];
+  // S11-B5 (BR-76, migration 162): batch continuation rows (append-only).
+  continuations?: BatchContinuationRow[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -85,6 +88,7 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
     members: [], sessions: {}, experiments: [], revisions: [], nodes: [], approvals: [], commands: [], states: [], attempts: [], outcomes: [],
     reconciles: [], receipts: [], audit: [], verifications: [], controls: [], revocations: [], pacing: [], cancels: [],
     /* S10-B1 */ verificationSeq: {}, selections: [],
+    /* S11-B5 */ continuations: [],
   };
   private queue: Promise<unknown> = Promise.resolve();
   /** Test hook: when set, units of work are not serialized (to exercise the unique keys instead of the locks). */
@@ -389,6 +393,16 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
         }
         return clone(best);
       },
+
+      // ------------------------------------------------------------ S11-B5 (migration 162)
+      insertContinuation: async (row) => {
+        const own = (s().continuations ??= []).filter((item) => item.experiment_id === row.experiment_id);
+        if (s().continuations!.some((item) => item.continuation_id === row.continuation_id) || own.some((item) => item.seq === row.seq)) throw conflict();
+        if (row.seq !== own.length + 1) throw conflict();
+        s().continuations!.push(clone(row));
+      },
+      continuationsOfExperiment: async (experimentId, limit) =>
+        clone((s().continuations ?? []).filter((row) => row.experiment_id === experimentId).sort((left, right) => right.seq - left.seq).slice(0, limit)),
     };
   }
 }

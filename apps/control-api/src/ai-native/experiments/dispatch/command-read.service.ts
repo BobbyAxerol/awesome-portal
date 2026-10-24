@@ -21,12 +21,21 @@
  * a stored preflight, one per distinct token; never a new preflight), or
  * null when it cannot be read.
  *
- * What it never does: persist anything on GET, re-map a native run status,
+ * S11-B3 (F14-05): when the run status projector is bound, the live native
+ * status is also stored as a projection (one row per change, announced on
+ * the session; `run-status.projection.ts`) and the newest stored change is
+ * published as `observation.projection` beside the live read. That row is
+ * the only thing a GET writes; it is never run authority.
+ * S11-B5 (F8-10): like the B1-F1 expiry settle, a read first runs the
+ * bounded stranded sweep (`stranded.ts`): an unknown outcome past its
+ * preflight window is stored OUTCOME_UNKNOWN `STRANDED_REPLAY_WINDOW_CLOSED`.
+ *
+ * What it never does: persist anything else on GET, re-map a native run status,
  * turn a 404 into absence of the run, read a run of the other runtime, or
  * keep the PortalUser.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { PortalUser } from "../../../domain";
 import { AiNativeClock } from "../../clock";
@@ -40,6 +49,10 @@ import {
   type AiNativeReconcileReceipt,
 } from "../experiments.contract";
 import { settleExpiredOnTouch } from "../experiments.expiry";
+// S11-B5 (F8-10): the stranded intent sweep on touch.
+import type { ControlApiConfig } from "../../../config";
+import { CONTROL_API_CONFIG } from "../../../tokens";
+import { STRANDED_DEFAULT_TTL_MS, sweepStrandedOnTouch } from "../stranded";
 import { etagOf, retryOf, toApproval, toCommandSummary } from "../experiments.logic";
 import {
   AI_NATIVE_EXPERIMENTS_STORE,
@@ -54,6 +67,7 @@ import { deriveEvidenceState, linkMatches, progressNative } from "./classify";
 import { nativeRunStatus } from "../compile.service";
 import { scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
+import { AiNativeRunStatusProjector } from "./run-status.projection"; // S11-B3 (F14-05)
 
 /** S6-B2 (F8-03): the stored preflight facts of a token, verbatim. */
 export type AttemptPreflight = { expires_at_utc_ms: number | null; resource_estimate: Record<string, unknown> | null };
@@ -118,11 +132,18 @@ export class AiNativeCommandReadService {
     @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly store: AiNativeExperimentsStore,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: AiNativeRunAdmission,
+    /* S11-B3 (F14-05): absent → nothing is stored on GET and the body is the S10 body. */
+    @Optional() @Inject(AiNativeRunStatusProjector) private readonly projector: AiNativeRunStatusProjector | null = null,
+    /* S11-B5 (F8-10): the preflight TTL the stranded sweep waits after the last send. */
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly config: Partial<Pick<ControlApiConfig, "RESEARCH_PREFLIGHT_TTL_SECONDS">> | null = null,
   ) {}
 
   async read(user: PortalUser, actor: DispatchActor, commandId: string): Promise<AiNativeCommandRead> {
     // B1-F1: an expired, never-sent READY / WAITING_RESOURCE command is settled (FAILED_BEFORE_ADMISSION, refunded) when read.
     await settleExpiredOnTouch(this.store, actor, [commandId], () => this.clock.now());
+    // S11-B5 (F8-10, BR-63): a stranded intent past its preflight window is stored OUTCOME_UNKNOWN `STRANDED_REPLAY_WINDOW_CLOSED` (idempotent).
+    await sweepStrandedOnTouch(this.store, actor, [commandId], () => this.clock.now(),
+      (this.config?.RESEARCH_PREFLIGHT_TTL_SECONDS ?? STRANDED_DEFAULT_TTL_MS / 1000) * 1000);
     const facts = await this.store.withActor(actor, "read", async (tx) => {
       const command = await tx.getCommand(commandId);
       if (!command || command.workspace_id !== actor.workspaceId) throw commandNotReadable();
@@ -170,6 +191,13 @@ export class AiNativeCommandReadService {
         },
       };
       if (spec.kind === "OK") summary = this.withLink(summary, linkMatches(spec.body, facts.node) ? "MATCH" : "MISMATCH", facts.command, now);
+      // S11-B3 (F14-05): the live status, stored when it changed (and announced); the newest stored change rides beside the live read.
+      if (this.projector) {
+        observation = { ...observation, projection: await this.projector.observe(actor, commandId, runId, progressBody ? nativeRunStatus(progressBody).status : null, observedAt) };
+      }
+    }
+    if (this.projector && observation.projection === undefined) {
+      observation = { ...observation, projection: (await this.projector.latestOf(actor.workspaceId, [commandId])).get(commandId) ?? null };
     }
     // S6-B2 (F8-03): the stored preflight facts of the sent attempts (same runtime only; a FIXTURE manifest is the canonical file).
     const preflights = facts.command.runtime === this.admission.runtime ? await storedPreflights(this.admission, scopeOf(actor), facts.attempts) : new Map<string, AttemptPreflight>();

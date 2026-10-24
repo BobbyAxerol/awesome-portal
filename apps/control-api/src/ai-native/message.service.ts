@@ -25,6 +25,11 @@
  * compile and the retry's stored-plan reuse stay byte for byte. Send opens its
  * turns through the shared `openAgentTurn` (S7-B1 DX-203). Interaction
  * continuation resumes the same attempt and its plan; nothing is compiled.
+ *
+ * S11-B2: a send's `action_id` refusal follows the replay lookup, so a replay
+ * after a flag turned off returns its receipt (F14-03); the ANX-01 compile
+ * offers `toolsForConfig`, which leaves the four analysis tools out while
+ * `FEATURE_AI_NATIVE_ANALYSIS` is "false" (F6-06 / BR-41).
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -42,7 +47,7 @@ import { AI_NATIVE_CONTEXT_PLANNER, type AiNativeContextPlanner } from "./contex
 import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
-import { toolsForMode } from "./gateway/policy";
+import { toolsForConfig } from "./gateway/policy"; // S11-B2 (F6-06 / BR-41)
 import { classifySendAction } from "./gateway/policy"; // S10-C1 (BR-94)
 import { AiNativeTurnWorker } from "./gateway/turn-worker";
 import { newAiNativeId } from "./ids";
@@ -112,10 +117,6 @@ export class AiNativeMessageService {
     const fixture = this.config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true" ? fixtureDirective(request.text) : null;
     // S10-C1 (BR-94): the task kind of the user action (CHAT by default); a kind whose flags are off writes nothing.
     const verdict = classifySendAction(request.action_id, { ...this.config, FEATURE_AI_NATIVE_CONTEXT_V1: this.planner?.enabled() ? "true" : "false" });
-    if (!verdict.ok) {
-      throw new AiNativeError("AI_NATIVE_SEND_ACTION_NOT_ENABLED", `This kind of request is not enabled in this deployment (${verdict.missing.join(", ")} off); send it as a message instead.`, 409);
-    }
-    const taskKind = verdict.kind;
     const outcome = await this.writeUnit(actor, async (tx, unit) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId, true);
       const prior = await priorReceipt(tx, session.workspace_id, request.idempotency_key, operationId, digest);
@@ -124,6 +125,12 @@ export class AiNativeMessageService {
           effect_class: "CHAT", target_ref: sessionId, outcome: "REPLAYED", reason_code: null, at: this.clock.now() });
         return { receipt: { ...(prior as AiNativeTurnReceipt), replayed: true }, events: [] as AiNativeEvent[], superseded: [] as string[] };
       }
+      // S11-B2 (F14-03): the refusal comes after the replay lookup, so a replay after the flags turned off returns the original receipt;
+      // a new send of a kind whose flags are off is still refused before anything is written.
+      if (!verdict.ok) {
+        throw new AiNativeError("AI_NATIVE_SEND_ACTION_NOT_ENABLED", `This kind of request is not enabled in this deployment (${verdict.missing.join(", ")} off); send it as a message instead.`, 409);
+      }
+      const taskKind = verdict.kind;
       if (await tx.findTurnByClientMessageId(sessionId, request.client_message_id)) {
         throw new AiNativeError("AI_NATIVE_IDEMPOTENCY_CONFLICT", "This message id was already sent with another idempotency key.", 409);
       }
@@ -162,7 +169,8 @@ export class AiNativeMessageService {
         context,
         clientMessageId: request.client_message_id,
         text: request.text,
-        tools: toolsForMode(request.mode).map((tool) => ({ name: tool.name, effect_class: tool.effect_class, arguments_schema_ref: tool.arguments_schema_ref })),
+        // S11-B2 (F6-06 / BR-41): the ANX-01 catalog of this deployment (no analysis tools while FEATURE_AI_NATIVE_ANALYSIS is "false").
+        tools: toolsForConfig(request.mode, this.config).map((tool) => ({ name: tool.name, effect_class: tool.effect_class, arguments_schema_ref: tool.arguments_schema_ref })),
         fixture,
         now,
         ...(prepared ? { precompiled: prepared.precompiled } : {}),

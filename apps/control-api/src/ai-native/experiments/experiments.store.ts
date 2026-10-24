@@ -430,6 +430,30 @@ export interface AiNativeExperimentsTx {
   insertViewSelection(row: ViewSelectionRow): Promise<void>;
   /** The newest selection of one view context of a session, or, with `viewContextId` null, of the whole session. */
   latestViewSelection(sessionId: string, viewContextId: string | null): Promise<ViewSelectionRow | null>;
+
+  // S11-B5 (BR-76, migration 162): batch continuation rows, append-only, gapless seq per experiment.
+  /** Append one START / STOP row (`UNIQUE(experiment_id, seq)`, gapless; a lost race is `AiNativeExperimentsConcurrentWrite`). */
+  insertContinuation(row: BatchContinuationRow): Promise<void>;
+  /** Newest first (seq descending). */
+  continuationsOfExperiment(experimentId: string, limit: number): Promise<BatchContinuationRow[]>;
+}
+
+/**
+ * S11-B5 (BR-76): one continuation row. START is the approving person's consent to dispatch the remaining
+ * EXECUTE nodes of that approval one at a time without a click; STOP (`reason_code` set) ends it. The state
+ * itself is derived on read (`continuation.logic.ts`), never stored.
+ */
+export interface BatchContinuationRow {
+  continuation_id: string;
+  workspace_id: string;
+  experiment_id: string;
+  approval_id: string;
+  plan_revision_id: string;
+  seq: number;
+  action: "START" | "STOP";
+  reason_code: string | null;
+  actor_user_id: string;
+  at_utc_ms: number;
 }
 
 /** S10-B1 (BR-78): one persisted view-context selection; both ids null = the selection was cleared. */

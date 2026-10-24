@@ -213,9 +213,11 @@ export class AiNativeAnalysisIngestService {
         coverage: artifact.coverage,
         truncated: artifact.truncated,
         created_at_utc_ms: now,
+        rows_dropped: artifact.rows_dropped ?? null, // S11-B3 (F14-01): the worker's count, stored on the public manifest
       };
       const notPersisted = (reason: string): ArtifactManifestRow => ({
         ...base, coverage: "PARTIAL", state: "NOT_PERSISTED", digest: null, size_bytes: null, storage_ref: null, inline_rows: null, not_persisted_reason: reason,
+        rows_dropped: null, // S11-B3: a NOT_PERSISTED manifest carries a reason and nothing else
       });
       if (artifact.storage === "NOT_PERSISTED") return notPersisted(artifact.not_persisted_reason ?? "NOT_PERSISTED_BY_WORKER");
       // S3-B1-F1: a PLOT_SPEC is persisted only as the typed declarative row(s); anything else is not shown as a plot.

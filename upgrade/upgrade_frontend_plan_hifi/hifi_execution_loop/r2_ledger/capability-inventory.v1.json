@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 334,
+ "route_count": 347,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -3094,6 +3094,136 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S10-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CONTEXT_V1 off by default): persist the user's selected experiment / node of a view context (append-only; SELECTION_CHANGED invalidation; the agent sees ids only as UI_SELECTION); origin + CSRF. Consumed by the 04 node selection.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/cold-entry",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): session-less affordances of screen 02 cold entry (Import source, New draft), each enabled with a typed reason; workspace membership checked server side (BR-49). Consumed by the 02 cold entry.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/drafts/:draftId/revisions/:revisionId/contract",
+   "controller": "ai-native/drafts/drafts.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS off by default): per-revision contract read from a static parse (declarations; fixed / default / suggested / user values kept apart; required pins; never executed) (BR-60). Consumed by 03 Inputs.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/authoring/validations",
+   "controller": "ai-native/authoring/authoring.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B1 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DRAFTS and FEATURE_AI_NATIVE_AUTHORING off by default): latest Check candidate record of a draft revision bound to its source digest; FAIL / EXPIRED survive reload, older bytes only as other_bytes (BR-61). Consumed by 03 Check.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/experiments/:experimentId/continuation",
+   "controller": "ai-native/experiments/dispatch/batch.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B5 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_DISPATCH and FEATURE_AI_NATIVE_BATCH off by default): START / STOP of the consented continuation of a finite approved batch (append-only rows; re-checked under the experiment lock; never re-dispatches an OUTCOME_UNKNOWN node) (BR-76); origin + CSRF; idempotency key. Consumed by 04 batch Continue.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions/:sessionId/branches",
+   "controller": "ai-native/branches/branches.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_CONTEXT_V1 and FEATURE_AI_NATIVE_BRANCHES off by default): branch a session from a settled turn (append-only; exposure inherited, never reset; 409 BRANCH_PARENT_NOT_SETTLED) (BR-85); origin + CSRF; idempotency key. Consumed by the 06 Branch action.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/branches",
+   "controller": "ai-native/branches/branches.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_CONTEXT_V1 and FEATURE_AI_NATIVE_BRANCHES off by default): the branch history of a session (parent, children, inherited exposure) (BR-85). Consumed by the 06 branch list.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/evaluation-scope",
+   "controller": "ai-native/branches/branches.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CONTEXT_V1 off by default): the evaluation scope of a session (CAUSAL with its cutoff, or RETROSPECTIVE since a recorded switch) (BR-112). Consumed by 06 and the 02 causal banner.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions/:sessionId/evaluation-scope/retrospective",
+   "controller": "ai-native/branches/branches.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CONTEXT_V1 off by default): the user's explicit switch to a retrospective scope (CAS on the scope revision; exposure kept) (BR-112); origin + CSRF; idempotency key. Consumed by 06.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/capsules/exports",
+   "controller": "ai-native/capsules/capsules.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CAPSULES off by default): keyset list of a session's capsules with retention facts (BR-116). Consumed by the 06 capsule picker.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/capsules/selection",
+   "controller": "ai-native/capsules/capsules.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CAPSULES off by default): the records / runs / experiments a capsule may cite, bounded by the server (32 / 9 / 4) (BR-116). Consumed by the 06 capsule picker.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/capsules/imports",
+   "controller": "ai-native/capsules/capsules.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_CAPSULES and FEATURE_AI_NATIVE_CAPSULE_IMPORT off by default): import a capsule manifest (schema + digest re-checked, refs re-resolved for the importer, stored as untrusted reference data, never instructions) (BR-83); origin + CSRF; idempotency key. Consumed by 06 Import capsule.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/capsules/imports/:importId",
+   "controller": "ai-native/capsules/capsules.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE, FEATURE_AI_NATIVE_CAPSULES and FEATURE_AI_NATIVE_CAPSULE_IMPORT off by default): one capsule import with its per-ref resolution (BR-83). Consumed by 06.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/usage/totals",
+   "controller": "ai-native/usage/usage.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_USAGE_V2 off by default): usage totals by existing capability (actor always; workspace only for the existing ADMIN role; no new permission) (BR-101). Consumed by the usage drawer.",
    "owner": "claude",
    "test_owner": "claude"
   }

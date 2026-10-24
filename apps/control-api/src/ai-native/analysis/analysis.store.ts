@@ -16,6 +16,7 @@
  */
 
 import { AiNativeError } from "../ai-native.error";
+import { isPreviewAnalysis } from "./analysis.ports"; // S11-B3 (F7-09)
 import type {
   AiNativeAnalysisEstimate,
   AiNativeAnalysisKind,
@@ -99,6 +100,22 @@ export interface ArtifactManifestRow {
   truncated: boolean;
   not_persisted_reason: string | null;
   created_at_utc_ms: number;
+  /** S11-B3 (F14-01): rows the output cap cut; absent / null when the worker did not count (rows written before migration 160). */
+  rows_dropped?: number | null;
+}
+
+/**
+ * S11-B3 (F14-04, migration 160): a durable cancel request of one attempt,
+ * read by every runner that holds the attempt (any replica, any transport).
+ * The request, never the outcome: the attempt state log records CANCELLED.
+ */
+export interface CancelRequestRow {
+  attempt_id: string;
+  analysis_id: string;
+  workspace_id: string;
+  actor_user_id: string;
+  reason_code: string;
+  requested_at_utc_ms: number;
 }
 
 export interface ReservationRow {
@@ -149,6 +166,8 @@ export interface QueuedAttempt {
   workspace_id: string;
   queued_at_utc_ms: number;
   reserved: boolean;
+  /** S11-B3 (F7-09): an internal ALPHA_PREVIEW attempt (it shares the analysis_v1 slot, S4 Q-04). */
+  preview?: boolean;
 }
 
 export interface AiNativeAnalysisTx {
@@ -194,6 +213,10 @@ export interface AiNativeAnalysisTx {
   outboxOf(attemptId: string): Promise<JobOutboxRow | null>;
 
   insertAudit(row: AuditRow): Promise<void>;
+  /** S11-B3 (F14-04): one request per attempt; false when the attempt already has one (idempotent, nothing written). */
+  insertCancelRequest(row: CancelRequestRow): Promise<boolean>;
+  /** S11-B3 (F14-04): the requests of the given attempts (bounded by the caller's list). */
+  cancelRequestsOf(attemptIds: readonly string[]): Promise<CancelRequestRow[]>;
   /** `ai_native.command_receipts` (the rerun key, API_AND_TOOL §1 rule). */
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<CommandReceiptRow | null>;
   insertCommandReceipt(row: CommandReceiptRow): Promise<void>;
@@ -234,6 +257,7 @@ interface MemoryState {
   outbox: JobOutboxRow[];
   audit: AuditRow[];
   receipts: CommandReceiptRow[];
+  cancelRequests: CancelRequestRow[]; // S11-B3 (F14-04)
 }
 
 const clone = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T));
@@ -247,6 +271,7 @@ const clone = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSO
 export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
   state: MemoryState = {
     members: new Set(), sessions: new Map(), bindings: [], analyses: [], states: [], artifacts: [], reservations: [], outbox: [], audit: [], receipts: [],
+    cancelRequests: [], // S11-B3
   };
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -288,6 +313,7 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
         outbox: clone(this.state.outbox),
         audit: clone(this.state.audit),
         receipts: clone(this.state.receipts),
+        cancelRequests: clone(this.state.cancelRequests ?? []), // S11-B3
       };
       const result = await work(this.tx(draft));
       this.state = draft;
@@ -381,7 +407,8 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
           if (!current || current.status !== "QUEUED") continue;
           const analysis = s.analyses.find((item) => item.analysis_id === current.analysis_id);
           const reserved = s.reservations.some((item) => item.attempt_id === attemptId && item.state === "ACTIVE");
-          queued.push({ attempt_id: attemptId, analysis_id: current.analysis_id, workspace_id: analysis?.workspace_id ?? "", queued_at_utc_ms: current.at_utc_ms, reserved });
+          queued.push({ attempt_id: attemptId, analysis_id: current.analysis_id, workspace_id: analysis?.workspace_id ?? "", queued_at_utc_ms: current.at_utc_ms, reserved,
+            preview: analysis !== undefined && isPreviewAnalysis(analysis) }); // S11-B3 (F7-09)
         }
         return queued
           .sort((a, b) => Number(b.reserved) - Number(a.reserved) || a.queued_at_utc_ms - b.queued_at_utc_ms || (a.attempt_id < b.attempt_id ? -1 : 1))
@@ -423,6 +450,18 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
         if (s.receipts.some((item) => item.workspace_id === row.workspace_id && item.idempotency_key === row.idempotency_key)) throw new Error("unique violation");
         s.receipts.push(clone(row));
       },
+      // S11-B3 (F14-04): the migration 160 rules — one request per attempt, an attempt of its analysis in its workspace.
+      insertCancelRequest: async (row) => {
+        if (s.cancelRequests.some((item) => item.attempt_id === row.attempt_id)) return false;
+        const analysis = s.analyses.find((item) => item.analysis_id === row.analysis_id);
+        if (!analysis || analysis.workspace_id !== row.workspace_id
+          || !s.states.some((item) => item.attempt_id === row.attempt_id && item.analysis_id === row.analysis_id && item.seq === 1)) {
+          throw new Error("check violation");
+        }
+        s.cancelRequests.push(clone(row));
+        return true;
+      },
+      cancelRequestsOf: async (attemptIds) => clone(s.cancelRequests.filter((item) => attemptIds.includes(item.attempt_id))),
     };
   }
 }

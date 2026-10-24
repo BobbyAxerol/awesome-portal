@@ -58,6 +58,15 @@ export interface RevisionHeaderRow {
   author_user_id: string;
   author_note: string | null;
   created_at_utc_ms: number;
+  /* S11-B1 (BR-59, migration 159): the static `ALPHA_CONTRACT` read of these bytes, written with the revision; absent / null on rows stored before 159. */
+  contract_summary?: RevisionContractSummary | null;
+}
+
+/** S11-B1 (BR-59): what `contract-parse.ts` read from a revision's bytes (column `draft_revisions.contract_summary`). */
+export interface RevisionContractSummary {
+  state: "PARSED" | "NO_CONTRACT" | "PARSE_FAILED";
+  reason_code: string | null;
+  version_label: string | null;
 }
 
 /** A revision with its exact UTF-8 source (stored as bytea, digest bound in SQL). */

@@ -359,6 +359,17 @@ const EnvSchema = z.object({
   AI_NATIVE_PRICING_SNAPSHOT_PATH: z.string().max(1_024).default(""),
   // DX-248 [SUY RA]: window of the actor usage read (31 days).
   AI_NATIVE_USAGE_ACTOR_WINDOW_MS: z.coerce.number().int().min(60_000).max(31_622_400_000).default(2_678_400_000),
+  // S11-B4 (BR-85): research branches (a child session from a settled turn
+  // of a parent, exposure inherited, never reset). Needs FEATURE_AI_NATIVE
+  // and FEATURE_AI_NATIVE_CONTEXT_V1. Off: 404 AI_NATIVE_BRANCHES_NOT_ENABLED
+  // and every exposure read stays the S10 read byte for byte.
+  FEATURE_AI_NATIVE_BRANCHES: z.enum(["true", "false"]).default("false"),
+  // S11-B4 (BR-83): capsule manifest import (validated, digest-checked,
+  // redacted, stored as untrusted reference data, never instructions). Needs
+  // FEATURE_AI_NATIVE_CAPSULES. Off: 404 AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED.
+  FEATURE_AI_NATIVE_CAPSULE_IMPORT: z.enum(["true", "false"]).default("false"),
+  // S11-B4 (BR-116) [SUY RA]: capsule retention window the list reports against (0 = no retention policy configured; nothing is ever deleted).
+  AI_NATIVE_CAPSULE_RETENTION_MS: z.coerce.number().int().min(0).max(31_622_400_000).default(0),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

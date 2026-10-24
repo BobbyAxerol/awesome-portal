@@ -58,6 +58,9 @@ import { TERMINAL_ANALYSIS_STATUSES, type AiNativeAnalysisTx, type AnalysisRow, 
 import { AiNativeAnalysisGovernor, latestStates } from "../analysis/governor.service";
 import { AiNativeMarketContextService } from "../analysis/market-context.service";
 import { bindingDigest, latestProposalState } from "../drafts/drafts.logic";
+/* S11-B1 (BR-60) */
+import { declarationOf, parseAlphaContract, pinRequirements, type DeclaredScalar } from "../drafts/contract-parse";
+import type { DraftPreviewPins } from "../drafts/drafts.ports";
 import type { RevisionHeaderRow } from "../drafts/drafts.store";
 import {
   AI_NATIVE_PREVIEW_DEFINITION_VERSION,
@@ -117,6 +120,28 @@ export function previewAllowanceExhausted(used: number, limit: number): AiNative
 
 function invalid(message: string): AiNativeError {
   return new AiNativeError("AI_NATIVE_PREVIEW_INVALID", message, 400);
+}
+
+/**
+ * S11-B1 (BR-60): the source declares parameters the request does not pin
+ * (422 `AI_NATIVE_PREVIEW_PINS_REQUIRED`), or pins a fixed one to another value (422
+ * `PREVIEW_PINS_INVALID`). `details` name the missing pins and the declared
+ * fixed values; nothing is queued and no default is invented for a range.
+ */
+export class PreviewPinsRequired extends AiNativeError {
+  constructor(readonly role: "CANDIDATE" | "BASELINE", readonly missing: string[], readonly fixedMismatch: Array<{ name: string; declared: DeclaredScalar }>,
+    readonly fixed: Record<string, DeclaredScalar>) {
+    super(missing.length > 0 ? "AI_NATIVE_PREVIEW_PINS_REQUIRED" : "PREVIEW_PINS_INVALID",
+      (missing.length > 0
+        ? `The ${role === "BASELINE" ? "baseline" : "source"} declares ${missing.join(", ")} in ALPHA_CONTRACT; pin ${missing.length === 1 ? "it" : "each of them"} (a range has no default). Nothing was queued.`
+        : `A fixed parameter is pinned to another value than ALPHA_CONTRACT declares (${fixedMismatch.map((item) => item.name).join(", ")}). Nothing was queued.`).slice(0, 1_000),
+      422);
+    this.name = "PreviewPinsRequired";
+  }
+
+  details(): Record<string, unknown> {
+    return { pins_role: this.role, missing_pins: this.missing, fixed_mismatch: this.fixedMismatch.map((item) => item.name), fixed_pins: this.fixed };
+  }
 }
 
 interface ResolvedSource {
@@ -195,6 +220,11 @@ export class AiNativePreviewService {
     for (const source of [read.target, ...(read.baseline ? [read.baseline] : [])]) {
       const runtime = declaredRuntime(source.text);
       if (!runtime.ok) throw new AiNativeError("PREVIEW_RUNTIME_UNSUPPORTED", `${runtime.reason}; a runtime contract other than imported v1 needs its own pack (HF-V11-13).`.slice(0, 500), 422);
+    }
+    // S11-B1 (BR-60): every declared parameter is pinned (never `{}` on a source that declares them); a contract that does not read statically leaves the loader the authority.
+    for (const [role, source, pins] of [["CANDIDATE", read.target, request.pins], ...(read.baseline ? [["BASELINE", read.baseline, request.baseline_pins ?? request.pins] as const] : [])] as const) {
+      const needs = pinRequirements(declarationOf(parseAlphaContract(source.text)), pins);
+      if (needs && (needs.missing.length > 0 || needs.fixedMismatch.length > 0)) throw new PreviewPinsRequired(role, needs.missing, needs.fixedMismatch, needs.fixed);
     }
     if (!this.transport.available()) {
       throw new AnalysisResourceUnavailable("No preview runner is configured in this deployment; nothing was queued.", 60_000);
@@ -437,6 +467,23 @@ export class AiNativePreviewService {
       const newest = info.newest;
       const state = newest === null ? "NONE" as const : (info.verdicts.get(newest.preview.preview_id)?.status === "SUPERSEDED" ? "CANCELLED" as const : newest.status);
       return { current_preview_id: info.currentId, running_preview_id: info.runningId, state };
+    }, () => previewNotReadable());
+  }
+
+  /**
+   * S11-B1 (BR-60, port `AI_NATIVE_DRAFT_PREVIEW_AXIS.latestPins`): the pins of
+   * the newest TARGET preview of these exact bytes per origin (USER = user
+   * selected, AGENT = suggested); null when previews are off here.
+   */
+  async latestPins(scope: PreviewActor, draft: { draft_id: string; source_digest: string }): Promise<DraftPreviewPins | null> {
+    if (!this.enabled()) return null;
+    return this.store.withActor(scope, "read", async (tx) => {
+      const rows = (await tx.listPreviews(draft.draft_id, "TARGET", null, SCOPE_WINDOW)).filter((row) => row.source_digest === draft.source_digest);
+      const newest = (origin: "USER" | "AGENT") => {
+        const row = rows.find((item) => item.origin === origin);
+        return row ? { preview_id: row.preview_id, pins: { ...row.spec.pins } } : null;
+      };
+      return { USER: newest("USER"), AGENT: newest("AGENT") };
     }, () => previewNotReadable());
   }
 

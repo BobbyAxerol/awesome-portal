@@ -257,6 +257,10 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED",
   "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED",
   "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE",
+  /* S11-B4 (BR-85, BR-112, BR-83): branch, evaluation scope and capsule import affordance reasons. */
+  "AI_NATIVE_REASON_NO_SETTLED_TURN",
+  "AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED",
+  "AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -300,6 +304,16 @@ export const AiNativeActionIdSchema = z.enum([
      after the S8 block and before the S6 block so the S5 tail guard holds. */
   "records.accept",
   "profile_core.approve",
+  /* S11-B2 (BR-114): the non-CHAT send actions of `AI_NATIVE_SEND_ACTIONS` as affordances (effect CHAT, published with context v1 only); the browser
+     passes one as the send `action_id` only while it is enabled. Placed after the S10-B2 block and before the S6 block so the S5 tail guard holds. */
+  "analysis.request",
+  "authoring.request",
+  "experiment.request",
+  /* S11-B4 (BR-85, BR-112, BR-83): Portal actions of a person (never model tools): branch a session, switch its evaluation scope to
+     retrospective, import a capsule manifest. Placed after the S10-B2 block and before the S6 block so the S5 tail guard holds. */
+  "branches.create",
+  "evaluation_scope.switch_retrospective",
+  "capsules.import",
   /* S6-B1 (DX-186): `experiments.steer` and `experiments.review_remaining` are also model tools (DRAFT plans only); the five others are
      Portal actions of a person. Placed before the S5 block so the S5 tail guard (the last four ids) keeps its position (DX-S6-B1-2). */
   "experiments.steer",
@@ -309,6 +323,10 @@ export const AiNativeActionIdSchema = z.enum([
   "experiments.resume_dispatch",
   "approvals.revoke",
   "research.cancel_run",
+  // S11-B5 (BR-76): start / stop the consented continuation of a finite approved batch; Portal actions of the approving person, never model
+  // tools. Placed after the S6 block and before the S5 block so the S5 tail guard (the last four ids) holds.
+  "experiments.start_continuation",
+  "experiments.stop_continuation",
   /* S5-B1 (DX-153, DX-154): `experiments.prepare` is also a model tool (DRAFT plans only); the three others are Portal actions of a person. */
   "experiments.prepare",
   "experiments.approve",
@@ -501,6 +519,20 @@ export const AI_NATIVE_ERROR_CODES = [
   "RECORD_NOT_ACCEPTABLE",
   "CORE_ENTRY_INVALID",
   "CORE_REVISION_CONFLICT",
+  /* S11-B1 (BR-115, BR-60): an analysis attempt that is not SUCCEEDED / PARTIAL cannot start a draft; a preview without a declared pin. */
+  "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE",
+  "AI_NATIVE_PREVIEW_PINS_REQUIRED",
+  /* S11-B4 (BR-112, BR-85, BR-83, BR-116): causal cutoff refusal, evaluation scope, research branches, capsule import and provider egress. */
+  "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED",
+  "AI_NATIVE_SCOPE_REVISION_CONFLICT",
+  "AI_NATIVE_SCOPE_NOT_SWITCHABLE",
+  "AI_NATIVE_BRANCHES_NOT_ENABLED",
+  "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED",
+  "AI_NATIVE_BRANCH_DEPTH_EXCEEDED",
+  "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED",
+  "AI_NATIVE_CAPSULE_IMPORT_INVALID",
+  "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH",
+  "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -646,6 +678,8 @@ export const AiNativeComputeAxisSchema = z.object({
   profile: z.literal("analysis_v1"),
   active: z.number().int().nonnegative().max(10_000),
   queued: z.number().int().nonnegative().max(10_000),
+  /* S11-B3 (F7-09, DX-S11-B3-3): how many of `queued` are previews (same slot); present only while FEATURE_AI_NATIVE_PREVIEW is on. */
+  queued_previews: z.number().int().nonnegative().max(10_000).optional(),
   budget: z.object({
     analyses_remaining: z.number().int().nonnegative().max(10_000),
     cpu_ms_remaining: z.number().int().nonnegative().max(MAX_SAFE),
@@ -1724,7 +1758,8 @@ export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_RE
  * never a copy of the read.
  */
 export const AiNativeInvalidationSubjectSchema = z.object({
-  kind: z.enum(["ANALYSIS_ATTEMPT", "EXPERIMENT", "COMMAND", "VIEW_SELECTION"]),
+  /* S11-B3 (BR-53 / F7-04): PREVIEW = a preview's attempt moved (id = the preview, parent = its draft, revision = attempt state seq). */
+  kind: z.enum(["ANALYSIS_ATTEMPT", "EXPERIMENT", "COMMAND", "VIEW_SELECTION", /* S11-B3 */ "PREVIEW"]),
   id: z.string().regex(/^[a-z]{2,4}_[a-z2-7]{20}$/),
   parent_id: z.string().regex(/^[a-z]{2,4}_[a-z2-7]{20}$/).nullable(),
   revision: z.number().int().min(1).max(INT32).nullable(),
@@ -2117,7 +2152,11 @@ export const AiNativeExposureFactsSchema = z.object({
   window_coverage: AiNativeExposureFactAbsentSchema,
   label_coverage: AiNativeExposureFactAbsentSchema,
   source_availability: AiNativeExposureFactAbsentSchema,
-  branch: z.object({ ref: z.null(), absence: z.literal("NO_BRANCH_OBJECT") }).strict(),
+  /* S11-B4 (BR-85): widened additively; a row written in a branch child names its branch (exactly one of ref / absence is set). */
+  branch: z.union([
+    z.object({ ref: z.null(), absence: z.literal("NO_BRANCH_OBJECT") }).strict(),
+    z.object({ ref: z.string().length(24).regex(/^brn_[a-z2-7]{20}$/), absence: z.null() }).strict(),
+  ]),
   holdout_touch: z.literal("EXPOSURE_REQUIRES_REVIEW"),
 }).strict();
 /** S10-B2 (BR-33, DX-295): the user acceptance of an AGENT proposal as the user projection shows it (append-only row). */
@@ -2262,6 +2301,11 @@ export const AiNativeExposureSchema = z.object({
   policy: AiNativeExposurePolicySchema,
   /* S10-B2 (BR-31): emitted only while FEATURE_AI_NATIVE_CONTEXT_V1 is on; null for a row delivered without the facts. */
   facts: AiNativeExposureFactsSchema.nullable().optional(),
+  /* S11-B4 (BR-85): present only on a row a branch child inherits from an ancestor session (FEATURE_AI_NATIVE_BRANCHES on); never on own rows. */
+  inherited_from_branch: z.object({
+    branch_id: z.string().length(24).regex(/^brn_[a-z2-7]{20}$/),
+    parent_session_id: AiNativeSessionIdSchema,
+  }).strict().optional(),
 }).strict().superRefine((value, context) => {
   if (value.policy === "EXPOSED" && (!value.complete || value.truncated || value.lane_state !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["policy"], message: "an incomplete, truncated or lane-refused delivery requires review" });
@@ -2912,7 +2956,14 @@ export const AiNativeArtifactManifestSchema = z.object({
   truncated: z.boolean(),
   not_persisted_reason: AiNativeReasonCodeSchema.nullable(),
   created_at_utc_ms: UtcMsSchema,
+  // S11-B3 (F14-01, migration 160): additive optional; absent when the worker did not count (every manifest written before S11).
+  /** Rows the output cap cut from this artifact (STAGED: rows not in the file; truncated INLINE: rows past the inline prefix). */
+  rows_dropped: AnalysisCountSchema.optional(),
 }).strict().superRefine((value, context) => {
+  /* S11-B3 (F14-01): the migration 160 CHECK — never on NOT_PERSISTED; a count above zero only on a truncated artifact. */
+  if (value.rows_dropped !== undefined && (value.state === "NOT_PERSISTED" || (value.rows_dropped > 0 && !value.truncated))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["rows_dropped"], message: "rows_dropped is never on NOT_PERSISTED and above zero only when truncated" });
+  }
   if ((value.state === "NOT_PERSISTED") !== (value.not_persisted_reason !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["not_persisted_reason"], message: "NOT_PERSISTED exactly when a reason is given" });
   }
@@ -3026,6 +3077,18 @@ export const AiNativeAnalysisErrorSchema = z.object({
     interaction_id: AiNativeInteractionIdSchema.nullable().optional(),
     next_action_id: z.enum(["conversation.send", "interactions.reply", "analysis.rescope"]).optional(),
     estimate: AiNativeAnalysisEstimateSchema.optional(),
+    /* S11-B4 (BR-112): the facts of a 409 AI_NATIVE_ANALYSIS_CUTOFF_REFUSED (a causal task asked past its cutoff). */
+    cutoff: z.object({
+      rule: z.literal("T_OPEN_PLUS_INTERVAL_LE_CUTOFF"),
+      task_kind: AiNativeTaskKindSchema,
+      scope_mode: z.literal("CAUSAL"),
+      scope_id: z.string().length(24).regex(/^esc_[a-z2-7]{20}$/).nullable(),
+      binding_ref: AiNativeMarketBindingIdSchema,
+      cutoff_utc_ms: UtcMsSchema,
+      interval_ms: z.number().int().min(60_000).max(86_400_000),
+      requested_end_utc_ms: UtcMsSchema.nullable(),
+      requested_cutoff_utc_ms: UtcMsSchema.nullable(),
+    }).strict().optional(),
   }).strict().optional(),
 }).strict();
 

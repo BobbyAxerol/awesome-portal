@@ -38,7 +38,7 @@ import {
 import { type MetricRequest, usageMetrics } from "./metrics";
 import { type AiNativePricingSource, AI_NATIVE_PRICING_SNAPSHOT, aggregateCost, attemptCost, type AttemptPrice, priceAttempt, priceReceipt, PRICING_ABSENT } from "./pricing";
 import { aggregateUsage } from "./usage-consumer";
-import type { AiNativeActorUsageSummary } from "./usage-v2.contract";
+import type { AiNativeActorUsageSummary, AiNativeUsageTotals } from "./usage-v2.contract";
 import type { AiNativeUsageV2Reader, UsageV2SessionFacts } from "./usage-v2.tokens";
 
 type UsageV2Config = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_USAGE_V2" | "AI_NATIVE_USAGE_ACTOR_WINDOW_MS">;
@@ -211,6 +211,71 @@ export class AiNativeUsageV2Service implements AiNativeUsageV2Reader {
     };
   }
 
+  /**
+   * S11-B4 (BR-101): totals by the existing capability. `mayReadWorkspaceTotals` is the controller's answer of the existing Portal ADMIN
+   * predicate (no PortalUser reaches the service); without it a WORKSPACE request is the actor's own totals with a typed reason.
+   */
+  async totals(actor: { actorUserId: string }, workspaceId: string, fromUtcMs: number | undefined, scope: "ACTOR" | "WORKSPACE", mayReadWorkspaceTotals: boolean)
+    : Promise<{ body: AiNativeUsageTotals; etag: string }> {
+    const applied = scope === "WORKSPACE" && mayReadWorkspaceTotals ? "WORKSPACE" : "ACTOR";
+    const now = this.clock.now();
+    const floor = Math.max(0, now - this.config.AI_NATIVE_USAGE_ACTOR_WINDOW_MS);
+    if (fromUtcMs !== undefined && fromUtcMs > now) throw new AiNativeError("AI_NATIVE_USAGE_INVALID", "The usage window starts in the future.", 400);
+    const from = Math.max(fromUtcMs ?? floor, floor);
+    const read = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", async (tx) => {
+      let sessions: Array<{ session_id: string; last_activity_at: number; owner_user_id: string }>;
+      if (applied === "WORKSPACE") {
+        if (!tx.workspaceUsageSessions) throw AiNativeError.unavailable("Workspace usage totals are not available in this deployment.");
+        sessions = await tx.workspaceUsageSessions(workspaceId, from, USAGE_V2_READ_LIMITS.sessions + 1);
+      } else {
+        sessions = (await tx.actorUsageSessions(workspaceId, actor.actorUserId, from, USAGE_V2_READ_LIMITS.sessions + 1)).map((row) => ({ ...row, owner_user_id: actor.actorUserId }));
+      }
+      const ids = sessions.slice(0, USAGE_V2_READ_LIMITS.sessions).map((row) => row.session_id);
+      if (ids.length === 0) return { sessions, ids, receipts: [], facts: [], attempts: [] };
+      return { sessions, ids, receipts: await tx.usageReceiptsOfSessions(ids, from), facts: await tx.usageFactsOfSessions(ids, from), attempts: await tx.usageAttemptsOfSessions(ids) };
+    });
+    const summary = this.summarize(read, from);
+    const body: AiNativeUsageTotals = {
+      schema_version: "ai_native.usage_totals.v1",
+      workspace_id: workspaceId,
+      scope_requested: scope,
+      scope_applied: applied,
+      scope_reason: scope === "WORKSPACE" && applied === "ACTOR" ? "WORKSPACE_TOTALS_NOT_PERMITTED" : null,
+      from_utc_ms: from,
+      to_utc_ms: now,
+      sessions: read.ids.length,
+      actors: new Set(read.sessions.slice(0, USAGE_V2_READ_LIMITS.sessions).map((row) => row.owner_user_id)).size,
+      ...summary,
+      as_of_utc_ms: now,
+    };
+    const source = this.source();
+    return {
+      body,
+      etag: etag("usage-totals", [workspaceId, actor.actorUserId, scope, applied, fromUtcMs ?? null, read.sessions.map((row) => [row.session_id, row.last_activity_at]),
+        read.receipts.length, read.attempts.length, source.state === "CONFIGURED" ? [source.snapshot.pricing_ref, source.snapshot.version] : source.detail]),
+    };
+  }
+
+  /** S11-B4: the counters, cost, metrics and completeness of a bounded usage read (the S8-6 computation, shared). */
+  private summarize(read: { sessions: readonly unknown[]; receipts: SessionUsageRow[]; facts: UsageReceiptFactsRow[]; attempts: UsageAttemptRow[] }, from: number) {
+    const source = this.source();
+    const factsById = new Map(read.facts.map((row) => [row.usage_id, row]));
+    const receiptsByAttempt = new Map<string, SessionUsageRow[]>();
+    for (const row of read.receipts) receiptsByAttempt.set(row.attempt_id, [...(receiptsByAttempt.get(row.attempt_id) ?? []), row]);
+    const inWindow = (row: UsageAttemptRow) => receiptsByAttempt.has(row.attempt_id) || (row.started_at !== null && row.started_at >= from);
+    const usages = read.attempts.filter(inWindow).map((row) =>
+      attemptUsageV2({ attempt_id: row.attempt_id, started: row.bridge_version !== null, model_profile_ref: null }, receiptsByAttempt.get(row.attempt_id) ?? [], factsById, source));
+    const total = countersByAttempt(read.receipts);
+    return {
+      availability: total.availability,
+      counters: total.counters,
+      cost: aggregateCost(usages.map((usage) => usage.price), source),
+      metrics: usageMetrics(usages.flatMap((usage) => usage.requests)),
+      complete: read.sessions.length <= USAGE_V2_READ_LIMITS.sessions
+        && read.receipts.length < USAGE_V2_READ_LIMITS.receipts && read.attempts.length < USAGE_V2_READ_LIMITS.attempts,
+    };
+  }
+
   /** S8-6: the actor's own sessions in `workspaceId` within the window. */
   async actorUsage(actor: { actorUserId: string }, workspaceId: string, fromUtcMs: number | undefined): Promise<{ body: AiNativeActorUsageSummary; etag: string }> {
     const now = this.clock.now();
@@ -230,26 +295,19 @@ export class AiNativeUsageV2Service implements AiNativeUsageV2Reader {
       };
     });
     const source = this.source();
-    const factsById = new Map(read.facts.map((row) => [row.usage_id, row]));
-    const receiptsByAttempt = new Map<string, SessionUsageRow[]>();
-    for (const row of read.receipts) receiptsByAttempt.set(row.attempt_id, [...(receiptsByAttempt.get(row.attempt_id) ?? []), row]);
-    const inWindow = (row: UsageAttemptRow) => receiptsByAttempt.has(row.attempt_id) || (row.started_at !== null && row.started_at >= from);
-    const usages = read.attempts.filter(inWindow).map((row) =>
-      attemptUsageV2({ attempt_id: row.attempt_id, started: row.bridge_version !== null, model_profile_ref: null }, receiptsByAttempt.get(row.attempt_id) ?? [], factsById, source));
-    const total = countersByAttempt(read.receipts);
-    const complete = read.sessions.length <= USAGE_V2_READ_LIMITS.sessions
-      && read.receipts.length < USAGE_V2_READ_LIMITS.receipts && read.attempts.length < USAGE_V2_READ_LIMITS.attempts;
+    // S11-B4: the computation is shared with the totals read (same fields, same order).
+    const summary = this.summarize(read, from);
     const body: AiNativeActorUsageSummary = {
       schema_version: "ai_native.actor_usage.v1",
       workspace_id: workspaceId,
       from_utc_ms: from,
       to_utc_ms: now,
       sessions: read.ids.length,
-      availability: total.availability,
-      counters: total.counters,
-      cost: aggregateCost(usages.map((usage) => usage.price), source),
-      metrics: usageMetrics(usages.flatMap((usage) => usage.requests)),
-      complete,
+      availability: summary.availability,
+      counters: summary.counters,
+      cost: summary.cost,
+      metrics: summary.metrics,
+      complete: summary.complete,
       as_of_utc_ms: now,
     };
     return {

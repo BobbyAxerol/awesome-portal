@@ -54,6 +54,50 @@ export const AI_NATIVE_DRAFT_PREVIEW_AXIS = Symbol("AI_NATIVE_DRAFT_PREVIEW_AXIS
 
 export interface AiNativeDraftPreviewAxisReader {
   axis(scope: DraftsLookupScope, draft: { draft_id: string; head_revision_id: string }): Promise<AiNativePreviewAxis | null>;
+  /**
+   * S11-B1 (BR-60): the pins of the newest TARGET preview of these exact bytes
+   * per origin (USER → user-selected, AGENT → suggested); null when previews
+   * are off here. Optional so S4 test fakes stay valid.
+   */
+  latestPins?(scope: DraftsLookupScope, draft: { draft_id: string; source_digest: string }): Promise<DraftPreviewPins | null>;
+}
+
+/** S11-B1 (BR-60): newest TARGET preview pins of one revision's bytes, per origin. */
+export interface DraftPreviewPins {
+  USER: { preview_id: string; pins: Record<string, number | string | { decimal: string }> } | null;
+  AGENT: { preview_id: string; pins: Record<string, number | string | { decimal: string }> } | null;
+}
+
+/**
+ * S11-B1 (BR-115): DI token of the analysis read a draft origin ANALYSIS
+ * resolves through (bound in `ai-native.module.ts` to the S3 analysis
+ * service's own `get`, so its session-owner check and its refusal of
+ * preview rows apply). Unbound: every ANALYSIS origin answers 422
+ * `DRAFT_ORIGIN_NOT_READABLE`.
+ */
+export const AI_NATIVE_DRAFT_ANALYSIS_LOOKUP = Symbol("AI_NATIVE_DRAFT_ANALYSIS_LOOKUP");
+
+/** S11-B1 (BR-115): the facts of one analysis attempt a draft may cite (verbatim from the analysis read). */
+export interface DraftAnalysisFacts {
+  analysis_id: string;
+  session_id: string;
+  kind: "CANDLE_FEATURES" | "EPISODES" | "EVENT_STUDY" | "FORMULA";
+  definition_version: string;
+  question: string;
+  spec_digest: string;
+  code_digest: string;
+  /** The canonical JSON the job carried as its code, when the read publishes it. */
+  code_rendered: string | null;
+  /** The canonical JSON of `{kind, definition_version, parameters}` of the spec (what `code_rendered` spells). */
+  definition_json: string;
+  binding_ref: string | null;
+  attempt: { attempt_id: string; ordinal: number; status: string };
+  artifacts: Array<{ artifact_key: string; kind: string; state: string; digest: string | null }>;
+}
+
+export interface AiNativeDraftAnalysisLookup {
+  /** The attempt of an analysis the actor may read, or null (missing, foreign, a preview row, an unknown ordinal: one answer). */
+  attempt(scope: DraftsLookupScope, analysisId: string, attemptOrdinal: number): Promise<DraftAnalysisFacts | null>;
 }
 
 /** DI token of the snapshot hook the session service reads (bound to `AiNativeDraftsService`). */

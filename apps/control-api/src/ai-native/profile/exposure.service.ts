@@ -41,6 +41,8 @@ import { PROMPT_LAYOUT_VERSION_V1 } from "../context/compiler";
 import { toolOperationId } from "../context/compaction";
 import { AI_NATIVE_TOOL_CATALOG } from "../gateway/policy";
 import type { AiNativeExposureFacts, AiNativeExposurePurposeSchema, AiNativeExposureInformationSetSchema } from "../session.contract";
+// S11-B4 (BR-85)
+import { inheritedSessions, type InheritedSession } from "../branches/branches.read";
 
 /** S3-B1: the operation an `ANALYSIS_RECEIPT` exposure names (the analysis read the receipt summarises). */
 export const ANALYSIS_RECEIPT_OPERATION_ID = "aiNativeAnalysisGetV1";
@@ -147,7 +149,9 @@ const FACT_ABSENT = Object.freeze({ value: null, absence: "NOT_PUBLISHED_BY_READ
  * branch object exists, BR-85), so the holdout touch is the conservative
  * `EXPOSURE_REQUIRES_REVIEW`. Pure; nothing is inferred from a value.
  */
-export function exposureFactsOf(ref: AiNativeProfileRefTarget, purpose: ExposurePurpose, informationSet: ExposureInformationSet): AiNativeExposureFacts {
+export function exposureFactsOf(ref: AiNativeProfileRefTarget, purpose: ExposurePurpose, informationSet: ExposureInformationSet,
+  /* S11-B4 (BR-85): the branch of the delivering session when it is a branch child; absent → NO_BRANCH_OBJECT (the S10 facts byte for byte). */
+  branchId: string | null = null): AiNativeExposureFacts {
   return {
     schema_version: "ai_native.exposure_facts.v1",
     purpose,
@@ -157,7 +161,7 @@ export function exposureFactsOf(ref: AiNativeProfileRefTarget, purpose: Exposure
     window_coverage: { ...FACT_ABSENT },
     label_coverage: { ...FACT_ABSENT },
     source_availability: { ...FACT_ABSENT },
-    branch: { ref: null, absence: "NO_BRANCH_OBJECT" },
+    branch: branchId !== null ? { ref: branchId, absence: null } : { ref: null, absence: "NO_BRANCH_OBJECT" },
     holdout_touch: "EXPOSURE_REQUIRES_REVIEW",
   };
 }
@@ -200,6 +204,8 @@ export function exposureRowsFor(
   events: readonly EventRow[],
   deliveredAtUtcMs: number,
   v1: ReadonlyMap<string, ExposureAttemptFacts> = new Map(),
+  /* S11-B4 (BR-85): the branch the session is the child of (stamped into the facts of v1 rows). */
+  branchId: string | null = null,
 ): ExposureRow[] {
   const rows: ExposureRow[] = [];
   for (const event of events) {
@@ -226,7 +232,7 @@ export function exposureRowsFor(
         lane_state: null,
         delivered_at_utc_ms: deliveredAtUtcMs,
         policy: "EXPOSURE_REQUIRES_REVIEW",
-        facts: exposureFactsOf({}, attempt.purpose, "TOOL_OUTPUT"),
+        facts: exposureFactsOf({}, attempt.purpose, "TOOL_OUTPUT", branchId),
       });
       continue;
     }
@@ -250,7 +256,7 @@ export function exposureRowsFor(
       ...fields,
       delivered_at_utc_ms: deliveredAtUtcMs,
       // S10-B2 (BR-31): the facts only for a v1 attempt (an ANX-01 attempt's row stays the S2 row byte for byte).
-      ...(attempt !== null ? { facts: exposureFactsOf(fields.ref, attempt.purpose, "READ_RESULT") } : {}),
+      ...(attempt !== null ? { facts: exposureFactsOf(fields.ref, attempt.purpose, "READ_RESULT", branchId) } : {}),
     });
   }
   return rows;
@@ -262,7 +268,7 @@ export function exposureRowsFor(
  * under context v1 (keyed on the stored plan, like BR-91); without it, or for an ANX-01 plan, the S2 rows only.
  */
 export async function recordExposures(
-  tx: Pick<AiNativeTx, "insertExposure"> & Partial<Pick<AiNativeTx, "getAttempt">>,
+  tx: Pick<AiNativeTx, "insertExposure"> & Partial<Pick<AiNativeTx, "getAttempt" | /* S11-B4 */ "branchOfSession">>,
   session: { session_id: string; workspace_id: string },
   events: readonly EventRow[],
   deliveredAtUtcMs: number,
@@ -275,7 +281,9 @@ export async function recordExposures(
       if (facts) v1.set(attemptId, facts);
     }
   }
-  for (const row of exposureRowsFor(session, events, deliveredAtUtcMs, v1)) await tx.insertExposure(row);
+  // S11-B4 (BR-85): a v1 row written in a branch child names its branch (a session that is no child keeps NO_BRANCH_OBJECT).
+  const branchId = v1.size > 0 && tx.branchOfSession ? (await tx.branchOfSession(session.session_id))?.branch_id ?? null : null;
+  for (const row of exposureRowsFor(session, events, deliveredAtUtcMs, v1, branchId)) await tx.insertExposure(row);
 }
 
 /** S10-B2 (BR-31): the facts key of a row as a read shows it: emitted only with context v1 on (null when the row has none). */
@@ -316,24 +324,62 @@ export function notReadable(): AiNativeError {
   return new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
 }
 
+/** S11-B4: the greatest exposure id at an instant (ids are 20 base32 characters), so a bound at `through` admits every row of that instant. */
+const LAST_EXPOSURE_ID = `exp_${"z".repeat(20)}`;
+
+/** S11-B4: the stricter of two keyset boundaries (a row must be before both). */
+function earlier(left: ExposureBoundary | null, right: ExposureBoundary): ExposureBoundary {
+  if (!left) return right;
+  return left.deliveredAtUtcMs < right.deliveredAtUtcMs || (left.deliveredAtUtcMs === right.deliveredAtUtcMs && left.exposureId <= right.exposureId) ? left : right;
+}
+
+/** S11-B4: an inherited row as the child's page shows it (an `ExposureRow` plus where it came from). */
+export type InheritedExposureRow = ExposureRow & { inherited_from_branch?: { branch_id: string; parent_session_id: string } };
+
+/**
+ * S11-B4 (BR-85): one page of a branch child's ledger = its own rows plus each
+ * ancestor's rows delivered at or before the bound of its branch, newest
+ * first, one keyset for all (a row is never dropped or reset by a branch).
+ * Own rows are already read; each ancestor adds at most one page.
+ */
+async function inheritedPage(tx: Pick<AiNativeTx, "listExposures" | "branchOfSession">, sessionId: string, before: ExposureBoundary | null, own: ExposureRow[])
+  : Promise<{ rows: InheritedExposureRow[]; chain: InheritedSession[] }> {
+  const chain = await inheritedSessions(tx, sessionId);
+  if (chain.length === 0) return { rows: own, chain };
+  const merged: InheritedExposureRow[] = [...own];
+  for (const step of chain) {
+    const bound = earlier(before, { deliveredAtUtcMs: step.through_utc_ms, exposureId: LAST_EXPOSURE_ID });
+    for (const row of await tx.listExposures(step.session_id, bound, EXPOSURE_PAGE_LIMIT + 1)) {
+      merged.push({ ...row, inherited_from_branch: { branch_id: step.branch_id, parent_session_id: step.session_id } });
+    }
+  }
+  merged.sort((left, right) => right.delivered_at_utc_ms - left.delivered_at_utc_ms || (right.exposure_id > left.exposure_id ? 1 : right.exposure_id < left.exposure_id ? -1 : 0));
+  return { rows: merged.slice(0, EXPOSURE_PAGE_LIMIT + 1), chain };
+}
+
 @Injectable()
 export class AiNativeExposureService {
   constructor(
     @Inject(AI_NATIVE_STORE) private readonly store: AiNativeStore,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
-    /* S10-B2 (BR-31): the facts key is projected only with FEATURE_AI_NATIVE_CONTEXT_V1 on; absent = off, the S2 page byte for byte. */
-    @Optional() @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1"> | null = null,
+    /* S10-B2 (BR-31): the facts key is projected only with FEATURE_AI_NATIVE_CONTEXT_V1 on; absent = off, the S2 page byte for byte.
+       S11-B4 (BR-85): FEATURE_AI_NATIVE_BRANCHES (with context v1) adds the inherited rows of a branch child. */
+    @Optional() @Inject(CONTROL_API_CONFIG)
+    private readonly config: (Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_BRANCHES">>) | null = null,
   ) {}
 
   /** One page of the session's ledger, newest first; a later page is never `complete` (it holds the rest only). */
   async list(actor: { actorUserId: string }, sessionId: string, cursor: string | undefined): Promise<{ body: AiNativeExposurePage; etag: string }> {
     const before = decodeExposureCursor(sessionId, cursor);
-    const rows = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
+    const branchesOn = this.config?.FEATURE_AI_NATIVE_BRANCHES === "true" && this.config.FEATURE_AI_NATIVE_CONTEXT_V1 === "true"; // S11-B4
+    const { rows, chain } = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
       const session = await tx.getSession(sessionId);
       if (!session || session.owner_user_id !== actor.actorUserId || !(await tx.isMember(session.workspace_id, actor.actorUserId))) {
         throw notReadable();
       }
-      return tx.listExposures(sessionId, before, EXPOSURE_PAGE_LIMIT + 1);
+      const own = await tx.listExposures(sessionId, before, EXPOSURE_PAGE_LIMIT + 1);
+      if (!branchesOn) return { rows: own, chain: [] as InheritedSession[] };
+      return inheritedPage(tx, sessionId, before, own);
     });
     const items = rows.slice(0, EXPOSURE_PAGE_LIMIT).map((row) => projectExposureFacts(row, this.config?.FEATURE_AI_NATIVE_CONTEXT_V1 === "true")); // S10-B2
     const cut = rows.length > EXPOSURE_PAGE_LIMIT;
@@ -341,7 +387,9 @@ export class AiNativeExposureService {
     const continuation = cut && last ? encodeExposureCursor(sessionId, { deliveredAtUtcMs: last.delivered_at_utc_ms, exposureId: last.exposure_id }) : null;
     // S10-B2: the facts projection is part of the tag only with context v1 on (off = the S2 tag byte for byte).
     const facts = this.config?.FEATURE_AI_NATIVE_CONTEXT_V1 === "true" ? ["facts.v1"] : [];
-    const etag = `"an-exposures-${sha256Digest([sessionId, cursor ?? null, items.map((item) => item.exposure_id), actor.actorUserId, ...facts]).slice(7, 39)}"`;
+    // S11-B4 (BR-85): a branch child's chain is part of the tag only when it has one (every other page keeps the S10 tag byte for byte).
+    const lineage = chain.length > 0 ? [chain.map((step) => [step.session_id, step.through_utc_ms])] : [];
+    const etag = `"an-exposures-${sha256Digest([sessionId, cursor ?? null, items.map((item) => item.exposure_id), actor.actorUserId, ...facts, ...lineage]).slice(7, 39)}"`;
     const body: AiNativeExposurePage = {
       schema_version: "ai_native.exposure_page.v1",
       session_id: sessionId,

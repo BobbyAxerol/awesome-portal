@@ -80,6 +80,16 @@ import { decimalOf, InvalidBarsError, predicateWindow, scanEpisodes } from "./ep
 import { checkFormula, FORMULA_BAR_COLUMNS } from "./formula";
 import { AiNativeAnalysisGovernor, latestStates, type AllowanceUsage } from "./governor.service";
 import { AiNativeMarketContextService, MARKET_EPISODES_OPERATION_ID, parseBarsCursor, type MarketScan } from "./market-context.service";
+// S11-B4 (BR-112, F6-13)
+import {
+  AI_NATIVE_EVALUATION_SCOPE,
+  type AiNativeEvaluationScopeReader,
+  AiNativeCutoffRefused,
+  CAUSAL_TASK_KINDS,
+  causalCutoffRefusal,
+  effectiveScope,
+  requestedWindow,
+} from "../context/cutoff";
 
 export const ANALYSIS_CREATE_OPERATION_ID = "aiNativeAnalysisCreateV1";
 export const ANALYSIS_RERUN_OPERATION_ID = "aiNativeAnalysisRerunV1";
@@ -88,6 +98,8 @@ export const ANALYSIS_APPROVAL_OPERATION_ID = "aiNativeAnalysisApprovalV1";
 export const ANALYSIS_CANCEL_OPERATION_ID = "aiNativeAnalysisCancelV1";
 export const ANALYSIS_CANCEL_REASONS = { USER: "USER_CANCELLED", TASK_STOP: "TASK_STOPPED" } as const;
 export const ANALYSIS_LIST_PAGE = 50;
+/** S11-B3 (F14-06): the task STOP scan pages the whole session (50 per page) up to this many pages (10 000 analyses), then stops typed in the log. */
+export const TASK_STOP_SCAN_PAGES_MAX = 200;
 /** The question id of every analysis approval card. */
 export const APPROVAL_QUESTION_ID = "analysis_allowance";
 const WORKER_IMAGE = "ai_native_analysis (apps/portal/backend/src/portal_api/ai_native)";
@@ -102,7 +114,9 @@ export const DEFAULT_ANALYSIS_BUDGET = Object.freeze({
 });
 
 export type AnalysisServiceConfig = Pick<ControlApiConfig,
-  "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE" | "AI_NATIVE_ARTIFACT_ROOT">;
+  "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE" | "AI_NATIVE_ARTIFACT_ROOT">
+  /* S11-B4 (BR-112): the causal cutoff refusal rides context v1 (absent = off, the S10 behaviour). */
+  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1">>;
 
 export interface AnalysisActor {
   actorUserId: string;
@@ -207,7 +221,31 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     @Optional() @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout | null = null,
     /* S10-B1 (BR-40, BR-43): transitions are announced and control-side cancels written through the ingest; absent → neither. */
     @Optional() @Inject(AiNativeAnalysisIngestService) private readonly ingest: AiNativeAnalysisIngestService | null = null,
+    /* S11-B4 (BR-112): the session's evaluation scope for the causal cutoff refusal; absent → every session CAUSAL. */
+    @Optional() @Inject(AI_NATIVE_EVALUATION_SCOPE) private readonly scopes: AiNativeEvaluationScopeReader | null = null,
   ) {}
+
+  /**
+   * S11-B4 (BR-112, F6-13): a causal task (AUTHORING) in a CAUSAL session reads
+   * no bar past `t_open + interval ≤ cutoff` and asks for no label cutoff past
+   * the binding's; refused typed before anything is read, queued or charged.
+   * Context v1 off → no check (the S10 narrowing of `labels_allowed` stays).
+   */
+  /** S11-B4 (F6-13): true when the cutoff rule binds this task kind's reads (context v1 on, causal kind); tool summaries then name it. */
+  cutoffRuleApplies(taskKind: TaskKind | null): boolean {
+    return this.config.FEATURE_AI_NATIVE_CONTEXT_V1 === "true" && taskKind !== null && CAUSAL_TASK_KINDS.has(taskKind);
+  }
+
+  async assertCausalCutoff(actor: AnalysisActor, sessionId: string | null, taskKind: TaskKind | null, binding: AiNativeMarketBinding,
+    cursorFrom: string | null, bars: number | null, requestedCutoffUtcMs: number | null): Promise<void> {
+    if (this.config.FEATURE_AI_NATIVE_CONTEXT_V1 !== "true" || taskKind === null || !CAUSAL_TASK_KINDS.has(taskKind)) return;
+    const scope = sessionId && this.scopes ? await this.scopes.effectiveScope(actor, sessionId) : effectiveScope([]);
+    const window = requestedWindow(binding.range, binding.interval_ms, parseBarsCursor(cursorFrom, binding),
+      Math.min(bars ?? AI_NATIVE_ANALYSIS_LIMITS.scanBarsMax, AI_NATIVE_ANALYSIS_LIMITS.scanBarsMax));
+    const refusal = causalCutoffRefusal({ taskKind, scope, bindingRef: binding.binding_ref, cutoffUtcMs: binding.cutoff_utc_ms, intervalMs: binding.interval_ms,
+      windowStartUtcMs: window.start, windowEndUtcMs: window.end, requestedCutoffUtcMs });
+    if (refusal) throw new AiNativeCutoffRefused(refusal);
+  }
 
   enabled(): boolean {
     return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_ANALYSIS === "true";
@@ -236,6 +274,10 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       return { replay: null, binding, usage } as const;
     });
     if (prepared.replay) return { analysis: await this.get(actor, prepared.replay.analysis_id), replayed: true };
+    // S11-B4 (BR-112): the causal cutoff, before the allowance (nothing is charged or opened for a refused request).
+    if (prepared.binding) {
+      await this.assertCausalCutoff(actor, request.session_id, origin.taskKind, prepared.binding, spec.inputs.cursor_from, spec.inputs.max_bars, spec.cutoff_utc_ms);
+    }
     const estimate = estimateOf(spec, this.barsOf(spec, prepared.binding));
     if (prepared.usage && !this.governor.withinAllowance(prepared.usage, estimate)) {
       await this.refuseOverAllowance(actor, request.session_id, origin, spec, estimate, prepared.usage);
@@ -339,6 +381,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     }
     const cursorFrom = request.scan.cursor_from ?? null;
     parseBarsCursor(cursorFrom, binding);
+    await this.assertCausalCutoff(actor, request.session_id ?? null, origin.taskKind, binding, cursorFrom, request.scan.max_bars ?? null, null); // S11-B4 (BR-112)
     const labelsAllowed = request.labels_allowed && origin.taskKind !== "AUTHORING";
     const spec = AiNativeAnalysisSpecSchema.parse({
       question: `Episode scan: ${request.predicate.feature} ${request.predicate.op} ${request.predicate.value}`,
@@ -425,6 +468,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         state: "READY", columns: ["t_utc_ms", "index", "feature_value", "forward_return", "label_available"], rows_count: rows.length,
         digest: sha256Digest(inline), size_bytes: Buffer.byteLength(canonicalJson(inline), "utf8"), storage_ref: null, inline_rows: inline,
         coverage: cut || set.coverage === "PARTIAL" ? "PARTIAL" : "COMPLETE", truncated: cut, not_persisted_reason: null, created_at_utc_ms: endedAt,
+        rows_dropped: cut ? rows.length - inline.length : null, // S11-B3 (F14-01): the matched events past the inline cap
       });
       await tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId,
         operation_id: MARKET_EPISODES_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: analysisId, outcome: "APPLIED", reason_code: null, created_at: endedAt });
@@ -559,6 +603,11 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
    * terminal state is 409 ANALYSIS_ATTEMPT_TERMINAL; RUNNING with no live
    * process here is 409 ANALYSIS_CANCEL_NOT_AVAILABLE (it ends at its wall
    * limit). Unknown and foreign attempts share the neutral 404.
+   * S11-B3 (F14-04): RUNNING with no live process here, on a transport whose
+   * runners honour stored requests (`durableCancel`), stores one durable
+   * cancel request keyed by the attempt (any replica's dispatcher stops the
+   * process it holds) and answers CANCEL_REQUESTED; a second request writes
+   * nothing and answers `replayed: true`. 409 only when no runner can see it.
    */
   async cancel(actor: AnalysisActor, analysisId: string, ordinal: number, reason: string = ANALYSIS_CANCEL_REASONS.USER): Promise<AiNativeAnalysisCancelResult> {
     const target = await this.store.withActor(actor, "read", async (tx) => {
@@ -568,46 +617,54 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       if (!latest) throw analysisNotReadable();
       return { analysis, latest };
     });
-    const outcome = await this.cancelAttempt(actor, target.analysis, target.latest, reason);
+    const { outcome, replayed } = await this.cancelAttempt(actor, target.analysis, target.latest, reason);
     return {
       schema_version: "ai_native.analysis_cancel.v1",
       analysis_id: analysisId,
       attempt_id: target.latest.attempt_id,
       attempt_ordinal: ordinal,
       outcome,
-      replayed: outcome === "ALREADY_CANCELLED",
+      replayed, // S11-B3: also true for a repeated durable request
       analysis: await this.get(actor, analysisId),
     };
   }
 
-  /** S10-B1 (DX-294): the task STOP hook — cancel every live analysis the task started; never throws, returns what it did. */
+  /**
+   * S10-B1 (DX-294): the task STOP hook — cancel every live analysis the task started; never throws, returns what it did.
+   * S11-B3 (F14-06): pages the session's analyses until the last page (one short read unit per page, the page's live attempts
+   * cancelled before the next page is read), bounded by TASK_STOP_SCAN_PAGES_MAX; the S10 scan stopped after 4 pages.
+   */
   async onTaskStopped(input: { actorUserId: string; workspaceId: string; sessionId: string; taskId: string }): Promise<Array<{ attempt_id: string; outcome: string }>> {
     if (!this.enabled()) return [];
     const actor = { actorUserId: input.actorUserId, workspaceId: input.workspaceId };
     const done: Array<{ attempt_id: string; outcome: string }> = [];
     try {
-      const live = await this.store.withActor(actor, "read", async (tx) => {
-        await this.ownedSession(tx, actor, input.sessionId);
-        const own: AnalysisRow[] = [];
-        let boundary: { createdAtUtcMs: number; analysisId: string } | null = null;
-        for (let round = 0; round < 4; round += 1) {
+      type Boundary = { createdAtUtcMs: number; analysisId: string };
+      let boundary: Boundary | null = null;
+      for (let page = 0; page < TASK_STOP_SCAN_PAGES_MAX; page += 1) {
+        const scanned: { live: Array<{ analysis: AnalysisRow; latest: AttemptStateRow }>; next: Boundary | null } = await this.store.withActor(actor, "read", async (tx) => {
+          if (page === 0) await this.ownedSession(tx, actor, input.sessionId);
           const batch = await tx.listAnalyses(input.sessionId, boundary, ANALYSIS_LIST_PAGE + 1);
-          own.push(...batch.filter((row) => row.task_id === input.taskId && !isPreviewAnalysis(row)));
-          const last = batch.at(-1);
-          if (batch.length <= ANALYSIS_LIST_PAGE || !last) break;
-          boundary = { createdAtUtcMs: last.created_at_utc_ms, analysisId: last.analysis_id };
+          const own = batch.slice(0, ANALYSIS_LIST_PAGE).filter((row) => row.task_id === input.taskId && !isPreviewAnalysis(row));
+          const latest = own.length > 0 ? latestStates(await tx.attemptStates(own.map((row) => row.analysis_id))) : new Map<string, AttemptStateRow>();
+          const last = batch.at(ANALYSIS_LIST_PAGE - 1);
+          return {
+            live: [...latest.values()].filter((row) => !TERMINAL_ANALYSIS_STATUSES.has(row.status))
+              .map((row) => ({ analysis: own.find((item) => item.analysis_id === row.analysis_id)!, latest: row })),
+            next: batch.length > ANALYSIS_LIST_PAGE && last ? { createdAtUtcMs: last.created_at_utc_ms, analysisId: last.analysis_id } : null,
+          };
+        });
+        for (const item of scanned.live) {
+          try {
+            done.push({ attempt_id: item.latest.attempt_id, outcome: (await this.cancelAttempt(actor, item.analysis, item.latest, ANALYSIS_CANCEL_REASONS.TASK_STOP)).outcome });
+          } catch (error) {
+            done.push({ attempt_id: item.latest.attempt_id, outcome: error instanceof AiNativeError ? error.code : "UNEXPECTED" });
+          }
         }
-        const latest = latestStates(await tx.attemptStates(own.map((row) => row.analysis_id)));
-        return [...latest.values()].filter((row) => !TERMINAL_ANALYSIS_STATUSES.has(row.status))
-          .map((row) => ({ analysis: own.find((item) => item.analysis_id === row.analysis_id)!, latest: row }));
-      });
-      for (const item of live) {
-        try {
-          done.push({ attempt_id: item.latest.attempt_id, outcome: await this.cancelAttempt(actor, item.analysis, item.latest, ANALYSIS_CANCEL_REASONS.TASK_STOP) });
-        } catch (error) {
-          done.push({ attempt_id: item.latest.attempt_id, outcome: error instanceof AiNativeError ? error.code : "UNEXPECTED" });
-        }
+        if (!scanned.next) return done;
+        boundary = scanned.next;
       }
+      this.logger.warn(`task stop scanned ${TASK_STOP_SCAN_PAGES_MAX} pages of the session's analyses and stopped; later pages were not cancelled`);
     } catch (error) {
       this.logger.warn(`task stop did not cancel analyses: ${error instanceof AiNativeError ? error.code : "UNEXPECTED"}`);
     }
@@ -615,13 +672,13 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
   }
 
   private async cancelAttempt(actor: AnalysisActor, analysis: AnalysisRow, latest: AttemptStateRow, reason: string)
-    : Promise<AiNativeAnalysisCancelResult["outcome"]> {
+    : Promise<{ outcome: AiNativeAnalysisCancelResult["outcome"]; replayed: boolean }> {
     const audit = (outcome: "APPLIED" | "NOT_APPLIED" | "REPLAYED", code: string | null) => this.store.withActor(actor, "write", (tx) => tx.insertAudit({
       audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId, operation_id: ANALYSIS_CANCEL_OPERATION_ID,
       effect_class: "ANALYZE_BOUNDED", target_ref: latest.attempt_id, outcome, reason_code: code, created_at: this.clock.now() })).catch(() => undefined);
     if (latest.status === "CANCELLED") {
       await audit("REPLAYED", null);
-      return "ALREADY_CANCELLED";
+      return { outcome: "ALREADY_CANCELLED", replayed: true };
     }
     if (TERMINAL_ANALYSIS_STATUSES.has(latest.status)) {
       await audit("NOT_APPLIED", "ANALYSIS_ATTEMPT_TERMINAL");
@@ -629,17 +686,27 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     }
     if (this.transport.cancel?.(latest.attempt_id, reason)) {
       await audit("APPLIED", reason);
-      return "CANCEL_REQUESTED";
+      return { outcome: "CANCEL_REQUESTED", replayed: false };
     }
     if (latest.status === "QUEUED" && this.ingest) {
       const written = await this.ingest.failByControl(latest.attempt_id, "CANCELLED", reason, "The attempt was cancelled before a worker started it.", "TERMINAL_RESULT");
       if (written) {
         await audit("APPLIED", reason);
-        return "CANCELLED";
+        return { outcome: "CANCELLED", replayed: false };
       }
       // It moved meanwhile: answer from its state now.
       const now = await this.store.withActor(actor, "read", async (tx) => (await tx.attemptStatesOf(latest.attempt_id)).at(-1) ?? null);
       if (now && now.seq !== latest.seq) return this.cancelAttempt(actor, analysis, now, reason);
+    }
+    // S11-B3 (F14-04): a RUNNING attempt another replica (or a deployed worker) holds: one durable request every runner honours.
+    if (latest.status === "RUNNING" && this.transport.durableCancel) {
+      const stored = await this.store.withActor(actor, "write", (tx) => tx.insertCancelRequest({
+        attempt_id: latest.attempt_id, analysis_id: analysis.analysis_id, workspace_id: analysis.workspace_id, actor_user_id: actor.actorUserId,
+        reason_code: reason, requested_at_utc_ms: this.clock.now(),
+      }));
+      await audit(stored ? "APPLIED" : "REPLAYED", reason);
+      this.wakeup.wake(); // this replica's dispatcher looks at once; the others at their cadence
+      return { outcome: "CANCEL_REQUESTED", replayed: !stored };
     }
     await audit("NOT_APPLIED", "ANALYSIS_CANCEL_NOT_AVAILABLE");
     throw new AiNativeError("ANALYSIS_CANCEL_NOT_AVAILABLE", "No running worker of this attempt is reachable from here; it ends at its wall limit and its slot is released then.", 409);
@@ -933,6 +1000,8 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       truncated: row.truncated,
       not_persisted_reason: row.not_persisted_reason,
       created_at_utc_ms: row.created_at_utc_ms,
+      // S11-B3 (F14-01): published only when counted; never on NOT_PERSISTED (the migration 160 CHECK).
+      ...(row.rows_dropped !== null && row.rows_dropped !== undefined && row.state !== "NOT_PERSISTED" ? { rows_dropped: row.rows_dropped } : {}),
     };
   }
 }

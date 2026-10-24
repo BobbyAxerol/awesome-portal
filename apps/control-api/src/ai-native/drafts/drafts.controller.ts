@@ -65,6 +65,8 @@ import {
   AiNativeProposalGetV1RequestSchema,
   AiNativeProposalListV1RequestSchema,
   AiNativeProposalRejectV1RequestSchema,
+  /* S11-B1 */ AiNativeDraftColdEntryGetV1RequestSchema,
+  /* S11-B1 */ AiNativeDraftRevisionContractGetV1RequestSchema,
 } from "./drafts.contract";
 import { draftsErrorDetails } from "./drafts.errors";
 import { etagOf } from "./drafts.logic";
@@ -132,6 +134,14 @@ export class AiNativeDraftsController {
     return sendWrite(reply, replayed ? 200 : 201, draft);
   }
 
+  /* S11-B1 (BR-49): the session-less cold-entry affordances (declared before `drafts/:draftId`; the router prefers the static segment anyway). */
+  @Get("drafts/cold-entry")
+  async coldEntry(@Req() request: AiNativeDraftsHttpRequest, @Res() reply: FastifyReply, @Query() rawQuery: unknown) {
+    if (!AiNativeDraftColdEntryGetV1RequestSchema.safeParse(rawQuery ?? {}).success) this.invalid();
+    const entry = await this.drafts.coldEntry(this.actor(request));
+    return sendTagged(reply, request, entry.etag, entry);
+  }
+
   @Get("drafts")
   async list(@Req() request: AiNativeDraftsHttpRequest, @Res() reply: FastifyReply, @Query() rawQuery: unknown) {
     const query = AiNativeDraftListV1RequestSchema.safeParse(rawQuery ?? {});
@@ -176,6 +186,17 @@ export class AiNativeDraftsController {
     const revision = await this.drafts.revision(this.actor(request), rawDraftId, rawRevisionId);
     // A revision is immutable: its tag is its id and digests, per actor.
     return sendTagged(reply, request, etagOf("revision", [revision.revision_id, revision.source_digest, revision.binding_digest, request.portalUser.userId]), revision);
+  }
+
+  /* S11-B1 (BR-60): the static ALPHA_CONTRACT read of one revision; immutable bytes, but the value sources move with previews (ETag covers them). */
+  @Get("drafts/:draftId/revisions/:revisionId/contract")
+  async revisionContract(@Req() request: AiNativeDraftsHttpRequest, @Res() reply: FastifyReply, @Param("draftId") rawDraftId: string,
+    @Param("revisionId") rawRevisionId: string, @Query() rawQuery: unknown) {
+    this.draftId(rawDraftId);
+    if (!AiNativeDraftRevisionIdSchema.safeParse(rawRevisionId).success) this.invalid();
+    if (!AiNativeDraftRevisionContractGetV1RequestSchema.safeParse(rawQuery ?? {}).success) this.invalid();
+    const contract = await this.drafts.contract(this.actor(request), rawDraftId, rawRevisionId);
+    return sendTagged(reply, request, contract.etag, contract);
   }
 
   @Post("drafts/:draftId/restore")

@@ -13,6 +13,10 @@
  * - `authoring.read_validation` (READ_AUTHORIZED): the Check candidate record
  *   of a pinned draft (by id, or the latest on a revision / the head); the card
  *   is a `workspace_draft` READ_RECEIPT of `aiNativeAuthoringValidationGetV1`.
+ *   S11-B1 (F7-03): the content adds the head's Check candidate / Register
+ *   prerequisites from `AiNativeValidationService.prerequisites` (the same
+ *   pure gates the snapshot gives the UI), so the agent offers the user the
+ *   action with its exact reason; both stay the user's clicks (BR-52).
  *
  * Services resolve per call through `AI_NATIVE_AUTHORING_TOOL_SERVICES`;
  * without them, or with the area flag off, both tools fail typed and read or
@@ -40,7 +44,7 @@ export const AI_NATIVE_AUTHORING_TOOL_SERVICES = Symbol("AI_NATIVE_AUTHORING_TOO
 
 export interface AiNativeAuthoringToolServices {
   previews: Pick<AiNativePreviewService, "enabled" | "create" | "awaitSettled">;
-  validations: Pick<AiNativeValidationService, "enabled" | "get" | "latestOfRevision">;
+  validations: Pick<AiNativeValidationService, "enabled" | "get" | "latestOfRevision"> & Partial<Pick<AiNativeValidationService, "prerequisites">>; // S11-B1 (F7-03)
 }
 
 /** The longest `preview.request` waits for a terminal preview. */
@@ -159,6 +163,8 @@ async function readValidation(args: Record<string, unknown>, context: ToolExecut
   } catch (error) {
     asToolFailure(error);
   }
+  // S11-B1 (F7-03): the head's prerequisites through the UI path's gates; a failure here never hides the record that was read.
+  const prerequisites = validations.prerequisites ? await validations.prerequisites(actorOf(context), request.draft_id).catch(() => null) : null;
   const card = readReceipt({
     operation_id: "aiNativeAuthoringValidationGetV1",
     group: "workspace_draft",
@@ -182,7 +188,14 @@ async function readValidation(args: Record<string, unknown>, context: ToolExecut
     expired: validation?.expired ?? null,
     registration_id: registrationId,
     next_step: "Read only. Checking again and registering are the user's clicks; gate messages are upstream text, verbatim.",
-  }, [["gates", gates], ["e2_preview_ids", validation?.e2_preview_ids ?? []]], AUTHORING_TOOL_MAX_CHARS);
+  }, [["gates", gates], ["e2_preview_ids", validation?.e2_preview_ids ?? []],
+    // S11-B1 (F7-03): what the user's Check candidate / Register would need on the head right now (performed by the user, never by the agent).
+    ["prerequisites", prerequisites ? {
+      head_revision_id: prerequisites.head_revision_id,
+      performed_by: "USER",
+      check_candidate: { enabled: prerequisites.check.enabled, reason_code: prerequisites.check.reason_code, reason_detail: prerequisites.check.reason_detail ?? null },
+      register_draft: { enabled: prerequisites.register.enabled, reason_code: prerequisites.register.reason_code, reason_detail: prerequisites.register.reason_detail ?? null },
+    } : null]], AUTHORING_TOOL_MAX_CHARS);
   return {
     content: written.content,
     truncated: written.truncated,

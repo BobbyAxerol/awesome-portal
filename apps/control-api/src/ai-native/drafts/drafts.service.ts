@@ -54,12 +54,22 @@ import {
   type AiNativeDraftRevisionListPage,
   type AiNativeDraftWriteReceipt,
   type AiNativePlotBinding,
+  /* S11-B1 */ AiNativeDraftColdEntrySchema,
+  /* S11-B1 */ AiNativeDraftRevisionContractSchema,
+  /* S11-B1 */ type AiNativeDraftColdEntry,
+  /* S11-B1 */ type AiNativeDraftContractParameter,
+  /* S11-B1 */ type AiNativeDraftRevisionContract,
 } from "./drafts.contract";
+/* S11-B1 (BR-59, BR-60, BR-115) */
+import { ANALYSIS_ORIGIN_CITABLE, analysisScaffold } from "./analysis-origin";
+import { declarationOf, parseAlphaContract } from "./contract-parse";
+import type { ResearchAlphaParameterDeclaration } from "../../research/alpha-version-declaration";
 import { DraftHeadConflict, DraftHeadRegistered, headFacts } from "./drafts.errors";
 import {
   assertStorableSource,
   bindingDigest,
   byteLength,
+  /* S11-B1 */ contractSummaryOf,
   decodeDraftsCursor,
   DEFAULT_PLOT_BINDING,
   encodeDraftsCursor,
@@ -75,6 +85,8 @@ import {
   toRevisionHeader,
 } from "./drafts.logic";
 import {
+  /* S11-B1 */ AI_NATIVE_DRAFT_ANALYSIS_LOOKUP,
+  /* S11-B1 */ type AiNativeDraftAnalysisLookup,
   AI_NATIVE_DRAFT_PREVIEW_AXIS,
   AI_NATIVE_DRAFT_REGISTRATION_LOOKUP,
   AI_NATIVE_DRAFT_VALIDATION_LOOKUP,
@@ -229,7 +241,25 @@ export function revisionRow(input: {
     author_user_id: input.actorUserId,
     author_note: input.note ?? null,
     created_at_utc_ms: input.now,
+    contract_summary: contractSummaryOf(input.text), // S11-B1 (BR-59): read once from the bytes, stored with them
   };
+}
+
+/* S11-B1 (BR-60): no float on the wire (DX-S4-B2-5): a non-integer declared number travels as `{ decimal }` / a decimal string spelling it. */
+function wireScalar(value: string | number | boolean | null): string | number | boolean | null | { decimal: string } {
+  return typeof value === "number" && !Number.isSafeInteger(value) ? { decimal: String(value) } : value;
+}
+
+function wireDeclaration(declaration: ResearchAlphaParameterDeclaration): AiNativeDraftContractParameter["declaration"] {
+  if (declaration.kind === "fixed") return { kind: "fixed", value: wireScalar(declaration.value) };
+  if (declaration.kind === "categorical") return { kind: "categorical", values: declaration.values.map(wireScalar) };
+  if (declaration.kind === "int_range") return { kind: "int_range", low: declaration.low, high: declaration.high, step: declaration.step };
+  return { kind: "float_range", low: String(declaration.low), high: String(declaration.high), step: String(declaration.step) };
+}
+
+/* S11-B1 (BR-115): an analysis attempt that has not produced its artifacts is not a draft origin. */
+function originNotCitable(status: string): AiNativeError {
+  return new AiNativeError("AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE", `Only a SUCCEEDED or PARTIAL analysis attempt can start a draft; this attempt is ${status}. Nothing was created.`, 409);
 }
 
 const PAGE = { drafts: 50, revisions: 100 } as const;
@@ -248,6 +278,7 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
     @Optional() @Inject(AI_NATIVE_DRAFT_REGISTRATION_LOOKUP) registrations: AiNativeDraftRegistrationLookup | null = null,
     @Optional() @Inject(AI_NATIVE_DRAFT_VALIDATION_LOOKUP) private readonly validations: AiNativeDraftValidationLookup | null = null,
     @Optional() @Inject(AI_NATIVE_DRAFT_PREVIEW_AXIS) private readonly previews: AiNativeDraftPreviewAxisReader | null = null,
+    /* S11-B1 (BR-115) */ @Optional() @Inject(AI_NATIVE_DRAFT_ANALYSIS_LOOKUP) private readonly analyses: AiNativeDraftAnalysisLookup | null = null,
   ) {
     this.registrations = registrations ?? NOT_REGISTERED_LOOKUP;
   }
@@ -295,7 +326,11 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
   async get(actor: DraftsActor, draftId: string): Promise<AiNativeDraft> {
     const { draft, head } = await this.store.withActor(actor, "read", async (tx) => {
       const draft = await readableDraft(tx, actor.workspaceId, draftId);
-      return { draft, head: await headOf(tx, draftId) };
+      const head = await headOf(tx, draftId);
+      // S11-B1 (BR-59): a head stored before migration 159 is read from its bytes here, so the identity never waits for a preview.
+      if (head.contract_summary) return { draft, head };
+      const bytes = await tx.getRevision(head.revision_id);
+      return { draft, head: bytes ? { ...head, contract_summary: contractSummaryOf(bytes.source_text) } : head };
     });
     return AiNativeDraftSchema.parse(toDraft(draft, head, await this.registrationState(actor, draft, head), actor.actorUserId));
   }
@@ -356,8 +391,14 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
       throw new AiNativeError("AI_NATIVE_READOUT_NOT_ENABLED", "AI Native resource was not found.", 404);
     }
     if (isBuiltInAlpha(body.alpha_id) || (origin.kind === "REGISTERED_VERSION" && isBuiltInAlpha(null, origin.alpha_version_id))) throw builtInRefused();
+    // S11-B1 (BR-115): an ANALYSIS origin is an analysis-flag field; off → 404 before anything is read.
+    if (origin.kind === "ANALYSIS" && (this.config as Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_ANALYSIS">>).FEATURE_AI_NATIVE_ANALYSIS !== "true") {
+      throw new AiNativeError("AI_NATIVE_ANALYSIS_NOT_ENABLED", "AI Native resource was not found.", 404);
+    }
     // Resolved before the transaction (no port call is held inside one).
     const template = origin.kind === "TEMPLATE" ? this.templates.load(origin.template_id) : null;
+    /* S11-B1 (BR-115): the attempt through the analysis service's own read (session owner, no preview rows); the replay of a key reads nothing new. */
+    const cited = origin.kind === "ANALYSIS" ? await this.citedAnalysis(actor, origin.analysis_id, origin.attempt_ordinal, key) : null;
     const registered = origin.kind === "REGISTERED_VERSION" ? await this.registrations.byAlphaVersion(actor, origin.alpha_version_id) : null;
     if (origin.kind === "REGISTERED_VERSION" && registered === null) throw originNotReadable();
     if (registered && isBuiltInAlpha(registered.alpha_id, registered.alpha_version_id)) throw builtInRefused();
@@ -393,6 +434,12 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
         parent = source.revision_id;
         alphaId = alphaId ?? (/^[a-z][a-z0-9-]{2,63}$/.test(registered.alpha_id) ? registered.alpha_id : null);
         storedOrigin = { kind: "REGISTERED_VERSION", alpha_version_id: registered.alpha_version_id };
+      } else if (origin.kind === "ANALYSIS" && cited) {
+        // S11-B1 (BR-115): the scaffold cites the attempt; the definition lines are the source mapping kept on the origin.
+        const scaffold = analysisScaffold(cited);
+        text = scaffold.text;
+        storedOrigin = { kind: "ANALYSIS", analysis_id: cited.analysis_id, attempt_ordinal: cited.attempt.ordinal, attempt_id: cited.attempt.attempt_id,
+          analysis_kind: cited.kind, spec_digest: cited.spec_digest, code_digest: cited.code_digest, source_map: { definition: scaffold.definition } };
       }
       const draft: DraftRow = {
         draft_id: newAiNativeId("dft"),
@@ -446,6 +493,109 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
         created_at_utc_ms: now,
       });
     }
+  }
+
+  /**
+   * S11-B1 (BR-115): the cited attempt, or the typed refusal (422 not readable
+   * for missing / foreign / a preview row / an unknown ordinal, 409 when the
+   * attempt is not SUCCEEDED or PARTIAL). A key already used is answered by
+   * `keyedCommand` from its receipt, so a replay never needs the read.
+   */
+  private async citedAnalysis(actor: DraftsActor, analysisId: string, ordinal: number, key: string) {
+    const prior = await this.store.withActor(actor, "read", (tx) => tx.findCommandReceipt(actor.workspaceId, key));
+    if (prior) return null;
+    const facts = this.analyses ? await this.analyses.attempt(actor, analysisId, ordinal) : null;
+    if (!facts) throw originNotReadable();
+    if (!ANALYSIS_ORIGIN_CITABLE.has(facts.attempt.status)) throw originNotCitable(facts.attempt.status);
+    return facts;
+  }
+
+  /**
+   * S11-B1 (BR-60, BR-59, F7-18): `GET drafts/{id}/revisions/{rid}/contract`.
+   * The static read of the revision's ALPHA_CONTRACT (never executed), its
+   * Import projection, every declared parameter with its value sources kept
+   * apart, the pins a preview must carry, and spans located by this parse.
+   */
+  async contract(actor: DraftsActor, draftId: string, revisionId: string): Promise<AiNativeDraftRevisionContract> {
+    const row = await this.store.withActor(actor, "read", async (tx) => {
+      await readableDraft(tx, actor.workspaceId, draftId);
+      const revision = await tx.getRevision(revisionId);
+      if (!revision || revision.draft_id !== draftId) throw draftNotReadable();
+      return revision;
+    });
+    const parse = parseAlphaContract(row.source_text);
+    const declared = declarationOf(parse);
+    const pins = this.previews?.latestPins
+      ? await this.previews.latestPins(actor, { draft_id: draftId, source_digest: row.source_digest }).catch(() => null)
+      : null;
+    const valid = declared?.state === "VALID" ? declared.declaration : null;
+    const parameters: AiNativeDraftContractParameter[] = valid ? Object.entries(valid.parameter_space).map(([name, declaration]) => {
+      const provenance = (source: "USER" | "AGENT") => {
+        const held = pins?.[source] ?? null;
+        const value = held?.pins[name];
+        return held && value !== undefined ? { value, preview_id: held.preview_id } : null;
+      };
+      return {
+        name,
+        declaration: wireDeclaration(declaration),
+        role: declaration.kind === "fixed" ? "FIXED" : declaration.kind === "categorical" ? "CATEGORICAL" : "RANGE",
+        fixed: declaration.kind === "fixed" ? { value: wireScalar(declaration.value) } : null,
+        default: { state: "NOT_DECLARED" },
+        suggested: provenance("AGENT"),
+        user_selected: provenance("USER"),
+        span: parse.spans.parameters[name] ?? null,
+      };
+    }) : [];
+    const body = {
+      schema_version: "ai_native.draft_revision_contract.v1" as const,
+      draft_id: draftId,
+      revision_id: row.revision_id,
+      source_digest: row.source_digest,
+      parse: { state: parse.state, reason_code: parse.reason_code, message: parse.message, line: parse.line },
+      version_label: parse.version_label,
+      declaration: declared === null ? null : {
+        state: declared.state,
+        reason: declared.reason,
+        schema_version: declared.schema_version,
+        entrypoint: valid?.entrypoint ?? null,
+        timeframes: valid ? [...valid.timeframes] : [],
+        required_columns: valid ? [...valid.required_columns] : [],
+        warmup_bars: valid?.warmup_bars ?? null,
+        seed_required: valid?.determinism.seed_required ?? null,
+      },
+      parameters,
+      required_pins: parameters.map((parameter) => parameter.name),
+      pins_source: pins === null ? "NOT_READ" as const : "PREVIEWS" as const,
+      spans: { contract: parse.spans.contract, keys: parse.spans.keys, entrypoint: parse.spans.entrypoint, located_by: "AI_NATIVE_PARSE" as const },
+      as_of_utc_ms: this.clock.now(),
+    };
+    const etag = etagOf("contract", { revision: row.revision_id, digest: row.source_digest, user: pins?.USER?.preview_id ?? null, agent: pins?.AGENT?.preview_id ?? null,
+      source: body.pins_source, actor: actor.actorUserId });
+    return AiNativeDraftRevisionContractSchema.parse({ ...body, etag });
+  }
+
+  /**
+   * S11-B1 (BR-49): `GET drafts/cold-entry`. Session-less affordances of
+   * screen 02's cold entry for a member of the workspace (membership is
+   * checked here; a non-member gets the neutral 404). `Import source` is a
+   * `navigation.resolve` to `alpha_import`; the Import routes check the
+   * Portal user and the workspace again when it is used.
+   */
+  async coldEntry(actor: DraftsActor): Promise<AiNativeDraftColdEntry> {
+    await this.store.withActor(actor, "read", async () => undefined);
+    const base = { target_ref: null, context_revision: 0, enabled: true, reason_code: "AI_NATIVE_REASON_NONE" as const, approval_requirement: "NONE" as const, cost_summary: null };
+    const available_actions = [
+      { ...base, action_id: "navigation.resolve" as const, required_inputs: [], effect_class: "READ_AUTHORIZED" as const,
+        navigation_target: { target_key: "alpha_import", ref: null } },
+      { ...base, action_id: "drafts.create" as const, required_inputs: ["origin", "idempotency_key"], effect_class: "APPLY_WORKSPACE" as const, navigation_target: null },
+    ];
+    return AiNativeDraftColdEntrySchema.parse({
+      schema_version: "ai_native.draft_cold_entry.v1",
+      workspace_id: actor.workspaceId,
+      available_actions,
+      as_of_utc_ms: this.clock.now(),
+      etag: etagOf("cold", { workspace: actor.workspaceId, actor: actor.actorUserId, actions: available_actions }),
+    });
   }
 
   /** `POST /drafts/{id}/revisions` (DX-113). */

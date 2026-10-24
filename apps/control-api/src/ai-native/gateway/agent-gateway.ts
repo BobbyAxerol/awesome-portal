@@ -24,12 +24,20 @@
  * `research.read_evidence` read rides on the persisted `tool.call.completed`
  * event and in its TOOL_RESULT checkpoint, so Activity, SSE and a retry that
  * reuses the receipt all carry the same card.
+ *
+ * S11-B2 (F14-02): every model tool call, a retry's reuse included, passes
+ * one gate before anything runs: the session owner is still a member, the
+ * catalog / mode / task kind / schema check, the recorded subset, the
+ * deployment flags (when config is bound), then egress. Without the provider
+ * hooks a lost membership also cancels the model turn (POLICY) before a
+ * start, resume or continuation sends anything (A: §7.3).
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { z } from "zod";
 
 import { AI_NATIVE_BRIDGE, AI_NATIVE_STORE } from "../ai-native.tokens";
+import { AiNativeError } from "../ai-native.error"; // S11-B2 (F7-07)
 import type {
   AgentBridgePort,
   BridgeErrorV1,
@@ -75,6 +83,10 @@ import { AiNativeToolExecutor, ToolOutcomeError, ToolReadFailure } from "./tools
 import type { ToolCheck } from "./policy";
 import type { AiNativeProviderGateway, PreparePhase, PreparedProvider, ProviderFailure } from "../provider/gateway-hooks";
 import { AI_NATIVE_PROVIDER_GATEWAY } from "../provider/provider.tokens";
+// S11-B2 (F14-02): the deployment flags of the gateway's flag gate; absent → no flag gate (the executors' typed refusals stay the guard).
+import { CONTROL_API_CONFIG } from "../../tokens";
+import { checkToolFlags, type ToolSubsetFlags } from "./policy";
+import { ToolFailure } from "./tools";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -147,6 +159,8 @@ export class AgentGateway {
     @Inject(AiNativeToolExecutor) private readonly tools: AiNativeToolExecutor,
     /* S8-B1 (DX-236…DX-239): provider hooks; absent (or FEATURE_AI_NATIVE_PROVIDER off) → the S7 gateway byte for byte. */
     @Optional() @Inject(AI_NATIVE_PROVIDER_GATEWAY) private readonly provider: AiNativeProviderGateway | null = null,
+    /* S11-B2 (F14-02): the flags of `checkToolFlags`; absent → no flag gate at the gateway. */
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly flags: ToolSubsetFlags | null = null,
   ) {}
 
   /** Run one claimed outbox row to its next durable boundary. */
@@ -315,6 +329,7 @@ export class AgentGateway {
         if (error instanceof BridgeStreamLostError && resumes < MAXIMUM_RESUMES_PER_RUN && run.request) {
           // S8-B1 (DX-239 c): membership and consents are re-checked before a resume; a loss cancels the model turn (POLICY).
           if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
+          if (!this.provider?.enabled() && !(await this.memberOrCancel(ctx, run))) return; // S11-B2 (A: §7.3)
           resumes += 1;
           try {
             run.handle = await this.bridge.resumeTurn({ ...run.request, resume: { after_sequence: run.seen, reason: "STREAM_LOST" } });
@@ -333,6 +348,7 @@ export class AgentGateway {
       if (outcome.kind !== "AWAITING_TOOL_RESULTS") return;
       // S8-B1 (DX-239 c): membership and consents are re-checked before tool results leave; a loss cancels the model turn (POLICY).
       if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
+      if (!this.provider?.enabled() && !(await this.memberOrCancel(ctx, run))) return; // S11-B2 (A: §7.3)
       let ack: unknown;
       try {
         ack = await this.bridge.submitToolResults(run.handle as TurnHandle, outcome.results);
@@ -449,13 +465,14 @@ export class AgentGateway {
       run.seen = event.sequence;
       return null;
     }
+    // S11-B2 (F14-02): one gate on every attempt path, a retry's reuse included: membership, catalog / mode / task kind / schema,
+    // the recorded subset (S7-B2 DX-215), the deployment flags, then egress (S8-B1 DX-239 b). A refused call is never dispatched or reused.
+    const check = await this.egressCheck(run, await this.gate(ctx, call));
     // A retry (DX-30): an earlier attempt of this turn already answered this call; reuse its receipt, never run it again.
     const earlier = await this.store.withSystem((tx) => tx.findTurnCheckpoint(ctx.agentTurn.turn_id, "TOOL_RESULT", toolCallId));
-    if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id && (await this.egressAllows(run, publicName)) /* S8-B1 (DX-239 b) */) {
+    if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id && check.ok) {
       return this.reuseToolResult(ctx, run, event, toolCallId, publicName, requestKey, earlier.checkpoint_id, earlier.payload.result as ToolResult, earlier.payload.card);
     }
-    // S7-B2 (DX-215): a call outside the attempt's recorded task tool subset is refused like a policy refusal (no stale subset).
-    const check = await this.egressCheck(run, checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode), ctx.attempt.context_plan)); // S8-B1 (DX-239 b)
     if (!check.ok) {
       const result: ToolResult = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
@@ -543,7 +560,8 @@ export class AgentGateway {
       };
     } catch (error) {
       // NA-05: a typed refusal is DENIED, a typed failure keeps its code; anything else is TOOL_EXECUTION_FAILED.
-      const typed = error instanceof ToolOutcomeError ? error : null;
+      // S11-B2 (F7-07 / BR-58): an untyped upstream 502 / 503 service error keeps its code too.
+      const typed = error instanceof ToolOutcomeError ? error : upstreamFailure(error);
       // S2: a typed read failure keeps its READ_RECEIPT (lane conflict and its lane_state) as the event card.
       if (error instanceof ToolReadFailure) card = error.receipt;
       summary = typed?.messageSafe ?? "The tool failed; no data was returned.";
@@ -852,6 +870,8 @@ export class AgentGateway {
   }
 
   private async selectProfile(ctx: AttemptContext): Promise<{ capabilities: Capabilities; profile: BridgeModelProfileV1 } | null> {
+    // S11-B2 (A: §7.3): without the provider hooks a lost membership also cancels the model turn (POLICY) before anything is sent, like DX-239 c.
+    if (!(await this.memberOrCancel(ctx, null))) return null;
     let capabilities: Capabilities;
     try {
       capabilities = await this.bridge.getCapabilities({ connectionRef: "default", actorContextRef: actorContextRef(ctx.session) });
@@ -933,11 +953,43 @@ export class AgentGateway {
     return refused;
   }
 
-  /** DX-239 b: an earlier attempt's tool output is reused only when its class is admitted for this attempt's profile. */
-  private async egressAllows(run: LiveRun, toolName: string): Promise<boolean> {
-    if (!run.provider || !this.provider?.enabled()) return true;
-    return (await this.provider.checkTool(run.provider.binding, run.provider.rules, toolName)).ok;
+  // ------------------------------------------------------------ S11-B2 (F14-02)
+
+  /**
+   * The policy gate of one model tool call on this attempt, the same for a
+   * fresh call and a retry's reuse: the session owner is still a member
+   * (A: §7.3, revocation blocks a new tool or write), `checkToolCall` with the
+   * task kind (v0 attempts included), the recorded subset, then the flags.
+   */
+  private async gate(ctx: AttemptContext, call: Extract<BridgeEvent, { type: "tool.call.completed" }>["payload"]): Promise<ToolCheck> {
+    if (!(await this.ownerIsMember(ctx))) {
+      return { ok: false, outcome: "DENIED", failure_code: "MEMBERSHIP_REVOKED", message_safe: "The session owner is no longer a member of this workspace; nothing was dispatched." };
+    }
+    return checkToolFlags(checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode, ctx.task.kind ?? null), ctx.attempt.context_plan), this.flags);
   }
+
+  /** The session owner is still a member of the session's workspace (read now, never cached). */
+  private ownerIsMember(ctx: AttemptContext): Promise<boolean> {
+    return this.store.withSystem((tx) => tx.isMember(ctx.session.workspace_id, ctx.session.owner_user_id));
+  }
+
+  /**
+   * Without the provider hooks (which re-check membership in DX-239 c), the
+   * same rule before a start, resume, continuation or tool-result submission:
+   * a lost membership cancels the model turn by policy and nothing is sent.
+   */
+  private async memberOrCancel(ctx: AttemptContext, run: LiveRun | null): Promise<boolean> {
+    if (await this.ownerIsMember(ctx)) return true;
+    const handle = run?.handle ?? (ctx.attempt.status !== "PENDING" ? this.handleOf(ctx) : null);
+    if (handle) await this.bridge.cancelModelTurn(handle, "POLICY").catch(() => null);
+    await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, undefined, "MEMBERSHIP_REVOKED");
+    return false;
+  }
+}
+
+/** S11-B2 (F7-07 / BR-58): an untyped upstream 502 / 503 service error as a typed tool failure with its own code, else null. */
+function upstreamFailure(error: unknown): ToolOutcomeError | null {
+  return error instanceof AiNativeError && (error.status === 502 || error.status === 503) ? new ToolFailure(error.code, error.message.slice(0, 500)) : null;
 }
 
 /** S8-B1 (DX-239 b): the egress fact of a tool-time refusal, kept on its TOOL_RESULT checkpoint for the provider axis; {} otherwise. */

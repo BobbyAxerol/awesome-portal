@@ -43,6 +43,12 @@
  * job was being published) is stopped the same way. The kill grace and the
  * SIGKILL delay are injectable (`LOCAL_RUNNER_TIMING`) so the wall-clock
  * kill path is tested with short limits; the defaults are unchanged.
+ *
+ * S11-B3 (F14-04, BR-36): the runner declares `durableCancel` and lists its
+ * live attempts, so the dispatcher of this replica stops a child whose
+ * attempt another replica stored a cancel request for (at the dispatcher's
+ * existing cadence, no new timer). How a finished child's outcome is
+ * ingested is `settleWorkerExit`, shared with the file staging transport.
  */
 
 import { spawn } from "node:child_process";
@@ -70,6 +76,54 @@ export interface LocalRunnerTiming {
   sigkillAfterMs: number;
 }
 
+/** S11-B3 (BR-36): what the runner observed of one finished worker process. */
+export interface WorkerExitFacts {
+  /** The process exit code, or null when a signal ended it. */
+  code: number | null;
+  /** The wall-clock limit killed it (SIGTERM, then SIGKILL). */
+  killed: boolean;
+  /** A cancel stopped it (the request's reason), else null. */
+  cancelReason: string | null;
+  stderr: string;
+}
+
+/**
+ * The outcome of one finished worker process through the ingest state
+ * machine (S10-B1 rules, unchanged): a schema-valid terminal result file is
+ * ingested; an invalid one ends FAILED `WORKER_RESULT_INVALID`; no file ends
+ * CANCELLED with the cancel reason, TIMED_OUT `WALL_TIME_LIMIT` after a kill,
+ * else FAILED `WORKER_RESULT_MISSING`. S11-B3: shared by the local runner and
+ * the file staging transport.
+ */
+export async function settleWorkerExit(ingest: Pick<AiNativeAnalysisIngestService, "ingest" | "failByControl">, attemptId: string, outFile: string,
+  facts: WorkerExitFacts): Promise<void> {
+  const { code, killed, cancelReason, stderr } = facts;
+  if (existsSync(outFile)) {
+    let parsed: ReturnType<typeof AiNativeAnalysisResultIngestSchema.safeParse> | null = null;
+    try {
+      parsed = AiNativeAnalysisResultIngestSchema.safeParse(JSON.parse(readFileSync(outFile, "utf8")));
+    } catch {
+      parsed = null;
+    }
+    if (parsed?.success && parsed.data.status !== "RUNNING" && parsed.data.attempt_id === attemptId) {
+      await ingest.ingest(parsed.data);
+      return;
+    }
+    await ingest.failByControl(attemptId, "FAILED", "WORKER_RESULT_INVALID", `The worker wrote a result that does not match the contract (exit ${code ?? "signal"}).`, "TERMINAL_RESULT", stderr);
+    return;
+  }
+  if (cancelReason !== null && !killed) {
+    // S10-B1 (BR-43): a cancelled child that wrote no result.
+    await ingest.failByControl(attemptId, "CANCELLED", cancelReason, "The worker was stopped on cancel before it wrote a result.", "TERMINAL_RESULT", stderr);
+    return;
+  }
+  if (killed) {
+    await ingest.failByControl(attemptId, "TIMED_OUT", "WALL_TIME_LIMIT", "The worker was stopped at its wall limit before it wrote a result.", "TERMINAL_RESULT", stderr);
+    return;
+  }
+  await ingest.failByControl(attemptId, "FAILED", "WORKER_RESULT_MISSING", `The worker exited (code ${code ?? "signal"}) without a result.`, "TERMINAL_RESULT", stderr);
+}
+
 export type LocalRunnerConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_WORKER_DIR" | "AI_NATIVE_ANALYSIS_PYTHON" | "AI_NATIVE_ARTIFACT_ROOT">
   & Partial<Pick<ControlApiConfig, "AI_NATIVE_PREVIEW_PYTHON">>;
 
@@ -89,6 +143,8 @@ export function localRunnerCommand(config: LocalRunnerConfig, files: { job: stri
 @Injectable()
 export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
   readonly name = "LOCAL_SUBPROCESS" as const;
+  /* S11-B3 (F14-04): every replica's runner is polled by its own dispatcher for stored cancel requests. */
+  readonly durableCancel = true;
   private readonly logger = new Logger("AiNativeLocalRunner");
   private readonly inflight = new Set<Promise<void>>();
   /* S10-B1 (BR-43): the stop function of each live child, by attempt id. */
@@ -113,6 +169,11 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
 
   available(): boolean {
     return true;
+  }
+
+  /** S11-B3 (F14-04): the attempts whose children this runner holds now. */
+  liveAttempts(): string[] {
+    return [...this.live.keys()];
   }
 
   /** Resolves when every child started by this runner has been reaped and ingested (tests). */
@@ -197,33 +258,9 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
       child.on("error", () => {
         void finish(() => this.ingest.failByControl(job.attempt_id, "FAILED", "RUNNER_SPAWN_FAILED", "The analysis worker could not be started.", "TERMINAL_RESULT", stderr));
       });
+      // S11-B3: the outcome rules live in `settleWorkerExit` (shared with the file staging transport).
       child.on("close", (code) => {
-        void finish(async () => {
-          if (existsSync(files.out)) {
-            let parsed: ReturnType<typeof AiNativeAnalysisResultIngestSchema.safeParse> | null = null;
-            try {
-              parsed = AiNativeAnalysisResultIngestSchema.safeParse(JSON.parse(readFileSync(files.out, "utf8")));
-            } catch {
-              parsed = null;
-            }
-            if (parsed?.success && parsed.data.status !== "RUNNING") {
-              await this.ingest.ingest(parsed.data);
-              return;
-            }
-            await this.ingest.failByControl(job.attempt_id, "FAILED", "WORKER_RESULT_INVALID", `The worker wrote a result that does not match the contract (exit ${code ?? "signal"}).`, "TERMINAL_RESULT", stderr);
-            return;
-          }
-          if (cancelReason !== null && !killed) {
-            // S10-B1 (BR-43): a cancelled child that wrote no result.
-            await this.ingest.failByControl(job.attempt_id, "CANCELLED", cancelReason, "The worker was stopped on cancel before it wrote a result.", "TERMINAL_RESULT", stderr);
-            return;
-          }
-          if (killed) {
-            await this.ingest.failByControl(job.attempt_id, "TIMED_OUT", "WALL_TIME_LIMIT", "The worker was stopped at its wall limit before it wrote a result.", "TERMINAL_RESULT", stderr);
-            return;
-          }
-          await this.ingest.failByControl(job.attempt_id, "FAILED", "WORKER_RESULT_MISSING", `The worker exited (code ${code ?? "signal"}) without a result.`, "TERMINAL_RESULT", stderr);
-        });
+        void finish(() => settleWorkerExit(this.ingest, job.attempt_id, files.out, { code, killed, cancelReason, stderr }));
       });
     });
   }

@@ -26,6 +26,15 @@
  *    and D3) → `202 · dispatch intent · not a run` with the command as it is.
  * A refusal writes nothing.
  *
+ * S11-B5 (BR-76): with `continuation_id` the request is a step of the
+ * approving person's consented continuation, sent by the page without a
+ * click; step 2 then also requires that continuation to be the experiment's
+ * ACTIVE one for this approval (409 `CONTROL_NOT_APPLICABLE` +
+ * `details.continuation` otherwise, read again in the claim transaction),
+ * and the answer carries the continuation after the step. Everything else
+ * (gates, pacing, budget, one node, the node's own client intent) is the
+ * same path as a click.
+ *
  * What it never does: dispatch a second node, continue the batch after the
  * response, keep the PortalUser, mint a command for a REUSE / CARRIED /
  * SKIPPED node, read a manual run, or claim anything about other actors.
@@ -67,6 +76,8 @@ import {
 } from "../experiments.store";
 import { dispatchWithinRequest } from "./dispatch-now";
 import { gateError, nothingToDispatch, pacingDeferred, pacingReceiptRow } from "./dispatch.errors";
+import { ContinuationNotApplicable } from "./dispatch.errors"; // S11-B5
+import { readContinuation } from "../continuation.read"; // S11-B5
 import { AiNativeDispatcherService, leaseLive, type DispatchActor } from "./dispatcher.service";
 import { dispatchGateRefusal, readGateFacts } from "./gates";
 import { boundedPacingVerdict, type PacingConfig } from "./pacing.service";
@@ -108,10 +119,10 @@ export class AiNativeDispatchRemainingService {
     const pre = await this.store.withActor(actor, "read", async (tx) => {
       const prior = await this.prior(tx, actor, key, digest);
       if (prior) return { prior } as const;
-      await this.eligible(tx, actor, experimentId, body.plan_revision_id, this.clock.now());
+      await this.eligible(tx, actor, experimentId, body.plan_revision_id, this.clock.now(), body.continuation_id /* S11-B5 */);
       return { prior: null } as const;
     });
-    if (pre.prior) return { result: await this.replayAnswer(actor, experimentId, pre.prior), replayed: true };
+    if (pre.prior) return { result: await this.replayAnswer(actor, experimentId, pre.prior, body.continuation_id), replayed: true };
 
     const verdict = await boundedPacingVerdict(this.pacing, user, actor, this.config, this.clock);
     if (verdict.decision === "DEFER") throw pacingDeferred(verdict);
@@ -123,7 +134,7 @@ export class AiNativeDispatchRemainingService {
         const prior = await this.prior(tx, actor, key, digest);
         if (prior) return { prior };
         const now = this.clock.now();
-        const eligible = await this.eligible(tx, actor, experimentId, body.plan_revision_id, now);
+        const eligible = await this.eligible(tx, actor, experimentId, body.plan_revision_id, now, body.continuation_id /* S11-B5 */);
         await this.recheckPacing(tx, actor, verdict);
         const lease = { lease_owner: `dispatch:${requestId}`.slice(0, 200), lease_expires_at_utc_ms: now + this.dispatcher.leaseMs() };
         let commandId: string;
@@ -155,7 +166,7 @@ export class AiNativeDispatchRemainingService {
         await tx.insertCommandReceipt({ workspace_id: actor.workspaceId, idempotency_key: key, operation_id: OPERATION, actor_user_id: actor.actorUserId, request_digest: digest,
           response: { approval_id: eligible.approval.approval_id, command_id: commandId, pacing_id: pacing.pacing_id }, created_at_utc_ms: now });
         await tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId, operation_id: OPERATION,
-          effect_class: "APPROVE_DISPATCH", target_ref: commandId, outcome: "APPLIED", reason_code: null, created_at: now });
+          effect_class: "APPROVE_DISPATCH", target_ref: commandId, outcome: "APPLIED", reason_code: body.continuation_id ? "CONTINUATION_STEP" : null /* S11-B5 */, created_at: now });
         return { commandId, token, approvalId: eligible.approval.approval_id, pacingId: pacing.pacing_id, sessionId: eligible.sessionId };
       });
     } catch (error) {
@@ -165,20 +176,22 @@ export class AiNativeDispatchRemainingService {
       if (!prior) throw nothingToDispatch();
       claim = { prior };
     }
-    if ("prior" in claim) return { result: await this.replayAnswer(actor, experimentId, claim.prior), replayed: true };
+    if ("prior" in claim) return { result: await this.replayAnswer(actor, experimentId, claim.prior, body.continuation_id), replayed: true };
 
     if (claim.sessionId) await this.experiments?.invalidate(actor, claim.sessionId);
     const dispatch = await dispatchWithinRequest(this.dispatcher, this.clock, {
       user, actor, commandId: claim.commandId, requestId, fencingToken: claim.token, timeoutMs: this.dispatcher.timeoutMs(),
     });
-    return { result: await this.answer(actor, experimentId, claim.approvalId, claim.commandId, claim.pacingId, dispatch, false), replayed: false };
+    return { result: await this.answer(actor, experimentId, claim.approvalId, claim.commandId, claim.pacingId, dispatch, false, body.continuation_id), replayed: false };
   }
 
   /**
    * DX-173 eligibility (inside a unit of work; throws the typed 409 of the
    * first refusal): head, approval, own gates, the next eligible node, budget.
    */
-  async eligible(tx: AiNativeExperimentsTx, actor: DispatchActor, experimentId: string, planRevisionId: string, now: number): Promise<EligibleNode> {
+  async eligible(tx: AiNativeExperimentsTx, actor: DispatchActor, experimentId: string, planRevisionId: string, now: number,
+    /* S11-B5 (BR-76): a step of this continuation; it must be the experiment's ACTIVE continuation (re-checked in the claim transaction too). */
+    continuationId?: string): Promise<EligibleNode> {
     const experiment = await writableExperiment(tx, actor, experimentId);
     const plan = await tx.getPlanRevision(planRevisionId);
     if (!plan || plan.experiment_id !== experimentId || plan.workspace_id !== actor.workspaceId) throw planNotReadable();
@@ -189,6 +202,16 @@ export class AiNativeDispatchRemainingService {
     if (approval.actor_user_id !== actor.actorUserId) throw experimentNotReadable(403);
     const refusal = dispatchGateRefusal(await readGateFacts(tx, approval), now);
     if (refusal) throw gateError(refusal);
+    // S11-B5 (BR-76, DX-304): a step without a click runs only inside the experiment's ACTIVE continuation of this approval.
+    if (continuationId !== undefined) {
+      const continuation = await readContinuation(tx, experiment, now, this.config.AI_NATIVE_BATCH_RUN_BUDGET ?? 8);
+      if (!continuation || continuation.continuation_id !== continuationId || continuation.approval_id !== approval.approval_id || continuation.state !== "ACTIVE") {
+        throw new ContinuationNotApplicable(continuation ?? { continuation_id: null, experiment_id: experimentId, approval_id: null, plan_revision_id: null, seq: 0,
+          state: "NONE", reason_code: null, next_node_id: null, started_at_utc_ms: null, stopped_at_utc_ms: null },
+        "This continuation is not active; nothing was sent. Run the rest by hand or start the continuation again.");
+      }
+    }
+    // end S11-B5
     const facts = await readBatchNodeFacts(tx, head);
     // A dispatch of this approval already in flight before its D3 (READY under a live lease) holds the serial slot: wait for it.
     const inFlight = [...facts.commandOfNode.values()].filter((command) => command.approval_id === approval.approval_id && leaseLive(command, now)
@@ -233,12 +256,14 @@ export class AiNativeDispatchRemainingService {
     return prior.response;
   }
 
-  private async replayAnswer(actor: DispatchActor, experimentId: string, prior: Record<string, unknown>): Promise<AiNativeDispatchRemainingResult> {
-    return this.answer(actor, experimentId, String(prior.approval_id), String(prior.command_id), String(prior.pacing_id), { outcome: "SKIPPED_REPLAY", reason_code: null }, true);
+  private async replayAnswer(actor: DispatchActor, experimentId: string, prior: Record<string, unknown>, continuationId?: string): Promise<AiNativeDispatchRemainingResult> {
+    return this.answer(actor, experimentId, String(prior.approval_id), String(prior.command_id), String(prior.pacing_id), { outcome: "SKIPPED_REPLAY", reason_code: null }, true,
+      continuationId);
   }
 
   private async answer(actor: DispatchActor, experimentId: string, approvalId: string, commandId: string, pacingId: string,
-    dispatch: { outcome: AiNativeDispatchRequestOutcome; reason_code: string | null }, replayed: boolean): Promise<AiNativeDispatchRemainingResult> {
+    dispatch: { outcome: AiNativeDispatchRequestOutcome; reason_code: string | null }, replayed: boolean,
+    /* S11-B5 */ continuationId?: string): Promise<AiNativeDispatchRemainingResult> {
     const now = this.clock.now();
     const read = await this.store.withActor(actor, "read", async (tx) => {
       const approval = await tx.getApproval(approvalId);
@@ -246,8 +271,11 @@ export class AiNativeDispatchRemainingService {
       if (!approval || !command || approval.workspace_id !== actor.workspaceId) throw experimentNotReadable();
       const pacing = (await tx.pacingReceiptsOfExperiment(experimentId, 200)).find((row) => row.pacing_id === pacingId) ?? null;
       if (!pacing) throw AiNativeError.unavailable("The pacing receipt could not be read; read the experiment again.");
+      // S11-B5 (BR-76): the continuation after this step, when the request named one.
+      const experiment = continuationId !== undefined ? await tx.getExperiment(experimentId) : null;
+      const continuation = experiment ? await readContinuation(tx, experiment, now, this.config.AI_NATIVE_BATCH_RUN_BUDGET ?? 8) : null;
       return { approval, command, pacing, revokedAt: (await tx.revocationsOfApprovals([approvalId]))[0]?.at_utc_ms ?? null,
-        states: await tx.commandStates([commandId]), reconciles: await tx.reconcilesOfCommand(commandId, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax) };
+        states: await tx.commandStates([commandId]), reconciles: await tx.reconcilesOfCommand(commandId, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax), continuation };
     });
     return AiNativeDispatchRemainingResultSchema.parse({
       schema_version: "ai_native.dispatch_remaining.v1",
@@ -258,6 +286,7 @@ export class AiNativeDispatchRemainingService {
       pacing: { pacing_id: read.pacing.pacing_id, experiment_id: read.pacing.experiment_id, plan_revision_id: read.pacing.plan_revision_id, node_id: read.pacing.node_id,
         decision: read.pacing.decision, reason_code: read.pacing.reason_code, limit: read.pacing.active_limit, active: read.pacing.active, at_utc_ms: read.pacing.at_utc_ms },
       replayed,
+      ...(read.continuation ? { continuation: read.continuation } : {}), // S11-B5
     });
   }
 }

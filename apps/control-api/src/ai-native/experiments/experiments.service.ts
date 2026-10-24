@@ -115,7 +115,11 @@ import {
   type PlanNodeRow,
   type PlanRevisionRow,
   type ReuseVerificationRow,
+  type BatchContinuationRow, // S11-B5
 } from "./experiments.store";
+// S11-B5 (BR-76): the derived continuation of a batch head; (F8-10) the stranded intent sweep.
+import { CONTINUATION_ROWS_READ, continuationOf } from "./continuation.logic";
+import { STRANDED_DEFAULT_TTL_MS, sweepStrandedOnTouch } from "./stranded";
 
 export interface ExperimentsActor {
   actorUserId: string;
@@ -135,7 +139,9 @@ export type ExperimentsConfig = Pick<ControlApiConfig,
   | "AI_NATIVE_APPROVAL_TTL_MS" | "AI_NATIVE_PROBE_ALLOWANCE" | "AI_NATIVE_DISPATCH_TIMEOUT_MS" | "AI_NATIVE_DISPATCH_LEASE_MS">
   /* S6-B1 (DX-187, lead answers Q-02 / Q-05 / Q-08 / Q-09): optional in test configs (absent = off / default). */
   & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_BATCH" | "FEATURE_AI_NATIVE_RUN_CANCEL" | "AI_NATIVE_BATCH_MAX_ACTIVE" | "AI_NATIVE_BATCH_MAX_NODES"
-  | "AI_NATIVE_BATCH_RUN_BUDGET" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>;
+  | "AI_NATIVE_BATCH_RUN_BUDGET" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>
+  /* S11-B5 (F8-10): the upstream preflight TTL the stranded sweep waits (absent = the config default, 600 s). */
+  & Partial<Pick<ControlApiConfig, "RESEARCH_PREFLIGHT_TTL_SECONDS">>;
 
 /** DX-155: the upstream flags a REAL dispatch needs. */
 export const DISPATCH_DEPENDENCY_FLAGS = ["FEATURE_RESEARCH_RUN_PRODUCER", "FEATURE_RESEARCH_IMPORTED_EXECUTION", "FEATURE_RESEARCH_PROGRESS"] as const;
@@ -328,6 +334,8 @@ export class AiNativeExperimentsService {
         cancels: commands.length > 0 ? await tx.runCancelsOfCommands(commands.map((row) => row.command_id)) : [],
         budget: await tx.runBudgetFacts(actor.workspaceId, experiment.session_id ? { sessionId: experiment.session_id } : { experimentId }),
         ordinal: await tx.experimentOrdinal(actor.workspaceId, experimentId),
+        // S11-B5 (BR-76): the continuation rows of a batch head while the batch flag is on.
+        continuations: isBatchSpec(head.spec) && this.batchEnabled() ? await tx.continuationsOfExperiment(experimentId, CONTINUATION_ROWS_READ) : null,
       } : null;
       return { experiment, revisions, approvals, commands, states, nodes, used, reconciles, revocations, batch };
     });
@@ -358,7 +366,8 @@ export class AiNativeExperimentsService {
       etag: etagOf("experiment-detail", { experiment: experiment.etag, plan_revisions, approvals: approvals.map((row) => [row.approval_id, row.effective]),
         commands: commands.map((row) => [row.command_id, row.seq, row.state, row.link_verified]), probe_allowance, actor: actor.actorUserId,
         ...(batch ? { batch: [batch.counts, batch.run_budget, batch.dispatch_control, batch.task_state, batch.task_reason_code, batch.head_nodes.map((node) => [node.node_id, node.state, node.reason_code]),
-          batch.pacing.map((row) => row.pacing_id), batch.cancels.map((row) => row.cancel_id), batch.ordinal] } : {}) }),
+          batch.pacing.map((row) => row.pacing_id), batch.cancels.map((row) => row.cancel_id), batch.ordinal,
+          ...(batch.continuation ? [[batch.continuation.seq, batch.continuation.state, batch.continuation.reason_code, batch.continuation.next_node_id]] : [])] } : {}) }), // S11-B5
       ...(batch ?? {}),
     };
   }
@@ -368,13 +377,18 @@ export class AiNativeExperimentsService {
     facts: Awaited<ReturnType<typeof readBatchNodeFacts>>; head: Awaited<ReturnType<typeof approvalWithRevocation>>;
     controls: Awaited<ReturnType<AiNativeExperimentsTx["controlsOfExperiment"]>>; pacing: Awaited<ReturnType<AiNativeExperimentsTx["pacingReceiptsOfExperiment"]>>;
     cancels: Awaited<ReturnType<AiNativeExperimentsTx["runCancelsOfCommands"]>>; budget: Awaited<ReturnType<AiNativeExperimentsTx["runBudgetFacts"]>>; ordinal: number | null;
+    /* S11-B5 */ continuations: BatchContinuationRow[] | null;
   }, revocations: Awaited<ReturnType<AiNativeExperimentsTx["revocationsOfApprovals"]>>, now: number) {
     const view = batchViewOf({ plan: head, facts: batch.facts, approval: batch.head.approval, revokedAtUtcMs: batch.head.revokedAtUtcMs, controls: batch.controls, nowUtcMs: now });
+    const runBudget = runBudgetOf(batch.budget, now, this.runBudgetLimit());
+    // S11-B5 (BR-76): the derived continuation (batch head, batch flag on); one rule with the continuation route and route 12.
+    const continuation = batch.continuations ? continuationOf({ experimentId: head.experiment_id, rows: batch.continuations, headPlanRevisionId: head.plan_revision_id,
+      headApproval: batch.head.approval, revokedAtUtcMs: batch.head.revokedAtUtcMs, controls: batch.controls, views: view.views, runBudget, nowUtcMs: now }) : null;
     return {
       ordinal: batch.ordinal,
       head_nodes: view.views,
       counts: view.counts,
-      run_budget: runBudgetOf(batch.budget, now, this.runBudgetLimit()),
+      run_budget: runBudget,
       dispatch_control: view.dispatch_control,
       task_state: view.task_state,
       task_reason_code: view.task_reason_code,
@@ -386,6 +400,7 @@ export class AiNativeExperimentsService {
         actor_user_id: row.actor_user_id, reason: row.reason, at_utc_ms: row.at_utc_ms })),
       cancels: batch.cancels.slice(0, AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).map((row) => ({ cancel_id: row.cancel_id, command_id: row.command_id, run_id: row.run_id,
         outcome: row.outcome, native_status: row.native_status, native_code: row.native_code, at_utc_ms: row.at_utc_ms })),
+      ...(continuation ? { continuation } : {}), // S11-B5
     };
   }
 
@@ -1164,7 +1179,15 @@ export class AiNativeExperimentsService {
       const approvals = await tx.approvalsOfExperiment(experimentId, PAGE.headers);
       return (await tx.commandsOfApprovals(approvals.map((row) => row.approval_id))).map((row) => row.command_id);
     }).catch(() => [] as string[]);
-    if ((await settleExpiredOnTouch(this.store, actor, ids, () => this.clock.now())).length > 0) await this.invalidateExperiment(actor, experimentId);
+    const settled = await settleExpiredOnTouch(this.store, actor, ids, () => this.clock.now());
+    // S11-B5 (F8-10, BR-63): a stranded intent past its preflight window is stored OUTCOME_UNKNOWN `STRANDED_REPLAY_WINDOW_CLOSED` (bounded, idempotent).
+    const swept = await sweepStrandedOnTouch(this.store, actor, ids, () => this.clock.now(), this.strandedTtlMs());
+    if (settled.length > 0 || swept.length > 0) await this.invalidateExperiment(actor, experimentId);
+  }
+
+  /** S11-B5 (F8-10): the preflight TTL the stranded sweep waits after the last send (`RESEARCH_PREFLIGHT_TTL_SECONDS`). */
+  strandedTtlMs(): number {
+    return (this.config.RESEARCH_PREFLIGHT_TTL_SECONDS ?? STRANDED_DEFAULT_TTL_MS / 1000) * 1000;
   }
 
   private async invalidateExperiment(actor: ExperimentsActor, experimentId: string): Promise<void> {

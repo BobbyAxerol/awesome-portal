@@ -17,6 +17,13 @@
  * approved interaction is outside the allowance (it is the one analysis the
  * approval granted).
  *
+ * S11-B3 (F7-09, DX-S11-B3-3): the compute axis keeps counting previews in
+ * `active` / `queued` — they hold the same physical slot (S4 Q-04), so a
+ * preview queued ahead of an analysis really delays it — and, while the
+ * preview flag is on, says how many of the queued are previews
+ * (`queued_previews`) so screen 02 can name them instead of splitting a
+ * count the governor does not split.
+ *
  * What this service never does: admit past the cap because "only one user is
  * waiting", release a reservation twice, treat an expired lease as proof that
  * a process ended (the sweep fails the attempt typed; process reconciliation
@@ -44,7 +51,8 @@ import {
 /** Grace after the wall limit before a lease counts as expired (the worker may need ~10 s to write partial output). */
 export const AI_NATIVE_ANALYSIS_LEASE_GRACE_MS = 30_000;
 
-export type GovernorConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_MAX_ACTIVE" | "AI_NATIVE_ANALYSIS_ALLOWANCE_ANALYSES" | "AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS">;
+export type GovernorConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_MAX_ACTIVE" | "AI_NATIVE_ANALYSIS_ALLOWANCE_ANALYSES" | "AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS">
+  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_PREVIEW">>; // S11-B3 (F7-09)
 
 export interface AllowanceUsage {
   analysesUsed: number;
@@ -156,10 +164,13 @@ export class AiNativeAnalysisGovernor {
     const active = await tx.activeReservations();
     const queued = await tx.queuedAttempts(10_000);
     const usage = await this.allowanceUsage(tx, sessionId);
+    const waiting = queued.filter((item) => !item.reserved);
     return {
       profile: "analysis_v1",
       active: Math.min(active.length, 10_000),
-      queued: Math.min(queued.filter((item) => !item.reserved).length, 10_000),
+      queued: Math.min(waiting.length, 10_000),
+      // S11-B3 (F7-09): how many of `queued` are previews; only while previews can run (absent with the preview flag off: S10 bytes).
+      ...(this.config.FEATURE_AI_NATIVE_PREVIEW === "true" ? { queued_previews: Math.min(waiting.filter((item) => item.preview === true).length, 10_000) } : {}),
       budget: {
         analyses_remaining: Math.max(0, usage.analysesLimit - usage.analysesUsed),
         cpu_ms_remaining: Math.max(0, usage.cpuMsLimit - usage.cpuMsUsed),

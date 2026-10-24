@@ -13,6 +13,10 @@
  *   `FEATURE_AI_NATIVE_RUN_CANCEL` (404 `AI_NATIVE_RUN_CANCEL_NOT_ENABLED`
  *   before the session guard; the REAL-runtime check is the service's);
  *   202 receipt, 200 replay.
+ * - S11-B5 (BR-76) `POST experiments/{experimentId}/continuation`
+ *   (`aiNativeExperimentContinuationV1`) on the route 12 controller (dispatch
+ *   and batch flags): START / STOP of the consented continuation; 200
+ *   receipt (a replay answers the same derived continuation).
  *
  * Order of checks as routes 7–9: flags (404 before the session guard),
  * Portal session (401), origin + CSRF, id grammar and zod `safeParse` (typed
@@ -37,6 +41,7 @@ import {
   AiNativeCommandRunCancelV1RequestSchema,
   AiNativeExperimentControlV1RequestSchema,
   AiNativeExperimentDispatchRemainingV1RequestSchema,
+  AiNativeExperimentContinuationV1RequestSchema, // S11-B5
 } from "../experiments.contract";
 import { AiNativeBatchEnabledGuard, AiNativeDispatchEnabledGuard, AiNativeExperimentsEnabledGuard } from "../experiments.controller";
 import { actorOf, AiNativeCommandsErrorFilter, type AiNativeCommandsHttpRequest, assertMutationSecurity, invalid, requestIdOf } from "./commands.controller";
@@ -44,6 +49,7 @@ import { AiNativeExperimentControlsService } from "./controls.service";
 import { AiNativeDispatchRemainingService } from "./dispatch-remaining.service";
 import { AiNativeApprovalRevokeService } from "./revoke.service";
 import { AiNativeRunCancelService } from "./run-cancel.service";
+import { AiNativeBatchContinuationService } from "./continuation.service"; // S11-B5
 
 /** `FEATURE_AI_NATIVE_RUN_CANCEL` off (default): route 15 answers 404 before the session guard; the S5 copy stays. */
 @Injectable()
@@ -70,6 +76,7 @@ export class AiNativeExperimentDispatchRemainingController {
   constructor(
     @Inject(AiNativeDispatchRemainingService) private readonly remaining: AiNativeDispatchRemainingService,
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
+    /* S11-B5 (BR-76) */ @Inject(AiNativeBatchContinuationService) private readonly continuations: AiNativeBatchContinuationService,
   ) {}
 
   /** Route 12 `aiNativeExperimentDispatchRemainingV1`: one node per request; `202 · dispatch intent · not a run`; 200 replay. */
@@ -81,6 +88,17 @@ export class AiNativeExperimentDispatchRemainingController {
     if (!parsed.success) invalid();
     const { result, replayed } = await this.remaining.dispatchRemaining(request.portalUser, actorOf(request), raw, parsed.data, requestIdOf(request));
     return reply.code(replayed ? 200 : 202).header("cache-control", "no-store").send(result);
+  }
+
+  /** S11-B5 (BR-76) `aiNativeExperimentContinuationV1`: START / STOP of the consented continuation; never dispatches by itself; 200 receipt. */
+  @Post("experiments/:experimentId/continuation")
+  async continuation(@Req() request: AiNativeCommandsHttpRequest, @Res() reply: FastifyReply, @Param("experimentId") raw: string, @Body() body: unknown) {
+    assertMutationSecurity(request, this.config.PORTAL_PUBLIC_ORIGIN);
+    grammar(AiNativeExperimentIdSchema, raw);
+    const parsed = AiNativeExperimentContinuationV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    const { receipt } = await this.continuations.continuation(actorOf(request), raw, parsed.data);
+    return reply.code(200).header("cache-control", "no-store").send(receipt);
   }
 }
 

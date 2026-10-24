@@ -67,6 +67,7 @@ import { AI_NATIVE_PROVIDER_AXIS } from "./provider/provider.tokens";
 import { AI_NATIVE_USAGE_V2, type AiNativeUsageV2Reader } from "./usage/usage-v2.tokens";
 // S10-B1 (BR-78)
 import { AI_NATIVE_VIEW_SELECTION_READER, type AiNativeViewSelectionReader } from "./experiments/view-selection.service";
+import { sendKindAffordances } from "./gateway/policy"; // S11-B2 (BR-114)
 
 export interface AiNativeActor {
   actorUserId: string;
@@ -113,7 +114,9 @@ export class AiNativeSessionService {
     /* S7-B1 (DX-213): the review axis and the S7 affordances; absent (or the readout flag off) → the S6 snapshot byte for byte. */
     @Optional() @Inject(AI_NATIVE_MEMORY_AXIS) private readonly memoryAxis: AiNativeMemoryAxisReader | null = null,
     /* S7-B2-F1 (BR-93): the context v1 flag; absent → manifests exactly as before. */
-    @Optional() @Inject(CONTROL_API_CONFIG) private readonly contextConfig: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1"> | null = null,
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly contextConfig: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1">
+      /* S11-B2 (BR-114): the family flags of the send-kind affordances (absent = off, like `classifySendAction`). */
+      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_EXPERIMENTS">> | null = null,
     /* S8-B1 (DX-241): the provider axis, affordances and attention; absent (or the provider flag off) → the S7 snapshot byte for byte. */
     @Optional() @Inject(AI_NATIVE_PROVIDER_AXIS) private readonly providerAxis: AiNativeProviderAxisReader | null = null,
     /* S8-D1 (DX-248): usage facts, cost and metrics on the usage read; absent (or FEATURE_AI_NATIVE_USAGE_V2 off) → the S7 body and ETag byte for byte. */
@@ -240,6 +243,11 @@ export class AiNativeSessionService {
         evidenceSource: this.evidenceSource,
       });
     });
+    // S11-B2 (BR-114): the send kinds as affordances, context v1 only (off or no config → the S10 snapshot byte for byte).
+    const sendKinds = this.contextConfig?.FEATURE_AI_NATIVE_CONTEXT_V1 === "true"
+      ? sendKindAffordances({ contextRevision: body.context.revision, taskState: body.axes.task === "IDLE" ? null : body.axes.task }, this.contextConfig)
+      : null;
+    if (sendKinds) body.available_actions = [...body.available_actions, ...sendKinds].slice(0, 64);
     // S10-B1 (BR-78): with no selection in the query, the view context's persisted selection (read after the session transaction; never fails the snapshot).
     const persisted = viewContextId !== null && selection.experimentId === undefined && selection.nodeId === undefined && this.viewSelections
       ? await this.viewSelections.read(actor.actorUserId, body.workspace_id, sessionId, viewContextId)
@@ -285,7 +293,8 @@ export class AiNativeSessionService {
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
         ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : []), ...(memory ? [memory] : []),
         ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : []),
-        ...(persisted ? [{ persisted_selection: persisted }] : [])]), // S10-B1 (BR-78)
+        ...(persisted ? [{ persisted_selection: persisted }] : []), // S10-B1 (BR-78)
+        ...(sendKinds ? [{ send_kinds: sendKinds }] : [])]), // S11-B2 (BR-114)
     };
   }
 

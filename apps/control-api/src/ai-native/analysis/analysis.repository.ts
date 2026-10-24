@@ -1,7 +1,9 @@
 /**
  * S3-B1 PostgreSQL implementation of `AiNativeAnalysisStore` over migration
  * 148 (`ai_native.market_bindings`, `analyses`, `analysis_attempts`,
- * `artifact_manifests`, `resource_reservations`, `job_outbox`).
+ * `artifact_manifests`, `resource_reservations`, `job_outbox`) and, since
+ * S11-B3, migration 160 (`artifact_manifests.rows_dropped`,
+ * `analysis_cancel_requests`).
  *
  * Every unit of work is one short transaction on the shared Control API pool,
  * admitted through its own `BoundedResearchReadAdmission`, run as the
@@ -60,6 +62,7 @@ const T = {
   sessions: "ai_native.sessions",
   context: "ai_native.session_context",
   audit: "ai_native.audit_log",
+  cancelRequests: "ai_native.analysis_cancel_requests", // S11-B3 (F14-04)
 } as const;
 
 const TERMINAL_SQL = "('SUCCEEDED', 'PARTIAL', 'FAILED', 'TIMED_OUT', 'CANCELLED')";
@@ -148,6 +151,7 @@ function artifactFromDb(row: Record<string, unknown>): ArtifactManifestRow {
     truncated: row.truncated === true,
     not_persisted_reason: strOrNull(row.not_persisted_reason),
     created_at_utc_ms: num(row.created_at_utc_ms),
+    rows_dropped: numOrNull(row.rows_dropped), // S11-B3 (F14-01)
   };
 }
 
@@ -337,11 +341,12 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
       insertArtifact: async (row) => {
         await client.query(
           `INSERT INTO ${T.artifacts} (artifact_id, workspace_id, analysis_id, attempt_id, artifact_key, kind, schema_version, title, state, columns,
-             rows_count, digest, size_bytes, storage_ref, inline_rows, coverage, truncated, not_persisted_reason, created_at_utc_ms)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15::jsonb, $16, $17, $18, $19)`,
+             rows_count, digest, size_bytes, storage_ref, inline_rows, coverage, truncated, not_persisted_reason, created_at_utc_ms, rows_dropped)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15::jsonb, $16, $17, $18, $19, $20)`,
           [row.artifact_id, row.workspace_id, row.analysis_id, row.attempt_id, row.artifact_key, row.kind, row.schema_version, row.title, row.state,
             row.columns === null ? null : JSON.stringify(row.columns), row.rows_count, row.digest, row.size_bytes, row.storage_ref,
-            row.inline_rows === null ? null : JSON.stringify(row.inline_rows), row.coverage, row.truncated, row.not_persisted_reason, row.created_at_utc_ms],
+            row.inline_rows === null ? null : JSON.stringify(row.inline_rows), row.coverage, row.truncated, row.not_persisted_reason, row.created_at_utc_ms,
+            /* S11-B3 (F14-01) */ row.rows_dropped ?? null],
         );
       },
       artifacts: async (analysisId) =>
@@ -374,7 +379,7 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
         [attemptId, at, reason],
       )).rowCount === 1,
       queuedAttempts: async (limit) => (await many(
-        `SELECT q.attempt_id, q.analysis_id, x.workspace_id, q.at_utc_ms, (r.attempt_id IS NOT NULL) AS reserved
+        `SELECT q.attempt_id, q.analysis_id, x.workspace_id, q.at_utc_ms, (r.attempt_id IS NOT NULL) AS reserved, x.kind
            FROM ${T.attempts} q
            JOIN ${T.analyses} x ON x.analysis_id = q.analysis_id
            LEFT JOIN ${T.reservations} r ON r.attempt_id = q.attempt_id AND r.state = 'ACTIVE'
@@ -388,6 +393,7 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
         workspace_id: String(row.workspace_id),
         queued_at_utc_ms: num(row.at_utc_ms),
         reserved: row.reserved === true,
+        preview: row.kind === "ALPHA_PREVIEW", // S11-B3 (F7-09)
       })),
 
       insertOutbox: async (row) => {
@@ -426,6 +432,20 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
           [row.audit_id, row.workspace_id, row.actor_user_id, row.operation_id, row.effect_class, row.target_ref, row.outcome,
             row.reason_code, new Date(row.created_at)],
         );
+      },
+      // S11-B3 (F14-04): one request per attempt; a second one writes nothing (idempotent).
+      insertCancelRequest: async (row) => (await client.query(
+        `INSERT INTO ${T.cancelRequests} (attempt_id, analysis_id, workspace_id, actor_user_id, reason_code, requested_at_utc_ms)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (attempt_id) DO NOTHING`,
+        [row.attempt_id, row.analysis_id, row.workspace_id, row.actor_user_id, row.reason_code, row.requested_at_utc_ms],
+      )).rowCount === 1,
+      cancelRequestsOf: async (attemptIds) => {
+        if (attemptIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.cancelRequests} WHERE attempt_id = ANY($1::text[]) ORDER BY requested_at_utc_ms, attempt_id`, [[...attemptIds]]))
+          .map((row) => ({
+            attempt_id: String(row.attempt_id), analysis_id: String(row.analysis_id), workspace_id: String(row.workspace_id),
+            actor_user_id: String(row.actor_user_id), reason_code: String(row.reason_code), requested_at_utc_ms: num(row.requested_at_utc_ms),
+          }));
       },
       findCommandReceipt: async (workspaceId, key) => {
         const [row] = await many(`SELECT * FROM ai_native.command_receipts WHERE workspace_id = $1 AND idempotency_key = $2`, [workspaceId, key]);

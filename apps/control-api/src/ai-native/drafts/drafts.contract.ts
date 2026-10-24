@@ -18,8 +18,14 @@
 import { z } from "zod";
 
 import {
+  /* S11-B1 (BR-49, BR-60, BR-115) */ AiNativeActionAffordanceSchema,
   AiNativeAlphaIdSchema,
+  /* S11-B1 */ AiNativeAnalysisAttemptIdSchema,
+  /* S11-B1 */ AiNativeAnalysisIdSchema,
+  /* S11-B1 */ AiNativeAnalysisKindSchema,
+  /* S11-B1 */ AiNativeAnyPreviewIdSchema,
   AiNativeDecisionIdSchema,
+  /* S11-B1 */ AiNativeDecimalStringSchema,
   AiNativeDigestSchema,
   AiNativeDraftIdSchema,
   AiNativeDraftRevisionIdSchema,
@@ -142,6 +148,22 @@ export const AiNativePlotBindingInputSchema = z.object({
 export const AiNativeDraftRevisionKindSchema = z.enum(["CREATE", "SAVE", "APPLY", "RESTORE"]);
 export const AiNativeDraftRevisionAuthorSchema = z.enum(["USER", "AGENT_PROPOSAL"]);
 
+/* S11-B1 (BR-59): the static read of `ALPHA_CONTRACT` (`contract-parse.ts`); NOT_PARSED = a revision stored before migration 159 whose bytes were not read here. */
+export const AiNativeDraftContractParseStateSchema = z.enum(["PARSED", "NO_CONTRACT", "PARSE_FAILED", "NOT_PARSED"]);
+export const AiNativeDraftContractParseReasonSchema = z.enum(["CONTRACT_NOT_DECLARED", "CONTRACT_AMBIGUOUS", "CONTRACT_NOT_LITERAL", "CONTRACT_NOT_A_DICT",
+  "CONTRACT_TOO_LARGE", "CONTRACT_STRING_UNSUPPORTED", "CONTRACT_NUMBER_UNSUPPORTED", "CONTRACT_NOT_PARSED"]);
+/** S11-B1 (BR-59): the parse outcome a revision header carries (state + typed reason, never source bytes). */
+export const AiNativeDraftContractParseSummarySchema = z.object({
+  state: AiNativeDraftContractParseStateSchema,
+  reason_code: AiNativeDraftContractParseReasonSchema.nullable(),
+}).strict().superRefine((value, context) => {
+  if ((value.state === "PARSED") !== (value.reason_code === null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["reason_code"], message: "a parsed contract has no reason; every other state names one" });
+  }
+});
+/** S11-B1 (BR-59): `ALPHA_CONTRACT["version"]` as the draft declares it; a declared label, never a registered version (`av_…`). */
+export const AiNativeDraftVersionLabelSchema = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/);
+
 /**
  * One immutable checkpoint (DX-112). The head of a draft is its highest
  * `seq`; `parent_revision_id` is the previous head (or, for CREATE from a
@@ -162,6 +184,9 @@ export const AiNativeDraftRevisionHeaderSchema = z.object({
   author: AiNativeDraftRevisionAuthorSchema,
   author_note: z.string().min(1).max(500).nullable(),
   created_at_utc_ms: UtcMsSchema,
+  /* S11-B1 (BR-59): optional so receipts stored before S11 still replay; every S11 read and write carries both. */
+  version_label: AiNativeDraftVersionLabelSchema.nullable().optional(),
+  contract_parse: AiNativeDraftContractParseSummarySchema.optional(),
 }).strict();
 
 export const AiNativeDraftRevisionSchema = AiNativeDraftRevisionHeaderSchema.extend({
@@ -172,7 +197,7 @@ export const AiNativeDraftRevisionSchema = AiNativeDraftRevisionHeaderSchema.ext
 
 // ------------------------------------------------------------------- draft
 
-export const AiNativeDraftOriginKindSchema = z.enum(["BLANK", "TEMPLATE", "PARENT_REVISION", "REGISTERED_VERSION"]);
+export const AiNativeDraftOriginKindSchema = z.enum(["BLANK", "TEMPLATE", "PARENT_REVISION", "REGISTERED_VERSION", /* S11-B1 (BR-115) */ "ANALYSIS"]);
 
 /** DX-118 origin as requested. */
 export const AiNativeDraftOriginRequestSchema = z.discriminatedUnion("kind", [
@@ -180,7 +205,15 @@ export const AiNativeDraftOriginRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("TEMPLATE"), template_id: AiNativeTemplateIdSchema }).strict(),
   z.object({ kind: z.literal("PARENT_REVISION"), parent_revision_id: AiNativeDraftRevisionIdSchema }).strict(),
   z.object({ kind: z.literal("REGISTERED_VERSION"), alpha_version_id: AiNativeAlphaVersionIdSchema }).strict(),
+  /* S11-B1 (BR-115): a draft started from one terminal attempt of an analysis the actor may read (readout flag not required; analysis flag required). */
+  z.object({ kind: z.literal("ANALYSIS"), analysis_id: AiNativeAnalysisIdSchema, attempt_ordinal: z.number().int().min(1).max(1_000) }).strict(),
 ]);
+
+/* S11-B1 (BR-115): the lines of the created source that carry the cited analysis definition (1-based, inclusive). */
+const SourceLineSpanSchema = z.object({
+  start_line: z.number().int().min(1).max(262_145),
+  end_line: z.number().int().min(1).max(262_145),
+}).strict().refine((value) => value.end_line >= value.start_line, "end_line is at least start_line");
 
 /** DX-118 origin as stored: a template carries the digest of the bytes it copied. */
 export const AiNativeDraftOriginSchema = z.discriminatedUnion("kind", [
@@ -188,6 +221,17 @@ export const AiNativeDraftOriginSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("TEMPLATE"), template_id: AiNativeTemplateIdSchema, template_digest: AiNativeDigestSchema }).strict(),
   z.object({ kind: z.literal("PARENT_REVISION"), parent_revision_id: AiNativeDraftRevisionIdSchema }).strict(),
   z.object({ kind: z.literal("REGISTERED_VERSION"), alpha_version_id: AiNativeAlphaVersionIdSchema }).strict(),
+  /* S11-B1 (BR-115): the attempt the draft cites and the source mapping written with it (digests verbatim from the analysis read). */
+  z.object({
+    kind: z.literal("ANALYSIS"),
+    analysis_id: AiNativeAnalysisIdSchema,
+    attempt_ordinal: z.number().int().min(1).max(1_000),
+    attempt_id: AiNativeAnalysisAttemptIdSchema,
+    analysis_kind: AiNativeAnalysisKindSchema,
+    spec_digest: AiNativeDigestSchema,
+    code_digest: AiNativeDigestSchema,
+    source_map: z.object({ definition: SourceLineSpanSchema }).strict(),
+  }).strict(),
 ]);
 
 /**
@@ -464,6 +508,118 @@ export const AiNativeProposalApplyV1ResponseSchema = AiNativeDraftWriteReceiptSc
 export const AiNativeProposalRejectV1RequestSchema = AiNativeProposalRejectRequestSchema;
 export const AiNativeProposalRejectV1ResponseSchema = AiNativeProposalSchema;
 
+// ------------------------------------------------ S11-B1 · contract read, cold entry
+
+/** S11-B1 (BR-60): one pin value as a preview spec carries it (mirror of `AiNativePreviewPinValueSchema`; drafts never imports authoring). */
+export const AiNativeDraftPinValueSchema = z.union([
+  z.number().int().min(-MAX_SAFE).max(MAX_SAFE),
+  z.string().max(256),
+  z.object({ decimal: AiNativeDecimalStringSchema }).strict(),
+]);
+/** A declared scalar on the wire: no float (DX-S4-B2-5), so a non-integer number is `{ decimal }` spelling it. */
+const DeclaredScalarSchema = z.union([z.string().max(4_096), z.number().int().min(-MAX_SAFE).max(MAX_SAFE), z.boolean(), z.null(),
+  z.object({ decimal: AiNativeDecimalStringSchema }).strict()]);
+const SafeIntSchema = z.number().int().min(-MAX_SAFE).max(MAX_SAFE);
+const LineSpanSchema = SourceLineSpanSchema;
+const ParameterNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/);
+
+/** S11-B1 (BR-60): one declaration of the Import vocabulary (`research.alpha-version-declaration.v1`), never widened. */
+export const AiNativeDraftParameterDeclarationSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("fixed"), value: DeclaredScalarSchema }).strict(),
+  z.object({ kind: z.literal("int_range"), low: SafeIntSchema, high: SafeIntSchema, step: SafeIntSchema }).strict(),
+  /* No float on the wire: float bounds are decimal strings spelling the declared numbers. */
+  z.object({ kind: z.literal("float_range"), low: AiNativeDecimalStringSchema, high: AiNativeDecimalStringSchema, step: AiNativeDecimalStringSchema }).strict(),
+  z.object({ kind: z.literal("categorical"), values: z.array(DeclaredScalarSchema).min(1).max(64) }).strict(),
+]);
+
+/** S11-B1 (BR-60): a pin value with the preview it was read from. */
+export const AiNativeDraftPinProvenanceSchema = z.object({
+  value: AiNativeDraftPinValueSchema,
+  preview_id: AiNativeAnyPreviewIdSchema,
+}).strict();
+
+/**
+ * S11-B1 (BR-60): one declared parameter with its four value sources kept
+ * apart: `fixed` (declared, kind fixed), `default` (the V1 vocabulary
+ * declares none, so always NOT_DECLARED: a range never gets an invented
+ * default), `suggested` (the newest agent preview of these bytes) and
+ * `user_selected` (the newest user preview of these bytes).
+ */
+export const AiNativeDraftContractParameterSchema = z.object({
+  name: ParameterNameSchema,
+  declaration: AiNativeDraftParameterDeclarationSchema,
+  role: z.enum(["FIXED", "RANGE", "CATEGORICAL"]),
+  fixed: z.object({ value: DeclaredScalarSchema }).strict().nullable(),
+  default: z.object({ state: z.literal("NOT_DECLARED") }).strict(),
+  suggested: AiNativeDraftPinProvenanceSchema.nullable(),
+  user_selected: AiNativeDraftPinProvenanceSchema.nullable(),
+  span: LineSpanSchema.nullable(),
+}).strict();
+
+/**
+ * S11-B1 (BR-60, BR-59, F7-18): `GET drafts/{draftId}/revisions/{revisionId}/contract`.
+ * The static read of the revision's `ALPHA_CONTRACT` (never executed), its
+ * Import projection, every declared parameter with its value sources, the
+ * pins a preview must carry, and line spans located by this parse (never by
+ * the upstream analyser). `pins_source` NOT_READ = previews are off here.
+ */
+export const AiNativeDraftRevisionContractSchema = z.object({
+  schema_version: z.literal("ai_native.draft_revision_contract.v1"),
+  draft_id: AiNativeDraftIdSchema,
+  revision_id: AiNativeDraftRevisionIdSchema,
+  source_digest: AiNativeDigestSchema,
+  parse: z.object({
+    state: z.enum(["PARSED", "NO_CONTRACT", "PARSE_FAILED"]),
+    reason_code: AiNativeDraftContractParseReasonSchema.nullable(),
+    message: z.string().min(1).max(500).nullable(),
+    line: z.number().int().min(1).max(262_145).nullable(),
+  }).strict(),
+  version_label: AiNativeDraftVersionLabelSchema.nullable(),
+  declaration: z.object({
+    state: z.enum(["VALID", "INVALID"]),
+    reason: z.string().min(1).max(500).nullable(),
+    schema_version: z.string().min(1).max(120).nullable(),
+    entrypoint: z.string().min(1).max(160).nullable(),
+    timeframes: z.array(z.string().min(1).max(32)).max(12),
+    required_columns: z.array(z.enum(["open", "high", "low", "close", "volume"])).max(5),
+    warmup_bars: z.number().int().min(0).max(100_000).nullable(),
+    seed_required: z.boolean().nullable(),
+  }).strict().nullable(),
+  parameters: z.array(AiNativeDraftContractParameterSchema).max(12),
+  required_pins: z.array(ParameterNameSchema).max(12),
+  pins_source: z.enum(["PREVIEWS", "NOT_READ"]),
+  spans: z.object({
+    contract: LineSpanSchema.nullable(),
+    keys: z.record(z.string().min(1).max(64), LineSpanSchema),
+    entrypoint: LineSpanSchema.nullable(),
+    located_by: z.literal("AI_NATIVE_PARSE"),
+  }).strict(),
+  as_of_utc_ms: UtcMsSchema,
+  etag: EtagSchema,
+}).strict();
+
+/**
+ * S11-B1 (BR-49): `GET drafts/cold-entry`, the session-less affordances of
+ * screen 02's cold entry for the authenticated member (Import source as a
+ * `navigation.resolve` to `alpha_import`, and `drafts.create`). Membership is
+ * checked server side (neutral 404); the Import routes check again when used.
+ * `context_revision` is 0: no session exists yet.
+ */
+export const AiNativeDraftColdEntrySchema = z.object({
+  schema_version: z.literal("ai_native.draft_cold_entry.v1"),
+  workspace_id: AiNativeWorkspaceIdSchema,
+  available_actions: z.array(AiNativeActionAffordanceSchema).max(8),
+  as_of_utc_ms: UtcMsSchema,
+  etag: EtagSchema,
+}).strict();
+
+/** S11-B1 (BR-60): `GET /drafts/{draftId}/revisions/{revisionId}/contract` takes no query. */
+export const AiNativeDraftRevisionContractGetV1RequestSchema = z.object({}).strict();
+export const AiNativeDraftRevisionContractGetV1ResponseSchema = AiNativeDraftRevisionContractSchema;
+/** S11-B1 (BR-49): `GET /drafts/cold-entry` takes no query. */
+export const AiNativeDraftColdEntryGetV1RequestSchema = z.object({}).strict();
+export const AiNativeDraftColdEntryGetV1ResponseSchema = AiNativeDraftColdEntrySchema;
+
 // --------------------------------------------------------------- templates
 
 /** `packages/contracts/ai-native/templates/index.json` (DX-118): each entry names its bytes file and their digest. */
@@ -508,3 +664,9 @@ export type AiNativeDraftRevisionListPage = z.infer<typeof AiNativeDraftRevision
 export type AiNativeProposalListPage = z.infer<typeof AiNativeProposalListPageSchema>;
 export type AiNativeDraftsErrorBody = z.infer<typeof AiNativeDraftsErrorSchema>;
 export type AiNativeTemplateIndex = z.infer<typeof AiNativeTemplateIndexSchema>;
+/* S11-B1 */
+export type AiNativeDraftContractParseSummary = z.infer<typeof AiNativeDraftContractParseSummarySchema>;
+export type AiNativeDraftRevisionContract = z.infer<typeof AiNativeDraftRevisionContractSchema>;
+export type AiNativeDraftContractParameter = z.infer<typeof AiNativeDraftContractParameterSchema>;
+export type AiNativeDraftPinValue = z.infer<typeof AiNativeDraftPinValueSchema>;
+export type AiNativeDraftColdEntry = z.infer<typeof AiNativeDraftColdEntrySchema>;

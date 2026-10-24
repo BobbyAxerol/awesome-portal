@@ -36,6 +36,7 @@ import {
   AiNativeDigestSchema,
   AiNativeDraftIdSchema,
   AiNativeDraftRevisionIdSchema,
+  /* S11-B1 (BR-61) */ AiNativeDraftValidationAxisSchema,
   AiNativeIdempotencyKeySchema,
   AiNativeMarketBindingIdSchema,
   AiNativePreviewIdSchema,
@@ -406,6 +407,40 @@ export const AiNativeValidationSchema = z.object({
   etag: EtagSchema,
 }).strict();
 
+/**
+ * S11-B1 (BR-61, F7-17): `GET authoring/validations?draft_id&revision_id`,
+ * the latest Check candidate record of one revision (the head when no
+ * revision is named), bound to that revision's exact bytes. `validation` is
+ * the newest record on these bytes (FAIL and EXPIRED included, read again
+ * after a reload); `other_bytes` is the newest record of this draft on other
+ * bytes, carried as a fact (the reason the axis is STALE), never as valid for
+ * this source. `axis` uses the snapshot's derivation.
+ */
+export const AiNativeValidationLatestSchema = z.object({
+  schema_version: z.literal("ai_native.validation_latest.v1"),
+  draft_id: AiNativeDraftIdSchema,
+  revision_id: AiNativeDraftRevisionIdSchema,
+  source_digest: AiNativeDigestSchema,
+  axis: AiNativeDraftValidationAxisSchema,
+  validation: AiNativeValidationSchema.nullable(),
+  other_bytes: z.object({
+    validation_id: AiNativeValidationIdSchema,
+    revision_id: AiNativeDraftRevisionIdSchema,
+    source_digest: AiNativeDigestSchema,
+    outcome: AiNativeValidationOutcomeSchema,
+    created_at_utc_ms: UtcMsSchema,
+  }).strict().nullable(),
+  as_of_utc_ms: UtcMsSchema,
+  etag: EtagSchema,
+}).strict().superRefine((value, context) => {
+  if (value.validation !== null && value.validation.source_digest !== value.source_digest) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["validation"], message: "the record is on the revision's own bytes" });
+  }
+  if (value.other_bytes !== null && value.other_bytes.source_digest === value.source_digest) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["other_bytes"], message: "other_bytes names other bytes only" });
+  }
+});
+
 // -------------------------------------------------------------- registrations
 
 /** `POST authoring/registrations` (route 17). */
@@ -490,6 +525,12 @@ export const AiNativeAuthoringValidationCreateV1RequestSchema = AiNativeValidati
 export const AiNativeAuthoringValidationCreateV1ResponseSchema = AiNativeValidationSchema;
 export const AiNativeAuthoringValidationGetV1RequestSchema = z.object({}).strict();
 export const AiNativeAuthoringValidationGetV1ResponseSchema = AiNativeValidationSchema;
+/* S11-B1 (BR-61): `GET authoring/validations?draft_id&revision_id`. */
+export const AiNativeAuthoringValidationLatestGetV1RequestSchema = z.object({
+  draft_id: AiNativeDraftIdSchema,
+  revision_id: AiNativeDraftRevisionIdSchema.optional(),
+}).strict();
+export const AiNativeAuthoringValidationLatestGetV1ResponseSchema = AiNativeValidationLatestSchema;
 export const AiNativeAuthoringRegistrationCreateV1RequestSchema = AiNativeRegistrationCreateRequestSchema;
 export const AiNativeAuthoringRegistrationCreateV1ResponseSchema = AiNativeRegistrationReceiptSchema;
 export const AiNativeAuthoringRegistrationGetV1RequestSchema = z.object({}).strict();
@@ -645,6 +686,7 @@ export type AiNativeValidationE2Request = z.infer<typeof AiNativeValidationE2Req
 export type AiNativeValidationCreateRequest = z.infer<typeof AiNativeValidationCreateRequestSchema>;
 export type AiNativeValidation = z.infer<typeof AiNativeValidationSchema>;
 export type AiNativeValidationOutcome = z.infer<typeof AiNativeValidationOutcomeSchema>;
+/* S11-B1 */ export type AiNativeValidationLatest = z.infer<typeof AiNativeValidationLatestSchema>;
 export type AiNativeRegistrationCreateRequest = z.infer<typeof AiNativeRegistrationCreateRequestSchema>;
 export type AiNativeRegistrationReceipt = z.infer<typeof AiNativeRegistrationReceiptSchema>;
 export type AiNativeAuthoringSources = z.infer<typeof AiNativeAuthoringSourcesSchema>;

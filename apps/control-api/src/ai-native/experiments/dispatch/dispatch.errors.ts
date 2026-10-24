@@ -19,6 +19,7 @@ import { DispatchPacingActive } from "../experiments.errors";
 import type { AiNativePacingVerdict } from "../experiments.ports";
 import type { PacingReceiptRow } from "../experiments.store";
 import type { OwnGateReason } from "./gates";
+import type { AiNativeBatchContinuation } from "../experiments.contract"; // S11-B5
 
 /** The expected seq is not the command's latest seq; the current one rides on the refusal. */
 export class CommandSeqConflict extends AiNativeError {
@@ -127,6 +128,7 @@ export class RunCancelRefused extends AiNativeError {
 
 /** S6-B2 details: the native fields of a refused cancel (B1's details for the rest). */
 export function batchDispatchErrorDetails(exception: AiNativeError): Record<string, unknown> | null {
+  if (exception instanceof ContinuationNotApplicable) return { continuation: { ...exception.continuation } }; // S11-B5
   if (exception instanceof RunCancelRefused) {
     const details: Record<string, unknown> = {};
     if (exception.nativeCode !== null) details.native_code = exception.nativeCode.slice(0, 160);
@@ -134,4 +136,19 @@ export function batchDispatchErrorDetails(exception: AiNativeError): Record<stri
     return Object.keys(details).length > 0 ? details : null;
   }
   return null;
+}
+
+// ------------------------------------------------------------------ S11-B5 (BR-76)
+
+/**
+ * S11-B5 (BR-76): a START while a continuation already runs, a STOP of none,
+ * or a route 12 step whose continuation is not ACTIVE (stopped, held, done
+ * or another one). Nothing was written or sent; the derived continuation
+ * rides on the refusal (`details.continuation`).
+ */
+export class ContinuationNotApplicable extends AiNativeError {
+  constructor(readonly continuation: AiNativeBatchContinuation, detail: string) {
+    super("CONTROL_NOT_APPLICABLE", detail, 409);
+    this.name = "ContinuationNotApplicable";
+  }
 }

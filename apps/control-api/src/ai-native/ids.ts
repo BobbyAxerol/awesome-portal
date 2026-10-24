@@ -30,7 +30,13 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S10-B1 (BR-78): persisted view-context selection. */
   | "vsl"
   /* S10-B2 (DX-295): record acceptance, core idea / invariant entry, core revision. */
-  | "rac" | "cor" | "crv";
+  | "rac" | "cor" | "crv"
+  /* S11-B3 (F14-05): run status observation (the stored projection of an upstream run status). */
+  | "rso"
+  // S11-B5 (BR-76): batch continuation row.
+  | "bcn"
+  /* S11-B4 (BR-85, BR-112, BR-83): research branch, evaluation scope revision, capsule import. */
+  | "brn" | "esc" | "cim";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

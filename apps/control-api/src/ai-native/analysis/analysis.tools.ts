@@ -49,6 +49,7 @@ import {
   type MarketResolveContextArguments,
 } from "./analysis.tools.args";
 import type { AiNativeAnalysisService } from "./analysis.service";
+import { AiNativeCutoffRefused } from "../context/cutoff"; // S11-B4 (BR-112)
 import type { AiNativeMarketContextService } from "./market-context.service";
 
 /** DI token: `{ market, analyses }` for the tool executors (bound in `ai-native.module.ts`). */
@@ -56,7 +57,9 @@ export const AI_NATIVE_ANALYSIS_TOOL_SERVICES = Symbol("AI_NATIVE_ANALYSIS_TOOL_
 
 export interface AiNativeAnalysisToolServices {
   market: Pick<AiNativeMarketContextService, "resolve" | "binding" | "barsPage">;
-  analyses: Pick<AiNativeAnalysisService, "enabled" | "create" | "episodes" | "get" | "awaitSettled">;
+  analyses: Pick<AiNativeAnalysisService, "enabled" | "create" | "episodes" | "get" | "awaitSettled">
+    /* S11-B4 (BR-112): the causal cutoff check of a bars read (absent → none, the S10 behaviour). */
+    & Partial<Pick<AiNativeAnalysisService, "assertCausalCutoff" | "cutoffRuleApplies">>;
 }
 
 const BUDGET = 8_192;
@@ -105,9 +108,16 @@ function sessionOf(context: ToolExecutionContext): string {
   return context.sessionId;
 }
 
+/** S11-B4 (F6-13): the cutoff rule named in the summary of a causal task's read (empty otherwise, the S10 summary byte for byte). */
+function causalNote(analyses: AiNativeAnalysisToolServices["analyses"], context: ToolExecutionContext): string {
+  return analyses.cutoffRuleApplies?.(context.taskKind ?? null) ? "; causal task: cutoff rule t_open + interval <= cutoff (a retrospective session reads past it)" : "";
+}
+
 /** A typed service error becomes a typed tool failure with the same code; 403/404 keep their one neutral message. */
 function asToolFailure(error: unknown): never {
   if (error instanceof ToolOutcomeError) throw error;
+  // S11-B4 (BR-112): the causal cutoff is a refusal before anything was read (DENIED), with the rule in its message.
+  if (error instanceof AiNativeCutoffRefused) throw new ToolRefusal(error.code, error.message.slice(0, 500));
   if (error instanceof AiNativeError && error.status < 500 || error instanceof AiNativeError && error.status === 503) {
     throw new ToolFailure(error.code, error.message.slice(0, 500));
   }
@@ -193,9 +203,15 @@ async function resolveContext(args: Record<string, unknown>, context: ToolExecut
 async function readBars(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const request = args as MarketReadBarsArguments;
   assertMarketPinned(request.binding_ref, context);
-  const { market } = services(readers);
+  const { market, analyses } = services(readers);
   let page;
   try {
+    // S11-B4 (BR-112): a causal task's raw bars stop at the cutoff (direct raw data, VS-G).
+    if (analyses.assertCausalCutoff && context.taskKind) {
+      const binding = await market.binding(actorOf(context), request.binding_ref);
+      await analyses.assertCausalCutoff(actorOf(context), context.sessionId ?? null, context.taskKind, binding, request.cursor ?? null,
+        Math.min(request.limit ?? MARKET_READ_BARS_DEFAULT_LIMIT, 2_048), null);
+    }
     page = await market.barsPage(actorOf(context), request.binding_ref, request.cursor, request.limit ?? MARKET_READ_BARS_DEFAULT_LIMIT);
   } catch (error) {
     asToolFailure(error);
@@ -212,7 +228,7 @@ async function readBars(args: Record<string, unknown>, context: ToolExecutionCon
     truncated, row_count: probe.rowsInline,
     ...(page.gaps.length > 0 ? { absence: { code: "MARKET_BARS_GAP", detail: `${page.gaps.length} gap(s) in this page; no bar was filled in.` } } : {}) });
   return { content: written.content, truncated, card,
-    summary: `Read ${probe.rowsInline} bars of ${page.binding_ref}${next ? `; more from ${next}` : ""}${page.gaps.length ? `; ${page.gaps.length} gap(s)` : ""}` };
+    summary: `Read ${probe.rowsInline} bars of ${page.binding_ref}${next ? `; more from ${next}` : ""}${page.gaps.length ? `; ${page.gaps.length} gap(s)` : ""}${causalNote(analyses, context)}` };
 }
 
 async function findEpisodes(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
@@ -240,7 +256,7 @@ async function findEpisodes(args: Record<string, unknown>, context: ToolExecutio
   const written = writeAnalysis(analysis, card);
   const c = set.counts;
   return { content: written.content, truncated: written.truncated, card,
-    summary: `Episodes: ${c.matched} matched of ${c.candidate} candidates, ${c.labeled} labeled, ${c.censored} censored, coverage ${set.coverage}` };
+    summary: `Episodes: ${c.matched} matched of ${c.candidate} candidates, ${c.labeled} labeled, ${c.censored} censored, coverage ${set.coverage}${causalNote(analyses, context)}` };
 }
 
 async function executeAnalysis(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
@@ -258,7 +274,7 @@ async function executeAnalysis(args: Record<string, unknown>, context: ToolExecu
   }
   const card = analysisReceiptOf(analysis, Date.now());
   const written = writeAnalysis(analysis, card);
-  return { content: written.content, truncated: written.truncated, card, summary: `Analysis ${analysis.analysis_id} ${spec.kind}: ${statusSentence(card)}` };
+  return { content: written.content, truncated: written.truncated, card, summary: `Analysis ${analysis.analysis_id} ${spec.kind}: ${statusSentence(card)}${causalNote(analyses, context)}` };
 }
 
 /** Registry entries (WORKSPACE scope: the MARKET pin is checked inside each executor). */

@@ -385,6 +385,12 @@ export const AiNativeMemoryErrorSchema = z.object({
     review_id: AiNativeReviewIdSchema.optional(),
     /* S10-B2 (BR-84): the core revision a CORE_REVISION_CONFLICT found (null when the alpha has none yet). */
     current_core_revision: AiNativeCoreRevisionIdSchema.nullable().optional(),
+    /* S11-B4 (BR-112): the evaluation scope revision an AI_NATIVE_SCOPE_REVISION_CONFLICT found (0 = none yet). */
+    current_scope_seq: z.number().int().nonnegative().max(2_147_483_647).optional(),
+    /* S11-B4 (BR-83): the gate an AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED refusal stopped at, and the egress class it checked. */
+    egress_gate: z.enum(["PROVIDER_NOT_ENABLED", "PROVIDER_NOT_CONNECTED", "EGRESS_DENIED", "EGRESS_CONSENT_REQUIRED", "PROVIDER_EXPORT_TRANSPORT_ABSENT",
+      "EXTERNAL_RECIPIENT_NOT_SUPPORTED"]).optional(),
+    egress_class: z.literal("WORKSPACE_REFERENCE").optional(),
   }).strict().optional(),
 }).strict();
 

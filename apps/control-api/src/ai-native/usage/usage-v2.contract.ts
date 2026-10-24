@@ -106,6 +106,45 @@ export const AiNativeActorUsageGetV1RequestSchema = z.object({
 }).strict();
 export const AiNativeActorUsageGetV1ResponseSchema = AiNativeActorUsageSummarySchema;
 
+/**
+ * S11-B4 (BR-101, A: §8): usage totals by the capability the codebase already
+ * has. `WORKSPACE` is answered only to an actor holding the existing Portal
+ * ADMIN role (the cross-user predicate of `mayActivateResearchAlpha` /
+ * `mayCancelAs`); anyone else asking for it gets their own sessions with
+ * `scope_reason: WORKSPACE_TOTALS_NOT_PERMITTED`. No new aggregate permission.
+ */
+export const AiNativeUsageTotalsSchema = z.object({
+  schema_version: z.literal("ai_native.usage_totals.v1"),
+  workspace_id: AiNativeWorkspaceIdSchema,
+  scope_requested: z.enum(["ACTOR", "WORKSPACE"]),
+  scope_applied: z.enum(["ACTOR", "WORKSPACE"]),
+  scope_reason: z.enum(["WORKSPACE_TOTALS_NOT_PERMITTED"]).nullable(),
+  from_utc_ms: UtcMsSchema,
+  to_utc_ms: UtcMsSchema,
+  sessions: z.number().int().nonnegative().max(200),
+  /** Distinct session owners counted (1 or 0 for ACTOR). */
+  actors: z.number().int().nonnegative().max(200),
+  availability: AiNativeUsageAvailabilitySchema,
+  counters: AiNativeUsageCountersSchema,
+  cost: AiNativeUsageCostSchema,
+  metrics: AiNativeUsageMetricsSchema,
+  complete: z.boolean(),
+  as_of_utc_ms: UtcMsSchema,
+}).strict().superRefine((value, context) => {
+  if ((value.scope_reason !== null) !== (value.scope_requested === "WORKSPACE" && value.scope_applied === "ACTOR")) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["scope_reason"], message: "a reason exactly when a workspace request is answered with the actor's own totals" });
+  }
+});
+
+/** S11-B4 (BR-101) `GET usage/totals?workspace_id&from_utc_ms&scope`. */
+export const AiNativeUsageTotalsGetV1RequestSchema = z.object({
+  workspace_id: AiNativeWorkspaceIdSchema,
+  from_utc_ms: z.coerce.number().int().nonnegative().max(MAX_SAFE).optional(),
+  scope: z.enum(["ACTOR", "WORKSPACE"]).default("ACTOR"),
+}).strict();
+export const AiNativeUsageTotalsGetV1ResponseSchema = AiNativeUsageTotalsSchema;
+export type AiNativeUsageTotals = z.infer<typeof AiNativeUsageTotalsSchema>;
+
 export type AiNativeReceiptFactsRow = z.infer<typeof AiNativeReceiptFactsRowSchema>;
 export type AiNativePricingSnapshot = z.infer<typeof AiNativePricingSnapshotSchema>;
 export type AiNativeActorUsageSummary = z.infer<typeof AiNativeActorUsageSummarySchema>;

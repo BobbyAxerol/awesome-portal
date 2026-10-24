@@ -55,7 +55,13 @@ export type AiNativeOperationId =
   /* S8-B1 (S8_COMMON routes S8-2…S8-4): session provider preference, egress consent create and revoke. */
   | "aiNativeSessionProviderSetV1"
   | "aiNativeEgressConsentCreateV1"
-  | "aiNativeEgressConsentRevokeV1";
+  | "aiNativeEgressConsentRevokeV1"
+  // S11-B5 (BR-76): start / stop the batch continuation.
+  | "aiNativeExperimentContinuationV1"
+  /* S11-B4 (BR-85, BR-112, BR-83): branch create, evaluation scope switch, capsule import. */
+  | "aiNativeSessionBranchCreateV1"
+  | "aiNativeEvaluationScopeSwitchV1"
+  | "aiNativeCapsuleImportCreateV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });

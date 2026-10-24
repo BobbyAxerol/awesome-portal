@@ -28,7 +28,9 @@ import {
   type AiNativeProposalDetail,
   type AiNativeProposalEdit,
 } from "./drafts.contract";
-import type { DraftRow, ProposalRow, ProposalStateRow, RevisionHeaderRow, RevisionRow } from "./drafts.store";
+import type { DraftRow, ProposalRow, ProposalStateRow, RevisionContractSummary, RevisionHeaderRow, RevisionRow } from "./drafts.store";
+/* S11-B1 (BR-59) */
+import { parseAlphaContract } from "./contract-parse";
 
 // --------------------------------------------------------------- bytes
 
@@ -202,6 +204,21 @@ export function decodeDraftsCursor(kind: DraftsCursor["k"], scope: string, curso
 
 // ------------------------------------------------------------ projections
 
+/** S11-B1 (BR-59): the summary stored with a new revision (state, typed reason, declared version label). */
+export function contractSummaryOf(text: string): RevisionContractSummary {
+  const parse = parseAlphaContract(text);
+  return { state: parse.state, reason_code: parse.reason_code, version_label: parse.version_label };
+}
+
+/** S11-B1 (BR-59): the header fields of a summary; a row stored before migration 159 reads NOT_PARSED (its bytes were not read here). */
+export function contractFieldsOf(summary: RevisionContractSummary | null | undefined): Pick<AiNativeDraftRevisionHeader, "version_label" | "contract_parse"> {
+  if (!summary) return { version_label: null, contract_parse: { state: "NOT_PARSED", reason_code: "CONTRACT_NOT_PARSED" } };
+  return {
+    version_label: summary.version_label,
+    contract_parse: { state: summary.state, reason_code: (summary.reason_code ?? null) as NonNullable<AiNativeDraftRevisionHeader["contract_parse"]>["reason_code"] },
+  };
+}
+
 export function toRevisionHeader(row: RevisionHeaderRow): AiNativeDraftRevisionHeader {
   return {
     revision_id: row.revision_id,
@@ -217,11 +234,14 @@ export function toRevisionHeader(row: RevisionHeaderRow): AiNativeDraftRevisionH
     author: row.author,
     author_note: row.author_note,
     created_at_utc_ms: row.created_at_utc_ms,
+    ...contractFieldsOf(row.contract_summary), // S11-B1 (BR-59)
   };
 }
 
 export function toRevision(row: RevisionRow): AiNativeDraftRevision {
-  return { ...toRevisionHeader(row), source_text: row.source_text, plot_binding: row.plot_binding };
+  // S11-B1 (BR-59): the bytes are at hand, so a row stored before migration 159 is read here instead of answering NOT_PARSED.
+  const summarized = row.contract_summary ? row : { ...row, contract_summary: contractSummaryOf(row.source_text) };
+  return { ...toRevisionHeader(summarized), source_text: row.source_text, plot_binding: row.plot_binding };
 }
 
 export const NOT_REGISTERED: AiNativeDraftRegistrationState = Object.freeze({ state: "NOT_REGISTERED", alpha_version_id: null, registration_id: null });

@@ -68,6 +68,7 @@ import {
 } from "../session.contract";
 import { AiNativeAnalysisService, AnalysisAllowanceExhausted, AnalysisResourceUnavailable } from "./analysis.service";
 import { AiNativeMarketContextService, MarketRangeUnavailable, MarketSourceUnavailable } from "./market-context.service";
+import { AiNativeCutoffRefused } from "../context/cutoff"; // S11-B4 (BR-112)
 
 interface AiNativeAnalysisHttpRequest extends FastifyRequest {
   portalUser: PortalUser;
@@ -96,6 +97,8 @@ export function analysisErrorDetails(exception: AiNativeError): Record<string, u
   if (exception instanceof AnalysisAllowanceExhausted) {
     return { interaction_id: exception.interactionId, next_action_id: exception.nextActionId, estimate: exception.estimate };
   }
+  // S11-B4 (BR-112): the facts of a causal cutoff refusal (rule, cutoff, interval, the requested end or label cutoff, the scope).
+  if (exception instanceof AiNativeCutoffRefused) return { cutoff: exception.facts };
   return null;
 }
 

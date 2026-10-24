@@ -42,6 +42,8 @@ import {
   AiNativeUpstreamGatesSchema,
   AiNativeUpstreamParseSchema,
   AiNativeValidationSchema,
+  /* S11-B1 (BR-61) */ AiNativeValidationLatestSchema,
+  /* S11-B1 */ type AiNativeValidationLatest,
   type AiNativeValidation,
   type AiNativeValidationCreateRequest,
   type AiNativeValidationOutcome,
@@ -50,6 +52,9 @@ import { aiNativeDigestOfHex, etagOfAuthoring, mapUpstreamError, upstreamHex } f
 import { AI_NATIVE_AUTHORING_STORE, authoringNotReadable, type AiNativeAuthoringStore, type ValidationRow } from "./authoring.store";
 import { AiNativeAuthoringInvalidation } from "./authoring.invalidation";
 import { AiNativePreviewService } from "./preview.service";
+/* S11-B1 (F7-03) */
+import { authoringAffordances } from "./authoring.affordances";
+import type { AiNativeActionAffordance } from "../session.contract";
 
 export const VALIDATION_CREATE_OPERATION_ID = "aiNativeAuthoringValidationCreateV1";
 /** Q-08 short form: shown for registered bytes (the registered version's analysis digest is not readable scope-only). */
@@ -269,6 +274,68 @@ export class AiNativeValidationService implements AiNativeDraftValidationLookup 
       const registration = await tx.registrationByDigest(actor.workspaceId, revision.source_digest);
       return { revision_id: revision.revision_id, source_digest: revision.source_digest, validation: latest ? toValidation(latest, this.clock.now()) : null, registration_id: registration?.registration_id ?? null };
     });
+  }
+
+  /**
+   * S11-B1 (BR-61, F7-17): `GET authoring/validations?draft_id&revision_id`.
+   * The newest record on the revision's exact bytes (FAIL / EXPIRED read again
+   * after a reload) and the newest record of the draft on other bytes as a
+   * fact; a record on older bytes is never returned as the revision's own.
+   */
+  async latestForRevision(actor: AuthoringActor, draftId: string, revisionId: string | null): Promise<AiNativeValidationLatest> {
+    const now = this.clock.now();
+    const facts = await this.store.withActor(actor, "read", async (tx) => {
+      const draft = await tx.drafts.getDraft(draftId);
+      if (!draft || draft.workspace_id !== actor.workspaceId) throw authoringNotReadable();
+      const head = await tx.drafts.headRevision(draftId);
+      const revision = revisionId ? await tx.drafts.getRevision(revisionId) : head;
+      if (!revision || revision.draft_id !== draftId) throw authoringNotReadable();
+      const [onBytes] = await tx.validationsByDigest(actor.workspaceId, revision.source_digest, 1);
+      const ofDraft = await tx.latestValidationOfDraft(draftId);
+      return { revision, onBytes: onBytes ?? null, other: ofDraft && ofDraft.source_digest !== revision.source_digest ? ofDraft : null };
+    });
+    const body = {
+      schema_version: "ai_native.validation_latest.v1" as const,
+      draft_id: draftId,
+      revision_id: facts.revision.revision_id,
+      source_digest: facts.revision.source_digest,
+      axis: validationAxisOf(facts.onBytes, facts.onBytes ? null : facts.other, now),
+      validation: facts.onBytes ? toValidation(facts.onBytes, now) : null,
+      other_bytes: facts.other ? { validation_id: facts.other.validation_id, revision_id: facts.other.revision_id, source_digest: facts.other.source_digest,
+        outcome: facts.other.outcome, created_at_utc_ms: facts.other.created_at_utc_ms } : null,
+      as_of_utc_ms: now,
+    };
+    const etag = etagOfAuthoring("vallatest", [draftId, body.revision_id, body.axis, body.validation?.etag ?? null, body.other_bytes?.validation_id ?? null, actor.actorUserId]);
+    return AiNativeValidationLatestSchema.parse({ ...body, etag });
+  }
+
+  /**
+   * S11-B1 (F7-03): the agent path's Check candidate / Register prerequisites
+   * of a draft's head, computed by the same pure gates the snapshot publishes
+   * to the UI (`authoringAffordances`). Read only: both actions stay the
+   * user's clicks, because upstream Import signs its analyser principal from
+   * the Portal user of the request (BR-52, proposal in the S11-B1 as-built).
+   */
+  async prerequisites(actor: AuthoringActor, draftId: string): Promise<{ head_revision_id: string; head_digest: string; check: AiNativeActionAffordance; register: AiNativeActionAffordance }> {
+    const facts = await this.store.withActor(actor, "read", async (tx) => {
+      const draft = await tx.drafts.getDraft(draftId);
+      if (!draft || draft.workspace_id !== actor.workspaceId) throw authoringNotReadable();
+      const head = await tx.drafts.headRevision(draftId);
+      if (!head) throw authoringNotReadable();
+      const registration = await tx.registrationByDigest(actor.workspaceId, head.source_digest);
+      return { draft, head, registered: registration && registration.draft_id === draftId ? registration.alpha_version_id : null };
+    });
+    const validation = await this.headFacts(actor, { draft_id: draftId, source_digest: facts.head.source_digest });
+    const rows = authoringAffordances({
+      contextRevision: 0, previewEnabled: false, authoringEnabled: true, mode: null, marketPinned: false, chartCurrentPreviewId: null,
+      draft: { draft_id: draftId, head_revision_id: facts.head.revision_id, head_digest: facts.head.source_digest, owned: facts.draft.owner_user_id === actor.actorUserId,
+        registered_alpha_version_id: facts.registered },
+      validation: { axis: validation.axis, validation_id: validation.record?.validation_id ?? null, gate_receipt_id: validation.record?.gate_receipt_id ?? null,
+        statement: validation.record?.statement ?? null },
+    });
+    const check = rows.find((row) => row.action_id === "authoring.validate")!;
+    const register = rows.find((row) => row.action_id === "alpha.register_draft")!;
+    return { head_revision_id: facts.head.revision_id, head_digest: facts.head.source_digest, check, register };
   }
 
   /** `AI_NATIVE_DRAFT_VALIDATION_LOOKUP` (DX-124): the derived axis of a head (never CHECKING, a browser state). */

@@ -20,6 +20,12 @@
  * and CANCELLED, which the progress read's `current.effective_status` also
  * carries (`RS/progress.service.ts:153`; DX-S6-B2-2).
  *
+ * S11-B3 (BR-80 AI side, F14-05): with the run status projector bound, an
+ * ADMITTED command whose stored projection is terminal (observed on an
+ * earlier command read; terminal statuses never revert) counts inactive
+ * without a live read, so the verdict's cost follows the actor's live runs,
+ * not their whole history. Any other command is read live as before.
+ *
  * What it never does: read a manual run or anything outside the actor's own
  * AI commands, hold a slot, write a row (callers append the `pcr_` receipt
  * inside their transaction), keep the PortalUser (an argument of one call;
@@ -27,7 +33,7 @@
  * actors or manual jobs (that is the upstream queue's job, BR-74, BR-12).
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../../config";
 import type { PortalUser } from "../../../domain";
@@ -40,6 +46,7 @@ import type { AiNativeDispatchPacing, AiNativePacingVerdict } from "../experimen
 import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "../experiments.store";
 import { raceDeadline, scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "./run-admission.port";
+import { AiNativeRunStatusProjector } from "./run-status.projection"; // S11-B3 (BR-80)
 
 export type PacingConfig = Partial<Pick<ControlApiConfig, "AI_NATIVE_BATCH_MAX_ACTIVE" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>;
 
@@ -84,6 +91,8 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: PacingConfig,
     @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: AiNativeRunAdmission,
+    /* S11-B3 (BR-80): absent → every ADMITTED command is read live (S6 behaviour). */
+    @Optional() @Inject(AiNativeRunStatusProjector) private readonly projector: Pick<AiNativeRunStatusProjector, "latestOf"> | null = null,
   ) {}
 
   async verdict(user: PortalUser, actor: DispatchActor, signal: AbortSignal): Promise<AiNativePacingVerdict> {
@@ -98,6 +107,8 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
       return { commands, states: commands.length > 0 ? await tx.commandStates(commands.map((row) => row.command_id)) : [] };
     });
     const scope = scopeOf(actor);
+    // S11-B3 (BR-80): stored terminal projections of the actor's commands (one bounded read; an unreadable store reads everything live).
+    const stored = this.projector ? await this.projector.latestOf(actor.workspaceId, facts.commands.map((row) => row.command_id)) : new Map<string, never>();
     const observations = await Promise.all(facts.commands.map(async (command): Promise<{ run: AiNativePacingActiveRun; active: boolean; unreadable: boolean } | null> => {
       const latest = latestStateOf(command.command_id, facts.states);
       if (!latest) return null;
@@ -111,6 +122,10 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
           : null;
       }
       const base = { command_id: command.command_id, run_id: runId, state };
+      const projected = stored.get(command.command_id);
+      if (projected && projected.terminal && projected.run_id === runId) {
+        return { run: { ...base, native_status: projected.native_status, observed_at_utc_ms: projected.observed_at_utc_ms }, active: false, unreadable: false };
+      }
       if (runId === null || command.runtime !== this.admission.runtime || signal.aborted) {
         return { run: { ...base, native_status: null, observed_at_utc_ms: null }, active: true, unreadable: true };
       }

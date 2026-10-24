@@ -102,6 +102,9 @@ import { AI_NATIVE_ANALYSIS_STORE } from "./analysis/analysis.store";
 import { AI_NATIVE_ANALYSIS_TOOL_SERVICES, type AiNativeAnalysisToolServices } from "./analysis/analysis.tools";
 import { AiNativeAnalysisGovernor } from "./analysis/governor.service";
 import { LocalSubprocessRunner } from "./analysis/local-runner";
+import { FileStagingAnalysisTransport } from "./analysis/file-transport"; // S11-B3 (BR-36)
+// S11-B3 (F14-05): the run status projection store and its projector (taken optionally by the command read and the pacing service).
+import { AI_NATIVE_RUN_STATUS_STORE, AiNativeRunStatusProjector, AiNativeRunStatusRepository } from "./experiments/dispatch/run-status.projection";
 import { AiNativeMarketContextService } from "./analysis/market-context.service";
 import { AiNativeAnalysisOutboxService } from "./analysis/outbox.service";
 // S4-B1: workspace drafts, revisions, proposals and restore (migration 149).
@@ -219,6 +222,16 @@ import { AI_NATIVE_TASK_STOP_HOOK } from "./analysis/analysis.ports";
 import { AiNativeExperimentEvents } from "./experiments/experiments.events";
 import { AiNativeContextV1EnabledGuard, AiNativeViewSelectionController } from "./experiments/view-selection.controller";
 import { AI_NATIVE_VIEW_SELECTION_READER, AiNativeViewSelectionService } from "./experiments/view-selection.service";
+// S11-B5 (BR-76): the batch continuation service (its route sits on the route 12 controller).
+import { AiNativeBatchContinuationService } from "./experiments/dispatch/continuation.service";
+// S11-B1 (BR-115): the drafts port of an ANALYSIS origin, over the S3 analysis read.
+import { analysisLookupOver } from "./drafts/analysis-origin";
+import { AI_NATIVE_DRAFT_ANALYSIS_LOOKUP } from "./drafts/drafts.ports";
+// S11-B4 (BR-85, BR-112, BR-83): research branches, evaluation scopes (the cutoff reader of the analysis service), capsule import.
+import { AiNativeBranchesController, AiNativeBranchesEnabledGuard, AiNativeEvaluationScopeController } from "./branches/branches.controller";
+import { AiNativeBranchesService } from "./branches/branches.service";
+import { AiNativeCapsuleImportEnabledGuard, AiNativeCapsuleImportsController } from "./capsules/capsules.controller";
+import { AI_NATIVE_EVALUATION_SCOPE } from "./context/cutoff";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -244,7 +257,9 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S8-D1 controllers (S8-6 behind the usage v2 flag).
   AiNativeUsageController,
   // S10-B1 controllers (the view-context selection behind the context v1 flag).
-  AiNativeViewSelectionController];
+  AiNativeViewSelectionController,
+  // S11-B4 controllers (branches behind the branches + context v1 flags, the evaluation scope behind context v1, capsule import behind its flag).
+  AiNativeBranchesController, AiNativeEvaluationScopeController, AiNativeCapsuleImportsController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -341,7 +356,11 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
       config.FEATURE_AI_NATIVE === "true" && (config.FEATURE_AI_NATIVE_ANALYSIS === "true" || config.FEATURE_AI_NATIVE_PREVIEW === "true")
         && config.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER === "true"
         ? new LocalSubprocessRunner(config, ingest)
-        : new UnavailableAnalysisTransport(),
+        // S11-B3 (BR-36, DX-S11-B3-1): the file staging transport when an artifact root is shared; available only with a fresh worker heartbeat.
+        : config.FEATURE_AI_NATIVE === "true" && (config.FEATURE_AI_NATIVE_ANALYSIS === "true" || config.FEATURE_AI_NATIVE_PREVIEW === "true")
+          && config.AI_NATIVE_ARTIFACT_ROOT !== ""
+          ? new FileStagingAnalysisTransport(config, ingest)
+          : new UnavailableAnalysisTransport(),
     inject: [CONTROL_API_CONFIG, AiNativeAnalysisIngestService],
   },
   AiNativeAnalysisService,
@@ -503,6 +522,26 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeViewSelectionService,
   { provide: AI_NATIVE_VIEW_SELECTION_READER, useExisting: AiNativeViewSelectionService },
   AiNativeContextV1EnabledGuard,
+  /* S11-B3 (F14-05, BR-80): the run status projection over migration 160; the command read stores and publishes it, pacing skips a live
+     read for a stored terminal status. */
+  AiNativeRunStatusRepository,
+  { provide: AI_NATIVE_RUN_STATUS_STORE, useExisting: AiNativeRunStatusRepository },
+  AiNativeRunStatusProjector,
+  // S11-B5 (BR-76): START / STOP of the batch continuation (`POST experiments/{id}/continuation`, dispatch + batch flags).
+  AiNativeBatchContinuationService,
+  /* S11-B1 (BR-115): the analysis read a draft origin ANALYSIS resolves through (taken optionally by the drafts service; its own
+     session-owner check and preview-row refusal apply). */
+  {
+    provide: AI_NATIVE_DRAFT_ANALYSIS_LOOKUP,
+    useFactory: (analyses: AiNativeAnalysisService) => analysisLookupOver(analyses),
+    inject: [AiNativeAnalysisService],
+  },
+  /* S11-B4 (BR-85, BR-112, BR-83): the branch / scope service (also the evaluation scope reader the analysis service takes optionally for
+     the causal cutoff refusal) and the two flag guards. */
+  AiNativeBranchesService,
+  { provide: AI_NATIVE_EVALUATION_SCOPE, useExisting: AiNativeBranchesService },
+  AiNativeBranchesEnabledGuard,
+  AiNativeCapsuleImportEnabledGuard,
 ];
 
 /**

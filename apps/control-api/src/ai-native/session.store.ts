@@ -347,6 +347,61 @@ export interface AiNativeTx {
   usageAttemptsOfSessions(sessionIds: readonly string[]): Promise<UsageAttemptRow[]>;
   /** The owner's sessions in a workspace active at or after `fromUtcMs`, newest activity first. */
   actorUsageSessions(workspaceId: string, ownerUserId: string, fromUtcMs: number, limit: number): Promise<UsageSessionRef[]>;
+
+  // S11-B4 (BR-85, BR-112, BR-101; migration 161): research branches, evaluation scope revisions and the workspace usage read.
+  // Optional: a store without them answers the S10 behaviour (no branch, CAUSAL default, actor usage only).
+  /** Append-only; one row per child session (UNIQUE), the parent turn of the parent session (target guard). */
+  insertBranch?(row: BranchRow): Promise<void>;
+  /** The branch whose child is `sessionId`, or null for a session that is no branch child. */
+  branchOfSession?(sessionId: string): Promise<BranchRow | null>;
+  /** Branches whose parent is `sessionId`, newest first. */
+  branchesOfParent?(sessionId: string, limit: number): Promise<BranchRow[]>;
+  /** Append-only; gapless `seq` per session (UNIQUE = the CAS of a switch). */
+  insertEvaluationScope?(row: EvaluationScopeRow): Promise<void>;
+  /** Scope revisions of a session, newest first (seq DESC). */
+  evaluationScopes?(sessionId: string, limit: number): Promise<EvaluationScopeRow[]>;
+  /** Every session of a workspace active at or after `fromUtcMs`, newest activity first (only for an actor holding the totals capability). */
+  workspaceUsageSessions?(workspaceId: string, fromUtcMs: number, limit: number): Promise<Array<UsageSessionRef & { owner_user_id: string }>>;
+}
+
+/**
+ * S11-B4 (BR-85, migration 161): one research branch. A child session starts
+ * from a settled turn of its parent; exposure of the parent up to
+ * `parent_through_utc_ms` is inherited by every read of the child (never
+ * copied, never reset). `depth` = 1 under a root session, ≤ 8.
+ */
+export interface BranchRow {
+  branch_id: string;
+  workspace_id: string;
+  parent_session_id: string;
+  parent_turn_id: string;
+  parent_checkpoint_id: string | null;
+  parent_context_revision: number;
+  parent_through_utc_ms: number;
+  child_session_id: string;
+  root_session_id: string;
+  depth: number;
+  created_by: string;
+  reason: string | null;
+  created_at_utc_ms: number;
+}
+
+/**
+ * S11-B4 (BR-112, migration 161): one evaluation scope revision of a session.
+ * A session without a row is CAUSAL; a switch to RETROSPECTIVE appends a
+ * revision and never deletes exposure. A branch child of a RETROSPECTIVE
+ * parent starts with an inherited RETROSPECTIVE row (a branch never resets).
+ */
+export interface EvaluationScopeRow {
+  scope_id: string;
+  workspace_id: string;
+  session_id: string;
+  seq: number;
+  mode: "CAUSAL" | "RETROSPECTIVE";
+  inherited_from_branch_id: string | null;
+  reason: string;
+  actor_user_id: string;
+  created_at_utc_ms: number;
 }
 
 /** S8-D1 (DX-246): one `usage_receipt_facts` row (migration 156); the shape of `AiNativeReceiptFactsRowSchema`. */

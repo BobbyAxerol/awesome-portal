@@ -67,12 +67,13 @@ import {
   AiNativeAuthoringSourcesListV1RequestSchema,
   AiNativeAuthoringValidationCreateV1RequestSchema,
   AiNativeAuthoringValidationGetV1RequestSchema,
+  /* S11-B1 (BR-61) */ AiNativeAuthoringValidationLatestGetV1RequestSchema,
   AiNativePreviewCreateV1RequestSchema,
   AiNativePreviewGetV1RequestSchema,
   AiNativePreviewListV1RequestSchema,
 } from "./authoring.contract";
 import { AuthoringUpstreamRefused, etagOfAuthoring } from "./authoring.logic";
-import { AiNativePreviewService } from "./preview.service";
+import { AiNativePreviewService, /* S11-B1 (BR-60) */ PreviewPinsRequired } from "./preview.service";
 import { AiNativeRegistrationService } from "./registration.service";
 import { AiNativeSourcesService } from "./sources.service";
 import { AiNativeValidationService } from "./validation.service";
@@ -114,6 +115,7 @@ export class AiNativeAuthoringEnabledGuard implements CanActivate {
 /** The typed `details` of an authoring refusal, or null (upstream native code / status, retry, range, head facts). */
 export function authoringErrorDetails(exception: AiNativeError): Record<string, unknown> | null {
   if (exception instanceof AuthoringUpstreamRefused) return { native_code: exception.nativeCode, native_status: exception.nativeStatus };
+  if (exception instanceof PreviewPinsRequired) return exception.details(); // S11-B1 (BR-60)
   return analysisErrorDetails(exception) ?? draftsErrorDetails(exception);
 }
 
@@ -243,6 +245,15 @@ export class AiNativeAuthoringController extends AuthoringControllerBase {
     if (!parsed.success) this.invalid();
     const { validation, replayed } = await this.validations.create(request.portalUser, this.actor(request), parsed.data, this.requestId(request));
     return sendWrite(reply, replayed ? 200 : 201, validation);
+  }
+
+  /* S11-B1 (BR-61): the latest record of one revision, bound to its bytes (FAIL / EXPIRED survive a reload). */
+  @Get("authoring/validations")
+  async latestValidation(@Req() request: AiNativeAuthoringHttpRequest, @Res() reply: FastifyReply, @Query() rawQuery: unknown) {
+    const query = AiNativeAuthoringValidationLatestGetV1RequestSchema.safeParse(rawQuery ?? {});
+    if (!query.success) this.invalid();
+    const latest = await this.validations.latestForRevision(this.actor(request), query.data.draft_id, query.data.revision_id ?? null);
+    return sendTagged(reply, request, latest.etag, latest);
   }
 
   @Get("authoring/validations/:validationId")

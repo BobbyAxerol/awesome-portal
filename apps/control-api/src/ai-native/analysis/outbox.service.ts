@@ -17,6 +17,11 @@
  * hold a transaction across a bar read or a publish, or run while
  * `FEATURE_AI_NATIVE` is off or both `FEATURE_AI_NATIVE_ANALYSIS` and
  * (S4-B2) `FEATURE_AI_NATIVE_PREVIEW` are off.
+ *
+ * S11-B3 (F14-04, BR-36): each pass (the existing cadence: the 5 s sweep
+ * timer and every wake-up) also lets the transport ingest what its runners
+ * reported (`poll`) and stops the processes this replica holds whose attempt
+ * has a stored cancel request — no new timer, no new executor.
  */
 
 import { randomBytes } from "node:crypto";
@@ -45,11 +50,14 @@ import { AI_NATIVE_ANALYSIS_STORE, TERMINAL_ANALYSIS_STATUSES, type AiNativeAnal
 import { firstInvalidBar } from "./episodes.engine";
 import { AiNativeAnalysisGovernor } from "./governor.service";
 import { AiNativeMarketContextService } from "./market-context.service";
+import { workerLabelCutoff } from "../context/cutoff"; // S11-B4 (F6-13)
 
 export const AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_ANALYSIS_SWEEP_MS = 5_000;
 
-export type DispatchConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_PREVIEW">>;
+export type DispatchConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_PREVIEW">>
+  /* S11-B4 (F6-13): context v1 carries the cutoff rule into the job's label bound. */
+  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1">>;
 
 @Injectable()
 export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -110,6 +118,8 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
           this.again = false;
           // S10-B1 (BR-40): an attempt the lease sweep failed is announced like any other transition.
           for (const attemptId of await this.governor.sweep()) await this.ingest.announce(attemptId);
+          await this.transport.poll?.().catch((error: unknown) => this.logger.warn(`transport poll failed: ${error instanceof Error ? error.message : "unknown"}`)); // S11-B3 (BR-36)
+          await this.honourCancelRequests(); // S11-B3 (F14-04)
           for (;;) {
             const now = this.clock.now();
             const [row] = await this.store.withSystem((tx) => tx.claimOutbox(this.owner, 1, now - AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS, now));
@@ -125,6 +135,16 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
       return published;
     })();
     return this.running;
+  }
+
+  /** S11-B3 (F14-04): stop every process this replica holds whose attempt has a durable cancel request (idempotent per process). */
+  async honourCancelRequests(): Promise<number> {
+    const live = this.transport.liveAttempts?.() ?? [];
+    if (live.length === 0 || !this.transport.cancel) return 0;
+    const requests = await this.store.withSystem((tx) => tx.cancelRequestsOf(live));
+    let stopped = 0;
+    for (const request of requests) if (this.transport.cancel(request.attempt_id, request.reason_code)) stopped += 1;
+    return stopped;
   }
 
   private async dispatch(row: JobOutboxRow): Promise<"PUBLISHED" | "NO_CAPACITY" | "SKIPPED" | "FAILED"> {
@@ -188,12 +208,14 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     const spec = analysis.spec;
     let bars: AiNativeAnalysisJob["bars"] = null;
     let cutoff = spec.cutoff_utc_ms;
+    let intervalMs: number | null = null; // S11-B4 (F6-13)
     if (spec.inputs.binding_ref !== null) {
       const binding = await this.store.withSystem(async (tx) => (await tx.getBinding(spec.inputs.binding_ref!))?.body ?? null);
       if (!binding || binding.workspace_id !== analysis.workspace_id) throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "binding missing", 422);
       const scan = await this.market.scan(binding, spec.inputs.cursor_from, spec.inputs.max_bars);
       if (firstInvalidBar(scan.bars)) throw new AiNativeError("ANALYSIS_INPUT_BARS_INVALID", "inconsistent bar", 422);
       cutoff = cutoff ?? binding.cutoff_utc_ms;
+      intervalMs = binding.interval_ms; // S11-B4 (F6-13)
       bars = {
         binding_ref: binding.binding_ref,
         source_kind: binding.source_kind,
@@ -220,7 +242,9 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
       workspace_id: analysis.workspace_id,
       spec,
       labels_allowed: analysis.labels_allowed,
-      cutoff_utc_ms: cutoff,
+      // S11-B4 (F6-13, DX-S11-B4): the worker admits a label whose forward bar OPENS at or before this bound, so with context v1 it
+      // receives cutoff − interval and applies t_open + interval ≤ cutoff (the TypeScript engine's rule); off, the S10 value.
+      cutoff_utc_ms: this.config.FEATURE_AI_NATIVE_CONTEXT_V1 === "true" ? workerLabelCutoff(cutoff, intervalMs) : cutoff,
       seed: spec.seed,
       bars,
       budget: {

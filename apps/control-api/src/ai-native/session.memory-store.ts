@@ -35,6 +35,8 @@ import {
 import type { ExposureRow } from "./session.store";
 // S8-D1 (DX-246, DX-248)
 import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow } from "./session.store";
+// S11-B4 (BR-85, BR-112; migration 161)
+import type { BranchRow, EvaluationScopeRow } from "./session.store";
 import { AiNativeError } from "./ai-native.error";
 import { newAiNativeId } from "./ids";
 import { invalidationFor } from "./invalidation";
@@ -57,6 +59,9 @@ interface MemoryState {
   exposures?: ExposureRow[];
   /** S8-D1 usage receipt facts (append-only, migration 156). */
   usage_facts?: UsageReceiptFactsRow[];
+  /** S11-B4 research branches and evaluation scope revisions (append-only, migration 161). */
+  branches?: BranchRow[];
+  evaluation_scopes?: EvaluationScopeRow[];
 }
 
 function emptyState(): MemoryState {
@@ -358,6 +363,36 @@ export class AiNativeMemoryStore implements AiNativeStore {
           .sort((left, right) => right.last_activity_at - left.last_activity_at || (right.session_id > left.session_id ? 1 : -1))
           .slice(0, limit)
           .map((row) => ({ session_id: row.session_id, last_activity_at: row.last_activity_at })),
+
+      // S11-B4 (BR-85, BR-112, BR-101): migration 161 rules a test can observe (one branch per child, gapless scope seq, append-only).
+      insertBranch: async (row) => {
+        const branches = (s().branches ??= []);
+        if (branches.some((item) => item.branch_id === row.branch_id || item.child_session_id === row.child_session_id)) throw new Error("duplicate branch");
+        const parent = s().sessions[row.parent_session_id];
+        const turn = s().turns[row.parent_turn_id];
+        if (!parent || parent.workspace_id !== row.workspace_id || !turn || turn.session_id !== row.parent_session_id || row.depth < 1 || row.depth > 8) {
+          throw new Error("branch outside the target guard");
+        }
+        branches.push(clone(row));
+      },
+      branchOfSession: async (sessionId) => clone((s().branches ?? []).find((row) => row.child_session_id === sessionId) ?? null),
+      branchesOfParent: async (sessionId, limit) =>
+        clone((s().branches ?? []).filter((row) => row.parent_session_id === sessionId)
+          .sort((left, right) => right.created_at_utc_ms - left.created_at_utc_ms || (right.branch_id > left.branch_id ? 1 : -1))
+          .slice(0, limit)),
+      insertEvaluationScope: async (row) => {
+        const scopes = (s().evaluation_scopes ??= []);
+        if (scopes.some((item) => item.scope_id === row.scope_id || (item.session_id === row.session_id && item.seq === row.seq))) throw new Error("duplicate scope seq");
+        scopes.push(clone(row));
+      },
+      evaluationScopes: async (sessionId, limit) =>
+        clone((s().evaluation_scopes ?? []).filter((row) => row.session_id === sessionId).sort((left, right) => right.seq - left.seq).slice(0, limit)),
+      workspaceUsageSessions: async (workspaceId, fromUtcMs, limit) =>
+        Object.values(s().sessions)
+          .filter((row) => row.workspace_id === workspaceId && row.last_activity_at >= fromUtcMs)
+          .sort((left, right) => right.last_activity_at - left.last_activity_at || (right.session_id > left.session_id ? 1 : -1))
+          .slice(0, limit)
+          .map((row) => ({ session_id: row.session_id, owner_user_id: row.owner_user_id, last_activity_at: row.last_activity_at })),
     };
   }
 }

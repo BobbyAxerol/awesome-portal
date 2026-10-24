@@ -15,7 +15,7 @@ import type { AiNativeExperimentsTx } from "../experiments/experiments.store";
 import type { AiNativeProfileMemoryStore } from "../profile/profile.memory-store";
 import type { AiNativeProfileTx } from "../profile/profile.repository";
 import type { AiNativeMemoryStore as SessionMemoryStore } from "../session.memory-store";
-import type { AiNativeCapsulesStore, AiNativeCapsulesTx, AiNativeCapsulesUnit, CapsuleExportRow } from "./capsules.repository";
+import type { AiNativeCapsulesStore, AiNativeCapsulesTx, AiNativeCapsulesUnit, CapsuleExportRow, CapsuleImportRow } from "./capsules.repository";
 
 const clone = <T>(value: T): T => structuredClone(value);
 
@@ -23,6 +23,8 @@ type MemoryStatementSource<X> = { tx(): X; state: unknown };
 
 export class AiNativeCapsulesMemoryStore implements AiNativeCapsulesStore {
   rows: CapsuleExportRow[] = [];
+  /** S11-B4 (BR-83): append-only imports (migration 161). */
+  imports: CapsuleImportRow[] = [];
 
   constructor(
     readonly sessions: SessionMemoryStore,
@@ -34,7 +36,7 @@ export class AiNativeCapsulesMemoryStore implements AiNativeCapsulesStore {
     return this.sessions.withActor({ actorUserId: scope.actorUserId }, mode, async (session) => {
       const profiles = this.profiles as unknown as MemoryStatementSource<AiNativeProfileTx>;
       const experiments = this.experiments as unknown as MemoryStatementSource<AiNativeExperimentsTx>;
-      const saved = { profiles: clone(profiles.state), experiments: clone(experiments.state), rows: clone(this.rows) };
+      const saved = { profiles: clone(profiles.state), experiments: clone(experiments.state), rows: clone(this.rows), imports: clone(this.imports) };
       try {
         if (!(await session.isMember(scope.workspaceId, scope.actorUserId))) {
           throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
@@ -44,6 +46,7 @@ export class AiNativeCapsulesMemoryStore implements AiNativeCapsulesStore {
         profiles.state = saved.profiles;
         experiments.state = saved.experiments;
         this.rows = saved.rows;
+        this.imports = saved.imports;
         throw error;
       }
     });
@@ -57,6 +60,18 @@ export class AiNativeCapsulesMemoryStore implements AiNativeCapsulesStore {
         this.rows.push(clone(row));
       },
       getCapsule: async (capsuleId) => clone(this.rows.find((row) => row.capsule_id === capsuleId) ?? null),
+      // S11-B4 (BR-116, BR-83): the scope-only list and the imports, with the migration 161 rules a test can observe.
+      listCapsules: async (sessionId, actorUserId, before, limit) =>
+        clone(this.rows.filter((row) => row.session_id === sessionId && row.actor_user_id === actorUserId)
+          .filter((row) => !before || row.created_at_utc_ms < before.createdAtUtcMs || (row.created_at_utc_ms === before.createdAtUtcMs && row.capsule_id < before.capsuleId))
+          .sort((left, right) => right.created_at_utc_ms - left.created_at_utc_ms || (right.capsule_id > left.capsule_id ? 1 : -1))
+          .slice(0, limit)),
+      insertImport: async (row) => {
+        if (this.imports.some((item) => item.import_id === row.import_id)) throw new Error("duplicate import");
+        if (row.trust !== "UNTRUSTED_REFERENCE_DATA" || row.refs.length !== row.ref_count) throw new Error("import outside the CHECK");
+        this.imports.push(clone(row));
+      },
+      getImport: async (importId) => clone(this.imports.find((row) => row.import_id === importId) ?? null),
     };
   }
 }

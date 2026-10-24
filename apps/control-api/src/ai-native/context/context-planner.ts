@@ -51,6 +51,9 @@ import { runtimeRouteOf, selectPacks } from "./packs/select";
 // S10-B2 (BR-30, BR-31)
 import { exposureFactsOf, exposurePurposeOf, type ExposurePurpose } from "../profile/exposure.service";
 import type { AiNativeContextRef, AiNativeProfileRefTarget, AiNativeReadGroup } from "../session.contract";
+// S11-B4 (BR-85, BR-112)
+import { scopeIn } from "../branches/branches.read";
+import { AI_NATIVE_CUTOFF_RULE, CAUSAL_TASK_KINDS } from "./cutoff";
 
 /** DI token of the planner (the message service takes it optionally: absent = ANX-01 compile). */
 export const AI_NATIVE_CONTEXT_PLANNER = Symbol("AI_NATIVE_CONTEXT_PLANNER");
@@ -93,6 +96,8 @@ export function promptExposureRows(input: {
   sourceKind: "REAL" | "FIXTURE";
   purpose: ExposurePurpose;
   newId: () => string;
+  /* S11-B4 (BR-85): the branch the session is the child of; absent → NO_BRANCH_OBJECT. */
+  branchId?: string | null;
 }): ExposureRow[] {
   return input.sources.map((source) => ({
     exposure_id: input.newId(),
@@ -111,7 +116,7 @@ export function promptExposureRows(input: {
     lane_state: null,
     delivered_at_utc_ms: input.deliveredAtUtcMs,
     policy: "EXPOSURE_REQUIRES_REVIEW" as const,
-    facts: exposureFactsOf(source.ref, input.purpose, "REF_IDENTITY"),
+    facts: exposureFactsOf(source.ref, input.purpose, "REF_IDENTITY", input.branchId ?? null),
   }));
 }
 
@@ -145,7 +150,9 @@ export interface PreparedAttemptContext {
   compaction: { state: CompactionState; reason: string; checkpoint_id: string | null; dropped_turns: number };
   pending: { checkpoint_id: string; payload: CompactionPayload; sources: ExposureRow[] } | null;
   /** S10-B2 (BR-30, BR-31): the PROMPT sources of this attempt, its purpose and the deployment's source kind. */
-  exposure: { prompt: Array<{ group: AiNativeReadGroup; ref: AiNativeProfileRefTarget }>; purpose: ExposurePurpose; sourceKind: "REAL" | "FIXTURE" };
+  exposure: { prompt: Array<{ group: AiNativeReadGroup; ref: AiNativeProfileRefTarget }>; purpose: ExposurePurpose; sourceKind: "REAL" | "FIXTURE";
+    /* S11-B4 (BR-85): the branch of the session when it is a branch child (stamped into PROMPT / SUMMARY facts). */
+    branchId?: string | null };
 }
 
 /** The previous compaction as stored, verified against its own digest (a payload that does not verify is never delivered or chained). */
@@ -287,6 +294,13 @@ export class AiNativeContextPlanner {
       ? { ref_kind: "UI_SELECTION" as const, view_context_id: selected.view_context_id, experiment_id: selected.experiment_id, node_id: selected.node_id, seq: selected.seq }
       : null;
 
+    // S11-B4 (BR-85, BR-112): the session's branch and evaluation scope; a causal task or a retrospective session records the scope with the plan.
+    const branch = unit.session.branchOfSession ? await unit.session.branchOfSession(session.session_id) : null;
+    const scope = await scopeIn(unit.session, session.session_id);
+    const evaluationScope = CAUSAL_TASK_KINDS.has(input.taskKind) || scope.mode === "RETROSPECTIVE"
+      ? { mode: scope.mode, scope_id: scope.scope_id, seq: scope.seq, cutoff_rule: AI_NATIVE_CUTOFF_RULE, causal: CAUSAL_TASK_KINDS.has(input.taskKind) && scope.mode === "CAUSAL" }
+      : null;
+
     const instruction = packs.instruction;
     const manifest: AiNativeContextManifest = {
       ...context.manifest,
@@ -345,13 +359,15 @@ export class AiNativeContextPlanner {
           // S10-B1 (BR-78): recorded with the plan so the materializer re-renders the current task block to the same digest.
           ...(uiSelection ? { ui_selection: uiSelection } : {}),
           exposure_source_kind: this.sourceKind(), // S10-B2 (BR-30): read back by the exposure hook of this attempt's tool rows
+          ...(evaluationScope ? { evaluation_scope: evaluationScope } : {}), // S11-B4 (BR-112): recorded context facts, not a rendered block
         },
       },
       tools,
       context: attemptContext,
       compaction,
       pending,
-      exposure: { prompt: promptExposureSources(context.pinned_refs), purpose: exposurePurposeOf(input.taskKind), sourceKind: this.sourceKind() }, // S10-B2
+      exposure: { prompt: promptExposureSources(context.pinned_refs), purpose: exposurePurposeOf(input.taskKind), sourceKind: this.sourceKind(), // S10-B2
+        ...(branch ? { branchId: branch.branch_id } : {}) }, // S11-B4 (BR-85)
     };
   }
 
@@ -366,7 +382,7 @@ export class AiNativeContextPlanner {
     // S10-B2 (BR-30): the PROMPT rows of the manifest block, once per (turn, source) (a retry of the turn writes none twice).
     const written = new Set((await unit.context.promptExposuresOfTurn(at.turnId)).map((row) => canonicalJson({ operation_id: row.operation_id, group: row.group, ref: row.ref })));
     const rows = promptExposureRows({ sources: prepared.exposure.prompt, session: at.session, task_id: at.taskId, turn_id: at.turnId, deliveredAtUtcMs: at.now,
-      sourceKind: prepared.exposure.sourceKind, purpose: prepared.exposure.purpose, newId: () => newAiNativeId("exp") })
+      sourceKind: prepared.exposure.sourceKind, purpose: prepared.exposure.purpose, newId: () => newAiNativeId("exp"), branchId: prepared.exposure.branchId ?? null })
       .filter((row) => !written.has(canonicalJson({ operation_id: row.operation_id, group: row.group, ref: row.ref })));
     for (const row of rows) await unit.session.insertExposure(row);
   }
@@ -392,7 +408,7 @@ export class AiNativeContextPlanner {
       turn_id: at.turnId,
       deliveredAtUtcMs: at.now,
       newId: () => newAiNativeId("exp"),
-    }).map((row) => ({ ...row, facts: exposureFactsOf(row.ref, prepared.exposure.purpose, "SUMMARY_CLOSURE") })); // S10-B2 (BR-31)
+    }).map((row) => ({ ...row, facts: exposureFactsOf(row.ref, prepared.exposure.purpose, "SUMMARY_CLOSURE", prepared.exposure.branchId ?? null) })); // S10-B2 (BR-31), S11-B4
     for (const row of rows) await unit.session.insertExposure(row);
   }
 

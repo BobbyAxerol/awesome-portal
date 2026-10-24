@@ -36,6 +36,7 @@ import {
   type ProposalStateRow,
   type RevisionHeaderRow,
   type RevisionRow,
+  /* S11-B1 */ type RevisionContractSummary,
 } from "./drafts.store";
 
 export const AI_NATIVE_DRAFTS_DB_BUDGET = Object.freeze({
@@ -63,7 +64,8 @@ const T = {
 } as const;
 
 const HEADER_COLUMNS = `revision_id, draft_id, workspace_id, seq, kind, source_digest, byte_length, line_count, plot_binding, binding_digest,
-  parent_revision_id, proposal_id, restored_from_revision_id, author, author_user_id, author_note, created_at_utc_ms`;
+  parent_revision_id, proposal_id, restored_from_revision_id, author, author_user_id, author_note, created_at_utc_ms,
+  contract_summary`; // S11-B1 (BR-59, migration 159)
 
 function pgCode(error: unknown): string {
   return typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
@@ -106,6 +108,8 @@ function headerFromDb(row: Record<string, unknown>): RevisionHeaderRow {
     author_user_id: String(row.author_user_id),
     author_note: text(row.author_note),
     created_at_utc_ms: Number(row.created_at_utc_ms),
+    // S11-B1 (BR-59): NULL on rows stored before migration 159.
+    contract_summary: row.contract_summary === null || row.contract_summary === undefined ? null : json<RevisionContractSummary>(row.contract_summary),
   };
 }
 
@@ -269,11 +273,13 @@ export class AiNativeDraftsRepository implements AiNativeDraftsStore {
       insertRevision: async (row) => {
         await client.query(
           `INSERT INTO ${T.revisions} (revision_id, draft_id, workspace_id, seq, kind, source_bytes, source_digest, byte_length, line_count,
-             plot_binding, binding_digest, parent_revision_id, proposal_id, restored_from_revision_id, author, author_user_id, author_note, created_at_utc_ms)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15, $16, $17, $18)`,
+             plot_binding, binding_digest, parent_revision_id, proposal_id, restored_from_revision_id, author, author_user_id, author_note, created_at_utc_ms,
+             contract_summary)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb)`,
           [row.revision_id, row.draft_id, row.workspace_id, row.seq, row.kind, Buffer.from(row.source_text, "utf8"), row.source_digest, row.byte_length,
             row.line_count, JSON.stringify(row.plot_binding), row.binding_digest, row.parent_revision_id, row.proposal_id, row.restored_from_revision_id,
-            row.author, row.author_user_id, row.author_note, row.created_at_utc_ms],
+            row.author, row.author_user_id, row.author_note, row.created_at_utc_ms,
+            row.contract_summary ? JSON.stringify(row.contract_summary) : null], // S11-B1 (BR-59)
         );
       },
       getRevision: async (revisionId) => {

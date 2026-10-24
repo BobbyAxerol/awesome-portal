@@ -588,6 +588,25 @@ export const AiNativeReconcileReceiptSchema = z.object({
 /** DX-150: evidence readiness of the linked run, derived from the native fields (shown verbatim beside it). */
 export const AiNativeCommandEvidenceStateSchema = z.enum(["UNBOUND", "PENDING", "AVAILABLE", "PARTIAL", "UNAVAILABLE_IN_LANE", "NOT_READABLE"]);
 
+/** S11-B3 (F14-05, migration 160): stored changes of the run status per command; beyond it the read stays live and nothing more is stored. */
+export const RUN_STATUS_OBSERVATIONS_MAX = 64;
+
+/**
+ * S11-B3 (F14-05): the stored projection of the linked run's status a command
+ * read publishes beside its live observation — the newest stored change,
+ * verbatim, with its observation time and source. `authority: PROJECTION`:
+ * never the run's own word (the live `progress` is).
+ */
+export const AiNativeRunStatusProjectionSchema = z.object({
+  authority: z.literal("PROJECTION"),
+  run_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/),
+  native_status: z.string().min(1).max(40),
+  terminal: z.boolean(),
+  seq: z.number().int().min(1).max(RUN_STATUS_OBSERVATIONS_MAX),
+  source: z.literal("COMMAND_READ"),
+  observed_at_utc_ms: UtcMsSchema,
+}).strict();
+
 /** DX-150: a live read on GET (nothing persisted), each part with its own native fields. */
 export const AiNativeCommandObservationSchema = z.object({
   observed_at_utc_ms: UtcMsSchema,
@@ -600,6 +619,8 @@ export const AiNativeCommandObservationSchema = z.object({
     state: AiNativeCommandEvidenceStateSchema,
     native: z.record(z.unknown()).nullable(),
   }).strict(),
+  /* S11-B3 (F14-05): the stored projection (null: none stored yet); absent where no projector is bound (the S10 body). */
+  projection: AiNativeRunStatusProjectionSchema.nullable().optional(),
 }).strict();
 
 /** S5-B2 route 7 body: the summary plus approval, attempts, reconciles and the live observation. */
@@ -733,6 +754,37 @@ export const AiNativeRunCancelReceiptSchema = z.object({
   replayed: z.boolean(),
 }).strict();
 
+// ------------------------------------------------------------------ S11-B5 batch continuation (BR-76)
+
+/** S11-B5 (BR-76): `bcn_` one append-only continuation row (START by the approving person, STOP by that person). */
+export const AiNativeBatchContinuationIdSchema = z.string().length(24).regex(/^bcn_[a-z2-7]{20}$/);
+/**
+ * S11-B5 (BR-76), derived on every read, never stored: NONE (never started),
+ * ACTIVE (the next approved node may be dispatched without a click while
+ * this page drives it), HELD (a node waits for the user: reconcile an unknown
+ * outcome, or retry after a quota refusal; it resumes by itself once that
+ * clears), STOPPED (sticky: steer / supersede, expiry, revocation, pause,
+ * budget, a node that needs review, or the person's Stop; a new START is
+ * needed), DONE (no approved node is left to dispatch).
+ */
+export const AiNativeBatchContinuationStateSchema = z.enum(["NONE", "ACTIVE", "HELD", "STOPPED", "DONE"]);
+export const AiNativeBatchContinuationSchema = z.object({
+  continuation_id: AiNativeBatchContinuationIdSchema.nullable(),
+  experiment_id: AiNativeExperimentIdSchema,
+  approval_id: AiNativeApprovalIdSchema.nullable(),
+  plan_revision_id: AiNativePlanRevisionIdSchema.nullable(),
+  /** The highest continuation row seq of the experiment (0 = none yet); START / STOP compare-and-set on it. */
+  seq: z.number().int().nonnegative().max(INT32),
+  state: AiNativeBatchContinuationStateSchema,
+  /** Why it is not ACTIVE (`PLAN_SUPERSEDED`, `APPROVAL_EXPIRED`, `RECONCILE_REQUIRED`, `USER_STOPPED`, …); null while ACTIVE or NONE. */
+  reason_code: z.string().min(1).max(160).nullable(),
+  /** The node the next step dispatches (first approved EXECUTE node in dispatch order still waiting), or null. */
+  next_node_id: AiNativePlanNodeIdSchema.nullable(),
+  started_at_utc_ms: UtcMsSchema.nullable(),
+  stopped_at_utc_ms: UtcMsSchema.nullable(),
+}).strict();
+// end S11-B5
+
 /** DX-173: `Run the rest` dispatches at most one node per request (pacing 1); a 202 accepts an intent, never a run. */
 export const AiNativeDispatchRemainingResultSchema = z.object({
   schema_version: z.literal("ai_native.dispatch_remaining.v1"),
@@ -745,6 +797,8 @@ export const AiNativeDispatchRemainingResultSchema = z.object({
   }).strict(),
   pacing: AiNativePacingReceiptSchema,
   replayed: z.boolean(),
+  /* S11-B5 (BR-76): the continuation as it is after this step (only when the request named one). */
+  continuation: AiNativeBatchContinuationSchema.optional(),
 }).strict();
 
 /** S6-B1 cancel receipt as an experiment read lists it (no upstream body). */
@@ -811,6 +865,8 @@ export const AiNativeExperimentDetailSchema = z.object({
   pacing: z.array(AiNativePacingReceiptSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.pacingReceiptsMax).optional(),
   revocations: z.array(AiNativeApprovalRevocationSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).optional(),
   cancels: z.array(AiNativeRunCancelSummarySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).optional(),
+  /* S11-B5 (BR-76): the batch continuation of the head (batch flag on and a batch head only). */
+  continuation: AiNativeBatchContinuationSchema.optional(),
 }).strict();
 
 /** DX-142: compile a new revision over the expected head (CAS; `null` = no plan yet). */
@@ -868,6 +924,8 @@ export const AiNativeExperimentsErrorSchema = z.object({
     run_budget: AiNativeRunBudgetSchema.optional(),
     current_control_seq: z.number().int().nonnegative().max(INT32).optional(),
     node_keys: z.array(AiNativeNodeKeySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.nodesMax).optional(),
+    /* S11-B5 (BR-76): the continuation a refused START / STOP / step was about. */
+    continuation: AiNativeBatchContinuationSchema.optional(),
   }).strict().optional(),
 }).strict();
 
@@ -928,6 +986,8 @@ export const AiNativePlanSteerRequestSchema = z.object({
 export const AiNativeDispatchRemainingRequestSchema = z.object({
   plan_revision_id: AiNativePlanRevisionIdSchema,
   idempotency_key: AiNativeIdempotencyKeySchema,
+  /* S11-B5 (BR-76): a step of this ACTIVE continuation (no click); re-checked under the experiment lock, else 409 CONTROL_NOT_APPLICABLE. */
+  continuation_id: AiNativeBatchContinuationIdSchema.optional(),
 }).strict();
 /** Route 13 (DX-178, S6-B2): pause or resume new dispatch of the experiment. */
 export const AiNativeExperimentControlRequestSchema = z.object({
@@ -967,6 +1027,25 @@ export const AiNativeApprovalRevokeV1ResponseSchema = AiNativeRevokeReceiptSchem
 /** Route 15 (S6-B2) `POST commands/{commandId}/cancel-run`. */
 export const AiNativeCommandRunCancelV1RequestSchema = AiNativeCommandRunCancelRequestSchema;
 export const AiNativeCommandRunCancelV1ResponseSchema = AiNativeRunCancelReceiptSchema;
+
+// ------------------------------------------------------------------ S11-B5 continuation request and operation (BR-76)
+
+/** S11-B5 route `POST experiments/{experimentId}/continuation`: START (the approving person) or STOP, against the expected seq. */
+export const AiNativeBatchContinuationRequestSchema = z.object({
+  action: z.enum(["START", "STOP"]),
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  expected_continuation_seq: z.number().int().nonnegative().max(INT32),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+/** The acknowledgment: the continuation as derived right after the write; it never dispatches by itself. */
+export const AiNativeBatchContinuationReceiptSchema = z.object({
+  schema_version: z.literal("ai_native.batch_continuation.v1"),
+  continuation: AiNativeBatchContinuationSchema,
+  replayed: z.boolean(),
+}).strict();
+export const AiNativeExperimentContinuationV1RequestSchema = AiNativeBatchContinuationRequestSchema;
+export const AiNativeExperimentContinuationV1ResponseSchema = AiNativeBatchContinuationReceiptSchema;
+// end S11-B5
 
 // ------------------------------------------------------------------ types
 
@@ -1053,3 +1132,10 @@ export type AiNativeDispatchRemainingRequest = z.infer<typeof AiNativeDispatchRe
 export type AiNativeExperimentControlRequest = z.infer<typeof AiNativeExperimentControlRequestSchema>;
 export type AiNativeApprovalRevokeRequest = z.infer<typeof AiNativeApprovalRevokeRequestSchema>;
 export type AiNativeCommandRunCancelRequest = z.infer<typeof AiNativeCommandRunCancelRequestSchema>;
+/* S11-B3 (F14-05) */
+export type AiNativeRunStatusProjection = z.infer<typeof AiNativeRunStatusProjectionSchema>;
+/* S11-B5 (BR-76) */
+export type AiNativeBatchContinuationState = z.infer<typeof AiNativeBatchContinuationStateSchema>;
+export type AiNativeBatchContinuation = z.infer<typeof AiNativeBatchContinuationSchema>;
+export type AiNativeBatchContinuationRequest = z.infer<typeof AiNativeBatchContinuationRequestSchema>;
+export type AiNativeBatchContinuationReceipt = z.infer<typeof AiNativeBatchContinuationReceiptSchema>;

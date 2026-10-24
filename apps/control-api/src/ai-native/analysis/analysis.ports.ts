@@ -12,6 +12,9 @@
  *   and no deployment adapter is provided by the flat AppModule, so this
  *   slice declares its own subject `ai_native.analysis.v1`; the binding is
  *   the LocalSubprocessRunner (dev/test flag) or the unavailable transport.
+ *   S11-B3 (BR-36): or the file staging transport (`file-transport.ts`) when
+ *   an artifact root is configured and the local runner is off; it is
+ *   available only while a deployed worker's heartbeat is fresh.
  *
  * What these ports never carry: a credential, a URL chosen by a caller, or a
  * result the worker did not produce.
@@ -68,7 +71,7 @@ export function isPreviewAnalysis(row: { kind: string }): boolean {
 
 /** Sibling transport port (DX-95). `available()` false means nothing would run a job: creation refuses typed. */
 export interface AiNativeAnalysisTransport {
-  readonly name: "LOCAL_SUBPROCESS" | "UNAVAILABLE" | "TEST";
+  readonly name: "LOCAL_SUBPROCESS" | "UNAVAILABLE" | "TEST" | /* S11-B3 (BR-36) */ "FILE_STAGING";
   available(): boolean;
   /* S4-B2: a preview job travels on its own subject (the runner picks the preview launcher by subject). */
   publish(subject: AiNativeJobSubject, job: AiNativeAnalysisJob | AiNativePreviewJob): Promise<void>;
@@ -78,6 +81,18 @@ export interface AiNativeAnalysisTransport {
    * process for it. Absent or false: nothing here can stop it.
    */
   cancel?(attemptId: string, reason: string): boolean;
+  /**
+   * S11-B3 (F14-04): true when every runner of this transport (each
+   * replica's local runner, a deployed worker of the file transport) honours
+   * a stored cancel request of an attempt it holds, at the dispatcher's
+   * existing cadence. A RUNNING attempt no process here holds is then
+   * CANCEL_REQUESTED (a durable request), not 409.
+   */
+  readonly durableCancel?: boolean;
+  /** S11-B3 (F14-04): the attempts whose processes this instance holds now; the dispatcher stops those with a stored cancel request. */
+  liveAttempts?(): string[];
+  /** S11-B3 (BR-36): called by the dispatcher on every flush (its existing cadence); the transport ingests what its runners reported. */
+  poll?(): Promise<void>;
 }
 
 /**

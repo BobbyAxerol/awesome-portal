@@ -29,6 +29,10 @@
  * is on, the rows `experiments.steer`, `experiments.review_remaining`,
  * `experiments.dispatch_remaining`, `experiments.pause_dispatch` /
  * `resume_dispatch`, `approvals.revoke` and `research.cancel_run`.
+ *
+ * S11-B5 (BR-76): a batch head with the batch flag on also gets the rows
+ * `experiments.start_continuation` / `experiments.stop_continuation`, from
+ * the same derived continuation the experiment read publishes.
  */
 
 import { Inject, Injectable } from "@nestjs/common";
@@ -48,6 +52,10 @@ import { defaultSelectedNode, isBatchSpec, runBudgetOf } from "./batch.logic";
 import { approvalWithRevocation, batchPlanDerived, batchViewOf, parentFactsOf, readBatchNodeFacts } from "./batch.read";
 import type { AiNativeExperimentSelected, AiNativeExperimentSelection } from "./experiments.ports";
 import type { AiNativePlanAxis } from "../session.contract"; // S10-B1 (F10-03)
+// S11-B5 (BR-76): the derived continuation and its two rows.
+import { CONTINUATION_ROWS_READ, continuationOf } from "./continuation.logic";
+import type { AiNativeBatchContinuation } from "./experiments.contract";
+import type { BatchContinuationRow } from "./experiments.store";
 
 /**
  * S10-B1 (F10-03, DX-S10-B1-7): the head plan's first REGISTERED_ALPHA_VERSION
@@ -172,6 +180,8 @@ export interface BatchAffordanceInput {
   runBudget: { reserved: number; charged: number; limit: number } | null;
   /** The selected node's command and its linked run (cancel). */
   selectedCommand: { command_id: string; state: AiNativeCommandState; run_id: string | null } | null;
+  /** S11-B5 (BR-76): the derived continuation of a batch head (absent: the two continuation rows are not emitted). */
+  continuation?: Pick<AiNativeBatchContinuation, "state" | "reason_code" | "seq" | "approval_id"> | null;
 }
 
 /** DX-186 rows (pure; exported for tests). Emitted only while the batch flag (or the cancel flag for the cancel row) is on. */
@@ -229,6 +239,30 @@ export function batchAffordances(input: BatchAffordanceInput): AiNativeActionAff
           : none;
   rows.push({ ...base, action_id: "approvals.revoke", target_ref: input.approvalId, ...revokeGate, approval_requirement: "CONFIRMATION",
     effect_class: "APPROVE_DISPATCH", required_inputs: ["idempotency_key"] });
+
+  // S11-B5 (BR-76): start / stop the consented continuation (the approving person; re-checked by the continuation route and route 12).
+  if (input.continuation !== undefined) {
+    const continuation = input.continuation;
+    const running = continuation !== null && (continuation.state === "ACTIVE" || continuation.state === "HELD") && continuation.approval_id === input.approvalId;
+    const startGate = !input.dispatchEnabled ? off("AI_NATIVE_REASON_FLAG_OFF", "dispatch is not enabled in this deployment")
+      : input.experimentId === null || head === null || continuation === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan")
+        : approvalGate() ?? (input.paused ? off("AI_NATIVE_REASON_DISPATCH_PAUSED", "dispatch paused · resume first")
+          : !input.approvedByReader ? off("AI_NATIVE_REASON_PERMISSION", "only the approving person can let the batch continue")
+            : running ? off("AI_NATIVE_REASON_NOT_IN_PHASE", `already continuing · ${continuation.state}${continuation.reason_code ? ` · ${continuation.reason_code}` : ""}`)
+              : input.dispatchable === 0 ? off("AI_NATIVE_REASON_NOTHING_REMAINING", "no approved node is waiting to be dispatched")
+                : input.runBudget && input.runBudget.reserved + input.runBudget.charged > input.runBudget.limit
+                  ? off("AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED", `run budget ${input.runBudget.reserved} reserved + ${input.runBudget.charged} charged of ${input.runBudget.limit}`)
+                  : none);
+    rows.push({ ...base, action_id: "experiments.start_continuation", target_ref: head?.plan_revision_id ?? null, ...startGate, approval_requirement: "CONFIRMATION",
+      effect_class: "APPROVE_DISPATCH", required_inputs: ["action", "plan_revision_id", "expected_continuation_seq", "idempotency_key"],
+      cost_summary: input.dispatchable > 0
+        ? `the ${input.dispatchable} approved node(s) left run one at a time while this page is open · stops on steer, expiry, revoke, pause, budget or a node that needs review`
+        : null });
+    const stopGate = running ? none : off("AI_NATIVE_REASON_NOT_IN_PHASE", continuation === null || continuation.state === "NONE" ? "the batch is not continuing"
+      : `continuation ${continuation.state}${continuation.reason_code ? ` · ${continuation.reason_code}` : ""}`);
+    rows.push({ ...base, action_id: "experiments.stop_continuation", target_ref: head?.plan_revision_id ?? null, ...stopGate, approval_requirement: "NONE",
+      effect_class: "TASK_CONTROL", required_inputs: ["action", "plan_revision_id", "expected_continuation_seq", "idempotency_key"] });
+  }
   return rows;
 }
 
@@ -284,6 +318,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
           revoked: await approvalWithRevocation(tx, head.plan_revision_id),
           controls: await tx.controlsOfExperiment(experiment.experiment_id, 64),
           budget: await tx.runBudgetFacts(workspaceId, { sessionId }),
+          /* S11-B5 (BR-76) */ continuations: batchOn ? await tx.continuationsOfExperiment(experiment.experiment_id, CONTINUATION_ROWS_READ) : null,
         } : null;
         const budgetFacts = !batch && batchOn ? await tx.runBudgetFacts(workspaceId, { sessionId }) : null;
         // The selected node: the named node of the head, else the default (batch) or the one node (probe).
@@ -388,7 +423,8 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
       experiment: { experiment_id: string }; head: PlanRevisionRow;
       approval: ApprovalRow | null;
       batch: { nodeFacts: Awaited<ReturnType<typeof readBatchNodeFacts>>; revoked: Awaited<ReturnType<typeof approvalWithRevocation>>;
-        controls: Array<{ seq: number; control: "PAUSE_DISPATCH" | "RESUME_DISPATCH" }>; budget: RunBudgetFacts };
+        controls: Array<{ seq: number; control: "PAUSE_DISPATCH" | "RESUME_DISPATCH"; at_utc_ms: number }>; budget: RunBudgetFacts;
+        /* S11-B5 */ continuations: BatchContinuationRow[] | null };
       nodeId: string | null; reconciles: ReconcileRow[]; absence: "SELECTION_NOT_READABLE" | null; explicit: boolean;
     };
     common: { contextRevision: number; dispatchEnabled: boolean; missingFlags: readonly string[]; allowance: { used: number; limit: number } };
@@ -444,11 +480,16 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
     const candidates = parent.map(classifyParentNode).filter((row) => row.kind === "CANDIDATE").length;
     const dispatchable = parent.filter((row) => row.node.disposition === "EXECUTE" && (row.command === null || (!row.command.sent && row.command.state === "READY"))).length;
     const inFlight = view.views.some((row) => row.state === "DISPATCHING" || row.state === "OUTCOME_UNKNOWN");
+    // S11-B5 (BR-76): the derived continuation (one rule with the experiment read, the continuation route and route 12).
+    const continuation = batch.continuations ? continuationOf({ experimentId: experiment.experiment_id, rows: batch.continuations,
+      headPlanRevisionId: head.plan_revision_id, headApproval: batch.revoked.approval, revokedAtUtcMs: batch.revoked.revokedAtUtcMs, controls: batch.controls,
+      views: view.views, runBudget, nowUtcMs: now }) : null;
     if (input.batchOn) {
       actions.push(...this.batchRows({ contextRevision: common.contextRevision, experimentId: experiment.experiment_id,
         head: { plan_revision_id: head.plan_revision_id, compilation_status: head.compilation_status }, approval: view.approval,
         approvalId: batch.revoked.approval?.approval_id ?? null, approvedByReader: batch.revoked.approval?.actor_user_id === input.actorUserId,
-        paused: view.dispatch_control.state === "PAUSED", candidates, dispatchable, inFlight, runBudget, selectedCommand: null }));
+        paused: view.dispatch_control.state === "PAUSED", candidates, dispatchable, inFlight, runBudget, selectedCommand: null,
+        ...(continuation ? { continuation } : {}) }));
     }
     if (input.batchOn || input.cancelOn) {
       actions.push(cancelAffordance({ contextRevision: common.contextRevision, cancelEnabled: input.cancelOn, runtime: head.runtime,

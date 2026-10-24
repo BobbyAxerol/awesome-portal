@@ -21,7 +21,8 @@ import { canonicalJson, sha256Digest } from "../../context/canonical";
 import { type CompactionPayload, compactionDigestOf } from "../../context/compaction";
 import { MAXIMUM_RETAINED_TURNS, PROMPT_LAYOUT_VERSION_V1 } from "../../context/compiler";
 import { packByRef, type InstructionPack } from "../../context/packs/registry";
-import { AI_NATIVE_TOOL_CATALOG, recordedToolSubset, toolsForMode } from "../../gateway/policy";
+import { AI_NATIVE_TOOL_CATALOG, recordedToolSubset } from "../../gateway/policy";
+import { anx01ToolCandidates } from "../../gateway/policy"; // S11-B2 (F6-06)
 import type { AiNativeContextManifest, AiNativeEgressClass, AiNativeSessionMode } from "../../session.contract";
 import type { CheckpointRow, SessionContextRow, TaskKind, TurnRow } from "../../session.store";
 import { blockEgressClass, toolEgressClass } from "../egress-classes";
@@ -97,7 +98,7 @@ export function attemptTools(contextPlan: unknown, block: ContextDeliveryBlockV1
     if (sha256Digest(content) !== block.digest) mismatch("The tool catalog block");
     return { names: [...recorded], content };
   }
-  for (const candidate of [toolsForMode(mode), toolsForMode(mode, taskKind)]) {
+  for (const candidate of anx01ToolCandidates(mode, taskKind) /* S11-B2 (F6-06): + the analysis-off ANX-01 lists */) {
     const entries = candidate.map((tool) => ({ name: tool.name, effect_class: tool.effect_class, arguments_schema_ref: tool.arguments_schema_ref }));
     const content = toolsJson(entries);
     if (sha256Digest(content) === block.digest) return { names: candidate.map((tool) => tool.name), content };
