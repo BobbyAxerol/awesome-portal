@@ -4160,12 +4160,12 @@
     },
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-upgrade.db.spec.ts::records every migration file once, in file order; 145…156 are the last twelve, each applied after the previous",
+     "ref": "apps/control-api/test/ai-native-upgrade.db.spec.ts::records every migration file once, in file order; the AI Native files 145 … latest are the last ones, each applied after the previous",
      "mapping": "REPORT PR:ANX-09.md:74"
     },
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-upgrade.db.spec.ts::keeps every S7 row byte for byte (row count and digest per table) and writes nothing into the new tables",
+     "ref": "apps/control-api/test/ai-native-upgrade.db.spec.ts::keeps every S7 row byte for byte (row count and digest per table, new columns NULL) and writes nothing into the new tables",
      "mapping": "REPORT PR:ANX-09.md:74"
     },
     {

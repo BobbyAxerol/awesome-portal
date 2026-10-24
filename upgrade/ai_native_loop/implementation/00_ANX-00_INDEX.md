@@ -158,3 +158,15 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | control-api `context/reader-ref-access.ts`, `gateway/turn-worker.ts`, profile / contract / error hunks | S9-F12-B | BR-29, BR-32, F5-36, BR-58, F12-L1-01 | server DB lane 848 passed |
 | frontend `FE/**` hunks, `state/disabledReason.ts` | S9-F12-A (+ lead DX-287) | 05 hook order, disabled reasons, scroll regions, unknown enums, one Retry, wraps, 502 | server FE 504 ×2; PV13 rounds 1–2 |
 | `phase-reports/ANX-09.md`, `ACCEPTANCE_MATRIX.md`, `acceptance/**`, `ACCEPTANCE_AND_RUNBOOK.md`, `COMPATIBILITY_MATRIX.md`, `evidence/**`, `tools/gen_acceptance_matrix.py`, `tools/gen_open_items.py`, `tools/lane_receipts.py`, `ANX-00_DECISIONS.md` DX-264…DX-290, `INTEGRATION_GAPS.md` BR-107…BR-112 + amendments, `F13_TODO.md`, F5 / F6 / F11 amendments, `COMMIT_PLAN.md` "S9", `commit_plan_s9.py` | lead, S9-D1 | S9 documentation and hand-off | generators `--check` 0 |
+
+## S10 closeout · added 2026-10-24 · thanhvuong-owned items after plan v2 (live state, cancel, memory / exposure / profile, worker / samples / reads, frontend)
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `patches/s10-over-aa9a9939.patch` | Opus 5.5 (S10-B1, S10-B2, S10-C1, S10-A1, S10-D1, lead DX-298) | S10 delta over `aa9a9939`; sha256-16 `124115081622bc79` | scope guard 156 rows PASS (Mac) |
+| control-api `analysis/analysis.events.ts`, `experiments/{experiments.events,view-selection.service,view-selection.controller}.ts`, live-state hunks, migration 157 | S10-B1 | BR-40, BR-68, BR-43, F6-12, F6-14, F9-03, F10-03, BR-78; F8-02…F8-05 pinned | Mac 793 passed (package); server AI Native DB lane 934 passed on the merged tree |
+| control-api `profile/**`, `memory/**`, `context/**` hunks, migration 158, `BR-85_BRANCH_PROPOSAL.md` | S10-B2 | BR-30, BR-31, BR-33, BR-84, F10-04, F5-02; BR-85 proposal | Mac 789 passed (package); server AI Native DB lane 934 passed on the merged tree |
+| control-api `gateway/read-tools-3*.ts`, `gateway/read-gate.ts`, `context/readers/run-progress.ts`, worker, contracts samples | S10-C1 | BR-42, F9-01, F7-12, BR-26, BR-27, BR-94 | Mac 802 passed (package); workers 94 / 56 OK |
+| frontend `FE/state/{live,profileWrites}.ts`, `FE/**` hunks, `e2e/ai-native/{sc-s10.ts,vs-s10.spec.ts}` | S10-A1 | events, cancel, proposals / core, new fields, F13-01…F13-03 and FE follow-ups | FE 546 passed; strict lane 79 / 79 |
+| `packages/contracts/tooling/snapshot.py`, `SCOPE_MANIFEST.yaml`, R2 ledger | lead (DX-298) | snapshot 516 → 631; `route_count` 329 → 334 | contracts 1 147 |
+| `phase-reports/S10_CLOSEOUT.md`, `INTEGRATION_GAPS.md` BR-113…BR-116 + S10 amendments, `F5…F13_TODO.md` S10 amendments, `F14_TODO.md`, `ANX-00_DECISIONS.md` DX-291…DX-298, `RAG_COVERAGE_REPORT.md`, `COST_AND_RAG_BENCHMARK.md`, `tools/gen_coverage_report.py`, `COMMIT_PLAN.md` "S10", ANX-09 §7 | S10-D1 | S10 documentation | generators `--check` 0 |

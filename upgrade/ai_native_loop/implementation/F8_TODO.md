@@ -18,3 +18,14 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 · opened 2026-10-23 by the lead.
 | F8-12 | Run setup options / window suggestions service entry (the compiler and the REAL preflight mirror controller-private compositions behind parity tests) | BR-65 | OPEN · Q |
 | F8-13 | Distinct native code for an intent conflict | BR-67 | OPEN · Q |
 | F8-14 | SSE for experiment / command transitions (polling with ETag until then) | BR-68 | OPEN |
+
+## S10 amendments (append-only, 2026-10-24, S10 closeout)
+
+Status corrections for rows closed or re-routed by S10; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Receipts: `phase-reports/S10_CLOSEOUT.md`.
+
+- amend F8-02 · **CLOSED · S6 (pinned in S10-B1)** · `progress.native_status` already in zod and OpenAPI since S6; pin test `ai-native-s10-b1.spec.ts` "F8-02…F8-05"; FE prints it verbatim (S10-A1)
+- amend F8-03 · **CLOSED · S6 (pinned in S10-B1)** · attempt `preflight` already published; same pin test; FE preflight facts with typed absences (S10-A1)
+- amend F8-04 · **CLOSED · S6 (pinned in S10-B1)** · experiment `counts` already published; same pin test
+- amend F8-05 · **CLOSED · S6 (pinned in S10-B1)** · experiment `ordinal` already published; same pin test; FE `Experiment #n`, `null` → `ordinal not published` (S10-A1)
+- amend F8-06 · **CLOSED · S10-A1** · `EXPERIMENT_PLAN` cards folded once per tool call and drawn on 04; tests `verifyProbe.test.tsx`, `s10Followups.test.tsx`
+- amend F8-14 · **CLOSED · S10-B1 (BR-68)** · experiment and command subjects on `snapshot.invalidated`; test `ai-native-s10-b1.spec.ts` "BR-68"; residual F14-05

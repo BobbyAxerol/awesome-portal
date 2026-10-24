@@ -113,6 +113,10 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · 2026-10-19. **Bob
 | BR-110 | pg client tools or Bobby's window for the backup / restore drill (`pg_dump -n ai_native`, restore into a disposable database, read check) | before production enable | rollback proof, DX-272 drill | **OPEN · B_DEPLOY**: retention by design (down sections keep data); drill NOT_RUN |
 | BR-111 | Resource envelope for load runs on the shared server (HV1-D09, H:1643, G:1914): ≤ 20 sessions, ≤ 2 Python workers, ≤ 15 min, test DB only, at a time Bobby names | before the test-DB load profile runs | L1 test-DB load profile | **OPEN · DECISION (Bobby, HV1-D09)**: Mac memory-store load lane only; test-DB load NOT_RUN |
 | BR-112 | Causal tasks have no typed cutoff refusal and no retrospective switch: the contract has no refusal or result for a cutoff, every `label_available` sample is true, and no retrospective action, mode or field exists (S9 A1 Q-5, Backend request @codex) | before VS-G is accepted | VS-G causal scope and retrospective research | **OPEN · B_CONTRACT** (Backend request @codex): VS-G stays partial, exposure half only; the frontend invents no refusal, action or field |
+| BR-113 | No zod schema is exported for the upstream `ResearchProgressConsoleResponse` (`research/progress.service.ts`) or the window-compare response; the S10-C1 readers check local strict / passthrough shapes (`context/readers/run-progress.ts:49-61`, `replay.ts` `WindowCompareShapeSchema`) and never repair a body (S10-C1, Backend request @codex) | before the console / window-compare reads are qualified on a real run | `research.read_run_progress` CONSOLE, `research.read_replay` WINDOW_COMPARE | **OPEN · B_CONTRACT** (Backend request @codex): local shape check, a mismatch is a typed absence |
+| BR-114 | The send `action_id` (`analysis.request` and the other closed values) has no server affordance naming it; the server classifies it (`AN/message.service.ts:114`, `AN/gateway/policy.ts:595`) and a blind send gets 409 `AI_NATIVE_SEND_ACTION_NOT_ENABLED` where CONTEXT_V1 is off (S10-A1 Backend request 1 @codex) | before screens 02 / 03 / 04 pass `action_id` | send from the 02 / 03 / 04 affordances | **OPEN · B_CONTRACT** (Backend request @codex): the FE sends no `action_id`; CHAT default unchanged |
+| BR-115 | No ANALYSIS draft origin: `AN/drafts/drafts.contract.ts:175` offers BLANK / TEMPLATE / PARENT_REVISION / REGISTERED_VERSION only, so 02 Path B `Draft a source from this` cannot create a draft from an analysis (F7-15; S10-A1 Backend request 2 @codex) | before 02 Path B drafts from an analysis | 02 Path B | **OPEN · B_CONTRACT** (Backend request @codex): the control stays disabled and its reason points to Blank study / a template |
+| BR-116 | No capsule selection read: `AN/capsules/capsules.controller.ts:48` POST exports and `:57` GET one capsule, nothing lists or selects capsules for a scope (F10-06; S10-A1 Backend request 3 @codex) | before 06 offers a capsule picker | 06 capsule selection | **OPEN · B_CONTRACT** (Backend request @codex): no picker drawn; capsules open from their own links only |
 | BR-90 | R2 rows for the S7 routes | — | S7 ledger | **CLOSED** (lead task, DX-232) |
 | BR-91 | Bridge request pack / catalog refs follow the compiled plan | — | S7 gateway | **CLOSED IN SCOPE** (DX-227) |
 | BR-92 | REVIEW packs and subset live for reviews | — | S7 reviews | **CLOSED IN SCOPE** (DX-227) |
@@ -1545,4 +1549,95 @@ BR-107…BR-111 confirmed by the lead (S9-D1 lead audit, Q1) with the groupings 
   affected_actions: [VS-G cutoff refusal, VS-G retrospective switch]
   safety_behavior_until_resolved: "VS-G stays partial (exposure half); the frontend invents no refusal, action or field"
   acceptance_test_ref: apps/portal/frontend/e2e/ai-native/vs-g.spec.ts (partial)
+```
+
+## S10 amendments (append-only, 2026-10-24, S10 closeout)
+
+Status corrections for rows closed by S10 (packages B1, B2, C1, A1 and the lead's DX-298); the rows and blocks above are not rewritten. Format as the S9 amendments; `tools/gen_open_items.py` reads these lines. Code locators relative to the S10 merged tree (`aa9a9939` + S10); package receipts in `phase-reports/S10_CLOSEOUT.md`.
+
+- amend BR-26 · **CLOSED · T_IN_SCOPE (S10-C1)** · continuation token `anc2.` = base64url of raw DEFLATE level 9, used only when `anc1.` exceeds 2 048 characters, canonical check and 16 KiB inflate cap; `anc1.` tokens stay byte-identical and still decode (DX-S10-C1-1); test `apps/control-api/test/ai-native-continuation.spec.ts` (8, 5 failed first)
+- amend BR-27 · **CLOSED IN SCOPE · T_IN_SCOPE (S10-C1)** · `research.read_replay` views WINDOW_ANALYTICS, WINDOW_COMPARE, CHILD_AUDIT_COMPANION, FIXED_OBSERVATIONS and the new tool `research.read_run_progress` (CONSOLE, SPARKLINE), all behind the CONTEXT_V1 read gate (DX-S10-C1-2, -3); test `ai-native-read-views.spec.ts` (10); residual: the operations that need a PortalUser, a user-minted token, a stream, a job list or a binary body stay uncovered (BR-20; 20 → 14 uncovered operations in `RAG_COVERAGE_REPORT.md`)
+- amend BR-30 · **CLOSED · T_IN_SCOPE (S10-B2)** · PROMPT rows (identity only, one per pinned ref the ledger can key, deduped per turn and source by a partial unique index), uncarded TOOL rows for SUCCEEDED read tools of v1 attempts and SUMMARY rows with `SUMMARY_CLOSURE` facts, all under CONTEXT_V1; CARD writes no row (DX-S10-B2-1…3); tests `ai-native-s10-memory.spec.ts`, migration 158 `ai_native_exposure_events_prompt_once_idx`
+- amend BR-31 · **CLOSED · T_IN_SCOPE (S10-B2)** · optional `facts` (`ai_native.exposure_facts.v1`) on v1 TOOL / PROMPT / SUMMARY rows with typed absences and `holdout_touch: EXPOSURE_REQUIRES_REVIEW` pinned by a CHECK; projected only with CONTEXT_V1 on (DX-S10-B2-4); tests `ai-native-s10-memory.spec.ts`; residual: a holdout-coverage reader does not exist, so touch is never derived as untouched
+- amend BR-33 · **CLOSED · T_IN_SCOPE (S10-B2)** · agent `proposeObservation`, `proposeDecision` and `submitReview` pass the S9 ref-access and receipt read-time checks; `POST profile-records/{id}/accept` writes one append-only `record_acceptances` row, retract stays the S7 tombstone (DX-295, DX-S10-B2-5, -9); tests `ai-native-s10-memory.spec.ts`, FE `readout.test.tsx` (S10-A1)
+- amend BR-40 · **CLOSED · T_IN_SCOPE (S10-B1)** · `snapshot.invalidated` reason `ANALYSIS_CHANGED` with an optional `subject {ANALYSIS_ATTEMPT}` on every analysis state write, published on the fan-out, never for replays or with the flag off (DX-S10-B1-1); test `apps/control-api/test/ai-native-s10-b1.spec.ts` "BR-40"; FE consumes it (`state/live.ts`, S10-A1)
+- amend BR-42 · **CLOSED · T_IN_SCOPE (S10-C1)** · job bars `as_of_utc_ms` from the scan clock on every job; INLINE / STAGED manifests carry `rows_dropped` in the worker job / result contract (DX-S10-C1-6); tests `ai-native-job-contract.spec.ts`, worker `test_ai_native_analysis_rows_dropped.py`; residual F14-01 (public manifest field)
+- amend BR-43 · **CLOSED · T_IN_SCOPE (S10-B1)** · `POST analyses/{id}/attempts/{n}/cancel`: QUEUED → CANCELLED with the slot released once, RUNNING → runner SIGTERM (202 CANCEL_REQUESTED), replay 200 ALREADY_CANCELLED, typed 409s; task STOP cancels the task's live attempts (DX-294, DX-S10-B1-3); test `ai-native-s10-b1.spec.ts` "BR-43 / F6-05"; FE 02 `Cancel analysis` (S10-A1); residual F14-04 (cancel only through the local runner)
+- amend BR-44 · **CLOSED · T_IN_SCOPE (lead, DX-298)** · `packages/contracts/tooling/snapshot.py` TRACKED covers the 115 untracked `packages/contracts/ai-native/**` files; the contracts snapshot goes 516 → 631 `file_digests`; scope exception recorded in `SCOPE_MANIFEST.yaml` (thanhvuong approval 2026-10-24)
+- amend BR-68 · **CLOSED · T_IN_SCOPE (S10-B1)** · experiment writes carry `subject {EXPERIMENT}`; the dispatcher announces every committed command state row (`EXPERIMENT_CHANGED`, `subject {COMMAND}`) after commit, best effort (DX-S10-B1-2); test `ai-native-s10-b1.spec.ts` "BR-68"; residual F14-05 (upstream progress is never stored)
+- amend BR-78 · **CLOSED · T_IN_SCOPE (S10-B1)** · `POST sessions/{id}/view-contexts/{vc}/selection` (CONTEXT_V1), append-only `view_selections` (migration 157), `SELECTION_CHANGED`; the planner records the newest selection as `ui_selection` ids only (DX-S10-B1-6); tests `ai-native-s10-b1.spec.ts` "BR-78", `ai-native-s10-b1.db.spec.ts`; FE posts it on a node click (S10-A1)
+- amend BR-84 · **CLOSED · T_IN_SCOPE (S10-B2)** · `POST profiles/{alphaId}/core-entries` and `POST profiles/{alphaId}/core/approve` with `expected_core_revision` CAS, gapless revision chain, `core` reads `NOT_RECORDED` until approved (DX-295, DX-S10-B2-6, -7); tests `ai-native-s10-memory.spec.ts`; FE `CorePanel` on 05, core rows on 05 / 06 (S10-A1)
+- amend BR-85 · **OPEN · DECISION (Bobby / codex review)** · contract proposal and design note only, `BR-85_BRANCH_PROPOSAL.md` (S10-B2); no route; exposure facts reserve `branch: NO_BRANCH_OBJECT`; the proposal names a new flag, which an S11 brief must name (DX-292)
+- amend BR-94 · **CLOSED · T_IN_SCOPE (S10-C1)** · send `action_id` classified by a server table keyed by a closed enum (`classifySendAction`, `AN/gateway/policy.ts`); ANALYSIS / AUTHORING / EXPERIMENT need CONTEXT_V1 + the family flag, else 409 `AI_NATIVE_SEND_ACTION_NOT_ENABLED` before any write (DX-S10-C1-4); test `ai-native-send-action.spec.ts` (5); residual BR-114 (no affordance names the action) and F14-03 (replay after a flag turned off)
+
+## S10 blocks (append-only, 2026-10-24, S10 closeout)
+
+BR-113 is the S10-C1 Backend request; BR-114…BR-116 are the S10-A1 Backend requests 1–3. Summary rows are appended after BR-112 in the table at the top of this file.
+
+```yaml
+- gap_id: BR-113
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: codex
+  category: B_CONTRACT
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - apps/control-api/src/research/progress.service.ts ResearchProgressConsoleResponse (TypeScript interface, no zod export)
+    - window-compare response of the research replay service (TypeScript interface, no zod export)
+  consumer_operation: research.read_run_progress CONSOLE, research.read_replay WINDOW_COMPARE
+  expected_capability: exported zod schemas for both responses
+  observed_response_or_missing_contract: local strict / passthrough shapes in context/readers/run-progress.ts:49-61 and replay.ts WindowCompareShapeSchema
+  minimal_reproduction: grep -n "ResearchProgressConsoleResponse" apps/control-api/src/research/progress.service.ts → interface only
+  requested_upstream_change: "[ĐỀ XUẤT] codex exports the two zod schemas (additive); AI Native imports them in place of the local shapes"
+  affected_actions: [read_run_progress CONSOLE, read_replay WINDOW_COMPARE]
+  safety_behavior_until_resolved: "local shape check; a mismatch is a typed absence, never a repaired body"
+  acceptance_test_ref: apps/control-api/test/ai-native-read-views.spec.ts
+- gap_id: BR-114
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: codex
+  category: B_CONTRACT
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - apps/control-api/src/ai-native/message.service.ts:114 and gateway/policy.ts:595 classify the send action
+  consumer_operation: send from the 02 / 03 / 04 affordances with action_id
+  expected_capability: the snapshot affordances publish the send action (required_inputs or a send_action field) so the FE passes it only when offered
+  observed_response_or_missing_contract: no affordance names action_id; a blind send gets 409 AI_NATIVE_SEND_ACTION_NOT_ENABLED where CONTEXT_V1 is off
+  minimal_reproduction: POST a message with action_id analysis.request on a cell with CONTEXT_V1 off → 409
+  requested_upstream_change: "[ĐỀ XUẤT] codex publishes the send action in the snapshot affordances (additive); codex decides the schema"
+  affected_actions: [send action_id from 02 / 03 / 04]
+  safety_behavior_until_resolved: "the FE sends no action_id; CHAT behaviour unchanged"
+  acceptance_test_ref: none yet
+- gap_id: BR-115
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: codex
+  category: B_CONTRACT
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - apps/control-api/src/ai-native/drafts/drafts.contract.ts:175 draft origins BLANK, TEMPLATE, PARENT_REVISION, REGISTERED_VERSION
+  consumer_operation: 02 Path B Draft a source from this (F7-15)
+  expected_capability: an ANALYSIS draft origin naming the analysis attempt
+  observed_response_or_missing_contract: no origin names an analysis
+  minimal_reproduction: read the draft origin enum at drafts.contract.ts:175
+  requested_upstream_change: "[ĐỀ XUẤT] codex adds an ANALYSIS origin (additive)"
+  affected_actions: [02 Path B draft from analysis]
+  safety_behavior_until_resolved: "the control stays disabled; its reason points to Blank study or a template"
+  acceptance_test_ref: apps/portal/frontend/src/features/ai-native/__tests__/s10Followups.test.tsx (F7-15 wording)
+- gap_id: BR-116
+  status: OPEN
+  reported_by: thanhvuong
+  upstream_owner: codex
+  category: B_CONTRACT
+  baseline_commit: 7818d5631e0da37563bca5715fd46d40b66ef1de
+  upstream_contract_ref:
+    - apps/control-api/src/ai-native/capsules/capsules.controller.ts:48 POST exports, :57 GET one capsule
+  consumer_operation: 06 capsule selection (F10-06)
+  expected_capability: a read that lists or selects capsules for a scope
+  observed_response_or_missing_contract: no list or selection read exists
+  minimal_reproduction: read the routes of capsules.controller.ts
+  requested_upstream_change: "[ĐỀ XUẤT] codex adds a scope-only capsule list read (additive)"
+  affected_actions: [06 capsule picker]
+  safety_behavior_until_resolved: "no picker drawn; capsules open from their own links only"
+  acceptance_test_ref: none yet
 ```

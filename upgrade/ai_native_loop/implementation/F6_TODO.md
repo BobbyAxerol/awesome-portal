@@ -32,3 +32,15 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · opened 2026-10-23
 Status corrections for rows closed by S9-F12; the rows above are not rewritten (DX-278). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines.
 
 - amend F6-22 · **CLOSED · S9-F12-A** · the unbound range-bar note carries its title; test `__tests__/s9F12a.test.tsx`
+
+## S10 amendments (append-only, 2026-10-24, S10 closeout)
+
+Status corrections for rows closed or re-routed by S10; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Receipts: `phase-reports/S10_CLOSEOUT.md`.
+
+- amend F6-02 · **CLOSED · S10-C1 (BR-42)** · job bars carry `as_of_utc_ms` from the scan clock; test `ai-native-job-contract.spec.ts`
+- amend F6-03 · **CLOSED · S10-C1 (BR-42)** · worker manifests carry `rows_dropped` (job / result contract only); worker test `test_ai_native_analysis_rows_dropped.py`; residual F14-01
+- amend F6-04 · **CLOSED · S10-B1 (BR-40)** · `snapshot.invalidated` `ANALYSIS_CHANGED` with `subject {ANALYSIS_ATTEMPT}`; test `ai-native-s10-b1.spec.ts` "BR-40"; the FE stops the analysis poll only while an event covers it (S10-A1)
+- amend F6-05 · **CLOSED · S10-B1 (BR-43)** · analysis cancel route and task STOP cancel; test `ai-native-s10-b1.spec.ts` "BR-43 / F6-05"; FE 02 `Cancel analysis` (S10-A1)
+- amend F6-08 · **CLOSED · lead (DX-298, BR-44)** · contracts snapshot TRACKED covers every `packages/contracts/ai-native/**` file (516 → 631)
+- amend F6-12 · **CLOSED · S10-B1** · `assertKindRunnable` refuses an undeclared definition version with 422 `ANALYSIS_KIND_UNSUPPORTED` before any write (DX-S10-B1-4); test `ai-native-s10-b1.spec.ts` "F6-12"
+- amend F6-14 · **CLOSED · S10-B1** · injectable `LOCAL_RUNNER_TIMING`, one terminate path SIGTERM then one SIGKILL; tests with a real `/bin/sh` child, `ai-native-s10-b1.spec.ts` "F6-14"

@@ -27,3 +27,12 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 · opened 2026-10-23 by the lead.
 | F7-20 | Screen 03 step-strip link in the shell is still `to: null`; wire it to `ai_native_refine` | S4-A2 discrepancy 9 | DONE F-05a |
 | F7-21 | At 1280 the screen 02/03 chart area leaves a 60–66 px scrolling plot body (dock and header heights); give the chart more room at that width (layout decision) | PV8 round 3 | OPEN |
 | F7-22 | Confirm with codex whether a preview requested right after Apply should reuse the proposal preview (`preview.service.ts:224` reuse key) — the hi-fi draws a `running` state | PV8 round 2 | OPEN · B |
+
+## S10 amendments (append-only, 2026-10-24, S10 closeout)
+
+Status corrections for rows closed or re-routed by S10; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Receipts: `phase-reports/S10_CLOSEOUT.md`.
+
+- amend F7-08 · **CLOSED · lead (DX-298, BR-44)** · contracts snapshot TRACKED covers every `packages/contracts/ai-native/**` file (516 → 631)
+- amend F7-12 · **CLOSED · S10-C1** · preview tests read the published `job.preview.*` samples; local copies deleted; worker test `test_ai_native_preview_samples.py`
+- amend F7-15 · **OPEN · B (BR-115, codex)** · S10-A1 rewrote the disabled reason (no later-sprint promise, points to Blank study / a template); a draft from an analysis needs an ANALYSIS draft origin (BR-115); test `s10Followups.test.tsx`
+- amend F7-19 · **CLOSED · S10-A1** · 03 renders the agent's `PREVIEW_RECEIPT` cards of the draft from the conversation; tests `refineCandidate.test.tsx`, `s10Followups.test.tsx`

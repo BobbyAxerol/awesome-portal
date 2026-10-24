@@ -3,8 +3,8 @@
 ```text
 status:            PROPOSED · FIXTURE ONLY · generated view; do not edit by hand
 workload:          anx08_cost_rag_fixture 1.0.0 · sha256-16 fa066e9f47a50a67 · 19 cases in 8 groups
-result:            ai_native.benchmark_result.v1 · sha256-16 eb612e127e29d9d1 · workload match yes
-rag coverage:      RAG_COVERAGE_REPORT.md · sha256-16 9a282599b53b8899
+result:            ai_native.benchmark_result.v1 · sha256-16 f45fb8eec1056c52 · workload match yes
+rag coverage:      RAG_COVERAGE_REPORT.md · sha256-16 b4163b8dd027be42
 rubric:            review_evaluator 1.0.0 (PROPOSED) · sha256-16 5ed247d7976c7cf6
 generator:         tools/gen_cost_benchmark.py (python3 -I, stdlib only, deterministic)
 authority:         handoff §14.10 H:1177-1198 · §14.11 H:1200-1219 · §14.12 H:1221-1233 · §17.7 H:1441-1447 ; S8_COMMON DX-247…DX-249
@@ -118,9 +118,9 @@ Estimate and measured stay in separate columns. The estimate is the compiled con
 
 | cohort | requests | cases | estimate: context tokens | measured (fixture): input total | cache read | output | token cache-read rate | request cache-hit rate | usage observability | cost (fixture) | real measured | real cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| WHOLE | 34 | 19 | 89745 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 2 / 33 | 33 / 34 | UNKNOWN · PRICING_NOT_CONFIGURED, 0/30 priced | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
-| CACHE_CAPABLE | 34 | 19 | 89745 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 2 / 33 | 33 / 34 | UNKNOWN · PRICING_NOT_CONFIGURED, 0/30 priced | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
-| WARM_REPEAT | 2 | 2 | 8826 | 17200 | 16400 | 806 | 16400 / 17200 | 2 / 2 | 2 / 2 | UNKNOWN · PRICING_NOT_CONFIGURED, 0/4 priced | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
+| WHOLE | 34 | 19 | 90765 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 2 / 33 | 33 / 34 | UNKNOWN · PRICING_NOT_CONFIGURED, 0/30 priced | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
+| CACHE_CAPABLE | 34 | 19 | 90765 | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | 2 / 33 | 33 / 34 | UNKNOWN · PRICING_NOT_CONFIGURED, 0/30 priced | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
+| WARM_REPEAT | 2 | 2 | 8962 | 17200 | 16400 | 806 | 16400 / 17200 | 2 / 2 | 2 / 2 | UNKNOWN · PRICING_NOT_CONFIGURED, 0/4 priced | NOT_RUN · BR-10 | NOT_RUN · BR-10 |
 
 Cohorts were declared in the workload before any run: WHOLE = every provider request of every case; CACHE_CAPABLE = requests answered by a profile whose bound capability says cache.support SUPPORTED; WARM_REPEAT = requests of the send steps tagged warm in the listed cases (the repeat after a cold write).
 
@@ -128,14 +128,14 @@ Per group (fixture lane):
 
 | group | handoff | cases | attempts | model calls | tool rounds | receipts | measured input total (fixture) | estimate: context tokens | real tokens / task |
 |---|---|---|---|---|---|---|---|---|---|
-| CHAT_NO_RAG | H:1208 | 2 | 2 | 3 | 0 | 3 | 3850 | 4354 | NOT_RUN · BR-10 |
-| SAME_EVIDENCE_FOLLOWUP | H:1209 | 2 | 4 | 4 | 0 | 4 | 19600 | 8965 | NOT_RUN · BR-10 |
-| DRILL_DOWN | H:1210 | 3 | 4 | 5 | 1 | 5 | 6600 | 8964 | NOT_RUN · BR-10 |
-| MULTI_TURN_CHAIN | H:1211 | 2 | 3 | 4 | 1 | 5 | 5350 | 18581 | NOT_RUN · BR-10 |
-| SOURCE_OR_SCHEMA_CHANGE | H:1212 | 3 | 6 | 6 | 0 | 6 | 7200 | 25017 | NOT_RUN · BR-10 |
-| SCOPE_CHANGE | H:1213 | 2 | 4 | 4 | 0 | 4 | 4800 | 8672 | NOT_RUN · BR-10 |
-| NO_CACHE_OR_UNREPORTED | H:1214 | 3 | 3 | 3 | 0 | 3 | UNKNOWN | 6498 | NOT_RUN · BR-10 |
-| COLD_WARM_EXPIRY_CONCURRENT | H:1215 | 2 | 4 | 5 | 1 | 5 | 21400 | 8694 | NOT_RUN · BR-10 |
+| CHAT_NO_RAG | H:1208 | 2 | 2 | 3 | 0 | 3 | 3850 | 4422 | NOT_RUN · BR-10 |
+| SAME_EVIDENCE_FOLLOWUP | H:1209 | 2 | 4 | 4 | 0 | 4 | 19600 | 9101 | NOT_RUN · BR-10 |
+| DRILL_DOWN | H:1210 | 3 | 4 | 5 | 1 | 5 | 6600 | 9100 | NOT_RUN · BR-10 |
+| MULTI_TURN_CHAIN | H:1211 | 2 | 3 | 4 | 1 | 5 | 5350 | 18683 | NOT_RUN · BR-10 |
+| SOURCE_OR_SCHEMA_CHANGE | H:1212 | 3 | 6 | 6 | 0 | 6 | 7200 | 25221 | NOT_RUN · BR-10 |
+| SCOPE_CHANGE | H:1213 | 2 | 4 | 4 | 0 | 4 | 4800 | 8808 | NOT_RUN · BR-10 |
+| NO_CACHE_OR_UNREPORTED | H:1214 | 3 | 3 | 3 | 0 | 3 | UNKNOWN | 6600 | NOT_RUN · BR-10 |
+| COLD_WARM_EXPIRY_CONCURRENT | H:1215 | 2 | 4 | 5 | 1 | 5 | 21400 | 8830 | NOT_RUN · BR-10 |
 
 Cost per completed valid task, cache savings (counterfactual, input only) and total task cost: NOT_RUN · BR-10. Without a configured pricing snapshot every cost reads `UNKNOWN · PRICING_NOT_CONFIGURED` (BR-98).
 

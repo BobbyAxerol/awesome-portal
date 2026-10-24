@@ -60,3 +60,16 @@ Status corrections for rows closed by S9-F12; the rows above are not rewritten (
 - amend F5-29 · **CLOSED · S9-F12-B (BR-29)** · `AN/context/reader-ref-access.ts` scope-only reader-backed ref access bound under READOUT (flag off byte-identical); tests `ai-native-ref-access.spec.ts`, `ai-native-ref-access.db.spec.ts`
 - amend F5-34 · **CLOSED · S9-F12-A** · dock head and 05 window chip wrap at 1280 without FE date formatting; test `__tests__/s9F12a.test.tsx`; PV13 round 2 `f12-wrap-*`
 - amend F5-36 · **CLOSED · S9-F12-B** · `evidence_ref` grammar in zod + openapi component `AiNativeEvidenceRef` (additive, READOUT flag, stored rows readable); contract sample + negative probe
+
+## S10 amendments (append-only, 2026-10-24, S10 closeout)
+
+Status corrections for rows closed or re-routed by S10; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Receipts: `phase-reports/S10_CLOSEOUT.md`.
+
+- amend F5-01 · **CLOSED IN SCOPE · S10-C1 (BR-27)** · replay views WINDOW_ANALYTICS, WINDOW_COMPARE, CHILD_AUDIT_COMPANION, FIXED_OBSERVATIONS and `research.read_run_progress` behind the CONTEXT_V1 read gate; test `ai-native-read-views.spec.ts`; operations needing a PortalUser stay with BR-20
+- amend F5-02 · **CLOSED · S10-B2** · observed lexical terms persisted per workspace (`lexical_observed_terms`, migration 158, cap 500) and read back at index build under CONTEXT_V1; test `ai-native-s10-memory.spec.ts`; residual F14-07 (terms observed before a restart without a search are lost)
+- amend F5-03 · **CLOSED · S10-C1 (BR-26)** · compressed continuation token `anc2.` past 2 048 characters, `anc1.` unchanged; test `ai-native-continuation.spec.ts`
+- amend F5-20 · **CLOSED · S10-A1** · 05 readout chip reads `proposed`, the receipt source sits on its own row; test `readResults.test.tsx` (S10-A1 · F5-20 / F13-03)
+- amend F5-23 · **CLOSED · S10-A1** · 05 composer chips `@chart`, `@source`, `@indicator`, `@selected-range`, each enabled only when the session pins what it names, else disabled with its reason; test `s10Followups.test.tsx`
+- amend F5-25 · **CLOSED · S10-B2 (BR-30 / BR-31)** · PROMPT, uncarded TOOL and SUMMARY exposure rows with optional facts under CONTEXT_V1; test `ai-native-s10-memory.spec.ts`
+- amend F5-26 · **CLOSED · S10-B2 (BR-33)** · agent proposals pass the ref-access and receipt read-time checks; user accept writes an append-only acceptance; test `ai-native-s10-memory.spec.ts`
+- amend F5-35 · **CLOSED · S10-A1** · `CARD_REVISION` / `CARD_ETAG` fixtures match the contract regexes (test-side change only); test `evidence.test.tsx`

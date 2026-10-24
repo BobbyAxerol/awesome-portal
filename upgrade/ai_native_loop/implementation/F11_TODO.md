@@ -17,3 +17,11 @@ status: PROPOSED · BASELINE_RECEIVED 7818d563 · opened 2026-10-23 by the lead.
 Status corrections for rows closed by S9-F12; the rows above are not rewritten (DX-278). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines.
 
 - amend F11-01 · **CLOSED · S9-F12-A** · one Retry per failure: the consent / provider card owns it, the screen recover card shows the reason only (01, 05); test `__tests__/s9F12a.test.tsx`; PV13 round 2 F11-01 PASS
+
+## S10 amendments (append-only, 2026-10-24, S10 closeout)
+
+Status corrections for rows closed or re-routed by S10; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Receipts: `phase-reports/S10_CLOSEOUT.md`.
+
+- amend F11-02 · **CLOSED · S10-A1** · exhaustive FE maps of invalidation reasons and attention kinds (`state/live.ts`); test `s10Live.test.tsx`
+- amend F11-03 · **CLOSED · S10-A1** · one consent card state per shell, shared by inline and Expand; test `provider.test.tsx`
+- amend F11-05 · **CLOSED · lead (DX-298, BR-44)** · contracts snapshot TRACKED covers every `packages/contracts/ai-native/**` file (516 → 631)

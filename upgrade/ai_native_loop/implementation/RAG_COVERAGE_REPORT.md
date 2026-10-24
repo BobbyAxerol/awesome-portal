@@ -58,14 +58,14 @@ metric_vocabulary 19
 | alpha_source_version | `research.read_alpha` | 11 | 1 | 1 | 4 | 4 | 2 | 5 (41.7%) |
 | runtime_capabilities | `research.read_capabilities` | 1032 | 0 | 623 | 353 | 56 | 0 | 53 (5.1%) |
 | data_requested_spec | `research.read_run_spec` | 300 | 0 | 236 | 12 | 51 | 1 | 11 (3.7%) |
-| run_library_progress | `research.list_runs` | 964 | 0 | 933 | 4 | 27 | 0 | 233 (24.2%) |
+| run_library_progress | `research.list_runs`, `research.read_run_progress` | 964 | 0 | 933 | 4 | 27 | 0 | 246 (25.5%) |
 | evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` | 2797 | 3 | 2789 | 7 | 0 | 1 | 2796 (99.9%) |
 | split_folds | `research.read_split` | 647 | 0 | 639 | 0 | 0 | 8 | 639 (98.8%) |
 | search_trials | `research.read_search` | 1090 | 0 | 1084 | 0 | 0 | 6 | 1084 (99.4%) |
 | freeze_selection | `research.read_freeze` | 870 | 0 | 732 | 4 | 118 | 16 | 736 (84.6%) |
-| execution_replay_native | `research.read_replay` | 1378 | 2 | 1376 | 0 | 0 | 2 | 1248 (90.4%) |
-| series_episodes | `research.read_series` | 271 | 2 | 263 | 0 | 0 | 8 | 239 (87.5%) |
-| compare_lineage | `research.read_compare`, `research.read_lineage` | 1159 | 0 | 1159 | 0 | 0 | 0 | 847 (73.1%) |
+| execution_replay_native | `research.read_replay` | 1378 | 2 | 1376 | 0 | 0 | 2 | 1376 (99.7%) |
+| series_episodes | `research.read_series` | 271 | 2 | 263 | 0 | 0 | 8 | 263 (96.3%) |
+| compare_lineage | `research.read_compare`, `research.read_lineage` | 1159 | 0 | 1159 | 0 | 0 | 0 | 1159 (100.0%) |
 | reports_artifacts_metadata | `research.read_report`, `research.read_release_candidate` | 1851 | 0 | 1517 | 314 | 7 | 13 | 1583 (85.5%) |
 
 Groups without any field reachable by an S2 tool: none. Groups without an S2 tool in S2_COMMON: none. `research.search_lexical` reads a derived per-workspace index (DX-71), not an upstream operation.
@@ -99,7 +99,7 @@ Groups without any field reachable by an S2 tool: none. Groups without an S2 too
 | `researchAlphaRegistryListV1` | 5 | alpha_source_version | `research.read_alpha` |
 | `researchAlphaVersionPublicationGetV1` | 101 | reports_artifacts_metadata | NO_S2_TOOL |
 | `researchAttemptLineageGetV1` | 299 | compare_lineage | `research.read_lineage` |
-| `researchChildAuditCompanionGetV1` | 69 | execution_replay_native | NO_S2_TOOL |
+| `researchChildAuditCompanionGetV1` | 69 | execution_replay_native | `research.read_replay` |
 | `researchCompareGetV1` | 548 | compare_lineage | `research.read_compare` |
 | `researchCurrentSourceEvidenceGetV1` | 1238 | evidence_claims | `research.read_evidence_bundle` |
 | `researchCurrentSourceEvidenceSeriesGetV1` | 221 | evidence_claims, series_episodes | `research.read_series` |
@@ -118,7 +118,7 @@ Groups without any field reachable by an S2 tool: none. Groups without an S2 too
 | `researchEngineAtlasGetV1` | 366 | runtime_capabilities | NOT_AVAILABLE_IN_PROCESS (foundation.atlas needs a PortalUser, BR-20) |
 | `researchEvidenceHubGetV1` | 1159 | evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` |
 | `researchEvidenceSeriesGetV1` | 29 | evidence_claims, series_episodes | `research.read_series` |
-| `researchFixedReplayObservationsGetV1` | 59 | execution_replay_native | NO_S2_TOOL |
+| `researchFixedReplayObservationsGetV1` | 59 | execution_replay_native | `research.read_replay` |
 | `researchFreezeDetailGetV1` | 307 | freeze_selection | `research.read_freeze` |
 | `researchFreezeVerifyPostV1` | 110 | freeze_selection | COMMAND_NEVER_CALLED |
 | `researchJourneyGetV1` | 53 | runtime_capabilities | `research.read_capabilities` |
@@ -129,7 +129,7 @@ Groups without any field reachable by an S2 tool: none. Groups without an S2 too
 | `researchPreflightCreateV1` | 340 | runtime_capabilities | COMMAND_NEVER_CALLED |
 | `researchPreflightGetV1` | 340 | runtime_capabilities | NO_S2_TOOL |
 | `researchProgressCancelV1` | 8 | run_library_progress | COMMAND_NEVER_CALLED |
-| `researchProgressConsoleGetV1` | 17 | run_library_progress | NO_S2_TOOL |
+| `researchProgressConsoleGetV1` | 17 | run_library_progress | `research.read_run_progress` |
 | `researchProgressGetV1` | 265 | run_library_progress | NOT_AVAILABLE_IN_PROCESS (progress.read needs a PortalUser, BR-20) |
 | `researchProgressStreamV1` | 695 | run_library_progress | NO_S2_TOOL |
 | `researchReleaseCandidateComposeGetV1` | 161 | reports_artifacts_metadata | `research.read_release_candidate` |
@@ -145,18 +145,18 @@ Groups without any field reachable by an S2 tool: none. Groups without an S2 too
 | `researchReportExportStatusGetV1` | 18 | reports_artifacts_metadata | NO_S2_TOOL |
 | `researchRunCreateV1` | 23 | run_library_progress | COMMAND_NEVER_CALLED |
 | `researchRunLibraryListV1` | 229 | run_library_progress | `research.list_runs` |
-| `researchRunLibrarySparklineV1` | 28 | run_library_progress, series_episodes | NO_S2_TOOL |
+| `researchRunLibrarySparklineV1` | 28 | run_library_progress, series_episodes | `research.read_run_progress` |
 | `researchRunRequestedSpecGetV1` | 15 | data_requested_spec, run_library_progress | `research.read_run_spec` |
 | `researchRunSetupOptionsGetV1` | 197 | runtime_capabilities | NO_S2_TOOL |
 | `researchRunVersionOptionsGetV1` | 37 | runtime_capabilities | NO_S2_TOOL |
 | `researchRunWindowSuggestionPostV1` | 62 | runtime_capabilities | NO_S2_TOOL |
 | `researchSearchDetailGetV1` | 310 | search_trials | `research.read_search` |
 | `researchSplitDetailGetV1` | 216 | split_folds | `research.read_split` |
-| `researchWindowAnalyticsGetV1` | 399 | evidence_claims | NO_S2_TOOL |
-| `researchWindowCompareGetV1` | 312 | compare_lineage | NO_S2_TOOL |
+| `researchWindowAnalyticsGetV1` | 399 | evidence_claims | `research.read_replay` |
+| `researchWindowCompareGetV1` | 312 | compare_lineage | `research.read_replay` |
 | `researchWindowObservationsGetV1` | 399 | evidence_claims | `research.read_replay` |
 
-20 read operations have no S2 tool assigned: `researchAlphaVersionPublicationGetV1`, `researchChildAuditCompanionGetV1`, `researchDatasetBarMetadataGetV1`, `researchDatasetCatalogGetV1`, `researchDatasetCatalogGetV2`, `researchDatasetSymbolsGetV1`, `researchDeclarationEstimatePostV1`, `researchFixedReplayObservationsGetV1`, `researchPreflightGetV1`, `researchProgressConsoleGetV1`, `researchProgressStreamV1`, `researchReleaseCandidatePublicationGetV1`, `researchReportExportDownloadGetV1`, `researchReportExportStatusGetV1`, `researchRunLibrarySparklineV1`, `researchRunSetupOptionsGetV1`, `researchRunVersionOptionsGetV1`, `researchRunWindowSuggestionPostV1`, `researchWindowAnalyticsGetV1`, `researchWindowCompareGetV1`.
+14 read operations have no S2 tool assigned: `researchAlphaVersionPublicationGetV1`, `researchDatasetBarMetadataGetV1`, `researchDatasetCatalogGetV1`, `researchDatasetCatalogGetV2`, `researchDatasetSymbolsGetV1`, `researchDeclarationEstimatePostV1`, `researchPreflightGetV1`, `researchProgressStreamV1`, `researchReleaseCandidatePublicationGetV1`, `researchReportExportDownloadGetV1`, `researchReportExportStatusGetV1`, `researchRunSetupOptionsGetV1`, `researchRunVersionOptionsGetV1`, `researchRunWindowSuggestionPostV1`.
 
 ## 4. Gap owners
 
@@ -312,7 +312,7 @@ Owner T thanhvuong, Q Bobby QuantBT/platform, P Bobby provider bridge (no P row:
 | alpha_source_version | `research.read_alpha` | NOT_RUN | NOT_RUN | NOT_RUN |
 | runtime_capabilities | `research.read_capabilities` | NOT_RUN | NOT_RUN | NOT_RUN |
 | data_requested_spec | `research.read_run_spec` | NOT_RUN | NOT_RUN | NOT_RUN |
-| run_library_progress | `research.list_runs` | NOT_RUN | NOT_RUN | NOT_RUN |
+| run_library_progress | `research.list_runs`, `research.read_run_progress` | NOT_RUN | NOT_RUN | NOT_RUN |
 | evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` | NOT_RUN | NOT_RUN | NOT_RUN |
 | split_folds | `research.read_split` | NOT_RUN | NOT_RUN | NOT_RUN |
 | search_trials | `research.read_search` | NOT_RUN | NOT_RUN | NOT_RUN |
@@ -520,7 +520,7 @@ A cell leaves `NOT_RUN` only with a Start Receipt and a real runtime `READ_RECEI
 ## 9. Exit gate reading
 
 - Catalog: 100.0% classified, with 8 missing families, 13 unexpanded external refs and 2690 semantics-pending paths open; the catalog is not called complete.
-- Readers: 20 read operations without an S2 tool, 3 NOT_AVAILABLE_IN_PROCESS (section 3.1).
+- Readers: 14 read operations without an S2 tool, 3 NOT_AVAILABLE_IN_PROCESS (section 3.1).
 - Evaluation: 52 cases (23 DETERMINISTIC, 29 RETRIEVAL); the research-quality layer of V11 §12.12 needs reviewer samples and is not in this manifest.
 - Receipts: NOT_RUN for every group.
 

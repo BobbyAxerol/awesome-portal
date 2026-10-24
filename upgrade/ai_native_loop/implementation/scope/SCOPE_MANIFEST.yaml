@@ -88,6 +88,12 @@ editable:
     exists_in_snap: false
     note: "Bridge JSON schemas, fixtures and README (protocol owner Bobby per DX-19; files are consumer-owned)."
     locator: "V11 §4.1 [ĐỀ XUẤT]; DX-19"
+  - pattern: "packages/contracts/tooling/snapshot.py"
+    owner: T
+    category: T_IN_SCOPE
+    exists_in_snap: true
+    note: "S10 scope exception approved by thanhvuong 2026-10-24: additive TRACKED entries for packages/contracts/ai-native/** only (BR-44, F6-08, F7-08, F10-09, F11-05); no other change to the tool."
+    locator: "S10_COMMON DX-298"
   - pattern: "upgrade/ai_native_loop/implementation/**"
     owner: T
     category: T_IN_SCOPE

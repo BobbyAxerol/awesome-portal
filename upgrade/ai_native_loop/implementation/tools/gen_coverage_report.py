@@ -51,7 +51,7 @@ GROUP_TOOLS = {
     "alpha_source_version": ["research.read_alpha"],
     "runtime_capabilities": ["research.read_capabilities"],
     "data_requested_spec": ["research.read_run_spec"],
-    "run_library_progress": ["research.list_runs"],
+    "run_library_progress": ["research.list_runs", "research.read_run_progress"],  # S10-C1 (BR-27): + read_run_progress
     "evidence_claims": ["research.read_evidence", "research.read_evidence_bundle"],
     "split_folds": ["research.read_split"],
     "search_trials": ["research.read_search"],
@@ -78,12 +78,18 @@ TOOL_OPERATIONS = {
     "research.read_replay": ["researchReplayDetailGetV1", "researchCurrentSourceReplayGetV1",
                              "researchCurrentSourceReplayTransitionsGetV1",
                              "researchCurrentSourceReplayChildAuditGetV1",
-                             "researchWindowObservationsGetV1", "researchNativeExecutionRecordsGetV1"],
+                             "researchWindowObservationsGetV1", "researchNativeExecutionRecordsGetV1",
+                             # S10-C1 (BR-27, F5-01): readers/replay.ts REPLAY_OPERATIONS views WINDOW_ANALYTICS, WINDOW_COMPARE,
+                             # CHILD_AUDIT_COMPANION, FIXED_OBSERVATIONS (gated by FEATURE_AI_NATIVE_CONTEXT_V1).
+                             "researchWindowAnalyticsGetV1", "researchWindowCompareGetV1",
+                             "researchChildAuditCompanionGetV1", "researchFixedReplayObservationsGetV1"],
     "research.read_series": ["researchEvidenceSeriesGetV1", "researchCurrentSourceEvidenceSeriesGetV1"],
     "research.read_compare": ["researchCompareGetV1"],
     "research.read_lineage": ["researchAttemptLineageGetV1"],
     "research.read_report": ["researchReportDetailGetV1"],
     "research.read_release_candidate": ["researchReleaseCandidateComposeGetV1", "researchReleaseCandidatePackGetV1"],
+    # S10-C1 (BR-27): readers/run-progress.ts RUN_PROGRESS_OPERATIONS (context v1 subsets only).
+    "research.read_run_progress": ["researchProgressConsoleGetV1", "researchRunLibrarySparklineV1"],
 }
 # S2_COMMON: methods that need a PortalUser are exposed as NOT_AVAILABLE_IN_PROCESS (BR-20).
 NOT_IN_PROCESS = {"researchProgressGetV1": "progress.read", "researchEngineAtlasGetV1": "foundation.atlas",

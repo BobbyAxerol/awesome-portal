@@ -201,3 +201,18 @@ Input: `patches/s9-over-7fa9910b.patch`, sha256-16 `156a1f3a9093079f`, `diff` he
 | S9-5 | `docs(ai-native): record the S9 commit SHAs (ANX-09)` | this commit (its SHA is the branch head after S9) |
 
 Ran on the server 2026-10-24: dry run, then four commits `4a6c690d`, `d7bed090`, `889785e5`, `299d8a55`; scope guard `7fa9910b..299d8a55` 191 rows 0 FAIL and `7818d563..299d8a55` 736 rows 0 FAIL (server 2026-10-24; kernel OK, protected numstat 0); lanes before commit: control-api build 0, AI Native DB lane 46 files / 848 passed / 12 skipped / 1 todo, FE 30 files / 504 passed, twice (server Node v20.20.2, 2026-10-24, same code as the commit tree), `npx vite build` 0, contracts 1 147 passed, snapshot 516 match.
+
+## S10 (thanhvuong-owned closeout after plan v2: live state and control, memory / exposure / profile, worker / samples / reads, frontend, 2026-10-24)
+
+Input: `patches/s10-over-aa9a9939.patch`, sha256-16 `124115081622bc79`, `diff` headers from `diff -ruN` of the clean `aa9a9939` tree against the S10 tree, converted by `mkpatch.py`, over `aa9a9939` (the S9 SHA record). On the server: apply, copy the docs, run `commit_plan_s10.py --dry-run`, then without the flag; scope guard over the S10 range and over `7818d563..HEAD`; trailer Opus 5.5. The lead writes `commit_plan_s10.py`.
+
+| # | Commit subject | Content | SHA |
+|---|---|---|---|
+| S10-1 | `feat(ai-native): S10 control-api closeout (live state, cancel, selection, exposure facts, accept / core, reads, send actions)` | B1 + B2 + C1 control-api code, migrations 157 and 158 | `PENDING · lead` |
+| S10-2 | `feat(ai-native): S10 worker and contracts (as_of, rows_dropped, samples, snapshot coverage)` | C1 worker, live / dispatch samples, `packages/contracts/tooling/snapshot.py` (DX-298), session openapi, d.ts, contracts snapshot, benchmark fixture | `PENDING · lead` |
+| S10-3 | `feat(ai-native): S10 frontend closeout (events, cancel, proposals and core, new fields, follow-ups)` | A1 `FE/**` | `PENDING · lead` |
+| S10-4 | `test(ai-native): S10 specs, flag-off rows and browser lane` | control-api S10 specs and spec edits, FE tests, `e2e/ai-native/**`, R2 ledger (329 → 334) | `PENDING · lead` |
+| S10-5 | `docs(ai-native): S10 closeout report, amendments, F14, decisions` | `phase-reports/S10_CLOSEOUT.md`, `INTEGRATION_GAPS.md` (BR-113…BR-116 + S10 amendments), `F5…F13_TODO.md` amendments, `F14_TODO.md`, `ANX-00_DECISIONS.md` DX-291…DX-298, `RAG_COVERAGE_REPORT.md`, `COST_AND_RAG_BENCHMARK.md`, `tools/gen_coverage_report.py`, ANX-09 §7 | `PENDING · lead` |
+| S10-6 | `docs(ai-native): record the S10 commit SHAs` | this file, `START_RECEIPT.md` | this commit |
+
+Ran on the server: `PENDING · lead`. Mac lanes before commit (lead, after merge): control-api AI Native 846 passed / 101 skipped / 1 todo (before A1), FE 32 files 546 passed, contracts 1 147, scope guard over the full S10 delta 156 rows PASS; server lanes `PENDING · lead`.
