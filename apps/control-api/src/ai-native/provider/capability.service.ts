@@ -18,6 +18,18 @@
  * What it never does: project a `connection_ref`; call the bridge inside a
  * snapshot GET (the axis reads `lastRead`, an in-process memo); answer 500
  * for a missing bridge (typed absence); or pass a PortalUser to the bridge.
+ *
+ * S11-C2 (F11-07, BR-100, BR-103): the cache is bounded
+ * (`CAPABILITY_CACHE_MAX_ENTRIES`) and keyed by an explicit invalidation key
+ * shared by every instance: the newest migration 164 row of (workspace,
+ * actor). `invalidatePersisted` appends such a row for a server-side fact
+ * (AUTH_REVOKED, another capability revision, a lost membership, a binding
+ * whose actor is not its session owner), so a second instance drops its
+ * entry at its next read instead of waiting out the TTL. With no provider
+ * store bound the key is absent and the S8 per-instance cache stands. The
+ * capability read's `connection_ref` comes from the optional
+ * `AI_NATIVE_CONNECTION_RESOLVER` (an invalid handle → typed absence, no
+ * bridge call), else `"default"`.
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -26,6 +38,8 @@ import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AI_NATIVE_BRIDGE } from "../ai-native.tokens";
 import type { AgentBridgePort, BridgeConnectionV1, BridgeModelProfileV1, Capabilities } from "../bridge/contract";
+import { BRIDGE_REF_PATTERN } from "../bridge/contract"; // S11-C2 (BR-103)
+import { newAiNativeId } from "../ids"; // S11-C2 (F11-07)
 import { AiNativeClock } from "../clock";
 import { sha256Digest } from "../context/canonical";
 import type { AiNativeProviderSelectionSource } from "../session.contract";
@@ -37,6 +51,27 @@ import type {
   AiNativeProviderCapabilities,
 } from "./provider.contract";
 import { contractCompatibility, ProviderCapabilityError, ValidatingBridge } from "./validating-bridge";
+// S11-C2 (F11-07, BR-100, BR-103): the shared invalidation key and the optional connection resolver.
+import { AI_NATIVE_CONNECTION_RESOLVER, AI_NATIVE_PROVIDER_STORE } from "./provider.tokens";
+import type { AiNativeProviderStore, ProviderCacheInvalidationReason } from "./provider.store";
+
+/** S11-C2 (BR-103, proposed CI-14): resolves the actor's own connection handle before any binding exists; null = keep "default". */
+export interface AiNativeConnectionResolver {
+  connectionRefFor(scope: { workspaceId: string; actorUserId: string }): Promise<string | null>;
+}
+
+/** S11-C2 (BR-103): the handle a capability read sends when no resolver answers (S8-B1 DX-3). */
+export const CAPABILITY_DEFAULT_CONNECTION_REF = "default";
+/** S11-C2 (F11-07): the most cached reads one instance keeps (oldest dropped first). */
+export const CAPABILITY_CACHE_MAX_ENTRIES = 1_024;
+
+/** S11-C2 (F11-07): where an invalidation came from (the session / attempt it was observed on, when any). */
+export interface CapabilityInvalidationScope {
+  workspaceId: string;
+  actorUserId: string;
+  sessionId?: string | null;
+  attemptId?: string | null;
+}
 
 export type ProviderCapabilityConfig = Pick<ControlApiConfig,
   "FEATURE_AI_NATIVE_PROVIDER" | "AI_NATIVE_EGRESS_POLICY" | "AI_NATIVE_DEFAULT_MODEL_PROFILE" | "AI_NATIVE_CAPABILITY_TTL_MS">;
@@ -87,7 +122,7 @@ const keyOf = (workspaceId: string, actorUserId: string, digest: string) => `${w
 export class AiNativeCapabilityService {
   readonly policy: EgressPolicy;
   private readonly config: ProviderCapabilityConfig;
-  private readonly cache = new Map<string, { read: CapabilityRead; expiresAt: number }>();
+  private readonly cache = new Map<string, { read: CapabilityRead; expiresAt: number; /* S11-C2 */ invalidationKey: string | null }>();
   private readonly memo = new Map<string, CapabilityRead>();
   /** Bridge calls made (tests read it; a snapshot GET never adds one). */
   bridgeReads = 0;
@@ -97,6 +132,10 @@ export class AiNativeCapabilityService {
     @Inject(AiNativeActorContextService) private readonly actorContexts: AiNativeActorContextService,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Optional() @Inject(CONTROL_API_CONFIG) config: ProviderCapabilityConfig | null = null,
+    /* S11-C2 (F11-07, BR-100): the shared invalidation key; absent → the S8 per-instance cache. */
+    @Optional() @Inject(AI_NATIVE_PROVIDER_STORE) private readonly store: AiNativeProviderStore | null = null,
+    /* S11-C2 (BR-103): the actor's own connection handle; absent → "default". */
+    @Optional() @Inject(AI_NATIVE_CONNECTION_RESOLVER) private readonly connections: AiNativeConnectionResolver | null = null,
   ) {
     this.config = config ?? DEFAULT_CONFIG;
     this.policy = EgressPolicy.fromSetting(this.config.AI_NATIVE_EGRESS_POLICY);
@@ -110,12 +149,55 @@ export class AiNativeCapabilityService {
   async read(workspaceId: string, actorUserId: string): Promise<CapabilityRead> {
     const key = keyOf(workspaceId, actorUserId, this.policy.digest);
     const now = this.clock.now();
+    const invalidationKey = await this.invalidationKey(workspaceId, actorUserId); // S11-C2 (F11-07)
     const cached = this.cache.get(key);
-    if (cached && cached.expiresAt > now) return cached.read;
+    if (cached && cached.expiresAt > now && cached.invalidationKey === invalidationKey) return cached.read;
     const read = await this.fetch(workspaceId, actorUserId, now);
-    this.cache.set(key, { read, expiresAt: now + this.config.AI_NATIVE_CAPABILITY_TTL_MS });
+    this.cache.delete(key);
+    if (this.cache.size >= CAPABILITY_CACHE_MAX_ENTRIES) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest !== undefined) this.cache.delete(oldest);
+    }
+    this.cache.set(key, { read, expiresAt: now + this.config.AI_NATIVE_CAPABILITY_TTL_MS, invalidationKey });
     this.memo.set(key, read);
     return read;
+  }
+
+  /**
+   * S11-C2 (F11-07, BR-100): drop the actor's cached reads here and append one
+   * invalidation row so every other instance drops its entry at its next read.
+   * Best effort on the row: a failed append still drops the local entry and
+   * never fails the caller (the TTL stays the upper bound).
+   */
+  async invalidatePersisted(scope: CapabilityInvalidationScope, reason: ProviderCacheInvalidationReason): Promise<void> {
+    this.invalidate(scope.actorUserId, scope.workspaceId);
+    const store = this.store;
+    if (!store) return;
+    await store.withSystem(async (unit) => {
+      if (!unit.provider.insertCacheInvalidation) return;
+      await unit.provider.insertCacheInvalidation({
+        invalidation_id: newAiNativeId("pci"),
+        workspace_id: scope.workspaceId,
+        actor_user_id: scope.actorUserId,
+        reason,
+        session_id: scope.sessionId ?? null,
+        attempt_id: scope.sessionId ? scope.attemptId ?? null : null,
+        created_at_utc_ms: this.clock.now(),
+      });
+    }).catch(() => undefined);
+  }
+
+  /** S11-C2 (F11-07): the newest invalidation row id of (workspace, actor); null without a store or before any row. */
+  private async invalidationKey(workspaceId: string, actorUserId: string): Promise<string | null> {
+    const store = this.store;
+    if (!store) return null;
+    try {
+      const row = await store.withSystem((unit) => unit.provider.latestCacheInvalidation ? unit.provider.latestCacheInvalidation(workspaceId, actorUserId) : Promise.resolve(null));
+      return row?.invalidation_id ?? null;
+    } catch {
+      // An unreadable key never serves a stale entry: a unique key forces a fresh read.
+      return `unreadable:${this.clock.now()}`;
+    }
   }
 
   /** The last read of this actor (any age), without a bridge call; null before the first read. */
@@ -204,10 +286,16 @@ export class AiNativeCapabilityService {
   private async fetch(workspaceId: string, actorUserId: string, now: number): Promise<CapabilityRead> {
     const base = { workspaceId, actorUserId, egressPolicyDigest: this.policy.digest, asOfUtcMs: now };
     let caps: Capabilities;
+    // S11-C2 (BR-103): the actor's own handle when a resolver answers one; an invalid handle is a typed absence with no bridge call.
+    const resolved = this.connections ? await this.connections.connectionRefFor({ workspaceId, actorUserId }).catch(() => null) : null;
+    if (resolved !== null && !BRIDGE_REF_PATTERN.test(resolved)) {
+      return { ...base, source: "NONE", absence: "PROVIDER_NOT_CONNECTED", capabilities: null, contract: null, bridgeVersion: null, profiles: [] };
+    }
+    const connectionRef = resolved ?? CAPABILITY_DEFAULT_CONNECTION_REF;
     try {
       this.bridgeReads += 1;
       caps = await this.actorContexts.withCapabilityContext(workspaceId, actorUserId,
-        (actorContextRef) => this.bridge.getCapabilities({ connectionRef: "default", actorContextRef }));
+        (actorContextRef) => this.bridge.getCapabilities({ connectionRef, actorContextRef }));
     } catch (error) {
       if (error instanceof ProviderCapabilityError) {
         const contract = error.contract ? { ...error.contract, ...contractCompatibility(error.contract) } : null;

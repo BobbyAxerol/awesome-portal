@@ -183,12 +183,13 @@ export function markReceiptTruncated(receipt: AiNativeReadReceipt, truncated: bo
 export const DEFAULT_CONTRACT_FIXTURE_DIR = resolve(__dirname, "../../../../../../packages/contracts/fixtures");
 
 /**
- * Read one contracts fixture (`research-*.valid.json` only) for a FIXTURE
+ * Read one contracts fixture (`research-*.valid.json`, S11-C4: or a `research-*.consumer.fixtures.json` set) for a FIXTURE
  * reader. A missing or unparsable file is UNAVAILABLE; the caller validates
  * it with the upstream schema and labels the result FIXTURE.
  */
 export function readContractFixture(name: string, dir: string = DEFAULT_CONTRACT_FIXTURE_DIR): unknown {
-  if (!/^research-[a-z0-9-]+(?:\.[a-z0-9-]+)*\.valid\.json$/.test(name) || basename(name) !== name || name.includes("..")) {
+  // S11-C4 (F5-04): also the service-generated `research-*.consumer.fixtures.json` sets (one member is served, never the file whole).
+  if (!/^research-[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:valid|consumer\.fixtures)\.json$/.test(name) || basename(name) !== name || name.includes("..")) {
     throw new AiNativeReadError("UNAVAILABLE");
   }
   const file = resolve(dir, name);

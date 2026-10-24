@@ -16,6 +16,7 @@ import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AI_NATIVE_STORE } from "../ai-native.tokens";
 import { AiNativeClock } from "../clock";
+import { AI_NATIVE_OPS_METRICS } from "../metrics/ops-metrics"; // S11-C3 (BR-108)
 import type { AiNativeStore } from "../session.store";
 import { AgentGateway } from "./agent-gateway";
 
@@ -106,6 +107,7 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
         for (const row of claimed) {
           if (held.has(row.outbox_id)) continue;
           held.add(row.outbox_id);
+          if (now >= row.created_at) AI_NATIVE_OPS_METRICS.observe("queue_wait_ms", now - row.created_at, { queue: "TURN" }); // S11-C3 (BR-108)
           const lane = (lanes.get(row.session_id) ?? Promise.resolve()).then(async () => {
             await this.gateway.process(row);
             await this.store.withSystem((tx) => tx.ackOutbox(row.outbox_id, this.clock.now()));

@@ -13,12 +13,21 @@
 
 import { IMPORTED_ALPHA_ADAPTER_CONTRACT } from "../../../research/imported-alpha.profile";
 import type { TaskKind } from "../../session.store";
+// S11-C1 (A: §4.3): the built-in route's public binding facts (data only; no kernel code or path).
+import { P04_DELTA_ADAPTER_ID, P04_DELTA_ALPHA_VERSION_ID, P04_DELTA_DECLARED_CONTRACT, P04_DELTA_FIXED_PARAMETERS } from "../../../research/p04-delta.binding";
+import { AI_NATIVE_CUTOFF_RULE } from "../cutoff";
 
-/** The runtime route a session works on (DX-214 route condition); only the imported signal-notional v1 route has a pack. */
-export type AiNativeRuntimeRoute = "IMPORTED_SIGNAL_NOTIONAL_V1";
+/**
+ * The runtime route a session works on (DX-214 route condition). S11-C1 (A: §4.3): one pack per admitted route, each
+ * built from that route's own public profile, so no route's knowledge is presented as QuantBT-wide.
+ */
+export type AiNativeRuntimeRoute = "IMPORTED_SIGNAL_NOTIONAL_V1" | "BUILTIN_DELTA_RSI_V1";
 
-/** Extra condition of a pack on top of its task kinds. */
-export type PackCondition = "ALWAYS" | "OUTCOME_UNKNOWN_COMMAND" | "NOT_AUTO_SELECTED";
+/**
+ * Extra condition of a pack on top of its task kinds. S11-C1 (F15-02): the two evaluation scope conditions select a
+ * pack by the session's effective scope (CAUSAL / RETROSPECTIVE), so the rule is read before the first tool call.
+ */
+export type PackCondition = "ALWAYS" | "OUTCOME_UNKNOWN_COMMAND" | "NOT_AUTO_SELECTED" | "CAUSAL_SCOPE" | "RETROSPECTIVE_SCOPE";
 
 export interface SkillPackSource {
   name: string;
@@ -179,4 +188,116 @@ export const RUNTIME_PACK_SOURCE: SkillPackSource = Object.freeze<SkillPackSourc
     "Use only what these contracts state; when a field, unit or timing is not stated here, say it is not stated.",
   ],
   changelog: FIRST,
+});
+
+// ------------------------------------------------------------------ S11-C1 (A: §4.3, F15-02)
+
+const S11_C1_FIRST = [{ version: "1.0.0", note: "S11-C1: first version (A: §4.2-§4.4 task skills and evaluation scope rule in English)." }] as const;
+
+/**
+ * S11-C1 (A: §4.3): the task skills the S7 set lacked (structured retrieval, candle analysis, decision recording) and
+ * the two evaluation scope packs (F15-02). Comparability, source authoring, causal checks, experiment design and
+ * evidence review stay the S7 skills (`comparison_analyst`, `runtime_author`, `causal_reviewer`,
+ * `experiment_planner`, `evidence_diagnostician` / `readout_reviewer`).
+ */
+export const S11_C1_SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
+  {
+    name: "structured_retrieval",
+    version: "1.0.0",
+    // REVIEW keeps DX-203's scope-only subset (no list / lexical / lineage reads), so this skill is not selected there.
+    applies_to: { task_kinds: ["ANALYSIS", "EXPERIMENT"], route: null, condition: "ALWAYS" },
+    source_basis: ["A: §4.1", "A: §4.2", "G:1141-1175"],
+    required_tools: ["research.list_runs", "research.search_lexical", "research.read_run_spec", "research.read_evidence", "research.read_lineage", "research.read_compare"],
+    output_expectations: ["the scope resolved and the groups read, with what each read covered and what it did not",
+      "failed runs, rejected or deprioritised candidates and contradicting evidence kept beside the good runs"],
+    forbidden_claims: ["one page or the top results are the whole history", "a field the source did not publish, or a value computed in place of one"],
+    body: [
+      "Skill: structured retrieval.",
+      "Work in order: resolve the scope (alpha, versions, runs, windows), read the structured sources that answer the question, check that the results are comparable, then build the evidence you will cite.",
+      "Read failed runs, rejected or deprioritised candidates and evidence that contradicts the idea, not only the best runs.",
+      "A read that is not complete says so; follow its continuation or state the part you covered. Never present one page as everything.",
+    ],
+    changelog: S11_C1_FIRST,
+  },
+  {
+    name: "candle_analyst",
+    version: "1.0.0",
+    applies_to: { task_kinds: ["ANALYSIS"], route: null, condition: "ALWAYS" },
+    source_basis: ["A: §4.2", "G:1184"],
+    required_tools: ["market.resolve_context", "market.read_bars", "market.find_episodes", "analysis.execute"],
+    output_expectations: ["the binding, timeframe, window, cutoff and coverage of every candle statement", "event counts with what they do not show"],
+    forbidden_claims: ["an analysis result is a backtest, a fill or an engine metric", "raw event counts are an independent sample size"],
+    body: [
+      "Skill: candle analyst.",
+      "Name the market binding, timeframe, window and cutoff of every statement about candles, and the coverage the scan reached.",
+      "An analysis describes bars; it never fills, sizes or accounts for a position, and its counts are not an independent sample size.",
+    ],
+    changelog: S11_C1_FIRST,
+  },
+  {
+    name: "decision_recorder",
+    version: "1.0.0",
+    applies_to: { task_kinds: ["REVIEW"], route: null, condition: "ALWAYS" },
+    source_basis: ["A: §4.2", "G:1777-1791"],
+    required_tools: ["reviews.submit", "readouts.read", "profiles.read"],
+    output_expectations: ["decision proposals with their refs, scope and the evidence still pending", "an untested hypothesis named untested, with the reason it was not tested"],
+    forbidden_claims: ["pending evidence is a fact", "a hypothesis not tested for budget is false", "a decision was recorded because the agent proposed it"],
+    body: [
+      "Skill: decision recorder.",
+      "A decision is a proposal with its refs submitted with the review; the user records, accepts or retracts it.",
+      "Supports or contradicts needs evidence in the same scope. Pending evidence stays pending; a test not run for budget leaves the hypothesis untested, never false.",
+    ],
+    changelog: S11_C1_FIRST,
+  },
+  {
+    name: "evaluation_scope_causal",
+    version: "1.0.0",
+    applies_to: { task_kinds: ["AUTHORING"], route: null, condition: "CAUSAL_SCOPE" },
+    source_basis: ["A: §4.4", "context/cutoff.ts", "S11-B4 BR-112"],
+    required_tools: ["market.read_bars", "market.resolve_context"],
+    output_expectations: ["every bar, label, note, chart or summary used is inside the cutoff of its binding, or the answer says it was not used"],
+    forbidden_claims: ["a bar or label past the cutoff was read in this causal task", "a branch or a new thread cleaned a holdout already used"],
+    body: [
+      "Evaluation scope: causal.",
+      `This task reads only bars that have closed by the binding's cutoff (rule ${AI_NATIVE_CUTOFF_RULE}: t_open + interval <= cutoff); a read past it is refused.`,
+      "The cutoff also bounds notes, charts, labels, attachments and summaries; exposure already recorded stays recorded.",
+      "Switching to a retrospective scope is the user's explicit action; never work around a refusal.",
+    ],
+    changelog: S11_C1_FIRST,
+  },
+  {
+    name: "evaluation_scope_retrospective",
+    version: "1.0.0",
+    applies_to: { task_kinds: ["ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW"], route: null, condition: "RETROSPECTIVE_SCOPE" },
+    source_basis: ["A: §4.4", "context/cutoff.ts", "S11-B4 BR-112"],
+    required_tools: ["research.read_evidence", "research.read_run_spec"],
+    output_expectations: ["every result of this session is labelled retrospective"],
+    forbidden_claims: ["a retrospective result is point-in-time or out-of-sample proof", "the switch removed earlier exposure"],
+    body: [
+      "Evaluation scope: retrospective.",
+      "The user switched this session to retrospective: reads past the cutoff are allowed and every result carries the retrospective label.",
+      "Earlier exposure stays recorded; a retrospective result never proves point-in-time behaviour.",
+    ],
+    changelog: S11_C1_FIRST,
+  },
+] satisfies SkillPackSource[]);
+
+/** S11-C1 (A: §4.3): the built-in Delta RSI route's pack, for AUTHORING tasks on that route only (its kernel is protected). */
+export const BUILTIN_DELTA_RUNTIME_PACK_SOURCE: SkillPackSource = Object.freeze<SkillPackSource>({
+  name: "builtin_delta_rsi_v1",
+  version: "1.0.0",
+  applies_to: { task_kinds: ["AUTHORING"], route: "BUILTIN_DELTA_RSI_V1", condition: "ALWAYS" },
+  source_basis: ["research/p04-delta.binding.ts", "STRATEGY_IMPORT_AND_RUNTIME_CONTRACT §3"],
+  required_tools: ["research.read_alpha", "research.read_run_spec", "draft.read"],
+  output_expectations: ["statements about the built-in alpha limited to its declared contract and fixed parameters"],
+  forbidden_claims: ["the built-in kernel can be edited, re-parameterised or re-registered here", "the imported-source contract applies to the built-in route"],
+  body: [
+    "Runtime pack: built-in Delta RSI v1.",
+    `Adapter ${P04_DELTA_ADAPTER_ID}; alpha version ${P04_DELTA_ALPHA_VERSION_ID}; entrypoint ${P04_DELTA_DECLARED_CONTRACT.entrypoint};`
+      + ` execution route ${P04_DELTA_DECLARED_CONTRACT.execution.execution_route}; engine release ${P04_DELTA_DECLARED_CONTRACT.execution.engine_release_id}.`,
+    `Protocol ${P04_DELTA_DECLARED_CONTRACT.execution.protocol}; parameter mode ${P04_DELTA_DECLARED_CONTRACT.execution.parameter_mode};`
+      + ` fixed parameters ${Object.keys(P04_DELTA_FIXED_PARAMETERS).join(", ")}.`,
+    "The kernel is protected: discuss it, read its runs and propose a new imported draft; never propose a change to the built-in kernel.",
+  ],
+  changelog: S11_C1_FIRST,
 });

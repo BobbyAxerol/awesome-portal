@@ -66,6 +66,7 @@ import {
   BridgeToolResultSchema,
   BridgeTurnStatusSchema,
 } from "./bridge.schemas";
+import { exchangeLoopIncompatibility } from "./orchestration"; // S11-C2 (A: §5.4)
 
 /** SCOPE_MANIFEST `secrets_rules.content_patterns` (IMPL/SCOPE_MANIFEST.yaml:395-406). */
 export const SECRET_PATTERNS: readonly RegExp[] = Object.freeze([
@@ -133,6 +134,9 @@ export function contractCompatibility(contract: Capabilities["contract"]): { com
   const required: string[] = [...REQUIRED_SCHEMA_VERSIONS, ...(contract.accepts_context_delivery_plan ? [BRIDGE_SCHEMA_VERSIONS.contextDeliveryPlan] : [])];
   const missing = required.filter((version) => !contract.supported_schema_versions.includes(version));
   if (missing.length > 0) return { compatible: false, incompatibility: `SCHEMA_VERSION_MISSING ${missing.join(",")}`.slice(0, 200) };
+  // S11-C2 (A: §5.4): one orchestrator; a bridge that runs its own SDK loop would call tools on its own clock.
+  const loop = exchangeLoopIncompatibility(contract.exchange_loop_mode);
+  if (loop !== null) return { compatible: false, incompatibility: loop.slice(0, 200) };
   return { compatible: true, incompatibility: null };
 }
 

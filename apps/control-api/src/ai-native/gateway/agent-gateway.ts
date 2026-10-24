@@ -31,6 +31,16 @@
  * deployment flags (when config is bound), then egress. Without the provider
  * hooks a lost membership also cancels the model turn (POLICY) before a
  * start, resume or continuation sends anything (A: §7.3).
+ *
+ * S11-C2 (F11-04, BR-104, BR-97, A: §5.4): a revocation seen between events
+ * ends the model turn at once (POLICY, typed reason): a tool refused for a
+ * lost membership, or a question card asked of a non-member, stops reading
+ * the stream, so nothing more is dispatched, written or submitted. Before
+ * tool results leave, the classes of their tools are re-checked under the
+ * current policy and consents (provider hooks on); a refusal cancels the
+ * model turn and submits nothing. The provider hooks' `observe` is awaited
+ * (its shared cache invalidation lands before the event is acted on). The
+ * gateway is the one orchestrator (`provider/orchestration.ts`).
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -87,6 +97,8 @@ import { AI_NATIVE_PROVIDER_GATEWAY } from "../provider/provider.tokens";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { checkToolFlags, type ToolSubsetFlags } from "./policy";
 import { ToolFailure } from "./tools";
+// S11-C3 (BR-108): in-process operations metrics (TTFT, model latency, tool latency).
+import { AI_NATIVE_OPS_METRICS, opsMonotonicMs } from "../metrics/ops-metrics";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -127,6 +139,13 @@ interface LiveRun {
   buffer: { text: string; blockIndex: number; stepIndex: number; firstAt: number; lastSequence: number } | null;
   /** S8-B1 (DX-237): the attempt's provider binding and egress rules (provider flag on only). */
   provider?: PreparedProvider;
+  /** S11-C2 (BR-97): the tool name behind each pending result, for the class re-check before submission. */
+  resultTools?: Map<string, string>;
+  /** S11-C3 (BR-108): when a fresh turn was handed to the bridge, when its current step began, and whether its first text was seen. */
+  opsStartedAtMs?: number;
+  opsStepStartedAtMs?: number;
+  opsAfterTools?: boolean;
+  opsFirstTextSeen?: boolean;
 }
 
 type StepOutcome =
@@ -219,6 +238,29 @@ export class AgentGateway {
     return this.live.has(attemptId);
   }
 
+  /**
+   * S11-C3 (BR-108): TTFT once per fresh turn (startTurn → first text.delta,
+   * tool steps included); model latency per bridge step (startTurn or the
+   * tool results submission → the step's turn.completed / turn.failed).
+   * Recover, resume and interaction continuations are not timed. Durations
+   * use the process monotonic clock, never the injected AiNativeClock (a
+   * fixture clock that steps per read would change committed timestamps).
+   */
+  private observeOps(run: LiveRun, measure: "ttft_ms" | "model_latency_ms", outcome: "COMPLETED" | "FAILED" | null): void {
+    if (run.opsStartedAtMs === undefined) return;
+    const now = opsMonotonicMs();
+    if (measure === "ttft_ms") {
+      if (run.opsFirstTextSeen) return;
+      run.opsFirstTextSeen = true;
+      AI_NATIVE_OPS_METRICS.observe("ttft_ms", Math.max(0, now - run.opsStartedAtMs), { phase: "START" });
+      return;
+    }
+    if (run.opsStepStartedAtMs === undefined) return;
+    AI_NATIVE_OPS_METRICS.observe("model_latency_ms", Math.max(0, now - run.opsStepStartedAtMs),
+      { step: run.opsAfterTools ? "AFTER_TOOLS" : "FIRST", outcome: outcome ?? "COMPLETED" });
+    run.opsStepStartedAtMs = undefined;
+  }
+
   // ------------------------------------------------------------------ flow
 
   private async start(ctx: AttemptContext, run: LiveRun): Promise<void> {
@@ -235,6 +277,7 @@ export class AgentGateway {
     }
     run.request = this.request(ctx, selected.capabilities, selected.profile, run.provider?.binding.binding_id /* S8-B1 (DX-237) */);
     run.runtimeLabel = selected.profile.runtime_label;
+    run.opsStartedAtMs = run.opsStepStartedAtMs = opsMonotonicMs(); // S11-C3 (BR-108)
     try {
       run.handle = await this.bridge.startTurn(run.request);
     } catch {
@@ -349,7 +392,12 @@ export class AgentGateway {
       // S8-B1 (DX-239 c): membership and consents are re-checked before tool results leave; a loss cancels the model turn (POLICY).
       if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
       if (!this.provider?.enabled() && !(await this.memberOrCancel(ctx, run))) return; // S11-B2 (A: §7.3)
+      if (!(await this.resultsMayLeave(ctx, run, outcome.results))) return; // S11-C2 (BR-97, BR-104)
       let ack: unknown;
+      if (run.opsStartedAtMs !== undefined) { // S11-C3 (BR-108): the next model step starts with the tool results.
+        run.opsStepStartedAtMs = opsMonotonicMs();
+        run.opsAfterTools = true;
+      }
       try {
         ack = await this.bridge.submitToolResults(run.handle as TurnHandle, outcome.results);
       } catch {
@@ -386,8 +434,9 @@ export class AgentGateway {
   }
 
   private async apply(ctx: AttemptContext, run: LiveRun, event: BridgeEvent): Promise<StepOutcome | null> {
-    if (this.provider?.enabled()) this.provider.observe(ctx.session, event, run.provider?.binding ?? null); // S8-B1 (DX-236, DX-242)
+    if (this.provider?.enabled()) await this.provider.observe(ctx.session, event, run.provider?.binding ?? null).catch(() => undefined); // S8-B1; S11-C2 awaited
     if (event.type === "text.delta") {
+      this.observeOps(run, "ttft_ms", null); // S11-C3 (BR-108)
       await this.bufferText(ctx, run, event.sequence, event.step_index, event.payload.block_index, event.payload.text);
       return null;
     }
@@ -428,8 +477,10 @@ export class AgentGateway {
         return ok ? null : { kind: "CLOSED" };
       }
       case "turn.completed":
+        this.observeOps(run, "model_latency_ms", "COMPLETED"); // S11-C3 (BR-108)
         return this.onCompleted(ctx, run, event);
       case "turn.failed": {
+        this.observeOps(run, "model_latency_ms", "FAILED"); // S11-C3 (BR-108)
         run.seen = event.sequence;
         await this.fail(ctx, fromBridgeError(event.payload.error), event.sequence);
         return { kind: "TERMINAL" };
@@ -462,12 +513,14 @@ export class AgentGateway {
     const prior = await this.store.withSystem((tx) => tx.findCheckpoint(ctx.attempt.attempt_id, "TOOL_RESULT", toolCallId));
     if (prior) {
       run.results.set(toolCallId, prior.payload.result as ToolResult);
+      this.noteResultTool(run, toolCallId, publicName); // S11-C2 (BR-97)
       run.seen = event.sequence;
       return null;
     }
     // S11-B2 (F14-02): one gate on every attempt path, a retry's reuse included: membership, catalog / mode / task kind / schema,
     // the recorded subset (S7-B2 DX-215), the deployment flags, then egress (S8-B1 DX-239 b). A refused call is never dispatched or reused.
     const check = await this.egressCheck(run, await this.gate(ctx, call));
+    this.noteResultTool(run, toolCallId, publicName); // S11-C2 (BR-97)
     // A retry (DX-30): an earlier attempt of this turn already answered this call; reuse its receipt, never run it again.
     const earlier = await this.store.withSystem((tx) => tx.findTurnCheckpoint(ctx.agentTurn.turn_id, "TOOL_RESULT", toolCallId));
     if (earlier && earlier.attempt_id !== ctx.attempt.attempt_id && check.ok) {
@@ -503,6 +556,8 @@ export class AgentGateway {
       run.seen = event.sequence;
       if (!ok) return { kind: "CLOSED" };
       run.results.set(toolCallId, result);
+      // S11-C2 (F11-04, BR-104): a revocation seen at this tool ends the model turn now; nothing more is read, dispatched or submitted.
+      if (check.failure_code === "MEMBERSHIP_REVOKED") return this.revokedMidStream(ctx, run, "MEMBERSHIP_REVOKED");
       return null;
     }
 
@@ -529,6 +584,7 @@ export class AgentGateway {
     let result: ToolResult;
     let summary: string | null;
     let card: AiNativeToolCard | null = null;
+    const toolStartedAtMs = opsMonotonicMs(); // S11-C3 (BR-108)
     try {
       const output = await this.tools.execute(check.tool.name, check.arguments, {
         contextRevision: ctx.context.context_revision,
@@ -576,6 +632,8 @@ export class AgentGateway {
         failure: { code: typed?.failureCode ?? "TOOL_EXECUTION_FAILED", message_safe: summary, retryable: false },
       };
     }
+    // S11-C3 (BR-108): executor latency per tool and outcome (the commit after it is not counted).
+    AI_NATIVE_OPS_METRICS.observe("tool_latency_ms", Math.max(0, opsMonotonicMs() - toolStartedAtMs), { tool: check.tool.name, outcome: result.outcome });
     const finished = await this.commit(ctx, [this.draft(ctx, "tool.call.completed", {
       tool_call_id: toolCallId,
       name: check.tool.name,
@@ -647,6 +705,8 @@ export class AgentGateway {
       await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, event.sequence, "INTERACTION_REFUSED_BY_POLICY");
       return { kind: "TERMINAL" };
     }
+    // S11-C2 (F11-04, BR-104): a question card is a write in the owner's session; a non-member gets none and the model turn ends now.
+    if (!(await this.ownerIsMember(ctx))) return this.revokedMidStream(ctx, run, "MEMBERSHIP_REVOKED");
     const card = parsed.data;
     const interactionId = newAiNativeId("int");
     let persisted: InteractionRow | null = null;
@@ -944,7 +1004,7 @@ export class AgentGateway {
   /** DX-239 b: a tool whose class is not admitted for the bound profile is refused DENIED before it runs. */
   private async egressCheck(run: LiveRun, check: ToolCheck): Promise<ToolCheck> {
     if (!check.ok || !run.provider || !this.provider?.enabled()) return check;
-    const verdict = await this.provider.checkTool(run.provider.binding, run.provider.rules, check.tool.name);
+    const verdict = await this.provider.checkTool(run.provider.binding, run.provider.rules, check.tool.name, run.provider.profile /* S11-C2 (BR-97) */);
     if (verdict.ok) return check;
     const refused: ToolCheck & { egress?: { data_class: string; code: string; model_profile_ref: string } } = {
       ok: false, outcome: "DENIED", failure_code: verdict.code, message_safe: verdict.message_safe,
@@ -983,6 +1043,39 @@ export class AgentGateway {
     const handle = run?.handle ?? (ctx.attempt.status !== "PENDING" ? this.handleOf(ctx) : null);
     if (handle) await this.bridge.cancelModelTurn(handle, "POLICY").catch(() => null);
     await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, undefined, "MEMBERSHIP_REVOKED");
+    return false;
+  }
+
+  // ------------------------------------------------------------ S11-C2 (F11-04, BR-104, BR-97, A: §5.4)
+
+  private noteResultTool(run: LiveRun, toolCallId: string, name: string): void {
+    (run.resultTools ??= new Map()).set(toolCallId, name);
+  }
+
+  /**
+   * A revocation seen between events: the model turn is cancelled by policy with the typed reason, nothing more is read from this
+   * step, and nothing is dispatched or submitted. A lost membership also drops the actor's capability caches on every instance.
+   */
+  private async revokedMidStream(ctx: AttemptContext, run: LiveRun, reason: "MEMBERSHIP_REVOKED" | "EGRESS_CONSENT_REQUIRED" | "EGRESS_POLICY_DENIED"): Promise<StepOutcome> {
+    if (reason === "MEMBERSHIP_REVOKED" && this.provider?.enabled()) await this.provider.noteMembershipRevoked(ctx.session, ctx.attempt.attempt_id).catch(() => undefined);
+    if (run.handle) await this.bridge.cancelModelTurn(run.handle, "POLICY").catch(() => null);
+    await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, undefined, reason);
+    return { kind: "TERMINAL" };
+  }
+
+  /**
+   * BR-97 / BR-104: tool output is content of its tool's class. Before results leave (provider hooks on), every SUCCEEDED result's
+   * class is checked again under the current policy and consents; a refusal cancels the model turn by policy, nothing submitted.
+   */
+  private async resultsMayLeave(ctx: AttemptContext, run: LiveRun, results: readonly ToolResult[]): Promise<boolean> {
+    if (!this.provider?.enabled() || !run.provider) return true;
+    const names = results.filter((result) => result.outcome === "SUCCEEDED")
+      .map((result) => run.resultTools?.get(result.tool_call_id) ?? null)
+      .filter((name): name is string => name !== null);
+    if (names.length === 0) return true;
+    const verdict = await this.provider.checkResults(run.provider.binding, run.provider.rules, run.provider.profile, names);
+    if (verdict.ok) return true;
+    await this.revokedMidStream(ctx, run, verdict.code === "EGRESS_CONSENT_REQUIRED" ? "EGRESS_CONSENT_REQUIRED" : "EGRESS_POLICY_DENIED");
     return false;
   }
 }

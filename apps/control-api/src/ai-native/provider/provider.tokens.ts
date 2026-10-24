@@ -29,3 +29,12 @@ export const AI_NATIVE_PROVIDER_STORE = Symbol("AI_NATIVE_PROVIDER_STORE");
 export const AI_NATIVE_PROVIDER_GATEWAY = Symbol("AI_NATIVE_PROVIDER_GATEWAY");
 /** The snapshot provider axis reader; absent → no `axes.provider`. */
 export const AI_NATIVE_PROVIDER_AXIS = Symbol("AI_NATIVE_PROVIDER_AXIS");
+/**
+ * S11-C2 (BR-103 consumer prep, proposed CI-14): an optional resolver of the
+ * actor's own `connection_ref` for a capability read made before any binding
+ * exists. Bobby's adapter may bind it next to `AI_NATIVE_PROVIDER_ADAPTER`;
+ * unbound (or answering null) → the capability read keeps `"default"` with
+ * its transient actor context (S8-B1 DX-3). It returns a handle only, never a
+ * secret, and the handle never reaches a browser.
+ */
+export const AI_NATIVE_CONNECTION_RESOLVER = Symbol("AI_NATIVE_CONNECTION_RESOLVER");

@@ -29,6 +29,13 @@
  * served from a build whose fingerprint already moved says so
  * (`LEXICAL_INDEX_STALE`, complete false).
  *
+ * S11-C1 (F14-07): with persisted terms (context v1) `observe` starts a
+ * background flush of the new terms (one per workspace at a time) and the
+ * shutdown hook waits up to `LEXICAL_SHUTDOWN_FLUSH_MS` for the rest, so a
+ * process that restarts before serving a search keeps what it observed.
+ * Superseded builds are retired only by the owner-role retention job of
+ * migration 163 (BR-24), never by the runtime.
+ *
  * What it never does: it never searches or builds without re-checking the
  * actor's membership, never returns an entry of another workspace, never
  * caches a result across actors (only the workspace-scoped build is shared,
@@ -39,7 +46,7 @@
 
 import { createHash } from "node:crypto";
 
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { type BeforeApplicationShutdown, Inject, Injectable, Optional } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 
 import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "../../../research/bounded-read";
@@ -72,6 +79,8 @@ export const LEXICAL_MAXIMUM_PAGES = 100;
 export const LEXICAL_REBUILD_MIN_INTERVAL_MS = 60_000;
 export const LEXICAL_MAXIMUM_BUILD_AGE_MS = 15 * 60_000;
 export const LEXICAL_MAXIMUM_OBSERVED_TERMS = 500;
+/** S11-C1 (F14-07): the longest a shutdown waits for observed terms to reach the store. */
+export const LEXICAL_SHUTDOWN_FLUSH_MS = 2_000;
 const CANDIDATE_LIMIT = 500;
 const ENTRY_TEXT_MAX = 512;
 
@@ -571,11 +580,13 @@ export function matchScore(entry: LexicalEntry, queryTokens: readonly string[]):
 }
 
 @Injectable()
-export class AiNativeLexicalIndex {
+export class AiNativeLexicalIndex implements BeforeApplicationShutdown {
   private readonly observed = new Map<string, Map<string, ObservedTerm>>();
   private readonly building = new Map<string, Promise<LexicalBuild>>();
   /** S10-B2 (F5-02): `kind:term` keys of each workspace already appended to the store by this process. */
   private readonly flushed = new Map<string, Set<string>>();
+  /** S11-C1 (F14-07): the background flush of each workspace (single flight), started by `observe`. */
+  private readonly flushing = new Map<string, Promise<void>>();
 
   constructor(
     @Inject(AI_NATIVE_LEXICAL_STORE) private readonly store: LexicalIndexStore,
@@ -603,6 +614,61 @@ export class AiNativeLexicalIndex {
       if (own.size >= LEXICAL_MAXIMUM_OBSERVED_TERMS) break;
       own.set(`${term.kind}:${term.term}`, { ...term });
     }
+    // S11-C1 (F14-07): with persistence the new terms start their way to the store now, not at the next search.
+    if (this.persistsTerms()) this.scheduleFlush(workspaceId);
+  }
+
+  /** S11-C1 (F14-07): one background flush per workspace at a time; a failure leaves the terms pending for the next flush. */
+  private scheduleFlush(workspaceId: string): void {
+    if (this.flushing.has(workspaceId)) return;
+    const work = this.appendPending(workspaceId).catch(() => undefined).finally(() => this.flushing.delete(workspaceId));
+    this.flushing.set(workspaceId, work);
+  }
+
+  /**
+   * S11-C1 (F14-07): appends the terms not yet in the store; they count as appended before the write (so two flushes
+   * never send the same term) and go back to pending if the write fails.
+   */
+  private async appendPending(workspaceId: string): Promise<void> {
+    const done = this.flushed.get(workspaceId) ?? new Set<string>();
+    this.flushed.set(workspaceId, done);
+    const pending = this.observedOf(workspaceId).filter((term) => !done.has(`${term.kind}:${term.term}`));
+    if (pending.length === 0) return;
+    for (const term of pending) done.add(`${term.kind}:${term.term}`);
+    try {
+      await this.store.insertObservedTerms!(workspaceId, pending, this.clock.now());
+    } catch (error) {
+      for (const term of pending) done.delete(`${term.kind}:${term.term}`);
+      throw error;
+    }
+  }
+
+  /**
+   * S11-C1 (F14-07): waits for the running flushes and flushes what is still pending, bounded by `timeoutMs`; returns
+   * whether everything observed reached the store. Never throws (a shutdown must not fail on it).
+   */
+  async flushObserved(timeoutMs: number = LEXICAL_SHUTDOWN_FLUSH_MS): Promise<boolean> {
+    if (!this.persistsTerms()) return true;
+    const work = (async () => {
+      await Promise.all([...this.flushing.values()]);
+      for (const workspaceId of this.observed.keys()) await this.appendPending(workspaceId);
+      return true;
+    })().catch(() => false);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+      timer.unref?.();
+    });
+    try {
+      return await Promise.race([work, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  /** S11-C1 (F14-07): Nest calls this before the pool closes (`enableShutdownHooks`), so a restart keeps the observed terms. */
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.flushObserved();
   }
 
   private observedOf(workspaceId: string): ObservedTerm[] {
@@ -623,14 +689,9 @@ export class AiNativeLexicalIndex {
    */
   private async observedFor(workspaceId: string): Promise<ObservedTerm[]> {
     if (!this.persistsTerms()) return this.observedOf(workspaceId);
-    const done = this.flushed.get(workspaceId) ?? new Set<string>();
-    const pending = this.observedOf(workspaceId).filter((term) => !done.has(`${term.kind}:${term.term}`));
     try {
-      if (pending.length > 0) {
-        await this.store.insertObservedTerms!(workspaceId, pending, this.clock.now());
-        for (const term of pending) done.add(`${term.kind}:${term.term}`);
-        this.flushed.set(workspaceId, done);
-      }
+      await this.flushing.get(workspaceId); // S11-C1 (F14-07): a background flush in flight finishes first
+      await this.appendPending(workspaceId);
       return await this.store.observedTerms!(workspaceId, LEXICAL_MAXIMUM_OBSERVED_TERMS);
     } catch {
       return this.observedOf(workspaceId);

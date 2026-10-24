@@ -101,6 +101,18 @@ export class EgressPolicy {
     return new EgressPolicy(parsed.policy);
   }
 
+  /**
+   * S11-C2 (BR-97): true when content may leave for this profile at all: a
+   * TEST_ADAPTER keeps it in process, a REAL_PROVIDER needs an operator rule
+   * that names it. With no rule configured every external send is refused,
+   * whatever the built-in table says.
+   */
+  configuredFor(profile: EgressProfileFacts): boolean {
+    if (profile.runtime_label === "TEST_ADAPTER") return true;
+    if (profile.runtime_label !== "REAL_PROVIDER") return false;
+    return this.policy.rules.some((item) => matches(item, profile));
+  }
+
   /** Every class with its rule for one profile (first match wins, missing = DENIED, built-in rules last). */
   rulesFor(profile: EgressProfileFacts): EgressClassRules {
     const rule = this.policy.rules.find((item) => matches(item, profile));
@@ -145,3 +157,31 @@ export function evaluateEgress(rules: EgressClassRules, classes: Iterable<AiNati
 export function egressAdmitsConversation(rules: EgressClassRules): boolean {
   return rules.CONVERSATION !== "DENIED";
 }
+
+/**
+ * S11-C2 (BR-97): the one send verdict every path that can let content leave
+ * applies (turn start, resume, continuation, tool time, tool-result
+ * submission, materializer pull, capsule export): an external profile without
+ * a configured rule → `EGRESS_POLICY_NOT_CONFIGURED`; then a DENIED class →
+ * `EGRESS_POLICY_DENIED`; then a CONSENT_REQUIRED class without a valid
+ * consent → `EGRESS_CONSENT_REQUIRED`. Each caller maps the gate to its own
+ * typed refusal; nothing is sent on any refusal.
+ */
+export type EgressSendVerdict =
+  | { ok: true }
+  | { ok: false; gate: "EGRESS_POLICY_NOT_CONFIGURED" | "EGRESS_POLICY_DENIED" | "EGRESS_CONSENT_REQUIRED"; classes: AiNativeEgressClass[] };
+
+export function egressSendVerdict(policy: EgressPolicy, profile: EgressProfileFacts, rules: EgressClassRules,
+  classes: Iterable<AiNativeEgressClass>, consented: ReadonlySet<AiNativeEgressClass>): EgressSendVerdict {
+  const wanted = [...new Set(classes)];
+  if (!policy.configuredFor(profile)) {
+    return { ok: false, gate: "EGRESS_POLICY_NOT_CONFIGURED", classes: EGRESS_CLASSES.filter((name) => wanted.includes(name) && name !== "PLATFORM_INSTRUCTIONS") };
+  }
+  const verdict = evaluateEgress(rules, wanted, consented);
+  if (verdict.denied.length > 0) return { ok: false, gate: "EGRESS_POLICY_DENIED", classes: verdict.denied };
+  if (verdict.missing.length > 0) return { ok: false, gate: "EGRESS_CONSENT_REQUIRED", classes: verdict.missing };
+  return { ok: true };
+}
+
+/** S11-C2 (BR-97): the sentence of a refused external send (the caller's code stays its own). */
+export const EGRESS_NOT_CONFIGURED_MESSAGE = "No egress policy is configured for this real provider, so nothing may leave the workspace; nothing was sent.";

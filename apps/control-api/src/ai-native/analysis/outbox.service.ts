@@ -22,6 +22,10 @@
  * timer and every wake-up) also lets the transport ingest what its runners
  * reported (`poll`) and stops the processes this replica holds whose attempt
  * has a stored cancel request — no new timer, no new executor.
+ *
+ * S11-C4 (BR-12): when a slot is free but the governor's fair order puts the
+ * claimed attempt behind another person's, the claim is kept for the rest of
+ * the pass (the next claim is tried) and given back at its end.
  */
 
 import { randomBytes } from "node:crypto";
@@ -50,7 +54,6 @@ import { AI_NATIVE_ANALYSIS_STORE, TERMINAL_ANALYSIS_STATUSES, type AiNativeAnal
 import { firstInvalidBar } from "./episodes.engine";
 import { AiNativeAnalysisGovernor } from "./governor.service";
 import { AiNativeMarketContextService } from "./market-context.service";
-import { workerLabelCutoff } from "../context/cutoff"; // S11-B4 (F6-13)
 
 export const AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_ANALYSIS_SWEEP_MS = 5_000;
@@ -120,14 +123,22 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
           for (const attemptId of await this.governor.sweep()) await this.ingest.announce(attemptId);
           await this.transport.poll?.().catch((error: unknown) => this.logger.warn(`transport poll failed: ${error instanceof Error ? error.message : "unknown"}`)); // S11-B3 (BR-36)
           await this.honourCancelRequests(); // S11-B3 (F14-04)
-          for (;;) {
-            const now = this.clock.now();
-            const [row] = await this.store.withSystem((tx) => tx.claimOutbox(this.owner, 1, now - AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS, now));
-            if (!row) break;
-            const outcome = await this.dispatch(row);
-            if (outcome === "NO_CAPACITY") break;
-            if (outcome === "PUBLISHED") published += 1;
+          // S11-C4 (BR-12): a claim the fair order puts behind another person's attempt stays claimed for this pass (so the next claim is read) and is given back after it.
+          const deferred: string[] = [];
+          try {
+            for (;;) {
+              const now = this.clock.now();
+              const [row] = await this.store.withSystem((tx) => tx.claimOutbox(this.owner, 1, now - AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS, now));
+              if (!row) break;
+              const outcome = await this.dispatch(row);
+              if (outcome === "NO_CAPACITY") break;
+              if (outcome === "DEFERRED") deferred.push(row.outbox_id);
+              if (outcome === "PUBLISHED") published += 1;
+            }
+          } finally {
+            for (const outboxId of deferred) await this.store.withSystem((tx) => tx.unclaimOutbox(outboxId));
           }
+          // end S11-C4
         } while (this.again);
       } finally {
         this.running = null;
@@ -147,7 +158,7 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     return stopped;
   }
 
-  private async dispatch(row: JobOutboxRow): Promise<"PUBLISHED" | "NO_CAPACITY" | "SKIPPED" | "FAILED"> {
+  private async dispatch(row: JobOutboxRow): Promise<"PUBLISHED" | "NO_CAPACITY" | "DEFERRED" | "SKIPPED" | "FAILED"> {
     const now = this.clock.now();
     const admitted = await this.store.withSystem(async (tx) => {
       const analysis = await tx.getAnalysis(row.analysis_id);
@@ -157,6 +168,7 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
         return { kind: "SKIP" as const };
       }
       const acquired = await this.governor.tryAcquire(tx, analysis, row.attempt_id, now);
+      if (!acquired.acquired && acquired.reason === "FAIR_SHARE") return { kind: "DEFER" as const }; // S11-C4 (BR-12): kept claimed, given back after the pass
       if (!acquired.acquired) {
         await tx.unclaimOutbox(row.outbox_id);
         return { kind: "WAIT" as const };
@@ -165,6 +177,7 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     });
     if (admitted.kind === "SKIP") return "SKIPPED";
     if (admitted.kind === "WAIT") return "NO_CAPACITY";
+    if (admitted.kind === "DEFER") return "DEFERRED"; // S11-C4 (BR-12)
     let job: AiNativeAnalysisJob | AiNativePreviewJob;
     // S4-B2 (DX-119): an internal ALPHA_PREVIEW analysis gets the preview job document on its own subject.
     const preview = isPreviewAnalysis(admitted.analysis);
@@ -208,14 +221,12 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     const spec = analysis.spec;
     let bars: AiNativeAnalysisJob["bars"] = null;
     let cutoff = spec.cutoff_utc_ms;
-    let intervalMs: number | null = null; // S11-B4 (F6-13)
     if (spec.inputs.binding_ref !== null) {
       const binding = await this.store.withSystem(async (tx) => (await tx.getBinding(spec.inputs.binding_ref!))?.body ?? null);
       if (!binding || binding.workspace_id !== analysis.workspace_id) throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "binding missing", 422);
       const scan = await this.market.scan(binding, spec.inputs.cursor_from, spec.inputs.max_bars);
       if (firstInvalidBar(scan.bars)) throw new AiNativeError("ANALYSIS_INPUT_BARS_INVALID", "inconsistent bar", 422);
       cutoff = cutoff ?? binding.cutoff_utc_ms;
-      intervalMs = binding.interval_ms; // S11-B4 (F6-13)
       bars = {
         binding_ref: binding.binding_ref,
         source_kind: binding.source_kind,
@@ -242,9 +253,9 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
       workspace_id: analysis.workspace_id,
       spec,
       labels_allowed: analysis.labels_allowed,
-      // S11-B4 (F6-13, DX-S11-B4): the worker admits a label whose forward bar OPENS at or before this bound, so with context v1 it
-      // receives cutoff − interval and applies t_open + interval ≤ cutoff (the TypeScript engine's rule); off, the S10 value.
-      cutoff_utc_ms: this.config.FEATURE_AI_NATIVE_CONTEXT_V1 === "true" ? workerLabelCutoff(cutoff, intervalMs) : cutoff,
+      // S11-C1 (F15-01): the worker applies t_open + interval ≤ cutoff itself (episodes.py `label_allowed`), so the job
+      // carries the binding cutoff unchanged under every flag (the S11-B4 job-side shift is dropped; S10 bytes).
+      cutoff_utc_ms: cutoff,
       seed: spec.seed,
       bars,
       budget: {

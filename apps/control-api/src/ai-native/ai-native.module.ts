@@ -232,6 +232,8 @@ import { AiNativeBranchesController, AiNativeBranchesEnabledGuard, AiNativeEvalu
 import { AiNativeBranchesService } from "./branches/branches.service";
 import { AiNativeCapsuleImportEnabledGuard, AiNativeCapsuleImportsController } from "./capsules/capsules.controller";
 import { AI_NATIVE_EVALUATION_SCOPE } from "./context/cutoff";
+// S11-C3 (BR-108): the in-process operations metrics registry (the services observe into the same process instance).
+import { AI_NATIVE_OPS_METRICS, AiNativeOpsMetrics } from "./metrics/ops-metrics";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -542,6 +544,8 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_EVALUATION_SCOPE, useExisting: AiNativeBranchesService },
   AiNativeBranchesEnabledGuard,
   AiNativeCapsuleImportEnabledGuard,
+  // S11-C3 (BR-108): the process registry as an injectable value (a later read route or platform exporter reads `snapshot()`).
+  { provide: AiNativeOpsMetrics, useValue: AI_NATIVE_OPS_METRICS },
 ];
 
 /**

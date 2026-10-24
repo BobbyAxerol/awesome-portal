@@ -50,7 +50,6 @@ import {
 import { ResearchCurrentSourceService } from "../../../research/current-source.service";
 import { ResearchReplayReadQuerySchema, ResearchReplayResponseSchema } from "../../../research/replay.contract";
 // S10-C1 (BR-27, F5-01): the companion services, read-only imports called with the scope only.
-import { z } from "zod";
 import { ChildAuditCompanionPageSchema } from "../../../research/child-audit-companion.contract";
 import { ResearchChildAuditCompanionService } from "../../../research/child-audit-companion.service";
 import { FixedReplayCompanionPageSchema } from "../../../research/fixed-replay-companion.contract";
@@ -60,6 +59,7 @@ import { WindowExecutionPageSchema, WindowExecutionQuerySchema } from "../../../
 import { ResearchWindowExecutionService } from "../../../research/window-execution.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
 import { absenceOf, guardedRead, notAvailable, readResearchFixture, rebind, rowsAt, validated, type ReaderPage, type UpstreamQuery } from "./paging";
+import { PublicWindowCompareSchema } from "./public-shapes"; // S11-C4 (BR-113)
 import { AiNativeReadError, makeReadReceipt, type ReadAbsence, type ReaderInput, type ReaderSourceKind, type ReadResult } from "./receipt";
 
 export const AI_NATIVE_REPLAY_READER = Symbol("AI_NATIVE_REPLAY_READER");
@@ -90,11 +90,14 @@ export const REPLAY_FIXTURES: Record<ReplayView, string> = {
   CURRENT_SOURCE: "research-current-source.replay.fold0.valid.json",
   TRANSITIONS: "research-current-source.replay-transitions.valid.json",
   CHILD_AUDIT: "research-current-source.replay-child-audit.fold0.valid.json",
-  WINDOW_OBSERVATIONS: "research-window-execution.holdout.synthetic.valid.json",
+  // S11-C4 (F5-04, BR-25): observations come from the fixture whose rows are OBSERVATION rows (the holdout fixture holds an ANALYTICS row,
+  // it was served here before); consumer-fixtures.manifest.json pins both by sha256.
+  WINDOW_OBSERVATIONS: "research-window-execution.active-levels.synthetic.valid.json",
   WINDOW_EXECUTION: "",
-  // S10-C1: no contracts fixture holds an analytics row or a window comparison; the companions' AVAILABLE fixtures seal
+  // S10-C1: no contracts fixture holds a window comparison; the companions' AVAILABLE fixtures seal
   // their run id into a manifest digest, so the fixtures that still validate when bound to the pinned run are used.
-  WINDOW_ANALYTICS: "",
+  // S11-C4 (F5-04, BR-25): the holdout fixture's one row is the window's ANALYTICS row.
+  WINDOW_ANALYTICS: "research-window-execution.holdout.synthetic.valid.json",
   WINDOW_COMPARE: "",
   CHILD_AUDIT_COMPANION: "research-child-audit-companion.legacy-sample.valid.json",
   FIXED_OBSERVATIONS: "research-fixed-replay-companion.not-applicable.valid.json",
@@ -120,16 +123,12 @@ export function replayGroupOf(view: ReplayView): "execution_replay_native" | "ev
 }
 
 /**
- * S10-C1: the upstream builds the window comparison inline (no zod export);
- * these are the facts this read relies on, checked and never repaired.
+ * S10-C1: the upstream builds the window comparison inline (no zod export).
+ * S11-C4 (BR-113): it is checked against the public contract
+ * (`research-window-execution.openapi.json` WindowCompare, `public-shapes.ts`)
+ * in place of the S10-C1 local passthrough shape; never repaired.
  */
-const WindowCompareShapeSchema = z.object({
-  schema_version: z.literal("research.window-compare.v1"),
-  window: z.string(),
-  revision: z.string().min(1).max(200),
-  runs: z.array(z.object({ run_id: z.string() }).passthrough()).length(2),
-  correlation: z.object({ state: z.string(), reason_code: z.string().nullable() }).passthrough(),
-}).passthrough();
+const WindowCompareShapeSchema = PublicWindowCompareSchema;
 
 export interface ReplayReadInput extends ReaderInput {
   runId: string;
@@ -351,6 +350,19 @@ export class FixtureReplayReader implements AiNativeReplayReader {
       };
     }
     const body = bodyFor(input.view, rebind(readResearchFixture(name, this.dir), "run_id", input.runId));
+    // S11-C4 (F5-04): a window fixture is served for its own row kind only (never analytics rows as observations).
+    const kind = FIXTURE_ROW_KIND[input.view];
+    if (kind && ((body.rows as Array<{ kind?: string }> | undefined) ?? []).some((row) => row.kind !== kind)) {
+      return {
+        receipt: makeReadReceipt({ operation_id: REPLAY_OPERATIONS[input.view], group: replayGroupOf(input.view), source_kind: this.kind, ref: { run_id: input.runId },
+          read_at_utc_ms: input.nowUtcMs, complete: true, row_count: 0,
+          absence: notAvailable("NOT_AVAILABLE_IN_FIXTURE", `the contracts fixture holds no ${kind} rows`) }),
+        data: { body: {}, next: null },
+      };
+    }
     return replayPage(body, input, this.kind, true);
   }
 }
+
+/** S11-C4 (F5-04): the row kind each window fixture view must carry (consumer-fixtures.manifest.json `row_kind`). */
+const FIXTURE_ROW_KIND: Partial<Record<ReplayView, "ANALYTICS" | "OBSERVATION">> = { WINDOW_ANALYTICS: "ANALYTICS", WINDOW_OBSERVATIONS: "OBSERVATION" };

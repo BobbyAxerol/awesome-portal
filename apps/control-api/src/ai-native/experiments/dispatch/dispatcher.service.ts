@@ -77,6 +77,7 @@ import { dispatchGateRefusal, readGateFacts, type DispatchGateFacts } from "./ga
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
 // S10-B1 (BR-68): a committed command state row is announced on the approval's session.
 import { AiNativeExperimentEvents } from "../experiments.events";
+import { AI_NATIVE_OPS_METRICS } from "../../metrics/ops-metrics"; // S11-C3 (BR-108)
 
 export type DispatchConfig = Pick<ControlApiConfig,
   | "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_DISPATCH" | "FEATURE_AI_NATIVE_FIXTURE_RUNS"
@@ -372,6 +373,7 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
     if (classification.outcome === "ADMITTED") reason = link === "MISMATCH" ? "RUN_LINK_MISMATCH" : link === "MATCH" ? null : reason;
 
     const settled: SettledCreate = { written: false, classification, run_id: runId, replayed, link, reason_code: reason, link_conflict: false };
+    let admittedAtUtcMs: number | null = null; // S11-C3 (BR-108): the ADMITTED row's own time, never an extra clock read
     const write = async (linkConflict: boolean) => this.fenced(input.actor, input.commandId, input.token, async (tx, command, latest, now) => {
       await tx.insertOutcome({
         attempt_id: input.attempt.attempt_id, command_id: command.command_id, workspace_id: command.workspace_id, late: input.late,
@@ -385,6 +387,7 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
       } else if (target === "ADMITTED") {
         const admitted = await this.append(tx, command, latest, { state: "ADMITTED", reason_code: link === "MATCH" ? null : reason, run_id: runId, link_verified: link === "MATCH",
           attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
+        admittedAtUtcMs = now; // S11-C3 (BR-108)
         if (link === "MISMATCH") await this.append(tx, command, admitted, { state: "RUN_LINK_MISMATCH", reason_code: "RUN_LINK_MISMATCH", attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
       } else if (target !== null) {
         await this.append(tx, command, latest, { state: target, reason_code: reason, attempt_id: input.attempt.attempt_id }, input.token, input.actor, now);
@@ -400,12 +403,21 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
     });
     const linking = runId !== null && this.targetState(classification, input.mode, input.late, "OUTCOME_UNKNOWN") === "ADMITTED";
     try {
-      return (await write(false)) ?? settled;
+      return this.observeAdmission(input.attempt, (await write(false)) ?? settled, admittedAtUtcMs); // S11-C3 (BR-108)
     } catch (error) {
       // UNIQUE(workspace_id, run_id) (`ai_native_command_states_run_idx`): the run is already linked to another command; never link it twice.
       if (!(error instanceof AiNativeExperimentsConcurrentWrite) || !linking) throw error;
       return (await write(true)) ?? settled;
     }
+  }
+
+  /** S11-C3 (BR-108): run admission delay, D3 send → the ADMITTED row this process wrote (an unknown or refused outcome is not a delay). */
+  private observeAdmission(attempt: DispatchAttemptRow, settled: SettledCreate, admittedAtUtcMs: number | null): SettledCreate {
+    if (settled.written && settled.classification.outcome === "ADMITTED" && settled.run_id !== null && attempt.sent_at_utc_ms !== null && admittedAtUtcMs !== null) {
+      const delay = admittedAtUtcMs - attempt.sent_at_utc_ms;
+      if (delay >= 0) AI_NATIVE_OPS_METRICS.observe("run_admission_delay_ms", delay, { runtime: this.admission.runtime });
+    }
+    return settled;
   }
 
   /** The state a settled create moves the command to, or null (no state row). */

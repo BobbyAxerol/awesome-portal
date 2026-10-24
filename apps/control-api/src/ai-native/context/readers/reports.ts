@@ -44,6 +44,11 @@ export const AI_NATIVE_RELEASE_CANDIDATE_READER = Symbol("AI_NATIVE_RELEASE_CAND
 
 export const REPORT_FIXTURE = "research-report.wfo-retained.valid.json";
 export const RELEASE_CANDIDATE_FIXTURE = "research-release-candidate.wfo-retained.valid.json";
+/**
+ * S11-C4 (F5-04, BR-25): the one canonical pack (`pack` of the service-generated consumer fixtures). Its `pack_digest` seals its
+ * own run, so it is served only for that run id and never re-bound (DX-S10-C1-7); consumer-fixtures.manifest.json pins it.
+ */
+export const RELEASE_CANDIDATE_PACK_FIXTURE = { file: "research-release-candidate.consumer.fixtures.json", member: "pack" } as const;
 
 export type ReleaseCandidateView = "COMPOSE" | "PACK";
 
@@ -196,6 +201,10 @@ export class FixtureReleaseCandidateReader implements AiNativeReleaseCandidateRe
 
   async read(input: ReleaseCandidateReadInput): Promise<ReadResult<ReaderPage>> {
     if (input.view === "PACK") {
+      // S11-C4 (F5-04): the canonical pack for its own run, verbatim; any other run keeps the typed absence.
+      const raw = readResearchFixture(RELEASE_CANDIDATE_PACK_FIXTURE.file, this.dir) as Record<string, unknown>;
+      const pack = validated(ResearchReleaseCandidatePackResponseSchema, raw[RELEASE_CANDIDATE_PACK_FIXTURE.member]);
+      if (pack.run_id === input.runId) return { receipt: rcReceipt(input, this.kind, "researchReleaseCandidatePackGetV1", pack, null), data: { body: pack, next: null } };
       return {
         receipt: rcReceipt(input, this.kind, "researchReleaseCandidatePackGetV1", {},
           notAvailable("NOT_AVAILABLE_IN_FIXTURE", "no contracts fixture holds a sealed release candidate pack")),

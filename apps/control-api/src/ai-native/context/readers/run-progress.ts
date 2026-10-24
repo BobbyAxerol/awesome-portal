@@ -24,13 +24,13 @@
  */
 
 import { Inject, Injectable } from "@nestjs/common";
-import { z } from "zod";
 
 import { ResearchProgressService } from "../../../research/progress.service";
 import { ResearchRunLibrarySparklineResponseSchema } from "../../../research/run-library.contract";
 import { ResearchRunLibraryService } from "../../../research/run-library.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
 import { absenceOf, guardedRead, notAvailable, rowsAt, validated, type ReaderPage, type UpstreamQuery } from "./paging";
+import { PublicConsolePageSchema } from "./public-shapes"; // S11-C4 (BR-113)
 import { AiNativeReadError, makeReadReceipt, type ReaderInput, type ReaderSourceKind, type ReadResult } from "./receipt";
 
 export const AI_NATIVE_RUN_PROGRESS_READER = Symbol("AI_NATIVE_RUN_PROGRESS_READER");
@@ -48,17 +48,12 @@ export const RUN_PROGRESS_CONSOLE_LIMIT = 200;
 
 /**
  * The console response is a TypeScript interface upstream
- * (`progress.service.ts` `ResearchProgressConsoleResponse`, no zod export);
- * these are the facts this read relies on, checked and never repaired.
+ * (`progress.service.ts` `ResearchProgressConsoleResponse`, no zod export).
+ * S11-C4 (BR-113): it is checked against the public contract
+ * (`research-progress.openapi.json` ConsolePage, `public-shapes.ts`) in place
+ * of the S10-C1 local passthrough shape; never repaired.
  */
-const ConsoleShapeSchema = z.object({
-  schema_version: z.literal("research.progress-console.v1"),
-  run_id: z.string(),
-  after_seq: z.number().int().nonnegative(),
-  source_latest_sequence: z.number().int().nonnegative(),
-  retention_floor_sequence: z.number().int().nonnegative(),
-  lines: z.array(z.object({ sequence: z.number().int().nonnegative(), text: z.string() }).passthrough()).max(500),
-}).strict();
+const ConsoleShapeSchema = PublicConsolePageSchema;
 
 export interface RunProgressReadInput extends ReaderInput {
   runId: string;

@@ -19,6 +19,7 @@ import { sha256Digest } from "../canonical";
 import { CORE_POLICY_PACK } from "../manifest";
 import { CORE_POLICY_V020_CONTENT, CORE_POLICY_V020_FORBIDDEN_CLAIMS, CORE_POLICY_V020_OUTPUT_EXPECTATIONS } from "./core-policy";
 import { type AiNativeRuntimeRoute, type PackCondition, RUNTIME_PACK_SOURCE, SKILL_PACK_SOURCES, type SkillPackSource } from "./skills";
+import { BUILTIN_DELTA_RUNTIME_PACK_SOURCE, S11_C1_SKILL_PACK_SOURCES } from "./skills"; // S11-C1 (A: §4.3, F15-02)
 
 export type PackKind = "CORE_POLICY" | "SKILL" | "RUNTIME";
 
@@ -44,6 +45,7 @@ export interface InstructionPack {
 
 const ALL_KINDS: readonly TaskKind[] = ["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW"];
 const SPEC = "test/ai-native-context.spec.ts";
+const S11_C1_SPEC = "test/ai-native-s11-c1.spec.ts"; // S11-C1
 
 function composeContent(body: readonly string[], tools: readonly string[], output: readonly string[], forbidden: readonly string[]): string {
   return [
@@ -126,10 +128,18 @@ const SKILL_EVALS: Record<string, readonly string[]> = {
   experiment_planner: [`${SPEC} › DX-214 selection`],
   readout_reviewer: [`${SPEC} › DX-214 selection`],
   recovery_assistant: [`${SPEC} › DX-214 selection`],
+  // S11-C1 (A: §4.3): the eval cases of the new packs (`packages/contracts/ai-native/evals/pack-evals.v1.json`).
+  structured_retrieval: [`${S11_C1_SPEC} › A: §4.3 selection`, `${S11_C1_SPEC} › A: §4.2 diagnostic retrieval`],
+  candle_analyst: [`${S11_C1_SPEC} › A: §4.3 selection`],
+  decision_recorder: [`${S11_C1_SPEC} › A: §4.3 selection`, `${S11_C1_SPEC} › A: §4.2 evidence pack`],
+  evaluation_scope_causal: [`${S11_C1_SPEC} › F15-02 scope pack`],
+  evaluation_scope_retrospective: [`${S11_C1_SPEC} › F15-02 scope pack`],
 };
 
-export const SKILL_PACKS: readonly InstructionPack[] = Object.freeze(SKILL_PACK_SOURCES.map((source) => fromSource("SKILL", source, SKILL_EVALS[source.name] ?? [])));
-export const RUNTIME_PACKS: readonly InstructionPack[] = Object.freeze([fromSource("RUNTIME", RUNTIME_PACK_SOURCE, [`${SPEC} › HF-V11-13`])]);
+export const SKILL_PACKS: readonly InstructionPack[] = Object.freeze([...SKILL_PACK_SOURCES, ...S11_C1_SKILL_PACK_SOURCES /* S11-C1 */]
+  .map((source) => fromSource("SKILL", source, SKILL_EVALS[source.name] ?? [])));
+export const RUNTIME_PACKS: readonly InstructionPack[] = Object.freeze([fromSource("RUNTIME", RUNTIME_PACK_SOURCE, [`${SPEC} › HF-V11-13`]),
+  fromSource("RUNTIME", BUILTIN_DELTA_RUNTIME_PACK_SOURCE, [`${S11_C1_SPEC} › A: §4.3 runtime packs per route`])]); // S11-C1
 
 /** Every registered pack in a stable order: core policies, skills by name, runtime packs. */
 export const PACK_REGISTRY: readonly InstructionPack[] = Object.freeze([

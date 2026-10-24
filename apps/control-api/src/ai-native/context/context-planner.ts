@@ -54,6 +54,13 @@ import type { AiNativeContextRef, AiNativeProfileRefTarget, AiNativeReadGroup } 
 // S11-B4 (BR-85, BR-112)
 import { scopeIn } from "../branches/branches.read";
 import { AI_NATIVE_CUTOFF_RULE, CAUSAL_TASK_KINDS } from "./cutoff";
+// S11-C1 (A: §4.3-§4.5, F15-02, F15-03)
+import { AI_NATIVE_CONTEXT_BUDGET_TOKENS, alphaSwitched, contextLedger } from "./context-ledger";
+import { composePacks } from "./packs/loader";
+
+/** S11-C1 (F15-03): pages of the parent's COMPACTION checkpoints scanned for the one a branch recorded. */
+const INHERITED_COMPACTION_PAGE = 50;
+const INHERITED_COMPACTION_PAGES = 4;
 
 /** DI token of the planner (the message service takes it optionally: absent = ANX-01 compile). */
 export const AI_NATIVE_CONTEXT_PLANNER = Symbol("AI_NATIVE_CONTEXT_PLANNER");
@@ -212,7 +219,15 @@ export class AiNativeContextPlanner {
     const latestState = new Map<string, { seq: number; state: string }>();
     for (const row of states) if ((latestState.get(row.command_id)?.seq ?? -1) < row.seq) latestState.set(row.command_id, { seq: row.seq, state: row.state });
     const hasOutcomeUnknownCommand = [...latestState.values()].some((row) => row.state === "OUTCOME_UNKNOWN");
-    const packs = selectPacks({ contextV1: true, taskKind: input.taskKind, route: runtimeRouteOf(context.pinned_refs), hasOutcomeUnknownCommand });
+    // S11-B4 (BR-85, BR-112): the session's branch and evaluation scope; a causal task or a retrospective session records the scope with the plan.
+    // S11-C1 (F15-02, F15-03): read before the packs (the scope selects a scope pack) and before compaction (a branch child inherits its parent's).
+    const branch = unit.session.branchOfSession ? await unit.session.branchOfSession(session.session_id) : null;
+    const scope = await scopeIn(unit.session, session.session_id);
+    const evaluationScope = CAUSAL_TASK_KINDS.has(input.taskKind) || scope.mode === "RETROSPECTIVE"
+      ? { mode: scope.mode, scope_id: scope.scope_id, seq: scope.seq, cutoff_rule: AI_NATIVE_CUTOFF_RULE, causal: CAUSAL_TASK_KINDS.has(input.taskKind) && scope.mode === "CAUSAL" }
+      : null;
+    const route = runtimeRouteOf(context.pinned_refs);
+    const packs = selectPacks({ contextV1: true, taskKind: input.taskKind, route, hasOutcomeUnknownCommand, evaluationScope: scope.mode /* S11-C1 (F15-02) */ });
 
     // Tool subset (DX-215).
     const tools: CompileToolEntry[] = toolsForTask(input.taskKind, input.mode, this.config)
@@ -224,7 +239,11 @@ export class AiNativeContextPlanner {
     // History since the latest COMPACTION; the compacted turns never travel as text (DX-216).
     const history = (await unit.session.recentTurns(session.session_id, AI_NATIVE_CONTEXT_READ_LIMITS.turnsWindow))
       .filter((turn): turn is TurnRow & { text: string } => typeof turn.text === "string" && turn.text.length > 0 && turn.task_id !== input.currentTaskId);
-    const latest = unit.context ? storedCompaction(await unit.context.latestCompaction(session.session_id)) : null; // S7-B2-F1
+    const own = unit.context ? storedCompaction(await unit.context.latestCompaction(session.session_id)) : null; // S7-B2-F1
+    // S11-C1 (F15-03): a branch child without a checkpoint of its own starts from the parent's checkpoint at the branch point.
+    const inheritedCheckpoint = !own && unit.context && branch?.parent_checkpoint_id
+      ? await this.inheritedCompaction(unit as AiNativeContextUnit, branch.parent_session_id, branch.parent_checkpoint_id) : null;
+    const latest = own ?? inheritedCheckpoint;
     const throughIndex = latest ? history.findIndex((turn) => turn.turn_id === latest.payload.covers.through_turn_id) : -1;
     const candidates = throughIndex >= 0 ? history.slice(0, throughIndex) : history;
     const retained = new Set(selectRetainedTurns(candidates.map((turn) => ({ turn_id: turn.turn_id, role: turn.role, text: turn.text }))).map((turn) => turn.turn_id));
@@ -243,8 +262,11 @@ export class AiNativeContextPlanner {
     let pending: PreparedAttemptContext["pending"] = null;
     let compactionState: CompactionState = "NONE";
     let block: { ref: string; digest: string; chars: number } | undefined;
-    if (decision.kind === "COMPACT") {
-      const covered = decision.include_dropped ? dropped : [];
+    // S11-C1 (A: §4.4): an alpha switch rebases without the previous alpha's private working state (exposure is kept).
+    const alphaSwitch = latest !== null && alphaSwitched(latest.payload.working_state.pinned_refs, context.pinned_refs);
+    let compactionReason: string = decision.reason;
+    if (decision.kind === "COMPACT" || inheritedCheckpoint) {
+      const covered = decision.kind === "COMPACT" && decision.include_dropped ? dropped : [];
       const coveredIds = new Set(covered.map((turn) => turn.turn_id));
       const facts = droppedFacts.filter((row) => coveredIds.has(row.turn_id));
       const exposures = await unit.session.listExposures(session.session_id, null, AI_NATIVE_CONTEXT_READ_LIMITS.exposuresScanned);
@@ -261,8 +283,10 @@ export class AiNativeContextPlanner {
           exposures: sources,
         },
         basis,
-        reason: decision.reason,
+        reason: decision.kind === "COMPACT" ? decision.reason : "DEPENDENCY_CHANGED",
+        carryWorkingState: !alphaSwitch, // S11-C1 (A: §4.4)
       });
+      compactionReason = inheritedCheckpoint ? "BRANCH_INHERITED" : alphaSwitch ? "ALPHA_SWITCHED" : decision.reason; // S11-C1 (F15-03, A: §4.4)
       const checkpointId = newAiNativeId("chk");
       pending = { checkpoint_id: checkpointId, payload, sources };
       compactionState = "WRITTEN";
@@ -292,13 +316,6 @@ export class AiNativeContextPlanner {
     const selected = await unit.experiments.latestViewSelection(session.session_id, null);
     const uiSelection = selected && selected.experiment_id !== null && selected.actor_user_id === session.owner_user_id
       ? { ref_kind: "UI_SELECTION" as const, view_context_id: selected.view_context_id, experiment_id: selected.experiment_id, node_id: selected.node_id, seq: selected.seq }
-      : null;
-
-    // S11-B4 (BR-85, BR-112): the session's branch and evaluation scope; a causal task or a retrospective session records the scope with the plan.
-    const branch = unit.session.branchOfSession ? await unit.session.branchOfSession(session.session_id) : null;
-    const scope = await scopeIn(unit.session, session.session_id);
-    const evaluationScope = CAUSAL_TASK_KINDS.has(input.taskKind) || scope.mode === "RETROSPECTIVE"
-      ? { mode: scope.mode, scope_id: scope.scope_id, seq: scope.seq, cutoff_rule: AI_NATIVE_CUTOFF_RULE, causal: CAUSAL_TASK_KINDS.has(input.taskKind) && scope.mode === "CAUSAL" }
       : null;
 
     const instruction = packs.instruction;
@@ -342,10 +359,29 @@ export class AiNativeContextPlanner {
     });
     const compaction = {
       state: compactionState,
-      reason: decision.reason,
+      reason: compactionReason, // S11-C1: decision.reason, or BRANCH_INHERITED / ALPHA_SWITCHED for a written rebase
       checkpoint_id: attemptContext.compaction_checkpoint_id,
       dropped_turns: decision.dropped,
+      ...(inheritedCheckpoint ? { inherited_from_checkpoint_id: inheritedCheckpoint.checkpoint_id } : {}), // S11-C1 (F15-03)
     };
+    // S11-C1 (A: §4.4, §4.5): the context ledger of this attempt (recorded facts, never a rendered block).
+    const ledger = contextLedger({
+      plan: compiled.plan,
+      packSet: composePacks(packs),
+      contextRevision: context.context_revision,
+      scope: { mode: scope.mode, scope_id: scope.scope_id, seq: scope.seq, causal: evaluationScope?.causal ?? false },
+      taskKind: input.taskKind,
+      route,
+      retainedTurnIds: compiled.retained_turn_ids,
+      candidateTurnIds: candidates.map((turn) => turn.turn_id),
+      compactedTurnCount: throughIndex >= 0 ? history.length - throughIndex : 0,
+      compaction: { state: compactionState, checkpoint_id: attemptContext.compaction_checkpoint_id, inherited_from: inheritedCheckpoint?.checkpoint_id ?? null, alpha_switched: alphaSwitch && compactionState === "WRITTEN" },
+      deniedComponents: currentDenied,
+      retryTurnCount: input.currentTaskId === null ? 0 : (await unit.session.recentTurns(session.session_id, AI_NATIVE_CONTEXT_READ_LIMITS.turnsWindow))
+        .filter((turn) => turn.task_id === input.currentTaskId).length,
+      uiSelection: uiSelection !== null,
+      budgetTokens: AI_NATIVE_CONTEXT_BUDGET_TOKENS,
+    });
     return {
       precompiled: {
         compiled,
@@ -360,6 +396,7 @@ export class AiNativeContextPlanner {
           ...(uiSelection ? { ui_selection: uiSelection } : {}),
           exposure_source_kind: this.sourceKind(), // S10-B2 (BR-30): read back by the exposure hook of this attempt's tool rows
           ...(evaluationScope ? { evaluation_scope: evaluationScope } : {}), // S11-B4 (BR-112): recorded context facts, not a rendered block
+          context_ledger: ledger, // S11-C1 (A: §4.4)
         },
       },
       tools,
@@ -410,6 +447,23 @@ export class AiNativeContextPlanner {
       newId: () => newAiNativeId("exp"),
     }).map((row) => ({ ...row, facts: exposureFactsOf(row.ref, prepared.exposure.purpose, "SUMMARY_CLOSURE", prepared.exposure.branchId ?? null) })); // S10-B2 (BR-31), S11-B4
     for (const row of rows) await unit.session.insertExposure(row);
+  }
+
+  /**
+   * S11-C1 (F15-03): the parent's checkpoint a branch recorded, read in the actor's unit and verified against its own
+   * digest; null when it is gone, not a COMPACTION or does not verify (the child then starts without one).
+   */
+  private async inheritedCompaction(unit: AiNativeContextUnit, parentSessionId: string, checkpointId: string): Promise<{ checkpoint_id: string; payload: CompactionPayload } | null> {
+    let before: { createdAt: number; checkpointId: string } | null = null;
+    for (let page = 0; page < INHERITED_COMPACTION_PAGES; page += 1) {
+      const rows = await unit.context.compactionsOf(parentSessionId, before, INHERITED_COMPACTION_PAGE);
+      const row = rows.find((candidate) => candidate.checkpoint_id === checkpointId);
+      if (row) return row.kind === "COMPACTION" ? storedCompaction(row) : null;
+      const last = rows.at(-1);
+      if (!last || rows.length < INHERITED_COMPACTION_PAGE) return null;
+      before = { createdAt: last.created_at, checkpointId: last.checkpoint_id };
+    }
+    return null;
   }
 
   /** Experiment / plan / approval / command ids of the session (structured rows, bounded by the compaction limits). */

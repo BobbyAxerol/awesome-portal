@@ -379,7 +379,7 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
         [attemptId, at, reason],
       )).rowCount === 1,
       queuedAttempts: async (limit) => (await many(
-        `SELECT q.attempt_id, q.analysis_id, x.workspace_id, q.at_utc_ms, (r.attempt_id IS NOT NULL) AS reserved, x.kind
+        `SELECT q.attempt_id, q.analysis_id, x.workspace_id, q.at_utc_ms, (r.attempt_id IS NOT NULL) AS reserved, x.kind, x.actor_user_id
            FROM ${T.attempts} q
            JOIN ${T.analyses} x ON x.analysis_id = q.analysis_id
            LEFT JOIN ${T.reservations} r ON r.attempt_id = q.attempt_id AND r.state = 'ACTIVE'
@@ -394,7 +394,17 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
         queued_at_utc_ms: num(row.at_utc_ms),
         reserved: row.reserved === true,
         preview: row.kind === "ALPHA_PREVIEW", // S11-B3 (F7-09)
+        actor_user_id: String(row.actor_user_id), // S11-C4 (BR-12)
       })),
+      // S11-C4 (BR-12): served by ai_native_resource_reservations_acquired_idx (migration 166).
+      recentAcquisitions: async (limit) => (await many(
+        `SELECT x.workspace_id, x.actor_user_id, r.acquired_at_utc_ms
+           FROM ${T.reservations} r
+           JOIN ${T.analyses} x ON x.analysis_id = r.analysis_id
+          WHERE r.profile = 'analysis_v1'
+          ORDER BY r.acquired_at_utc_ms DESC
+          LIMIT $1`, [limit],
+      )).map((row) => ({ workspace_id: String(row.workspace_id), actor_user_id: String(row.actor_user_id), acquired_at_utc_ms: num(row.acquired_at_utc_ms) })),
 
       insertOutbox: async (row) => {
         await client.query(

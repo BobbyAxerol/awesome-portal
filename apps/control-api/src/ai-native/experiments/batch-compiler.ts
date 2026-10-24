@@ -36,7 +36,7 @@ import type { ResearchRequestedSpec } from "../../research/preflight.contract";
 import { sha256Digest } from "../context/canonical";
 import type { AiNativeSourceRef } from "../drafts/drafts.contract";
 import type { AiNativeCommandState } from "../session.contract";
-import { compareToBaseline, compileProbePlan, pinValue, type CompileFacts } from "./compiler";
+import { compareToBaseline, compileProbePlan, pinValue, probeWindowIssues, type CompileFacts } from "./compiler"; // S11-C4: probeWindowIssues
 import {
   AI_NATIVE_PROBE_PROFILE_ID,
   type AiNativeBatchComparison,
@@ -176,6 +176,11 @@ export function batchBudget(nodes: readonly Pick<BatchNode, "disposition">[]): A
 }
 
 /** Where a probe-level missing path belongs in a batch: shared input, the config, or the node. */
+/** S11-C4 (B5-F15-01): a BR-71 window issue of the node's probe (its window set already carries it). */
+function isWindowIssue(row: AiNativePlanMissing): boolean {
+  return row.field_path[0] === "windows" && row.reason_code.startsWith("PROBE_WINDOW");
+}
+
 function batchPath(field: string[], configKey: string, nodeKey: string): string[] {
   const head = field[0] ?? "requested_spec";
   if (head === "data" || head === "random_seed" || head === "client") return path(...field);
@@ -194,6 +199,10 @@ export function buildBatchNodes(input: { spec: AiNativeBatchSpec; factsBySource:
   const refusals: AiNativePlanRefusal[] = [];
   const nodes: BatchNode[] = [];
   const reused = new Map(input.spec.reuse.map((row) => [row.node_key, row.run_id]));
+  // S11-C4 (B5-F15-01, BR-71 for batches): each window set once, under its own path, whether or not the source facts were read.
+  for (const windowSet of input.spec.window_sets) {
+    for (const row of probeWindowIssues(windowSet.windows)) missing.push({ field_path: path("window_sets", windowSet.window_key, ...row.field_path), reason_code: row.reason_code });
+  }
   for (const key of batchNodeKeys(input.spec)) {
     const config = input.spec.configs.find((row) => row.config_key === key.config_key)!;
     const facts = input.factsBySource.get(sourceKey(config.source));
@@ -202,7 +211,10 @@ export function buildBatchNodes(input: { spec: AiNativeBatchSpec; factsBySource:
       continue;
     }
     const compiled = compileProbePlan({ experimentId: input.experimentId, planRevisionId: input.planRevisionId, spec: nodeProbeSpec(input.spec, key.config_key, key.window_key), facts });
-    for (const row of compiled.missing) missing.push({ field_path: batchPath(row.field_path, key.config_key, key.node_key), reason_code: row.reason_code });
+    for (const row of compiled.missing) {
+      if (isWindowIssue(row)) continue; // S11-C4 (B5-F15-01): already named once under window_sets.<key>
+      missing.push({ field_path: batchPath(row.field_path, key.config_key, key.node_key), reason_code: row.reason_code });
+    }
     for (const row of compiled.refusals) refusals.push({ reason_code: row.reason_code, field_path: path("configs", key.config_key, ...row.field_path) });
     if (!compiled.requested_spec || !compiled.requested_spec_digest) continue;
     const runId = reused.get(key.node_key) ?? null;

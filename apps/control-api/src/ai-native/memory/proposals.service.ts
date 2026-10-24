@@ -46,6 +46,7 @@ import { alphaRecordFacts, receiptRunIdsOf, recentSessionEvents, sessionHasExper
 import { AI_NATIVE_MEMORY_READ_LIMITS, AI_NATIVE_MEMORY_STORE, type AiNativeMemoryStore, type ReviewAttemptRow } from "./memory.store";
 import { passedChecks, preCheck, supportCheck, valueCheck, type FindingFacts, type FindingRefusal, type FindingSubmission } from "./findings";
 import type { DecisionsProposeArguments, MemoryObservationArgument, ObservationsProposeArguments, ReviewsSubmitArguments } from "./memory.tools.args";
+import { AI_NATIVE_OPS_METRICS, observeReviewDelay } from "../metrics/ops-metrics"; // S11-C3 (BR-108)
 
 // ------------------------------------------------------------ S10-B2 (BR-33) cited refs of an agent write
 
@@ -157,7 +158,7 @@ export class AiNativeMemoryProposalsService {
     await this.assertRefsReadable(scope, args.alpha_id, cited);
     const now = this.clock.now();
     try {
-      return await this.store.withActor(unitScope, "write", async (unit) => {
+      const outcome = await this.store.withActor(unitScope, "write", async (unit) => {
         const attempt = await unit.memory.getReviewAttempt(read.attempt.review_id);
         if (!attempt || (await unit.memory.reviewOutputsOf([attempt.review_id])).length > 0) throw alreadySubmitted();
         await assertReceiptsOfSession(unit, scope.sessionId, cited); // S10-B2 (BR-33)
@@ -214,6 +215,8 @@ export class AiNativeMemoryProposalsService {
           record_ids: records.map((item) => item.record_id),
         };
       });
+      observeReviewDelay(AI_NATIVE_OPS_METRICS, read.attempt.created_at_utc_ms, now); // S11-C3 (BR-108): after the commit only
+      return outcome;
     } catch (error) {
       if (error instanceof AiNativeProfileConcurrentWrite) throw alreadySubmitted();
       throw error;

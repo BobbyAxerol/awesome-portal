@@ -24,6 +24,18 @@
  * (`queued_previews`) so screen 02 can name them instead of splitting a
  * count the governor does not split.
  *
+ * S11-C4 (BR-12, BR-74 AI side, F9-06): fair share among AI Native jobs. The
+ * queue order is round robin by person (workspace + actor): an attempt ranks
+ * by the slots its person holds plus that person's earlier queued attempts,
+ * ties by age; dispatched (reserved) attempts stay first. With one person the
+ * order is the S3 FIFO. A free slot goes to the fair-first attempt only, so
+ * one person cannot take every slot while another waits; the position a read
+ * publishes is that order (it can move when another person's job ends, never
+ * because the same person queued more). Backpressure: a person with
+ * `queuedPerOwnerMax` attempts already waiting gets 503 typed, nothing
+ * queued. The shared manual + AI governor of the Research scheduler stays a
+ * proposal (BR-12 / BR-74): nothing here reads or counts a QuantBT run.
+ *
  * What this service never does: admit past the cap because "only one user is
  * waiting", release a reservation twice, treat an expired lease as proof that
  * a process ended (the sweep fails the attempt typed; process reconciliation
@@ -45,6 +57,7 @@ import {
   type AiNativeAnalysisTx,
   type AnalysisRow,
   type AttemptStateRow,
+  type QueuedAttempt, // S11-C4
   type ReservationRow,
 } from "./analysis.store";
 
@@ -63,7 +76,45 @@ export interface AllowanceUsage {
 
 export type AcquireOutcome =
   | { acquired: true; reservation: ReservationRow }
-  | { acquired: false; queuePosition: number };
+  /* S11-C4 (BR-12): CAPACITY = every slot is held; FAIR_SHARE = a slot is free but another person's attempt is ahead in the fair order. */
+  | { acquired: false; queuePosition: number; reason?: "CAPACITY" | "FAIR_SHARE" };
+
+// S11-C4 (BR-12, BR-74 AI side, F9-06): fair share among AI Native jobs.
+/** Backpressure bound (attempts one person may have waiting, dispatched ones not counted) and the reservations read for the tie-break. */
+export const AI_NATIVE_FAIR_SHARE = Object.freeze({ queuedPerOwnerMax: 8, lastServedScan: 64 });
+
+/** The fair-share owner of an attempt: one person in one workspace. */
+export function fairShareOwnerOf(workspaceId: string, actorUserId: string): string {
+  return `${workspaceId}\u0000${actorUserId}`;
+}
+
+function ownerOfQueued(row: QueuedAttempt): string {
+  return row.actor_user_id ? fairShareOwnerOf(row.workspace_id, row.actor_user_id) : `attempt\u0000${row.attempt_id}`;
+}
+
+/**
+ * The fair order of the cell's QUEUED attempts (input in the S3 order:
+ * dispatched first, then oldest). Dispatched attempts keep their place first;
+ * the waiting ones rank by `active slots of their person + earlier waiting
+ * attempts of that person`; a tie goes to the person served least recently
+ * (never served first: `lastServed` holds each person's newest reservation),
+ * then to the older attempt, then to the id. Pure.
+ */
+export function fairOrder(queued: readonly QueuedAttempt[], activeOwners: readonly string[], lastServed: ReadonlyMap<string, number> = new Map()): QueuedAttempt[] {
+  const active = new Map<string, number>();
+  for (const owner of activeOwners) active.set(owner, (active.get(owner) ?? 0) + 1);
+  const earlier = new Map<string, number>();
+  const ranked = queued.filter((row) => !row.reserved).map((row) => {
+    const owner = ownerOfQueued(row);
+    const before = earlier.get(owner) ?? 0;
+    earlier.set(owner, before + 1);
+    return { row, rank: (active.get(owner) ?? 0) + before, served: lastServed.get(owner) ?? -1 };
+  });
+  ranked.sort((l, r) => l.rank - r.rank || l.served - r.served || l.row.queued_at_utc_ms - r.row.queued_at_utc_ms
+    || (l.row.attempt_id < r.row.attempt_id ? -1 : l.row.attempt_id > r.row.attempt_id ? 1 : 0));
+  return [...queued.filter((row) => row.reserved), ...ranked.map((item) => item.row)];
+}
+// end S11-C4
 
 /** Latest state per attempt id, from rows ordered by seq. */
 export function latestStates(rows: readonly AttemptStateRow[]): Map<string, AttemptStateRow> {
@@ -93,9 +144,17 @@ export class AiNativeAnalysisGovernor {
     const existing = await tx.reservationOf(attemptId);
     if (existing?.state === "ACTIVE") return { acquired: true, reservation: existing };
     const active = await tx.activeReservations();
+    // S11-C4 (BR-12): the position and the admission follow the fair order.
+    const order = fairOrder(await tx.queuedAttempts(10_000), await this.activeOwners(tx, active), await this.lastServed(tx));
+    const index = order.findIndex((item) => item.attempt_id === attemptId);
     if (active.length >= this.maxActive) {
-      return { acquired: false, queuePosition: await this.queuePosition(tx, attemptId) };
+      return { acquired: false, queuePosition: index < 0 ? 1 : index + 1, reason: "CAPACITY" };
     }
+    const ahead = order.filter((item) => !item.reserved).findIndex((item) => item.attempt_id === attemptId);
+    if (ahead >= this.maxActive - active.length) {
+      return { acquired: false, queuePosition: index + 1, reason: "FAIR_SHARE" };
+    }
+    // end S11-C4
     const budget = analysis.spec.budget;
     const reservation: ReservationRow = {
       reservation_id: newAiNativeId("rsv"),
@@ -121,12 +180,40 @@ export class AiNativeAnalysisGovernor {
     return tx.releaseReservation(attemptId, reason, now);
   }
 
-  /** 1-based position among QUEUED attempts of the cell (dispatched first, then oldest); 1 when not found (it is next). */
+  /** 1-based position among QUEUED attempts of the cell (dispatched first, then the S11-C4 fair order); 1 when not found (it is next). */
   async queuePosition(tx: AiNativeAnalysisTx, attemptId: string): Promise<number> {
-    const queued = await tx.queuedAttempts(10_000);
+    const queued = fairOrder(await tx.queuedAttempts(10_000), await this.activeOwners(tx, await tx.activeReservations()), await this.lastServed(tx)); // S11-C4 (BR-12)
     const index = queued.findIndex((item) => item.attempt_id === attemptId);
     return index < 0 ? 1 : index + 1;
   }
+
+  // S11-C4 (BR-12, BR-74 AI side): the people holding the active slots (≤ the cap; a slot whose analysis is unreadable is its own owner).
+  private async activeOwners(tx: AiNativeAnalysisTx, active: readonly ReservationRow[]): Promise<string[]> {
+    const owners: string[] = [];
+    for (const reservation of active) {
+      const analysis = await tx.getAnalysis(reservation.analysis_id);
+      owners.push(analysis ? fairShareOwnerOf(analysis.workspace_id, analysis.actor_user_id) : `attempt\u0000${reservation.attempt_id}`);
+    }
+    return owners;
+  }
+
+  // S11-C4 (BR-12): each person's newest reservation among the last `lastServedScan` of the profile (an older store answers none: ties by age).
+  private async lastServed(tx: AiNativeAnalysisTx): Promise<Map<string, number>> {
+    const served = new Map<string, number>();
+    for (const row of (await tx.recentAcquisitions?.(AI_NATIVE_FAIR_SHARE.lastServedScan)) ?? []) {
+      const owner = fairShareOwnerOf(row.workspace_id, row.actor_user_id);
+      if (!served.has(owner)) served.set(owner, row.acquired_at_utc_ms);
+    }
+    return served;
+  }
+
+  /** S11-C4 (BR-12): true when this person already has `queuedPerOwnerMax` attempts waiting in the cell (backpressure, checked before anything is queued). */
+  async overQueuedShare(tx: AiNativeAnalysisTx, workspaceId: string, actorUserId: string): Promise<boolean> {
+    const owner = fairShareOwnerOf(workspaceId, actorUserId);
+    const waiting = (await tx.queuedAttempts(10_000)).filter((item) => !item.reserved && ownerOfQueued(item) === owner);
+    return waiting.length >= AI_NATIVE_FAIR_SHARE.queuedPerOwnerMax;
+  }
+  // end S11-C4
 
   /** Session allowance usage (DX-97); provisional estimate for attempts not finished yet. */
   async allowanceUsage(tx: AiNativeAnalysisTx, sessionId: string): Promise<AllowanceUsage> {

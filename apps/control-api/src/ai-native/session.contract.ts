@@ -775,7 +775,23 @@ export const AiNativeRunAxisSchema = z.object({
   link_kind: z.enum(["COMMAND", "REUSE"]).optional(),
 }).strict();
 /** Q-14: with a linked run the snapshot says NOT_OBSERVED (no upstream read per snapshot); never UNBOUND beside a run. */
-export const AiNativeEvidenceAxisSchema = z.enum(["UNBOUND", "NOT_OBSERVED"]);
+export const AiNativeEvidenceAxisSchema = z.enum(["UNBOUND", "NOT_OBSERVED",
+  /* S11-C4 (BR-34, F5-30): readout on — the newest persisted evidence read of the selected run and lane (no upstream read per snapshot). */
+  "PENDING", "AVAILABLE", "PARTIAL", "UNAVAILABLE_IN_LANE", "ABSENT"]);
+/**
+ * S11-C4 (BR-34, F5-30): what the derived evidence axis was read from — the
+ * newest persisted `evidence_claims` READ_RECEIPT of the selected run and
+ * lane, or the newest EVIDENCE card of the run (historical lane only),
+ * whichever was persisted later; its typed absence code and lane state
+ * verbatim. The revision rides in `selected.revision`. Absent when nothing
+ * was read (axis NOT_OBSERVED) or the readout is off.
+ */
+export const AiNativeEvidenceDetailSchema = z.object({
+  source: z.enum(["READ_RECEIPT", "EVIDENCE_CARD"]),
+  read_at_utc_ms: UtcMsSchema,
+  code: z.string().min(1).max(160).nullable(),
+  lane_state: z.string().min(1).max(64).nullable(),
+}).strict();
 /** DX-151, DX-154: plan counts, the session probe allowance and the runtime of the selected experiment. */
 export const AiNativeExperimentAxisSchema = z.object({
   experiment_id: AiNativeExperimentIdSchema,
@@ -889,6 +905,8 @@ export const AiNativeSnapshotAxesSchema = z.object({
   experiment: AiNativeExperimentAxisSchema.optional(),
   /** S8-B1 (DX-241): the provider axis; absent when FEATURE_AI_NATIVE_PROVIDER is off. */
   provider: AiNativeProviderAxisSchema.optional(),
+  /** S11-C4 (BR-34, F5-30): where the derived `evidence` value came from; absent while nothing was read or the readout is off. */
+  evidence_detail: AiNativeEvidenceDetailSchema.optional(),
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
@@ -1245,9 +1263,15 @@ export const AiNativeContextPatchRequestSchema = z.object({
   pin: z.array(AiNativeContextRefSchema).min(1).max(32).optional(),
   unpin: z.array(AiNativeContextRefSchema).min(1).max(32).optional(),
   mode: AiNativeSessionModeSchema.optional(),
+  /* S11-C4 (BR-34, F5-30): the evidence lane screen 05 reads; stored as the one `UI_SELECTION lane:<LANE>` pin (none = historical). Readout on only. */
+  lane: AiNativeReadLaneSchema.optional(),
 }).strict().superRefine((value, context) => {
-  if (value.pin === undefined && value.unpin === undefined && value.mode === undefined) {
-    context.addIssue({ code: z.ZodIssueCode.custom, message: "one of pin, unpin or mode is required" });
+  if (value.pin === undefined && value.unpin === undefined && value.mode === undefined && value.lane === undefined) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "one of pin, unpin, mode or lane is required" });
+  }
+  // S11-C4 (BR-34): a lane is set by `lane` or by lane pins, never both in one patch.
+  if (value.lane !== undefined && [...(value.pin ?? []), ...(value.unpin ?? [])].some((item) => item.ref_kind === "UI_SELECTION" && item.ref.startsWith("lane:"))) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["lane"], message: "lane and a lane pin cannot be sent in one patch" });
   }
   const key = (item: { ref_kind: string; ref: string }) => `${item.ref_kind}\u0000${item.ref}`;
   const pinned = new Set((value.pin ?? []).map(key));
@@ -1742,6 +1766,8 @@ export const AI_NATIVE_INVALIDATION_REASONS = [
   "ANALYSIS_CHANGED",
   /* S10-B1 (BR-78): the persisted view-context selection of the session changed. */
   "SELECTION_CHANGED",
+  /* S11-C2 (B4-F15-05): a research branch of this session was created (subject BRANCH: id = branch, parent_id = child session). */
+  "BRANCH_CHANGED",
 ] as const;
 export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_REASONS);
 
@@ -1759,7 +1785,7 @@ export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_RE
  */
 export const AiNativeInvalidationSubjectSchema = z.object({
   /* S11-B3 (BR-53 / F7-04): PREVIEW = a preview's attempt moved (id = the preview, parent = its draft, revision = attempt state seq). */
-  kind: z.enum(["ANALYSIS_ATTEMPT", "EXPERIMENT", "COMMAND", "VIEW_SELECTION", /* S11-B3 */ "PREVIEW"]),
+  kind: z.enum(["ANALYSIS_ATTEMPT", "EXPERIMENT", "COMMAND", "VIEW_SELECTION", /* S11-B3 */ "PREVIEW", /* S11-C2 (B4-F15-05) */ "BRANCH"]),
   id: z.string().regex(/^[a-z]{2,4}_[a-z2-7]{20}$/),
   parent_id: z.string().regex(/^[a-z]{2,4}_[a-z2-7]{20}$/).nullable(),
   revision: z.number().int().min(1).max(INT32).nullable(),
@@ -3263,6 +3289,7 @@ export type AiNativePlanAxis = z.infer<typeof AiNativePlanAxisSchema>;
 export type AiNativeNodeAxis = z.infer<typeof AiNativeNodeAxisSchema>;
 export type AiNativeRunAxis = z.infer<typeof AiNativeRunAxisSchema>;
 export type AiNativeEvidenceAxis = z.infer<typeof AiNativeEvidenceAxisSchema>;
+export type AiNativeEvidenceDetail = z.infer<typeof AiNativeEvidenceDetailSchema>; // S11-C4 (BR-34)
 export type AiNativeExperimentAxis = z.infer<typeof AiNativeExperimentAxisSchema>;
 export type AiNativeExperimentPlanCard = z.infer<typeof AiNativeExperimentPlanCardSchema>;
 

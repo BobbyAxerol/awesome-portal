@@ -168,6 +168,8 @@ export interface QueuedAttempt {
   reserved: boolean;
   /** S11-B3 (F7-09): an internal ALPHA_PREVIEW attempt (it shares the analysis_v1 slot, S4 Q-04). */
   preview?: boolean;
+  /** S11-C4 (BR-12): the person who created the analysis (fair share by person); absent from an older store → the attempt is its own owner. */
+  actor_user_id?: string;
 }
 
 export interface AiNativeAnalysisTx {
@@ -203,6 +205,8 @@ export interface AiNativeAnalysisTx {
   /** ACTIVE → RELEASED once; false when it was already released (idempotent). */
   releaseReservation(attemptId: string, reason: NonNullable<ReservationRow["release_reason"]>, at: number): Promise<boolean>;
   queuedAttempts(limit: number): Promise<QueuedAttempt[]>;
+  /** S11-C4 (BR-12): who was served most recently: the newest analysis_v1 reservations (any state), newest first, bounded; optional for older stores. */
+  recentAcquisitions?(limit: number): Promise<Array<{ workspace_id: string; actor_user_id: string; acquired_at_utc_ms: number }>>;
 
   insertOutbox(row: JobOutboxRow): Promise<void>;
   /** Oldest unacked rows whose claim is absent or older than `staleBefore`; marks them claimed by `owner`. */
@@ -408,12 +412,20 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
           const analysis = s.analyses.find((item) => item.analysis_id === current.analysis_id);
           const reserved = s.reservations.some((item) => item.attempt_id === attemptId && item.state === "ACTIVE");
           queued.push({ attempt_id: attemptId, analysis_id: current.analysis_id, workspace_id: analysis?.workspace_id ?? "", queued_at_utc_ms: current.at_utc_ms, reserved,
-            preview: analysis !== undefined && isPreviewAnalysis(analysis) }); // S11-B3 (F7-09)
+            preview: analysis !== undefined && isPreviewAnalysis(analysis), // S11-B3 (F7-09)
+            ...(analysis ? { actor_user_id: analysis.actor_user_id } : {}) }); // S11-C4 (BR-12)
         }
         return queued
           .sort((a, b) => Number(b.reserved) - Number(a.reserved) || a.queued_at_utc_ms - b.queued_at_utc_ms || (a.attempt_id < b.attempt_id ? -1 : 1))
           .slice(0, limit);
       },
+      // S11-C4 (BR-12)
+      recentAcquisitions: async (limit) => s.reservations
+        .map((item) => ({ item, analysis: s.analyses.find((row) => row.analysis_id === item.analysis_id) }))
+        .filter((row) => row.analysis !== undefined)
+        .sort((l, r) => r.item.acquired_at_utc_ms - l.item.acquired_at_utc_ms)
+        .slice(0, limit)
+        .map((row) => ({ workspace_id: row.analysis!.workspace_id, actor_user_id: row.analysis!.actor_user_id, acquired_at_utc_ms: row.item.acquired_at_utc_ms })),
       insertOutbox: async (row) => {
         if (s.outbox.some((item) => item.outbox_id === row.outbox_id || item.attempt_id === row.attempt_id)) throw new Error("unique violation");
         s.outbox.push(clone(row));

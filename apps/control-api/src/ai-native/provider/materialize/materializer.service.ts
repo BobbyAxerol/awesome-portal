@@ -38,7 +38,7 @@ import type { AiNativeEgressClass, AiNativeSessionMode } from "../../session.con
 import { type CheckpointRow, type SessionContextRow, type TaskKind, TERMINAL_ATTEMPT_STATUSES, type TurnRow } from "../../session.store";
 import type { AiNativeActorContextResolver } from "../actor-context";
 import { AiNativeCapabilityService } from "../capability.service";
-import { evaluateEgress } from "../egress";
+import { EGRESS_NOT_CONFIGURED_MESSAGE, egressSendVerdict } from "../egress"; // S11-C2 (BR-97): the shared send verdict
 import { coverage, validConsentsOf } from "../gateway-hooks";
 import {
   type AiNativeContextMaterialization,
@@ -223,9 +223,11 @@ export class AiNativeContextMaterializerService implements AiNativeContextMateri
     const needed = new Set([...classes].filter((name) => entry.rules[name] === "CONSENT_REQUIRED"));
     const consents = needed.size === 0 ? [] : await this.providerStore.withSystem((unit) =>
       validConsentsOf(unit.provider, actor.workspace_id, actor.actor_user_id, entry.profile.model_profile_ref, this.capabilities.policy.digest));
-    const verdict = evaluateEgress(entry.rules, classes, coverage(consents, needed).classes);
-    if (verdict.denied.length > 0) refuse("EGRESS_POLICY_DENIED", `The egress policy does not allow ${verdict.denied.join(", ")} for this provider; nothing was returned.`);
-    if (verdict.missing.length > 0) refuse("EGRESS_CONSENT_REQUIRED", `Allow ${verdict.missing.join(", ")} for this provider first; nothing was returned.`);
+    // S11-C2 (BR-97): an external profile without a configured rule receives nothing, then DENIED, then consent (same verdict as the gateway).
+    const verdict = egressSendVerdict(this.capabilities.policy, entry.profile, entry.rules, classes, coverage(consents, needed).classes);
+    if (!verdict.ok && verdict.gate === "EGRESS_POLICY_NOT_CONFIGURED") refuse("EGRESS_POLICY_DENIED", EGRESS_NOT_CONFIGURED_MESSAGE.replace("nothing was sent", "nothing was returned"));
+    if (!verdict.ok && verdict.gate === "EGRESS_POLICY_DENIED") refuse("EGRESS_POLICY_DENIED", `The egress policy does not allow ${verdict.classes.join(", ")} for this provider; nothing was returned.`);
+    if (!verdict.ok && verdict.gate === "EGRESS_CONSENT_REQUIRED") refuse("EGRESS_CONSENT_REQUIRED", `Allow ${verdict.classes.join(", ")} for this provider first; nothing was returned.`);
     return entry.profile.limits.max_context_tokens;
   }
 }

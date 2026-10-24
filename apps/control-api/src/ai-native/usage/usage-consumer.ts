@@ -8,10 +8,11 @@
  * `ordinary + cache_read + cache_write` only when all three are known.
  *
  * What it never does: it never sums every `usage.updated` (a reconnect replay
- * is not new usage: fixture `transcript_reconnect` totals 2950, not 6250),
- * never turns an unreported quantity into 0 (0 only when the bridge says
- * CONFIRMED_ABSENT), never treats an ESTIMATED receipt as reported, and never
- * prices anything (the receipt carries `pricing_ref` only).
+ * is not new usage: fixture `transcript_reconnect` totals 2950, not 6250;
+ * S11-C1: nor a second copy of one revision), never turns an unreported
+ * quantity into 0 (0 only when the bridge says CONFIRMED_ABSENT), never
+ * treats an ESTIMATED receipt as reported, and never prices anything (the
+ * receipt carries `pricing_ref` only).
  */
 
 import type { BridgeUsageBasis, UsageReceiptV1 } from "../bridge/contract";
@@ -104,7 +105,15 @@ export function aggregateUsage(receipts: readonly ReceiptLike[]): AggregatedUsag
     };
   }
   const byRequest = new Map<string, ReceiptLike[]>();
-  for (const receipt of receipts) byRequest.set(requestKey(receipt), [...(byRequest.get(requestKey(receipt)) ?? []), receipt]); // S8-D1-F1
+  // S11-C1 (A: §4.5, CA-19): one receipt per (request, usage_revision), the first seen, so a replayed delta never adds twice
+  // (the store already inserts once per key; this keeps the read side exact for any caller).
+  const seen = new Set<string>();
+  for (const receipt of receipts) {
+    const once = `${requestKey(receipt)}\u0000${receipt.usage_revision}`;
+    if (seen.has(once)) continue;
+    seen.add(once);
+    byRequest.set(requestKey(receipt), [...(byRequest.get(requestKey(receipt)) ?? []), receipt]); // S8-D1-F1
+  }
   const totals: Record<CounterKey, number | null> = { ordinary_input_tokens: 0, cache_read_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 0 };
   let allFinal = true;
   for (const group of byRequest.values()) {

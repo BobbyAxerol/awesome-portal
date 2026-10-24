@@ -61,6 +61,24 @@ export interface ToolEgressDenial {
   model_profile_ref: string;
 }
 
+/**
+ * S11-C2 (F11-07, BR-100): one server-side fact that makes an actor's cached
+ * capability read stale on every instance (migration 164, append-only). The
+ * newest row of (workspace, actor) is the invalidation key a cache entry is
+ * read under.
+ */
+export type ProviderCacheInvalidationReason = "AUTH_REVOKED" | "CAPABILITY_REVISION_CHANGED" | "MEMBERSHIP_REVOKED" | "IDENTITY_CHANGED";
+
+export interface ProviderCacheInvalidationRow {
+  invalidation_id: string;
+  workspace_id: string;
+  actor_user_id: string;
+  reason: ProviderCacheInvalidationReason;
+  session_id: string | null;
+  attempt_id: string | null;
+  created_at_utc_ms: number;
+}
+
 /** Keyset boundary of a consent page (newest first). */
 export interface ConsentBoundary {
   createdAtUtcMs: number;
@@ -92,6 +110,11 @@ export interface AiNativeProviderTx {
 
   /** Tool-time egress refusals of one attempt (TOOL_RESULT checkpoints carrying an `egress` fact). */
   toolEgressDenials(attemptId: string): Promise<ToolEgressDenial[]>;
+
+  /* S11-C2 (F11-07, BR-100): optional so older wirings keep compiling; absent → no shared invalidation key (the S8 per-instance cache). */
+  insertCacheInvalidation?(row: ProviderCacheInvalidationRow): Promise<void>;
+  /** The newest invalidation row of (workspace, actor), or null. */
+  latestCacheInvalidation?(workspaceId: string, actorUserId: string): Promise<ProviderCacheInvalidationRow | null>;
 }
 
 export interface AiNativeProviderUnit {

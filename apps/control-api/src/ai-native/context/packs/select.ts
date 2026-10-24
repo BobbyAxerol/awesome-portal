@@ -8,6 +8,10 @@
  * imported signal-notional v1 route only (HF-V11-13); ANALYSIS
  * evidence_diagnostician; recovery_assistant joins any kind while the session
  * has an OUTCOME_UNKNOWN command. Flag off: `core-policy:0.1.0`, nothing else.
+ * S11-C1 (A: §4.3, F15-02): ANALYSIS adds structured_retrieval + candle_analyst,
+ * EXPERIMENT structured_retrieval, REVIEW decision_recorder; the evaluation
+ * scope adds its scope pack; a pinned built-in Delta RSI alpha selects the
+ * builtin_delta_rsi_v1 runtime pack (CONTEXT_AND_CACHE_POLICY.md §1).
  * What it never does: read a request, a clock or the database (the caller
  * passes facts), or select a pack a model asked for.
  */
@@ -16,12 +20,17 @@ import type { AiNativeContextRef } from "../../session.contract";
 import type { TaskKind } from "../../session.store";
 import { CORE_POLICY_V010, CORE_POLICY_V020, type InstructionPack, RUNTIME_PACKS, SKILL_PACKS } from "./registry";
 import type { AiNativeRuntimeRoute } from "./skills";
+// S11-C1 (A: §4.3): every selection is composed from a verified registry; the built-in route is keyed by its public ids.
+import { P04_DELTA_ALPHA_ID, P04_DELTA_ALPHA_VERSION_ID } from "../../../research/p04-delta.binding";
+import { AI_NATIVE_PACK_REGISTRY_CHECK } from "./loader";
 
 export interface PackSelectionInput {
   contextV1: boolean;
   taskKind: TaskKind;
   route: AiNativeRuntimeRoute | null;
   hasOutcomeUnknownCommand: boolean;
+  /* S11-C1 (F15-02): the session's effective evaluation scope; absent → no scope pack (the S7 selection). */
+  evaluationScope?: "CAUSAL" | "RETROSPECTIVE" | null;
 }
 
 export interface PackSelection {
@@ -37,10 +46,14 @@ function applies(pack: InstructionPack, input: PackSelectionInput): boolean {
   if (route !== null && route !== input.route) return false;
   if (condition === "NOT_AUTO_SELECTED") return false;
   if (condition === "OUTCOME_UNKNOWN_COMMAND") return input.hasOutcomeUnknownCommand;
+  // S11-C1 (F15-02): a scope pack follows the effective scope (the causal one is limited to causal task kinds by its kinds).
+  if (condition === "CAUSAL_SCOPE") return input.evaluationScope === "CAUSAL";
+  if (condition === "RETROSPECTIVE_SCOPE") return input.evaluationScope === "RETROSPECTIVE";
   return true;
 }
 
 export function selectPacks(input: PackSelectionInput): PackSelection {
+  void AI_NATIVE_PACK_REGISTRY_CHECK; // S11-C1: the registry verified at load (a drifted pack fails the module, never a turn)
   if (!input.contextV1) return { instruction: CORE_POLICY_V010, skills: [], runtime: null };
   const skills = SKILL_PACKS.filter((pack) => applies(pack, input)).sort((left, right) => (left.ref < right.ref ? -1 : 1));
   const runtime = RUNTIME_PACKS.find((pack) => applies(pack, input)) ?? null;
@@ -52,7 +65,12 @@ export function selectPacks(input: PackSelectionInput): PackSelection {
  * pack `research.alpha-source.v1` with the signal-notional output pack (the
  * only runtime a V1 preview runs, `authoring/authoring.contract.ts`), so a
  * pinned DRAFT puts the session on the imported signal-notional v1 route.
+ * S11-C1 (A: §4.3): without a DRAFT, a pin of the built-in Delta RSI alpha or
+ * its version puts the session on that route (its own pack); any other pin
+ * names no admitted route and loads no runtime pack.
  */
 export function runtimeRouteOf(pinnedRefs: readonly AiNativeContextRef[]): AiNativeRuntimeRoute | null {
-  return pinnedRefs.some((ref) => ref.ref_kind === "DRAFT") ? "IMPORTED_SIGNAL_NOTIONAL_V1" : null;
+  if (pinnedRefs.some((ref) => ref.ref_kind === "DRAFT")) return "IMPORTED_SIGNAL_NOTIONAL_V1";
+  const builtin = pinnedRefs.some((ref) => (ref.ref_kind === "ALPHA" && ref.ref === P04_DELTA_ALPHA_ID) || (ref.ref_kind === "ALPHA_VERSION" && ref.ref === P04_DELTA_ALPHA_VERSION_ID));
+  return builtin ? "BUILTIN_DELTA_RSI_V1" : null;
 }

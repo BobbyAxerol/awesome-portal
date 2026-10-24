@@ -29,6 +29,7 @@ import type {
   EgressConsentRow,
   EgressRevocationRow,
   ProviderBindingRow,
+  ProviderCacheInvalidationRow,
   ProviderPreferenceRow,
   ToolEgressDenial,
 } from "./provider.store";
@@ -100,6 +101,19 @@ function preferenceFromDb(row: Record<string, unknown>): ProviderPreferenceRow {
     actor_user_id: String(row.actor_user_id),
     model_profile_ref: String(row.model_profile_ref),
     idempotency_key: String(row.idempotency_key),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
+}
+
+/** S11-C2 (F11-07, BR-100): a migration 164 row. */
+function invalidationFromDb(row: Record<string, unknown>): ProviderCacheInvalidationRow {
+  return {
+    invalidation_id: String(row.invalidation_id),
+    workspace_id: String(row.workspace_id),
+    actor_user_id: String(row.actor_user_id),
+    reason: String(row.reason) as ProviderCacheInvalidationRow["reason"],
+    session_id: row.session_id === null || row.session_id === undefined ? null : String(row.session_id),
+    attempt_id: row.attempt_id === null || row.attempt_id === undefined ? null : String(row.attempt_id),
     created_at_utc_ms: Number(row.created_at_utc_ms),
   };
 }
@@ -206,6 +220,20 @@ export function providerStatements(client: PoolClient): AiNativeProviderTx {
           WHERE attempt_id = $1 AND kind = 'TOOL_RESULT' AND payload ? 'egress' ORDER BY created_at LIMIT 64`, [attemptId]);
       return rows.map((row) => toolEgressDenialOf((row as { tool_call_id: string | null }).tool_call_id, json((row as { payload: unknown }).payload)))
         .filter((denial): denial is ToolEgressDenial => denial !== null);
+    },
+    // S11-C2 (F11-07, BR-100): migration 164.
+    insertCacheInvalidation: async (row) => {
+      await client.query(
+        `INSERT INTO ai_native.provider_cache_invalidations (invalidation_id, workspace_id, actor_user_id, reason, session_id, attempt_id, created_at_utc_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [row.invalidation_id, row.workspace_id, row.actor_user_id, row.reason, row.session_id, row.attempt_id, row.created_at_utc_ms],
+      );
+    },
+    latestCacheInvalidation: async (workspaceId, actorUserId) => {
+      const { rows } = await client.query(
+        `SELECT * FROM ai_native.provider_cache_invalidations WHERE workspace_id = $1 AND actor_user_id = $2
+         ORDER BY created_at_utc_ms DESC, invalidation_id DESC LIMIT 1`, [workspaceId, actorUserId]);
+      return rows[0] ? invalidationFromDb(rows[0] as Record<string, unknown>) : null;
     },
   };
 }

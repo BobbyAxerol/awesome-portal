@@ -544,6 +544,8 @@ export class AiNativeCapsulesService {
     const selection = capabilities.select(read as NonNullable<typeof read>, preference?.model_profile_ref ?? null);
     if (!selection.ok) refuse("PROVIDER_NOT_CONNECTED");
     const entry = (selection as Extract<typeof selection, { ok: true }>).entry;
+    // S11-C2 (BR-97): an external profile without a configured egress rule receives nothing, whatever the class rule says.
+    if (!capabilities.policy.configuredFor(entry.profile)) refuse("EGRESS_DENIED");
     const rule = entry.rules.WORKSPACE_REFERENCE;
     if (rule === "DENIED") refuse("EGRESS_DENIED");
     if (rule === "CONSENT_REQUIRED") {

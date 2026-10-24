@@ -4,9 +4,9 @@
  * One rule for every path that reads bars or labels for a causal task: a bar
  * is admissible when `t_open + interval ≤ cutoff` (the bar has closed by the
  * cutoff, so nothing straddling it leaks). The TypeScript episode engine
- * already applies it; the analysis worker compares the forward bar's OPEN
- * time, so the job carries `cutoff − interval` as its label bound
- * (`workerLabelCutoff`), which is the same rule.
+ * already applies it; S11-C1 (F15-01): the analysis worker now applies it
+ * too (`episodes.py` `label_allowed`), so the job carries the binding cutoff
+ * unchanged and `workerLabelCutoff` is no longer sent.
  *
  * A causal task is an AUTHORING task (the existing narrowing of
  * `labels_allowed`). In a session whose evaluation scope is CAUSAL (no
@@ -42,8 +42,9 @@ export function barAdmissible(tOpenUtcMs: number, intervalMs: number, cutoffUtcM
 }
 
 /**
- * The label bound a worker that compares the forward bar's open time must
- * receive so that it applies `t_open + interval ≤ cutoff` (null stays null).
+ * The label bound a worker that compares the forward bar's open time would
+ * need for `t_open + interval ≤ cutoff` (null stays null). S11-C1 (F15-01):
+ * kept for that equivalence only; the worker applies the rule itself.
  */
 export function workerLabelCutoff(cutoffUtcMs: number | null, intervalMs: number | null): number | null {
   if (cutoffUtcMs === null || intervalMs === null) return cutoffUtcMs;

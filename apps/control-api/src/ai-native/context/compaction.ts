@@ -177,6 +177,11 @@ export function buildCompaction(input: {
   basis: CompactionBasis;
   reason: "THRESHOLD" | "DEPENDENCY_CHANGED";
   maxBytes?: number;
+  /**
+   * S11-C1 (A: §4.4): false when the work moved to another alpha: the previous working state (records, receipts,
+   * experiment ids) stays behind; the covers, the chain and the exposure closure are kept (exposure is never reset).
+   */
+  carryWorkingState?: boolean;
 }): CompactionPayload {
   const prev = input.previous?.payload ?? null;
   const covered = input.coveredTurns;
@@ -194,7 +199,7 @@ export function buildCompaction(input: {
     truncated ||= merged.overflow;
     return merged.items;
   };
-  const ws = prev?.working_state;
+  const ws = input.carryWorkingState === false ? undefined : prev?.working_state; // S11-C1 (A: §4.4)
   // Pins are the current binding (never the stale ones of a rebased checkpoint).
   const pinned = keep({ items: input.facts.pinned_refs.slice(0, COMPACTION_LIMITS.pinnedRefs).map((ref) => ({ ref_kind: ref.ref_kind, ref: ref.ref })),
     overflow: input.facts.pinned_refs.length > COMPACTION_LIMITS.pinnedRefs });

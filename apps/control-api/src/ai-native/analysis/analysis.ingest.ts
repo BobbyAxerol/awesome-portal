@@ -34,6 +34,7 @@ import { AiNativeError } from "../ai-native.error";
 import { AiNativeClock } from "../clock";
 import { canonicalJson, sha256Digest } from "../context/canonical";
 import { newAiNativeId } from "../ids";
+import { AI_NATIVE_OPS_METRICS, observeAnalysisTerminal } from "../metrics/ops-metrics"; // S11-C3 (BR-108)
 import { AI_NATIVE_ANALYSIS_LIMITS, AiNativePlotSpecRowSchema, type AiNativeAnalysisStatus } from "../session.contract";
 import type { AiNativeAnalysisArtifactOut, AiNativeAnalysisResultIngest } from "./analysis.contract";
 import {
@@ -113,7 +114,10 @@ export class AiNativeAnalysisIngestService {
     }
     if (result.status === "RUNNING") {
       if (current.status === "RUNNING") return receipt("RUNNING", true);
-      await this.append(current, "RUNNING", null, null);
+      const runningAtUtcMs = await this.append(current, "RUNNING", null, null);
+      // S11-C3 (BR-108): the attempt's wait from its first QUEUED row to the RUNNING row (that row's own time, no extra clock read).
+      const waited = runningAtUtcMs - (states[0]?.at_utc_ms ?? Number.NaN);
+      if (waited >= 0) AI_NATIVE_OPS_METRICS.observe("queue_wait_ms", waited, { queue: "ANALYSIS" });
       await this.announce(result.attempt_id); // S10-B1 (BR-40)
       return receipt("RUNNING", false);
     }
@@ -148,6 +152,8 @@ export class AiNativeAnalysisIngestService {
     });
     if (!replayed) this.wakeup.wake();
     if (!replayed) await this.announce(result.attempt_id); // S10-B1 (BR-40)
+    // S11-C3 (BR-108): preview latency, sandbox peak RSS and artifact IO of the terminal result, once (never on a replay).
+    if (!replayed) observeAnalysisTerminal(AI_NATIVE_OPS_METRICS, analysis, states[0]?.at_utc_ms ?? now, now, result, manifests);
     return receipt(result.status, replayed);
   }
 
@@ -186,11 +192,13 @@ export class AiNativeAnalysisIngestService {
     return current;
   }
 
-  private async append(current: AttemptStateRow, status: AiNativeAnalysisStatus, reason: string | null, detail: Record<string, unknown> | null): Promise<void> {
-    await this.store.withSystem(async (tx) => {
+  private async append(current: AttemptStateRow, status: AiNativeAnalysisStatus, reason: string | null, detail: Record<string, unknown> | null): Promise<number> {
+    return this.store.withSystem(async (tx) => {
       const latest = (await tx.attemptStatesOf(current.attempt_id)).at(-1);
       if (!latest || latest.seq !== current.seq) throw new AiNativeError("ANALYSIS_RESULT_CONFLICT", "The attempt moved concurrently.", 409);
-      await tx.insertAttemptState({ ...latest, seq: latest.seq + 1, status, reason_code: reason, detail, at_utc_ms: this.clock.now() });
+      const at = this.clock.now();
+      await tx.insertAttemptState({ ...latest, seq: latest.seq + 1, status, reason_code: reason, detail, at_utc_ms: at });
+      return at; // S11-C3 (BR-108): the row's time, for the queue wait
     });
   }
 

@@ -30,6 +30,13 @@
  * after a flag turned off returns its receipt (F14-03); the ANX-01 compile
  * offers `toolsForConfig`, which leaves the four analysis tools out while
  * `FEATURE_AI_NATIVE_ANALYSIS` is "false" (F6-06 / BR-41).
+ *
+ * S11-C2 (B4-F15-04, DX-S11-C2-1): `tasks.control BRANCH` stays NOT_APPLIED.
+ * A branch is a person's Portal action with its own reason, parent turn and
+ * idempotent receipt (`branches.create`, DX-S11-B4-1); a second write path
+ * through task control would be a second branch model. With research
+ * branches enabled the reason names that route (`BRANCH_USE_BRANCHES_CREATE`);
+ * off, the S10 reason byte for byte.
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -94,7 +101,9 @@ export class AiNativeMessageService {
     @Inject(AiNativeTurnWorker) private readonly worker: AiNativeTurnWorker,
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE">
       /* S10-C1 (BR-94): the flags a send action's task kind needs (absent = off). */
-      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1" | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_EXPERIMENTS">>,
+      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1" | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_EXPERIMENTS">>
+      /* S11-C2 (B4-F15-04): the branch route's flag pair names the BRANCH reason (absent = off). */
+      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_BRANCHES">>,
     /** S3-B1 (DX-97): creates the one analysis an answered `approval` describes; absent → an approval grants nothing. */
     @Optional() @Inject(AI_NATIVE_APPROVAL_HANDLER) private readonly approvals: AiNativeApprovalHandler | null = null,
     /** S7-B2: the context v1 planner; absent or its flag off → the ANX-01 compile. */
@@ -345,6 +354,10 @@ export class AiNativeMessageService {
       const drafts: EventDraft[] = [];
       if (request.control !== "STOP") {
         reason = NOT_AVAILABLE_IN_ANX01[request.control];
+        // S11-C2 (B4-F15-04): with research branches on, BRANCH points at the one branch write path; nothing is applied here.
+        if (request.control === "BRANCH" && this.config.FEATURE_AI_NATIVE_BRANCHES === "true" && this.config.FEATURE_AI_NATIVE_CONTEXT_V1 === "true") {
+          reason = "BRANCH_USE_BRANCHES_CREATE";
+        }
       } else if (TERMINAL_TASK_STATES.has(task.state)) {
         reason = "TASK_ALREADY_TERMINAL";
       } else {

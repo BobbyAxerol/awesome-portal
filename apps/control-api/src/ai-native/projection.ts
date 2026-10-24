@@ -20,6 +20,15 @@ import type {
   AiNativeTurnAttempt,
   AiNativeEvidenceSourceKind,
 } from "./session.contract";
+// S11-C4 (BR-34, F5-30)
+import {
+  AiNativeToolCardSchema,
+  type AiNativeContextRef,
+  type AiNativeEvidenceAxis,
+  type AiNativeEvidenceDetail,
+  type AiNativeReadLane,
+  type AiNativeToolCard,
+} from "./session.contract";
 import { availableActions } from "./gateway/policy";
 import type {
   AttemptRow,
@@ -318,3 +327,77 @@ export function draftAffordances(input: DraftAffordanceInput): AiNativeActionAff
     { ...base, action_id: "proposal.reject", target_ref: proposal?.proposal_id ?? null, ...decide(true), required_inputs: ["idempotency_key"] },
   ];
 }
+
+// ---------------------------------------------------------- S11-C4 · screen 05 evidence scope (BR-34, F5-30)
+
+/** Newest session events the evidence scope reads (the readout's window, `AI_NATIVE_MEMORY_READ_LIMITS.eventsScanned`). */
+export const EVIDENCE_SCOPE_EVENTS_SCANNED = 2_000;
+const LANE_PIN_PREFIX = "lane:";
+
+/** The evidence lane a session's view context pins (`UI_SELECTION lane:<LANE>`); historical when it pins none. */
+export function laneOfPins(pins: readonly AiNativeContextRef[]): AiNativeReadLane {
+  for (const ref of pins) {
+    if (ref.ref_kind !== "UI_SELECTION" || !ref.ref.startsWith(LANE_PIN_PREFIX)) continue;
+    const lane = ref.ref.slice(LANE_PIN_PREFIX.length);
+    if (lane === "HISTORICAL" || lane === "CURRENT_SOURCE") return lane;
+  }
+  return "HISTORICAL";
+}
+
+/** The pin edit `lane` on a context patch stands for: every lane pin unpinned, the lane pinned unless it is the historical default. */
+export function lanePinEdit(pins: readonly AiNativeContextRef[], lane: AiNativeReadLane): { pin: AiNativeContextRef[]; unpin: AiNativeContextRef[] } {
+  const unpin = pins.filter((ref) => ref.ref_kind === "UI_SELECTION" && ref.ref.startsWith(LANE_PIN_PREFIX));
+  return { pin: lane === "HISTORICAL" ? [] : [{ ref_kind: "UI_SELECTION", ref: `${LANE_PIN_PREFIX}${lane}` }], unpin };
+}
+
+export interface EvidenceScope {
+  run_id: string;
+  lane: AiNativeReadLane;
+  state: AiNativeEvidenceAxis;
+  revision: string | null;
+  detail: AiNativeEvidenceDetail | null;
+}
+
+/**
+ * The evidence readiness of one run and lane from persisted
+ * `tool.call.completed` cards (the rule screen 05 used in the browser,
+ * DX-S2-A1-3): the newest `evidence_claims` READ_RECEIPT of that run and lane
+ * (a receipt without a lane is historical), or the newest EVIDENCE card of
+ * the run for the historical lane, whichever was persisted later. An absence
+ * with a lane state → UNAVAILABLE_IN_LANE; a code starting `PENDING` →
+ * PENDING; another absence → ABSENT with its code; a cut read → PARTIAL;
+ * else AVAILABLE. Nothing read → NOT_OBSERVED. Pure; never a metric.
+ */
+export function evidenceScopeOf(events: readonly Pick<EventRow, "sequence" | "type" | "payload">[], runId: string, lane: AiNativeReadLane): EvidenceScope {
+  let receipt: { sequence: number; card: Extract<AiNativeToolCard, { kind: "READ_RECEIPT" }> } | null = null;
+  let evidence: { sequence: number; card: Extract<AiNativeToolCard, { kind: "EVIDENCE" }> } | null = null;
+  for (const event of events) {
+    if (event.type !== "tool.call.completed" || event.payload.card === undefined) continue;
+    const parsed = AiNativeToolCardSchema.safeParse(event.payload.card);
+    if (!parsed.success) continue;
+    const card = parsed.data;
+    if (card.kind === "READ_RECEIPT" && card.group === "evidence_claims" && card.ref.run_id === runId && (card.ref.lane ?? "HISTORICAL") === lane) {
+      if (receipt === null || event.sequence > receipt.sequence) receipt = { sequence: event.sequence, card };
+    } else if (card.kind === "EVIDENCE" && card.run_id === runId && lane === "HISTORICAL") {
+      if (evidence === null || event.sequence > evidence.sequence) evidence = { sequence: event.sequence, card };
+    }
+  }
+  const scope = { run_id: runId, lane };
+  if (evidence !== null && (receipt === null || evidence.sequence > receipt.sequence)) {
+    const card = evidence.card;
+    const available = card.availability.state === "AVAILABLE";
+    const code = available ? null : card.availability.reason_code ?? card.availability.state;
+    return { ...scope, state: available ? (card.readiness === "COMPLETE" ? "AVAILABLE" : "PARTIAL") : code !== null && code.startsWith("PENDING") ? "PENDING" : "ABSENT",
+      revision: card.revision, detail: { source: "EVIDENCE_CARD", read_at_utc_ms: card.read_at_utc_ms, code, lane_state: null } };
+  }
+  if (receipt === null) return { ...scope, state: "NOT_OBSERVED", revision: null, detail: null };
+  const card = receipt.card;
+  const detail = (code: string | null, laneState: string | null): AiNativeEvidenceDetail => ({ source: "READ_RECEIPT", read_at_utc_ms: card.read_at_utc_ms, code, lane_state: laneState });
+  const revision = card.ref.revision ?? null;
+  if (card.absence) {
+    if (card.absence.lane_state) return { ...scope, state: "UNAVAILABLE_IN_LANE", revision, detail: detail(card.absence.code, card.absence.lane_state) };
+    return { ...scope, state: card.absence.code.startsWith("PENDING") ? "PENDING" : "ABSENT", revision, detail: detail(card.absence.code, null) };
+  }
+  return { ...scope, state: !card.complete || card.truncated ? "PARTIAL" : "AVAILABLE", revision, detail: detail(null, null) };
+}
+// end S11-C4

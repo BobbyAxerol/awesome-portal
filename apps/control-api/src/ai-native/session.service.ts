@@ -40,6 +40,8 @@ import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from 
 import { AiNativeEventsFanout } from "./events.fanout";
 import { newAiNativeId } from "./ids";
 import { buildSnapshot, toPublicEvent, toPublicSession, toPublicSessionListItem } from "./projection";
+import { evidenceScopeOf, laneOfPins, lanePinEdit, type EvidenceScope } from "./projection"; // S11-C4 (BR-34, F5-30)
+import { recentSessionEvents } from "./memory/memory.read"; // S11-C4 (BR-34, F5-30)
 import type {
   AiNativeActivityListQuery,
   AiNativeActivityPage,
@@ -116,7 +118,9 @@ export class AiNativeSessionService {
     /* S7-B2-F1 (BR-93): the context v1 flag; absent → manifests exactly as before. */
     @Optional() @Inject(CONTROL_API_CONFIG) private readonly contextConfig: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1">
       /* S11-B2 (BR-114): the family flags of the send-kind affordances (absent = off, like `classifySendAction`). */
-      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_EXPERIMENTS">> | null = null,
+      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_EXPERIMENTS">>
+      /* S11-C4 (BR-34): the readout flag gates `lane` on the context patch (absent = off). */
+      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_READOUT">> | null = null,
     /* S8-B1 (DX-241): the provider axis, affordances and attention; absent (or the provider flag off) → the S7 snapshot byte for byte. */
     @Optional() @Inject(AI_NATIVE_PROVIDER_AXIS) private readonly providerAxis: AiNativeProviderAxisReader | null = null,
     /* S8-D1 (DX-248): usage facts, cost and metrics on the usage read; absent (or FEATURE_AI_NATIVE_USAGE_V2 off) → the S7 body and ETag byte for byte. */
@@ -281,6 +285,12 @@ export class AiNativeSessionService {
       body.axes = { ...body.axes, review: memory.axes.review };
       body.available_actions = [...body.available_actions, ...memory.actions].slice(0, 64);
     }
+    // S11-C4 (BR-34, F5-30): readout on (the memory axis answered) — the evidence axis of the run in scope and its lane, from persisted cards only.
+    const evidenceScope = memory ? await this.evidenceScope(actor, sessionId, body) : null;
+    if (evidenceScope) {
+      body.selected = { ...body.selected, run_ref: evidenceScope.run_id, lane: evidenceScope.lane, revision: evidenceScope.revision };
+      body.axes = { ...body.axes, evidence: evidenceScope.state, ...(evidenceScope.detail ? { evidence_detail: evidenceScope.detail } : {}) };
+    }
     // S8-B1 (DX-241): persisted rows and the capability memo only (no bridge call); it never fails the snapshot.
     const provider = this.providerAxis ? await this.providerAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision) : null;
     if (provider) {
@@ -292,14 +302,32 @@ export class AiNativeSessionService {
       body,
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
         ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : []), ...(memory ? [memory] : []),
+        ...(evidenceScope ? [{ evidence_scope: evidenceScope }] : []), // S11-C4 (BR-34)
         ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : []),
         ...(persisted ? [{ persisted_selection: persisted }] : []), // S10-B1 (BR-78)
         ...(sendKinds ? [{ send_kinds: sendKinds }] : [])]), // S11-B2 (BR-114)
     };
   }
 
+  /**
+   * S11-C4 (BR-34, F5-30): the run in scope (the first RUN pin, else the
+   * experiment axis's linked run) and the pinned lane, scored from the
+   * session's newest persisted cards (`evidenceScopeOf`); null without a run.
+   */
+  private async evidenceScope(actor: AiNativeActor, sessionId: string, body: AiNativeSessionSnapshot): Promise<EvidenceScope | null> {
+    const runId = body.context.pinned_refs.find((ref) => ref.ref_kind === "RUN")?.ref ?? body.axes.run?.run_id ?? null;
+    if (runId === null) return null;
+    const lane = laneOfPins(body.context.pinned_refs);
+    const { events } = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", (tx) => recentSessionEvents(tx, sessionId));
+    return evidenceScopeOf(events, runId, lane);
+  }
+
   async patchContext(actor: AiNativeActor, sessionId: string, request: AiNativeContextPatchRequest): Promise<AiNativeContextPatchResult> {
     const operationId = "aiNativeSessionContextPatchV1" as const;
+    // S11-C4 (BR-34): `lane` is a readout field; with the readout off it is the strict-parse 400 it was before.
+    if (request.lane !== undefined && this.contextConfig?.FEATURE_AI_NATIVE_READOUT !== "true") {
+      throw new AiNativeError("AI_NATIVE_CONTEXT_INVALID", "Invalid AI Native request.", 400);
+    }
     const { result, events } = await this.store.withActor({ actorUserId: actor.actorUserId }, "write", async (tx) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId, true);
       if (request.expected_revision !== session.context_revision) {
@@ -307,8 +335,9 @@ export class AiNativeSessionService {
       }
       const current = await tx.getContext(sessionId, session.context_revision);
       if (!current) throw AiNativeError.unavailable("The session context is not readable right now.");
-      const removed = new Set((request.unpin ?? []).map(refKey));
-      const pinned = normalizePins([...current.pinned_refs.filter((ref) => !removed.has(refKey(ref))), ...(request.pin ?? [])]);
+      const laneEdit = request.lane !== undefined ? lanePinEdit(current.pinned_refs, request.lane) : { pin: [], unpin: [] }; // S11-C4 (BR-34)
+      const removed = new Set([...(request.unpin ?? []), ...laneEdit.unpin].map(refKey));
+      const pinned = normalizePins([...current.pinned_refs.filter((ref) => !removed.has(refKey(ref))), ...(request.pin ?? []), ...laneEdit.pin]);
       if (pinned.length > 32) throw new AiNativeError("AI_NATIVE_CONTEXT_INVALID", "A session can pin at most 32 refs.", 400);
       const mode = request.mode ?? current.mode;
       const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId: session.workspace_id, refs: pinned });

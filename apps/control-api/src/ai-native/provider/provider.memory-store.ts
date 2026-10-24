@@ -21,6 +21,7 @@ import type {
   EgressConsentRow,
   EgressRevocationRow,
   ProviderBindingRow,
+  ProviderCacheInvalidationRow,
   ProviderPreferenceRow,
   ToolEgressDenial,
 } from "./provider.store";
@@ -32,13 +33,15 @@ interface ProviderMemoryState {
   consents: EgressConsentRow[];
   revocations: EgressRevocationRow[];
   preferences: ProviderPreferenceRow[];
+  /** S11-C2 (F11-07, BR-100): migration 164 rows. */
+  invalidations: ProviderCacheInvalidationRow[];
 }
 
 const newest = <R>(rows: R[], at: (row: R) => number, id: (row: R) => string) =>
   [...rows].sort((left, right) => at(right) - at(left) || (id(right) > id(left) ? 1 : id(right) < id(left) ? -1 : 0));
 
 export class AiNativeProviderMemoryStore implements AiNativeProviderStore {
-  state: ProviderMemoryState = { bindings: [], consents: [], revocations: [], preferences: [] };
+  state: ProviderMemoryState = { bindings: [], consents: [], revocations: [], preferences: [], invalidations: [] /* S11-C2 */ };
 
   constructor(readonly sessions: SessionMemoryStore) {}
 
@@ -124,6 +127,15 @@ export class AiNativeProviderMemoryStore implements AiNativeProviderStore {
         .filter((row) => row.attempt_id === attemptId && row.kind === "TOOL_RESULT")
         .map((row) => toolEgressDenialOf(row.tool_call_id, row.payload))
         .filter((denial): denial is ToolEgressDenial => denial !== null),
+      // S11-C2 (F11-07, BR-100): the migration 164 rules a test can observe (unique id, workspace exists as a member scope, attempt needs a session).
+      insertCacheInvalidation: async (row) => {
+        if (s().invalidations.some((item) => item.invalidation_id === row.invalidation_id)) throw Object.assign(new Error("duplicate invalidation"), { code: "23505" });
+        if (row.attempt_id !== null && row.session_id === null) throw Object.assign(new Error("invalidation attempt shape"), { code: "23514" });
+        s().invalidations.push(clone(row));
+      },
+      latestCacheInvalidation: async (workspaceId, actorUserId) => clone(newest(
+        s().invalidations.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId),
+        (row) => row.created_at_utc_ms, (row) => row.invalidation_id)[0] ?? null),
     };
   }
 }

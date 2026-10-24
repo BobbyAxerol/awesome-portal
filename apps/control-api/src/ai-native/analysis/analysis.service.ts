@@ -78,7 +78,7 @@ import {
 } from "./analysis.store";
 import { decimalOf, InvalidBarsError, predicateWindow, scanEpisodes } from "./episodes.engine";
 import { checkFormula, FORMULA_BAR_COLUMNS } from "./formula";
-import { AiNativeAnalysisGovernor, latestStates, type AllowanceUsage } from "./governor.service";
+import { AI_NATIVE_FAIR_SHARE, AiNativeAnalysisGovernor, latestStates, type AllowanceUsage } from "./governor.service"; // S11-C4: AI_NATIVE_FAIR_SHARE
 import { AiNativeMarketContextService, MARKET_EPISODES_OPERATION_ID, parseBarsCursor, type MarketScan } from "./market-context.service";
 // S11-B4 (BR-112, F6-13)
 import {
@@ -269,6 +269,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         return { replay: prior } as const;
       }
       await this.ownedSession(tx, actor, request.session_id);
+      await this.assertQueuedShare(tx, actor); // S11-C4 (BR-12): backpressure before anything is checked further or queued
       const binding = await this.checkSpec(tx, actor.workspaceId, spec);
       const usage = origin.allowanceGrantRef ? null : await this.governor.allowanceUsage(tx, request.session_id);
       return { replay: null, binding, usage } as const;
@@ -317,6 +318,15 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     return { analysis: await this.get(actor, analysisId), replayed: false };
   }
 
+  // S11-C4 (BR-12, BR-74 AI side): a person with the fair-share bound of attempts already waiting is refused typed (503, retry later); nothing is queued.
+  private async assertQueuedShare(tx: AiNativeAnalysisTx, actor: AnalysisActor): Promise<void> {
+    if (await this.governor.overQueuedShare(tx, actor.workspaceId, actor.actorUserId)) {
+      throw new AnalysisResourceUnavailable(
+        `You already have ${AI_NATIVE_FAIR_SHARE.queuedPerOwnerMax} analyses waiting for a slot; nothing was queued. Try again when one has started.`, 30_000);
+    }
+  }
+  // end S11-C4
+
   /** `Rerun · same binding`: a new attempt of the same spec; earlier attempts and their artifacts stay. */
   async rerun(actor: AnalysisActor, analysisId: string, idempotencyKey: string, origin: AnalysisOrigin): Promise<{ analysis: AiNativeAnalysis; replayed: boolean }> {
     if (!this.transport.available()) {
@@ -338,6 +348,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         throw new AiNativeError("ANALYSIS_RESULT_CONFLICT", "An attempt of this analysis is still queued or running.", 409);
       }
       if (analysis.binding_ref) await this.market.bindingIn(tx, actor.workspaceId, analysis.binding_ref);
+      await this.assertQueuedShare(tx, actor); // S11-C4 (BR-12)
       const usage = await this.governor.allowanceUsage(tx, analysis.session_id);
       const ordinal = Math.max(...states.map((state) => state.ordinal)) + 1;
       const fencing = Math.max(...states.map((state) => state.fencing_token)) + 1;

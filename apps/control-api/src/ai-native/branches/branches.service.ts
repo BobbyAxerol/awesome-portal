@@ -17,7 +17,15 @@
  * independent evaluation is a new session).
  *
  * Every action is published with its affordance on the list / scope read and
- * re-checked here (DX-304). What this service never does: branch someone
+ * re-checked here (DX-304).
+ *
+ * S11-C2 (B4-F15-05): a created branch appends one `snapshot.invalidated`
+ * `BRANCH_CHANGED` to the parent session in the same unit (subject BRANCH:
+ * id = the branch, parent_id = the child session, state CREATED), published
+ * after the commit, so the parent's branch list re-reads with its ETag; a
+ * replay appends nothing.
+ *
+ * What this service never does: branch someone
  * else's session, copy turn text or a value into the child, delete or move a
  * branch, reset an exposure, call a provider, or keep a Portal user.
  */
@@ -35,7 +43,9 @@ import { buildManifest, normalizePins } from "../context/manifest";
 import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "../context/ref-access";
 import { newAiNativeId } from "../ids";
 import { AiNativeMemoryError } from "../memory/memory.http";
-import { toPublicSession } from "../projection";
+import { toPublicEvent, toPublicSession } from "../projection";
+import { AiNativeEventsFanout } from "../events.fanout"; // S11-C2 (B4-F15-05)
+import type { AiNativeEvent } from "../session.contract"; // S11-C2 (B4-F15-05)
 import { etagOf } from "../session.service";
 import type { AiNativeActionAffordance, AiNativeActionReasonCode, AiNativeContextRef } from "../session.contract";
 import type { AiNativeTx, BranchRow, EvaluationScopeRow, SessionRow, TurnRow } from "../session.store";
@@ -81,6 +91,8 @@ export class AiNativeBranchesService implements AiNativeEvaluationScopeReader {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: BranchesConfig,
     @Optional() @Inject(AI_NATIVE_REF_ACCESS) access: AiNativeRefAccess | null = null,
+    /* S11-C2 (B4-F15-05): publishes the parent's BRANCH_CHANGED after the commit; absent → the event is stored, nothing published. */
+    @Optional() @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
   }
@@ -107,7 +119,8 @@ export class AiNativeBranchesService implements AiNativeEvaluationScopeReader {
       return (await this.settledTurn(unit.session, sessionId, request.parent_turn_id ?? null))?.pinned ?? [];
     });
     const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId, refs: pinsOfParent });
-    return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (unit) => {
+    let announced: AiNativeEvent[] = []; // S11-C2 (B4-F15-05)
+    const created = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (unit) => {
       const tx = unit.session;
       const parent = await ownedSession(tx, actor.actorUserId, sessionId, true);
       if (parent.workspace_id !== workspaceId) throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
@@ -192,8 +205,20 @@ export class AiNativeBranchesService implements AiNativeEvaluationScopeReader {
         digest, response: result, at: now });
       await audit(tx, { workspace_id: workspaceId, actor_user_id: actor.actorUserId, operation_id: CREATE_OPERATION_ID, effect_class: "APPLY_WORKSPACE",
         target_ref: row.branch_id, outcome: "APPLIED", reason_code: null, at: now });
+      // S11-C2 (B4-F15-05): the parent's branch list is out of date; facts for an ETag re-read only.
+      const locked = await tx.lockSession(sessionId);
+      if (locked) {
+        const appended = await tx.appendEvents(sessionId, [{
+          task_id: null, turn_id: null, attempt_id: null, type: "snapshot.invalidated",
+          payload: { snapshot_revision: locked.snapshot_revision + 1, reason_code: "BRANCH_CHANGED",
+            subject: { kind: "BRANCH", id: row.branch_id, parent_id: child.session_id, revision: null, state: "CREATED" } },
+        }], now);
+        announced = appended.map(toPublicEvent);
+      }
       return result;
     });
+    if (announced.length > 0) this.fanout?.publish(sessionId, announced);
+    return created;
   }
 
   /** The branch this session is the child of, its lineage, its children and the `branches.create` affordance. */
