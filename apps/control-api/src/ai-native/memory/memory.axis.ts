@@ -5,6 +5,7 @@
  * (`reviews.request`, `observations.create`, `decisions.create`,
  * `decisions.accept`, `decisions.reject`, `records.retract`,
  * `capsules.prepare_export`, the child `drafts.create` towards 06 Next).
+ * S10-B2 (DX-295) adds `records.accept` and `profile_core.approve`.
  *
  * With `FEATURE_AI_NATIVE_READOUT` off it answers null and the snapshot keeps
  * the S6 shape byte for byte (`axes.review` stays NOT_REQUESTED, no row
@@ -99,6 +100,11 @@ export class AiNativeMemoryAxis implements AiNativeMemoryAxisReader {
             required_inputs: ["idempotency_key"] },
           { action_id: "records.retract", target_ref: null, reason: alphaReason, effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION",
             required_inputs: ["record_id", "reason", "idempotency_key"] },
+          // S10-B2 (DX-295): the user accepts an AGENT proposal (per record, like retract) and approves the core idea / invariants (CAS).
+          { action_id: "records.accept", target_ref: null, reason: alphaReason, effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION",
+            required_inputs: ["record_id", "idempotency_key"] },
+          { action_id: "profile_core.approve", target_ref: alphaId, reason: alphaReason, effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION",
+            required_inputs: ["expected_core_revision", "core_idea_entry_id", "invariant_entry_ids", "idempotency_key"] },
           { action_id: "capsules.prepare_export", target_ref: alphaId, effect_class: "EXPORT_NEW_PROVIDER", approval_requirement: "CONFIRMATION",
             reason: this.config?.FEATURE_AI_NATIVE_CAPSULES !== "true" ? { reason_code: "AI_NATIVE_REASON_FLAG_OFF", reason_detail: "capsules are not enabled" }
               : alphaId ? NONE : { reason_code: "AI_NATIVE_REASON_NO_ALPHA" },

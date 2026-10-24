@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 329,
+ "route_count": 334,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -3044,6 +3044,56 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S8-D1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_USAGE_V2 off by default): the actor's own usage in a workspace over a clamped window (caps 200 sessions / 10 000 attempts / 20 000 receipts, complete:false past a cap); cost priced only from a configured snapshot, else typed UNKNOWN; metrics as numerator / denominator. Consumed by the Details your usage in this workspace.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/analyses/:analysisId/attempts/:attemptOrdinal/cancel",
+   "controller": "ai-native/analysis/analysis.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S10-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_ANALYSIS off by default): cancel one analysis attempt (QUEUED → CANCELLED, RUNNING → 202 CANCEL_REQUESTED then the worker's CANCELLED, replay ALREADY_CANCELLED; 409 ANALYSIS_ATTEMPT_TERMINAL / ANALYSIS_CANCEL_NOT_AVAILABLE; neutral 404); slot released once; origin + CSRF. Consumed by the 02 analysis card Cancel.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/profile-records/:recordId/accept",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S10-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): the user accepts an agent PROPOSED record (one append-only acceptance row; the record reads RECORDED, its body never rewritten; 409 RECORD_NOT_ACCEPTABLE); origin + CSRF; idempotency key. Consumed by the 05 proposal Accept dialog.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/profiles/:alphaId/core-entries",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S10-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): draft a core idea or invariant entry (append-only; 422 CORE_ENTRY_INVALID); origin + CSRF; idempotency key. Consumed by the 05 core panel.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/profiles/:alphaId/core/approve",
+   "controller": "ai-native/profile/profile.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S10-B2 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_READOUT off by default): approve a core revision with a CAS on the read revision (gapless chain; 409 CORE_REVISION_CONFLICT); origin + CSRF; idempotency key. Consumed by the 05 core panel Approve.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions/:sessionId/view-contexts/:viewContextId/selection",
+   "controller": "ai-native/experiments/view-selection.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S10-B1 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_CONTEXT_V1 off by default): persist the user's selected experiment / node of a view context (append-only; SELECTION_CHANGED invalidation; the agent sees ids only as UI_SELECTION); origin + CSRF. Consumed by the 04 node selection.",
    "owner": "claude",
    "test_owner": "claude"
   }

@@ -43,10 +43,12 @@ import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
 import { toolsForMode } from "./gateway/policy";
+import { classifySendAction } from "./gateway/policy"; // S10-C1 (BR-94)
 import { AiNativeTurnWorker } from "./gateway/turn-worker";
 import { newAiNativeId } from "./ids";
 import { toPublicAttempt, toPublicEvent, toPublicInteraction, toPublicTask, toPublicTurn } from "./projection";
 import { AI_NATIVE_APPROVAL_HANDLER, type AiNativeApprovalHandler } from "./analysis/analysis.ports";
+import { AI_NATIVE_TASK_STOP_HOOK, type AiNativeTaskStopHook } from "./analysis/analysis.ports"; // S10-B1 (BR-43)
 import type {
   AiNativeEvent,
   AiNativeInteraction,
@@ -85,11 +87,15 @@ export class AiNativeMessageService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(AgentGateway) private readonly gateway: AgentGateway,
     @Inject(AiNativeTurnWorker) private readonly worker: AiNativeTurnWorker,
-    @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE">,
+    @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE">
+      /* S10-C1 (BR-94): the flags a send action's task kind needs (absent = off). */
+      & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1" | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_EXPERIMENTS">>,
     /** S3-B1 (DX-97): creates the one analysis an answered `approval` describes; absent → an approval grants nothing. */
     @Optional() @Inject(AI_NATIVE_APPROVAL_HANDLER) private readonly approvals: AiNativeApprovalHandler | null = null,
     /** S7-B2: the context v1 planner; absent or its flag off → the ANX-01 compile. */
     @Optional() @Inject(AI_NATIVE_CONTEXT_PLANNER) private readonly planner: AiNativeContextPlanner | null = null,
+    /** S10-B1 (BR-43, DX-294): cancels the stopped task's live analyses after the STOP commits; absent → Stop ends the model attempt only. */
+    @Optional() @Inject(AI_NATIVE_TASK_STOP_HOOK) private readonly taskStop: AiNativeTaskStopHook | null = null,
   ) {}
 
   /** S7-B2: one write unit — the context unit (v1) or the session store (ANX-01), same body. */
@@ -104,6 +110,12 @@ export class AiNativeMessageService {
     const operationId = "aiNativeMessageSendV1" as const;
     const digest = requestDigest(operationId, sessionId, { ...request, idempotency_key: undefined });
     const fixture = this.config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true" ? fixtureDirective(request.text) : null;
+    // S10-C1 (BR-94): the task kind of the user action (CHAT by default); a kind whose flags are off writes nothing.
+    const verdict = classifySendAction(request.action_id, { ...this.config, FEATURE_AI_NATIVE_CONTEXT_V1: this.planner?.enabled() ? "true" : "false" });
+    if (!verdict.ok) {
+      throw new AiNativeError("AI_NATIVE_SEND_ACTION_NOT_ENABLED", `This kind of request is not enabled in this deployment (${verdict.missing.join(", ")} off); send it as a message instead.`, 409);
+    }
+    const taskKind = verdict.kind;
     const outcome = await this.writeUnit(actor, async (tx, unit) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId, true);
       const prior = await priorReceipt(tx, session.workspace_id, request.idempotency_key, operationId, digest);
@@ -139,13 +151,13 @@ export class AiNativeMessageService {
       // S7-B2 (DX-214…DX-218): the v1 plan (task kind CHAT, previous attempt, latest COMPACTION) or, flag off, the ANX-01 compile inside openAgentTurn.
       const previousTask = unit && this.planner ? await tx.latestTask(sessionId) : null;
       const prepared = unit && this.planner ? await this.planner.prepare(unit, {
-        session, context, taskKind: "CHAT", mode: request.mode, currentMessage: request.text, currentTaskId: null,
+        session, context, taskKind /* S10-C1 (BR-94) */, mode: request.mode, currentMessage: request.text, currentTaskId: null,
         previousAttempt: previousTask ? await tx.latestAttemptOfTask(previousTask.task_id) : null,
       }) : null;
       const opened = await openAgentTurn(tx, {
         sessionId,
         actorUserId: actor.actorUserId,
-        kind: "CHAT",
+        kind: taskKind, // S10-C1 (BR-94)
         mode: request.mode,
         context,
         clientMessageId: request.client_message_id,
@@ -314,7 +326,8 @@ export class AiNativeMessageService {
       });
       const prior = await priorReceipt(tx, session.workspace_id, request.idempotency_key, operationId, digest);
       if (prior) {
-        return { result: { ...(prior as AiNativeTaskControlResult), replayed: true }, events: [] as AiNativeEvent[], stopAttempt: null as string | null, sessionId: session.session_id };
+        return { result: { ...(prior as AiNativeTaskControlResult), replayed: true }, events: [] as AiNativeEvent[], stopAttempt: null as string | null, sessionId: session.session_id,
+          /* S10-B1 */ stopped: null as { workspaceId: string } | null };
       }
       const task = (await tx.getTask(taskId)) as TaskRow;
       const now = this.clock.now();
@@ -361,11 +374,17 @@ export class AiNativeMessageService {
         actorUserId: actor.actorUserId, digest, response: result, at: now });
       await audit(tx, { workspace_id: session.workspace_id, actor_user_id: actor.actorUserId, operation_id: operationId,
         effect_class: "TASK_CONTROL", target_ref: taskId, outcome: applied ? "APPLIED" : "NOT_APPLIED", reason_code: reason, at: now });
-      return { result, events: appended.map(toPublicEvent), stopAttempt, sessionId: session.session_id };
+      return { result, events: appended.map(toPublicEvent), stopAttempt, sessionId: session.session_id,
+        /* S10-B1 */ stopped: applied ? { workspaceId: session.workspace_id } : null };
     });
     this.fanout.publish(outcome.sessionId, outcome.events);
     // The model attempt only. A QuantBT run is never touched by Stop (DX-05).
     if (outcome.stopAttempt) await this.gateway.stop(outcome.stopAttempt);
+    // S10-B1 (BR-43, DX-294): the task's live analyses (never a QuantBT run); best effort, the STOP answer is unchanged.
+    if (outcome.stopped && this.taskStop) {
+      await this.taskStop.onTaskStopped({ actorUserId: actor.actorUserId, workspaceId: outcome.stopped.workspaceId, sessionId: outcome.sessionId, taskId })
+        .catch(() => undefined);
+    }
     return outcome.result;
   }
 

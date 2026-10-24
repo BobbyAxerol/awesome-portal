@@ -48,6 +48,8 @@ import { AiNativeEventsFanout } from "../events.fanout";
 import { newAiNativeId } from "../ids";
 import { toPublicEvent } from "../projection";
 import type { AiNativeExperimentRuntime } from "../session.contract";
+import type { AiNativeInvalidationSubject } from "../session.contract"; // S10-B1 (BR-68)
+import { experimentSubject } from "./experiments.events"; // S10-B1 (BR-68)
 import type { AiNativeStore } from "../session.store";
 import { AiNativeExperimentCompileService, type ReuseVerificationResult } from "./compile.service";
 // S6-B1: batch compiler, read model and errors.
@@ -449,7 +451,7 @@ export class AiNativeExperimentsService {
       await this.audit(tx, actor, operationId, "PREPARE_EXPERIMENT", experimentId, "APPLIED", now);
       return { experimentId, planRevisionId: spec ? planRevisionId : null, replayed: false, sessionId: body.session_id ?? null };
     });
-    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId);
+    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId, experimentSubject(stored.experimentId)); // S10-B1 (BR-68)
     return { result: await this.createResultOf(actor, stored.experimentId, stored.planRevisionId, stored.replayed), replayed: stored.replayed };
   }
 
@@ -487,7 +489,7 @@ export class AiNativeExperimentsService {
       await this.audit(tx, actor, operationId, "PREPARE_EXPERIMENT", planRevisionId, "APPLIED", now);
       return { planRevisionId, replayed: false, sessionId: experiment.session_id };
     });
-    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId);
+    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId, experimentSubject(experimentId)); // S10-B1 (BR-68)
     return { plan: await this.plan(actor, stored.planRevisionId), replayed: stored.replayed };
   }
 
@@ -546,7 +548,7 @@ export class AiNativeExperimentsService {
       await this.audit(tx, actor, "aiNativeExperimentPrepareV1", "PREPARE_EXPERIMENT", planRevisionId, "APPLIED", now, "AGENT_DRAFT_PLAN");
       return { experimentId, sessionId, created: input.experimentId === null };
     });
-    if (stored.sessionId) await this.invalidate(actor, stored.sessionId);
+    if (stored.sessionId) await this.invalidate(actor, stored.sessionId, experimentSubject(stored.experimentId)); // S10-B1 (BR-68)
     const read = await this.store.withActor(actor, "read", async (tx) => {
       const experiment = await readableExperiment(tx, actor.workspaceId, stored.experimentId);
       const plan = await tx.getPlanRevision(planRevisionId);
@@ -693,7 +695,7 @@ export class AiNativeExperimentsService {
       if ((await settleExpiredOnTouch(this.store, actor, [outcome.commandId], () => this.clock.now())).length > 0) await this.invalidateExperiment(actor, experimentId);
       return { receipt: await this.approvalReceipt(actor, outcome.approvalId, outcome.commandId, { outcome: "SKIPPED_REPLAY", reason_code: null }, true), replayed: true };
     }
-    const snapshotRevision = outcome.sessionId ? await this.invalidate(actor, outcome.sessionId) : null;
+    const snapshotRevision = outcome.sessionId ? await this.invalidate(actor, outcome.sessionId, experimentSubject(experimentId)) /* S10-B1 (BR-68) */ : null;
     // S6-B1 (DX-171): DEFER sends nothing (the command stays READY with the pacing reason and no lease).
     const dispatch = outcome.deferReason !== null
       ? { outcome: "NOT_STARTED" as const, reason_code: outcome.deferReason }
@@ -849,7 +851,7 @@ export class AiNativeExperimentsService {
       await this.audit(tx, actor, operationId, "PREPARE_EXPERIMENT", planRevisionId, "APPLIED", now, spec.derive_from ? "BATCH_DERIVED_PLAN" : "BATCH_PLAN");
       return { planRevisionId, replayed: false, sessionId: experiment.session_id };
     });
-    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId);
+    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId, experimentSubject(experimentId)); // S10-B1 (BR-68)
     return { plan: await this.plan(actor, stored.planRevisionId), replayed: stored.replayed };
   }
 
@@ -939,7 +941,7 @@ export class AiNativeExperimentsService {
       await this.audit(tx, actor, input.operationId, "PREPARE_EXPERIMENT", planRevisionId, "APPLIED", now, origin ? "AGENT_DRAFT_PLAN" : null);
       return { planRevisionId, replayed: false, sessionId: experiment.session_id };
     });
-    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId);
+    if (!stored.replayed && stored.sessionId) await this.invalidate(actor, stored.sessionId, experimentSubject(experimentId)); // S10-B1 (BR-68)
     return { plan: await this.plan(actor, stored.planRevisionId), replayed: stored.replayed };
   }
 
@@ -1167,7 +1169,7 @@ export class AiNativeExperimentsService {
 
   private async invalidateExperiment(actor: ExperimentsActor, experimentId: string): Promise<void> {
     const sessionId = await this.store.withActor(actor, "read", async (tx) => (await tx.getExperiment(experimentId))?.session_id ?? null).catch(() => null);
-    if (sessionId) await this.invalidate(actor, sessionId);
+    if (sessionId) await this.invalidate(actor, sessionId, experimentSubject(experimentId)); // S10-B1 (BR-68)
   }
 
   /**
@@ -1175,7 +1177,8 @@ export class AiNativeExperimentsService {
    * own session after a committed write. Best effort: the write already
    * committed, so a failure here never fails it. Returns the snapshot revision.
    */
-  async invalidate(actor: ExperimentsActor, sessionId: string): Promise<number | null> {
+  async invalidate(actor: ExperimentsActor, sessionId: string,
+    /* S10-B1 (BR-68, DX-293): the entity the write touched; absent → the S9 payload byte for byte. */ subject: AiNativeInvalidationSubject | null = null): Promise<number | null> {
     if (!this.sessions) return null;
     try {
       const outcome = await this.sessions.withActor({ actorUserId: actor.actorUserId, workspaceId: actor.workspaceId }, "write", async (tx) => {
@@ -1184,7 +1187,7 @@ export class AiNativeExperimentsService {
         const revision = session.snapshot_revision + 1;
         const appended = await tx.appendEvents(sessionId, [{
           task_id: null, turn_id: null, attempt_id: null, type: "snapshot.invalidated",
-          payload: { snapshot_revision: revision, reason_code: "EXPERIMENT_CHANGED" },
+          payload: { snapshot_revision: revision, reason_code: "EXPERIMENT_CHANGED", ...(subject ? { subject } : {}) },
         }], this.clock.now());
         return { revision, events: appended.map(toPublicEvent) };
       });

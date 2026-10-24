@@ -53,6 +53,9 @@ import {
 import { AiNativeReadError, classifyResearchReadError, makeReadReceipt, type ReceiptFields, type ReadResult } from "../context/readers/receipt";
 import { AI_NATIVE_RELEASE_CANDIDATE_READER, AI_NATIVE_REPORT_READER, type AiNativeReleaseCandidateReader, type AiNativeReportReader } from "../context/readers/reports";
 import { AI_NATIVE_REPLAY_READER, REPLAY_OPERATIONS, type AiNativeReplayReader, type ReplayView } from "../context/readers/replay";
+// S10-C1 (BR-27, F5-01): the views BR-27 added, their group and lane, and the flag gate.
+import { REPLAY_VIEWS_S10, replayGroupOf, replayLaneOf } from "../context/readers/replay";
+import { notEnabledRead, readViewsEnabled } from "./read-gate";
 import { AI_NATIVE_SEARCH_READER, type AiNativeSearchReader } from "../context/readers/search";
 import { AI_NATIVE_SERIES_READER, type AiNativeSeriesReader } from "../context/readers/series";
 import { READ_LANE_CONFLICT_MESSAGE, READ_NOT_READABLE_MESSAGE, READ_UNAVAILABLE_MESSAGE } from "./read-tools-1";
@@ -85,7 +88,8 @@ const SUMMARY_MAX = 500;
 
 type FailureReceipt = Omit<ReceiptFields, "complete" | "absence" | "read_at_utc_ms">;
 
-async function readThrough<R, T>(
+/* S10-C1: exported for read-tools-3.ts (same pager and error mapping). */
+export async function readThrough<R, T>(
   readers: ToolReaderResolver,
   token: symbol,
   context: ToolExecutionContext,
@@ -115,7 +119,7 @@ async function readThrough<R, T>(
   }
 }
 
-function continuationOf(token: string | undefined, expected: { tool: string; ref: string; view: string }): ContinuationState | null {
+export function continuationOf(token: string | undefined, expected: { tool: string; ref: string; view: string }): ContinuationState | null {
   if (token === undefined) return null;
   try {
     return decodeContinuation(token, expected);
@@ -436,7 +440,7 @@ function observe(readers: ToolReaderResolver, context: ToolExecutionContext, rec
 
 const IDENTITY_HEAD = ["schema_version", "read_authority", "run_id", "revision", "etag", "availability", "readiness", "as_of_utc_ms"] as const;
 
-function readerInput(context: ToolExecutionContext) {
+export function readerInput(context: ToolExecutionContext) {
   return { actorUserId: context.actorUserId, workspaceId: context.workspaceId, nowUtcMs: context.nowUtcMs, signal: context.signal };
 }
 
@@ -495,12 +499,22 @@ const REPLAY_PRIORITY: Record<ReplayView, readonly string[]> = {
   CHILD_AUDIT: ["fold_id", "reason_code", "policy", "truncated", "source_record_count", "records"],
   WINDOW_OBSERVATIONS: ["window", "fold_id", "descriptor", "counts", "rows"],
   WINDOW_EXECUTION: ["window", "fold_id", "descriptor", "counts", "rows"],
+  // S10-C1 (BR-27, F5-01)
+  WINDOW_ANALYTICS: ["window", "fold_id", "descriptor", "counts", "rows"],
+  WINDOW_COMPARE: ["window", "fold_id", "basis", "alignment", "correlation", "runs"],
+  CHILD_AUDIT_COMPANION: ["custody", "scope", "counts", "rows", "manifest"],
+  FIXED_OBSERVATIONS: ["custody", "scope", "execution_profile", "counts", "rows", "manifest"],
 };
 
 async function readReplay(raw: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const args = raw as ReadReplayArguments;
   const tool = "research.read_replay";
   const state = continuationOf(args.continuation, { tool, ref: args.run_id, view: args.view });
+  // S10-C1 (BR-27): a comparison reads a second run, which must be a pinned RUN ref too (re-checked on every continuation).
+  const otherRunId = args.view === "WINDOW_COMPARE" ? (typeof state?.query.other_run_id === "string" ? state.query.other_run_id : args.other_run_id) : undefined;
+  if (otherRunId !== undefined && !context.pinnedRefs.some((ref) => ref.ref_kind === "RUN" && ref.ref === otherRunId)) {
+    throw new ToolRefusal("TOOL_REF_NOT_PINNED", PAIR_NOT_PINNED_MESSAGE);
+  }
   const first: UpstreamQuery = {};
   if (args.cursor !== undefined) first.cursor = args.cursor;
   if (args.before !== undefined) first.before = args.before;
@@ -510,10 +524,15 @@ async function readReplay(raw: Record<string, unknown>, context: ToolExecutionCo
   if (args.window !== undefined) first.window = args.window;
   if (args.record_kind !== undefined) first.record_kind = args.record_kind;
   if (args.fold !== undefined) first[args.view === "CHILD_AUDIT" ? "fold" : "fold_id"] = args.fold;
+  if (otherRunId !== undefined) first.other_run_id = otherRunId; // S10-C1
   const lane = args.view === "HISTORICAL" ? "HISTORICAL" as const : args.view.startsWith("WINDOW_") ? undefined : "CURRENT_SOURCE" as const;
-  const read = await readThrough<AiNativeReplayReader, ReaderPage>(readers, AI_NATIVE_REPLAY_READER, context,
-    { operation_id: REPLAY_OPERATIONS[args.view], group: "execution_replay_native", source_kind: "REAL", ref: { run_id: args.run_id, ...(lane ? { lane } : {}) } },
-    (reader) => reader.read({ ...readerInput(context), runId: args.run_id, view: args.view, query: state?.query ?? first }));
+  const s10 = REPLAY_VIEWS_S10.includes(args.view); // S10-C1 (BR-27, F5-01)
+  const s10Lane = s10 ? replayLaneOf(args.view) : lane;
+  const fields = { operation_id: REPLAY_OPERATIONS[args.view], group: s10 ? replayGroupOf(args.view) : "execution_replay_native" as const, source_kind: "REAL" as const,
+    ref: { run_id: args.run_id, ...(s10Lane ? { lane: s10Lane } : {}) } };
+  const read = s10 && !readViewsEnabled(readers) ? notEnabledRead(readers, AI_NATIVE_REPLAY_READER, fields, context)
+    : await readThrough<AiNativeReplayReader, ReaderPage>(readers, AI_NATIVE_REPLAY_READER, context, fields,
+      (reader) => reader.read({ ...readerInput(context), runId: args.run_id, view: args.view, query: state?.query ?? first }));
   return writeBoundedRead({
     tool, ref: args.run_id, view: args.view, state, read,
     headKeys: [...IDENTITY_HEAD, "authority"],

@@ -73,6 +73,8 @@ export interface ContextCompileInput {
   compaction?: CompileSkillEntry;
   /** DX-218 hint: `cache_policy:normal_workflow` / NORMAL_WORKFLOW_ONLY unless a scope reset asks for NO_REUSE. */
   cachePolicy?: { ref: string; reuse_intent: ContextDeliveryPlanV1["reuse_intent"] };
+  /* S10-B1 (BR-78, DX-S10-B1-6): the session's newest persisted UI selection as ids only, current task data; absent → the S9 block byte for byte. */
+  uiSelection?: { ref_kind: "UI_SELECTION"; view_context_id: string; experiment_id: string; node_id: string | null; seq: number };
 }
 
 export interface CompiledContext {
@@ -115,7 +117,8 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
   const toolsJson = canonicalJson(tools);
   const referenceData = { manifest: input.manifest, pinned_refs: input.pinnedRefs, mode: input.mode };
   const referenceJson = canonicalJson(referenceData);
-  const taskData = { turns: retained.map((turn) => ({ role: turn.role, text: turn.text })), message: input.currentMessage };
+  const taskData = { turns: retained.map((turn) => ({ role: turn.role, text: turn.text })), message: input.currentMessage,
+    ...(input.uiSelection ? { ui_selection: input.uiSelection } : {}) }; // S10-B1 (BR-78)
   const taskJson = canonicalJson(taskData);
 
   const blocks: ContextDeliveryBlockV1[] = [

@@ -46,7 +46,7 @@
  * current fencing token, or link a run that no upstream 202 named.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../../config";
 import type { PortalUser } from "../../../domain";
@@ -75,6 +75,8 @@ import { classifyPreflightRefusal, classifyRunCreate, linkMatches, nativeOf, typ
 // S6-B2 (DX-174): the own gates re-checked at D0 and D3.
 import { dispatchGateRefusal, readGateFacts, type DispatchGateFacts } from "./gates";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
+// S10-B1 (BR-68): a committed command state row is announced on the approval's session.
+import { AiNativeExperimentEvents } from "../experiments.events";
 
 export type DispatchConfig = Pick<ControlApiConfig,
   | "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_DISPATCH" | "FEATURE_AI_NATIVE_FIXTURE_RUNS"
@@ -162,13 +164,31 @@ function boundedBody(body: unknown): Record<string, unknown> | null {
 @Injectable()
 export class AiNativeDispatcherService implements AiNativeDispatcher {
   private readonly lateWrites = new Set<Promise<unknown>>();
+  /* S10-B1 (BR-68): the units of work in which `append` wrote a state row (announced after their commit). */
+  private readonly appendedIn = new WeakSet<object>();
 
   constructor(
     @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly store: AiNativeExperimentsStore,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: DispatchConfig,
     @Inject(AI_NATIVE_RUN_ADMISSION) readonly admission: AiNativeRunAdmission,
+    /* S10-B1 (BR-68): absent → no announcement (the S9 behaviour). */
+    @Optional() @Inject(AiNativeExperimentEvents) private readonly events: AiNativeExperimentEvents | null = null,
   ) {}
+
+  /** S10-B1 (BR-68): run one write unit and, when it appended a command state row, announce that command after the commit. */
+  private async announcing<T>(actor: DispatchActor, commandId: string, work: (tx: AiNativeExperimentsTx) => Promise<T>): Promise<T> {
+    const seen: { unit: object | null } = { unit: null };
+    const result = await this.store.withActor(actor, "write", (tx) => {
+      seen.unit = tx;
+      return work(tx);
+    });
+    if (seen.unit !== null && this.appendedIn.has(seen.unit)) {
+      this.appendedIn.delete(seen.unit);
+      await this.events?.commandChanged(actor, commandId);
+    }
+    return result;
+  }
 
   dispatchEnabled(): boolean {
     return this.config.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_EXPERIMENTS === "true" && this.config.FEATURE_AI_NATIVE_DISPATCH === "true";
@@ -436,7 +456,7 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
    */
   async gated<T>(actor: DispatchActor, commandId: string, token: number,
     work: (tx: AiNativeExperimentsTx, command: CommandRow, latest: CommandStateRow, now: number, gate: DispatchGateFacts) => Promise<T>): Promise<T | null> {
-    return this.store.withActor(actor, "write", async (tx) => {
+    return this.announcing(actor, commandId, async (tx) => { // S10-B1 (BR-68)
       const pre = await tx.getCommand(commandId);
       if (!pre || pre.workspace_id !== actor.workspaceId) throw new AiNativeError("COMMAND_NOT_READABLE", "AI Native resource was not found.", 404);
       const approval = await tx.getApproval(pre.approval_id);
@@ -458,7 +478,7 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
    */
   async fenced<T>(actor: DispatchActor, commandId: string, token: number,
     work: (tx: AiNativeExperimentsTx, command: CommandRow, latest: CommandStateRow, now: number) => Promise<T>): Promise<T | null> {
-    return this.store.withActor(actor, "write", async (tx) => {
+    return this.announcing(actor, commandId, async (tx) => { // S10-B1 (BR-68)
       await tx.lockCommand(commandId);
       const command = await tx.getCommand(commandId);
       if (!command || command.workspace_id !== actor.workspaceId) throw new AiNativeError("COMMAND_NOT_READABLE", "AI Native resource was not found.", 404);
@@ -479,6 +499,7 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
       retry_after_seconds: next.retry_after_seconds ?? null, fencing_token: token, attempt_id: next.attempt_id ?? null, actor_user_id: actor.actorUserId, at_utc_ms: now,
     };
     await tx.insertCommandState(row);
+    this.appendedIn.add(tx); // S10-B1 (BR-68)
     return row;
   }
 

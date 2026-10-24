@@ -26,6 +26,7 @@ import { RESEARCH_DB_RUNTIME_ROLE } from "../../research/contracts";
 import { CONTROL_API_POOL } from "../../tokens";
 import { AiNativeError } from "../ai-native.error";
 import type { AiNativeContextRef, AiNativeDecisionState } from "../session.contract";
+import type { AiNativeProfileRef } from "../session.contract"; // S10-B2
 import { exposureFromDb } from "../session.repository";
 import type { AuditRow, ExposureBoundary, ExposureRow } from "../session.store";
 
@@ -81,6 +82,41 @@ export interface ResearchRelationRow {
   actor_user_id: string;
   author_source: "USER" | "AGENT";
   created_at_utc_ms: number;
+}
+
+/* S10-B2 (DX-295, migration 158): one user acceptance per AGENT proposal (observation or assessment). */
+export interface RecordAcceptanceRow {
+  acceptance_id: string;
+  workspace_id: string;
+  record_id: string;
+  actor_user_id: string;
+  at_utc_ms: number;
+}
+
+/* S10-B2 (BR-84, migration 158): one core idea / invariant entry (append-only; a draft until a core revision names it). */
+export interface CoreEntryRow {
+  entry_id: string;
+  workspace_id: string;
+  alpha_id: string;
+  kind: "CORE_IDEA" | "INVARIANT";
+  text: string;
+  refs: AiNativeProfileRef[];
+  author_user_id: string;
+  author_source: "USER" | "AGENT";
+  session_id: string | null;
+  created_at_utc_ms: number;
+}
+
+/* S10-B2 (BR-84, DX-295, migration 158): one approved core set; `revision_seq` is gapless per (workspace, alpha), the CAS key. */
+export interface CoreRevisionRow {
+  core_revision_id: string;
+  workspace_id: string;
+  alpha_id: string;
+  revision_seq: number;
+  core_idea_entry_id: string | null;
+  invariant_entry_ids: string[];
+  actor_user_id: string;
+  at_utc_ms: number;
 }
 
 /** One accepted decision moves the profile to a new revision; `revision_seq` is gapless per alpha. */
@@ -158,6 +194,17 @@ export interface AiNativeProfileTx {
   /* S9-F12 (BR-32, F5-28): read receipts persisted in the session's event log, read inside the record write transaction. */
   /** The `READ_RECEIPT` / `EVIDENCE` cards of the session's persisted `tool.call.completed` events whose `read_at_utc_ms` is one of `readAtUtcMs` (≤ 64, verbatim). */
   persistedReceiptCards(sessionId: string, readAtUtcMs: readonly number[]): Promise<Array<Record<string, unknown>>>;
+
+  /* S10-B2 (DX-295, BR-84, migration 158): acceptances, core entries and core revisions (append-only, scope-only). */
+  insertAcceptance(row: RecordAcceptanceRow): Promise<void>;
+  acceptancesOf(recordIds: readonly string[]): Promise<RecordAcceptanceRow[]>;
+  insertCoreEntry(row: CoreEntryRow): Promise<void>;
+  /** Entries of one alpha in one workspace among `ids`. */
+  coreEntriesByIds(workspaceId: string, alphaId: string, ids: readonly string[]): Promise<CoreEntryRow[]>;
+  /** Entries of one alpha, newest first (bounded). */
+  listCoreEntries(workspaceId: string, alphaId: string, limit: number): Promise<CoreEntryRow[]>;
+  currentCoreRevision(workspaceId: string, alphaId: string): Promise<CoreRevisionRow | null>;
+  insertCoreRevision(row: CoreRevisionRow): Promise<void>;
 }
 
 export interface AiNativeProfileStore {
@@ -194,6 +241,10 @@ const P = {
   sessions: "ai_native.sessions",
   context: "ai_native.session_context",
   events: "ai_native.events", // S9-F12 (BR-32): read only, the receipt cards of a cited session
+  /* S10-B2 (migration 158) */
+  acceptances: "ai_native.record_acceptances",
+  coreEntries: "ai_native.profile_core_entries",
+  coreRevisions: "ai_native.profile_core_revisions",
   receipts: "ai_native.command_receipts",
   audit: "ai_native.audit_log",
 } as const;
@@ -234,6 +285,35 @@ function stateFromDb(row: Record<string, unknown>): DecisionStateRow {
 }
 
 /* S7-B1 (migration 153) */
+/* S10-B2 (migration 158): bigint columns arrive as strings; jsonb as objects (or text from a fake). */
+function coreEntryFromDb(row: Record<string, unknown>): CoreEntryRow {
+  return {
+    entry_id: String(row.entry_id),
+    workspace_id: String(row.workspace_id),
+    alpha_id: String(row.alpha_id),
+    kind: row.kind === "INVARIANT" ? "INVARIANT" : "CORE_IDEA",
+    text: String(row.text),
+    refs: (typeof row.refs === "string" ? JSON.parse(row.refs) : row.refs) as AiNativeProfileRef[],
+    author_user_id: String(row.author_user_id),
+    author_source: row.author_source === "AGENT" ? "AGENT" : "USER",
+    session_id: row.session_id === null || row.session_id === undefined ? null : String(row.session_id),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
+}
+
+function coreRevisionFromDb(row: Record<string, unknown>): CoreRevisionRow {
+  return {
+    core_revision_id: String(row.core_revision_id),
+    workspace_id: String(row.workspace_id),
+    alpha_id: String(row.alpha_id),
+    revision_seq: Number(row.revision_seq),
+    core_idea_entry_id: row.core_idea_entry_id === null || row.core_idea_entry_id === undefined ? null : String(row.core_idea_entry_id),
+    invariant_entry_ids: (typeof row.invariant_entry_ids === "string" ? JSON.parse(row.invariant_entry_ids) : row.invariant_entry_ids) as string[],
+    actor_user_id: String(row.actor_user_id),
+    at_utc_ms: Number(row.at_utc_ms),
+  };
+}
+
 function relationFromDb(row: Record<string, unknown>): ResearchRelationRow {
   return {
     relation_id: String(row.relation_id),
@@ -535,6 +615,54 @@ export class AiNativeProfileRepository implements AiNativeProfileStore {
             ORDER BY sequence ASC LIMIT 64`,
           [sessionId, readAtUtcMs.map((value) => String(value))],
         )).map((row) => json<Record<string, unknown>>(row.card));
+      },
+
+      // S10-B2 (DX-295, BR-84, migration 158): acceptances, core entries, core revisions (append-only; the unique keys separate racers).
+      insertAcceptance: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.acceptances} (acceptance_id, workspace_id, record_id, actor_user_id, at_utc_ms) VALUES ($1, $2, $3, $4, $5)`,
+          [row.acceptance_id, row.workspace_id, row.record_id, row.actor_user_id, row.at_utc_ms],
+        );
+      },
+      acceptancesOf: async (recordIds) => {
+        if (recordIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${P.acceptances} WHERE record_id = ANY($1::text[])`, [[...recordIds]])).map((row) => ({
+          acceptance_id: String(row.acceptance_id),
+          workspace_id: String(row.workspace_id),
+          record_id: String(row.record_id),
+          actor_user_id: String(row.actor_user_id),
+          at_utc_ms: Number(row.at_utc_ms),
+        }));
+      },
+      insertCoreEntry: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.coreEntries} (entry_id, workspace_id, alpha_id, kind, text, refs, author_user_id, author_source, session_id, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10)`,
+          [row.entry_id, row.workspace_id, row.alpha_id, row.kind, row.text, JSON.stringify(row.refs), row.author_user_id, row.author_source, row.session_id,
+            row.created_at_utc_ms],
+        );
+      },
+      coreEntriesByIds: async (workspaceId, alphaId, ids) => {
+        if (ids.length === 0) return [];
+        return (await many(`SELECT * FROM ${P.coreEntries} WHERE workspace_id = $1 AND alpha_id = $2 AND entry_id = ANY($3::text[])`,
+          [workspaceId, alphaId, [...ids]])).map(coreEntryFromDb);
+      },
+      listCoreEntries: async (workspaceId, alphaId, limit) => (await many(
+        `SELECT * FROM ${P.coreEntries} WHERE workspace_id = $1 AND alpha_id = $2 ORDER BY created_at_utc_ms DESC, entry_id DESC LIMIT $3`,
+        [workspaceId, alphaId, limit],
+      )).map(coreEntryFromDb),
+      currentCoreRevision: async (workspaceId, alphaId) => {
+        const [row] = await many(`SELECT * FROM ${P.coreRevisions} WHERE workspace_id = $1 AND alpha_id = $2 ORDER BY revision_seq DESC LIMIT 1`,
+          [workspaceId, alphaId]);
+        return row ? coreRevisionFromDb(row) : null;
+      },
+      insertCoreRevision: async (row) => {
+        await client.query(
+          `INSERT INTO ${P.coreRevisions} (core_revision_id, workspace_id, alpha_id, revision_seq, core_idea_entry_id, invariant_entry_ids, actor_user_id, at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+          [row.core_revision_id, row.workspace_id, row.alpha_id, row.revision_seq, row.core_idea_entry_id, JSON.stringify(row.invariant_entry_ids),
+            row.actor_user_id, row.at_utc_ms],
+        );
       },
     };
   }

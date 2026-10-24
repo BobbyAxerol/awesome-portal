@@ -31,6 +31,7 @@ import { AiNativeProfileConcurrentWrite, AiNativeProfileRepository, type AiNativ
 import { AiNativeSessionRepository } from "../session.repository";
 import type { AiNativeTx } from "../session.store";
 import type { AiNativeReviewEvidenceRead, AiNativeReviewOutput, AiNativeReviewScope } from "./memory.contract";
+import { contextStatements } from "../context/context.repository"; // S10-B2 (F10-04)
 import type { AiNativeMemoryStore, AiNativeMemoryTx, AiNativeMemoryUnit, ReviewAttemptRow, ReviewOutputRow } from "./memory.store";
 
 export const AI_NATIVE_MEMORY_DB_BUDGET = Object.freeze({
@@ -192,6 +193,7 @@ export class AiNativeMemoryRepository implements AiNativeMemoryStore {
       profile: (this.profiles as unknown as StatementSource<AiNativeProfileTx>).tx(client),
       experiments: (this.experiments as unknown as StatementSource<AiNativeExperimentsTx>).tx(client),
       memory: memoryStatements(client),
+      context: contextStatements(client), // S10-B2 (F10-04)
     };
   }
 }

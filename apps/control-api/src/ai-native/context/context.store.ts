@@ -15,7 +15,7 @@
 
 import type { AiNativeExperimentsTx } from "../experiments/experiments.store";
 import type { AiNativeProfileTx } from "../profile/profile.repository";
-import type { AiNativeTx, CheckpointRow } from "../session.store";
+import type { AiNativeTx, CheckpointRow, ExposureRow } from "../session.store";
 
 /** DI token of the context unit-of-work port (PostgreSQL composite in the app, in-memory composite in tests). */
 export const AI_NATIVE_CONTEXT_STORE = Symbol("AI_NATIVE_CONTEXT_STORE");
@@ -41,6 +41,8 @@ export interface AiNativeContextTx {
   turnToolCheckpoints(turnIds: readonly string[]): Promise<CheckpointRow[]>;
   /** The stored context plans of the session's attempts (bounded). */
   attemptPlans(sessionId: string, limit: number): Promise<AttemptPlanRow[]>;
+  /** S10-B2 (BR-30): the PROMPT exposure rows of one turn (a retry of the turn never writes the same source twice). */
+  promptExposuresOfTurn(turnId: string): Promise<ExposureRow[]>;
 }
 
 export interface AiNativeContextUnit {

@@ -46,6 +46,7 @@ import {
   type PacingReceiptRow,
   type ReuseVerificationRow,
   type RunCancelRow,
+  type ViewSelectionRow,
 } from "./experiments.store";
 
 interface ExperimentsMemoryState {
@@ -68,6 +69,10 @@ interface ExperimentsMemoryState {
   revocations: ApprovalRevocationRow[];
   pacing: PacingReceiptRow[];
   cancels: RunCancelRow[];
+  /* S10-B1 (F9-03, migration 157): creation order of each reuse verification (the identity of `reuse_verification_order`). */
+  verificationSeq?: Record<string, number>;
+  /* S10-B1 (BR-78, migration 157): persisted view-context selections (append-only). */
+  selections?: ViewSelectionRow[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -79,6 +84,7 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
   state: ExperimentsMemoryState = {
     members: [], sessions: {}, experiments: [], revisions: [], nodes: [], approvals: [], commands: [], states: [], attempts: [], outcomes: [],
     reconciles: [], receipts: [], audit: [], verifications: [], controls: [], revocations: [], pacing: [], cancels: [],
+    /* S10-B1 */ verificationSeq: {}, selections: [],
   };
   private queue: Promise<unknown> = Promise.resolve();
   /** Test hook: when set, units of work are not serialized (to exercise the unique keys instead of the locks). */
@@ -278,13 +284,18 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
       insertReuseVerification: async (row) => {
         if (s().verifications.some((item) => item.verification_id === row.verification_id)) throw conflict();
         s().verifications.push(clone(row));
+        // S10-B1 (F9-03): the creation order, like the identity column of migration 157.
+        const order = (s().verificationSeq ??= {});
+        order[row.verification_id] = Object.keys(order).length + 1;
       },
       latestReuseVerifications: async (workspaceId, pairs) => {
         const out: ReuseVerificationRow[] = [];
+        // S10-B1 (F9-03): checks in the same millisecond follow creation order; the random id breaks a tie only for rows without one.
+        const seqOf = (row: ReuseVerificationRow) => s().verificationSeq?.[row.verification_id] ?? 0;
         for (const pair of pairs) {
           const latest = s().verifications.filter((row) => row.workspace_id === workspaceId && row.run_id === pair.run_id
             && row.expected_requested_spec_digest === pair.requested_spec_digest)
-            .sort((l, r) => r.checked_at_utc_ms - l.checked_at_utc_ms || (r.verification_id > l.verification_id ? 1 : -1))[0];
+            .sort((l, r) => r.checked_at_utc_ms - l.checked_at_utc_ms || seqOf(r) - seqOf(l) || (r.verification_id > l.verification_id ? 1 : -1))[0];
           if (latest && !out.includes(latest)) out.push(latest);
         }
         return clone(out);
@@ -358,6 +369,25 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
           const linked = s().states.find((state) => state.command_id === row.command_id && state.run_id !== null);
           return linked?.run_id ? [{ command_id: row.command_id, requested_spec_digest: row.requested_spec_digest, run_id: linked.run_id }] : [];
         });
+      },
+
+      // ------------------------------------------------------------ S10-B1 (migration 157)
+      insertViewSelection: async (row) => {
+        const own = (s().selections ??= []).filter((item) => item.session_id === row.session_id && item.view_context_id === row.view_context_id);
+        if (s().selections!.some((item) => item.selection_id === row.selection_id) || own.some((item) => item.seq === row.seq)) throw conflict();
+        if (row.seq !== own.length + 1) throw conflict();
+        s().selections!.push(clone(row));
+      },
+      latestViewSelection: async (sessionId, viewContextId) => {
+        // One view context: the highest seq. The whole session: the newest row, then the highest seq, then the id (the repository's order).
+        const newer = (row: ViewSelectionRow, best: ViewSelectionRow) => viewContextId !== null ? row.seq > best.seq
+          : row.created_at_utc_ms - best.created_at_utc_ms || row.seq - best.seq || (row.selection_id > best.selection_id ? 1 : -1);
+        let best: ViewSelectionRow | null = null;
+        for (const row of s().selections ?? []) {
+          if (row.session_id !== sessionId || (viewContextId !== null && row.view_context_id !== viewContextId)) continue;
+          if (!best || Number(newer(row, best)) > 0) best = row;
+        }
+        return clone(best);
       },
     };
   }

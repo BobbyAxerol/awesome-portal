@@ -13,12 +13,21 @@
  * pinned, the pin gate and the membership re-check run on every call, and
  * an upstream cursor inside it is still verified by the upstream keyring.
  *
+ * S10-C1 (BR-26, F5-03): a state whose `anc1.` token would exceed 2 048
+ * characters (two signed upstream cursors of 650+ characters each) is minted
+ * as `anc2.<base64url raw-DEFLATE of the same JSON>`; the cursors stay
+ * verbatim inside it. A state that fits `anc1.` keeps that exact token, both
+ * forms decode, inflation is capped, and only a state that does not fit even
+ * compressed answers null (`CONTINUATION_NOT_ENCODABLE`).
+ *
  * What it never does: it never reads a file outside
  * `packages/contracts/fixtures`, never reads a fixture that is not
  * `research-*.valid.json`, never rewrites a value of a fixture other than
  * the identity the caller asks it to bind, and never turns a typed absence
  * into zero.
  */
+
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 import type { WorkspacesRepository } from "../../../repos/workspaces";
 import {
@@ -33,6 +42,9 @@ import {
 export const MAXIMUM_CONTINUATION_CHARS = 2_048;
 
 const TOKEN_PREFIX = "anc1.";
+// S10-C1 (BR-26): compressed form and the most bytes one may inflate to (a decoded state is far smaller).
+const COMPRESSED_TOKEN_PREFIX = "anc2.";
+const MAXIMUM_INFLATED_BYTES = 16_384;
 
 /** Upstream positioning carried verbatim between pages (cursors stay opaque). */
 export type UpstreamQuery = Record<string, string | number>;
@@ -62,9 +74,9 @@ export class ContinuationMismatchError extends Error {
   }
 }
 
-/** `anc1.` token, or null when it would not fit a receipt (the caller then reports the read incomplete without a token). */
+/** `anc1.` token (or, S10-C1, `anc2.` when only the compressed form fits), or null when neither fits a receipt (the caller then reports the read incomplete without a token). */
 export function encodeContinuation(state: ContinuationState): string | null {
-  const body = Buffer.from(JSON.stringify({
+  const json = Buffer.from(JSON.stringify({
     t: state.tool,
     r: state.ref,
     v: state.view,
@@ -72,17 +84,35 @@ export function encodeContinuation(state: ContinuationState): string | null {
     o: state.offset,
     ...(state.sections ? { s: state.sections } : {}),
     ...(state.next ? { n: state.next } : {}),
-  }), "utf8").toString("base64url");
-  const token = `${TOKEN_PREFIX}${body}`;
-  return token.length <= MAXIMUM_CONTINUATION_CHARS ? token : null;
+  }), "utf8");
+  const token = `${TOKEN_PREFIX}${json.toString("base64url")}`;
+  if (token.length <= MAXIMUM_CONTINUATION_CHARS) return token;
+  // S10-C1 (BR-26, F5-03)
+  const compressed = `${COMPRESSED_TOKEN_PREFIX}${deflateRawSync(json, { level: 9 }).toString("base64url")}`;
+  return compressed.length <= MAXIMUM_CONTINUATION_CHARS ? compressed : null;
+}
+
+/** S10-C1 (BR-26): the JSON bytes of an `anc1.` or `anc2.` token; a non-canonical body or an over-long inflation is a mismatch. */
+function continuationBytes(token: string): Buffer {
+  const compressed = token.startsWith(COMPRESSED_TOKEN_PREFIX);
+  if (!compressed && !token.startsWith(TOKEN_PREFIX)) throw new ContinuationMismatchError();
+  const body = token.slice(TOKEN_PREFIX.length);
+  const bytes = Buffer.from(body, "base64url");
+  if (bytes.length === 0 || bytes.toString("base64url") !== body) throw new ContinuationMismatchError();
+  if (!compressed) return bytes;
+  try {
+    return inflateRawSync(bytes, { maxOutputLength: MAXIMUM_INFLATED_BYTES });
+  } catch {
+    throw new ContinuationMismatchError();
+  }
 }
 
 /** Decode and bind a token to the expected tool/ref/view; anything else is a mismatch. */
 export function decodeContinuation(token: string, expected: { tool: string; ref: string; view: string }): ContinuationState {
-  if (!token.startsWith(TOKEN_PREFIX) || token.length > MAXIMUM_CONTINUATION_CHARS) throw new ContinuationMismatchError();
+  if (token.length > MAXIMUM_CONTINUATION_CHARS) throw new ContinuationMismatchError();
   let raw: unknown;
   try {
-    raw = JSON.parse(Buffer.from(token.slice(TOKEN_PREFIX.length), "base64url").toString("utf8"));
+    raw = JSON.parse(continuationBytes(token).toString("utf8"));
   } catch {
     throw new ContinuationMismatchError();
   }

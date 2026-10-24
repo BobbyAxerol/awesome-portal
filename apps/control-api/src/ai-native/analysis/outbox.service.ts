@@ -108,7 +108,8 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
       try {
         do {
           this.again = false;
-          await this.governor.sweep();
+          // S10-B1 (BR-40): an attempt the lease sweep failed is announced like any other transition.
+          for (const attemptId of await this.governor.sweep()) await this.ingest.announce(attemptId);
           for (;;) {
             const now = this.clock.now();
             const [row] = await this.store.withSystem((tx) => tx.claimOutbox(this.owner, 1, now - AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS, now));
@@ -207,6 +208,7 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
         coverage: scan.coverage,
         next_cursor: scan.nextCursor,
         digest: scan.digest,
+        as_of_utc_ms: scan.asOfUtcMs ?? this.clock.now(), // S10-C1 (BR-42, F6-02)
       };
     }
     return AiNativeAnalysisJobSchema.parse({

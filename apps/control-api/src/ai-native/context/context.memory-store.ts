@@ -43,7 +43,7 @@ export class AiNativeContextMemoryStore implements AiNativeContextStore {
         if (scope.workspaceId !== undefined && !(await session.isMember(scope.workspaceId, scope.actorUserId))) {
           throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
         }
-        return await work({ session, profile: profiles.tx(), experiments: experiments.tx(), context: this.tx() });
+        return await work({ session, profile: profiles.tx(), experiments: experiments.tx(), context: contextMemoryStatements(this.sessions) });
       } catch (error) {
         profiles.state = savedProfiles;
         experiments.state = savedExperiments;
@@ -52,26 +52,30 @@ export class AiNativeContextMemoryStore implements AiNativeContextStore {
     });
   }
 
-  private tx(): AiNativeContextTx {
-    const s = () => this.sessions.state;
-    const tasksOf = (sessionId: string) => new Set(Object.values(s().tasks).filter((task) => task.session_id === sessionId).map((task) => task.task_id));
-    const compactions = (sessionId: string) => {
-      const tasks = tasksOf(sessionId);
-      return newestFirst(s().checkpoints.filter((row) => row.kind === "COMPACTION" && tasks.has(row.task_id)));
-    };
-    return {
-      latestCompaction: async (sessionId) => clone(compactions(sessionId)[0] ?? null),
-      compactionsOf: async (sessionId, before, limit) => clone(compactions(sessionId)
-        .filter((row) => !before || row.created_at < before.createdAt || (row.created_at === before.createdAt && row.checkpoint_id < before.checkpointId))
-        .slice(0, limit)),
-      turnToolCheckpoints: async (turnIds) => clone(s().checkpoints
-        .filter((row) => turnIds.includes(row.turn_id) && (row.kind === "TOOL_REQUEST" || row.kind === "TOOL_RESULT"))
-        .sort((left, right) => left.created_at - right.created_at || (left.checkpoint_id < right.checkpoint_id ? -1 : 1))),
-      attemptPlans: async (sessionId, limit) => {
-        const turns = new Set(Object.values(s().turns).filter((turn) => turn.session_id === sessionId).map((turn) => turn.turn_id));
-        return clone(Object.values(s().attempts).filter((attempt) => turns.has(attempt.turn_id)).slice(0, limit)
-          .map((attempt) => ({ attempt_id: attempt.attempt_id, context_plan: attempt.context_plan })));
-      },
-    };
-  }
+}
+
+/** S10-B2 (F10-04): the context reads over the in-memory session store's live rows (shared with the memory unit of a review). */
+export function contextMemoryStatements(sessions: SessionMemoryStore): AiNativeContextTx {
+  const s = () => sessions.state;
+  const tasksOf = (sessionId: string) => new Set(Object.values(s().tasks).filter((task) => task.session_id === sessionId).map((task) => task.task_id));
+  const compactions = (sessionId: string) => {
+    const tasks = tasksOf(sessionId);
+    return newestFirst(s().checkpoints.filter((row) => row.kind === "COMPACTION" && tasks.has(row.task_id)));
+  };
+  return {
+    latestCompaction: async (sessionId) => clone(compactions(sessionId)[0] ?? null),
+    compactionsOf: async (sessionId, before, limit) => clone(compactions(sessionId)
+      .filter((row) => !before || row.created_at < before.createdAt || (row.created_at === before.createdAt && row.checkpoint_id < before.checkpointId))
+      .slice(0, limit)),
+    turnToolCheckpoints: async (turnIds) => clone(s().checkpoints
+      .filter((row) => turnIds.includes(row.turn_id) && (row.kind === "TOOL_REQUEST" || row.kind === "TOOL_RESULT"))
+      .sort((left, right) => left.created_at - right.created_at || (left.checkpoint_id < right.checkpoint_id ? -1 : 1))),
+    // S10-B2 (BR-30)
+    promptExposuresOfTurn: async (turnId) => clone((s().exposures ?? []).filter((row) => row.turn_id === turnId && row.channel === "PROMPT")),
+    attemptPlans: async (sessionId, limit) => {
+      const turns = new Set(Object.values(s().turns).filter((turn) => turn.session_id === sessionId).map((turn) => turn.turn_id));
+      return clone(Object.values(s().attempts).filter((attempt) => turns.has(attempt.turn_id)).slice(0, limit)
+        .map((attempt) => ({ attempt_id: attempt.attempt_id, context_plan: attempt.context_plan })));
+    },
+  };
 }

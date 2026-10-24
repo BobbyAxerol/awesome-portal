@@ -50,6 +50,15 @@ import {
   AiNativeTurnIdSchema,
   AiNativeValueCheckSchema,
 } from "../session.contract";
+// S10-B2 (DX-295, BR-33, BR-84)
+import {
+  AiNativeCoreEntryIdSchema,
+  AiNativeCoreEntryKindSchema,
+  AiNativeCoreEntrySchema,
+  AiNativeCoreRevisionIdSchema,
+  AiNativeProfileCoreSchema,
+  AiNativeRecordAcceptanceIdSchema,
+} from "../session.contract";
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const UtcMsSchema = z.number().int().nonnegative().max(MAX_SAFE);
@@ -374,6 +383,8 @@ export const AiNativeMemoryErrorSchema = z.object({
     expected_revision: z.string().min(1).max(200).nullable().optional(),
     read_revision: z.string().min(1).max(200).nullable().optional(),
     review_id: AiNativeReviewIdSchema.optional(),
+    /* S10-B2 (BR-84): the core revision a CORE_REVISION_CONFLICT found (null when the alpha has none yet). */
+    current_core_revision: AiNativeCoreRevisionIdSchema.nullable().optional(),
   }).strict().optional(),
 }).strict();
 
@@ -405,6 +416,56 @@ export const AiNativeResearchLineageGetV1ResponseSchema = AiNativeResearchLineag
 /** Path id of `profile-records/{recordId}`: an observation, assessment or decision. */
 export const AiNativeProfileRecordIdSchema = z.string().length(24).regex(/^(obs|asm|dcn)_[a-z2-7]{20}$/);
 
+// ---------------------------------------------------------------- S10-B2 · acceptance and core idea / invariants (DX-295, BR-33, BR-84)
+
+/** S10-B2 (BR-33): `POST /profile-records/{recordId}/accept` body; the user promotes one AGENT proposal (observation or assessment). */
+export const AiNativeRecordAcceptRequestSchema = z.object({
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+/** S10-B2 (BR-33): the append-only acceptance row as answered (the record then reads review_status RECORDED with `accepted`). */
+export const AiNativeRecordAcceptanceSchema = z.object({
+  schema_version: z.literal("ai_native.record_acceptance.v1"),
+  acceptance_id: AiNativeRecordAcceptanceIdSchema,
+  record_id: z.string().length(24).regex(/^(obs|asm)_[a-z2-7]{20}$/),
+  actor_user_id: z.string().min(1).max(256),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+
+/** S10-B2 (BR-84): `POST /profiles/{alphaId}/core-entries` body: one draft core idea or invariant (not in the profile until approved). */
+export const AiNativeCoreEntryCreateRequestSchema = z.object({
+  kind: AiNativeCoreEntryKindSchema,
+  text: z.string().min(1).max(2_000),
+  refs: z.array(AiNativeProfileRefSchema).max(16),
+  session_id: AiNativeSessionIdSchema.nullable(),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+/**
+ * S10-B2 (BR-84, DX-295): `POST /profiles/{alphaId}/core/approve` body: the
+ * whole approved set against the core revision the user read (CAS; null when
+ * the alpha has none). An entry left out is superseded, never deleted.
+ */
+export const AiNativeCoreApproveRequestSchema = z.object({
+  expected_core_revision: AiNativeCoreRevisionIdSchema.nullable(),
+  core_idea_entry_id: AiNativeCoreEntryIdSchema.nullable(),
+  invariant_entry_ids: z.array(AiNativeCoreEntryIdSchema).max(16).refine((ids) => new Set(ids).size === ids.length, "invariant_entry_ids must not repeat"),
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+
+export const AiNativeCoreApproveResultSchema = z.object({
+  schema_version: z.literal("ai_native.profile_core_approve.v1"),
+  core: AiNativeProfileCoreSchema,
+}).strict();
+
+/** S10-B2 per-operation names. */
+export const AiNativeProfileRecordAcceptV1RequestSchema = AiNativeRecordAcceptRequestSchema;
+export const AiNativeProfileRecordAcceptV1ResponseSchema = AiNativeRecordAcceptanceSchema;
+export const AiNativeProfileCoreEntryCreateV1RequestSchema = AiNativeCoreEntryCreateRequestSchema;
+export const AiNativeProfileCoreEntryCreateV1ResponseSchema = AiNativeCoreEntrySchema;
+export const AiNativeProfileCoreApproveV1RequestSchema = AiNativeCoreApproveRequestSchema;
+export const AiNativeProfileCoreApproveV1ResponseSchema = AiNativeCoreApproveResultSchema;
+
 // ---------------------------------------------------------------- types
 
 export type AiNativeReviewScope = z.infer<typeof AiNativeReviewScopeSchema>;
@@ -435,6 +496,12 @@ export type AiNativeRecordRetraction = z.infer<typeof AiNativeRecordRetractionSc
 export type AiNativeRecordRetractRequest = z.infer<typeof AiNativeRecordRetractRequestSchema>;
 export type AiNativeDecisionRejectRequest = z.infer<typeof AiNativeDecisionRejectRequestSchema>;
 export type AiNativeMemoryErrorBody = z.infer<typeof AiNativeMemoryErrorSchema>;
+/* S10-B2 */
+export type AiNativeRecordAcceptRequest = z.infer<typeof AiNativeRecordAcceptRequestSchema>;
+export type AiNativeRecordAcceptance = z.infer<typeof AiNativeRecordAcceptanceSchema>;
+export type AiNativeCoreEntryCreateRequest = z.infer<typeof AiNativeCoreEntryCreateRequestSchema>;
+export type AiNativeCoreApproveRequest = z.infer<typeof AiNativeCoreApproveRequestSchema>;
+export type AiNativeCoreApproveResult = z.infer<typeof AiNativeCoreApproveResultSchema>;
 export type { AiNativeRecordRetracted } from "../session.contract";
 /* Re-exported for S7 consumers so one import names the whole memory vocabulary. */
 export { AiNativeRecordRetractedSchema, AiNativeExposureUnitSchema };

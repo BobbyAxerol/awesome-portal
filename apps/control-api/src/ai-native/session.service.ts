@@ -65,6 +65,8 @@ import type { AiNativeProviderAxisReader } from "./provider/provider.axis";
 import { AI_NATIVE_PROVIDER_AXIS } from "./provider/provider.tokens";
 // S8-D1 (DX-248)
 import { AI_NATIVE_USAGE_V2, type AiNativeUsageV2Reader } from "./usage/usage-v2.tokens";
+// S10-B1 (BR-78)
+import { AI_NATIVE_VIEW_SELECTION_READER, type AiNativeViewSelectionReader } from "./experiments/view-selection.service";
 
 export interface AiNativeActor {
   actorUserId: string;
@@ -116,6 +118,8 @@ export class AiNativeSessionService {
     @Optional() @Inject(AI_NATIVE_PROVIDER_AXIS) private readonly providerAxis: AiNativeProviderAxisReader | null = null,
     /* S8-D1 (DX-248): usage facts, cost and metrics on the usage read; absent (or FEATURE_AI_NATIVE_USAGE_V2 off) → the S7 body and ETag byte for byte. */
     @Optional() @Inject(AI_NATIVE_USAGE_V2) private readonly usageV2: AiNativeUsageV2Reader | null = null,
+    /* S10-B1 (BR-78): the persisted view-context selection; absent (or FEATURE_AI_NATIVE_CONTEXT_V1 off) → the S9 snapshot byte for byte. */
+    @Optional() @Inject(AI_NATIVE_VIEW_SELECTION_READER) private readonly viewSelections: AiNativeViewSelectionReader | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
     this.evidenceSource = evidence?.kind ?? null;
@@ -236,6 +240,11 @@ export class AiNativeSessionService {
         evidenceSource: this.evidenceSource,
       });
     });
+    // S10-B1 (BR-78): with no selection in the query, the view context's persisted selection (read after the session transaction; never fails the snapshot).
+    const persisted = viewContextId !== null && selection.experimentId === undefined && selection.nodeId === undefined && this.viewSelections
+      ? await this.viewSelections.read(actor.actorUserId, body.workspace_id, sessionId, viewContextId)
+      : null;
+    if (persisted) selection = persisted;
     // S3-B1: the compute axis is read after the session transaction (its own store); it never fails the snapshot.
     const compute = this.compute ? await this.compute.axis(actor.actorUserId, body.workspace_id, sessionId) : null;
     if (compute) body.axes = { ...body.axes, compute };
@@ -275,7 +284,8 @@ export class AiNativeSessionService {
       body,
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
         ...(compute ? [compute] : []), ...(authoring ? [authoring] : []), ...(experiments ? [experiments] : []), ...(memory ? [memory] : []),
-        ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : [])]),
+        ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : []),
+        ...(persisted ? [{ persisted_selection: persisted }] : [])]), // S10-B1 (BR-78)
     };
   }
 

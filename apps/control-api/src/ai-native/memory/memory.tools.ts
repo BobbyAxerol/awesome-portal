@@ -152,7 +152,8 @@ async function readProfile(args: Record<string, unknown>, context: ToolExecution
     alpha_id: request.alpha_id,
     profile_revision: read.profile_revision,
     note: "Retracted records are tombstones without a body. A decision never upgrades a claim; support lives in an assessment with refs.",
-  }, [["records", read.records]], MEMORY_TOOL_MAX_CHARS);
+  }, [...(read.core ? [["core", read.core] as [string, unknown]] : []) /* S10-B2 (BR-84): the user-approved core idea / invariants first (readout only) */,
+    ["records", read.records]], MEMORY_TOOL_MAX_CHARS);
   const truncated = written.truncated || read.truncated;
   return {
     content: written.content,

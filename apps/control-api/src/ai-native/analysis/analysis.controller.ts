@@ -52,6 +52,8 @@ import { aiNativeErrorBody } from "../ai-native-error.filter";
 import { AiNativeError } from "../ai-native.error";
 import {
   AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE,
+  AiNativeAnalysisAttemptOrdinalSchema,
+  AiNativeAnalysisCancelV1RequestSchema,
   AiNativeAnalysisCreateV1RequestSchema,
   AiNativeAnalysisGetV1RequestSchema,
   AiNativeAnalysisIdSchema,
@@ -202,6 +204,24 @@ export class AiNativeAnalysisController {
     if (!parsed.success) this.invalid();
     const { analysis, replayed } = await this.analyses.rerun(this.actor(request), rawId, parsed.data.idempotency_key, { origin: "USER", taskId: null, taskKind: null });
     return reply.code(replayed ? 200 : 202).header("cache-control", "no-store").send(analysis);
+  }
+
+  /**
+   * S10-B1 (BR-43, DX-294): cancel one attempt (no key: naturally idempotent).
+   * 200 CANCELLED / ALREADY_CANCELLED, 202 CANCEL_REQUESTED (the worker's
+   * CANCELLED path ends it); 409 ANALYSIS_ATTEMPT_TERMINAL or
+   * ANALYSIS_CANCEL_NOT_AVAILABLE; unknown and foreign attempts: neutral 404.
+   */
+  @Post("analyses/:analysisId/attempts/:attemptOrdinal/cancel")
+  async cancel(@Req() request: AiNativeAnalysisHttpRequest, @Res() reply: FastifyReply, @Param("analysisId") rawId: string,
+    @Param("attemptOrdinal") rawOrdinal: string, @Body() body: unknown) {
+    this.assertMutationSecurity(request);
+    if (!AiNativeAnalysisIdSchema.safeParse(rawId).success) this.invalid();
+    const ordinal = /^[1-9][0-9]{0,3}$/.test(rawOrdinal) ? AiNativeAnalysisAttemptOrdinalSchema.safeParse(rawOrdinal) : null;
+    if (!ordinal?.success) this.invalid();
+    if (!AiNativeAnalysisCancelV1RequestSchema.safeParse(body ?? {}).success) this.invalid();
+    const result = await this.analyses.cancel(this.actor(request), rawId, ordinal.data);
+    return reply.code(result.outcome === "CANCEL_REQUESTED" ? 202 : 200).header("cache-control", "no-store").send(result);
   }
 
   @Get("analyses/:analysisId/rows")

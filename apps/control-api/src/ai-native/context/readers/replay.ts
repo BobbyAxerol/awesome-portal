@@ -11,6 +11,14 @@
  *   `records`, the upstream `truncated` kept);
  * - `WINDOW_OBSERVATIONS` / `WINDOW_EXECUTION` → `researchWindowObservationsGetV1`
  *   / `researchNativeExecutionRecordsGetV1` (retained window custody, `rows`).
+ * - S10-C1 (BR-27, F5-01): `WINDOW_ANALYTICS` → `researchWindowAnalyticsGetV1`
+ *   (the window's analytics row, `rows`); `WINDOW_COMPARE` →
+ *   `researchWindowCompareGetV1` (two pinned runs, one document, no rows);
+ *   `CHILD_AUDIT_COMPANION` → `researchChildAuditCompanionGetV1` (retained
+ *   source lifecycle records, `rows`); `FIXED_OBSERVATIONS` →
+ *   `researchFixedReplayObservationsGetV1` (fixed OOS retained observations,
+ *   `rows`). Each through its in-process service with the scope only; the
+ *   tool answers them only while `FEATURE_AI_NATIVE_CONTEXT_V1` is on.
  *
  * `ResearchReplayReader` calls `ResearchReplayService.detail`,
  * `ResearchCurrentSourceService.replay/replayTransitions/replayChildAudit` and
@@ -28,7 +36,7 @@
  * point, and never tells a forbidden run from a missing one.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import {
   ResearchCurrentSourceChildAuditQuerySchema,
@@ -41,8 +49,14 @@ import {
 } from "../../../research/current-source.contract";
 import { ResearchCurrentSourceService } from "../../../research/current-source.service";
 import { ResearchReplayReadQuerySchema, ResearchReplayResponseSchema } from "../../../research/replay.contract";
+// S10-C1 (BR-27, F5-01): the companion services, read-only imports called with the scope only.
+import { z } from "zod";
+import { ChildAuditCompanionPageSchema } from "../../../research/child-audit-companion.contract";
+import { ResearchChildAuditCompanionService } from "../../../research/child-audit-companion.service";
+import { FixedReplayCompanionPageSchema } from "../../../research/fixed-replay-companion.contract";
+import { ResearchFixedReplayCompanionService } from "../../../research/fixed-replay-companion.service";
 import { ResearchReplayService } from "../../../research/replay.service";
-import { WindowExecutionPageSchema } from "../../../research/window-execution.contract";
+import { WindowExecutionPageSchema, WindowExecutionQuerySchema } from "../../../research/window-execution.contract";
 import { ResearchWindowExecutionService } from "../../../research/window-execution.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
 import { absenceOf, guardedRead, notAvailable, readResearchFixture, rebind, rowsAt, validated, type ReaderPage, type UpstreamQuery } from "./paging";
@@ -50,8 +64,11 @@ import { AiNativeReadError, makeReadReceipt, type ReadAbsence, type ReaderInput,
 
 export const AI_NATIVE_REPLAY_READER = Symbol("AI_NATIVE_REPLAY_READER");
 
-export const REPLAY_VIEWS = ["HISTORICAL", "CURRENT_SOURCE", "TRANSITIONS", "CHILD_AUDIT", "WINDOW_OBSERVATIONS", "WINDOW_EXECUTION"] as const;
+export const REPLAY_VIEWS = ["HISTORICAL", "CURRENT_SOURCE", "TRANSITIONS", "CHILD_AUDIT", "WINDOW_OBSERVATIONS", "WINDOW_EXECUTION",
+  /* S10-C1 (BR-27, F5-01) */ "WINDOW_ANALYTICS", "WINDOW_COMPARE", "CHILD_AUDIT_COMPANION", "FIXED_OBSERVATIONS"] as const;
 export type ReplayView = (typeof REPLAY_VIEWS)[number];
+/** S10-C1: the views added by BR-27 (answered only while `FEATURE_AI_NATIVE_CONTEXT_V1` is on). */
+export const REPLAY_VIEWS_S10: readonly ReplayView[] = ["WINDOW_ANALYTICS", "WINDOW_COMPARE", "CHILD_AUDIT_COMPANION", "FIXED_OBSERVATIONS"];
 
 /** Upstream page sizes this reader asks for (each within the upstream maximum). */
 export const REPLAY_UPSTREAM_LIMIT: Record<ReplayView, number> = {
@@ -61,6 +78,11 @@ export const REPLAY_UPSTREAM_LIMIT: Record<ReplayView, number> = {
   CHILD_AUDIT: 64,
   WINDOW_OBSERVATIONS: 200,
   WINDOW_EXECUTION: 200,
+  // S10-C1
+  WINDOW_ANALYTICS: 200,
+  WINDOW_COMPARE: 1,
+  CHILD_AUDIT_COMPANION: 200,
+  FIXED_OBSERVATIONS: 200,
 };
 
 export const REPLAY_FIXTURES: Record<ReplayView, string> = {
@@ -70,6 +92,12 @@ export const REPLAY_FIXTURES: Record<ReplayView, string> = {
   CHILD_AUDIT: "research-current-source.replay-child-audit.fold0.valid.json",
   WINDOW_OBSERVATIONS: "research-window-execution.holdout.synthetic.valid.json",
   WINDOW_EXECUTION: "",
+  // S10-C1: no contracts fixture holds an analytics row or a window comparison; the companions' AVAILABLE fixtures seal
+  // their run id into a manifest digest, so the fixtures that still validate when bound to the pinned run are used.
+  WINDOW_ANALYTICS: "",
+  WINDOW_COMPARE: "",
+  CHILD_AUDIT_COMPANION: "research-child-audit-companion.legacy-sample.valid.json",
+  FIXED_OBSERVATIONS: "research-fixed-replay-companion.not-applicable.valid.json",
 };
 
 export const REPLAY_OPERATIONS: Record<ReplayView, string> = {
@@ -79,7 +107,29 @@ export const REPLAY_OPERATIONS: Record<ReplayView, string> = {
   CHILD_AUDIT: "researchCurrentSourceReplayChildAuditGetV1",
   WINDOW_OBSERVATIONS: "researchWindowObservationsGetV1",
   WINDOW_EXECUTION: "researchNativeExecutionRecordsGetV1",
+  // S10-C1 (BR-27, F5-01)
+  WINDOW_ANALYTICS: "researchWindowAnalyticsGetV1",
+  WINDOW_COMPARE: "researchWindowCompareGetV1",
+  CHILD_AUDIT_COMPANION: "researchChildAuditCompanionGetV1",
+  FIXED_OBSERVATIONS: "researchFixedReplayObservationsGetV1",
 };
+
+/** S10-C1: the read group of each view's operation (the S2 views keep `execution_replay_native`). */
+export function replayGroupOf(view: ReplayView): "execution_replay_native" | "evidence_claims" | "compare_lineage" {
+  return view === "WINDOW_ANALYTICS" ? "evidence_claims" : view === "WINDOW_COMPARE" ? "compare_lineage" : "execution_replay_native";
+}
+
+/**
+ * S10-C1: the upstream builds the window comparison inline (no zod export);
+ * these are the facts this read relies on, checked and never repaired.
+ */
+const WindowCompareShapeSchema = z.object({
+  schema_version: z.literal("research.window-compare.v1"),
+  window: z.string(),
+  revision: z.string().min(1).max(200),
+  runs: z.array(z.object({ run_id: z.string() }).passthrough()).length(2),
+  correlation: z.object({ state: z.string(), reason_code: z.string().nullable() }).passthrough(),
+}).passthrough();
 
 export interface ReplayReadInput extends ReaderInput {
   runId: string;
@@ -96,12 +146,35 @@ export interface AiNativeReplayReader {
 function laneOf(view: ReplayView): "HISTORICAL" | "CURRENT_SOURCE" | undefined {
   if (view === "HISTORICAL") return "HISTORICAL";
   if (view === "WINDOW_OBSERVATIONS" || view === "WINDOW_EXECUTION") return undefined;
+  // S10-C1: the window views read retained window custody (no lane); the fixed OOS companion belongs to the historical replay.
+  if (view === "WINDOW_ANALYTICS" || view === "WINDOW_COMPARE") return undefined;
+  if (view === "FIXED_OBSERVATIONS") return "HISTORICAL";
   return "CURRENT_SOURCE";
 }
+
+/** S10-C1: the lane of a view's receipt (the tool's failure receipt uses it too). */
+export const replayLaneOf = laneOf;
 
 function withoutPositioning(query: UpstreamQuery): UpstreamQuery {
   const { cursor: _c, before: _b, at: _a, at_ordinal: _o, at_utc_ms: _t, ...rest } = query;
   return rest;
+}
+
+/** S10-C1 (BR-27): rows path, next cursor, source count and absence of the views added by BR-27. */
+function s10Page(body: Record<string, unknown>, view: ReplayView): { rowsPath?: readonly string[]; nextCursor: string | null; sourceRowCount: number | null; absence: ReadAbsence | null } {
+  if (view === "WINDOW_COMPARE") {
+    const runs = body.runs as Array<{ run_id: string; availability?: { state: string; reason_code?: string | null } }>;
+    const missing = runs.map((run) => absenceOf(run.availability, `window of ${run.run_id}`)).find((item) => item !== null) ?? null;
+    return { nextCursor: null, sourceRowCount: null, absence: missing };
+  }
+  const availability = body.availability as { state: string; reason_code: string | null };
+  if (view === "WINDOW_ANALYTICS") {
+    return { rowsPath: ["rows"], nextCursor: body.next_cursor as string | null, sourceRowCount: (body.counts as { matching: number | null }).matching,
+      absence: absenceOf(availability, "window analytics") };
+  }
+  const counts = body.counts as { matching_filter: number | null };
+  return { rowsPath: ["rows"], nextCursor: body.next_cursor as string | null, sourceRowCount: counts.matching_filter,
+    absence: absenceOf(availability, view === "CHILD_AUDIT_COMPANION" ? "child audit companion" : "fixed OOS observations") };
 }
 
 /** Upstream body of one view → page (rows path, next upstream positioning, typed absence). */
@@ -137,6 +210,8 @@ export function replayPage(body: Record<string, unknown>, input: ReplayReadInput
     sourceRowCount = body.source_record_count as number | null;
     absence = absenceOf(body.availability as { state: string; reason_code: string | null }, "current-source child audit")
       ?? (body.truncated === true ? { code: "SOURCE_TRUNCATED_CHILD_AUDIT", detail: "QuantBT published more child-audit records than the bounded fold read returns" } : null);
+  } else if ((REPLAY_VIEWS_S10 as readonly string[]).includes(view)) { // S10-C1 (BR-27, F5-01)
+    ({ rowsPath, nextCursor, sourceRowCount, absence } = s10Page(body, view));
   } else {
     rowsPath = ["rows"];
     nextCursor = body.next_cursor as string | null;
@@ -149,7 +224,7 @@ export function replayPage(body: Record<string, unknown>, input: ReplayReadInput
   return {
     receipt: makeReadReceipt({
       operation_id: REPLAY_OPERATIONS[view],
-      group: "execution_replay_native",
+      group: replayGroupOf(view), // S10-C1: the S2 views keep execution_replay_native
       source_kind: kind,
       ref: {
         run_id: input.runId,
@@ -175,6 +250,10 @@ function bodyFor(view: ReplayView, raw: unknown): Record<string, unknown> {
     case "CURRENT_SOURCE": return validated(ResearchCurrentSourceReplayResponseSchema, raw);
     case "TRANSITIONS": return validated(ResearchCurrentSourceReplayTransitionsResponseSchema, raw);
     case "CHILD_AUDIT": return validated(ResearchCurrentSourceReplayChildAuditResponseSchema, raw);
+    // S10-C1 (BR-27, F5-01)
+    case "WINDOW_COMPARE": return validated(WindowCompareShapeSchema, raw);
+    case "CHILD_AUDIT_COMPANION": return validated(ChildAuditCompanionPageSchema, raw);
+    case "FIXED_OBSERVATIONS": return validated(FixedReplayCompanionPageSchema, raw);
     default: return validated(WindowExecutionPageSchema, raw);
   }
 }
@@ -186,8 +265,11 @@ export class ResearchReplayReader implements AiNativeReplayReader {
   constructor(
     @Inject(ResearchReplayService) private readonly replay: Pick<ResearchReplayService, "detail">,
     @Inject(ResearchCurrentSourceService) private readonly currentSource: Pick<ResearchCurrentSourceService, "replay" | "replayTransitions" | "replayChildAudit">,
-    @Inject(ResearchWindowExecutionService) private readonly windows: Pick<ResearchWindowExecutionService, "read">,
+    @Inject(ResearchWindowExecutionService) private readonly windows: Pick<ResearchWindowExecutionService, "read"> & Partial<Pick<ResearchWindowExecutionService, "compare">>,
     @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember">,
+    /* S10-C1 (BR-27): companion services; absent → the view is UNAVAILABLE. */
+    @Optional() @Inject(ResearchChildAuditCompanionService) private readonly companions: Pick<ResearchChildAuditCompanionService, "page"> | null = null,
+    @Optional() @Inject(ResearchFixedReplayCompanionService) private readonly fixedReplay: Pick<ResearchFixedReplayCompanionService, "observations"> | null = null,
   ) {}
 
   async read(input: ReplayReadInput): Promise<ReadResult<ReaderPage>> {
@@ -214,12 +296,33 @@ export class ResearchReplayReader implements AiNativeReplayReader {
           if (!query.success) throw new AiNativeReadError("UNAVAILABLE");
           return this.currentSource.replayChildAudit(scope, input.runId, query.data, input.signal);
         }
+        // S10-C1 (BR-27, F5-01): every upstream validates its own query; the scope is the only identity passed.
+        case "WINDOW_ANALYTICS":
+          return this.windows.read(scope, input.runId, { ...input.query, limit }, "ANALYTICS", input.signal);
+        case "WINDOW_COMPARE": {
+          const { other_run_id: other, ...query } = input.query;
+          const parsed = WindowExecutionQuerySchema.safeParse({ window: "OOS", ...query });
+          if (typeof other !== "string" || !parsed.success || !this.windows.compare) throw new AiNativeReadError("UNAVAILABLE");
+          return this.windows.compare(scope, [input.runId, other], parsed.data, input.signal);
+        }
+        case "CHILD_AUDIT_COMPANION":
+          if (!this.companions) throw new AiNativeReadError("UNAVAILABLE");
+          return this.companions.page(scope, input.runId, { ...input.query, limit }, input.signal);
+        case "FIXED_OBSERVATIONS":
+          if (!this.fixedReplay) throw new AiNativeReadError("UNAVAILABLE");
+          return this.fixedReplay.observations(scope, input.runId, { ...input.query, limit }, input.signal);
         default:
           // The upstream validates its own query (window, fold_id, cursor, record_kind, at_utc_ms).
           return this.windows.read(scope, input.runId, { ...input.query, limit }, input.view === "WINDOW_EXECUTION" ? "EXECUTION" : "OBSERVATION", input.signal);
       }
     });
     const body = bodyFor(input.view, raw);
+    // S10-C1: a comparison names both runs in order; every other view names the pinned run.
+    if (input.view === "WINDOW_COMPARE") {
+      const runs = body.runs as Array<{ run_id: string }>;
+      if (runs[0]?.run_id !== input.runId || runs[1]?.run_id !== input.query.other_run_id) throw new AiNativeReadError("UNAVAILABLE");
+      return replayPage(body, input, this.kind);
+    }
     if (body.run_id !== input.runId) throw new AiNativeReadError("UNAVAILABLE");
     return replayPage(body, input, this.kind);
   }

@@ -97,6 +97,8 @@ export const AiNativeProviderBindingIdSchema = aiNativeId("acx");
 export const AiNativeEgressConsentIdSchema = aiNativeId("egc");
 export const AiNativeEgressRevocationIdSchema = aiNativeId("egr");
 export const AiNativeProviderPreferenceIdSchema = aiNativeId("prf");
+/* S10-B1 (BR-78, DX-S10-B1-6): one persisted view-context selection row; never browser-minted. */
+export const AiNativeViewSelectionIdSchema = aiNativeId("vsl");
 
 /** Opaque server-resolved reference (bridge `ref` grammar). Never a URL or path. */
 export const AiNativeRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/);
@@ -294,6 +296,10 @@ export const AiNativeActionIdSchema = z.enum([
   "provider.select",
   "provider.consent",
   "provider.consent_revoke",
+  /* S10-B2 (DX-295): Portal actions of a person (never model tools): accept an agent proposal, approve the core idea / invariants. Placed
+     after the S8 block and before the S6 block so the S5 tail guard holds. */
+  "records.accept",
+  "profile_core.approve",
   /* S6-B1 (DX-186): `experiments.steer` and `experiments.review_remaining` are also model tools (DRAFT plans only); the five others are
      Portal actions of a person. Placed before the S5 block so the S5 tail guard (the last four ids) keeps its position (DX-S6-B1-2). */
   "experiments.steer",
@@ -483,6 +489,18 @@ export const AI_NATIVE_ERROR_CODES = [
   "EGRESS_CONSENT_ALREADY_REVOKED",
   "EGRESS_CLASS_NOT_CONSENTABLE",
   "EGRESS_CLASS_INVALID",
+  /* S10-C1 (BR-94): a send action whose task kind needs a flag that is off (family flag or context v1). */
+  "AI_NATIVE_SEND_ACTION_NOT_ENABLED",
+  /* S10-B1 (BR-43, F6-12, BR-78): analysis attempt cancel, the context v1 gate of the selection route, selection refusals. */
+  "ANALYSIS_ATTEMPT_TERMINAL",
+  "ANALYSIS_CANCEL_NOT_AVAILABLE",
+  "AI_NATIVE_CONTEXT_V1_NOT_ENABLED",
+  "AI_NATIVE_SELECTION_INVALID",
+  "AI_NATIVE_SELECTION_NOT_FOUND",
+  /* S10-B2 (DX-295, BR-33, BR-84): the user acceptance of an agent record, the core idea / invariant entries and their revision CAS. */
+  "RECORD_NOT_ACCEPTABLE",
+  "CORE_ENTRY_INVALID",
+  "CORE_REVISION_CONFLICT",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -702,6 +720,13 @@ export const AiNativePlanAxisSchema = z.object({
   seq: z.number().int().min(1).max(INT32),
   compilation_status: AiNativePlanCompilationStatusSchema,
   derived: AiNativePlanDerivedSchema,
+  /* S10-B1 (F10-03, DX-S10-B1-7): the head plan's first registered source verbatim (config order), or null when it names none. */
+  registered_source: z.object({
+    kind: z.literal("REGISTERED_ALPHA_VERSION"),
+    alpha_id: AiNativeRefSchema,
+    alpha_version_id: z.string().regex(/^av_[A-Za-z0-9][A-Za-z0-9_.-]{0,190}$/),
+    digest: AiNativeDigestSchema,
+  }).strict().nullable().optional(),
 }).strict();
 export const AiNativeNodeAxisSchema = z.object({
   node_id: AiNativePlanNodeIdSchema,
@@ -1251,6 +1276,11 @@ export const AiNativeTurnAttemptSchema = z.object({
   ended_at_utc_ms: UtcMsSchema.nullable(),
 }).strict();
 
+// S10-C1 (BR-94): the user action a send came from; the server maps it to a task kind (`gateway/policy.ts` classifySendAction), never the model.
+export const AI_NATIVE_SEND_ACTIONS = ["conversation.send", "analysis.request", "authoring.request", "experiment.request"] as const;
+export const AiNativeSendActionSchema = z.enum(AI_NATIVE_SEND_ACTIONS);
+export type AiNativeSendAction = z.infer<typeof AiNativeSendActionSchema>;
+
 export const AiNativeMessageSendRequestSchema = z.object({
   client_message_id: AiNativeClientMessageIdSchema,
   idempotency_key: AiNativeIdempotencyKeySchema,
@@ -1258,6 +1288,8 @@ export const AiNativeMessageSendRequestSchema = z.object({
   mode: AiNativeSessionModeSchema,
   attachments: z.array(AiNativeContextRefSchema).max(8).optional(),
   context_revision: RevisionSchema,
+  /* S10-C1 (BR-94): optional; absent = `conversation.send` (CHAT). */
+  action_id: AiNativeSendActionSchema.optional(),
 }).strict();
 
 /**
@@ -1672,6 +1704,10 @@ export const AI_NATIVE_INVALIDATION_REASONS = [
   /* S8-B1 (DX-240, DX-239): a session provider preference or an egress consent / revocation that names the session. */
   "PROVIDER_CHANGED",
   "CONSENT_CHANGED",
+  /* S10-B1 (BR-40, DX-S10-B1-1): an analysis attempt moved (QUEUED, RUNNING, a terminal state); never a new event type. */
+  "ANALYSIS_CHANGED",
+  /* S10-B1 (BR-78): the persisted view-context selection of the session changed. */
+  "SELECTION_CHANGED",
 ] as const;
 export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_REASONS);
 
@@ -1680,6 +1716,21 @@ export const AiNativeInvalidationReasonSchema = z.enum(AI_NATIVE_INVALIDATION_RE
  * (F3 N3), a Task-axis move or the end of a model attempt; `components` names
  * the context components a context change touched (absent otherwise).
  */
+/**
+ * S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a `snapshot.invalidated`
+ * announces — its id, its parent (the analysis of an attempt, the experiment
+ * of a command), the new revision (attempt state seq, command state seq,
+ * selection seq) and the state verbatim. Facts for an ETag re-read only,
+ * never a copy of the read.
+ */
+export const AiNativeInvalidationSubjectSchema = z.object({
+  kind: z.enum(["ANALYSIS_ATTEMPT", "EXPERIMENT", "COMMAND", "VIEW_SELECTION"]),
+  id: z.string().regex(/^[a-z]{2,4}_[a-z2-7]{20}$/),
+  parent_id: z.string().regex(/^[a-z]{2,4}_[a-z2-7]{20}$/).nullable(),
+  revision: z.number().int().min(1).max(INT32).nullable(),
+  state: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).nullable(),
+}).strict();
+
 export const AiNativeSnapshotInvalidatedPayloadSchema = z.object({
   snapshot_revision: SnapshotRevisionSchema,
   reason_code: AiNativeInvalidationReasonSchema,
@@ -1688,6 +1739,8 @@ export const AiNativeSnapshotInvalidatedPayloadSchema = z.object({
     .max(10)
     .refine((items) => new Set(items).size === items.length, "components must not repeat")
     .optional(),
+  /* S10-B1 (DX-293): optional; absent on every reason written before S10 and on the ANX-01 reasons. */
+  subject: AiNativeInvalidationSubjectSchema.optional(),
 }).strict();
 
 const EventEnvelopeShape = {
@@ -2032,6 +2085,83 @@ export const AiNativeExposureUnitSchema = z.object({
   }).strict().nullable(),
 }).strict();
 
+// ------------------------------------------- S10-B2 · exposure facts, record acceptance, core idea / invariants (BR-31, BR-33, BR-84, DX-295)
+
+export const AiNativeRecordAcceptanceIdSchema = aiNativeId("rac");
+export const AiNativeCoreEntryIdSchema = aiNativeId("cor");
+export const AiNativeCoreRevisionIdSchema = aiNativeId("crv");
+
+/** S10-B2 (BR-31): a guide §17.6 fact no reader publishes yet: no value and a typed absence, never an inferred value. */
+export const AiNativeExposureFactAbsentSchema = z.object({
+  value: z.null(),
+  absence: z.literal("NOT_PUBLISHED_BY_READER"),
+}).strict();
+/** S10-B2 (BR-31): why the content was delivered: the task kind of the delivering turn (UNKNOWN when it was not recorded). */
+export const AiNativeExposurePurposeSchema = z.enum(["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW", "UNKNOWN"]);
+/** S10-B2 (BR-31): what reached the model: a ref only (prompt manifest), a read result (card), an uncarded tool output, a summary closure. */
+export const AiNativeExposureInformationSetSchema = z.enum(["REF_IDENTITY", "READ_RESULT", "TOOL_OUTPUT", "SUMMARY_CLOSURE"]);
+/**
+ * S10-B2 (BR-31): the additive guide §17.6 facts of one exposure row, written
+ * for rows delivered under `FEATURE_AI_NATIVE_CONTEXT_V1`. The evaluation unit
+ * is the (run, lane) the ref names; coverage, source availability time and
+ * branch are typed absences until a reader publishes them (BR-85 for the
+ * branch); the holdout touch therefore stays the conservative
+ * `EXPOSURE_REQUIRES_REVIEW`, never "untouched".
+ */
+export const AiNativeExposureFactsSchema = z.object({
+  schema_version: z.literal("ai_native.exposure_facts.v1"),
+  purpose: AiNativeExposurePurposeSchema,
+  information_set: AiNativeExposureInformationSetSchema,
+  evaluation_unit: z.object({ run_id: AiNativeRefSchema, lane: AiNativeReadLaneSchema.nullable() }).strict().nullable(),
+  dataset_coverage: AiNativeExposureFactAbsentSchema,
+  window_coverage: AiNativeExposureFactAbsentSchema,
+  label_coverage: AiNativeExposureFactAbsentSchema,
+  source_availability: AiNativeExposureFactAbsentSchema,
+  branch: z.object({ ref: z.null(), absence: z.literal("NO_BRANCH_OBJECT") }).strict(),
+  holdout_touch: z.literal("EXPOSURE_REQUIRES_REVIEW"),
+}).strict();
+/** S10-B2 (BR-33, DX-295): the user acceptance of an AGENT proposal as the user projection shows it (append-only row). */
+export const AiNativeRecordAcceptedSchema = z.object({
+  acceptance_id: AiNativeRecordAcceptanceIdSchema,
+  actor_user_id: z.string().min(1).max(256),
+  at_utc_ms: UtcMsSchema,
+}).strict();
+/** S10-B2 (BR-84): the core idea of an alpha or one of its invariants (guide §17.3 first group); a draft until a user approves it. */
+export const AiNativeCoreEntryKindSchema = z.enum(["CORE_IDEA", "INVARIANT"]);
+export const AiNativeCoreEntrySchema = z.object({
+  entry_id: AiNativeCoreEntryIdSchema,
+  workspace_id: AiNativeWorkspaceIdSchema,
+  alpha_id: AiNativeAlphaIdSchema,
+  kind: AiNativeCoreEntryKindSchema,
+  text: z.string().min(1).max(2_000),
+  refs: z.array(AiNativeProfileRefSchema).max(16),
+  author: AiNativeRecordAuthorSchema,
+  session_id: AiNativeSessionIdSchema.nullable(),
+  created_at_utc_ms: UtcMsSchema,
+}).strict();
+/**
+ * S10-B2 (BR-84, DX-295): the approved core idea and invariants of an alpha
+ * (one gapless revision chain per alpha, CAS on approve) plus the drafts not
+ * yet approved. `absence` is `NOT_RECORDED` exactly when no revision exists.
+ */
+export const AiNativeProfileCoreSchema = z.object({
+  core_revision: AiNativeCoreRevisionIdSchema.nullable(),
+  revision_seq: z.number().int().min(1).max(1_000_000).nullable(),
+  core_idea: AiNativeCoreEntrySchema.nullable(),
+  invariants: z.array(AiNativeCoreEntrySchema).max(16),
+  approved_by: z.string().min(1).max(256).nullable(),
+  approved_at_utc_ms: UtcMsSchema.nullable(),
+  drafts: z.array(AiNativeCoreEntrySchema).max(32),
+  absence: z.literal("NOT_RECORDED").nullable(),
+}).strict().superRefine((value, context) => {
+  const recorded = value.core_revision !== null && value.revision_seq !== null && value.approved_by !== null && value.approved_at_utc_ms !== null;
+  const none = value.core_revision === null && value.revision_seq === null && value.approved_by === null && value.approved_at_utc_ms === null
+    && value.core_idea === null && value.invariants.length === 0;
+  if (value.absence === null ? !recorded : !none) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["absence"], message: "NOT_RECORDED exactly when no core revision exists" });
+  }
+});
+
 /** V11 §17.4 Observation: assertion + typed value or absence, refs, method, scope. */
 export const AiNativeObservationSchema = z.object({
   kind: z.literal("OBSERVATION"),
@@ -2052,6 +2182,8 @@ export const AiNativeObservationSchema = z.object({
   role: AiNativeObservationRoleSchema.optional(),
   check: AiNativeValueCheckSchema.nullable().optional(),
   retracted: AiNativeRecordRetractedSchema.nullable().optional(),
+  /* S10-B2 (BR-33, DX-295): emitted only while FEATURE_AI_NATIVE_READOUT is on; an accepted AGENT proposal reads review_status RECORDED. */
+  accepted: AiNativeRecordAcceptedSchema.nullable().optional(),
 }).strict();
 
 /** V11 §17.4 Assessment: SUPPORTED / CONTRADICTED only with a PRESENT observation (checked on write, 422). */
@@ -2072,6 +2204,8 @@ export const AiNativeAssessmentSchema = z.object({
   created_at_utc_ms: UtcMsSchema,
   /* S7-B1 (DX-208): emitted only while FEATURE_AI_NATIVE_READOUT is on. */
   retracted: AiNativeRecordRetractedSchema.nullable().optional(),
+  /* S10-B2 (BR-33, DX-295): emitted only while FEATURE_AI_NATIVE_READOUT is on. */
+  accepted: AiNativeRecordAcceptedSchema.nullable().optional(),
 }).strict();
 
 /** V11 §17.4 Decision: a research-direction choice; acceptance never changes an evidence or claim state. */
@@ -2126,6 +2260,8 @@ export const AiNativeExposureSchema = z.object({
   lane_state: AiNativeReadLaneStateSchema.nullable(),
   delivered_at_utc_ms: UtcMsSchema,
   policy: AiNativeExposurePolicySchema,
+  /* S10-B2 (BR-31): emitted only while FEATURE_AI_NATIVE_CONTEXT_V1 is on; null for a row delivered without the facts. */
+  facts: AiNativeExposureFactsSchema.nullable().optional(),
 }).strict().superRefine((value, context) => {
   if (value.policy === "EXPOSED" && (!value.complete || value.truncated || value.lane_state !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["policy"], message: "an incomplete, truncated or lane-refused delivery requires review" });
@@ -2151,6 +2287,8 @@ export const AiNativeAlphaProfileSchema = z.object({
   limits: z.array(AiNativeObservationIdSchema).max(50).optional(),
   exposure_units: z.array(AiNativeExposureUnitSchema).max(64).optional(),
   inherited_exposures: z.array(AiNativeExposureUnitSchema).max(64).optional(),
+  /* S10-B2 (BR-84): emitted only while FEATURE_AI_NATIVE_READOUT is on. */
+  core: AiNativeProfileCoreSchema.optional(),
 }).strict().superRefine((value, context) => {
   if (value.complete && value.continuation !== null) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
@@ -2925,6 +3063,56 @@ export const AiNativeAnalysisRerunV1ResponseSchema = AiNativeAnalysisSchema;
 export const AiNativeAnalysisRowsV1RequestSchema = z.object({ cursor: z.string().min(1).max(512) }).strict();
 export const AiNativeAnalysisRowsV1ResponseSchema = AiNativeArtifactRowsPageSchema;
 
+/*
+ * S10-B1 (BR-43, DX-294): `POST /analyses/{analysis_id}/attempts/{attempt_ordinal}/cancel`.
+ * Naturally idempotent (no key): a second cancel of a CANCELLED attempt answers
+ * ALREADY_CANCELLED; any other terminal state is 409 ANALYSIS_ATTEMPT_TERMINAL.
+ * CANCELLED = the control side wrote the terminal row (a QUEUED attempt);
+ * CANCEL_REQUESTED = the runner sent SIGTERM and the attempt ends through the
+ * worker's CANCELLED path (re-read with the ETag or wait for ANALYSIS_CHANGED).
+ */
+export const AiNativeAnalysisAttemptOrdinalSchema = z.coerce.number().int().min(1).max(1_000);
+export const AiNativeAnalysisCancelRequestSchema = z.object({}).strict();
+export const AiNativeAnalysisCancelResultSchema = z.object({
+  schema_version: z.literal("ai_native.analysis_cancel.v1"),
+  analysis_id: AiNativeAnalysisIdSchema,
+  attempt_id: AiNativeAnalysisAttemptIdSchema,
+  attempt_ordinal: z.number().int().min(1).max(1_000),
+  outcome: z.enum(["CANCELLED", "CANCEL_REQUESTED", "ALREADY_CANCELLED"]),
+  replayed: z.boolean(),
+  analysis: AiNativeAnalysisSchema,
+}).strict();
+export const AiNativeAnalysisCancelV1RequestSchema = AiNativeAnalysisCancelRequestSchema;
+export const AiNativeAnalysisCancelV1ResponseSchema = AiNativeAnalysisCancelResultSchema;
+
+/*
+ * S10-B1 (BR-78, DX-S10-B1-6): `POST /sessions/{session_id}/view-contexts/{view_context_id}/selection`
+ * behind FEATURE_AI_NATIVE_CONTEXT_V1. The user's own selection call writes one
+ * append-only row (a selection equal to the current one writes nothing and
+ * answers `replayed: true`); both null clears it. The snapshot of that view
+ * context then selects it when its query names none; the agent reads the
+ * session's newest selection as UI_SELECTION refs (scope only).
+ */
+export const AiNativeViewSelectionRequestSchema = z.object({
+  experiment_id: AiNativeExperimentIdSchema.nullable(),
+  node_id: AiNativePlanNodeIdSchema.nullable(),
+}).strict().refine((value) => value.node_id === null || value.experiment_id !== null, "a node is selected inside an experiment");
+/** `selection_id` null and `seq` 0: nothing is stored for the view context (a clear of an empty one writes nothing). */
+export const AiNativeViewSelectionSchema = z.object({
+  schema_version: z.literal("ai_native.view_selection.v1"),
+  selection_id: AiNativeViewSelectionIdSchema.nullable(),
+  session_id: AiNativeSessionIdSchema,
+  view_context_id: AiNativeViewContextIdSchema,
+  seq: z.number().int().min(0).max(INT32),
+  experiment_id: AiNativeExperimentIdSchema.nullable(),
+  node_id: AiNativePlanNodeIdSchema.nullable(),
+  selected_at_utc_ms: UtcMsSchema.nullable(),
+  replayed: z.boolean(),
+}).strict().refine((value) => (value.selection_id === null) === (value.seq === 0) && (value.selection_id === null) === (value.selected_at_utc_ms === null),
+  "an absent selection has no id, seq 0 and no time");
+export const AiNativeViewSelectionSetV1RequestSchema = AiNativeViewSelectionRequestSchema;
+export const AiNativeViewSelectionSetV1ResponseSchema = AiNativeViewSelectionSchema;
+
 export type AiNativeMarketSourceKind = z.infer<typeof AiNativeMarketSourceKindSchema>;
 export type AiNativeMarketTimeframe = z.infer<typeof AiNativeMarketTimeframeSchema>;
 export type AiNativeCandleFeature = z.infer<typeof AiNativeCandleFeatureSchema>;
@@ -3049,6 +3237,11 @@ export type AiNativeRecordRetracted = z.infer<typeof AiNativeRecordRetractedSche
 export type AiNativeDecisionRejected = z.infer<typeof AiNativeDecisionRejectedSchema>;
 export type AiNativeDecisionProposedEffects = z.infer<typeof AiNativeDecisionProposedEffectsSchema>;
 export type AiNativeExposureUnit = z.infer<typeof AiNativeExposureUnitSchema>;
+/* S10-B2 */
+export type AiNativeExposureFacts = z.infer<typeof AiNativeExposureFactsSchema>;
+export type AiNativeRecordAccepted = z.infer<typeof AiNativeRecordAcceptedSchema>;
+export type AiNativeCoreEntry = z.infer<typeof AiNativeCoreEntrySchema>;
+export type AiNativeProfileCore = z.infer<typeof AiNativeProfileCoreSchema>;
 export type AiNativeAttemptContext = z.infer<typeof AiNativeAttemptContextSchema>;
 
 // ------------------------------------------- S8-B1 · provider vocabulary types (ANX-08)
@@ -3073,3 +3266,10 @@ export type AiNativeUsageMetrics = z.infer<typeof AiNativeUsageMetricsSchema>;
 export type AiNativeAttemptProvider = z.infer<typeof AiNativeAttemptProviderSchema>;
 export type AiNativeReceiptFacts = z.infer<typeof AiNativeReceiptFactsSchema>;
 export type AiNativeCostReason = z.infer<typeof AiNativeCostReasonSchema>;
+
+// ------------------------------------------- S10-B1 · live state and control types
+
+export type AiNativeInvalidationSubject = z.infer<typeof AiNativeInvalidationSubjectSchema>;
+export type AiNativeAnalysisCancelResult = z.infer<typeof AiNativeAnalysisCancelResultSchema>;
+export type AiNativeViewSelectionRequest = z.infer<typeof AiNativeViewSelectionRequestSchema>;
+export type AiNativeViewSelection = z.infer<typeof AiNativeViewSelectionSchema>;

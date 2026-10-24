@@ -58,6 +58,9 @@ import {
   type LexicalIndexStore,
 } from "./context/readers/lexical-index";
 import { AI_NATIVE_REPLAY_READER, FixtureReplayReader, ResearchReplayReader } from "./context/readers/replay";
+// S10-C1 (BR-27): the run progress reader and the flag gate of the BR-27 reads.
+import { AI_NATIVE_RUN_PROGRESS_READER, FixtureRunProgressReader, ResearchRunProgressReader } from "./context/readers/run-progress";
+import { AI_NATIVE_READ_VIEWS_GATE, readViewsGateFor } from "./gateway/read-gate";
 import {
   AI_NATIVE_RELEASE_CANDIDATE_READER,
   AI_NATIVE_REPORT_READER,
@@ -210,6 +213,12 @@ import { AI_NATIVE_PRICING_SNAPSHOT_PROVIDER } from "./usage/pricing";
 import { AiNativeUsageController, AiNativeUsageV2EnabledGuard } from "./usage/usage.controller";
 import { AiNativeUsageV2Service } from "./usage/usage-v2.service";
 import { AI_NATIVE_USAGE_V2 } from "./usage/usage-v2.tokens";
+// S10-B1 (BR-40, BR-43, BR-68, BR-78): attempt / command announcers, the task STOP hook, the view-context selection route and reader.
+import { AiNativeAnalysisEvents } from "./analysis/analysis.events";
+import { AI_NATIVE_TASK_STOP_HOOK } from "./analysis/analysis.ports";
+import { AiNativeExperimentEvents } from "./experiments/experiments.events";
+import { AiNativeContextV1EnabledGuard, AiNativeViewSelectionController } from "./experiments/view-selection.controller";
+import { AI_NATIVE_VIEW_SELECTION_READER, AiNativeViewSelectionService } from "./experiments/view-selection.service";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -233,7 +242,9 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S8-B1 controllers (S8-1…S8-5 behind the provider flag).
   AiNativeProviderController,
   // S8-D1 controllers (S8-6 behind the usage v2 flag).
-  AiNativeUsageController];
+  AiNativeUsageController,
+  // S10-B1 controllers (the view-context selection behind the context v1 flag).
+  AiNativeViewSelectionController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -282,6 +293,9 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   ...fixtureOrReal(AI_NATIVE_LINEAGE_READER, ResearchLineageReader, () => new FixtureLineageReader()),
   ...fixtureOrReal(AI_NATIVE_REPORT_READER, ResearchReportReader, () => new FixtureReportReader()),
   ...fixtureOrReal(AI_NATIVE_RELEASE_CANDIDATE_READER, ResearchReleaseCandidateReader, () => new FixtureReleaseCandidateReader()),
+  // S10-C1 (BR-27): CONSOLE / SPARKLINE of a pinned run; every BR-27 read answers only with FEATURE_AI_NATIVE_CONTEXT_V1 on.
+  ...fixtureOrReal(AI_NATIVE_RUN_PROGRESS_READER, ResearchRunProgressReader, () => new FixtureRunProgressReader()),
+  { provide: AI_NATIVE_READ_VIEWS_GATE, useFactory: (config: ControlApiConfig) => readViewsGateFor(config), inject: [CONTROL_API_CONFIG] },
   // Lexical index (DX-71): REAL builds from the run library into migration 146; FIXTURE builds from two fixtures in memory only.
   ...fixtureOrReal(AI_NATIVE_LEXICAL_SOURCE, RunLibraryLexicalSource, () => new FixtureLexicalSource()),
   AiNativeLexicalIndexRepository,
@@ -480,6 +494,15 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeUsageV2Service,
   { provide: AI_NATIVE_USAGE_V2, useExisting: AiNativeUsageV2Service },
   AiNativeUsageV2EnabledGuard,
+  /* S10-B1 (BR-40, BR-43, BR-68, BR-78): the analysis attempt announcer (taken optionally by the ingest), the task STOP hook (taken
+     optionally by the message service), the command announcer (taken optionally by the dispatcher), the selection service and the
+     snapshot's reader (taken optionally by the session service), and the context v1 flag guard. */
+  AiNativeAnalysisEvents,
+  { provide: AI_NATIVE_TASK_STOP_HOOK, useExisting: AiNativeAnalysisService },
+  AiNativeExperimentEvents,
+  AiNativeViewSelectionService,
+  { provide: AI_NATIVE_VIEW_SELECTION_READER, useExisting: AiNativeViewSelectionService },
+  AiNativeContextV1EnabledGuard,
 ];
 
 /**

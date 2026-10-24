@@ -15,6 +15,7 @@ import type { AiNativeProfileMemoryStore } from "../profile/profile.memory-store
 import { AiNativeProfileConcurrentWrite } from "../profile/profile.repository";
 import type { AiNativeMemoryStore as SessionMemoryStore } from "../session.memory-store";
 import type { AiNativeMemoryStore, AiNativeMemoryTx, AiNativeMemoryUnit, ReviewAttemptRow, ReviewOutputRow } from "./memory.store";
+import { contextMemoryStatements } from "../context/context.memory-store"; // S10-B2 (F10-04)
 
 interface MemoryTablesState {
   attempts: ReviewAttemptRow[];
@@ -39,7 +40,7 @@ export class AiNativeMemoryTablesMemoryStore implements AiNativeMemoryStore {
         this.sessions.withActor({ actorUserId: scope.actorUserId }, mode, async (session) => {
           const saved = clone(this.state);
           try {
-            return await work({ session, profile, experiments, memory: this.tx() });
+            return await work({ session, profile, experiments, memory: this.tx(), context: contextMemoryStatements(this.sessions) });
           } catch (error) {
             this.state = saved;
             throw error;

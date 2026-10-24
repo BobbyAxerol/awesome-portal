@@ -43,6 +43,7 @@ import {
   AiNativeAnalysisSpecSchema,
   type AiNativeAnalysis,
   type AiNativeAnalysisAttempt,
+  type AiNativeAnalysisCancelResult,
   type AiNativeAnalysisCreateRequest,
   type AiNativeAnalysisEstimate,
   type AiNativeAnalysisListPage,
@@ -56,13 +57,14 @@ import {
   type AiNativeMarketBinding,
 } from "../session.contract";
 import type { AiNativeStore, EventDraft, InteractionRow, TaskKind } from "../session.store";
-import { AiNativeAnalysisWakeup, resolveFromRepository } from "./analysis.ingest";
+import { AiNativeAnalysisIngestService, AiNativeAnalysisWakeup, resolveFromRepository } from "./analysis.ingest";
 import {
   AI_NATIVE_ANALYSIS_TRANSPORT,
   isPreviewAnalysis,
   type AiNativeAnalysisTransport,
   type AiNativeApprovalHandler,
   type AiNativeComputeAxisReader,
+  type AiNativeTaskStopHook,
 } from "./analysis.ports";
 import {
   AI_NATIVE_ANALYSIS_STORE,
@@ -82,6 +84,9 @@ import { AiNativeMarketContextService, MARKET_EPISODES_OPERATION_ID, parseBarsCu
 export const ANALYSIS_CREATE_OPERATION_ID = "aiNativeAnalysisCreateV1";
 export const ANALYSIS_RERUN_OPERATION_ID = "aiNativeAnalysisRerunV1";
 export const ANALYSIS_APPROVAL_OPERATION_ID = "aiNativeAnalysisApprovalV1";
+/** S10-B1 (BR-43): the cancel route's operation and the two control-side reasons of a cancelled attempt. */
+export const ANALYSIS_CANCEL_OPERATION_ID = "aiNativeAnalysisCancelV1";
+export const ANALYSIS_CANCEL_REASONS = { USER: "USER_CANCELLED", TASK_STOP: "TASK_STOPPED" } as const;
 export const ANALYSIS_LIST_PAGE = 50;
 /** The question id of every analysis approval card. */
 export const APPROVAL_QUESTION_ID = "analysis_allowance";
@@ -173,8 +178,21 @@ export function estimateOf(spec: AiNativeAnalysisSpec, bars: number | null): AiN
   };
 }
 
+/**
+ * S10-B1 (F6-12, DX-S10-B1-4): a kind this build declares but whose stored
+ * definition version it no longer runs (a rerun or an approved request of a
+ * spec written by another build) is refused typed before anything is queued
+ * or charged; the worker would only refuse it after dispatch.
+ */
+export function assertKindRunnable(spec: Pick<AiNativeAnalysisSpec, "kind" | "definition_version">): void {
+  const declared = (AI_NATIVE_ANALYSIS_DEFINITION_VERSIONS as Record<string, string>)[spec.kind];
+  if (declared === undefined || declared !== spec.definition_version) {
+    throw new AiNativeError("ANALYSIS_KIND_UNSUPPORTED", `${spec.kind} runs ${declared ?? "no definition"} here, not ${spec.definition_version}; nothing was queued.`.slice(0, 500), 422);
+  }
+}
+
 @Injectable()
-export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativeComputeAxisReader {
+export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativeComputeAxisReader, /* S10-B1 */ AiNativeTaskStopHook {
   private readonly logger = new Logger("AiNativeAnalysisService");
 
   constructor(
@@ -187,6 +205,8 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     @Inject(AiNativeAnalysisWakeup) private readonly wakeup: AiNativeAnalysisWakeup,
     @Inject(AI_NATIVE_ANALYSIS_TRANSPORT) private readonly transport: AiNativeAnalysisTransport,
     @Optional() @Inject(AiNativeEventsFanout) private readonly fanout: AiNativeEventsFanout | null = null,
+    /* S10-B1 (BR-40, BR-43): transitions are announced and control-side cancels written through the ingest; absent → neither. */
+    @Optional() @Inject(AiNativeAnalysisIngestService) private readonly ingest: AiNativeAnalysisIngestService | null = null,
   ) {}
 
   enabled(): boolean {
@@ -200,6 +220,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       throw new AnalysisResourceUnavailable("No analysis runner is configured in this deployment; nothing was queued.", 60_000);
     }
     const spec = AiNativeAnalysisSpecSchema.parse(request.spec);
+    assertKindRunnable(spec); // S10-B1 (F6-12)
     const specDigest = sha256Digest(spec);
     const prepared = await this.store.withActor(actor, "read", async (tx) => {
       const prior = await tx.findAnalysisByKey(actor.workspaceId, actor.actorUserId, request.idempotency_key);
@@ -250,6 +271,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         reason_code: origin.allowanceGrantRef ? "ANALYSIS_APPROVED_BEYOND_ALLOWANCE" : null, created_at: now });
     });
     this.wakeup.wake();
+    await this.ingest?.announce(attemptId); // S10-B1 (BR-40): QUEUED
     return { analysis: await this.get(actor, analysisId), replayed: false };
   }
 
@@ -281,6 +303,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     });
     if (prepared.replay) return { analysis: await this.get(actor, analysisId), replayed: true };
     const { analysis } = prepared;
+    assertKindRunnable(analysis.spec); // S10-B1 (F6-12): before the allowance, so nothing is charged or opened
     if (!analysis.allowance_grant_ref && !this.governor.withinAllowance(prepared.usage, analysis.estimate)) {
       await this.refuseOverAllowance(actor, analysis.session_id, origin, analysis.spec, analysis.estimate, prepared.usage);
     }
@@ -295,6 +318,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         operation_id: ANALYSIS_RERUN_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: analysisId, outcome: "APPLIED", reason_code: null, created_at: now });
     });
     this.wakeup.wake();
+    await this.ingest?.announce(attemptId); // S10-B1 (BR-40): QUEUED
     return { analysis: await this.get(actor, analysisId), replayed: false };
   }
 
@@ -405,6 +429,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       await tx.insertAudit({ audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId,
         operation_id: MARKET_EPISODES_OPERATION_ID, effect_class: "ANALYZE_BOUNDED", target_ref: analysisId, outcome: "APPLIED", reason_code: null, created_at: endedAt });
     });
+    await this.ingest?.announce(attemptId); // S10-B1 (BR-40): the in-process attempt ended SUCCEEDED
     return persisted;
   }
 
@@ -520,6 +545,104 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       // The snapshot never fails because the analysis store is unavailable; the axis is simply absent.
       return null;
     }
+  }
+
+  // ------------------------------------------------------------ S10-B1 cancel
+
+  /**
+   * S10-B1 (BR-43, DX-294): cancel attempt `ordinal` of an analysis of the
+   * actor's session. QUEUED → the runner is asked first (a job it already
+   * started), else the control side writes CANCELLED and releases the slot
+   * (once); RUNNING → SIGTERM through the runner, the attempt ends through
+   * the worker's CANCELLED path (or CANCELLED by control when no result is
+   * written); a CANCELLED attempt answers ALREADY_CANCELLED; any other
+   * terminal state is 409 ANALYSIS_ATTEMPT_TERMINAL; RUNNING with no live
+   * process here is 409 ANALYSIS_CANCEL_NOT_AVAILABLE (it ends at its wall
+   * limit). Unknown and foreign attempts share the neutral 404.
+   */
+  async cancel(actor: AnalysisActor, analysisId: string, ordinal: number, reason: string = ANALYSIS_CANCEL_REASONS.USER): Promise<AiNativeAnalysisCancelResult> {
+    const target = await this.store.withActor(actor, "read", async (tx) => {
+      const analysis = await this.readable(tx, actor, analysisId);
+      const rows = (await tx.attemptStates([analysisId])).filter((row) => row.ordinal === ordinal).sort((a, b) => a.seq - b.seq);
+      const latest = rows.at(-1);
+      if (!latest) throw analysisNotReadable();
+      return { analysis, latest };
+    });
+    const outcome = await this.cancelAttempt(actor, target.analysis, target.latest, reason);
+    return {
+      schema_version: "ai_native.analysis_cancel.v1",
+      analysis_id: analysisId,
+      attempt_id: target.latest.attempt_id,
+      attempt_ordinal: ordinal,
+      outcome,
+      replayed: outcome === "ALREADY_CANCELLED",
+      analysis: await this.get(actor, analysisId),
+    };
+  }
+
+  /** S10-B1 (DX-294): the task STOP hook — cancel every live analysis the task started; never throws, returns what it did. */
+  async onTaskStopped(input: { actorUserId: string; workspaceId: string; sessionId: string; taskId: string }): Promise<Array<{ attempt_id: string; outcome: string }>> {
+    if (!this.enabled()) return [];
+    const actor = { actorUserId: input.actorUserId, workspaceId: input.workspaceId };
+    const done: Array<{ attempt_id: string; outcome: string }> = [];
+    try {
+      const live = await this.store.withActor(actor, "read", async (tx) => {
+        await this.ownedSession(tx, actor, input.sessionId);
+        const own: AnalysisRow[] = [];
+        let boundary: { createdAtUtcMs: number; analysisId: string } | null = null;
+        for (let round = 0; round < 4; round += 1) {
+          const batch = await tx.listAnalyses(input.sessionId, boundary, ANALYSIS_LIST_PAGE + 1);
+          own.push(...batch.filter((row) => row.task_id === input.taskId && !isPreviewAnalysis(row)));
+          const last = batch.at(-1);
+          if (batch.length <= ANALYSIS_LIST_PAGE || !last) break;
+          boundary = { createdAtUtcMs: last.created_at_utc_ms, analysisId: last.analysis_id };
+        }
+        const latest = latestStates(await tx.attemptStates(own.map((row) => row.analysis_id)));
+        return [...latest.values()].filter((row) => !TERMINAL_ANALYSIS_STATUSES.has(row.status))
+          .map((row) => ({ analysis: own.find((item) => item.analysis_id === row.analysis_id)!, latest: row }));
+      });
+      for (const item of live) {
+        try {
+          done.push({ attempt_id: item.latest.attempt_id, outcome: await this.cancelAttempt(actor, item.analysis, item.latest, ANALYSIS_CANCEL_REASONS.TASK_STOP) });
+        } catch (error) {
+          done.push({ attempt_id: item.latest.attempt_id, outcome: error instanceof AiNativeError ? error.code : "UNEXPECTED" });
+        }
+      }
+    } catch (error) {
+      this.logger.warn(`task stop did not cancel analyses: ${error instanceof AiNativeError ? error.code : "UNEXPECTED"}`);
+    }
+    return done;
+  }
+
+  private async cancelAttempt(actor: AnalysisActor, analysis: AnalysisRow, latest: AttemptStateRow, reason: string)
+    : Promise<AiNativeAnalysisCancelResult["outcome"]> {
+    const audit = (outcome: "APPLIED" | "NOT_APPLIED" | "REPLAYED", code: string | null) => this.store.withActor(actor, "write", (tx) => tx.insertAudit({
+      audit_id: newAiNativeId("aud"), workspace_id: actor.workspaceId, actor_user_id: actor.actorUserId, operation_id: ANALYSIS_CANCEL_OPERATION_ID,
+      effect_class: "ANALYZE_BOUNDED", target_ref: latest.attempt_id, outcome, reason_code: code, created_at: this.clock.now() })).catch(() => undefined);
+    if (latest.status === "CANCELLED") {
+      await audit("REPLAYED", null);
+      return "ALREADY_CANCELLED";
+    }
+    if (TERMINAL_ANALYSIS_STATUSES.has(latest.status)) {
+      await audit("NOT_APPLIED", "ANALYSIS_ATTEMPT_TERMINAL");
+      throw new AiNativeError("ANALYSIS_ATTEMPT_TERMINAL", `This attempt already ended ${latest.status}; nothing was cancelled.`, 409);
+    }
+    if (this.transport.cancel?.(latest.attempt_id, reason)) {
+      await audit("APPLIED", reason);
+      return "CANCEL_REQUESTED";
+    }
+    if (latest.status === "QUEUED" && this.ingest) {
+      const written = await this.ingest.failByControl(latest.attempt_id, "CANCELLED", reason, "The attempt was cancelled before a worker started it.", "TERMINAL_RESULT");
+      if (written) {
+        await audit("APPLIED", reason);
+        return "CANCELLED";
+      }
+      // It moved meanwhile: answer from its state now.
+      const now = await this.store.withActor(actor, "read", async (tx) => (await tx.attemptStatesOf(latest.attempt_id)).at(-1) ?? null);
+      if (now && now.seq !== latest.seq) return this.cancelAttempt(actor, analysis, now, reason);
+    }
+    await audit("NOT_APPLIED", "ANALYSIS_CANCEL_NOT_AVAILABLE");
+    throw new AiNativeError("ANALYSIS_CANCEL_NOT_AVAILABLE", "No running worker of this attempt is reachable from here; it ends at its wall limit and its slot is released then.", 409);
   }
 
   // --------------------------------------------------------------- approvals

@@ -22,6 +22,7 @@ import type {
   AiNativeUsageAvailability,
 } from "./session.contract";
 import type { AiNativeProfileRefTarget, AiNativeReadGroup, AiNativeReadLaneState } from "./session.contract";
+import type { AiNativeExposureFacts } from "./session.contract"; // S10-B2
 
 /** All `*_at` fields are UTC epoch milliseconds; PostgreSQL stores timestamptz. */
 export interface SessionRow {
@@ -421,6 +422,8 @@ export interface ExposureRow {
   lane_state: AiNativeReadLaneState | null;
   delivered_at_utc_ms: number;
   policy: "EXPOSED" | "EXPOSURE_REQUIRES_REVIEW";
+  /** S10-B2 (BR-31, migration 158): the guide §17.6 facts of a row delivered under context v1; absent / null otherwise. */
+  facts?: AiNativeExposureFacts | null;
 }
 
 /** Keyset boundary of an exposure page. */

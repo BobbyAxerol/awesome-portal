@@ -85,14 +85,32 @@ export const ReadReplayArgumentsSchema = z.object({
   record_kind: z.enum(["ORDER", "FILL", "TRADE", "COMMAND", "ORDER_REPORT", "LIFECYCLE"]).optional(),
   limit: RowLimitSchema.optional(),
   continuation: ContinuationSchema.optional(),
+  /* S10-C1 (BR-27): the second pinned run of WINDOW_COMPARE. */
+  other_run_id: ResearchRunIdSchema.optional(),
 }).strict().superRefine((value, context) => {
   const issue = (path: string, message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+  // S10-C1 (BR-27, F5-01): the views BR-27 added take only what their upstream query accepts.
+  const analytics = value.view === "WINDOW_ANALYTICS" || value.view === "WINDOW_COMPARE";
+  const companion = value.view === "CHILD_AUDIT_COMPANION" || value.view === "FIXED_OBSERVATIONS";
+  if ((value.view === "WINDOW_COMPARE") !== (value.other_run_id !== undefined) && value.continuation === undefined) {
+    issue("other_run_id", "WINDOW_COMPARE names exactly one other pinned run; no other view takes one");
+  }
+  if (value.other_run_id !== undefined && value.view !== "WINDOW_COMPARE") issue("other_run_id", "other_run_id applies to WINDOW_COMPARE");
+  if (value.other_run_id !== undefined && value.other_run_id === value.run_id) issue("other_run_id", "a comparison reads two distinct runs");
+  if (analytics && (value.cursor !== undefined || value.at_utc_ms !== undefined || value.record_kind !== undefined || value.before !== undefined || value.at !== undefined)) {
+    issue("view", "the analytics views take window and fold only");
+  }
+  if (companion && (value.window !== undefined || value.at_utc_ms !== undefined || value.record_kind !== undefined || value.before !== undefined || value.at !== undefined)) {
+    issue("view", "the companion views take a cursor (and the child audit companion a fold) only");
+  }
+  if (value.view === "FIXED_OBSERVATIONS" && value.fold !== undefined) issue("fold", "the fixed OOS companion has no fold");
+  if (value.view === "WINDOW_COMPARE" && value.continuation !== undefined && value.other_run_id !== undefined) issue("continuation", "continuation excludes every other positioning argument");
   const positioning = [value.cursor, value.before, value.at, value.at_ordinal, value.at_utc_ms].filter((item) => item !== undefined).length;
   if (positioning > 1) issue("cursor", "cursor, before, at, at_ordinal and at_utc_ms are mutually exclusive");
   if (value.continuation !== undefined && (positioning > 0 || value.fold !== undefined || value.window !== undefined || value.record_kind !== undefined)) {
     issue("continuation", "continuation excludes every other positioning argument");
   }
-  const window = value.view === "WINDOW_OBSERVATIONS" || value.view === "WINDOW_EXECUTION";
+  const window = value.view === "WINDOW_OBSERVATIONS" || value.view === "WINDOW_EXECUTION" || analytics; // S10-C1: analytics views take window / fold
   if (value.at_ordinal !== undefined && value.view !== "HISTORICAL") issue("at_ordinal", "at_ordinal applies to the HISTORICAL view");
   if (value.at !== undefined && !(value.view === "HISTORICAL" || value.view === "CURRENT_SOURCE")) issue("at", "at applies to the HISTORICAL and CURRENT_SOURCE views");
   if (value.before !== undefined && (window || value.view === "CHILD_AUDIT")) issue("before", "before applies to the HISTORICAL, CURRENT_SOURCE and TRANSITIONS views");
@@ -100,7 +118,7 @@ export const ReadReplayArgumentsSchema = z.object({
   if (value.at_utc_ms !== undefined && !window) issue("at_utc_ms", "at_utc_ms applies to the window views");
   if (value.window !== undefined && !window) issue("window", "window applies to the window views");
   if (value.record_kind !== undefined && value.view !== "WINDOW_EXECUTION") issue("record_kind", "record_kind applies to WINDOW_EXECUTION");
-  if (value.fold !== undefined && !(window || value.view === "CHILD_AUDIT")) issue("fold", "fold applies to CHILD_AUDIT and the window views");
+  if (value.fold !== undefined && !(window || value.view === "CHILD_AUDIT" || value.view === "CHILD_AUDIT_COMPANION")) issue("fold", "fold applies to CHILD_AUDIT and the window views");
   if (value.view === "CHILD_AUDIT" && value.fold === undefined && value.continuation === undefined) issue("fold", "the child audit reads one fold");
 });
 export type ReadReplayArguments = z.infer<typeof ReadReplayArgumentsSchema>;

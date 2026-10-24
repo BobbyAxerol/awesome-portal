@@ -72,6 +72,12 @@ export interface AiNativeAnalysisTransport {
   available(): boolean;
   /* S4-B2: a preview job travels on its own subject (the runner picks the preview launcher by subject). */
   publish(subject: AiNativeJobSubject, job: AiNativeAnalysisJob | AiNativePreviewJob): Promise<void>;
+  /**
+   * S10-B1 (BR-43, DX-294): ask the process that runs `attemptId` to stop
+   * (SIGTERM, then SIGKILL 2 s later); true when this transport holds a live
+   * process for it. Absent or false: nothing here can stop it.
+   */
+  cancel?(attemptId: string, reason: string): boolean;
 }
 
 /**
@@ -99,6 +105,13 @@ export class UnavailableAnalysisTransport implements AiNativeAnalysisTransport {
 
 export interface AiNativeApprovalHandler {
   onApprovalAnswered(interactionId: string): Promise<void>;
+}
+
+/** S10-B1 (BR-43, DX-294): optional hook the message service calls after a task STOP commits; it cancels the task's live analyses. */
+export const AI_NATIVE_TASK_STOP_HOOK = Symbol("AI_NATIVE_TASK_STOP_HOOK");
+
+export interface AiNativeTaskStopHook {
+  onTaskStopped(input: { actorUserId: string; workspaceId: string; sessionId: string; taskId: string }): Promise<unknown>;
 }
 
 export interface AiNativeComputeAxisReader {

@@ -139,6 +139,10 @@ export class AiNativeReviewsService {
         now,
         ...(prepared ? { precompiled: prepared.precompiled } : {}),
       });
+      // S10-B2 (F10-04): the compaction this review turn's plan decided and its PROMPT rows, in this transaction (like a chat send).
+      if (prepared && this.planner) {
+        await this.planner.commit(unit, prepared, { session, taskId: opened.task.task_id, turnId: opened.agentTurn.turn_id, attemptId: opened.attempt.attempt_id, now });
+      }
       await unit.memory.insertReviewAttempt({
         review_id: reviewId,
         workspace_id: workspaceId,

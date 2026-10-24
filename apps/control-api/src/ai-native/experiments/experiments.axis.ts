@@ -47,6 +47,20 @@ import { classifyParentNode } from "./batch-compiler";
 import { defaultSelectedNode, isBatchSpec, runBudgetOf } from "./batch.logic";
 import { approvalWithRevocation, batchPlanDerived, batchViewOf, parentFactsOf, readBatchNodeFacts } from "./batch.read";
 import type { AiNativeExperimentSelected, AiNativeExperimentSelection } from "./experiments.ports";
+import type { AiNativePlanAxis } from "../session.contract"; // S10-B1 (F10-03)
+
+/**
+ * S10-B1 (F10-03, DX-S10-B1-7): the head plan's first REGISTERED_ALPHA_VERSION
+ * source in config order (the rule of the S7 `drafts.create` affordance),
+ * verbatim, or null. 05 Prepare reads it here instead of reading the plan.
+ */
+export function registeredSourceOf(head: Pick<PlanRevisionRow, "spec">): NonNullable<AiNativePlanAxis["registered_source"]> | null {
+  const spec = head.spec as { source?: unknown; configs?: Array<{ source?: unknown }> } | null;
+  const sources = Array.isArray(spec?.configs) ? spec.configs.map((config) => config.source) : [spec?.source];
+  const found = sources.find((source) => (source as { kind?: unknown } | undefined)?.kind === "REGISTERED_ALPHA_VERSION") as
+    { alpha_id: string; alpha_version_id: string; digest: string } | undefined;
+  return found ? { kind: "REGISTERED_ALPHA_VERSION", alpha_id: found.alpha_id, alpha_version_id: found.alpha_version_id, digest: found.digest } : null;
+}
 
 export interface ExperimentAffordanceInput {
   contextRevision: number;
@@ -310,7 +324,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
       const axes: AiNativeExperimentAxes = {
         approval: approvalAxis,
         plan: head ? { experiment_id: experiment.experiment_id, plan_revision_id: head.plan_revision_id, seq: head.seq, compilation_status: head.compilation_status,
-          derived: planDerived(head, head.seq, state) } : null,
+          derived: planDerived(head, head.seq, state), registered_source: registeredSourceOf(head) /* S10-B1 (F10-03) */ } : null,
         node: node ? { node_id: node.node_id, state: nodeStateOf(state), command_id: command?.command_id ?? null } : null,
         run: runId && summary ? { run_id: runId, link_verified: summary.link_verified } : null,
         evidence: runId ? "NOT_OBSERVED" : "UNBOUND",
@@ -393,7 +407,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
     const axes: AiNativeExperimentAxes = {
       approval: view.approval,
       plan: { experiment_id: experiment.experiment_id, plan_revision_id: head.plan_revision_id, seq: head.seq, compilation_status: head.compilation_status,
-        derived: batchPlanDerived(head, head.seq, batch.nodeFacts, now) },
+        derived: batchPlanDerived(head, head.seq, batch.nodeFacts, now), registered_source: registeredSourceOf(head) /* S10-B1 (F10-03) */ },
       node: selectedView ? { node_id: selectedView.node_id, state: selectedView.state, command_id: selectedView.command?.command_id ?? null } : null,
       run,
       evidence: run ? "NOT_OBSERVED" : "UNBOUND",

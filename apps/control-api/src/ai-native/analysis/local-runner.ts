@@ -34,6 +34,15 @@
  * FAILED (`RUNNER_SPAWN_FAILED`). It is not a sandbox: rlimits are applied by
  * the worker itself on a best-effort basis; the container is the real
  * enforcement (BR).
+ *
+ * S10-B1 (BR-43, F6-14; DX-294): `cancel(attemptId)` sends the same
+ * SIGTERM → SIGKILL 2 s sequence to a live child; the worker's own
+ * CANCELLED result is ingested as usual, and a cancelled child that wrote
+ * none ends CANCELLED by control with the cancel reason. A child whose
+ * RUNNING report is refused (the attempt was cancelled or fenced while the
+ * job was being published) is stopped the same way. The kill grace and the
+ * SIGKILL delay are injectable (`LOCAL_RUNNER_TIMING`) so the wall-clock
+ * kill path is tested with short limits; the defaults are unchanged.
  */
 
 import { spawn } from "node:child_process";
@@ -41,7 +50,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
@@ -53,6 +62,13 @@ import { AI_NATIVE_PREVIEW_SUBJECT, type AiNativeAnalysisTransport, type AiNativ
 
 export const LOCAL_RUNNER_KILL_GRACE_MS = 10_000;
 const SIGKILL_AFTER_MS = 2_000;
+
+/** S10-B1 (F6-14): the kill timing; tests inject short values, the module binds none (defaults above). */
+export const LOCAL_RUNNER_TIMING = Symbol("LOCAL_RUNNER_TIMING");
+export interface LocalRunnerTiming {
+  killGraceMs: number;
+  sigkillAfterMs: number;
+}
 
 export type LocalRunnerConfig = Pick<ControlApiConfig, "AI_NATIVE_ANALYSIS_WORKER_DIR" | "AI_NATIVE_ANALYSIS_PYTHON" | "AI_NATIVE_ARTIFACT_ROOT">
   & Partial<Pick<ControlApiConfig, "AI_NATIVE_PREVIEW_PYTHON">>;
@@ -75,11 +91,25 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
   readonly name = "LOCAL_SUBPROCESS" as const;
   private readonly logger = new Logger("AiNativeLocalRunner");
   private readonly inflight = new Set<Promise<void>>();
+  /* S10-B1 (BR-43): the stop function of each live child, by attempt id. */
+  private readonly live = new Map<string, (reason: string) => void>();
+  private readonly timing: LocalRunnerTiming;
 
   constructor(
     @Inject(CONTROL_API_CONFIG) private readonly config: LocalRunnerConfig,
     @Inject(AiNativeAnalysisIngestService) private readonly ingest: AiNativeAnalysisIngestService,
-  ) {}
+    @Optional() @Inject(LOCAL_RUNNER_TIMING) timing: LocalRunnerTiming | null = null,
+  ) {
+    this.timing = timing ?? { killGraceMs: LOCAL_RUNNER_KILL_GRACE_MS, sigkillAfterMs: SIGKILL_AFTER_MS };
+  }
+
+  /** S10-B1 (BR-43, DX-294): SIGTERM (then SIGKILL) the live child of `attemptId`; false when this runner holds none. */
+  cancel(attemptId: string, reason: string): boolean {
+    const stop = this.live.get(attemptId);
+    if (!stop) return false;
+    stop(reason);
+    return true;
+  }
 
   available(): boolean {
     return true;
@@ -106,6 +136,8 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
       let stderr = "";
       let killed = false;
       let settled = false;
+      let cancelReason: string | null = null; // S10-B1 (BR-43)
+      let terminating = false;
       const child = spawn(command, args, {
         cwd,
         env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C.UTF-8", LC_ALL: "C.UTF-8", PYTHONDONTWRITEBYTECODE: "1", PYTHONHASHSEED: "0" },
@@ -119,11 +151,21 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
           // already gone
         }
       };
+      // S10-B1: one terminate path for the wall limit, a cancel and a refused RUNNING report (SIGTERM, SIGKILL after the delay, once).
+      const terminate = () => {
+        if (terminating) return;
+        terminating = true;
+        killGroup("SIGTERM");
+        setTimeout(() => killGroup("SIGKILL"), this.timing.sigkillAfterMs).unref();
+      };
       const timer = setTimeout(() => {
         killed = true;
-        killGroup("SIGTERM");
-        setTimeout(() => killGroup("SIGKILL"), SIGKILL_AFTER_MS).unref();
-      }, job.budget.wall_ms + LOCAL_RUNNER_KILL_GRACE_MS);
+        terminate();
+      }, job.budget.wall_ms + this.timing.killGraceMs);
+      this.live.set(job.attempt_id, (reason) => {
+        cancelReason = cancelReason ?? reason;
+        terminate();
+      });
       child.stderr?.on("data", (chunk: Buffer) => {
         stderr = (stderr + chunk.toString("utf8")).slice(-AI_NATIVE_ANALYSIS_LIMITS.tailChars);
       });
@@ -131,6 +173,7 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        this.live.delete(job.attempt_id); // S10-B1
         try {
           await work();
         } catch (error) {
@@ -143,7 +186,13 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
           schema_version: "ai_native.analysis_result.v1", analysis_id: job.analysis_id, attempt_id: job.attempt_id, fencing_token: job.fencing_token,
           status: "RUNNING", terminal_reason: null, artifacts: [], stdout_tail: "", stderr_tail: "", usage: null, reproducibility: null,
           coverage: null, episode_set: null, failure: null,
-        }).catch(() => undefined);
+        }).catch((error: unknown) => {
+          // S10-B1 (BR-43): the attempt is already terminal (cancelled while publishing) or fenced: stop the child, its result would be refused.
+          if ((error as { code?: unknown }).code === "ANALYSIS_RESULT_CONFLICT") {
+            cancelReason = cancelReason ?? "ATTEMPT_NOT_RUNNABLE";
+            terminate();
+          }
+        });
       });
       child.on("error", () => {
         void finish(() => this.ingest.failByControl(job.attempt_id, "FAILED", "RUNNER_SPAWN_FAILED", "The analysis worker could not be started.", "TERMINAL_RESULT", stderr));
@@ -162,6 +211,11 @@ export class LocalSubprocessRunner implements AiNativeAnalysisTransport {
               return;
             }
             await this.ingest.failByControl(job.attempt_id, "FAILED", "WORKER_RESULT_INVALID", `The worker wrote a result that does not match the contract (exit ${code ?? "signal"}).`, "TERMINAL_RESULT", stderr);
+            return;
+          }
+          if (cancelReason !== null && !killed) {
+            // S10-B1 (BR-43): a cancelled child that wrote no result.
+            await this.ingest.failByControl(job.attempt_id, "CANCELLED", cancelReason, "The worker was stopped on cancel before it wrote a result.", "TERMINAL_RESULT", stderr);
             return;
           }
           if (killed) {

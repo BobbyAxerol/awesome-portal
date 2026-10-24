@@ -26,7 +26,11 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S7-B1 (DX-221): review attempt, research relation, record retraction, capsule export. */
   | "rvw" | "rel" | "rtr" | "cap"
   /* S8-B1 (DX-251): provider attempt binding (actor context), egress consent, consent revocation, session provider preference. */
-  | "acx" | "egc" | "egr" | "prf";
+  | "acx" | "egc" | "egr" | "prf"
+  /* S10-B1 (BR-78): persisted view-context selection. */
+  | "vsl"
+  /* S10-B2 (DX-295): record acceptance, core idea / invariant entry, core revision. */
+  | "rac" | "cor" | "crv";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

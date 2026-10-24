@@ -78,6 +78,20 @@ import { EVIDENCE_HUB_OPERATION_ID } from "../context/readers/evidence";
 import { AiNativeEvidenceRefSchema, AiNativeToolCardSchema, type AiNativeToolCard } from "../session.contract";
 import type { ExposureRow } from "../session.store";
 import type { RecordRetractionRow } from "./profile.repository";
+// S10-B2 (BR-31, BR-33, BR-84, DX-295): exposure facts projection, record acceptance, core idea / invariants.
+import { projectExposureFacts } from "./exposure.service";
+import type { CoreEntryRow, CoreRevisionRow, RecordAcceptanceRow } from "./profile.repository";
+import {
+  AiNativeCoreApproveResultSchema,
+  AiNativeRecordAcceptanceSchema,
+  type AiNativeCoreApproveRequest,
+  type AiNativeCoreApproveResult,
+  type AiNativeCoreEntryCreateRequest,
+  type AiNativeRecordAcceptance,
+  type AiNativeRecordAcceptRequest,
+} from "../memory/memory.contract";
+import { AiNativeMemoryError } from "../memory/memory.http";
+import { AiNativeCoreEntrySchema, AiNativeProfileCoreSchema, type AiNativeCoreEntry, type AiNativeProfileCore, type AiNativeRecordAccepted } from "../session.contract";
 
 /** At most 50 items per list per page (frozen contract). */
 export const PROFILE_PAGE_LIMIT = 50;
@@ -89,7 +103,11 @@ export type AiNativeProfileOperationId =
   | "aiNativeDecisionAcceptV1"
   /* S7-B1 (S7-4, S7-5) */
   | "aiNativeDecisionRejectV1"
-  | "aiNativeProfileRecordRetractV1";
+  | "aiNativeProfileRecordRetractV1"
+  /* S10-B2 (DX-295, BR-84) */
+  | "aiNativeProfileRecordAcceptV1"
+  | "aiNativeProfileCoreEntryCreateV1"
+  | "aiNativeProfileCoreApproveV1";
 
 export interface AiNativeProfileActor {
   actorUserId: string;
@@ -234,6 +252,64 @@ export function exposureUnitsOf(rows: readonly ExposureRow[], inheritedFrom: AiN
   return [...units.values()].slice(0, limit);
 }
 
+/** S10-B2 (BR-33, DX-295): the user projection's acceptance of an AGENT proposal. */
+export function acceptedOf(row: RecordAcceptanceRow | undefined): AiNativeRecordAccepted | null {
+  return row ? { acceptance_id: row.acceptance_id, actor_user_id: row.actor_user_id, at_utc_ms: row.at_utc_ms } : null;
+}
+
+/** S10-B2 (BR-33): an accepted AGENT proposal reads RECORDED (the stored PROPOSED body is never rewritten; the acceptance row says why). */
+export function reviewStatusOf(body: Record<string, unknown>, accepted: AiNativeRecordAccepted | null): unknown {
+  return accepted ? "RECORDED" : body.review_status;
+}
+
+/** S10-B2 (BR-84): the public form of a stored core entry. */
+export function coreEntryOf(row: CoreEntryRow): AiNativeCoreEntry {
+  return {
+    entry_id: row.entry_id,
+    workspace_id: row.workspace_id,
+    alpha_id: row.alpha_id,
+    kind: row.kind,
+    text: row.text,
+    refs: row.refs,
+    author: { actor_user_id: row.author_user_id, source: row.author_source },
+    session_id: row.session_id,
+    created_at_utc_ms: row.created_at_utc_ms,
+  };
+}
+
+/**
+ * S10-B2 (BR-84, DX-295): the core projection: the entries the current
+ * revision names, and as drafts the entries written after it (or all when
+ * there is none) that it does not name. An entry an approval left out is
+ * superseded: kept, never a draft again, never deleted.
+ */
+export function projectCore(revision: CoreRevisionRow | null, entries: readonly CoreEntryRow[], named: readonly CoreEntryRow[]): AiNativeProfileCore {
+  const byId = new Map(named.map((row) => [row.entry_id, row]));
+  const approved = new Set(revision ? [revision.core_idea_entry_id, ...revision.invariant_entry_ids].filter((id): id is string => id !== null) : []);
+  const drafts = entries.filter((row) => !approved.has(row.entry_id) && (revision === null || row.created_at_utc_ms > revision.at_utc_ms)).slice(0, 32);
+  const coreIdea = revision?.core_idea_entry_id ? byId.get(revision.core_idea_entry_id) ?? null : null;
+  return AiNativeProfileCoreSchema.parse({
+    core_revision: revision?.core_revision_id ?? null,
+    revision_seq: revision?.revision_seq ?? null,
+    core_idea: coreIdea ? coreEntryOf(coreIdea) : null,
+    invariants: (revision?.invariant_entry_ids ?? []).flatMap((id) => { const row = byId.get(id); return row ? [coreEntryOf(row)] : []; }),
+    approved_by: revision?.actor_user_id ?? null,
+    approved_at_utc_ms: revision?.at_utc_ms ?? null,
+    drafts: drafts.map(coreEntryOf),
+    absence: revision ? null : "NOT_RECORDED",
+  });
+}
+
+/** S10-B2 (BR-84): the core of one alpha read in the caller's unit (bounded: 64 newest entries, the ≤ 17 named ones). */
+export async function readCore(tx: Pick<AiNativeProfileTx, "currentCoreRevision" | "listCoreEntries" | "coreEntriesByIds">, workspaceId: string, alphaId: string)
+  : Promise<AiNativeProfileCore> {
+  const revision = await tx.currentCoreRevision(workspaceId, alphaId);
+  const entries = await tx.listCoreEntries(workspaceId, alphaId, 64);
+  const ids = revision ? [revision.core_idea_entry_id, ...revision.invariant_entry_ids].filter((id): id is string => id !== null) : [];
+  const named = ids.length > 0 ? await tx.coreEntriesByIds(workspaceId, alphaId, ids) : [];
+  return projectCore(revision, entries, named);
+}
+
 /** S7-B1 (DX-208): the tombstone every model-facing read shows instead of a retracted body (G:1247). */
 export function tombstoneOf(row: Pick<ProfileRecordRow, "record_id" | "kind">): { record_id: string; kind: ProfileRecordRow["kind"]; retracted: true } {
   return { record_id: row.record_id, kind: row.kind, retracted: true };
@@ -287,7 +363,8 @@ export class AiNativeProfileService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Optional() @Inject(AI_NATIVE_REF_ACCESS) private readonly refAccess: AiNativeRefAccess = new AdmitAllRefAccess(),
     /* S7-B1 (DX-199): the readout flag; absent (tests of S2) = off, the S2 behaviour byte for byte. */
-    @Optional() @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_READOUT"> | null = null,
+    @Optional() @Inject(CONTROL_API_CONFIG)
+    private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_READOUT"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1">> | null = null,
     /* S7-B1 (DX-205): the Hub value check of a saved lesson (scope-only evidence reader). */
     @Optional() @Inject(AI_NATIVE_FINDING_CHECK) private readonly findings: AiNativeFindingCheckPort | null = null,
     /* S7-B1 (DX-212): ancestor sources for inherited exposure units (bound to the lineage service). */
@@ -297,6 +374,11 @@ export class AiNativeProfileService {
   /** S7-B1 (DX-199): FEATURE_AI_NATIVE_READOUT (needs FEATURE_AI_NATIVE). */
   readoutEnabled(): boolean {
     return this.config?.FEATURE_AI_NATIVE === "true" && this.config.FEATURE_AI_NATIVE_READOUT === "true";
+  }
+
+  /** S10-B2 (BR-31): FEATURE_AI_NATIVE_CONTEXT_V1 decides whether exposure rows carry their facts key. */
+  contextV1Enabled(): boolean {
+    return this.config?.FEATURE_AI_NATIVE_CONTEXT_V1 === "true";
   }
 
   // ------------------------------------------------------------------ read
@@ -323,10 +405,14 @@ export class AiNativeProfileService {
       const listed = [...observations, ...assessments, ...decisions].map((row) => row.record_id);
       const retractions = widened ? await tx.retractionsOf(listed) : [];
       const unitRows = widened ? await tx.listAlphaExposures(workspaceId, alphaId, actor.actorUserId, null, 256) : [];
-      return { observations, assessments, decisions, exposures, states, revision, retractions, unitRows };
+      // S10-B2 (BR-33, BR-84): acceptances of the listed records and the core of the alpha (readout flag only).
+      const acceptances = widened ? await tx.acceptancesOf(listed) : [];
+      const core = widened ? await readCore(tx, workspaceId, alphaId) : null;
+      return { observations, assessments, decisions, exposures, states, revision, retractions, unitRows, acceptances, core };
     });
     const widened = this.readoutEnabled();
     const retractionOf = (recordId: string) => retractedOf(read.retractions.find((row) => row.record_id === recordId));
+    const acceptanceOf = (recordId: string) => acceptedOf(read.acceptances.find((row) => row.record_id === recordId)); // S10-B2
 
     let dropped = 0;
     const keep = <T>(value: T | null): value is T => {
@@ -342,14 +428,18 @@ export class AiNativeProfileService {
     const decisionRows = read.decisions.slice(0, PROFILE_PAGE_LIMIT);
     const exposureRows = read.exposures.slice(0, EXPOSURE_PAGE_LIMIT);
     // S7-B1: the readout flag adds role / check / retracted to observations, retracted to assessments, and the derived decision fields.
+    // S10-B2 (BR-33): with the readout flag an accepted AGENT proposal reads RECORDED and carries its acceptance.
     const observations = observationRows.map((row) => parseOr(AiNativeObservationSchema, widened
-      ? { ...row.body, role: row.body.role ?? "FINDING", check: valueCheckOf(row.body), retracted: retractionOf(row.record_id) } : row.body)).filter(keep) as AiNativeObservation[];
+      ? { ...row.body, role: row.body.role ?? "FINDING", check: valueCheckOf(row.body), retracted: retractionOf(row.record_id),
+        review_status: reviewStatusOf(row.body, acceptanceOf(row.record_id)), accepted: acceptanceOf(row.record_id) } : row.body)).filter(keep) as AiNativeObservation[];
     const assessments = assessmentRows.map((row) => parseOr(AiNativeAssessmentSchema, widened
-      ? { ...row.body, retracted: retractionOf(row.record_id) } : row.body)).filter(keep) as AiNativeAssessment[];
+      ? { ...row.body, retracted: retractionOf(row.record_id), review_status: reviewStatusOf(row.body, acceptanceOf(row.record_id)), accepted: acceptanceOf(row.record_id) }
+      : row.body)).filter(keep) as AiNativeAssessment[];
     const currentAccepted = read.revision?.decision_id ?? null;
     const decisions = decisionRows.map((row) => projectDecision(row, read.states,
       widened ? { currentAcceptedDecisionId: currentAccepted, retracted: retractionOf(row.record_id) } : undefined)).filter(keep) as AiNativeDecision[];
-    const exposures = exposureRows.map((row) => parseOr(AiNativeExposureSchema, row)).filter(keep) as AiNativeExposure[];
+    // S10-B2 (BR-31): the facts key only with context v1 on (off = the S2 exposure rows byte for byte).
+    const exposures = exposureRows.map((row) => parseOr(AiNativeExposureSchema, projectExposureFacts(row, this.contextV1Enabled()))).filter(keep) as AiNativeExposure[];
 
     const next: ProfileCursorPayload = { v: 1, a: alphaId };
     const lastRecord = (rows: ProfileRecordRow[]) => rows[rows.length - 1];
@@ -400,8 +490,11 @@ export class AiNativeProfileService {
       limits: live.filter((item) => item.role === "LIMIT").map((item) => item.record_id),
       exposure_units: exposureUnitsOf(read.unitRows),
       inherited_exposures: inherited,
+      ...(read.core ? { core: read.core } : {}), // S10-B2 (BR-84)
     };
-    const widenedEtag = `"an-profile-${sha256Digest([facts, read.retractions.map((row) => row.retraction_id), widenedBody.exposure_units, inherited]).slice(7, 39)}"`;
+    // S10-B2: acceptances and the core move the tag (they are part of the widened body).
+    const widenedEtag = `"an-profile-${sha256Digest([facts, read.retractions.map((row) => row.retraction_id), widenedBody.exposure_units, inherited,
+      read.acceptances.map((row) => row.acceptance_id), read.core]).slice(7, 39)}"`;
     return { body: { ...widenedBody, etag: widenedEtag }, etag: widenedEtag };
   }
 
@@ -642,6 +735,113 @@ export class AiNativeProfileService {
     });
   }
 
+  // ------------------------------------------------------------ S10-B2 writes (DX-295, BR-33, BR-84)
+
+  /**
+   * S10-B2 `POST /profile-records/{id}/accept` (BR-33, DX-295): the owner of
+   * the agent's session promotes one AGENT `PROPOSED` observation or
+   * assessment to `RECORDED` by appending one acceptance row (the body is
+   * never rewritten). A decision has its own accept; a USER record, a
+   * retracted or already accepted one is 409 `RECORD_NOT_ACCEPTABLE`. The
+   * cited refs must still pass the ref access port (422 otherwise).
+   */
+  async acceptRecord(actor: AiNativeProfileActor, workspaceId: string, recordId: string, request: AiNativeRecordAcceptRequest): Promise<AiNativeRecordAcceptance> {
+    if (!this.readoutEnabled()) throw readoutNotEnabled();
+    const { idempotency_key: key, ...body } = request;
+    return this.command(actor, workspaceId, "aiNativeProfileRecordAcceptV1", recordId, body, key, AiNativeRecordAcceptanceSchema, async (tx, now) => {
+      const record = await tx.getRecord(recordId);
+      if (!record || record.workspace_id !== workspaceId) throw notReadable();
+      await this.assertAlphaReadable(actor.actorUserId, workspaceId, record.alpha_id);
+      const notAcceptable = (message: string) => new AiNativeError("RECORD_NOT_ACCEPTABLE", message, 409);
+      if (record.kind === "DECISION") throw notAcceptable("A decision is accepted through its own decision acceptance.");
+      if (record.author_source !== "AGENT" || record.body.review_status !== "PROPOSED") throw notAcceptable("Only an agent proposal can be accepted.");
+      const session = record.session_id ? await tx.sessionFacts(record.session_id) : null;
+      if (!session || session.owner_user_id !== actor.actorUserId || session.workspace_id !== workspaceId) throw notAcceptable("Only the owner of the agent's session accepts its proposals.");
+      if ((await tx.retractionsOf([recordId])).length > 0) throw notAcceptable("A retracted proposal cannot be accepted.");
+      if ((await tx.acceptancesOf([recordId])).length > 0) throw notAcceptable("This proposal was already accepted.");
+      const refs = (record.body.refs as AiNativeProfileRef[] | undefined) ?? [];
+      await this.resolveRefs(tx, actor.actorUserId, workspaceId, { alphaId: record.alpha_id, runId: record.run_id, sessionId: record.session_id, refs });
+      const acceptance = AiNativeRecordAcceptanceSchema.parse({
+        schema_version: "ai_native.record_acceptance.v1",
+        acceptance_id: newAiNativeId("rac"),
+        record_id: recordId,
+        actor_user_id: actor.actorUserId,
+        at_utc_ms: now,
+      });
+      await tx.insertAcceptance({ acceptance_id: acceptance.acceptance_id, workspace_id: workspaceId, record_id: recordId, actor_user_id: actor.actorUserId, at_utc_ms: now });
+      return { result: acceptance, target: recordId };
+    }, "APPLY_WORKSPACE");
+  }
+
+  /**
+   * S10-B2 `POST /profiles/{alphaId}/core-entries` (BR-84): one USER draft core
+   * idea or invariant; nothing reads it as a profile fact until an approval
+   * names it. Refs resolve like a record's (cited session the actor's own).
+   */
+  async createCoreEntry(actor: AiNativeProfileActor, workspaceId: string, alphaId: string, request: AiNativeCoreEntryCreateRequest): Promise<AiNativeCoreEntry> {
+    if (!this.readoutEnabled()) throw readoutNotEnabled();
+    const { idempotency_key: key, ...body } = request;
+    return this.command(actor, workspaceId, "aiNativeProfileCoreEntryCreateV1", alphaId, body, key, AiNativeCoreEntrySchema, async (tx, now) => {
+      await this.assertAlphaReadable(actor.actorUserId, workspaceId, alphaId);
+      await this.resolveRefs(tx, actor.actorUserId, workspaceId, { alphaId, runId: null, sessionId: body.session_id, refs: body.refs });
+      const row: CoreEntryRow = {
+        entry_id: newAiNativeId("cor"),
+        workspace_id: workspaceId,
+        alpha_id: alphaId,
+        kind: body.kind,
+        text: body.text,
+        refs: body.refs,
+        author_user_id: actor.actorUserId,
+        author_source: "USER",
+        session_id: body.session_id,
+        created_at_utc_ms: now,
+      };
+      await tx.insertCoreEntry(row);
+      return { result: AiNativeCoreEntrySchema.parse(coreEntryOf(row)), target: row.entry_id };
+    });
+  }
+
+  /**
+   * S10-B2 `POST /profiles/{alphaId}/core/approve` (BR-84, DX-295): the user
+   * approves the whole core set against the revision read (CAS: 409
+   * `CORE_REVISION_CONFLICT` with the current revision otherwise); one gapless
+   * revision row, nothing updated. Every named entry must be an entry of this
+   * alpha of the right kind (422 `CORE_ENTRY_INVALID` with its field path).
+   */
+  async approveCore(actor: AiNativeProfileActor, workspaceId: string, alphaId: string, request: AiNativeCoreApproveRequest): Promise<AiNativeCoreApproveResult> {
+    if (!this.readoutEnabled()) throw readoutNotEnabled();
+    const { idempotency_key: key, ...body } = request;
+    return this.command(actor, workspaceId, "aiNativeProfileCoreApproveV1", alphaId, body, key, AiNativeCoreApproveResultSchema, async (tx, now) => {
+      await this.assertAlphaReadable(actor.actorUserId, workspaceId, alphaId);
+      const current = await tx.currentCoreRevision(workspaceId, alphaId);
+      if ((current?.core_revision_id ?? null) !== body.expected_core_revision) {
+        throw new AiNativeMemoryError("CORE_REVISION_CONFLICT", "The core idea or invariants changed since they were read; read them again and approve.", 409,
+          { current_core_revision: current?.core_revision_id ?? null });
+      }
+      const ids = [...(body.core_idea_entry_id ? [body.core_idea_entry_id] : []), ...body.invariant_entry_ids];
+      const named = ids.length > 0 ? await tx.coreEntriesByIds(workspaceId, alphaId, ids) : [];
+      const invalid = (path: string) => new AiNativeMemoryError("CORE_ENTRY_INVALID", "A named entry is not a core entry of this alpha of that kind; nothing was approved.", 422,
+        { field_path: path });
+      if (body.core_idea_entry_id && named.find((row) => row.entry_id === body.core_idea_entry_id)?.kind !== "CORE_IDEA") throw invalid("core_idea_entry_id");
+      for (const [index, id] of body.invariant_entry_ids.entries()) {
+        if (named.find((row) => row.entry_id === id)?.kind !== "INVARIANT") throw invalid(`invariant_entry_ids[${index}]`);
+      }
+      const revision: CoreRevisionRow = {
+        core_revision_id: newAiNativeId("crv"),
+        workspace_id: workspaceId,
+        alpha_id: alphaId,
+        revision_seq: (current?.revision_seq ?? 0) + 1,
+        core_idea_entry_id: body.core_idea_entry_id,
+        invariant_entry_ids: body.invariant_entry_ids,
+        actor_user_id: actor.actorUserId,
+        at_utc_ms: now,
+      };
+      await tx.insertCoreRevision(revision);
+      const entries = await tx.listCoreEntries(workspaceId, alphaId, 64);
+      return { result: AiNativeCoreApproveResultSchema.parse({ schema_version: "ai_native.profile_core_approve.v1", core: projectCore(revision, entries, named) }), target: alphaId };
+    }, "APPLY_WORKSPACE");
+  }
+
   /**
    * S7-B1 (DX-206, DX-208) `profiles.read`: the model-facing profile of a
    * pinned alpha. Retracted records are tombstones (id, kind, retracted)
@@ -653,6 +853,8 @@ export class AiNativeProfileService {
     records: Array<Record<string, unknown>>;
     present_values: boolean;
     truncated: boolean;
+    /* S10-B2 (BR-84): the approved core only (drafts are not profile facts, G:1247); absent with the readout flag off. */
+    core?: Pick<AiNativeProfileCore, "core_revision" | "core_idea" | "invariants" | "absence">;
   }> {
     return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", async (tx) => {
       await this.assertAlphaReadable(actor.actorUserId, workspaceId, alphaId);
@@ -666,6 +868,10 @@ export class AiNativeProfileService {
       const retracted = new Set((await tx.retractionsOf(kept.map((row) => row.record_id))).map((row) => row.record_id));
       const states = await tx.decisionStates(kept.filter((row) => row.kind === "DECISION").map((row) => row.record_id));
       const revision = await tx.currentRevision(workspaceId, alphaId);
+      // S10-B2 (BR-33, BR-84): an accepted proposal reads RECORDED; the approved core idea / invariants travel first (drafts never do).
+      const widened = this.readoutEnabled();
+      const acceptances = widened ? await tx.acceptancesOf(kept.map((row) => row.record_id)) : [];
+      const core = widened ? await readCore(tx, workspaceId, alphaId) : null;
       let present = false;
       const records = kept.map((row): Record<string, unknown> => {
         if (retracted.has(row.record_id)) return tombstoneOf(row);
@@ -674,9 +880,12 @@ export class AiNativeProfileService {
           return decision ? { ...decision } : tombstoneOf(row);
         }
         if (row.kind === "OBSERVATION" && (row.body.value as { state?: string } | null)?.state === "PRESENT") present = true;
-        return row.kind === "OBSERVATION" ? { ...row.body, role: row.body.role ?? "FINDING", check: valueCheckOf(row.body) } : { ...row.body };
+        const accepted = acceptedOf(acceptances.find((item) => item.record_id === row.record_id)); // S10-B2
+        const status = widened ? { review_status: reviewStatusOf(row.body, accepted) } : {};
+        return row.kind === "OBSERVATION" ? { ...row.body, role: row.body.role ?? "FINDING", check: valueCheckOf(row.body), ...status } : { ...row.body, ...status };
       });
-      return { profile_revision: revision?.profile_revision ?? null, records, present_values: present, truncated };
+      const approved = core ? { core: { core_revision: core.core_revision, core_idea: core.core_idea, invariants: core.invariants, absence: core.absence } } : {};
+      return { profile_revision: revision?.profile_revision ?? null, records, present_values: present, truncated, ...approved };
     });
   }
 

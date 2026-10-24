@@ -150,7 +150,10 @@ function compactionContent(block: ContextDeliveryBlockV1, sources: RenderSources
 }
 
 function currentTaskContent(sources: RenderSources): string {
-  return canonicalJson({ turns: sources.retained.map((turn) => ({ role: turn.role, text: turn.text })), message: sources.currentMessage });
+  // S10-B1 (BR-78): the UI selection the planner recorded with the plan (ids only); absent → the S8 content byte for byte.
+  const selection = (sources.contextPlan as { ui_selection?: unknown } | null)?.ui_selection;
+  return canonicalJson({ turns: sources.retained.map((turn) => ({ role: turn.role, text: turn.text })), message: sources.currentMessage,
+    ...(selection ? { ui_selection: selection } : {}) });
 }
 
 /**

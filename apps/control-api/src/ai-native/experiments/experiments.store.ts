@@ -425,6 +425,24 @@ export interface AiNativeExperimentsTx {
   experimentOrdinal(workspaceId: string, experimentId: string): Promise<number | null>;
   /** Every command of any revision of an experiment that linked a run (deliberate rerun facts, UXB-T050). */
   linkedRunsOfExperiment(experimentId: string): Promise<Array<{ command_id: string; requested_spec_digest: string; run_id: string }>>;
+
+  /* S10-B1 (BR-78, migration 157): persisted view-context selections, append-only, gapless seq per (session, view context). */
+  insertViewSelection(row: ViewSelectionRow): Promise<void>;
+  /** The newest selection of one view context of a session, or, with `viewContextId` null, of the whole session. */
+  latestViewSelection(sessionId: string, viewContextId: string | null): Promise<ViewSelectionRow | null>;
+}
+
+/** S10-B1 (BR-78): one persisted view-context selection; both ids null = the selection was cleared. */
+export interface ViewSelectionRow {
+  selection_id: string;
+  workspace_id: string;
+  session_id: string;
+  view_context_id: string;
+  seq: number;
+  experiment_id: string | null;
+  node_id: string | null;
+  actor_user_id: string;
+  created_at_utc_ms: number;
 }
 
 export interface AiNativeExperimentsStore {

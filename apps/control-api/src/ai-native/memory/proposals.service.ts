@@ -24,6 +24,11 @@ import { AiNativeError } from "../ai-native.error";
 import { AiNativeClock } from "../clock";
 import { newAiNativeId } from "../ids";
 import { AiNativeFindingRefused, assertDecisionEvidence, profileRecordRow } from "../profile/profile.service";
+// S10-B2 (BR-33): the S9 ref access and receipt read-time checks on agent writes.
+import { receiptCardMatches } from "../profile/profile.service";
+import { AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "../context/ref-access";
+import { refKey } from "../context/manifest";
+import { AiNativeToolCardSchema, type AiNativeProfileRef } from "../session.contract";
 import { AiNativeProfileConcurrentWrite } from "../profile/profile.repository";
 import {
   AiNativeAssessmentSchema,
@@ -41,6 +46,40 @@ import { alphaRecordFacts, receiptRunIdsOf, recentSessionEvents, sessionHasExper
 import { AI_NATIVE_MEMORY_READ_LIMITS, AI_NATIVE_MEMORY_STORE, type AiNativeMemoryStore, type ReviewAttemptRow } from "./memory.store";
 import { passedChecks, preCheck, supportCheck, valueCheck, type FindingFacts, type FindingRefusal, type FindingSubmission } from "./findings";
 import type { DecisionsProposeArguments, MemoryObservationArgument, ObservationsProposeArguments, ReviewsSubmitArguments } from "./memory.tools.args";
+
+// ------------------------------------------------------------ S10-B2 (BR-33) cited refs of an agent write
+
+const AGENT_REF_REFUSED = "A cited reference is not readable here or its read time matches no receipt of this session; nothing was saved.";
+
+/** One ref an agent write cites, with its argument path (and, for an observation's first ref, the observation's run). */
+interface CitedRef {
+  path: string;
+  ref: AiNativeProfileRef;
+  runId: string | null;
+  runIdPath: string;
+}
+
+function citedRefsOf(observations: readonly MemoryObservationArgument[], decisionRefs: readonly AiNativeProfileRef[]): CitedRef[] {
+  return [
+    ...observations.flatMap((observation, index) => observation.refs.map((ref, position) => ({ path: `observations[${index}].refs[${position}]`, ref,
+      runId: position === 0 ? observation.run_id : null, runIdPath: `observations[${index}].run_id` }))),
+    ...decisionRefs.map((ref, position) => ({ path: `decision.refs[${position}]`, ref, runId: null, runIdPath: "" })),
+  ];
+}
+
+/**
+ * S10-B2 (BR-33, S9 BR-32): inside the write unit, every cited ref with a read time must match a READ_RECEIPT / EVIDENCE
+ * card persisted in the live session (operation, read time, stated keys); otherwise the typed refusal and nothing is saved.
+ */
+async function assertReceiptsOfSession(unit: { profile: { persistedReceiptCards(sessionId: string, readAtUtcMs: readonly number[]): Promise<Array<Record<string, unknown>>> } },
+  sessionId: string, cited: readonly CitedRef[]): Promise<void> {
+  const timed = cited.filter((item) => item.ref.receipt_read_at_utc_ms !== null);
+  if (timed.length === 0) return;
+  const raw = await unit.profile.persistedReceiptCards(sessionId, [...new Set(timed.map((item) => item.ref.receipt_read_at_utc_ms as number))]);
+  const cards = raw.map((item) => AiNativeToolCardSchema.safeParse(item)).flatMap((parsed) => (parsed.success ? [parsed.data] : []));
+  const first = timed.find((item) => !cards.some((card) => receiptCardMatches(item.ref, card)));
+  if (first) throw refused({ code: "FINDING_REF_NOT_RESOLVABLE", check: "REF_RESOLVABLE", field_path: first.path, message: AGENT_REF_REFUSED });
+}
 
 /** The live turn a memory tool runs in (from the gateway's tool context, never from arguments). */
 export interface MemoryToolScope {
@@ -79,6 +118,8 @@ export class AiNativeMemoryProposalsService {
     @Optional() @Inject(AI_NATIVE_FINDING_CHECK) private readonly findings: AiNativeFindingCheckPort | null = null,
     @Optional() @Inject(CONTROL_API_CONFIG)
     private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_READOUT" | "FEATURE_AI_NATIVE_REVIEWS"> | null = null,
+    /* S10-B2 (BR-33): the S9 ref access binding (ReaderRefAccess under the readout flag); absent = the S7 checks only. */
+    @Optional() @Inject(AI_NATIVE_REF_ACCESS) private readonly refAccess: AiNativeRefAccess | null = null,
   ) {}
 
   readoutEnabled(): boolean {
@@ -112,11 +153,14 @@ export class AiNativeMemoryProposalsService {
     ];
     const submission: FindingSubmission = { observations: args.observations, assessment: args.assessment, decision: args.decision, lineRefs };
     const { passed, checks } = await this.check(scope, submission, read.facts);
+    const cited = citedRefsOf(args.observations, args.decision?.refs ?? []); // S10-B2 (BR-33)
+    await this.assertRefsReadable(scope, args.alpha_id, cited);
     const now = this.clock.now();
     try {
       return await this.store.withActor(unitScope, "write", async (unit) => {
         const attempt = await unit.memory.getReviewAttempt(read.attempt.review_id);
         if (!attempt || (await unit.memory.reviewOutputsOf([attempt.review_id])).length > 0) throw alreadySubmitted();
+        await assertReceiptsOfSession(unit, scope.sessionId, cited); // S10-B2 (BR-33)
         const written = await this.writeRecords(unit, scope, args.alpha_id, args.observations, passed, now);
         let assessmentId: string | null = null;
         if (args.assessment) {
@@ -187,8 +231,11 @@ export class AiNativeMemoryProposalsService {
         await sessionHasExperiment(unit.experiments, scope.workspaceId, scope.sessionId)));
     const submission: FindingSubmission = { observations: [args.observation], assessment: null, decision: null, lineRefs: [] };
     const { passed, checks } = await this.check(scope, submission, read.facts);
+    const cited = citedRefsOf([args.observation], []); // S10-B2 (BR-33)
+    await this.assertRefsReadable(scope, args.alpha_id, cited);
     const now = this.clock.now();
     return this.store.withActor(unitScope, "write", async (unit) => {
+      await assertReceiptsOfSession(unit, scope.sessionId, cited); // S10-B2 (BR-33)
       const [written] = await this.writeRecords(unit, scope, args.alpha_id, [args.observation], passed, now);
       return {
         card: AiNativeMemoryProposalCardSchema.parse({ kind: "MEMORY_PROPOSAL", records: [{ record_id: written.record_id, kind: "OBSERVATION", review_status: "PROPOSED", state: null }],
@@ -216,8 +263,11 @@ export class AiNativeMemoryProposalsService {
     const submission: FindingSubmission = { observations: [], assessment: null, decision: { decision: args.decision, rationale: args.rationale, refs: args.refs }, lineRefs: [] };
     const pre = preCheck(submission, read.facts);
     if (pre.refusal) throw refused(pre.refusal);
+    const cited = citedRefsOf([], args.refs); // S10-B2 (BR-33)
+    await this.assertRefsReadable(scope, args.alpha_id, cited);
     const now = this.clock.now();
     return this.store.withActor(unitScope, "write", async (unit) => {
+      await assertReceiptsOfSession(unit, scope.sessionId, cited); // S10-B2 (BR-33)
       const decisionId = await this.writeDecision(unit, scope, args, now);
       return {
         card: AiNativeMemoryProposalCardSchema.parse({ kind: "MEMORY_PROPOSAL", records: [{ record_id: decisionId, kind: "DECISION", review_status: "PROPOSED", state: "PROPOSED" }],
@@ -230,6 +280,25 @@ export class AiNativeMemoryProposalsService {
   }
 
   // ------------------------------------------------------------------ helpers
+
+  /**
+   * S10-B2 (BR-33, S9 BR-29): every run / alpha an agent write cites that is not pinned in the live turn must pass the
+   * ref access port now (scope-only readers, outside any transaction); a denied ref is the existing typed refusal, nothing saved.
+   */
+  private async assertRefsReadable(scope: MemoryToolScope, alphaId: string, cited: readonly CitedRef[]): Promise<void> {
+    if (!this.refAccess) return;
+    const pinned = new Set(scope.pinnedRefs.map(refKey));
+    const open = [{ path: "alpha_id", ref: { ref_kind: "ALPHA" as const, ref: alphaId } }, ...cited.flatMap((item) => [
+      ...(item.ref.ref.run_id !== undefined ? [{ path: item.path, ref: { ref_kind: "RUN" as const, ref: item.ref.ref.run_id } }] : []),
+      ...(item.ref.ref.alpha_id !== undefined ? [{ path: item.path, ref: { ref_kind: "ALPHA" as const, ref: item.ref.ref.alpha_id } }] : []),
+    ]), ...cited.flatMap((item) => (item.runId ? [{ path: item.runIdPath, ref: { ref_kind: "RUN" as const, ref: item.runId } }] : []))]
+      .filter((item) => !pinned.has(refKey(item.ref)));
+    if (open.length === 0) return;
+    const denied = await this.refAccess.deniedRefs({ actorUserId: scope.actorUserId, workspaceId: scope.workspaceId,
+      refs: [...new Map(open.map((item) => [refKey(item.ref), item.ref])).values()] });
+    const first = open.find((item) => denied.has(refKey(item.ref)));
+    if (first) throw refused({ code: "FINDING_REF_NOT_RESOLVABLE", check: "REF_RESOLVABLE", field_path: first.path, message: AGENT_REF_REFUSED });
+  }
 
   private assertReadout(): void {
     if (!this.readoutEnabled()) throw new AiNativeError("AI_NATIVE_READOUT_NOT_ENABLED", "The readout and agent proposals are not enabled in this deployment; nothing was saved.", 404);

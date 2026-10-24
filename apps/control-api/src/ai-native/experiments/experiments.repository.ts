@@ -83,6 +83,9 @@ const T = {
   revocations: "ai_native.approval_revocations",
   pacing: "ai_native.dispatch_pacing_receipts",
   cancels: "ai_native.run_cancel_receipts",
+  /* S10-B1 (migration 157). */
+  verificationOrder: "ai_native.reuse_verification_order",
+  selections: "ai_native.view_selections",
 } as const;
 
 function pgCode(error: unknown): string {
@@ -645,14 +648,18 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
           [row.verification_id, row.workspace_id, row.experiment_id, row.plan_revision_id, row.node_key, row.run_id, row.expected_requested_spec_digest,
             row.expected_alpha_version_id, row.outcome, row.basis, JSON.stringify(row.native), row.checked_on, row.actor_user_id, row.checked_at_utc_ms],
         );
+        // S10-B1 (F9-03): the creation order of the check, in the same transaction (identity column).
+        await client.query(`INSERT INTO ${T.verificationOrder} (verification_id) VALUES ($1)`, [row.verification_id]);
       },
       latestReuseVerifications: async (workspaceId, pairs) => {
         if (pairs.length === 0) return [];
+        // S10-B1 (F9-03): a same-millisecond tie follows creation order; a row checked before migration 157 has none (NULLS LAST, then the id).
         return (await many(`SELECT DISTINCT ON (v.run_id, v.expected_requested_spec_digest) v.*
             FROM ${T.verifications} v
             JOIN unnest($2::text[], $3::text[]) AS p(run_id, digest) ON p.run_id = v.run_id AND p.digest = v.expected_requested_spec_digest
+            LEFT JOIN ${T.verificationOrder} o ON o.verification_id = v.verification_id
            WHERE v.workspace_id = $1
-           ORDER BY v.run_id, v.expected_requested_spec_digest, v.checked_at_utc_ms DESC, v.verification_id DESC`,
+           ORDER BY v.run_id, v.expected_requested_spec_digest, v.checked_at_utc_ms DESC, o.created_seq DESC NULLS LAST, v.verification_id DESC`,
         [workspaceId, pairs.map((pair) => pair.run_id), pairs.map((pair) => pair.requested_spec_digest)])).map(verificationFromDb);
       },
       insertControl: async (row) => {
@@ -756,6 +763,25 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
             JOIN ${T.states} s ON s.command_id = c.command_id AND s.run_id IS NOT NULL
            WHERE a.experiment_id = $1`, [experimentId]))
           .map((row) => ({ command_id: String(row.command_id), requested_spec_digest: String(row.requested_spec_digest), run_id: String(row.run_id) })),
+
+      // ------------------------------------------------------------ S10-B1 (migration 157)
+      insertViewSelection: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.selections} (selection_id, workspace_id, session_id, view_context_id, seq, experiment_id, node_id, actor_user_id, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [row.selection_id, row.workspace_id, row.session_id, row.view_context_id, row.seq, row.experiment_id, row.node_id, row.actor_user_id, row.created_at_utc_ms],
+        );
+      },
+      latestViewSelection: async (sessionId, viewContextId) => {
+        const row = viewContextId === null
+          ? await one(`SELECT * FROM ${T.selections} WHERE session_id = $1 ORDER BY created_at_utc_ms DESC, seq DESC, selection_id DESC LIMIT 1`, [sessionId])
+          : await one(`SELECT * FROM ${T.selections} WHERE session_id = $1 AND view_context_id = $2 ORDER BY seq DESC LIMIT 1`, [sessionId, viewContextId]);
+        return row ? {
+          selection_id: String(row.selection_id), workspace_id: String(row.workspace_id), session_id: String(row.session_id), view_context_id: String(row.view_context_id),
+          seq: Number(row.seq), experiment_id: row.experiment_id === null ? null : String(row.experiment_id), node_id: row.node_id === null ? null : String(row.node_id),
+          actor_user_id: String(row.actor_user_id), created_at_utc_ms: Number(row.created_at_utc_ms),
+        } : null;
+      },
     };
   }
 }

@@ -71,6 +71,9 @@ export const AiNativeAnalysisJobBarsSchema = z.object({
   next_cursor: AiNativeBarsCursorSchema.nullable(),
   /** sha256 of the canonical JSON of `bars` (sorted keys, no whitespace, UTF-8). */
   digest: AiNativeDigestSchema,
+  // S10-C1 (BR-42, F6-02): additive optional; jobs issued before S10 have no read time.
+  /** When the control-api finished reading `bars` (UTC ms); a rerun of the same binding reads again and gets a new time. */
+  as_of_utc_ms: UtcMs.optional(),
 }).strict();
 
 /** Hard limits of one attempt as the worker must enforce them (V11 §19.2, DX-98). */
@@ -149,8 +152,14 @@ export const AiNativeAnalysisArtifactOutSchema = z.object({
   coverage: AiNativeCoverageSchema,
   truncated: z.boolean(),
   not_persisted_reason: AiNativeReasonCodeSchema.nullable(),
+  // S10-C1 (BR-42, F6-03): additive optional; results written before S10 have no count.
+  /** Rows the output cap cut (STAGED: rows not in the file; truncated INLINE: rows past the inline prefix); never on NOT_PERSISTED. */
+  rows_dropped: Count.optional(),
 }).strict().superRefine((value, context) => {
   const issue = (message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: ["storage"], message });
+  // S10-C1 (F6-03)
+  if (value.rows_dropped !== undefined && value.storage === "NOT_PERSISTED") issue("a NOT_PERSISTED artifact has a reason and nothing else");
+  if (value.rows_dropped !== undefined && value.rows_dropped > 0 && !value.truncated) issue("an artifact that dropped rows is truncated");
   if (value.storage === "INLINE" && (value.inline_rows === null || value.staged_ref !== null || value.digest === null || value.size_bytes === null)) {
     issue("an INLINE artifact carries its rows, digest and size and no staged file");
   }

@@ -67,6 +67,12 @@ import {
   AiNativeResearchLineageGetV1RequestSchema,
 } from "../memory/memory.contract";
 import { AiNativeReadoutEnabledGuard, assertMemoryMutation, memoryDetailsOf } from "../memory/memory.http";
+// S10-B2 (DX-295, BR-33, BR-84)
+import {
+  AiNativeProfileCoreApproveV1RequestSchema,
+  AiNativeProfileCoreEntryCreateV1RequestSchema,
+  AiNativeProfileRecordAcceptV1RequestSchema,
+} from "../memory/memory.contract";
 
 interface AiNativeProfileHttpRequest extends FastifyRequest {
   portalUser: PortalUser;
@@ -237,6 +243,41 @@ export class AiNativeProfileMemoryController {
     const parsed = AiNativeProfileRecordRetractV1RequestSchema.safeParse(body);
     if (!parsed.success) invalid();
     return this.profiles.retractRecord({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, rawRecordId, parsed.data);
+  }
+
+  /** S10-B2 (BR-33, DX-295): the owner of the agent's session accepts one AGENT proposal (append-only acceptance row). */
+  @Post("profile-records/:recordId/accept")
+  @HttpCode(200)
+  async acceptRecord(@Req() request: AiNativeProfileHttpRequest, @Param("recordId") rawRecordId: string, @Body() body: unknown) {
+    assertMemoryMutation(request, this.config);
+    if (!AiNativeProfileRecordIdSchema.safeParse(rawRecordId).success) invalid();
+    const parsed = AiNativeProfileRecordAcceptV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.profiles.acceptRecord({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, rawRecordId, parsed.data);
+  }
+
+  /** S10-B2 (BR-84): one draft core idea or invariant (not a profile fact until approved). */
+  @Post("profiles/:alphaId/core-entries")
+  @HttpCode(201)
+  async createCoreEntry(@Req() request: AiNativeProfileHttpRequest, @Param("alphaId") rawAlphaId: string, @Body() body: unknown) {
+    assertMemoryMutation(request, this.config);
+    const alphaId = AiNativeAlphaIdSchema.safeParse(rawAlphaId);
+    if (!alphaId.success) invalid();
+    const parsed = AiNativeProfileCoreEntryCreateV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.profiles.createCoreEntry({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, alphaId.data, parsed.data);
+  }
+
+  /** S10-B2 (BR-84, DX-295): approve the whole core set against the revision read (CAS). */
+  @Post("profiles/:alphaId/core/approve")
+  @HttpCode(200)
+  async approveCore(@Req() request: AiNativeProfileHttpRequest, @Param("alphaId") rawAlphaId: string, @Body() body: unknown) {
+    assertMemoryMutation(request, this.config);
+    const alphaId = AiNativeAlphaIdSchema.safeParse(rawAlphaId);
+    if (!alphaId.success) invalid();
+    const parsed = AiNativeProfileCoreApproveV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    return this.profiles.approveCore({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, alphaId.data, parsed.data);
   }
 
   /** S7-6 (DX-210): research edges derived on read; the registry lifecycle verbatim and apart. */

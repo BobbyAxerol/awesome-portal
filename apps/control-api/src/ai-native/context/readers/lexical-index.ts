@@ -47,7 +47,8 @@ import { RESEARCH_DB_RUNTIME_ROLE } from "../../../research/contracts";
 import { ResearchRunLibraryQuerySchema, ResearchRunLibraryResponseSchema } from "../../../research/run-library.contract";
 import { ResearchRunLibraryService } from "../../../research/run-library.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
-import { CONTROL_API_POOL } from "../../../tokens";
+import { CONTROL_API_CONFIG, CONTROL_API_POOL } from "../../../tokens";
+import type { ControlApiConfig } from "../../../config"; // S10-B2 (F5-02)
 import { AiNativeClock } from "../../clock";
 import { newAiNativeId } from "../../ids";
 import { readResearchFixture } from "./paging";
@@ -105,6 +106,11 @@ export interface LexicalIndexStore {
   insertBuild(build: LexicalBuild, entries: readonly LexicalEntry[], builtBy: string): Promise<void>;
   /** Entries of that build (and workspace) whose lower-cased text contains every token; at most `limit`. */
   candidates(workspaceId: string, buildId: string, tokens: readonly string[], limit: number): Promise<LexicalEntry[]>;
+  /* S10-B2 (F5-02, migration 158): observed terms persisted per workspace, append-only, at most 500; optional so S2 fakes still fit. */
+  /** Append the terms not stored yet (a stored term is never rewritten); stops at the per-workspace cap. */
+  insertObservedTerms?(workspaceId: string, terms: readonly ObservedTerm[], observedAtUtcMs: number): Promise<void>;
+  /** The stored terms of the workspace, oldest first, at most `limit`. */
+  observedTerms?(workspaceId: string, limit: number): Promise<ObservedTerm[]>;
 }
 
 /** What a source snapshot yields: a fingerprint, its watermark and (on demand) the entries. */
@@ -330,6 +336,21 @@ function walkRunIds(value: unknown, visit: (runId: string, label: string | null)
 export class AiNativeLexicalMemoryStore implements LexicalIndexStore {
   readonly builds: LexicalBuild[] = [];
   readonly entries = new Map<string, Array<LexicalEntry & { workspace_id: string }>>();
+  /** S10-B2 (F5-02): observed terms per workspace in insertion order (the migration 158 key: workspace, kind, term). */
+  readonly terms = new Map<string, ObservedTerm[]>();
+
+  async insertObservedTerms(workspaceId: string, terms: readonly ObservedTerm[]): Promise<void> {
+    const own = this.terms.get(workspaceId) ?? [];
+    for (const term of terms) {
+      if (own.length >= LEXICAL_MAXIMUM_OBSERVED_TERMS) break;
+      if (!own.some((item) => item.kind === term.kind && item.term === term.term)) own.push({ ...term });
+    }
+    this.terms.set(workspaceId, own);
+  }
+
+  async observedTerms(workspaceId: string, limit: number): Promise<ObservedTerm[]> {
+    return (this.terms.get(workspaceId) ?? []).slice(0, limit).map((term) => ({ ...term }));
+  }
 
   async latestBuild(workspaceId: string): Promise<LexicalBuild | null> {
     const own = this.builds.filter((build) => build.workspace_id === workspaceId);
@@ -447,6 +468,40 @@ export class AiNativeLexicalIndexRepository implements LexicalIndexStore {
     });
   }
 
+  /* S10-B2 (F5-02, migration 158): append-only, the cap counted in the same transaction (a racing writer may pass it by a few rows; reads stop at 500). */
+  insertObservedTerms(workspaceId: string, terms: readonly ObservedTerm[], observedAtUtcMs: number): Promise<void> {
+    return this.run("write", async (client) => {
+      const counted = await client.query("SELECT count(*)::int AS n FROM ai_native.lexical_observed_terms WHERE workspace_id = $1", [workspaceId]);
+      const room = LEXICAL_MAXIMUM_OBSERVED_TERMS - Number((counted.rows[0] as { n?: unknown } | undefined)?.n ?? 0);
+      const chunk = terms.slice(0, Math.max(room, 0));
+      if (chunk.length === 0) return;
+      await client.query(
+        `INSERT INTO ai_native.lexical_observed_terms (workspace_id, kind, term, source_operation, run_id, observed_at_utc_ms)
+         SELECT $1, kind, term, source_operation, run_id, $2
+           FROM unnest($3::text[], $4::text[], $5::text[], $6::text[]) AS t(kind, term, source_operation, run_id)
+         ON CONFLICT (workspace_id, kind, term) DO NOTHING`,
+        [workspaceId, observedAtUtcMs, chunk.map((term) => term.kind), chunk.map((term) => term.term), chunk.map((term) => term.source_operation),
+          chunk.map((term) => term.run_id)],
+      );
+    });
+  }
+
+  observedTerms(workspaceId: string, limit: number): Promise<ObservedTerm[]> {
+    return this.run("read", async (client) => {
+      const result = await client.query(
+        `SELECT kind, term, source_operation, run_id FROM ai_native.lexical_observed_terms
+          WHERE workspace_id = $1 ORDER BY observed_at_utc_ms ASC, kind ASC, term ASC LIMIT $2`,
+        [workspaceId, limit],
+      );
+      return result.rows.map((row: Record<string, unknown>) => ({
+        kind: row.kind === "PARAMETER" ? "PARAMETER" as const : "REASON_CODE" as const,
+        term: String(row.term),
+        source_operation: String(row.source_operation),
+        run_id: row.run_id === null || row.run_id === undefined ? null : String(row.run_id),
+      }));
+    });
+  }
+
   candidates(workspaceId: string, buildId: string, tokens: readonly string[], limit: number): Promise<LexicalEntry[]> {
     return this.run("read", async (client) => {
       // Every token is a bound parameter matched with strpos (no LIKE pattern, nothing to escape).
@@ -519,12 +574,16 @@ export function matchScore(entry: LexicalEntry, queryTokens: readonly string[]):
 export class AiNativeLexicalIndex {
   private readonly observed = new Map<string, Map<string, ObservedTerm>>();
   private readonly building = new Map<string, Promise<LexicalBuild>>();
+  /** S10-B2 (F5-02): `kind:term` keys of each workspace already appended to the store by this process. */
+  private readonly flushed = new Map<string, Set<string>>();
 
   constructor(
     @Inject(AI_NATIVE_LEXICAL_STORE) private readonly store: LexicalIndexStore,
     @Inject(AI_NATIVE_LEXICAL_SOURCE) private readonly source: LexicalSource,
     @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember">,
     @Optional() @Inject(AiNativeClock) private readonly clock: Pick<AiNativeClock, "now"> = new AiNativeClock(),
+    /* S10-B2 (F5-02): with FEATURE_AI_NATIVE_CONTEXT_V1 on the observed terms persist per workspace; absent / off = the S2 in-process set. */
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1"> | null = null,
   ) {}
 
   get kind(): ReaderSourceKind {
@@ -550,6 +609,34 @@ export class AiNativeLexicalIndex {
     return [...(this.observed.get(workspaceId)?.values() ?? [])];
   }
 
+  /** S10-B2 (F5-02): persistence is on with context v1 and a store that keeps terms. */
+  private persistsTerms(): boolean {
+    return this.config?.FEATURE_AI_NATIVE_CONTEXT_V1 === "true" && this.store.insertObservedTerms !== undefined && this.store.observedTerms !== undefined;
+  }
+
+  /**
+   * S10-B2 (F5-02): the terms a build and its fingerprint use. With persistence
+   * the terms seen since the last flush are appended first (run before a build
+   * reads anything, after the membership check) and the stored set (≤ 500,
+   * oldest first) is the answer, so a restart keeps them; a store that cannot
+   * be reached falls back to this process's set, never to nothing.
+   */
+  private async observedFor(workspaceId: string): Promise<ObservedTerm[]> {
+    if (!this.persistsTerms()) return this.observedOf(workspaceId);
+    const done = this.flushed.get(workspaceId) ?? new Set<string>();
+    const pending = this.observedOf(workspaceId).filter((term) => !done.has(`${term.kind}:${term.term}`));
+    try {
+      if (pending.length > 0) {
+        await this.store.insertObservedTerms!(workspaceId, pending, this.clock.now());
+        for (const term of pending) done.add(`${term.kind}:${term.term}`);
+        this.flushed.set(workspaceId, done);
+      }
+      return await this.store.observedTerms!(workspaceId, LEXICAL_MAXIMUM_OBSERVED_TERMS);
+    } catch {
+      return this.observedOf(workspaceId);
+    }
+  }
+
   /**
    * Make sure a usable build exists for the workspace: build when there is
    * none, rebuild when the fingerprint moved or the build is too old (at most
@@ -560,7 +647,7 @@ export class AiNativeLexicalIndex {
     const scope = { workspaceId: input.workspaceId, actorUserId: input.actorUserId };
     const latest = await this.store.latestBuild(input.workspaceId);
     const probe = await this.source.probe(scope, input.signal);
-    const fingerprint = lexicalFingerprint(probe.fingerprintInput, this.observedOf(input.workspaceId));
+    const fingerprint = lexicalFingerprint(probe.fingerprintInput, await this.observedFor(input.workspaceId)); // S10-B2 (F5-02)
     const now = this.clock.now();
     const moved = latest === null || latest.source_revision !== fingerprint || latest.source_kind !== this.source.kind
       || now - latest.built_at_utc_ms > LEXICAL_MAXIMUM_BUILD_AGE_MS;
@@ -580,7 +667,7 @@ export class AiNativeLexicalIndex {
       await assertReaderMember(this.workspaces, input);
       const scope = { workspaceId: input.workspaceId, actorUserId: input.actorUserId };
       const snapshot = await this.source.snapshot(scope, input.signal);
-      const observed = this.observedOf(input.workspaceId);
+      const observed = await this.observedFor(input.workspaceId); // S10-B2 (F5-02)
       const collector = new LexicalEntryCollector();
       for (const entry of snapshot.entries) {
         collector.add(entry.kind, entry.entry_key.slice(entry.entry_key.indexOf(":") + 1), [entry.text], entry.source_operation,

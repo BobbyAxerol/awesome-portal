@@ -26,7 +26,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
@@ -44,6 +44,7 @@ import {
   type ArtifactManifestRow,
   type AttemptStateRow,
 } from "./analysis.store";
+import { AiNativeAnalysisEvents } from "./analysis.events"; // S10-B1 (BR-40)
 import { AiNativeAnalysisGovernor } from "./governor.service";
 
 /** Repository root (same depth from src/ and dist/), for relative worker / artifact paths. */
@@ -91,7 +92,14 @@ export class AiNativeAnalysisIngestService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: IngestConfig,
     @Inject(AiNativeAnalysisWakeup) private readonly wakeup: AiNativeAnalysisWakeup,
+    /* S10-B1 (BR-40): the attempt transition announcer; absent → no event (the S9 behaviour). */
+    @Optional() @Inject(AiNativeAnalysisEvents) private readonly events: AiNativeAnalysisEvents | null = null,
   ) {}
+
+  /** S10-B1 (BR-40): announce an attempt row that committed elsewhere (create, rerun, lease sweep, cancel); never throws. */
+  async announce(attemptId: string): Promise<void> {
+    await this.events?.attemptChanged(attemptId).catch(() => null);
+  }
 
   async ingest(result: AiNativeAnalysisResultIngest): Promise<IngestReceipt> {
     const states = await this.store.withSystem((tx) => tx.attemptStatesOf(result.attempt_id));
@@ -106,6 +114,7 @@ export class AiNativeAnalysisIngestService {
     if (result.status === "RUNNING") {
       if (current.status === "RUNNING") return receipt("RUNNING", true);
       await this.append(current, "RUNNING", null, null);
+      await this.announce(result.attempt_id); // S10-B1 (BR-40)
       return receipt("RUNNING", false);
     }
     const analysis = await this.store.withSystem((tx) => tx.getAnalysis(result.analysis_id));
@@ -138,6 +147,7 @@ export class AiNativeAnalysisIngestService {
       return false;
     });
     if (!replayed) this.wakeup.wake();
+    if (!replayed) await this.announce(result.attempt_id); // S10-B1 (BR-40)
     return receipt(result.status, replayed);
   }
 
@@ -145,8 +155,10 @@ export class AiNativeAnalysisIngestService {
    * A terminal state decided by the control side (input bars unavailable,
    * runner spawn failure, missing worker result, wall-clock kill without a
    * result): FAILED or TIMED_OUT with a reason and no artifact.
+   * S10-B1 (BR-43, DX-294): CANCELLED too — a QUEUED attempt the user or a
+   * task STOP cancelled, or a cancelled process that wrote no result.
    */
-  async failByControl(attemptId: string, status: "FAILED" | "TIMED_OUT", reason: string, detail: string, release: "TERMINAL_RESULT" | "DISPATCH_FAILED" = "TERMINAL_RESULT", stderrTail = ""): Promise<boolean> {
+  async failByControl(attemptId: string, status: "FAILED" | "TIMED_OUT" | /* S10-B1 */ "CANCELLED", reason: string, detail: string, release: "TERMINAL_RESULT" | "DISPATCH_FAILED" = "TERMINAL_RESULT", stderrTail = ""): Promise<boolean> {
     const now = this.clock.now();
     const changed = await this.store.withSystem(async (tx) => {
       const latest = (await tx.attemptStatesOf(attemptId)).at(-1);
@@ -163,6 +175,7 @@ export class AiNativeAnalysisIngestService {
       return true;
     });
     if (changed) this.wakeup.wake();
+    if (changed) await this.announce(attemptId); // S10-B1 (BR-40)
     return changed;
   }
 

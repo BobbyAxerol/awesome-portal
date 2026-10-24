@@ -48,11 +48,72 @@ import { type CompiledContext, compileContext, type CompileToolEntry, PROMPT_LAY
 import { AI_NATIVE_CONTEXT_READ_LIMITS, AI_NATIVE_CONTEXT_STORE, type AiNativeContextStore, type AiNativeContextUnit } from "./context.store";
 import { normalizePins } from "./manifest";
 import { runtimeRouteOf, selectPacks } from "./packs/select";
+// S10-B2 (BR-30, BR-31)
+import { exposureFactsOf, exposurePurposeOf, type ExposurePurpose } from "../profile/exposure.service";
+import type { AiNativeContextRef, AiNativeProfileRefTarget, AiNativeReadGroup } from "../session.contract";
 
 /** DI token of the planner (the message service takes it optionally: absent = ANX-01 compile). */
 export const AI_NATIVE_CONTEXT_PLANNER = Symbol("AI_NATIVE_CONTEXT_PLANNER");
 
-export type ContextPlannerConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1" | "AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS"> & ToolSubsetFlags;
+export type ContextPlannerConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1" | "AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS"> & ToolSubsetFlags
+  /* S10-B2 (BR-30): a deployment is REAL or FIXTURE as a whole (config.ts); its PROMPT rows say which. */
+  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE">>;
+
+/** S10-B2 (BR-30): the operation a PROMPT row names: the route that bound the pinned refs the manifest block delivers. */
+export const PROMPT_EXPOSURE_OPERATION_ID = "aiNativeSessionContextPatchV1";
+
+/** S10-B2 (BR-30): a pin kind whose ref the ledger grammar can name, with its retrieval group; other kinds have no resource key there. */
+const PROMPT_PIN_TARGETS: Partial<Record<AiNativeContextRef["ref_kind"], { group: AiNativeReadGroup; key: keyof AiNativeProfileRefTarget }>> = {
+  RUN: { group: "run_library_progress", key: "run_id" },
+  ALPHA: { group: "alpha_source_version", key: "alpha_id" },
+  DRAFT: { group: "workspace_draft", key: "draft_id" },
+  EXPERIMENT: { group: "workspace_experiment", key: "experiment_id" },
+  MARKET: { group: "market_context", key: "binding_ref" },
+};
+
+/** S10-B2 (BR-30): one PROMPT source per pinned ref of a nameable kind (the manifest block carries every pin, a DENIED one included). */
+export function promptExposureSources(pins: readonly AiNativeContextRef[]): Array<{ group: AiNativeReadGroup; ref: AiNativeProfileRefTarget }> {
+  return normalizePins(pins).flatMap((pin) => {
+    const target = PROMPT_PIN_TARGETS[pin.ref_kind];
+    return target ? [{ group: target.group, ref: { [target.key]: pin.ref } as AiNativeProfileRefTarget }] : [];
+  });
+}
+
+/**
+ * S10-B2 (BR-30, BR-31): the PROMPT rows of one attempt: identity only (the pin
+ * is not resolved, so never complete) and therefore always
+ * `EXPOSURE_REQUIRES_REVIEW`, delivered when the attempt is committed.
+ */
+export function promptExposureRows(input: {
+  sources: ReadonlyArray<{ group: AiNativeReadGroup; ref: AiNativeProfileRefTarget }>;
+  session: { session_id: string; workspace_id: string };
+  task_id: string;
+  turn_id: string;
+  deliveredAtUtcMs: number;
+  sourceKind: "REAL" | "FIXTURE";
+  purpose: ExposurePurpose;
+  newId: () => string;
+}): ExposureRow[] {
+  return input.sources.map((source) => ({
+    exposure_id: input.newId(),
+    workspace_id: input.session.workspace_id,
+    session_id: input.session.session_id,
+    task_id: input.task_id,
+    turn_id: input.turn_id,
+    tool_call_id: null,
+    channel: "PROMPT" as const,
+    operation_id: PROMPT_EXPOSURE_OPERATION_ID,
+    group: source.group,
+    source_kind: input.sourceKind,
+    ref: source.ref,
+    complete: false,
+    truncated: false,
+    lane_state: null,
+    delivered_at_utc_ms: input.deliveredAtUtcMs,
+    policy: "EXPOSURE_REQUIRES_REVIEW" as const,
+    facts: exposureFactsOf(source.ref, input.purpose, "REF_IDENTITY"),
+  }));
+}
 
 export interface PlannerInput {
   session: SessionRow;
@@ -83,6 +144,8 @@ export interface PreparedAttemptContext {
   context: AiNativeAttemptContext;
   compaction: { state: CompactionState; reason: string; checkpoint_id: string | null; dropped_turns: number };
   pending: { checkpoint_id: string; payload: CompactionPayload; sources: ExposureRow[] } | null;
+  /** S10-B2 (BR-30, BR-31): the PROMPT sources of this attempt, its purpose and the deployment's source kind. */
+  exposure: { prompt: Array<{ group: AiNativeReadGroup; ref: AiNativeProfileRefTarget }>; purpose: ExposurePurpose; sourceKind: "REAL" | "FIXTURE" };
 }
 
 /** The previous compaction as stored, verified against its own digest (a payload that does not verify is never delivered or chained). */
@@ -218,6 +281,12 @@ export class AiNativeContextPlanner {
       hasPreviousAttempt: previous !== null,
     });
 
+    // S10-B1 (BR-78, DX-S10-B1-6): the user's newest selection in any view context of the session, ids only (scope stays the pins).
+    const selected = await unit.experiments.latestViewSelection(session.session_id, null);
+    const uiSelection = selected && selected.experiment_id !== null && selected.actor_user_id === session.owner_user_id
+      ? { ref_kind: "UI_SELECTION" as const, view_context_id: selected.view_context_id, experiment_id: selected.experiment_id, node_id: selected.node_id, seq: selected.seq }
+      : null;
+
     const instruction = packs.instruction;
     const manifest: AiNativeContextManifest = {
       ...context.manifest,
@@ -240,6 +309,7 @@ export class AiNativeContextPlanner {
       ...(packs.runtime ? { runtimePack: { ref: packs.runtime.ref, digest: packs.runtime.digest, chars: packs.runtime.content.length } } : {}),
       ...(block ? { compaction: block } : {}),
       cachePolicy: { ref: policy.ref, reuse_intent: policy.reuse_intent },
+      ...(uiSelection ? { uiSelection } : {}), // S10-B1 (BR-78)
     });
     const previousPlan = (previous?.context_plan as { plan?: ContextDeliveryPlanV1 } | null)?.plan ?? null;
     const attemptContext: AiNativeAttemptContext = AiNativeAttemptContextSchema.parse({
@@ -272,19 +342,38 @@ export class AiNativeContextPlanner {
           denied_components: currentDenied,
           cache_policy_reason: policy.reason,
           compaction,
+          // S10-B1 (BR-78): recorded with the plan so the materializer re-renders the current task block to the same digest.
+          ...(uiSelection ? { ui_selection: uiSelection } : {}),
+          exposure_source_kind: this.sourceKind(), // S10-B2 (BR-30): read back by the exposure hook of this attempt's tool rows
         },
       },
       tools,
       context: attemptContext,
       compaction,
       pending,
+      exposure: { prompt: promptExposureSources(context.pinned_refs), purpose: exposurePurposeOf(input.taskKind), sourceKind: this.sourceKind() }, // S10-B2
     };
+  }
+
+  /** S10-B2 (BR-30): REAL or FIXTURE for the whole deployment (config.ts: never mixed per session). */
+  private sourceKind(): "REAL" | "FIXTURE" {
+    return this.config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? "FIXTURE" : "REAL";
   }
 
   /** Writes the prepared COMPACTION checkpoint and its SUMMARY rows; call after the task, turns and attempt rows exist, in the same unit. */
   async commit(unit: AiNativeContextUnit, prepared: PreparedAttemptContext, at: { session: SessionRow; taskId: string; turnId: string; attemptId: string; now: number }): Promise<void> {
-    if (!prepared.pending) return;
-    const { checkpoint_id: checkpointId, payload, sources } = prepared.pending;
+    if (prepared.pending) await this.commitCompaction(unit, prepared, prepared.pending, at);
+    // S10-B2 (BR-30): the PROMPT rows of the manifest block, once per (turn, source) (a retry of the turn writes none twice).
+    const written = new Set((await unit.context.promptExposuresOfTurn(at.turnId)).map((row) => canonicalJson({ operation_id: row.operation_id, group: row.group, ref: row.ref })));
+    const rows = promptExposureRows({ sources: prepared.exposure.prompt, session: at.session, task_id: at.taskId, turn_id: at.turnId, deliveredAtUtcMs: at.now,
+      sourceKind: prepared.exposure.sourceKind, purpose: prepared.exposure.purpose, newId: () => newAiNativeId("exp") })
+      .filter((row) => !written.has(canonicalJson({ operation_id: row.operation_id, group: row.group, ref: row.ref })));
+    for (const row of rows) await unit.session.insertExposure(row);
+  }
+
+  private async commitCompaction(unit: AiNativeContextUnit, prepared: PreparedAttemptContext, pending: NonNullable<PreparedAttemptContext["pending"]>,
+    at: { session: SessionRow; taskId: string; turnId: string; attemptId: string; now: number }): Promise<void> {
+    const { checkpoint_id: checkpointId, payload, sources } = pending;
     await unit.session.insertCheckpoint({
       checkpoint_id: checkpointId,
       task_id: at.taskId,
@@ -303,7 +392,7 @@ export class AiNativeContextPlanner {
       turn_id: at.turnId,
       deliveredAtUtcMs: at.now,
       newId: () => newAiNativeId("exp"),
-    });
+    }).map((row) => ({ ...row, facts: exposureFactsOf(row.ref, prepared.exposure.purpose, "SUMMARY_CLOSURE") })); // S10-B2 (BR-31)
     for (const row of rows) await unit.session.insertExposure(row);
   }
 

@@ -98,6 +98,8 @@ export interface MarketScan {
   nextCursor: string | null;
   coverage: "COMPLETE" | "PARTIAL";
   digest: string;
+  /** S10-C1 (BR-42, F6-02): when the last page was read (UTC ms); optional for scans built elsewhere. */
+  asOfUtcMs?: number;
 }
 
 export function parseBarsCursor(cursor: string | undefined | null, binding: AiNativeMarketBinding): number {
@@ -326,6 +328,7 @@ export class AiNativeMarketContextService {
       nextCursor,
       coverage: nextCursor === null && gaps.length === 0 ? "COMPLETE" : "PARTIAL",
       digest: sha256Digest(bars),
+      asOfUtcMs: this.clock.now(), // S10-C1 (F6-02)
     };
   }
 

@@ -21,6 +21,9 @@ import {
   type DecisionStateRow,
   type ProfileCommandReceiptRow,
   type RecordRetractionRow,
+  type CoreEntryRow,
+  type CoreRevisionRow,
+  type RecordAcceptanceRow,
   type ResearchRelationRow,
   type ProfileRecordRow,
   type ProfileRevisionRow,
@@ -43,6 +46,10 @@ interface ProfileMemoryState {
   drafts?: string[];
   /* S9-F12 (BR-32): the cards of persisted `tool.call.completed` events per session, in append order. */
   cards?: Array<{ session_id: string; card: Record<string, unknown> }>;
+  /* S10-B2 (migration 158): one acceptance per record; core entries; core revisions unique per (workspace, alpha, revision_seq). */
+  acceptances?: RecordAcceptanceRow[];
+  coreEntries?: CoreEntryRow[];
+  coreRevisions?: CoreRevisionRow[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -218,6 +225,46 @@ export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
           .map((item) => item.card)
           .filter((card) => (card.kind === "READ_RECEIPT" || card.kind === "EVIDENCE") && readAtUtcMs.includes(card.read_at_utc_ms as number))
           .slice(0, 64)),
+
+      // S10-B2 (migration 158 rules a test can observe: UNIQUE(record_id), the acceptance target guard, UNIQUE(workspace, alpha, revision_seq)).
+      insertAcceptance: async (row) => {
+        const rows = (s().acceptances ??= []);
+        if (rows.some((item) => item.record_id === row.record_id || item.acceptance_id === row.acceptance_id)) throw new AiNativeProfileConcurrentWrite();
+        const record = s().records.find((item) => item.record_id === row.record_id && item.workspace_id === row.workspace_id);
+        if (!record || record.kind === "DECISION" || record.author_source !== "AGENT" || record.body.review_status !== "PROPOSED") {
+          throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+        }
+        rows.push(clone(row));
+      },
+      acceptancesOf: async (recordIds) => clone((s().acceptances ?? []).filter((row) => recordIds.includes(row.record_id))),
+      insertCoreEntry: async (row) => {
+        const rows = (s().coreEntries ??= []);
+        if (rows.some((item) => item.entry_id === row.entry_id)) throw new AiNativeProfileConcurrentWrite();
+        rows.push(clone(row));
+      },
+      coreEntriesByIds: async (workspaceId, alphaId, ids) =>
+        clone((s().coreEntries ?? []).filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId && ids.includes(row.entry_id))),
+      listCoreEntries: async (workspaceId, alphaId, limit) =>
+        clone((s().coreEntries ?? []).filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId)
+          .sort((left, right) => right.created_at_utc_ms - left.created_at_utc_ms || (right.entry_id > left.entry_id ? 1 : -1)).slice(0, limit)),
+      currentCoreRevision: async (workspaceId, alphaId) =>
+        clone((s().coreRevisions ?? []).filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId)
+          .sort((left, right) => right.revision_seq - left.revision_seq)[0] ?? null),
+      insertCoreRevision: async (row) => {
+        const rows = (s().coreRevisions ??= []);
+        if (rows.some((item) => item.core_revision_id === row.core_revision_id
+          || (item.workspace_id === row.workspace_id && item.alpha_id === row.alpha_id && item.revision_seq === row.revision_seq))) {
+          throw new AiNativeProfileConcurrentWrite();
+        }
+        const entries = s().coreEntries ?? [];
+        const named = [...(row.core_idea_entry_id ? [{ id: row.core_idea_entry_id, kind: "CORE_IDEA" }] : []),
+          ...row.invariant_entry_ids.map((id) => ({ id, kind: "INVARIANT" }))];
+        if (!named.every((item) => entries.some((entry) => entry.entry_id === item.id && entry.kind === item.kind
+          && entry.workspace_id === row.workspace_id && entry.alpha_id === row.alpha_id))) {
+          throw AiNativeError.unavailable("AI Native is temporarily unavailable; retry shortly.");
+        }
+        rows.push(clone(row));
+      },
     };
   }
 }

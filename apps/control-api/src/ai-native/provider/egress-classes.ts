@@ -53,6 +53,7 @@ export const TOOL_EGRESS_CLASSES: Readonly<Record<string, AiNativeEgressClass>> 
   "decisions.propose": "WORKSPACE_REFERENCE",
   "profiles.read": "PRIVATE_NOTES",
   "readouts.read": "AGGREGATE_METRICS",
+  "research.read_run_progress": "AGGREGATE_METRICS", // S10-C1 (BR-27): console lines and a ≤ 24-point card curve, no bars
 });
 
 /** The class of one catalog tool, or null for a name the table does not know. */

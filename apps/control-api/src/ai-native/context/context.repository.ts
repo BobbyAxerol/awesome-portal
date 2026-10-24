@@ -25,6 +25,7 @@ import type { AiNativeExperimentsTx } from "../experiments/experiments.store";
 import { AiNativeProfileRepository, type AiNativeProfileTx } from "../profile/profile.repository";
 import { AiNativeSessionRepository } from "../session.repository";
 import type { AiNativeTx, CheckpointRow } from "../session.store";
+import { exposureFromDb } from "../session.repository"; // S10-B2
 import type { AiNativeContextStore, AiNativeContextTx, AiNativeContextUnit, AttemptPlanRow } from "./context.store";
 import { runAiNativeUnit, type StatementSource } from "./unit-of-work";
 
@@ -79,6 +80,9 @@ export function contextStatements(client: PoolClient): AiNativeContextTx {
         JOIN ai_native.turns tr ON tr.turn_id = a.turn_id
        WHERE tr.session_id = $1 ORDER BY a.attempt_id ASC LIMIT $2`, [sessionId, limit]))
       .map((row): AttemptPlanRow => ({ attempt_id: String(row.attempt_id), context_plan: row.context_plan === null ? null : json<Record<string, unknown>>(row.context_plan) })),
+    // S10-B2 (BR-30): bounded by the migration 158 partial unique index (one row per turn and source).
+    promptExposuresOfTurn: async (turnId) => (await many(`SELECT * FROM ai_native.exposure_events WHERE turn_id = $1 AND channel = 'PROMPT'
+        ORDER BY exposure_id ASC LIMIT 256`, [turnId])).map(exposureFromDb),
   };
 }
 

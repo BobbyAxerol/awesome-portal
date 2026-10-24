@@ -14,6 +14,7 @@
  * keep a Portal user.
  */
 
+import type { AiNativeContextTx } from "../context/context.store";
 import type { AiNativeExperimentsTx } from "../experiments/experiments.store";
 import type { AiNativeProfileTx } from "../profile/profile.repository";
 import type { AiNativeTx } from "../session.store";
@@ -64,6 +65,8 @@ export interface AiNativeMemoryUnit {
   profile: AiNativeProfileTx;
   experiments: AiNativeExperimentsTx;
   memory: AiNativeMemoryTx;
+  /** S10-B2 (F10-04): the context statements, so a review turn evaluates and commits compaction like a chat turn (same client). */
+  context: AiNativeContextTx;
 }
 
 export interface AiNativeMemoryStore {

@@ -385,6 +385,18 @@ export class AiNativeSessionRepository implements AiNativeStore {
 
       // S2-B3 (DX-81): the exposure ledger of migration 147; `ref` is jsonb, timestamps are bigint UTC ms.
       insertExposure: async (row) => {
+        // S10-B2 (BR-31, migration 158): a row with facts names the facts column; a row without keeps the S2 statement byte for byte.
+        if (row.facts) {
+          await client.query(
+            `INSERT INTO ${EXPOSURE_TABLE} (exposure_id, workspace_id, session_id, task_id, turn_id, tool_call_id, channel, operation_id,
+                                           "group", source_kind, ref, complete, truncated, lane_state, delivered_at_utc_ms, policy, facts)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16, $17::jsonb)`,
+            [row.exposure_id, row.workspace_id, row.session_id, row.task_id, row.turn_id, row.tool_call_id, row.channel, row.operation_id,
+              row.group, row.source_kind, JSON.stringify(row.ref), row.complete, row.truncated, row.lane_state, row.delivered_at_utc_ms, row.policy,
+              JSON.stringify(row.facts)],
+          );
+          return;
+        }
         await client.query(
           `INSERT INTO ${EXPOSURE_TABLE} (exposure_id, workspace_id, session_id, task_id, turn_id, tool_call_id, channel, operation_id,
                                          "group", source_kind, ref, complete, truncated, lane_state, delivered_at_utc_ms, policy)
@@ -504,5 +516,8 @@ export function exposureFromDb(row: Record<string, unknown>): ExposureRow {
     lane_state: row.lane_state === null ? null : (row.lane_state as ExposureRow["lane_state"]),
     delivered_at_utc_ms: Number(row.delivered_at_utc_ms),
     policy: row.policy === "EXPOSED" ? "EXPOSED" : "EXPOSURE_REQUIRES_REVIEW",
+    // S10-B2 (BR-31, migration 158): the facts column only when the row carries it (an S2…S9 row maps byte for byte).
+    ...(row.facts !== null && row.facts !== undefined
+      ? { facts: (typeof row.facts === "string" ? JSON.parse(row.facts) : row.facts) as NonNullable<ExposureRow["facts"]> } : {}),
   };
 }

@@ -20,6 +20,7 @@ import type {
   AiNativeSessionMode,
   AiNativeTaskState,
 } from "../session.contract";
+import type { AiNativeSendAction } from "../session.contract"; // S10-C1 (BR-94)
 import { AI_NATIVE_CONTEXT_COMPONENT_KEYS, AiNativeEvidenceRunIdSchema } from "../session.contract";
 import {
   ListRunsArgumentsSchema,
@@ -61,6 +62,7 @@ import {
   ReviewsSubmitArgumentsSchema,
 } from "../memory/memory.tools.args";
 import type { TaskKind } from "../session.store";
+import { ReadRunProgressArgumentsSchema } from "./read-tools-3.args"; // S10-C1 (BR-27)
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -424,6 +426,15 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments_schema_ref: "ai_native.tool.readouts_read.args.v1",
     request_summary: "Read the deterministic readout of a pinned experiment or run of this session; nothing upstream is read",
   },
+  // S10-C1 (BR-27): offered to context v1 task subsets only (`task_kinds` keeps it out of every ANX-01 compile; TOOL_FLAGS needs CONTEXT_V1).
+  {
+    name: "research.read_run_progress",
+    effect_class: "READ_AUTHORIZED",
+    task_kinds: ["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT"],
+    arguments: ReadRunProgressArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_run_progress.args.v1",
+    request_summary: "Read the console lines or the Run Library sparkline of a pinned run; live progress state is not read",
+  },
 ]);
 
 export type ToolCheck =
@@ -472,7 +483,8 @@ export function toolsForMode(mode: AiNativeSessionMode, /* S7-B1 (DX-204) */ tas
 /** The feature flags a tool subset reads (BR-41); an absent key reads as off, like the executors' own checks. */
 export type ToolSubsetFlags = Partial<Record<
   | "FEATURE_AI_NATIVE_ANALYSIS" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_PREVIEW" | "FEATURE_AI_NATIVE_AUTHORING"
-  | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_BATCH" | "FEATURE_AI_NATIVE_READOUT" | "FEATURE_AI_NATIVE_REVIEWS", string>>;
+  | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_BATCH" | "FEATURE_AI_NATIVE_READOUT" | "FEATURE_AI_NATIVE_REVIEWS"
+  | /* S10-C1 (BR-27) */ "FEATURE_AI_NATIVE_CONTEXT_V1", string>>;
 
 type SubsetFlag = keyof ToolSubsetFlags;
 
@@ -495,6 +507,7 @@ const TOOL_FLAGS: Readonly<Record<string, readonly SubsetFlag[]>> = Object.freez
   "decisions.propose": ["FEATURE_AI_NATIVE_READOUT"],
   "profiles.read": ["FEATURE_AI_NATIVE_READOUT"],
   "readouts.read": ["FEATURE_AI_NATIVE_READOUT"],
+  "research.read_run_progress": ["FEATURE_AI_NATIVE_CONTEXT_V1"], // S10-C1 (BR-27)
 });
 
 const RESEARCH_READS = [
@@ -502,6 +515,7 @@ const RESEARCH_READS = [
   "research.list_runs", "research.read_evidence_bundle", "research.read_split", "research.read_search", "research.read_freeze",
   "research.read_replay", "research.read_series", "research.read_compare", "research.read_lineage", "research.read_report",
   "research.read_release_candidate", "research.search_lexical",
+  /* S10-C1 (BR-27) */ "research.read_run_progress",
 ] as const;
 const MEMORY_READS_AND_PROPOSALS = ["profiles.read", "readouts.read", "observations.propose", "decisions.propose"] as const;
 
@@ -556,6 +570,32 @@ export function checkAttemptSubset(check: ToolCheck, contextPlan: unknown): Tool
   const names = recordedToolSubset(contextPlan);
   if (names === null || names.includes(check.tool.name)) return check;
   return { ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_IN_TASK_SUBSET", message_safe: "This tool is not offered in this task; nothing was dispatched." };
+}
+
+// ------------------------------------------------------------ S10-C1 (BR-94) send action → task kind
+
+/**
+ * BR-94: the task kind of a send is chosen by this table of the user action
+ * (`action_id` of the send request = the affordance the browser used), never
+ * by the model. CHAT is the default. A non-CHAT kind needs its family flag
+ * (the flags its tools need first) and context v1, the only compile that has
+ * kind packs and kind tool subsets; otherwise the send is refused before
+ * anything is written.
+ */
+const SEND_ACTION_KINDS: Readonly<Record<AiNativeSendAction, { kind: TaskKind; flags: readonly string[] }>> = Object.freeze({
+  "conversation.send": { kind: "CHAT", flags: [] },
+  "analysis.request": { kind: "ANALYSIS", flags: ["FEATURE_AI_NATIVE_CONTEXT_V1", "FEATURE_AI_NATIVE_ANALYSIS"] },
+  "authoring.request": { kind: "AUTHORING", flags: ["FEATURE_AI_NATIVE_CONTEXT_V1", "FEATURE_AI_NATIVE_DRAFTS"] },
+  "experiment.request": { kind: "EXPERIMENT", flags: ["FEATURE_AI_NATIVE_CONTEXT_V1", "FEATURE_AI_NATIVE_EXPERIMENTS"] },
+});
+
+export type SendActionVerdict = { ok: true; kind: TaskKind } | { ok: false; missing: string[] };
+
+/** The task kind of a send action, or the flags that are off (an absent key reads as off, like the executors' own checks). */
+export function classifySendAction(action: AiNativeSendAction | undefined, flags: Readonly<Record<string, unknown>>): SendActionVerdict {
+  const entry = SEND_ACTION_KINDS[action ?? "conversation.send"];
+  const missing = entry.flags.filter((flag) => flags[flag] !== "true");
+  return missing.length === 0 ? { ok: true, kind: entry.kind } : { ok: false, missing };
 }
 
 // -------------------------------------------------------------- affordances
