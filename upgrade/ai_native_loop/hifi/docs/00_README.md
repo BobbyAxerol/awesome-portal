@@ -469,7 +469,7 @@ V1.1 digests of the docs edited on 2026-10-22, measured on the copies of this up
 
 ### 14.2 Branch and build ref
 
-Branch `feat/ai-native/anx-00-01-thanhvuong` on primus-origin over the baseline `7818d563`; head before S9 `7fa9910b`; S9 commits `PENDING · lead` (filled at commit time). No deployed dev build is granted yet (§2.1, BR-66); the frontend builds with `npx vite build` on the server (`implementation/phase-reports/ANX-08.md:20`). Provider label: `test adapter · scripted, in process` with the provider flag on, `FIXTURE` otherwise; a real adapter name appears only after BR-10.
+Branch `feat/ai-native/anx-00-01-thanhvuong` on primus-origin over the baseline `7818d563`; head before S9 `7fa9910b`; S9 commits `4a6c690d..299d8a55` + SHA record. No deployed dev build is granted yet (§2.1, BR-66); the frontend builds with `npx vite build` on the server (`implementation/phase-reports/ANX-08.md:20`). Provider label: `test adapter · scripted, in process` with the provider flag on, `FIXTURE` otherwise; a real adapter name appears only after BR-10.
 
 ### 14.3 Try each slice on fixtures
 

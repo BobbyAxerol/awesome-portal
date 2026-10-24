@@ -190,14 +190,14 @@ Ran on the server 2026-10-23: 6 commits `aa7d8414..3ea1b8fd` over `a5f1fe97`, sc
 
 ## S9 (ANX-09 qualification core, operations and hand-off, 2026-10-23)
 
-Input: `patches/s9-over-7fa9910b.patch`, sha256-16 `156a1f3a9093079f`, `diff` headers `PENDING · lead`, over `7fa9910b` (the S8 SHA record). On the server: apply, copy the docs, apply the final pack appendices (`hifi_appendix/`: `05_ACCEPTANCE` §10 block through `tools/gen_acceptance_matrix.py --apply-acc`, `06_HANDOFF` §11, `00_README` §14) into `upgrade/ai_native_loop/hifi/docs/` (BR-107…BR-112 are already in `INTEGRATION_GAPS.md` since final pass 1), scope guard over the S9 range and over `7818d563..HEAD`, `commit_plan_s9.py --dry-run`, then without the flag; trailer Opus 5.5.
+Input: `patches/s9-over-7fa9910b.patch`, sha256-16 `156a1f3a9093079f`, `diff` headers from `diff -ruN` of the clean `7fa9910b` tree against the S9 tree, converted by `mkpatch.py` (git-style, new files from `/dev/null`), over `7fa9910b` (the S8 SHA record). On the server: apply, copy the docs, apply the final pack appendices (`hifi_appendix/`: `05_ACCEPTANCE` §10 block through `tools/gen_acceptance_matrix.py --apply-acc`, `06_HANDOFF` §11, `00_README` §14) into `upgrade/ai_native_loop/hifi/docs/` (BR-107…BR-112 are already in `INTEGRATION_GAPS.md` since final pass 1), scope guard over the S9 range and over `7818d563..HEAD`, `commit_plan_s9.py --dry-run`, then without the flag; trailer Opus 5.5.
 
 | # | Commit subject (DX-283) | SHA |
 |---|---|---|
-| S9-1 | `test(ai-native): load and concurrency harness (ANX-09)` | `PENDING · lead` |
-| S9-2 | `test(ai-native): flag-off, rollback, upgrade and browser lanes (ANX-09)` | `PENDING · lead` |
-| S9-3 | `fix(ai-native): ANX-09 fixes (ref access resolver, receipt read time, …)` | `PENDING · lead` |
-| S9-4 | `docs(ai-native): ANX-09 report, matrix, runbook, compatibility, hand-off` | `PENDING · lead` |
-| S9-5 | `docs(ai-native): record the S9 commit SHAs (ANX-09)` | `PENDING · lead` |
+| S9-1 | `test(ai-native): load and concurrency harness (ANX-09)` | `4a6c690d` |
+| S9-2 | `test(ai-native): flag-off, rollback, upgrade and browser lanes (ANX-09)` | `d7bed090` |
+| S9-3 | `fix(ai-native): ANX-09 fixes (ref access, receipt read time, evidence_ref, 502, turn worker, screen fixes)` | `889785e5` |
+| S9-4 | `docs(ai-native): ANX-09 report, matrix, runbook, compatibility, hand-off` | `299d8a55` |
+| S9-5 | `docs(ai-native): record the S9 commit SHAs (ANX-09)` | this commit (its SHA is the branch head after S9) |
 
-Ran on the server: `PENDING · lead`.
+Ran on the server 2026-10-24: dry run, then four commits `4a6c690d`, `d7bed090`, `889785e5`, `299d8a55`; scope guard `7fa9910b..299d8a55` 191 rows 0 FAIL and `7818d563..299d8a55` 736 rows 0 FAIL (server 2026-10-24; kernel OK, protected numstat 0); lanes before commit: control-api build 0, AI Native DB lane 46 files / 848 passed / 12 skipped / 1 todo, FE 30 files / 504 passed, twice (server Node v20.20.2, 2026-10-24, same code as the commit tree), `npx vite build` 0, contracts 1 147 passed, snapshot 516 match.

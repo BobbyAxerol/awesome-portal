@@ -491,7 +491,7 @@ def main():
         once = apply_acc(acc_text, block)
         if apply_acc(once, block) != once:
             err("ACC apply is not idempotent")
-        if BEGIN in acc_text and once != acc_text:
+        if BEGIN in acc_text and once != acc_text and not APPLY_ACC:  # lead S9: --apply-acc refreshes the stale block
             err("ACC §10 block on disk is stale: run --apply-acc")
     for name, content in (("ACCEPTANCE_MATRIX.md", md), ("stage", stage), ("matrix json", raw)):
         for word in FORBIDDEN:

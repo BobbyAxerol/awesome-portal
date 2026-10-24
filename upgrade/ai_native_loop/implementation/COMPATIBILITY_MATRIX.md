@@ -1,6 +1,6 @@
 # COMPATIBILITY_MATRIX · AI Native Loop V1.1 (DX-276; handoff H:1323, H:1483; guide G:1896-1916)
 
-status: FINAL PASS 2 · S9-D1 · 2026-10-24 (wave 1 skeleton 2026-10-23) · BASELINE_RECEIVED 7818d563 · code locators relative to `7fa9910b` plus the S9 lane files and fixes. Every cell is filled from its receipt (`phase-reports/ANX-09.md` §2); only the S9 commit SHAs and patch digest stay `PENDING · lead`. Endpoint-level compatibility lives in `INTEGRATION_MATRIX.md` and is linked, not copied (H:1326). Flags, settings, enable and rollback order: `ACCEPTANCE_AND_RUNBOOK.md` §2-§4.
+status: FINAL PASS 2 · S9-D1 · 2026-10-24 (wave 1 skeleton 2026-10-23) · BASELINE_RECEIVED 7818d563 · code locators relative to `7fa9910b` plus the S9 lane files and fixes. Every cell is filled from its receipt (`phase-reports/ANX-09.md` §2); S9 commits `4a6c690d..299d8a55` + SHA record, patch sha256-16 `156a1f3a9093079f`. Endpoint-level compatibility lives in `INTEGRATION_MATRIX.md` and is linked, not copied (H:1326). Flags, settings, enable and rollback order: `ACCEPTANCE_AND_RUNBOOK.md` §2-§4.
 
 Cell vocabulary: `TESTED · fixture` (memory store, fixture or scripted runtime), `TESTED · test DB` (PostgreSQL test cell 127.0.0.1:55432, disposable database per run), `UNTESTED`, `REFUSED_AT_BOOT`, `NOT_AVAILABLE` (the runtime does not exist yet, with its gap), `PENDING · <lane>`. A test adapter is never a real provider (H:1239, H:1510).
 
@@ -68,7 +68,7 @@ Per-flag off proof (global off and each sub-flag alone, row digests, byte-identi
 |---|---|---|
 | Baseline | `7818d5631e0da37563bca5715fd46d40b66ef1de` (`primus-origin/docs/research-loop-plan`) | `START_RECEIPT.md`; BR-00 |
 | Branch | `feat/ai-native/anx-00-01-thanhvuong` (primus-origin), pushed head `7fa9910b` (S8 SHA record), 90 commits over the baseline | `git log --oneline 7818d563..7fa9910b` in the clean checkout |
-| S9 commits | `PENDING · lead` (DX-283: S9-1 … S9-4 + SHA record, filled at commit time) | `COMMIT_PLAN.md` S9 section (final pass) |
+| S9 commits | `4a6c690d`, `d7bed090`, `889785e5`, `299d8a55` + SHA record (DX-283) | `COMMIT_PLAN.md` S9 section (final pass) |
 | Migrations | `1723680000145` … `1723680000156`, additive, `up` only | `apps/control-api/migrations/` |
 | Contracts snapshot | 516 tracked files | `phase-reports/ANX-08.md:18` |
 | Bridge contract | `1.0.0-proposed`; v1.1.0-proposed awaits Bobby (BR-96) | `phase-reports/ANX-08.md:3`, `:32` |
@@ -96,7 +96,7 @@ Commit ranges per sprint (all pushed; patch digests computed on the Mac with `sh
 | S6 | ANX-06 | `ea810cad..80107131` | `s6-over-01da24d0.patch` | `e8013442d998ba78` | 83 |
 | S7 | ANX-07 | `bfaf943d..a5f1fe97` | `s7-over-80107131.patch` | `8e8feee65793fe07` | 119 |
 | S8 | ANX-08 | `aa7d8414..7fa9910b` | `s8-over-a5f1fe97.patch` | `a7d6da89f1a4a9a0` | 128 |
-| S9 | ANX-09 | `PENDING · lead` | `s9-over-7fa9910b.patch` | `PENDING · lead` | 73 over the whole S9 delta, 0 failed (S9_F12A lead audit); R1 over `7818d563..7fa9910b` 588 rows 0 FAIL |
+| S9 | ANX-09 | `4a6c690d..299d8a55` + SHA record | `s9-over-7fa9910b.patch` | `156a1f3a9093079f` | 73 over the whole S9 delta, 0 failed (S9_F12A lead audit); R1 over `7818d563..7fa9910b` 588 rows 0 FAIL |
 
 ## (d) Upstream research flags that change AI Native behaviour
 
