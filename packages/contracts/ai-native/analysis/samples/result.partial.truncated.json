@@ -48,7 +48,8 @@
       "size_bytes": 15999872,
       "coverage": "PARTIAL",
       "truncated": true,
-      "not_persisted_reason": null
+      "not_persisted_reason": null,
+      "rows_dropped": 1186
     }
   ],
   "stdout_tail": "",

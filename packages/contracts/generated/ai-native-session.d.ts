@@ -1244,6 +1244,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/profile-records/{recordId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an agent proposal
+         * @description S10-B2 (BR-33, DX-295): the owner of the agent's session promotes one AGENT PROPOSED observation or assessment to RECORDED by one append-only acceptance row (the body is never rewritten). A decision is accepted through its own route; a USER record, a retracted or already accepted one is 409 RECORD_NOT_ACCEPTABLE; a cited ref the actor can no longer read is 422 PROFILE_REF_NOT_RESOLVABLE. 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeProfileRecordAcceptV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}/core-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a core idea or invariant
+         * @description S10-B2 (BR-84): one USER draft core idea or invariant of the alpha; not a profile fact until an approval names it. Refs resolve like a record's (a cited session must be the actor's own). 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeProfileCoreEntryCreateV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}/core/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the core idea and invariants
+         * @description S10-B2 (BR-84, DX-295): the user approves the whole core set against the core revision read (CAS): a moved revision is 409 CORE_REVISION_CONFLICT with details.current_core_revision; a named entry that is not an entry of this alpha of that kind is 422 CORE_ENTRY_INVALID with its field_path. One gapless revision row; nothing is updated or deleted. 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeProfileCoreApproveV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quantbt/ai-native/capsules/exports": {
         parameters: {
             query?: never;
@@ -1402,6 +1462,46 @@ export interface paths {
         get: operations["aiNativeActorUsageGetV1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}/attempts/{attemptOrdinal}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel one analysis attempt (S10-B1, BR-43)
+         * @description S10-B1 (DX-294). QUEUED: the control side writes CANCELLED and releases the slot once (200 CANCELLED), unless the runner already holds the job (202 CANCEL_REQUESTED). RUNNING: SIGTERM then SIGKILL 2 s later through the local runner; the worker's CANCELLED result (or CANCELLED by control when none is written) ends it (202 CANCEL_REQUESTED). A CANCELLED attempt answers ALREADY_CANCELLED (200, replayed). Any other terminal state: 409 ANALYSIS_ATTEMPT_TERMINAL. RUNNING with no live process here: 409 ANALYSIS_CANCEL_NOT_AVAILABLE (it ends at its wall limit). A task STOP cancels the task's live analyses the same way. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeAnalysisCancelV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/view-contexts/{viewContextId}/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Persist the selection of one view context (S10-B1, BR-78)
+         * @description S10-B1 (DX-S10-B1-6). The user's selection call: one append-only row (gapless seq per session and view context), nothing when it equals the current one; then snapshot.invalidated SELECTION_CHANGED. The snapshot of that view context selects it when its query names none; the agent reads the session's newest selection as UI_SELECTION ids (scope stays the pins). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_CONTEXT_V1 is off, 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED. A missing or foreign session, experiment or node: neutral 404 AI_NATIVE_SELECTION_NOT_FOUND.
+         */
+        post: operations["aiNativeViewSelectionSetV1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1577,7 +1677,7 @@ export interface components {
          * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch.
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "records.accept" | "profile_core.approve" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -1771,6 +1871,11 @@ export interface components {
             mode: components["schemas"]["SessionMode"];
             attachments?: components["schemas"]["ContextRef"][];
             context_revision: components["schemas"]["Revision"];
+            /**
+             * @description S10-C1 (BR-94): optional user action the send came from; the server maps it to the task kind (conversation.send = CHAT, the default; analysis.request = ANALYSIS; authoring.request = AUTHORING; experiment.request = EXPERIMENT), never the model. A kind whose family flag or context v1 is off answers 409 AI_NATIVE_SEND_ACTION_NOT_ENABLED and writes nothing.
+             * @enum {string}
+             */
+            action_id?: "conversation.send" | "analysis.request" | "authoring.request" | "experiment.request";
         };
         /** @description Immutable binding captured when the task was created. */
         TaskBinding: {
@@ -1963,7 +2068,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -2094,14 +2199,15 @@ export interface components {
             changed_components: components["schemas"]["ContextComponentKey"][];
         };
         /**
-         * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED.
+         * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED. S10-B1 appends ANALYSIS_CHANGED (an analysis attempt moved: QUEUED, RUNNING or a terminal state) and SELECTION_CHANGED (the persisted view-context selection changed).
          * @enum {unknown}
          */
-        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED" | "PROVIDER_CHANGED" | "CONSENT_CHANGED";
+        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED" | "PROVIDER_CHANGED" | "CONSENT_CHANGED" | "ANALYSIS_CHANGED" | "SELECTION_CHANGED";
         SnapshotInvalidatedPayload: {
             snapshot_revision: components["schemas"]["SnapshotRevision"];
             reason_code: components["schemas"]["InvalidationReason"];
             components?: components["schemas"]["ContextComponentKey"][];
+            subject?: components["schemas"]["InvalidationSubject"];
         };
         /** @description Closes the stream. The client fetches a fresh snapshot (and Activity after its cursor); it never replays side effects. */
         StreamTerminalFrame: {
@@ -2383,6 +2489,7 @@ export interface components {
             role?: components["schemas"]["AiNativeObservationRole"];
             check?: components["schemas"]["AiNativeValueCheck"] | null;
             retracted?: components["schemas"]["AiNativeRecordRetracted"] | null;
+            accepted?: components["schemas"]["AiNativeRecordAccepted"] | null;
         };
         /** @description V11 §17.4 Assessment, append-only; evidence_status and review_status are separate axes. S7-B1 (DX-208): retracted while the readout flag is on. */
         AiNativeAssessment: {
@@ -2402,6 +2509,7 @@ export interface components {
             author: components["schemas"]["AiNativeRecordAuthor"];
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             retracted?: components["schemas"]["AiNativeRecordRetracted"] | null;
+            accepted?: components["schemas"]["AiNativeRecordAccepted"] | null;
         };
         /** @description V11 §17.4 Decision: a research-direction choice. Acceptance never changes an evidence or claim state. A PROPOSED decision has no acceptance; ACCEPTED and SUPERSEDED carry all of it. S7-B1 (DX-207, DX-208): REJECTED state with rejected; derived proposed_effects and would_supersede_decision_id; retracted (readout flag on). */
         AiNativeDecision: {
@@ -2444,6 +2552,7 @@ export interface components {
             lane_state: components["schemas"]["ReadLaneState"] | null;
             delivered_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             policy: components["schemas"]["ExposurePolicy"];
+            facts?: components["schemas"]["AiNativeExposureFacts"] | null;
         };
         /** @description Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only. S7-B1 (DX-209, DX-212): strengths / limits id lists, exposure_units and inherited_exposures (readout flag on). */
         AiNativeAlphaProfile: {
@@ -2464,6 +2573,7 @@ export interface components {
             limits?: components["schemas"]["ObservationId"][];
             exposure_units?: components["schemas"]["AiNativeExposureUnit"][];
             inherited_exposures?: components["schemas"]["AiNativeExposureUnit"][];
+            core?: components["schemas"]["AiNativeProfileCore"];
         };
         /** @description One page of a session's exposure ledger, newest first, at most 50 rows; same page rules as the profile. */
         AiNativeExposurePage: {
@@ -3847,6 +3957,14 @@ export interface components {
             seq: number;
             compilation_status: components["schemas"]["AiNativePlanCompilationStatus"];
             derived: components["schemas"]["AiNativePlanDerived"];
+            /** @description S10-B1 (F10-03): the head plan's first REGISTERED_ALPHA_VERSION source in config order, verbatim; null when it names none. */
+            registered_source?: {
+                /** @constant */
+                kind: "REGISTERED_ALPHA_VERSION";
+                alpha_id: components["schemas"]["Ref"];
+                alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"];
+                digest: components["schemas"]["Digest"];
+            } | null;
         };
         AiNativeNodeAxis: {
             node_id: components["schemas"]["AiNativePlanNodeId"];
@@ -4785,6 +4903,107 @@ export interface components {
                 draft_id: string | null;
             } | null;
         };
+        /** @description S10-B2 (DX-295): a record acceptance id `rac_…`. */
+        AiNativeRecordAcceptanceId: string;
+        /** @description S10-B2 (BR-84): a core idea / invariant entry id `cor_…`. */
+        AiNativeCoreEntryId: string;
+        /** @description S10-B2 (BR-84): a core revision id `crv_…`. */
+        AiNativeCoreRevisionId: string;
+        /** @description S10-B2 (BR-31): a guide v1.1 §17.6 fact no reader publishes yet: no value and a typed absence. */
+        AiNativeExposureFactAbsent: {
+            value: null;
+            /** @constant */
+            absence: "NOT_PUBLISHED_BY_READER";
+        };
+        /** @description S10-B2 (BR-31): the additive guide v1.1 §17.6 facts of an exposure row delivered under FEATURE_AI_NATIVE_CONTEXT_V1: purpose (the task kind of the delivering turn), information set, evaluation unit (the run and lane the ref names), typed absences for coverage, source availability time and branch (BR-85); the holdout touch stays EXPOSURE_REQUIRES_REVIEW, never untouched. */
+        AiNativeExposureFacts: {
+            /** @constant */
+            schema_version: "ai_native.exposure_facts.v1";
+            /** @enum {unknown} */
+            purpose: "CHAT" | "ANALYSIS" | "AUTHORING" | "EXPERIMENT" | "REVIEW" | "UNKNOWN";
+            /** @enum {unknown} */
+            information_set: "REF_IDENTITY" | "READ_RESULT" | "TOOL_OUTPUT" | "SUMMARY_CLOSURE";
+            evaluation_unit: {
+                run_id: components["schemas"]["Ref"];
+                lane: components["schemas"]["ReadLane"] | null;
+            } | null;
+            dataset_coverage: components["schemas"]["AiNativeExposureFactAbsent"];
+            window_coverage: components["schemas"]["AiNativeExposureFactAbsent"];
+            label_coverage: components["schemas"]["AiNativeExposureFactAbsent"];
+            source_availability: components["schemas"]["AiNativeExposureFactAbsent"];
+            branch: {
+                ref: null;
+                /** @constant */
+                absence: "NO_BRANCH_OBJECT";
+            };
+            /** @constant */
+            holdout_touch: "EXPOSURE_REQUIRES_REVIEW";
+        };
+        /** @description S10-B2 (BR-33, DX-295): the user acceptance of an AGENT proposal as the user projection shows it (append-only row; the record then reads review_status RECORDED). */
+        AiNativeRecordAccepted: {
+            acceptance_id: components["schemas"]["AiNativeRecordAcceptanceId"];
+            actor_user_id: string;
+            at_utc_ms: number;
+        };
+        /** @description S10-B2 (BR-84): the core idea of an alpha or one of its invariants (guide §17.3 first group); a draft until a user approves it. */
+        AiNativeCoreEntry: {
+            entry_id: components["schemas"]["AiNativeCoreEntryId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            alpha_id: components["schemas"]["AlphaId"];
+            /** @enum {unknown} */
+            kind: "CORE_IDEA" | "INVARIANT";
+            text: string;
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            author: components["schemas"]["AiNativeRecordAuthor"];
+            session_id: components["schemas"]["SessionId"] | null;
+            created_at_utc_ms: number;
+        };
+        /** @description S10-B2 (BR-84, DX-295): the approved core idea and invariants of an alpha (one gapless revision chain per alpha, CAS on approve) and the drafts written after the latest approval; absence NOT_RECORDED exactly when no revision exists. */
+        AiNativeProfileCore: {
+            core_revision: components["schemas"]["AiNativeCoreRevisionId"] | null;
+            revision_seq: number | null;
+            core_idea: components["schemas"]["AiNativeCoreEntry"] | null;
+            invariants: components["schemas"]["AiNativeCoreEntry"][];
+            approved_by: string | null;
+            approved_at_utc_ms: number | null;
+            drafts: components["schemas"]["AiNativeCoreEntry"][];
+            absence: "NOT_RECORDED" | null;
+        };
+        /** @description S10-B2 (BR-33): accept one AGENT proposal (observation or assessment). */
+        AiNativeRecordAcceptRequest: {
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S10-B2 (BR-33, DX-295): the receipt of one acceptance (one per record). */
+        AiNativeRecordAcceptance: {
+            /** @constant */
+            schema_version: "ai_native.record_acceptance.v1";
+            acceptance_id: components["schemas"]["AiNativeRecordAcceptanceId"];
+            record_id: string;
+            actor_user_id: string;
+            at_utc_ms: number;
+        };
+        /** @description S10-B2 (BR-84): one draft core idea or invariant; not a profile fact until approved. */
+        AiNativeCoreEntryCreateRequest: {
+            /** @enum {unknown} */
+            kind: "CORE_IDEA" | "INVARIANT";
+            text: string;
+            refs: components["schemas"]["AiNativeProfileRef"][];
+            session_id: components["schemas"]["SessionId"] | null;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S10-B2 (BR-84, DX-295): the whole approved set against the core revision the user read (CAS; null when none). An entry left out is superseded, never deleted. */
+        AiNativeCoreApproveRequest: {
+            expected_core_revision: components["schemas"]["AiNativeCoreRevisionId"] | null;
+            core_idea_entry_id: components["schemas"]["AiNativeCoreEntryId"] | null;
+            invariant_entry_ids: components["schemas"]["AiNativeCoreEntryId"][];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S10-B2 (BR-84): the approved core after the new revision. */
+        AiNativeCoreApproveResult: {
+            /** @constant */
+            schema_version: "ai_native.profile_core_approve.v1";
+            core: components["schemas"]["AiNativeProfileCore"];
+        };
         /** @description S7-B1 (DX-204, DX-206): the card of reviews.submit / observations.propose / decisions.propose: record ids, kinds, review status, check outcomes; no metric value, no href. */
         AiNativeMemoryProposalCard: {
             /** @constant */
@@ -5154,6 +5373,7 @@ export interface components {
                 expected_revision?: string | null;
                 read_revision?: string | null;
                 review_id?: components["schemas"]["AiNativeReviewId"];
+                current_core_revision?: components["schemas"]["AiNativeCoreRevisionId"] | null;
             };
         };
         /**
@@ -5578,6 +5798,48 @@ export interface components {
             complete: boolean;
             as_of_utc_ms: number;
         };
+        /** @description S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a snapshot.invalidated announces: its id, its parent (the analysis of an attempt, the experiment of a command), the new revision (attempt state seq, command state seq, selection seq) and the state verbatim. Facts for an ETag re-read only, never a copy of the read. */
+        InvalidationSubject: {
+            /** @enum {string} */
+            kind: "ANALYSIS_ATTEMPT" | "EXPERIMENT" | "COMMAND" | "VIEW_SELECTION";
+            id: string;
+            parent_id: string | null;
+            revision: number | null;
+            state: string | null;
+        };
+        /** @description S10-B1 (BR-43, DX-294): no field; the cancel is naturally idempotent (no key). */
+        AiNativeAnalysisCancelRequest: Record<string, never>;
+        /** @description S10-B1 (BR-43, DX-294): CANCELLED = the control side wrote the terminal row (a QUEUED attempt); CANCEL_REQUESTED = SIGTERM sent, the attempt ends through the worker's CANCELLED path; ALREADY_CANCELLED = a replay. */
+        AiNativeAnalysisCancelResult: {
+            /** @constant */
+            schema_version: "ai_native.analysis_cancel.v1";
+            analysis_id: components["schemas"]["AiNativeAnalysisId"];
+            attempt_id: components["schemas"]["AiNativeAnalysisAttemptId"];
+            attempt_ordinal: number;
+            /** @enum {string} */
+            outcome: "CANCELLED" | "CANCEL_REQUESTED" | "ALREADY_CANCELLED";
+            replayed: boolean;
+            analysis: components["schemas"]["AiNativeAnalysis"];
+        };
+        AiNativeViewSelectionId: string;
+        /** @description S10-B1 (BR-78): the experiment / node the user selected in this view context; both null clears it; a node needs its experiment. */
+        AiNativeViewSelectionRequest: {
+            experiment_id: components["schemas"]["AiNativeExperimentId"] | null;
+            node_id: components["schemas"]["AiNativePlanNodeId"] | null;
+        };
+        /** @description S10-B1 (BR-78): the stored selection of one view context; selection_id null, seq 0 and selected_at_utc_ms null when nothing is stored. replayed = nothing was written. */
+        AiNativeViewSelection: {
+            /** @constant */
+            schema_version: "ai_native.view_selection.v1";
+            selection_id: components["schemas"]["AiNativeViewSelectionId"] | null;
+            session_id: components["schemas"]["SessionId"];
+            view_context_id: components["schemas"]["ViewContextId"];
+            seq: number;
+            experiment_id: components["schemas"]["AiNativeExperimentId"] | null;
+            node_id: components["schemas"]["AiNativePlanNodeId"] | null;
+            selected_at_utc_ms: number | null;
+            replayed: boolean;
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -5715,6 +5977,8 @@ export interface components {
         UsageWorkspaceIdQuery: components["schemas"]["WorkspaceId"];
         /** @description S8-D1: window start (defaults to now − AI_NATIVE_USAGE_ACTOR_WINDOW_MS). */
         FromUtcMsQuery: components["schemas"]["UtcMilliseconds"];
+        AnalysisAttemptOrdinal: number;
+        ViewContextIdPath: components["schemas"]["ViewContextId"];
     };
     requestBodies: never;
     headers: never;
@@ -8412,6 +8676,115 @@ export interface operations {
             503: components["responses"]["AiNativeMemoryError"];
         };
     };
+    aiNativeProfileRecordAcceptV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                /** @description S7-B1: an observation, assessment or decision id. */
+                recordId: components["parameters"]["ProfileRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeRecordAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Acceptance receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeRecordAcceptance"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeProfileCoreEntryCreateV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                alphaId: components["parameters"]["AlphaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeCoreEntryCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeCoreEntry"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeProfileCoreApproveV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                alphaId: components["parameters"]["AlphaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeCoreApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Approved core */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeCoreApproveResult"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
     aiNativeCapsuleExportCreateV1: {
         parameters: {
             query?: never;
@@ -8775,6 +9148,87 @@ export interface operations {
             401: components["responses"]["AiNativeError"];
             403: components["responses"]["AiNativeError"];
             404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeAnalysisCancelV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                analysisId: components["parameters"]["AnalysisId"];
+                attemptOrdinal: components["parameters"]["AnalysisAttemptOrdinal"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AiNativeAnalysisCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description CANCELLED (control side) or ALREADY_CANCELLED (replay) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysisCancelResult"];
+                };
+            };
+            /** @description CANCEL_REQUESTED: SIGTERM sent; re-read with the ETag or wait for ANALYSIS_CHANGED */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeAnalysisCancelResult"];
+                };
+            };
+            400: components["responses"]["AiNativeAnalysisError"];
+            401: components["responses"]["AiNativeAnalysisError"];
+            403: components["responses"]["AiNativeAnalysisError"];
+            404: components["responses"]["AiNativeAnalysisError"];
+            409: components["responses"]["AiNativeAnalysisError"];
+            503: components["responses"]["AiNativeAnalysisError"];
+        };
+    };
+    aiNativeViewSelectionSetV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                viewContextId: components["parameters"]["ViewContextIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeViewSelectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The stored selection (replayed: nothing changed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeViewSelection"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
             503: components["responses"]["AiNativeError"];
         };
     };

@@ -1,0 +1,33 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "route13-resume",
+  "runtime": "REAL",
+  "label": "200 control acknowledgment of RESUME_DISPATCH: effective ACTIVE, `checks` re-read (approval, run budget, unresolved commands); resume never dispatches and never approves.",
+  "responses": {
+    "aiNativeExperimentControlV1": {
+      "schema_version": "ai_native.experiment_control.v1",
+      "control": {
+        "control_id": "ctl_nzf4jjhprv6v467iheze",
+        "experiment_id": "xpt_bcsnbxsydecw3jivv6ay",
+        "seq": 2,
+        "control": "RESUME_DISPATCH",
+        "reason": null,
+        "actor_user_id": "usr_dsp_a",
+        "at_utc_ms": 1790900030000
+      },
+      "applied": true,
+      "effective": "ACTIVE",
+      "in_flight": [],
+      "checks": {
+        "approval": "VALID",
+        "run_budget": {
+          "reserved": 3,
+          "charged": 1,
+          "limit": 8
+        },
+        "unresolved_command_ids": []
+      },
+      "replayed": false
+    }
+  }
+}

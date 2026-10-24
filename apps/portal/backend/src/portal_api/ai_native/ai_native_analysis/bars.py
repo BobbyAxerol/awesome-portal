@@ -19,6 +19,10 @@ numeric fields are IEEE doubles parsed exactly like JavaScript ``Number()``
 ``index`` is ``(t − range_start_utc_ms) / interval_ms``. A bar is
 ``contiguous`` when the previous bar of the job is exactly one interval
 earlier; the first bar of a scan never is.
+
+``as_of_utc_ms`` (S10-C1, BR-42 / F6-02, optional) is when the control-api
+read the bars; the worker never reads a clock for it and only carries it in
+the job digest (``reproducibility.job_digest``).
 """
 
 from __future__ import annotations

@@ -757,6 +757,10 @@
               "type": "null"
             }
           ]
+        },
+        "rows_dropped": {
+          "$ref": "#/$defs/Count",
+          "description": "S10-C1 (BR-42, F6-03): optional; rows the output cap cut (STAGED: rows not in the file; truncated INLINE: rows past the inline prefix). Never on NOT_PERSISTED; a positive count means truncated."
         }
       },
       "allOf": [
@@ -842,7 +846,8 @@
               },
               "not_persisted_reason": {
                 "$ref": "#/$defs/ReasonCode"
-              }
+              },
+              "rows_dropped": false
             },
             "type": "object"
           }
@@ -860,6 +865,28 @@
             "properties": {
               "coverage": {
                 "const": "PARTIAL"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rows_dropped": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "rows_dropped"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "truncated": {
+                "const": true
               }
             },
             "type": "object"

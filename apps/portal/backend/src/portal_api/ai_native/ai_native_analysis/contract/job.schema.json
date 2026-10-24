@@ -991,6 +991,10 @@
         },
         "digest": {
           "$ref": "#/$defs/Digest"
+        },
+        "as_of_utc_ms": {
+          "$ref": "#/$defs/UtcMs",
+          "description": "S10-C1 (BR-42, F6-02): optional; when the control-api finished reading `bars` (UTC ms). Jobs issued before S10 omit it."
         }
       },
       "description": "Bars fetched and digested by the control-api (sha256 of canonical JSON of `bars`: sorted keys, no whitespace, UTF-8). Event index = (t - range_start_utc_ms) / interval_ms."

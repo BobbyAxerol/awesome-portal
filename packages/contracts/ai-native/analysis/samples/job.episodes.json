@@ -916,7 +916,8 @@
     "gaps": [],
     "coverage": "COMPLETE",
     "next_cursor": null,
-    "digest": "sha256:f49479fb86a08923244c7738480953364f209ddc965d5480d18e711eb9dd08c2"
+    "digest": "sha256:f49479fb86a08923244c7738480953364f209ddc965d5480d18e711eb9dd08c2",
+    "as_of_utc_ms": 1790000000000
   },
   "budget": {
     "cpu_ms": 30000,

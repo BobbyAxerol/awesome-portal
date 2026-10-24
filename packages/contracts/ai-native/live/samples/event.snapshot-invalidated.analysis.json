@@ -1,0 +1,22 @@
+{
+  "schema_version": "ai_native.event.v1",
+  "event_id": "evt_m2533ee7phu6p6yhc3lq",
+  "session_id": "ses_p5e7x4uucybif6kcao23",
+  "sequence": 4,
+  "task_id": null,
+  "turn_id": null,
+  "attempt_id": null,
+  "created_at_utc_ms": 1792814727315,
+  "type": "snapshot.invalidated",
+  "payload": {
+    "snapshot_revision": 5,
+    "reason_code": "ANALYSIS_CHANGED",
+    "subject": {
+      "kind": "ANALYSIS_ATTEMPT",
+      "id": "ana_dffxu6r7r2v7mqsbkdba",
+      "parent_id": "an_2a2lqc4xclfkat45fdae",
+      "revision": 2,
+      "state": "CANCELLED"
+    }
+  }
+}

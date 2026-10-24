@@ -1,0 +1,18 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "route15-unavailable",
+  "runtime": "REAL",
+  "label": "503 AI_NATIVE_SESSION_UNAVAILABLE: no answer from the run authority, outcome unknown; nothing was written; open Run Progress.",
+  "responses": {},
+  "error": {
+    "operation": "aiNativeCommandRunCancelV1",
+    "status": 503,
+    "body": {
+      "error": {
+        "code": "AI_NATIVE_SESSION_UNAVAILABLE",
+        "message": "The run authority did not answer the cancel; the outcome is not known. Open Run Progress for the run status."
+      },
+      "request_id": "req_sample_cancel_unknown"
+    }
+  }
+}

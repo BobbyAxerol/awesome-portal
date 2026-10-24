@@ -1,0 +1,23 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "route12-pacing-active",
+  "runtime": "REAL",
+  "label": "409 DISPATCH_PACING_ACTIVE: the first node's run is still active (pacing 1 per actor); `details.active_run_ids` names it; nothing was written or sent. One node per click, never \"continues by itself\".",
+  "responses": {},
+  "error": {
+    "operation": "aiNativeExperimentDispatchRemainingV1",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "DISPATCH_PACING_ACTIVE",
+        "message": "Another AI run of yours is still active; this node waits (nothing was sent). Run the rest again once it finished."
+      },
+      "request_id": "req_sample_dispatch_busy",
+      "details": {
+        "active_run_ids": [
+          "rrun_f11c5618f5d3506cc0c249a1f92305af"
+        ]
+      }
+    }
+  }
+}

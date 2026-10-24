@@ -20,7 +20,9 @@ Placement (guide §19.2 "truncated vs paginated", spec 02 §9):
 
 ``coverage: PARTIAL`` also marks content computed over a prefix of the scan
 (budget stop). ``rows_count`` = rows persisted (inline for INLINE, file for
-STAGED). It never writes outside the artifact dir, never follows a symlink
+STAGED). ``rows_dropped`` (S10-C1, BR-42 / F6-03) = rows the caps cut: every
+STAGED manifest carries it (0 when paginated), a truncated INLINE prefix
+carries it, a complete INLINE or a NOT_PERSISTED manifest never does. It never writes outside the artifact dir, never follows a symlink
 for its own files, and never writes HTML or script (PLOT_SPEC is one flat
 declarative row).
 """
@@ -152,7 +154,8 @@ class ArtifactWriter:
                 self.used_bytes += len(data)
                 truncated = kept < len(rows)
                 manifest.update(storage="STAGED", staged_ref=name, rows_count=kept, inline_rows=preview,
-                                digest=sha256_bytes(bytes(data)), size_bytes=len(data), truncated=truncated)
+                                digest=sha256_bytes(bytes(data)), size_bytes=len(data), truncated=truncated,
+                                rows_dropped=len(rows) - kept)
                 if truncated:
                     manifest["coverage"] = "PARTIAL"
                     self.truncated_any = True
@@ -162,7 +165,8 @@ class ArtifactWriter:
             prefix = rows[:inline_n]
             text = "[" + ",".join(lines[:inline_n]) + "]"
             manifest.update(storage="INLINE", inline_rows=prefix, rows_count=inline_n, digest=sha256_text(text),
-                            size_bytes=len(text.encode("utf-8")), truncated=True, coverage="PARTIAL")
+                            size_bytes=len(text.encode("utf-8")), truncated=True, coverage="PARTIAL",
+                            rows_dropped=len(rows) - inline_n)
             self.used_bytes += manifest["size_bytes"]
             self.truncated_any = True
             self.manifests.append(manifest)
@@ -170,6 +174,7 @@ class ArtifactWriter:
         return self._drop_all(manifest, errors.NP_OUTPUT_CAP)
 
     def _drop_all(self, manifest: dict[str, Any], reason: str) -> dict[str, Any]:
+        manifest.pop("rows_dropped", None)
         manifest.update(storage="NOT_PERSISTED", inline_rows=None, staged_ref=None, digest=None, size_bytes=None,
                         rows_count=None, truncated=True, coverage="PARTIAL", not_persisted_reason=reason)
         self.truncated_any = True

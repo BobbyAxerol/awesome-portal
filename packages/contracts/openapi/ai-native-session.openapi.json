@@ -4249,6 +4249,180 @@
         }
       }
     },
+    "/api/v1/quantbt/ai-native/profile-records/{recordId}/accept": {
+      "post": {
+        "operationId": "aiNativeProfileRecordAcceptV1",
+        "summary": "Accept an agent proposal",
+        "description": "S10-B2 (BR-33, DX-295): the owner of the agent's session promotes one AGENT PROPOSED observation or assessment to RECORDED by one append-only acceptance row (the body is never rewritten). A decision is accepted through its own route; a USER record, a retracted or already accepted one is 409 RECORD_NOT_ACCEPTABLE; a cited ref the actor can no longer read is 422 PROFILE_REF_NOT_RESOLVABLE. 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProfileRecordId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeRecordAcceptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acceptance receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRecordAcceptance"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}/core-entries": {
+      "post": {
+        "operationId": "aiNativeProfileCoreEntryCreateV1",
+        "summary": "Draft a core idea or invariant",
+        "description": "S10-B2 (BR-84): one USER draft core idea or invariant of the alpha; not a profile fact until an approval names it. Refs resolve like a record's (a cited session must be the actor's own). 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AlphaId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeCoreEntryCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Draft entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCoreEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/profiles/{alphaId}/core/approve": {
+      "post": {
+        "operationId": "aiNativeProfileCoreApproveV1",
+        "summary": "Approve the core idea and invariants",
+        "description": "S10-B2 (BR-84, DX-295): the user approves the whole core set against the core revision read (CAS): a moved revision is 409 CORE_REVISION_CONFLICT with details.current_core_revision; a named entry that is not an entry of this alpha of that kind is 422 CORE_ENTRY_INVALID with its field_path. One gapless revision row; nothing is updated or deleted. 404 AI_NATIVE_READOUT_NOT_ENABLED while the readout flag is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AlphaId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeCoreApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved core",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeCoreApproveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
     "/api/v1/quantbt/ai-native/capsules/exports": {
       "post": {
         "operationId": "aiNativeCapsuleExportCreateV1",
@@ -4820,6 +4994,132 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/analyses/{analysisId}/attempts/{attemptOrdinal}/cancel": {
+      "post": {
+        "operationId": "aiNativeAnalysisCancelV1",
+        "summary": "Cancel one analysis attempt (S10-B1, BR-43)",
+        "description": "S10-B1 (DX-294). QUEUED: the control side writes CANCELLED and releases the slot once (200 CANCELLED), unless the runner already holds the job (202 CANCEL_REQUESTED). RUNNING: SIGTERM then SIGKILL 2 s later through the local runner; the worker's CANCELLED result (or CANCELLED by control when none is written) ends it (202 CANCEL_REQUESTED). A CANCELLED attempt answers ALREADY_CANCELLED (200, replayed). Any other terminal state: 409 ANALYSIS_ATTEMPT_TERMINAL. RUNNING with no live process here: 409 ANALYSIS_CANCEL_NOT_AVAILABLE (it ends at its wall limit). A task STOP cancels the task's live analyses the same way. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalysisId"
+          },
+          {
+            "$ref": "#/components/parameters/AnalysisAttemptOrdinal"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeAnalysisCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "CANCELLED (control side) or ALREADY_CANCELLED (replay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysisCancelResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "CANCEL_REQUESTED: SIGTERM sent; re-read with the ETag or wait for ANALYSIS_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAnalysisCancelResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeAnalysisError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/view-contexts/{viewContextId}/selection": {
+      "post": {
+        "operationId": "aiNativeViewSelectionSetV1",
+        "summary": "Persist the selection of one view context (S10-B1, BR-78)",
+        "description": "S10-B1 (DX-S10-B1-6). The user's selection call: one append-only row (gapless seq per session and view context), nothing when it equals the current one; then snapshot.invalidated SELECTION_CHANGED. The snapshot of that view context selects it when its query names none; the agent reads the session's newest selection as UI_SELECTION ids (scope stays the pins). When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_CONTEXT_V1 is off, 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED. A missing or foreign session, experiment or node: neutral 404 AI_NATIVE_SELECTION_NOT_FOUND.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/ViewContextIdPath"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeViewSelectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored selection (replayed: nothing changed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeViewSelection"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5335,6 +5635,24 @@
         "description": "S8-D1: window start (defaults to now \u2212 AI_NATIVE_USAGE_ACTOR_WINDOW_MS).",
         "schema": {
           "$ref": "#/components/schemas/UtcMilliseconds"
+        }
+      },
+      "AnalysisAttemptOrdinal": {
+        "name": "attemptOrdinal",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      },
+      "ViewContextIdPath": {
+        "name": "viewContextId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/ViewContextId"
         }
       }
     },
@@ -6066,6 +6384,8 @@
           "provider.select",
           "provider.consent",
           "provider.consent_revoke",
+          "records.accept",
+          "profile_core.approve",
           "experiments.steer",
           "experiments.review_remaining",
           "experiments.dispatch_remaining",
@@ -7073,6 +7393,16 @@
           },
           "context_revision": {
             "$ref": "#/components/schemas/Revision"
+          },
+          "action_id": {
+            "type": "string",
+            "description": "S10-C1 (BR-94): optional user action the send came from; the server maps it to the task kind (conversation.send = CHAT, the default; analysis.request = ANALYSIS; authoring.request = AUTHORING; experiment.request = EXPERIMENT), never the model. A kind whose family flag or context v1 is off answers 409 AI_NATIVE_SEND_ACTION_NOT_ENABLED and writes nothing.",
+            "enum": [
+              "conversation.send",
+              "analysis.request",
+              "authoring.request",
+              "experiment.request"
+            ]
           }
         }
       },
@@ -8086,7 +8416,16 @@
           "EGRESS_POLICY_CHANGED",
           "EGRESS_CONSENT_ALREADY_REVOKED",
           "EGRESS_CLASS_NOT_CONSENTABLE",
-          "EGRESS_CLASS_INVALID"
+          "EGRESS_CLASS_INVALID",
+          "AI_NATIVE_SEND_ACTION_NOT_ENABLED",
+          "ANALYSIS_ATTEMPT_TERMINAL",
+          "ANALYSIS_CANCEL_NOT_AVAILABLE",
+          "AI_NATIVE_CONTEXT_V1_NOT_ENABLED",
+          "AI_NATIVE_SELECTION_INVALID",
+          "AI_NATIVE_SELECTION_NOT_FOUND",
+          "RECORD_NOT_ACCEPTABLE",
+          "CORE_ENTRY_INVALID",
+          "CORE_REVISION_CONFLICT"
         ]
       },
       "AiNativeError": {
@@ -8706,7 +9045,7 @@
         }
       },
       "InvalidationReason": {
-        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED.",
+        "description": "Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED. S10-B1 appends ANALYSIS_CHANGED (an analysis attempt moved: QUEUED, RUNNING or a terminal state) and SELECTION_CHANGED (the persisted view-context selection changed).",
         "enum": [
           "CONTEXT_UPDATED",
           "INTERACTION_CHANGED",
@@ -8716,7 +9055,9 @@
           "EXPERIMENT_CHANGED",
           "REVIEW_CHANGED",
           "PROVIDER_CHANGED",
-          "CONSENT_CHANGED"
+          "CONSENT_CHANGED",
+          "ANALYSIS_CHANGED",
+          "SELECTION_CHANGED"
         ]
       },
       "SnapshotInvalidatedPayload": {
@@ -8741,6 +9082,9 @@
             "items": {
               "$ref": "#/components/schemas/ContextComponentKey"
             }
+          },
+          "subject": {
+            "$ref": "#/components/schemas/InvalidationSubject"
           }
         }
       },
@@ -9604,6 +9948,16 @@
                 "type": "null"
               }
             ]
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRecordAccepted"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -9694,6 +10048,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AiNativeRecordRetracted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeRecordAccepted"
               },
               {
                 "type": "null"
@@ -9974,6 +10338,16 @@
           },
           "policy": {
             "$ref": "#/components/schemas/ExposurePolicy"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeExposureFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "if": {
@@ -10116,6 +10490,9 @@
             "items": {
               "$ref": "#/components/schemas/AiNativeExposureUnit"
             }
+          },
+          "core": {
+            "$ref": "#/components/schemas/AiNativeProfileCore"
           }
         },
         "if": {
@@ -17088,6 +17465,38 @@
           },
           "derived": {
             "$ref": "#/components/schemas/AiNativePlanDerived"
+          },
+          "registered_source": {
+            "description": "S10-B1 (F10-03): the head plan's first REGISTERED_ALPHA_VERSION source in config order, verbatim; null when it names none.",
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "alpha_id",
+                  "alpha_version_id",
+                  "digest"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "REGISTERED_ALPHA_VERSION"
+                  },
+                  "alpha_id": {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  "alpha_version_id": {
+                    "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+                  },
+                  "digest": {
+                    "$ref": "#/components/schemas/Digest"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -21727,6 +22136,485 @@
           }
         }
       },
+      "AiNativeRecordAcceptanceId": {
+        "description": "S10-B2 (DX-295): a record acceptance id `rac_\u2026`.",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^rac_[a-z2-7]{20}$"
+      },
+      "AiNativeCoreEntryId": {
+        "description": "S10-B2 (BR-84): a core idea / invariant entry id `cor_\u2026`.",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^cor_[a-z2-7]{20}$"
+      },
+      "AiNativeCoreRevisionId": {
+        "description": "S10-B2 (BR-84): a core revision id `crv_\u2026`.",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^crv_[a-z2-7]{20}$"
+      },
+      "AiNativeExposureFactAbsent": {
+        "description": "S10-B2 (BR-31): a guide v1.1 \u00a717.6 fact no reader publishes yet: no value and a typed absence.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "absence"
+        ],
+        "properties": {
+          "value": {
+            "type": "null"
+          },
+          "absence": {
+            "const": "NOT_PUBLISHED_BY_READER"
+          }
+        }
+      },
+      "AiNativeExposureFacts": {
+        "description": "S10-B2 (BR-31): the additive guide v1.1 \u00a717.6 facts of an exposure row delivered under FEATURE_AI_NATIVE_CONTEXT_V1: purpose (the task kind of the delivering turn), information set, evaluation unit (the run and lane the ref names), typed absences for coverage, source availability time and branch (BR-85); the holdout touch stays EXPOSURE_REQUIRES_REVIEW, never untouched.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "purpose",
+          "information_set",
+          "evaluation_unit",
+          "dataset_coverage",
+          "window_coverage",
+          "label_coverage",
+          "source_availability",
+          "branch",
+          "holdout_touch"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.exposure_facts.v1"
+          },
+          "purpose": {
+            "enum": [
+              "CHAT",
+              "ANALYSIS",
+              "AUTHORING",
+              "EXPERIMENT",
+              "REVIEW",
+              "UNKNOWN"
+            ]
+          },
+          "information_set": {
+            "enum": [
+              "REF_IDENTITY",
+              "READ_RESULT",
+              "TOOL_OUTPUT",
+              "SUMMARY_CLOSURE"
+            ]
+          },
+          "evaluation_unit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "run_id",
+                  "lane"
+                ],
+                "properties": {
+                  "run_id": {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  "lane": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReadLane"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset_coverage": {
+            "$ref": "#/components/schemas/AiNativeExposureFactAbsent"
+          },
+          "window_coverage": {
+            "$ref": "#/components/schemas/AiNativeExposureFactAbsent"
+          },
+          "label_coverage": {
+            "$ref": "#/components/schemas/AiNativeExposureFactAbsent"
+          },
+          "source_availability": {
+            "$ref": "#/components/schemas/AiNativeExposureFactAbsent"
+          },
+          "branch": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "absence"
+            ],
+            "properties": {
+              "ref": {
+                "type": "null"
+              },
+              "absence": {
+                "const": "NO_BRANCH_OBJECT"
+              }
+            }
+          },
+          "holdout_touch": {
+            "const": "EXPOSURE_REQUIRES_REVIEW"
+          }
+        }
+      },
+      "AiNativeRecordAccepted": {
+        "description": "S10-B2 (BR-33, DX-295): the user acceptance of an AGENT proposal as the user projection shows it (append-only row; the record then reads review_status RECORDED).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "acceptance_id",
+          "actor_user_id",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "acceptance_id": {
+            "$ref": "#/components/schemas/AiNativeRecordAcceptanceId"
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeCoreEntry": {
+        "description": "S10-B2 (BR-84): the core idea of an alpha or one of its invariants (guide \u00a717.3 first group); a draft until a user approves it.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry_id",
+          "workspace_id",
+          "alpha_id",
+          "kind",
+          "text",
+          "refs",
+          "author",
+          "session_id",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "entry_id": {
+            "$ref": "#/components/schemas/AiNativeCoreEntryId"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
+          },
+          "kind": {
+            "enum": [
+              "CORE_IDEA",
+              "INVARIANT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "author": {
+            "$ref": "#/components/schemas/AiNativeRecordAuthor"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeProfileCore": {
+        "description": "S10-B2 (BR-84, DX-295): the approved core idea and invariants of an alpha (one gapless revision chain per alpha, CAS on approve) and the drafts written after the latest approval; absence NOT_RECORDED exactly when no revision exists.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "core_revision",
+          "revision_seq",
+          "core_idea",
+          "invariants",
+          "approved_by",
+          "approved_at_utc_ms",
+          "drafts",
+          "absence"
+        ],
+        "properties": {
+          "core_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCoreRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision_seq": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "core_idea": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCoreEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invariants": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCoreEntry"
+            }
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drafts": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCoreEntry"
+            }
+          },
+          "absence": {
+            "anyOf": [
+              {
+                "const": "NOT_RECORDED"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeRecordAcceptRequest": {
+        "description": "S10-B2 (BR-33): accept one AGENT proposal (observation or assessment).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idempotency_key"
+        ],
+        "properties": {
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeRecordAcceptance": {
+        "description": "S10-B2 (BR-33, DX-295): the receipt of one acceptance (one per record).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "acceptance_id",
+          "record_id",
+          "actor_user_id",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.record_acceptance.v1"
+          },
+          "acceptance_id": {
+            "$ref": "#/components/schemas/AiNativeRecordAcceptanceId"
+          },
+          "record_id": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 24,
+            "pattern": "^(obs|asm)_[a-z2-7]{20}$"
+          },
+          "actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeCoreEntryCreateRequest": {
+        "description": "S10-B2 (BR-84): one draft core idea or invariant; not a profile fact until approved.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "text",
+          "refs",
+          "session_id",
+          "idempotency_key"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "CORE_IDEA",
+              "INVARIANT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "refs": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeProfileRef"
+            }
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCoreApproveRequest": {
+        "description": "S10-B2 (BR-84, DX-295): the whole approved set against the core revision the user read (CAS; null when none). An entry left out is superseded, never deleted.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_core_revision",
+          "core_idea_entry_id",
+          "invariant_entry_ids",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_core_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCoreRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "core_idea_entry_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCoreEntryId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invariant_entry_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeCoreEntryId"
+            }
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeCoreApproveResult": {
+        "description": "S10-B2 (BR-84): the approved core after the new revision.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "core"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.profile_core_approve.v1"
+          },
+          "core": {
+            "$ref": "#/components/schemas/AiNativeProfileCore"
+          }
+        }
+      },
       "AiNativeMemoryProposalCard": {
         "description": "S7-B1 (DX-204, DX-206): the card of reviews.submit / observations.propose / decisions.propose: record ids, kinds, review status, check outcomes; no metric value, no href.",
         "type": "object",
@@ -23665,6 +24553,16 @@
               },
               "review_id": {
                 "$ref": "#/components/schemas/AiNativeReviewId"
+              },
+              "current_core_revision": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiNativeCoreRevisionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -25705,6 +26603,231 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          }
+        }
+      },
+      "InvalidationSubject": {
+        "description": "S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a snapshot.invalidated announces: its id, its parent (the analysis of an attempt, the experiment of a command), the new revision (attempt state seq, command state seq, selection seq) and the state verbatim. Facts for an ETag re-read only, never a copy of the read.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id",
+          "parent_id",
+          "revision",
+          "state"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ANALYSIS_ATTEMPT",
+              "EXPERIMENT",
+              "COMMAND",
+              "VIEW_SELECTION"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z]{2,4}_[a-z2-7]{20}$"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z]{2,4}_[a-z2-7]{20}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeAnalysisCancelRequest": {
+        "description": "S10-B1 (BR-43, DX-294): no field; the cancel is naturally idempotent (no key).",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "AiNativeAnalysisCancelResult": {
+        "description": "S10-B1 (BR-43, DX-294): CANCELLED = the control side wrote the terminal row (a QUEUED attempt); CANCEL_REQUESTED = SIGTERM sent, the attempt ends through the worker's CANCELLED path; ALREADY_CANCELLED = a replay.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "analysis_id",
+          "attempt_id",
+          "attempt_ordinal",
+          "outcome",
+          "replayed",
+          "analysis"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.analysis_cancel.v1"
+          },
+          "analysis_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisId"
+          },
+          "attempt_id": {
+            "$ref": "#/components/schemas/AiNativeAnalysisAttemptId"
+          },
+          "attempt_ordinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "CANCELLED",
+              "CANCEL_REQUESTED",
+              "ALREADY_CANCELLED"
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/AiNativeAnalysis"
+          }
+        }
+      },
+      "AiNativeViewSelectionId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^vsl_[a-z2-7]{20}$"
+      },
+      "AiNativeViewSelectionRequest": {
+        "description": "S10-B1 (BR-78): the experiment / node the user selected in this view context; both null clears it; a node needs its experiment.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "experiment_id",
+          "node_id"
+        ],
+        "properties": {
+          "experiment_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeExperimentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanNodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeViewSelection": {
+        "description": "S10-B1 (BR-78): the stored selection of one view context; selection_id null, seq 0 and selected_at_utc_ms null when nothing is stored. replayed = nothing was written.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "selection_id",
+          "session_id",
+          "view_context_id",
+          "seq",
+          "experiment_id",
+          "node_id",
+          "selected_at_utc_ms",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.view_selection.v1"
+          },
+          "selection_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeViewSelectionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "view_context_id": {
+            "$ref": "#/components/schemas/ViewContextId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeExperimentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanNodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replayed": {
+            "type": "boolean"
           }
         }
       }
