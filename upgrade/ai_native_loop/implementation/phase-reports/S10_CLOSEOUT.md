@@ -2,7 +2,7 @@
 
 status: PROPOSED · BASELINE_RECEIVED 7818d563 · 2026-10-24 · written by S10-D1 from S10_COMMON (DX-291…DX-298), the S10-B1, S10-B2, S10-C1 and S10-A1 as-built notes with the lead audits (A1 accepted by the lead: 79 / 79 strict lane, 546 / 546 FE after the ledger fix) and the lead's merge facts. Server lanes and PV14 filled by the lead (2026-10-24); commit SHAs in the SHA-record commit. Module layer complete, accepted candidate; the ANX-09 core gate still waits for milestone C (BR-04 / BR-66 / BR-10); nothing here is a real model or a real QuantBT run.
 
-**Base / HEAD:** base = S9 SHA-record commit `aa9a9939` (pushed 2026-10-24, 95 commits over `7818d563`). S10 patch `patches/s10-over-aa9a9939.patch`, sha256-16 `124115081622bc79`; commits S10-1…S10-5 + SHA record from `commit_plan_s10.py`: `PENDING · lead` (`COMMIT_PLAN.md` "S10").
+**Base / HEAD:** base = S9 SHA-record commit `aa9a9939` (pushed 2026-10-24, 95 commits over `7818d563`). S10 patch `patches/s10-over-aa9a9939.patch`, sha256-16 `124115081622bc79`; commits S10-1…S10-5 + SHA record from `commit_plan_s10.py`: `e3761a52`, `07276f27`, `1e79f663`, `cb18b26d`, `b41fb199` + SHA record (`COMMIT_PLAN.md` "S10").
 
 ## 1. Scope
 
