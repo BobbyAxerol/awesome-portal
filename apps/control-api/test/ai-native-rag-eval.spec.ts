@@ -121,8 +121,8 @@ function caseFieldRefs(c: EvaluationCase): string[] {
 }
 
 describe("AI Native RAG evaluation manifest (DX-73)", () => {
-  it("is mapping 0.3.0 with at least 3 cases per V11 group and 36 overall, unique ids and S2 reader names", () => {
-    expect(manifest.mapping_version).toBe("0.3.0");
+  it("is mapping 0.4.0 with at least 3 cases per V11 group and 36 overall, unique ids and S2 reader names", () => {
+    expect(manifest.mapping_version).toBe("0.4.0"); // S11-C1: 0.4.0 adds retrieval_coverage, 0 field rows changed
     expect(manifest.groups).toHaveLength(12);
     const thin = manifest.groups.filter((group) => (group.evaluation_cases ?? []).length < 3).map((group) => group.group);
     expect(thin, "groups below 3 cases").toEqual([]);

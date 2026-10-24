@@ -85,7 +85,7 @@ const runnerOrder = (a: string, b: string) => Number(a.split("_")[0]) - Number(b
 const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort(runnerOrder);
 const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, ""));
 // S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
-// S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162); the regex takes the 16x files too.
+// S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162; S11-C1 163); the regex takes the 16x files too.
 const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
 /**
@@ -107,8 +107,13 @@ const S11_B4_FUNCTIONS = ["branch_scope_target_guard"] as const;
 /** S11-B5: 162 (the consented batch continuation, BR-76). */
 const S11_B5_TABLES = ["batch_continuations"] as const;
 const S11_B5_FUNCTIONS = ["batch_continuation_target_guard"] as const;
-const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES]; // S11-B3, S11-B4, S11-B5
-const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS]; // S11-B3, S11-B4, S11-B5
+/** S11-C1: 163 (the owner-role retention job of superseded lexical builds, BR-24); no table, no grant, no object on 146 changed. */
+const S11_C1_FUNCTIONS = ["prune_superseded_lexical_builds"] as const;
+/** S11-C2: 164 (the shared provider capability cache invalidations, F11-07 / BR-100); no new function (the existing append-only guard). */
+const S11_C2_TABLES = ["provider_cache_invalidations"] as const;
+const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES, ...S11_C2_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2
+const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS,
+  ...S11_C1_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1
 /** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
 const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"], /* S11-B1 (159) */ draft_revisions: ["contract_summary"],
   /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"] };
@@ -116,7 +121,8 @@ const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_f
   // S11-B1 (159): the named CHECK of `draft_revisions.contract_summary` and the purpose-named replacement of the 149 origin_kind column CHECK.
   "constraint ai_native.draft_revisions draft_revisions_contract_summary_shape_check ", "constraint ai_native.drafts drafts_origin_kind_shape_check ",
   /* S11-B3 (160, F14-01) */ "constraint ai_native.artifact_manifests artifact_manifests_rows_dropped_shape_check ",
-  /* S11-B4: 161 keyset index of the capsule list on the existing capsule_exports. */ "index ai_native_capsule_exports_session_idx "] as const;
+  /* S11-B4: 161 keyset index of the capsule list on the existing capsule_exports. */ "index ai_native_capsule_exports_session_idx ",
+  /* S11-C4 (166): the fair-share tie-break index on the existing resource_reservations. */ "index ai_native_resource_reservations_acquired_idx "] as const;
 /* S11-B1 (159, DX-S11-B1-3): the one 145…154 object replaced, not dropped in effect: the 149 inline CHECK `drafts_origin_kind_check` gives way to
    `drafts_origin_kind_shape_check`, which admits every value it admitted plus ANALYSIS (BR-115). */
 const REPLACED_ON_EXISTING = ["constraint ai_native.drafts drafts_origin_kind_check "] as const;
@@ -127,7 +133,8 @@ const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_
   "view_selections_seq_unique", /* S11-B1 (159) */ "draft_revisions_contract_summary_shape_check", "drafts_origin_kind_shape_check",
   /* S11-B3 (160) */ "artifact_manifests_rows_dropped_shape_check", "run_status_observations_status_shape_check", "run_status_observations_seq_unique",
   /* S11-B4 (161) */ "branches_lineage_shape_check", "branches_child_unique", "evaluation_scopes_seq_unique", "capsule_imports_refs_shape_check",
-  /* S11-B5 (162) */ "batch_continuations_reason_shape_check", "batch_continuations_seq_unique"] as const;
+  /* S11-B5 (162) */ "batch_continuations_reason_shape_check", "batch_continuations_seq_unique",
+  /* S11-C2 (164) */ "provider_cache_invalidations_attempt_shape_check"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";

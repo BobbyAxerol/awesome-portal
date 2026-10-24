@@ -904,3 +904,109 @@ describe("AI Native S11-B1 · ANALYSIS origin and contract read with their flags
     expect(read.parameters.every((row) => row.user_selected === null && row.suggested === null)).toBe(true);
   });
 });
+
+// S11-C2 (DX-300) · append only; dynamic imports keep the rows above untouched: with every flag at its default the provider boundary work
+// leaves no trace (no cache invalidation row, the S10 BRANCH control reason), and FEATURE_AI_NATIVE_PROVIDER off keeps the S7 raw bridge
+// (the test adapter as the raw port: no boundary, no binding, no invalidation even for AUTH_REVOKED).
+describe("AI Native S11-C2 · provider boundary and branch follow-ups with their flags off (DX-300)", () => {
+  it("FEATURE_AI_NATIVE_BRANCHES off: tasks.control BRANCH keeps BRANCH_NOT_AVAILABLE", async () => {
+    const { conformanceHarness } = await import("../src/ai-native/provider/conformance/harness");
+    const { ProviderTestAdapter } = await import("../src/ai-native/provider/conformance/test-adapter");
+    const adapter = new ProviderTestAdapter(() => [{ event: "turn.started", payload: {} }, { event: "turn.completed", payload: { terminal_reason: "END_TURN",
+      pending_tool_call_ids: [], pending_interaction_id: null, final_usage_receipt_id: null, notices: [] } }]);
+    const h = conformanceHarness({ adapter });
+    const session = await h.createSession();
+    const sent = await h.send(session.session_id, "hello");
+    await h.worker.drain();
+    const result = await h.messages.control(h.actor, sent.task.task_id, { control: "BRANCH", idempotency_key: "flagoff-s11c2-0001" });
+    expect([result.applied, result.reason_code]).toEqual([false, "BRANCH_NOT_AVAILABLE"]);
+  });
+
+  it("FEATURE_AI_NATIVE_PROVIDER off: the raw port gets the turn, no binding and no shared invalidation is written, even for AUTH_REVOKED", async () => {
+    const { conformanceHarness } = await import("../src/ai-native/provider/conformance/harness");
+    const { ProviderTestAdapter } = await import("../src/ai-native/provider/conformance/test-adapter");
+    const adapter = new ProviderTestAdapter(() => [{ event: "turn.started", payload: {} }, { event: "turn.failed", payload: { error: { schema_version: "ai_native.agent_bridge.error.v1",
+      code: "AUTH_REVOKED", retryable: false, consumer_action: "RECONNECT_CONNECTION", side_effect_state: "NONE_DISPATCHED", auto_fallback: false, retry_after_seconds: null,
+      message_safe: "scripted" } } }]);
+    const h = conformanceHarness({ adapter, provider: false });
+    const session = await h.createSession();
+    const sent = await h.send(session.session_id, "hello");
+    await h.worker.drain();
+    expect(h.store.state.tasks[sent.task.task_id]?.state).toBe("FAILED");
+    expect(h.providerStore.state.bindings).toEqual([]);
+    expect(h.providerStore.state.invalidations).toEqual([]);
+    expect(adapter.calls).toContain("startTurn");
+  });
+});
+
+// S11-C3 (BR-108; DX-300) · append only: with FEATURE_AI_NATIVE off the whole app records no operations metric on any AI Native route (the
+// observation points live behind the flags already); a dynamic import keeps the rows above untouched.
+describe("AI Native S11-C3 · the ops metrics registry with the module flag off (DX-300)", () => {
+  it("every mounted AI Native route answers with FEATURE_AI_NATIVE off and the registry keeps zero observations", async () => {
+    const { AI_NATIVE_OPS_METRICS } = await import("../src/ai-native/metrics/ops-metrics");
+    AI_NATIVE_OPS_METRICS.reset();
+    const booted = await boot({ FEATURE_AI_NATIVE: "false" });
+    try {
+      for (const route of aiNativeRoutes()) await call(booted, route, "req-s11c3-flag-off");
+      expect(AI_NATIVE_OPS_METRICS.snapshot().observations).toBe(0);
+    } finally {
+      await close(booted);
+    }
+  });
+});
+
+// S11-C1 (DX-300) · append only: with FEATURE_AI_NATIVE_CONTEXT_V1 off the S11-C1 packs, scope packs, context ledger and lexical flush stay out;
+// dynamic imports keep the rows above untouched.
+describe("AI Native S11-C1 · context v1 off keeps the S10 packs, plans and lexical terms (DX-300)", () => {
+  it("FEATURE_AI_NATIVE_CONTEXT_V1 off: core-policy:0.1.0 alone whatever the scope or route; the planner is off; observed terms stay in process", async () => {
+    const { selectPacks } = await import("../src/ai-native/context/packs/select");
+    const { AiNativeContextPlanner } = await import("../src/ai-native/context/context-planner");
+    const { AiNativeLexicalIndex, AiNativeLexicalMemoryStore } = await import("../src/ai-native/context/readers/lexical-index");
+    for (const evaluationScope of ["CAUSAL", "RETROSPECTIVE"] as const) {
+      expect(selectPacks({ contextV1: false, taskKind: "AUTHORING", route: "BUILTIN_DELTA_RSI_V1", hasOutcomeUnknownCommand: true, evaluationScope }))
+        .toMatchObject({ instruction: { ref: "core-policy:0.1.0" }, skills: [], runtime: null });
+    }
+    expect(new AiNativeContextPlanner({} as never, { FEATURE_AI_NATIVE_CONTEXT_V1: "false" } as never).enabled()).toBe(false);
+    const store = new AiNativeLexicalMemoryStore();
+    const source = { kind: "REAL" as const, operationId: "researchRunLibraryListV1", probe: async () => ({ watermarkUtcMs: 1, fingerprintInput: {} }),
+      snapshot: async () => ({ watermarkUtcMs: 1, fingerprintInput: {}, entries: [], complete: true }) };
+    const index = new AiNativeLexicalIndex(store, source, { isMember: async () => true } as never, undefined, { FEATURE_AI_NATIVE_CONTEXT_V1: "false" } as never);
+    index.observe(WS_A, [{ kind: "PARAMETER", term: "lookback_days", source_operation: "researchSearchDetailGetV1", run_id: null }]);
+    await index.beforeApplicationShutdown();
+    expect(store.terms.size).toBe(0);
+  });
+});
+
+describe("AI Native S11-C4 · readout off keeps the S10 evidence axis and context patch (BR-34, F5-30)", () => {
+  const RUN_C4 = "rrun_0c40000000000000000000000000c4c4";
+  async function wiring(readout: { memory: boolean; config: Record<string, string> | null }) {
+    const store = new AiNativeMemoryStore();
+    store.addMember(WS_A, ACTOR_A.actorUserId);
+    const clock = new StepClock();
+    // The memory axis answers null with the readout off (`AiNativeMemoryAxis.read`); the S10 wiring has no reader at all.
+    const memory = readout.memory ? { read: async () => null } : null;
+    const sessions = new AiNativeSessionService(store, new AiNativeEventsFanout(), clock, undefined, null, null, null, null, memory as never, readout.config as never);
+    const session = (await sessions.create(ACTOR_A, { workspace_id: WS_A, mode: "ASK", idempotency_key: "flagoff-s11c4-0001",
+      initial_context: { refs: [{ ref_kind: "RUN", ref: RUN_C4 }] } } as never, WS_A)).session;
+    await store.withActor(ACTOR_A, "write", (tx) => tx.appendEvents(session.session_id, [{ task_id: null, turn_id: null, attempt_id: null, type: "tool.call.completed",
+      payload: { tool_call_id: "tc_s11c4flagoff00000001", outcome: "SUCCEEDED", summary: "evidence read", card: { kind: "READ_RECEIPT", operation_id: "researchEvidenceHubGetV1",
+        group: "evidence_claims", source_kind: "REAL", ref: { run_id: RUN_C4 }, read_at_utc_ms: 1, complete: true, continuation: null, truncated: false } } }], clock.now()));
+    clock.t = 1_793_000_000_000;
+    const snapshot = await sessions.snapshot(ACTOR_A, session.session_id, "view_main");
+    return { sessions, store, session_id: session.session_id, body: snapshot.body, etag: snapshot.etag.replace(/[0-9a-f]{16,}/g, "<d>") };
+  }
+
+  it("FEATURE_AI_NATIVE_READOUT off: a persisted evidence receipt leaves the snapshot body and ETag of the S10 wiring byte for byte; a lane patch is the strict 400 and writes nothing", async () => {
+    const s10 = await wiring({ memory: false, config: null });
+    const off = await wiring({ memory: true, config: { FEATURE_AI_NATIVE_CONTEXT_V1: "false", FEATURE_AI_NATIVE_READOUT: "false" } });
+    expect(normalized(off.body)).toBe(normalized(s10.body));
+    expect(off.etag).toBe(s10.etag);
+    expect([off.body.axes.evidence, off.body.selected.lane, "evidence_detail" in off.body.axes]).toEqual(["UNBOUND", null, false]);
+    for (const w of [s10, off]) {
+      const refused = await w.sessions.patchContext(ACTOR_A, w.session_id, { expected_revision: w.body.context.revision, lane: "CURRENT_SOURCE" } as never)
+        .then(() => null, (error: { code?: string; status?: number }) => [error.code, error.status]);
+      expect(refused).toEqual(["AI_NATIVE_CONTEXT_INVALID", 400]);
+      expect((await w.sessions.snapshot(ACTOR_A, w.session_id, "view_main")).body.context.revision).toBe(w.body.context.revision);
+    }
+  });
+});

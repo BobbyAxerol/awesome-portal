@@ -526,5 +526,6 @@ describe("S6-B2 · run budget, actors and manual runs", () => {
     expect(read).toEqual([runOfCommand(w, aw1)]);
   });
 
-  it.todo("UXB-T088…T092 NOT_RUN (BR-74, BR-12): shared governor admission, heavy-slot occupancy, queue position, memory reservation and manual + AI contention");
+  // S11-C4 (F9-06): the AI-side part of UXB-T088…T092 runs in `ai-native-s11-c4-governor.spec.ts`; the shared manual + AI part stays NOT_RUN (PROPOSAL BR-12 / BR-74).
+  it.todo("UXB-T088…T092 shared part NOT_RUN (BR-74, BR-12): Research scheduler admission of QuantBT runs, heavy-slot occupancy, run queue position, memory reservation and manual + AI contention");
 });

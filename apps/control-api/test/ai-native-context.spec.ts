@@ -172,6 +172,9 @@ async function expectAiNativeError(promise: Promise<unknown>, code: string, stat
   expect((error as AiNativeError).status).toBe(status);
 }
 
+/* S11-C1: registry order rank (core policies, skills by ref, runtime packs in registration order). */
+const rank = (ref: string) => (ref.startsWith("core-policy:") ? 0 : ref.startsWith("skill:") ? 1 : 2);
+
 const trusted = (plan: ContextDeliveryPlanV1) => plan.blocks.filter((block) => block.kind.startsWith("TRUSTED_") || block.kind === "APPROVED_SKILL");
 
 // ------------------------------------------------------------------ packs
@@ -183,7 +186,10 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
       "skill:alpha_profile_reader:1.0.0", "skill:causal_reviewer:1.0.0", "skill:comparison_analyst:1.0.0", "skill:evidence_diagnostician:1.0.0",
       "skill:experiment_planner:1.0.0", "skill:readout_reviewer:1.0.0", "skill:recovery_assistant:1.0.0", "skill:runtime_author:1.0.0",
       "runtime:imported_signal_notional_v1:1.0.0",
-    ]);
+    ].concat([ // S11-C1 (A: §4.3, F15-02): five skills sorted into the skill block, one runtime pack appended
+      "skill:candle_analyst:1.0.0", "skill:decision_recorder:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:evaluation_scope_retrospective:1.0.0",
+      "skill:structured_retrieval:1.0.0", "runtime:builtin_delta_rsi_v1:1.0.0",
+    ]).sort((left, right) => rank(left) - rank(right) || (rank(left) === 1 ? (left < right ? -1 : 1) : 0)));
     for (const pack of PACK_REGISTRY) {
       expect(pack.owner).toBe("T");
       expect(pack.digest).toBe(sha256Digest(pack.content));
@@ -195,8 +201,8 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
       for (const tool of pack.required_tools) expect(AI_NATIVE_TOOL_CATALOG.some((entry) => entry.name === tool), `${pack.ref} ${tool}`).toBe(true);
     }
     expect(PACK_REGISTRY.find((pack) => pack.ref === "core-policy:0.1.0")?.digest).toBe(CORE_POLICY_PACK_DIGEST);
-    expect(SKILL_PACKS).toHaveLength(8);
-    expect(RUNTIME_PACKS).toHaveLength(1);
+    expect(SKILL_PACKS).toHaveLength(8 + 5); // S11-C1
+    expect(RUNTIME_PACKS).toHaveLength(1 + 1); // S11-C1
     const path = resolve(EVALS, "packs-manifest.v1.json");
     const generated = `${JSON.stringify(packsManifest(), null, 2)}\n`;
     if (process.env.S7_WRITE_PACKS_MANIFEST === "1") writeFileSync(path, generated);
@@ -209,11 +215,12 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
       return { instruction: selected.instruction.ref, skills: selected.skills.map((pack) => pack.name), runtime: selected.runtime?.name ?? null };
     };
     const base = { contextV1: true, route: null, hasOutcomeUnknownCommand: false } as const;
-    expect(refs({ ...base, taskKind: "REVIEW" })).toEqual({ instruction: "core-policy:0.2.0", skills: ["comparison_analyst", "evidence_diagnostician", "readout_reviewer"], runtime: null });
-    expect(refs({ ...base, taskKind: "EXPERIMENT" }).skills).toEqual(["experiment_planner"]);
-    expect(refs({ ...base, taskKind: "ANALYSIS" }).skills).toEqual(["evidence_diagnostician"]);
+    // S11-C1 (A: §4.3): structured_retrieval joins ANALYSIS / EXPERIMENT, candle_analyst ANALYSIS, decision_recorder REVIEW.
+    expect(refs({ ...base, taskKind: "REVIEW" })).toEqual({ instruction: "core-policy:0.2.0", skills: ["comparison_analyst", "decision_recorder", "evidence_diagnostician", "readout_reviewer"], runtime: null });
+    expect(refs({ ...base, taskKind: "EXPERIMENT" }).skills).toEqual(["experiment_planner", "structured_retrieval"]);
+    expect(refs({ ...base, taskKind: "ANALYSIS" }).skills).toEqual(["candle_analyst", "evidence_diagnostician", "structured_retrieval"]);
     expect(refs({ ...base, taskKind: "AUTHORING" }).skills).toEqual(["causal_reviewer", "runtime_author"]);
-    expect(refs({ ...base, taskKind: "EXPERIMENT", hasOutcomeUnknownCommand: true }).skills).toEqual(["experiment_planner", "recovery_assistant"]);
+    expect(refs({ ...base, taskKind: "EXPERIMENT", hasOutcomeUnknownCommand: true }).skills).toEqual(["experiment_planner", "recovery_assistant", "structured_retrieval"]);
     expect(refs({ ...base, contextV1: false, taskKind: "REVIEW" })).toEqual({ instruction: "core-policy:0.1.0", skills: [], runtime: null });
     // alpha_profile_reader is registered but selected by no task kind in S7 (DX-214 table).
     for (const taskKind of ["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW"] as const) {
@@ -250,7 +257,8 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
     const runtime = blocks.find((block) => block.ref.startsWith("runtime:"));
     expect(runtime).toMatchObject({ kind: "TRUSTED_RUNTIME_REFERENCE", stability: "VERSIONED", digest: RUNTIME_PACKS[0].digest });
     expect(blocks.indexOf(runtime!)).toBe(blocks.findIndex((block) => block.ref.startsWith("tool_catalog:")) + 1);
-    expect(prepared.context.skill_refs).toEqual(["skill:causal_reviewer:1.0.0", "skill:runtime_author:1.0.0"]);
+    // S11-C1 (F15-02): the planner passes the session's scope (CAUSAL by default), so the causal scope pack joins AUTHORING.
+    expect(prepared.context.skill_refs).toEqual(["skill:causal_reviewer:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:runtime_author:1.0.0"]);
   });
 });
 

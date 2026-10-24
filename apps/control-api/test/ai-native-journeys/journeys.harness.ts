@@ -1,0 +1,438 @@
+/**
+ * S11-C3 (A: §10.2, CA-12, CA-23, CA-24) · journeys A / B / C, one runner,
+ * one report row per step: PASS / FAIL / BLOCKED with the reason.
+ *
+ * - A, no alpha and no model: data (FIXTURE bars, labelled) → analysis on
+ *   the real Python worker → artifact + code receipt → draft from the
+ *   analysis (ANALYSIS origin) → reload; no registry, experiment or run side
+ *   effect. Runs end to end in process.
+ * - B, manual QuantBT: source / pins (in process), then native gates,
+ *   Register DRAFT, plan / approval, canonical run, progress / evidence,
+ *   readout, child. A step that needs the live cell runs only when every
+ *   prerequisite it names is READY in the dev-cell smoke report AND a cell
+ *   caller is supplied; otherwise it is BLOCKED (class Q_ACCESS) with the
+ *   exact smoke ids and verdicts. Nothing is ever fabricated: there is no
+ *   scripted run in journey B.
+ * - C, the same workflow through the S8 ScriptedBridge test adapter and the
+ *   real gateway: a tool call into the real analysis service, a user
+ *   question answered (never an approval), reconnect by `after_seq` and
+ *   ETag, an agent DRAFT plan through `experiments.prepare`; approval /
+ *   canonical run and review / decision are BLOCKED like B.
+ *
+ * Labels: `PASS · fixture` when a FIXTURE source fed the step (journey A
+ * data), `PASS · test adapter` when scripted model events drove it; the
+ * services, the gateway, the stores and the HTTP routes are real.
+ */
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { DEFAULT_ANALYSIS_BUDGET } from "../../src/ai-native/analysis/analysis.service";
+import { loadBridgeFixture, ScriptedBridge, type TranscriptItem } from "../ai-native-bridge-conformance.harness";
+import { bootCell, CELL_TEMPLATE_ID, cellActor, type Cell, type CellActor } from "./cell";
+import type { SmokeReport } from "./dev-cell-smoke.mjs";
+
+export const JOURNEYS_SCHEMA = "ai_native.journeys_report.v1" as const;
+export type StepVerdict = "PASS" | "FAIL" | "BLOCKED";
+
+export interface StepEvidence {
+  route: string;
+  status: number;
+}
+
+export interface StepResult {
+  journey: "A" | "B" | "C";
+  id: string;
+  title: string;
+  verdict: StepVerdict;
+  label: string | null;
+  blocked_class: "Q_ACCESS" | "DEPENDENCY" | null;
+  reason: string | null;
+  requires: string[];
+  blocked_by: Array<{ id: string; verdict: string; reason_code: string | null }>;
+  evidence: StepEvidence[];
+}
+
+export interface JourneysReport {
+  schema_version: typeof JOURNEYS_SCHEMA;
+  lane: "IN_PROCESS_MEMORY";
+  smoke: { mode: string; verdict: string; summary: Record<string, number> };
+  doubles: string[];
+  steps: StepResult[];
+  summary: Record<"A" | "B" | "C", Record<StepVerdict, number>>;
+}
+
+/** The caller a live cell would supply (same shape as the in-process `cell.call`). */
+export type CellCall = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown, etag?: string | null)
+  => Promise<{ status: number; body: string; json: <T = Record<string, unknown>>() => T }>;
+
+interface StepOutcome {
+  verdict: "PASS" | "FAIL";
+  label?: string;
+  reason?: string;
+}
+
+interface StepDefinition {
+  journey: "A" | "B" | "C";
+  id: string;
+  title: string;
+  /** Smoke prerequisite ids a live-cell step needs; empty = runs in process. */
+  live?: string[];
+  after?: string[];
+  run: (ctx: JourneyContext, evidence: StepEvidence[]) => Promise<StepOutcome>;
+}
+
+interface JourneyContext {
+  cell: Cell;
+  actor: CellActor;
+  cellCall: CellCall | null;
+  facts: Record<string, string>;
+  queue: TranscriptItem[][];
+}
+
+let keySeq = 0;
+const key = (kind: string) => `c3j-${kind}-${String(++keySeq).padStart(6, "0")}`;
+const RANGE = { start_inclusive_utc_ms: Date.UTC(2024, 1, 20), end_exclusive_utc_ms: Date.UTC(2024, 1, 24) };
+
+class StepFailure extends Error {}
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new StepFailure(message);
+}
+
+async function http(ctx: JourneyContext, evidence: StepEvidence[], method: "GET" | "POST" | "PATCH", path: string, body?: unknown, etag?: string | null) {
+  const response = await ctx.cell.call(ctx.actor, method, path, body, etag);
+  evidence.push({ route: `${method} ${path.split("?")[0]}`, status: response.status });
+  return response;
+}
+
+async function live(ctx: JourneyContext, evidence: StepEvidence[], method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
+  if (!ctx.cellCall) throw new StepFailure("no cell caller supplied");
+  const response = await ctx.cellCall(method, path, body);
+  evidence.push({ route: `${method} ${path.split("?")[0]}`, status: response.status });
+  return response;
+}
+
+async function openSession(ctx: JourneyContext, evidence: StepEvidence[], mode: "ASK" | "BUILD" = "ASK"): Promise<string> {
+  const created = await http(ctx, evidence, "POST", "/sessions", { workspace_id: ctx.actor.workspaceId, mode, idempotency_key: key("session") });
+  check(created.status === 201, `session create answered ${created.status}`);
+  const sessionId = created.json<{ session: { session_id: string } }>().session.session_id;
+  ctx.cell.registerSession(sessionId, ctx.actor);
+  return sessionId;
+}
+
+async function bindFixture(ctx: JourneyContext, evidence: StepEvidence[]): Promise<string> {
+  const bound = await http(ctx, evidence, "POST", "/market-context/resolve", { source_kind: "FIXTURE", symbol: "BTCUSDT", timeframe: "1h", range: RANGE, idempotency_key: key("bind") });
+  check(bound.status === 201 || bound.status === 200, `market context answered ${bound.status}`);
+  const body = bound.json<{ binding_ref: string; source_kind: string }>();
+  check(body.source_kind === "FIXTURE", "the binding is not the labelled FIXTURE source");
+  return body.binding_ref;
+}
+
+async function contextRevision(ctx: JourneyContext, evidence: StepEvidence[], sessionId: string): Promise<number> {
+  const snapshot = await http(ctx, evidence, "GET", `/sessions/${sessionId}/snapshot`);
+  check(snapshot.status === 200, `snapshot answered ${snapshot.status}`);
+  return snapshot.json<{ context: { revision: number } }>().context.revision;
+}
+
+async function pin(ctx: JourneyContext, evidence: StepEvidence[], sessionId: string, refs: Array<{ ref_kind: string; ref: string }>): Promise<number> {
+  const revision = await contextRevision(ctx, evidence, sessionId);
+  const patched = await http(ctx, evidence, "PATCH", `/sessions/${sessionId}/context`, { expected_revision: revision, pin: refs });
+  check(patched.status === 200, `context patch answered ${patched.status} ${patched.body.slice(0, 160)}`);
+  ctx.cell.analysisStore.addSession({ session_id: sessionId, workspace_id: ctx.actor.workspaceId, owner_user_id: ctx.actor.userId, pinned_refs: refs as never });
+  return contextRevision(ctx, evidence, sessionId);
+}
+
+async function activity(ctx: JourneyContext, evidence: StepEvidence[], sessionId: string, after = 0) {
+  const page = await http(ctx, evidence, "GET", `/sessions/${sessionId}/activity?after_seq=${after}&limit=200`);
+  check(page.status === 200, `activity answered ${page.status}`);
+  return page.json<{ items: Array<{ sequence: number; type: string; payload: Record<string, unknown> }> }>().items;
+}
+
+async function send(ctx: JourneyContext, evidence: StepEvidence[], sessionId: string, text: string, actionId?: string) {
+  const revision = await contextRevision(ctx, evidence, sessionId);
+  const sent = await http(ctx, evidence, "POST", `/sessions/${sessionId}/messages`, { client_message_id: key("msg"), idempotency_key: key("send"), text, mode: "ASK",
+    context_revision: revision, ...(actionId ? { action_id: actionId } : {}) });
+  check(sent.status === 202 || sent.status === 200, `send answered ${sent.status} ${sent.body.slice(0, 200)}`);
+  await ctx.cell.worker.drain();
+}
+
+/** A scripted tool turn: the read-evidence transcript with the tool name and arguments replaced (the S3 `agentRun` pattern). */
+function toolScript(name: string, args: Record<string, unknown>): TranscriptItem[] {
+  return loadBridgeFixture("transcript_read_evidence").map((item) => item.type === "tool.call.completed"
+    ? { ...item, payload: { ...(item.payload as Record<string, unknown>), name, arguments: args } } : item);
+}
+
+const DOUBLES = [
+  "identity: AuthService / WorkspacesRepository double behind the real SessionGuard (Portal login needs an Access JWKS listener)",
+  "model events: S8 ScriptedBridge test adapter (journey C only)",
+  "market data: FIXTURE bars `fixture-600 · seed 20261008` behind FEATURE_AI_NATIVE_FIXTURE_EVIDENCE (journeys A and C data)",
+  "no run authority is called in journeys A / B / C; journey B live steps need the dev cell",
+];
+
+// ================================================================== journey A
+
+const JOURNEY_A: StepDefinition[] = [
+  { journey: "A", id: "A1", title: "data: bind a market context (FIXTURE bars) in a fresh session", run: async (ctx, evidence) => {
+    ctx.facts.a_session = await openSession(ctx, evidence);
+    ctx.facts.a_binding = await bindFixture(ctx, evidence);
+    return { verdict: "PASS", label: "PASS · fixture", reason: "FIXTURE bars (dev only); a VENUE / DATASET binding needs venue egress or a dataset read on a cell" };
+  } },
+  { journey: "A", id: "A2", title: "analysis: EPISODES on the real Python worker (LocalSubprocessRunner)", after: ["A1"], run: async (ctx, evidence) => {
+    const spec = { question: "Full-body candles and what follows within 4 bars", kind: "EPISODES", definition_version: "episodes.v1",
+      inputs: { binding_ref: ctx.facts.a_binding, cursor_from: null, max_bars: null, series: {}, scalars: {} }, budget: DEFAULT_ANALYSIS_BUDGET, seed: null,
+      cutoff_utc_ms: null, labels_allowed: true, parameters: { predicate: { feature: "body_ratio", op: ">", value: "0.8" }, overlap_policy: "NON_OVERLAPPING_FIRST_WINS", horizon_bars: 4 } };
+    const queued = await http(ctx, evidence, "POST", "/analyses", { session_id: ctx.facts.a_session, spec, idempotency_key: key("analysis") });
+    check(queued.status === 202, `analysis create answered ${queued.status} ${queued.body.slice(0, 200)}`);
+    ctx.facts.a_analysis = queued.json<{ analysis_id: string }>().analysis_id;
+    await ctx.cell.outbox.flush();
+    await (ctx.cell.transport as { whenIdle?: () => Promise<void> }).whenIdle?.();
+    const read = await http(ctx, evidence, "GET", `/analyses/${ctx.facts.a_analysis}`);
+    const view = read.json<{ status: string; attempts: Array<{ runner: string; status: string }> }>();
+    check(read.status === 200 && view.status === "SUCCEEDED", `analysis ended ${view.status}`);
+    check(view.attempts[0]?.runner === "WORKER", "the attempt did not run on the worker");
+    return { verdict: "PASS" };
+  } },
+  { journey: "A", id: "A3", title: "artifact + receipt: READY artifact manifests with digests, code digest, ETag 304 on re-read", after: ["A2"], run: async (ctx, evidence) => {
+    const read = await http(ctx, evidence, "GET", `/analyses/${ctx.facts.a_analysis}`);
+    const view = read.json<{ artifacts: Array<{ state: string; digest: string | null; rows_count: number }>; code: { digest: string } }>();
+    check(view.artifacts.length > 0, "no artifact");
+    for (const artifact of view.artifacts) check(artifact.state === "READY" && /^sha256:[0-9a-f]{64}$/.test(artifact.digest ?? ""), "an artifact is not READY with a digest");
+    check(/^sha256:[0-9a-f]{64}$/.test(view.code.digest), "no code digest");
+    const again = await http(ctx, evidence, "GET", `/analyses/${ctx.facts.a_analysis}`, undefined, String(read.headers.etag));
+    check(again.status === 304, `re-read with the ETag answered ${again.status}`);
+    return { verdict: "PASS" };
+  } },
+  { journey: "A", id: "A4", title: "draft from the analysis: origin ANALYSIS (BR-115), scaffold cites the definition, no contract", after: ["A3"], run: async (ctx, evidence) => {
+    const created = await http(ctx, evidence, "POST", "/drafts", { origin: { kind: "ANALYSIS", analysis_id: ctx.facts.a_analysis, attempt_ordinal: 1 },
+      session_id: ctx.facts.a_session, idempotency_key: key("draft") });
+    check(created.status === 201, `draft create answered ${created.status} ${created.body.slice(0, 200)}`);
+    const draft = created.json<{ draft_id: string; origin: { kind: string; analysis_id: string }; head: { revision_id: string } }>();
+    check(draft.origin.kind === "ANALYSIS" && draft.origin.analysis_id === ctx.facts.a_analysis, "origin is not the analysis");
+    ctx.facts.a_draft = draft.draft_id;
+    ctx.facts.a_revision = draft.head.revision_id;
+    return { verdict: "PASS" };
+  } },
+  { journey: "A", id: "A5", title: "reload: the draft and its revision read back the same; no registry, experiment or run side effect", after: ["A4"], run: async (ctx, evidence) => {
+    const draft = await http(ctx, evidence, "GET", `/drafts/${ctx.facts.a_draft}`);
+    check(draft.status === 200, `draft read answered ${draft.status}`);
+    check(draft.json<{ origin: { kind: string } }>().origin.kind === "ANALYSIS", "origin lost on reload");
+    const revision = await http(ctx, evidence, "GET", `/drafts/${ctx.facts.a_draft}/revisions/${ctx.facts.a_revision}`);
+    check(revision.status === 200, `revision read answered ${revision.status}`);
+    const text = revision.json<{ source_text: string }>().source_text;
+    check(text.includes("# code digest: sha256:") && !/ALPHA_CONTRACT\s*=/.test(text), "the scaffold is not the cited, contract-free source");
+    const experiments = ctx.cell.experimentsStore.state;
+    check(experiments.experiments.length === 0 && experiments.commands.length === 0, "an experiment or a command was created");
+    check(ctx.cell.authority.calls.length === 0, "the run authority was called");
+    return { verdict: "PASS" };
+  } },
+];
+
+// ================================================================== journey B
+
+const B_COMMON = ["flag.FEATURE_AI_NATIVE", "service.control-api", "service.portal-postgres", "identity.ai_native_admin"];
+const B_GATES = [...B_COMMON, "flag.FEATURE_AI_NATIVE_DRAFTS", "flag.FEATURE_AI_NATIVE_AUTHORING", "service.portal-api"];
+const B_PLAN = [...B_GATES, "flag.FEATURE_AI_NATIVE_EXPERIMENTS", "flag.FEATURE_AI_NATIVE_DISPATCH", "flag.FEATURE_RESEARCH_IMPORTED_EXECUTION",
+  "flag.FEATURE_RESEARCH_RUN_PRODUCER", "flag.FEATURE_RESEARCH_PROGRESS", "flag.FEATURE_RESEARCH_RETAINED_ARTIFACTS", "flag.FEATURE_RESEARCH_EVIDENCE",
+  "flag.FEATURE_AI_NATIVE_FIXTURE_RUNS", "setting.INTERNAL_PRINCIPAL_SECRET", "binding.imported_alpha"];
+const B_RUN = [...B_PLAN, "service.portal-nats", "service.portal-minio", "service.quant-worker-py"];
+const B_READOUT = [...B_RUN, "flag.FEATURE_AI_NATIVE_READOUT", "flag.FEATURE_AI_NATIVE_REVIEWS"];
+const B_CHILD = [...B_READOUT, "flag.FEATURE_AI_NATIVE_CONTEXT_V1", "flag.FEATURE_AI_NATIVE_BRANCHES"];
+
+const JOURNEY_B: StepDefinition[] = [
+  { journey: "B", id: "B1", title: "source / pins: a template draft and its declared pins (contract read, BR-60)", run: async (ctx, evidence) => {
+    ctx.facts.b_session = await openSession(ctx, evidence, "BUILD");
+    const created = await http(ctx, evidence, "POST", "/drafts", { origin: { kind: "TEMPLATE", template_id: CELL_TEMPLATE_ID }, session_id: ctx.facts.b_session, idempotency_key: key("draft") });
+    check(created.status === 201, `draft create answered ${created.status} ${created.body.slice(0, 200)}`);
+    const draft = created.json<{ draft_id: string; head: { revision_id: string; source_digest: string } }>();
+    ctx.facts.b_draft = draft.draft_id;
+    ctx.facts.b_revision = draft.head.revision_id;
+    ctx.facts.b_digest = draft.head.source_digest;
+    const contract = await http(ctx, evidence, "GET", `/drafts/${draft.draft_id}/revisions/${draft.head.revision_id}/contract`);
+    check(contract.status === 200, `contract read answered ${contract.status}`);
+    const body = contract.json<{ required_pins: string[]; parameters: unknown[] }>();
+    check(Array.isArray(body.required_pins) && body.required_pins.length > 0, "no declared pin");
+    return { verdict: "PASS", reason: `${body.required_pins.length} declared pins; values come from the person (no default invented)` };
+  } },
+  { journey: "B", id: "B2", title: "native gates: Check candidate through the upstream analyser (parse + gates)", live: B_GATES, after: ["B1"], run: async (ctx, evidence) => {
+    const created = await live(ctx, evidence, "POST", "/authoring/validations", { draft_id: ctx.facts.b_draft, revision_id: ctx.facts.b_revision,
+      expected_source_digest: ctx.facts.b_digest, session_id: ctx.facts.b_session, idempotency_key: key("validate") });
+    check(created.status === 201 || created.status === 200, `validation answered ${created.status}`);
+    const body = created.json<{ validation_id?: string; upstream_gates?: { all_pass?: boolean } }>();
+    check(typeof body.validation_id === "string" && body.upstream_gates?.all_pass === true, "the upstream gates did not all pass");
+    ctx.facts.b_validation = body.validation_id;
+    return { verdict: "PASS" };
+  } },
+  { journey: "B", id: "B3", title: "Register DRAFT before evidence (CA-11)", live: B_GATES, after: ["B2"], run: async (ctx, evidence) => {
+    const created = await live(ctx, evidence, "POST", "/authoring/registrations", { validation_id: ctx.facts.b_validation, acknowledged_source_digest: ctx.facts.b_digest,
+      idempotency_key: key("register") });
+    check(created.status === 201 || created.status === 200, `registration answered ${created.status}`);
+    const body = created.json<{ upstream?: { alpha_id?: string; alpha_version_id?: string; state?: string } }>();
+    check(typeof body.upstream?.alpha_version_id === "string", "no registered AlphaVersion");
+    ctx.facts.b_alpha = String(body.upstream?.alpha_id);
+    ctx.facts.b_version = String(body.upstream?.alpha_version_id);
+    return { verdict: "PASS" };
+  } },
+  { journey: "B", id: "B4", title: "plan / approval: compile READY_TO_APPROVE on the person's session, one approval of the exact revision", live: B_PLAN, after: ["B3"], run: async () => {
+    // Needs the person's windows, data and pins on the cell; the executor stays a typed refusal until a cell run is commissioned (never a scripted plan).
+    return { verdict: "FAIL", reason: "LIVE_EXECUTOR_NEEDS_CELL_INPUTS: windows / dataset / pins of the cell's registered version are chosen on the cell" };
+  } },
+  { journey: "B", id: "B5", title: "canonical run: the command ADMITTED with a verified run link (CA-12)", live: B_RUN, after: ["B4"], run: async (ctx, evidence) => {
+    const read = await live(ctx, evidence, "GET", `/commands/${ctx.facts.b_command}`);
+    const body = read.json<{ state?: string; run_id?: string | null; link_verified?: boolean }>();
+    check(read.status === 200 && body.state === "ADMITTED" && body.link_verified === true, "no verified canonical run");
+    return { verdict: "PASS" };
+  } },
+  { journey: "B", id: "B6", title: "progress / evidence on the right lane and revision", live: B_RUN, after: ["B5"], run: async () => ({ verdict: "FAIL", reason: "LIVE_EXECUTOR_NEEDS_CELL_RUN" }) },
+  { journey: "B", id: "B7", title: "readout with sources (receipts, lanes, revisions)", live: B_READOUT, after: ["B6"], run: async () => ({ verdict: "FAIL", reason: "LIVE_EXECUTOR_NEEDS_CELL_RUN" }) },
+  { journey: "B", id: "B8", title: "child / decision: a branch of the settled turn or a decision record", live: B_CHILD, after: ["B7"], run: async () => ({ verdict: "FAIL", reason: "LIVE_EXECUTOR_NEEDS_CELL_RUN" }) },
+];
+
+// ================================================================== journey C
+
+const JOURNEY_C: StepDefinition[] = [
+  { journey: "C", id: "C1", title: "chat → scripted tool call → real gateway → real analysis service (ANALYSIS_RECEIPT, origin AGENT)", run: async (ctx, evidence) => {
+    ctx.facts.c_session = await openSession(ctx, evidence);
+    ctx.facts.c_binding = await bindFixture(ctx, evidence);
+    await pin(ctx, evidence, ctx.facts.c_session, [{ ref_kind: "MARKET", ref: ctx.facts.c_binding }]);
+    ctx.queue.push(toolScript("market.find_episodes", { binding_ref: ctx.facts.c_binding, predicate: { feature: "body_ratio", op: ">", value: "0.8" }, horizon_bars: 4, labels_allowed: true }));
+    await send(ctx, evidence, ctx.facts.c_session, "Find full-body candles and what follows.");
+    const items = await activity(ctx, evidence, ctx.facts.c_session);
+    const completed = items.find((item) => item.type === "tool.call.completed");
+    check(completed?.payload.outcome === "SUCCEEDED", `tool outcome ${String(completed?.payload.outcome)} ${String(completed?.payload.failure_code ?? "")}`);
+    const card = completed!.payload.card as { kind?: string; analysis_id?: string } | undefined;
+    check(card?.kind === "ANALYSIS_RECEIPT", "no ANALYSIS_RECEIPT card");
+    const row = ctx.cell.analysisStore.state.analyses.find((analysis) => analysis.analysis_id === card!.analysis_id);
+    check(row?.origin === "AGENT", "the analysis row is not origin AGENT");
+    ctx.facts.c_after = String(items.at(-1)?.sequence ?? 0);
+    return { verdict: "PASS", label: "PASS · test adapter", reason: "scripted model events; gateway, tool executor, analysis service and stores are real (FIXTURE bars)" };
+  } },
+  { journey: "C", id: "C2", title: "user question answered through the reply route: CONTEXT_ONLY, never an approval; the turn continues", after: ["C1"], run: async (ctx, evidence) => {
+    const before = JSON.stringify(ctx.cell.experimentsStore.state.approvals);
+    ctx.queue.push(loadBridgeFixture("transcript_question_reply"));
+    await send(ctx, evidence, ctx.facts.c_session, "Which delay should we check first?");
+    const items = await activity(ctx, evidence, ctx.facts.c_session, Number(ctx.facts.c_after));
+    const asked = items.find((item) => item.type === "interaction.requested");
+    check(asked, "no interaction.requested");
+    const interaction = asked.payload.interaction as { interaction_id: string; revision: number; effect?: string; questions: Array<{ id: string; options: Array<{ id: string }> }> };
+    check(interaction.effect === undefined || interaction.effect === "CONTEXT_ONLY", "the question claims an effect");
+    const question = interaction.questions[0]!;
+    const replied = await http(ctx, evidence, "POST", `/interactions/${interaction.interaction_id}/reply`, { revision: interaction.revision,
+      answers: [{ question_id: question.id, option_ids: [question.options[0]!.id], free_text: null }], skipped: false, idempotency_key: key("reply") });
+    check(replied.status === 200 || replied.status === 202, `reply answered ${replied.status} ${replied.body.slice(0, 200)}`);
+    await ctx.cell.worker.drain();
+    const after = await activity(ctx, evidence, ctx.facts.c_session, Number(ctx.facts.c_after));
+    check(after.some((item) => item.type === "turn.completed"), "the turn did not continue to completion");
+    check(JSON.stringify(ctx.cell.experimentsStore.state.approvals) === before, "an approval was written");
+    check(ctx.cell.authority.calls.length === 0, "the run authority was called");
+    ctx.facts.c_mid = String(after.at(-1)?.sequence ?? 0);
+    return { verdict: "PASS", label: "PASS · test adapter" };
+  } },
+  { journey: "C", id: "C3", title: "reconnect: activity after_seq returns exactly the tail; snapshot re-read with its ETag answers 304", after: ["C2"], run: async (ctx, evidence) => {
+    const all = await activity(ctx, evidence, ctx.facts.c_session);
+    const cut = Number(ctx.facts.c_after);
+    const tail = await activity(ctx, evidence, ctx.facts.c_session, cut);
+    check(JSON.stringify(tail) === JSON.stringify(all.filter((item) => item.sequence > cut)), "the after_seq page is not the exact tail");
+    const sequences = all.map((item) => item.sequence);
+    check(sequences.every((value, index) => index === 0 || value === sequences[index - 1]! + 1), "the event log has a gap");
+    const snapshot = await http(ctx, evidence, "GET", `/sessions/${ctx.facts.c_session}/snapshot`);
+    const again = await http(ctx, evidence, "GET", `/sessions/${ctx.facts.c_session}/snapshot`, undefined, String(snapshot.headers.etag));
+    check(again.status === 304, `snapshot with its ETag answered ${again.status}`);
+    return { verdict: "PASS" };
+  } },
+  { journey: "C", id: "C4", title: "agent DRAFT plan through experiments.prepare on a pinned workspace draft: DRAFT only, no approval, no command", after: ["C3"], run: async (ctx, evidence) => {
+    const created = await http(ctx, evidence, "POST", "/drafts", { origin: { kind: "TEMPLATE", template_id: CELL_TEMPLATE_ID }, session_id: ctx.facts.c_session, idempotency_key: key("draft") });
+    check(created.status === 201, `draft create answered ${created.status}`);
+    const draft = created.json<{ draft_id: string; head: { revision_id: string } }>();
+    await pin(ctx, evidence, ctx.facts.c_session, [{ ref_kind: "MARKET", ref: ctx.facts.c_binding }, { ref_kind: "DRAFT", ref: draft.draft_id }]);
+    const interval = (start: string, end: string) => ({ start, end_exclusive: end });
+    ctx.queue.push(toolScript("experiments.prepare", { question: "Does the fast / slow pair hold out of sample?", source: { draft_id: draft.draft_id, revision_id: draft.head.revision_id },
+      data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" },
+      windows: { is: interval("2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z"), oos: interval("2026-06-08T00:00:00Z", "2026-06-15T00:00:00Z"),
+        holdout: interval("2026-06-15T00:00:00Z", "2026-06-17T00:00:00Z") }, random_seed: 7 }));
+    const before = await activity(ctx, evidence, ctx.facts.c_session);
+    await send(ctx, evidence, ctx.facts.c_session, "Prepare a probe of this draft.");
+    const items = await activity(ctx, evidence, ctx.facts.c_session, before.at(-1)?.sequence ?? 0);
+    const completed = items.find((item) => item.type === "tool.call.completed");
+    check(completed?.payload.outcome === "SUCCEEDED", `tool outcome ${String(completed?.payload.outcome)} ${String(completed?.payload.failure_code ?? "")} ${String(completed?.payload.summary ?? "")}`);
+    check((completed!.payload.card as { kind?: string } | undefined)?.kind === "EXPERIMENT_PLAN", "no EXPERIMENT_PLAN card");
+    const state = ctx.cell.experimentsStore.state;
+    check(state.revisions.length > 0 && state.revisions.every((plan) => plan.compilation_status === "DRAFT" && plan.author === "AGENT"), "a plan is not an AGENT DRAFT");
+    check(state.approvals.length === 0 && state.commands.length === 0, "an approval or a command exists");
+    return { verdict: "PASS", label: "PASS · test adapter" };
+  } },
+  { journey: "C", id: "C5", title: "the person approves the compiled plan → canonical run (same gates as B4 / B5)", live: B_RUN, after: ["C4"], run: async () =>
+    ({ verdict: "FAIL", reason: "LIVE_EXECUTOR_NEEDS_CELL_RUN" }) },
+  { journey: "C", id: "C6", title: "review of the evidence → decision (same gates as B6 / B7)", live: B_READOUT, after: ["C5"], run: async () => ({ verdict: "FAIL", reason: "LIVE_EXECUTOR_NEEDS_CELL_RUN" }) },
+];
+
+export const JOURNEY_STEPS: readonly StepDefinition[] = [...JOURNEY_A, ...JOURNEY_B, ...JOURNEY_C];
+
+export interface RunJourneysOptions {
+  smoke: SmokeReport;
+  /** A live cell's caller; absent in process, so every live step is BLOCKED (never fabricated). */
+  cellCall?: CellCall | null;
+  /** Restrict to some journeys (tests). */
+  journeys?: Array<"A" | "B" | "C">;
+  out?: string | null;
+}
+
+export async function runJourneys(options: RunJourneysOptions): Promise<JourneysReport> {
+  const actor = cellActor("c3_journey", "ws_c3_journeys");
+  const queue: TranscriptItem[][] = [];
+  const bridge = new ScriptedBridge(() => queue.shift() ?? loadBridgeFixture("transcript_plain_text"));
+  const cell = await bootCell({ actors: [actor], bridge, runner: "LOCAL_SUBPROCESS" });
+  const ctx: JourneyContext = { cell, actor, cellCall: options.cellCall ?? null, facts: {}, queue };
+  const verdictOf = new Map(options.smoke.prerequisites.map((item) => [item.id, item]));
+  const steps: StepResult[] = [];
+  const results = new Map<string, StepResult>();
+  try {
+    for (const step of JOURNEY_STEPS) {
+      if (options.journeys && !options.journeys.includes(step.journey)) continue;
+      const base: StepResult = { journey: step.journey, id: step.id, title: step.title, verdict: "BLOCKED", label: null, blocked_class: null, reason: null,
+        requires: step.live ?? [], blocked_by: [], evidence: [] };
+      const missing = (step.live ?? []).map((id) => verdictOf.get(id) ?? { id, verdict: "MISSING_SERVICE", reason_code: "NOT_IN_SMOKE_REPORT" })
+        .filter((item) => item.verdict !== "READY").map((item) => ({ id: item.id, verdict: item.verdict, reason_code: item.reason_code ?? null }));
+      const failedBefore = (step.after ?? []).filter((id) => results.get(id) && results.get(id)!.verdict !== "PASS");
+      let result: StepResult;
+      if (missing.length > 0) {
+        result = { ...base, blocked_class: "Q_ACCESS", blocked_by: missing, reason: `BLOCKED_Q_ACCESS: ${missing.map((item) => `${item.id}=${item.verdict}`).join(", ")}` };
+      } else if (failedBefore.length > 0) {
+        result = { ...base, blocked_class: "DEPENDENCY", reason: `DEPENDS_ON ${failedBefore.join(", ")}` };
+      } else if (step.live && !ctx.cellCall) {
+        result = { ...base, blocked_class: "Q_ACCESS", reason: "BLOCKED_Q_ACCESS: CELL_CALL_NOT_SUPPLIED (every prerequisite READY, but this run has no cell caller)" };
+      } else {
+        try {
+          const outcome = await step.run(ctx, base.evidence);
+          result = { ...base, verdict: outcome.verdict, label: outcome.verdict === "PASS" ? outcome.label ?? "PASS" : null, reason: outcome.reason ?? null };
+        } catch (error) {
+          result = { ...base, verdict: "FAIL", reason: error instanceof Error ? error.message : String(error) };
+        }
+      }
+      steps.push(result);
+      results.set(step.id, result);
+    }
+  } finally {
+    await cell.close();
+  }
+  const summary = Object.fromEntries((["A", "B", "C"] as const).map((journey) => [journey, Object.fromEntries((["PASS", "FAIL", "BLOCKED"] as const)
+    .map((verdict) => [verdict, steps.filter((step) => step.journey === journey && step.verdict === verdict).length]))])) as JourneysReport["summary"];
+  const report: JourneysReport = {
+    schema_version: JOURNEYS_SCHEMA,
+    lane: "IN_PROCESS_MEMORY",
+    smoke: { mode: options.smoke.mode, verdict: options.smoke.verdict, summary: options.smoke.summary },
+    doubles: DOUBLES,
+    steps,
+    summary,
+  };
+  if (options.out) writeFileSync(resolve(options.out), `${JSON.stringify(report, null, 2)}\n`);
+  return report;
+}
+
+/** One line per step for logs and the as-built note. */
+export function formatJourneys(report: JourneysReport): string[] {
+  return report.steps.map((step) => `${step.id} ${(step.label ?? step.verdict).padEnd(20)} ${step.title}${step.reason ? ` — ${step.reason}` : ""}`);
+}
+
+export function readJourneysReport(path: string): JourneysReport {
+  return JSON.parse(readFileSync(path, "utf8")) as JourneysReport;
+}

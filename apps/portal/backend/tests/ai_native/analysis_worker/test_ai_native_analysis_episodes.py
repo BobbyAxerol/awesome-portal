@@ -74,10 +74,17 @@ class Counts(unittest.TestCase):
             self.assertIsNone(e["forward"]["return"])
             self.assertFalse(e["forward"]["label_available"])
 
-    def test_cutoff_blocks_labels_whose_forward_bar_opens_after_it(self):
-        r = s.run_inproc(ep_job(cutoff=s.T0 + 8 * s.H1))  # forward bars 5 and 8 allowed, 12 not
+    def test_cutoff_blocks_labels_whose_forward_bar_closes_after_it(self):
+        # S11-C1 (F15-01): the worker applies t_open + interval <= cutoff itself (the TS engine's rule).
+        r = s.run_inproc(ep_job(cutoff=s.T0 + 9 * s.H1))  # forward bars 5 and 8 close by 9h, 12 does not
         labeled = [e["index"] for e in r["episode_set"]["events"] if e["forward"]["label_available"]]
         self.assertEqual(labeled, [2, 5])
+
+    def test_cutoff_refuses_the_forward_bar_that_opens_at_it(self):
+        # S11-C1 (F15-01): bar 8 opens at the cutoff but closes an interval later, so its label would leak.
+        r = s.run_inproc(ep_job(cutoff=s.T0 + 8 * s.H1))
+        labeled = [e["index"] for e in r["episode_set"]["events"] if e["forward"]["label_available"]]
+        self.assertEqual(labeled, [2])
 
     def test_no_horizon_no_forward_block(self):
         r = s.run_inproc(ep_job(horizon=None))

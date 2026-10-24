@@ -1,0 +1,176 @@
+{
+  "schema_version": "ai_native.dev_cell_manifest.v1",
+  "status": "DECLARED · S11-C3 · never run on a cell by thanhvuong (BR-04, BR-66 Q-ACCESS)",
+  "declared_at": "2026-10-25",
+  "sources": [
+    "compose.yaml services, expose ports and healthchecks (read only)",
+    "apps/control-api/src/config.ts flag and setting keys (read only)",
+    "INTEGRATION_GAPS.md BR-04, BR-66; ACCEPTANCE_AND_RUNBOOK.md §1, §2, §3",
+    "addendum A: §7.1 BR-04/66, §10.2 journeys A / B / C"
+  ],
+  "rules": [
+    "No new port: every port value is the one compose.yaml already exposes on the private network; the smoke script only reads it.",
+    "The smoke script starts nothing, installs nothing and never prints a secret value; network probes run only with --probe-network and only against loopback or the compose service names below.",
+    "A prerequisite that is not READY keeps every journey step that needs it BLOCKED_Q_ACCESS; nothing is ever fabricated to pass a step."
+  ],
+  "verdicts": ["READY", "MISSING_SERVICE", "MISSING_FLAG", "MISSING_PERMISSION", "NOT_REACHABLE"],
+  "probe_hosts": ["127.0.0.1", "localhost", "::1", "control-api", "portal-api", "portal-postgres", "portal-nats", "portal-minio", "quant-worker-py"],
+  "services": [
+    {
+      "id": "control-api",
+      "compose_service": "control-api",
+      "port_name": "control-api.http",
+      "port": 4000,
+      "port_source": "compose.yaml control-api expose 4000; portal-web PORTAL_WEB_UPSTREAM control-api:4000",
+      "url_key": "AI_NATIVE_DEV_CELL_CONTROL_API_URL",
+      "default_url": "http://control-api:4000",
+      "health": { "kind": "HTTP_GET", "path": "/api/control/readyz", "expect_status": 200, "source": "compose.yaml control-api healthcheck; src/health/health.controller.ts readyz (SELECT 1)" }
+    },
+    {
+      "id": "portal-api",
+      "compose_service": "portal-api",
+      "port_name": "portal-api.http",
+      "port": 8000,
+      "port_source": "compose.yaml portal-api expose 8000; config.ts PORTAL_API_BASE_URL default http://portal-api:8000",
+      "url_key": "PORTAL_API_BASE_URL",
+      "default_url": "http://portal-api:8000",
+      "health": { "kind": "HTTP_GET", "path": "/api/ready", "expect_status": 200, "source": "compose.yaml portal-api healthcheck" }
+    },
+    {
+      "id": "portal-postgres",
+      "compose_service": "portal-postgres",
+      "port_name": "portal-postgres.sql",
+      "port": 5432,
+      "port_source": "compose.yaml portal-postgres expose 5432; config.ts DATABASE_URL",
+      "url_key": "DATABASE_URL",
+      "default_url": null,
+      "health": { "kind": "TCP", "source": "compose.yaml portal-postgres healthcheck pg_isready (the smoke script only opens and closes a TCP connection; it never authenticates or queries)" }
+    },
+    {
+      "id": "portal-nats",
+      "compose_service": "portal-nats",
+      "port_name": "portal-nats.monitor",
+      "port": 8222,
+      "port_source": "compose.yaml portal-nats expose 4222 (client) and 8222 (monitor); quant-worker-py NATS_URL nats://portal-nats:4222",
+      "url_key": "AI_NATIVE_DEV_CELL_NATS_MONITOR_URL",
+      "default_url": "http://portal-nats:8222",
+      "health": { "kind": "HTTP_GET", "path": "/healthz", "expect_status": 200, "source": "compose.yaml portal-nats healthcheck" }
+    },
+    {
+      "id": "portal-minio",
+      "compose_service": "portal-minio",
+      "port_name": "portal-minio.s3",
+      "port": 9000,
+      "port_source": "compose.yaml portal-minio expose 9000",
+      "url_key": "AI_NATIVE_DEV_CELL_MINIO_URL",
+      "default_url": "http://portal-minio:9000",
+      "health": { "kind": "HTTP_GET", "path": "/minio/health/live", "expect_status": 200, "source": "MinIO liveness path [SUY RA]; compose.yaml uses `mc ready local` inside the container" }
+    },
+    {
+      "id": "quant-worker-py",
+      "compose_service": "quant-worker-py",
+      "port_name": "quant-worker-py.none",
+      "port": null,
+      "port_source": "compose.yaml quant-worker-py has no healthcheck; expose 8000 is not a health endpoint",
+      "url_key": null,
+      "default_url": null,
+      "health": { "kind": "NONE", "source": "readiness is observable only through a dispatched canonical run consuming QUANT_JOBS; the smoke script cannot prove it and reports NOT_REACHABLE WORKER_HEALTH_NOT_OBSERVABLE" }
+    },
+    {
+      "id": "ai-native-analysis-worker",
+      "compose_service": null,
+      "port_name": "none (child process of control-api)",
+      "port": null,
+      "port_source": "LocalSubprocessRunner (FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER) or the S11-B3 file transport; no port",
+      "url_key": null,
+      "default_url": null,
+      "health": { "kind": "LOCAL_STATIC", "python_key": "AI_NATIVE_ANALYSIS_PYTHON", "python_default": "python3", "dir_key": "AI_NATIVE_ANALYSIS_WORKER_DIR", "dir_default": "apps/portal/backend/src/portal_api/ai_native", "source": "config.ts:229-230; the probe looks for the interpreter on PATH and the worker directory on disk, it never executes either" }
+    }
+  ],
+  "flags": {
+    "research": [
+      { "name": "FEATURE_RESEARCH_IMPORTED_EXECUTION", "line": "config.ts:162", "why": "an imported alpha version runs through the p17 adapter (BR-13)" },
+      { "name": "FEATURE_RESEARCH_RUN_PRODUCER", "line": "config.ts:88", "why": "required by IMPORTED_EXECUTION (config.ts:756-766); run create" },
+      { "name": "FEATURE_RESEARCH_PROGRESS", "line": "config.ts:98", "why": "required by IMPORTED_EXECUTION; progress / pacing reads" },
+      { "name": "FEATURE_RESEARCH_RETAINED_ARTIFACTS", "line": "config.ts:101", "why": "required by IMPORTED_EXECUTION" },
+      { "name": "FEATURE_RESEARCH_EVIDENCE", "line": "config.ts:114", "why": "required by IMPORTED_EXECUTION; evidence hub for the readout" }
+    ],
+    "ai_native": [
+      { "name": "FEATURE_AI_NATIVE", "journeys": ["A", "B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_ANALYSIS", "journeys": ["A", "C"] },
+      { "name": "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER", "journeys": ["A", "C"], "note": "dev / test cells only; the S11-B3 file transport is the alternative once its worker container exists (P1-P3)" },
+      { "name": "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE", "journeys": ["A"], "note": "dev only: FIXTURE bars for journey A data; a VENUE binding needs venue egress instead" },
+      { "name": "FEATURE_AI_NATIVE_DRAFTS", "journeys": ["A", "B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_PREVIEW", "journeys": ["B"] },
+      { "name": "FEATURE_AI_NATIVE_AUTHORING", "journeys": ["B"] },
+      { "name": "FEATURE_AI_NATIVE_EXPERIMENTS", "journeys": ["B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_DISPATCH", "journeys": ["B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_READOUT", "journeys": ["B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_REVIEWS", "journeys": ["B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_CONTEXT_V1", "journeys": ["B", "C"] },
+      { "name": "FEATURE_AI_NATIVE_BRANCHES", "journeys": ["B", "C"], "note": "the child of a settled turn (S11-B4 BR-85)" },
+      { "name": "FEATURE_AI_NATIVE_PROVIDER", "journeys": ["C"], "note": "with FEATURE_AI_NATIVE_FIXTURE_BRIDGE on a dev cell the bridge is the labelled FIXTURE test adapter; never with FEATURE_AI_NATIVE_PROVIDER_ADAPTER (config.ts boot refusal)" },
+      { "name": "FEATURE_AI_NATIVE_FIXTURE_BRIDGE", "journeys": ["C"], "note": "dev only" }
+    ],
+    "must_stay_off": [
+      { "name": "FEATURE_AI_NATIVE_FIXTURE_RUNS", "why": "a canonical run must come from the run authority; FIXTURE runs never count for journey B" },
+      { "name": "FEATURE_AI_NATIVE_PROVIDER_ADAPTER", "why": "Bobby's adapter (BR-10); refused at boot with the fixture bridge" }
+    ]
+  },
+  "settings": [
+    { "name": "INTERNAL_PRINCIPAL_SECRET", "kind": "SECRET_PRESENCE", "journeys": ["B", "C"], "why": "required by FEATURE_RESEARCH_IMPORTED_EXECUTION (config.ts:763); presence only, the value is never read into the report" },
+    { "name": "AI_NATIVE_ARTIFACT_ROOT", "kind": "NON_EMPTY", "journeys": ["A", "C"], "why": "without it staged artifacts are recorded NOT_PERSISTED (config.ts:233)" }
+  ],
+  "identity": {
+    "id": "identity.ai_native_admin",
+    "role": "ADMIN",
+    "why": "run creation needs a Portal ADMIN (RS/run-admission.service.ts:161-163, BR-13); the AI Native workspace membership is checked by every route",
+    "workspace_key": "AI_NATIVE_DEV_CELL_WORKSPACE_ID",
+    "session_token_key": "AI_NATIVE_DEV_CELL_SESSION_TOKEN",
+    "session_token_note": "an operator-created Portal session cookie value of the test identity; read from the environment only with --probe-network, sent only to the control-api URL above, never printed or written",
+    "probe": [
+      { "method": "GET", "path": "/api/auth/context", "expect": "principal.role == ADMIN" },
+      { "method": "GET", "path": "/api/v1/quantbt/ai-native/drafts/cold-entry", "expect": "200 (workspace membership, S11-B1 BR-49)" }
+    ]
+  },
+  "adapter_binding": {
+    "id": "binding.imported_alpha",
+    "profile_id": "p17.imported-signal-notional.v1",
+    "flag": "FEATURE_RESEARCH_IMPORTED_EXECUTION",
+    "alpha_version_key": "AI_NATIVE_DEV_CELL_ALPHA_VERSION_ID",
+    "why": "journey B probes a registered, digest-bound imported alpha version the actor can read (research/imported-alpha.profile.ts)",
+    "probe": { "method": "GET", "path": "/api/v1/research/alpha-versions/{alpha_version_id}/publication", "expect": "200" }
+  },
+  "journeys": {
+    "A": {
+      "title": "no alpha, no model: data → analysis → artifact → draft from analysis → reload",
+      "requires": [
+        "flag.FEATURE_AI_NATIVE", "flag.FEATURE_AI_NATIVE_ANALYSIS", "flag.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER", "flag.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE",
+        "flag.FEATURE_AI_NATIVE_DRAFTS", "setting.AI_NATIVE_ARTIFACT_ROOT", "service.control-api", "service.portal-postgres", "service.ai-native-analysis-worker",
+        "identity.ai_native_admin"
+      ]
+    },
+    "B": {
+      "title": "manual QuantBT: source / pins → gates → DRAFT → plan / approval → canonical run → evidence → readout → child",
+      "requires": [
+        "flag.FEATURE_AI_NATIVE", "flag.FEATURE_AI_NATIVE_DRAFTS", "flag.FEATURE_AI_NATIVE_PREVIEW", "flag.FEATURE_AI_NATIVE_AUTHORING",
+        "flag.FEATURE_AI_NATIVE_EXPERIMENTS", "flag.FEATURE_AI_NATIVE_DISPATCH", "flag.FEATURE_AI_NATIVE_READOUT", "flag.FEATURE_AI_NATIVE_REVIEWS",
+        "flag.FEATURE_AI_NATIVE_CONTEXT_V1", "flag.FEATURE_AI_NATIVE_BRANCHES", "flag.FEATURE_RESEARCH_IMPORTED_EXECUTION", "flag.FEATURE_RESEARCH_RUN_PRODUCER", "flag.FEATURE_RESEARCH_PROGRESS", "flag.FEATURE_RESEARCH_RETAINED_ARTIFACTS",
+        "flag.FEATURE_RESEARCH_EVIDENCE", "flag.FEATURE_AI_NATIVE_FIXTURE_RUNS", "setting.INTERNAL_PRINCIPAL_SECRET", "service.control-api", "service.portal-api",
+        "service.portal-postgres", "service.portal-nats", "service.portal-minio", "service.quant-worker-py", "identity.ai_native_admin", "binding.imported_alpha"
+      ]
+    },
+    "C": {
+      "title": "the same workflow through the provider test adapter and the real gateway",
+      "requires": [
+        "flag.FEATURE_AI_NATIVE", "flag.FEATURE_AI_NATIVE_PROVIDER", "flag.FEATURE_AI_NATIVE_FIXTURE_BRIDGE", "flag.FEATURE_AI_NATIVE_CONTEXT_V1", "flag.FEATURE_AI_NATIVE_BRANCHES",
+        "flag.FEATURE_AI_NATIVE_ANALYSIS", "flag.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER", "flag.FEATURE_AI_NATIVE_DRAFTS", "flag.FEATURE_AI_NATIVE_EXPERIMENTS",
+        "flag.FEATURE_AI_NATIVE_DISPATCH", "flag.FEATURE_AI_NATIVE_READOUT", "flag.FEATURE_AI_NATIVE_REVIEWS", "flag.FEATURE_RESEARCH_IMPORTED_EXECUTION",
+        "flag.FEATURE_RESEARCH_RUN_PRODUCER", "flag.FEATURE_RESEARCH_PROGRESS", "flag.FEATURE_RESEARCH_RETAINED_ARTIFACTS", "flag.FEATURE_RESEARCH_EVIDENCE",
+        "flag.FEATURE_AI_NATIVE_FIXTURE_RUNS", "flag.FEATURE_AI_NATIVE_PROVIDER_ADAPTER", "setting.INTERNAL_PRINCIPAL_SECRET", "setting.AI_NATIVE_ARTIFACT_ROOT", "service.control-api", "service.portal-api", "service.portal-postgres",
+        "service.portal-nats", "service.portal-minio", "service.quant-worker-py", "service.ai-native-analysis-worker", "identity.ai_native_admin",
+        "binding.imported_alpha"
+      ]
+    }
+  }
+}

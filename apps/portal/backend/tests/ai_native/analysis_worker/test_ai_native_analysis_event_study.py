@@ -52,12 +52,21 @@ class LabelGating(unittest.TestCase):
         self.assertEqual(ev["mae"], "0")  # min low of bars 3..5 is bar 3 (wide) low 102 = the anchor close
         self.assertEqual(ev["anchor_close"], "102.0")
 
-    def test_cutoff_nulls_forward_path_bars_opening_after_it(self):
+    def test_cutoff_nulls_forward_path_bars_closing_after_it(self):
+        # S11-C1 (F15-01): t_open + interval <= cutoff.
+        r = s.run_inproc(study(cutoff=s.T0 + 7 * s.H1))
+        paths = [p for p in s.artifact(r, "paths")["inline_rows"] if p["event_index"] == 5]
+        by_k = {p["k"]: p for p in paths}
+        self.assertIsNotNone(by_k[1]["rel_close"])  # bar 6 closes at the cutoff
+        self.assertEqual(by_k[2]["null_reason"], "PAST_CUTOFF")
+
+    def test_cutoff_nulls_the_bar_that_opens_at_it(self):
+        # S11-C1 (F15-01): bar 6 opens at the cutoff and closes after it: PAST_CUTOFF, never a value.
         r = s.run_inproc(study(cutoff=s.T0 + 6 * s.H1))
         paths = [p for p in s.artifact(r, "paths")["inline_rows"] if p["event_index"] == 5]
         by_k = {p["k"]: p for p in paths}
-        self.assertIsNotNone(by_k[1]["rel_close"])  # bar 6 opens at the cutoff
-        self.assertEqual(by_k[2]["null_reason"], "PAST_CUTOFF")
+        self.assertEqual(by_k[1]["null_reason"], "PAST_CUTOFF")
+        self.assertIsNone(by_k[1]["rel_close"])
 
     def test_pre_bars_before_the_scan_are_null_not_zero(self):
         r = s.run_inproc(study(pre=3))

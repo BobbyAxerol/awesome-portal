@@ -320,9 +320,10 @@ describe("S11-B4 · BR-112 / F6-13 causal cutoff rule", () => {
     openApiValidator(DOCUMENT, "AiNativeAnalysisError").assert(body);
   });
 
-  it("F6-13 job: with context v1 the worker receives cutoff - interval as its label bound (t_open + interval <= cutoff); off, the S10 value", async () => {
+  // S11-C1 (F15-01): the worker applies t_open + interval <= cutoff itself, so the job carries the binding cutoff under both flags.
+  it("F6-13 job: the worker receives the binding cutoff itself (it applies t_open + interval <= cutoff); flag on and off alike", async () => {
     const cutoff = START + 24 * H;
-    for (const [flag, expected] of [["true", cutoff - H], ["false", cutoff]] as const) {
+    for (const [flag, expected] of [["true", cutoff], ["false", cutoff]] as const) {
       const h = analysisHarness({ FEATURE_AI_NATIVE_CONTEXT_V1: flag });
       const binding = await h.bind(cutoff);
       const sessionId = await h.session();
@@ -445,7 +446,9 @@ describe("S11-B4 · BR-85 research branches", () => {
     expect(childContext.pinned_refs).toEqual([{ ref_kind: "RUN", ref: RUN_PINNED }, { ref_kind: "RUN", ref: RUN_DENIED }]);
     expect(JSON.stringify(childContext.manifest)).not.toContain("turn text that never leaves the parent");
     expect(Object.keys(h.sessions.state.turns)).toHaveLength(turnsBefore);
-    expect(h.sessions.state.sessions[parent.session_id]).toEqual(parentBefore);
+    // S11-C2 (B4-F15-05): the parent's content stays immutable; its BRANCH_CHANGED invalidation bumps only the snapshot revision and the activity clocks.
+    expect({ ...h.sessions.state.sessions[parent.session_id], last_activity_at: 0, updated_at: 0 })
+      .toEqual({ ...parentBefore, snapshot_revision: parentBefore.snapshot_revision + 1, last_activity_at: 0, updated_at: 0 });
     // Replay: same receipt, nothing new; a changed body under the same key is the idempotency conflict.
     expect(await h.branches.create(USER, WS, parent.session_id, { reason: "try a shorter lookback", idempotency_key: idem })).toMatchObject({ replayed: true, branch: created.branch });
     expect(h.sessions.state.branches).toHaveLength(1);
@@ -692,11 +695,11 @@ describe("S11-B4 · BR-83 capsule import, redaction and egress", () => {
       session_id: source.session.session_id, target, idempotency_key: key("capsule"),
       selection: { alpha_id: ALPHA, experiment_ids: [], run_ids: [RUN_PINNED], record_ids: [], include_decisions: false } });
     expect(await refusal(h.capsules.create(USER, WS, request("PROVIDER")))).toMatchObject({ code: "CAPSULE_TARGET_NOT_ENABLED", status: 409 });
-    const capabilities = (state: { read: unknown; select?: unknown }) => ({
+    const capabilities = (state: { read: unknown; select?: unknown; configured?: boolean }) => ({
       enabled: () => true,
       lastRead: () => state.read,
       select: () => state.select,
-      policy: { digest: `sha256:${"d".repeat(64)}` },
+      policy: { digest: `sha256:${"d".repeat(64)}`, configuredFor: () => state.configured ?? true }, // S11-C2 (BR-97): the not-configured gate
     });
     const service = (caps: unknown) => new AiNativeCapsulesService(h.capsuleStore, h.clock, h.config as never, null, caps as never, null);
     const gate = async (caps: unknown, target: capsulesContract.AiNativeCapsuleExportRequest["target"] = "PROVIDER") => {
@@ -713,6 +716,7 @@ describe("S11-B4 · BR-83 capsule import, redaction and egress", () => {
     expect((await gate(capabilities({ read: null }))).egress_gate).toBe("PROVIDER_NOT_CONNECTED");
     expect((await gate(capabilities({ read: { absence: null }, select: { ok: false } }))).egress_gate).toBe("PROVIDER_NOT_CONNECTED");
     expect((await gate(capabilities({ read: { absence: null }, select: entry("DENIED") }))).egress_gate).toBe("EGRESS_DENIED");
+    expect((await gate(capabilities({ read: { absence: null }, select: entry("ALLOWED"), configured: false }))).egress_gate).toBe("EGRESS_DENIED"); // S11-C2 (BR-97)
     expect((await gate(capabilities({ read: { absence: null }, select: entry("CONSENT_REQUIRED") }))).egress_gate).toBe("EGRESS_CONSENT_REQUIRED");
     expect((await gate(capabilities({ read: { absence: null }, select: entry("ALLOWED") }))).egress_gate).toBe("PROVIDER_EXPORT_TRANSPORT_ABSENT");
     expect((await h.capsules.list(USER, WS, source.session.session_id, undefined)).body.items).toHaveLength(before);

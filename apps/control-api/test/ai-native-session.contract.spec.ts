@@ -358,7 +358,9 @@ describe("AI Native session contract · responses and events", () => {
     // S5-B1 (DX-154): approval is the computed effective state now; a value outside it is still refused.
     expect(parse({ approval: "VALID" })).toBe(true);
     expect(parse({ approval: "APPROVED" })).toBe(false);
-    expect(parse({ evidence: "AVAILABLE" })).toBe(false);
+    // S11-C4 (BR-34, F5-30): the evidence axis widened additively (AVAILABLE is a derived readout value now); a value outside it is still refused.
+    expect(parse({ evidence: "AVAILABLE" })).toBe(true);
+    expect(parse({ evidence: "COMPLETE" })).toBe(false);
     expect(parse({ run: "COMPLETED" })).toBe(false);
     // S4-B1 (DX-124): draft_validation is the derived enum now; a value outside it is still refused.
     expect(parse({ draft_validation: "PASS" })).toBe(true);
@@ -382,7 +384,8 @@ describe("AI Native session contract · responses and events", () => {
     // S4-B1 (DX-127) appends AUTHORING_CHANGED; no new event type.
     // S5-B1 (DX-154) appends EXPERIMENT_CHANGED; S7-B1 (DX-221) appends REVIEW_CHANGED.
     expect(contract.AI_NATIVE_INVALIDATION_REASONS).toEqual(["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED",
-      "EXPERIMENT_CHANGED", "REVIEW_CHANGED", /* S8-B1 */ "PROVIDER_CHANGED", "CONSENT_CHANGED", /* S10-B1 */ "ANALYSIS_CHANGED", "SELECTION_CHANGED"]);
+      "EXPERIMENT_CHANGED", "REVIEW_CHANGED", /* S8-B1 */ "PROVIDER_CHANGED", "CONSENT_CHANGED", /* S10-B1 */ "ANALYSIS_CHANGED", "SELECTION_CHANGED",
+      /* S11-C2 */ "BRANCH_CHANGED"]);
   });
 
   it("names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)", () => {

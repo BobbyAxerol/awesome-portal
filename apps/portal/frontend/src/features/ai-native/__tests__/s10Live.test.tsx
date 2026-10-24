@@ -138,7 +138,8 @@ afterEach(() => {
 
 describe("S10-A1 · F11-02 maps (exhaustive by type)", () => {
   it("names the reads of every invalidation reason, the two S10 reasons included; an unknown reason reads the snapshot only", () => {
-    const reasons: InvalidationReason[] = ["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED", "EXPERIMENT_CHANGED", "REVIEW_CHANGED", "PROVIDER_CHANGED", "CONSENT_CHANGED", "ANALYSIS_CHANGED", "SELECTION_CHANGED"];
+    const reasons: InvalidationReason[] = ["CONTEXT_UPDATED", "INTERACTION_CHANGED", "TASK_STATE_CHANGED", "ATTEMPT_ENDED", "AUTHORING_CHANGED", "EXPERIMENT_CHANGED", "REVIEW_CHANGED", "PROVIDER_CHANGED", "CONSENT_CHANGED", "ANALYSIS_CHANGED", "SELECTION_CHANGED",
+      /* S11-C2 (B4-F15-05) */ "BRANCH_CHANGED"];
     expect(Object.keys(INVALIDATION_READS).sort()).toEqual([...reasons].sort());
     for (const reason of reasons) expect(INVALIDATION_READS[reason]).toContain("snapshot");
     expect(readsOf("ANALYSIS_CHANGED")).toContain("subject");
@@ -164,7 +165,8 @@ describe("S10-A1 · subjects and the live state (DX-293)", () => {
     expect(analysis?.kind).toBe("ANALYSIS_ATTEMPT");
     expect(subjectKeys("u", "w", SID, analysis!)).toEqual([aiNativeKeys.analysis("u", "w", analysis!.parent_id as string), aiNativeKeys.analyses("u", "w", SID)]);
     expect(subjectKeys("u", "w", SID, command!)).toEqual([aiNativeKeys.command("u", "w", command!.id), aiNativeKeys.experiment("u", "w", command!.parent_id as string)]);
-    const unknown = { ...analysisEvent, payload: { ...(analysisEvent.payload as object), subject: { kind: "BRANCH", id: "brn_aaaaaaaaaaaaaaaaaaaa", parent_id: null, revision: 1, state: null } } } as unknown as AiNativeEvent;
+    // S11-C2 (B4-F15-05): BRANCH is a known subject kind now; the unknown kind of this check is FUTURE_KIND.
+    const unknown = { ...analysisEvent, payload: { ...(analysisEvent.payload as object), subject: { kind: "FUTURE_KIND", id: "brn_aaaaaaaaaaaaaaaaaaaa", parent_id: null, revision: 1, state: null } } } as unknown as AiNativeEvent;
     expect(subjectOf(unknown)).toBeNull();
     expect(subjectOf(ev("snapshot.invalidated", { snapshot_revision: 5, reason_code: "TASK_STATE_CHANGED" }, 2))).toBeNull();
   });
@@ -205,7 +207,8 @@ describe("S10-A1 · subjects and the live state (DX-293)", () => {
     const source = FakeEventSource.instances[FakeEventSource.instances.length - 1];
     const before = analysisGets().length;
     await act(async () => {
-      source.emit({ ...ev("snapshot.invalidated", { snapshot_revision: 9, reason_code: "ANALYSIS_CHANGED", subject: { kind: "BRANCH", id: "brn_aaaaaaaaaaaaaaaaaaaa", parent_id: AN_STUDY, revision: 3, state: "X" } }, 2) });
+      // S11-C2 (B4-F15-05): BRANCH is a known subject kind now; the unknown kind of this check is FUTURE_KIND.
+      source.emit({ ...ev("snapshot.invalidated", { snapshot_revision: 9, reason_code: "ANALYSIS_CHANGED", subject: { kind: "FUTURE_KIND", id: "brn_aaaaaaaaaaaaaaaaaaaa", parent_id: AN_STUDY, revision: 3, state: "X" } }, 2) });
     });
     expect(analysisGets().length).toBe(before);
     await act(async () => {

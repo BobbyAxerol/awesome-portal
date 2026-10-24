@@ -78,7 +78,8 @@ describe("S10-C1 · read_replay new views (BR-27, F5-01)", () => {
 
   it("WINDOW_COMPARE needs the other run pinned and reads ResearchWindowExecutionService.compare with both", async () => {
     const compare = vi.fn(async () => ({ schema_version: "research.window-compare.v1", window: "OOS", fold_id: null, basis: "ALL_TIME_FULL_RETAINED_WINDOW",
-      alignment: "INDEPENDENT_ACCOUNT_WINDOWS_NOT_FORWARD_FILLED", revision: `sha256:${"a".repeat(64)}`,
+      // S11-C4 (BR-113): the public WindowCompare revision is bare 64-hex (the reader now checks the contract); was `sha256:` prefixed.
+      alignment: "INDEPENDENT_ACCOUNT_WINDOWS_NOT_FORWARD_FILLED", revision: "a".repeat(64),
       runs: [{ run_id: RUN, availability: { state: "AVAILABLE", reason_code: null }, revision: null, descriptor: null, analysis: null },
         { run_id: OTHER_RUN, availability: { state: "AVAILABLE", reason_code: null }, revision: null, descriptor: null, analysis: null }],
       correlation: { state: "NOT_PUBLISHED", reason_code: "WINDOW_COMPARE_SOURCE_NOT_RETAINED", value: null, matched_observation_count: null, basis: "EXACT_SHARED_UTC_MS_RETURN_FRACTIONS_NO_FORWARD_FILL" } }));
@@ -130,13 +131,14 @@ describe("S10-C1 · read_replay new views (BR-27, F5-01)", () => {
     }
   });
 
-  it("FIXTURE serves the companion fixtures bound to the pinned run; analytics and compare have no fixture", async () => {
+  // S11-C4 (F5-04): the holdout window fixture's ANALYTICS row now serves WINDOW_ANALYTICS (consumer-fixtures.manifest.json); compare stays absent.
+  it("FIXTURE serves the companion fixtures bound to the pinned run; compare has no fixture", async () => {
     const tools = executor({ [AI_NATIVE_REPLAY_READER]: new FixtureReplayReader(), [AI_NATIVE_READ_VIEWS_GATE]: ON });
     const audit = receiptOf(await tools.execute("research.read_replay", { run_id: RUN, view: "CHILD_AUDIT_COMPANION" }, context()));
     expect(audit).toMatchObject({ source_kind: "FIXTURE", operation_id: "researchChildAuditCompanionGetV1", ref: { run_id: RUN } });
     const fixed = receiptOf(await tools.execute("research.read_replay", { run_id: RUN, view: "FIXED_OBSERVATIONS" }, context()));
     expect(fixed).toMatchObject({ source_kind: "FIXTURE", operation_id: "researchFixedReplayObservationsGetV1" });
-    for (const view of ["WINDOW_ANALYTICS", "WINDOW_COMPARE"]) {
+    for (const view of ["WINDOW_COMPARE"]) { // S11-C4 (F5-04): WINDOW_ANALYTICS left this list
       const receipt = receiptOf(await tools.execute("research.read_replay", { run_id: RUN, view, ...(view === "WINDOW_COMPARE" ? { other_run_id: OTHER_RUN } : {}) },
         context([{ ref_kind: "RUN", ref: RUN }, { ref_kind: "RUN", ref: OTHER_RUN }])));
       expect(receipt.absence?.code, view).toBe("NOT_AVAILABLE_IN_FIXTURE");
