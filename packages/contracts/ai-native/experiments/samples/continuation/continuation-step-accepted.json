@@ -1,0 +1,87 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "continuation-step-accepted",
+  "runtime": "REAL",
+  "label": "202 · dispatch intent · not a run: one step of the open page's driver (route 12 with `continuation_id`, key `continue:<continuation>:<node>`); the continuation after the step names the next node.",
+  "responses": {
+    "aiNativeExperimentDispatchRemainingV1": {
+      "schema_version": "ai_native.dispatch_remaining.v1",
+      "label": "202 · dispatch intent · not a run",
+      "approval": {
+        "approval_id": "apv_qt6iue4hbypbowxfrjku",
+        "experiment_id": "xpt_xwrb7m5pnle3yn3sd4yf",
+        "plan_revision_id": "pl_a5vizjys7y5k27la52sw",
+        "execution_manifest_digest": "sha256:e6f39a62a43c6d38c5e1a1620a33020acf50c95f9a5a7ed93e08447565da7413",
+        "node_ids": [
+          "nod_iq2viganq6qkzassffmt",
+          "nod_m5gumr3t4sokuawjdc22",
+          "nod_mj6t2sh2bit4nbjky7z5",
+          "nod_mzrtldbvsgxi3g6ij2tc"
+        ],
+        "actor_user_id": "usr_s11c4_cont_a",
+        "session_id": "ses_contsampleaaaaaaaaaa",
+        "issued_at_utc_ms": 1790900000000,
+        "expires_at_utc_ms": 1790901800000,
+        "effective": "VALID",
+        "consent": {
+          "execute_exact_plan": true,
+          "automatic_new_experiment": false,
+          "new_provider_egress": false
+        },
+        "budget": {
+          "new_runs": 4,
+          "reused_runs": 2,
+          "max_trials": 1,
+          "profile_id": "p17.imported-signal-notional.v1"
+        },
+        "policy_version": "ai_native.approval-policy.v1"
+      },
+      "command": {
+        "command_id": "cmd_6ihx5v6bdjj2e35bjrqu",
+        "node_id": "nod_m5gumr3t4sokuawjdc22",
+        "approval_id": "apv_qt6iue4hbypbowxfrjku",
+        "client_intent_id": "ainl.cmd_6ihx5v6bdjj2e35bjrqu",
+        "state": "ADMITTED",
+        "seq": 3,
+        "run_id": "rrun_f39ba326771356b5ae507a31f5f38955",
+        "link_verified": true,
+        "retry_class": null,
+        "reason_code": null,
+        "retry_after_seconds": null,
+        "next_action_ids": [
+          "navigation.resolve"
+        ],
+        "runtime": "REAL",
+        "updated_at_utc_ms": 1790900060000
+      },
+      "dispatch": {
+        "outcome": "SETTLED",
+        "reason_code": null
+      },
+      "pacing": {
+        "pacing_id": "pcr_rfikxbytamvkaqn4g5h2",
+        "experiment_id": "xpt_xwrb7m5pnle3yn3sd4yf",
+        "plan_revision_id": "pl_a5vizjys7y5k27la52sw",
+        "node_id": "nod_m5gumr3t4sokuawjdc22",
+        "decision": "DISPATCH",
+        "reason_code": null,
+        "limit": 1,
+        "active": [],
+        "at_utc_ms": 1790900060000
+      },
+      "replayed": false,
+      "continuation": {
+        "continuation_id": "bcn_gaejd2btjpcbcvp5rzvu",
+        "experiment_id": "xpt_xwrb7m5pnle3yn3sd4yf",
+        "approval_id": "apv_qt6iue4hbypbowxfrjku",
+        "plan_revision_id": "pl_a5vizjys7y5k27la52sw",
+        "seq": 1,
+        "state": "ACTIVE",
+        "reason_code": null,
+        "next_node_id": "nod_mj6t2sh2bit4nbjky7z5",
+        "started_at_utc_ms": 1790900000000,
+        "stopped_at_utc_ms": null
+      }
+    }
+  }
+}

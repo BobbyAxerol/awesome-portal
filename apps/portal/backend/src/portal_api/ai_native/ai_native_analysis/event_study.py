@@ -11,7 +11,8 @@ censoring and label rules; ``horizon_bars`` 1…512 required, price definition
 * ``k ≤ 0`` is computed when bar ``i+k`` is in the scan (else ``null`` with
   ``NOT_IN_SCAN``: before the scan start or inside a gap).
 * ``k > 0`` is a LABEL: computed only when ``labels_allowed`` and bar ``i+k``
-  is a scanned bar that opens at or before ``cutoff_utc_ms`` (when set);
+  is a scanned bar that has closed by ``cutoff_utc_ms`` (when set:
+  ``t_open + interval_ms ≤ cutoff``, S11-C1 F15-01);
   otherwise ``null`` with ``LABELS_NOT_ALLOWED`` / ``PAST_CUTOFF`` /
   ``NOT_IN_SCAN``. Never 0.
 * ``mfe = max(high[i+1..i+H]) / close[i] − 1`` and ``mae = min(low[i+1..i+H])

@@ -84,6 +84,34 @@
       ]
     },
     {
+      "ref": "skill:candle_analyst:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:81d87fcdf3778b2374bafdf397b677318ea5c52c8b6ef2fa910aac9afef5047f",
+      "token_estimate": {
+        "tokens": 166,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "ANALYSIS"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "market.resolve_context",
+        "market.read_bars",
+        "market.find_episodes",
+        "analysis.execute"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-c1.spec.ts › A: §4.3 selection"
+      ]
+    },
+    {
       "ref": "skill:causal_reviewer:1.0.0",
       "kind": "SKILL",
       "version": "1.0.0",
@@ -134,6 +162,89 @@
       ],
       "eval_refs": [
         "test/ai-native-context.spec.ts › DX-214 selection"
+      ]
+    },
+    {
+      "ref": "skill:decision_recorder:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:e7b01947e64b786f5c3acf3d245a33255aff0c1a2d535d4912cfd5963bf4f5c9",
+      "token_estimate": {
+        "tokens": 173,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "reviews.submit",
+        "readouts.read",
+        "profiles.read"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-c1.spec.ts › A: §4.3 selection",
+        "test/ai-native-s11-c1.spec.ts › A: §4.2 evidence pack"
+      ]
+    },
+    {
+      "ref": "skill:evaluation_scope_causal:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:52e2e25f8926eb3aae29aaf6ec26a95c6be789edd95d3a2614dca8fc1d29fe28",
+      "token_estimate": {
+        "tokens": 188,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "AUTHORING"
+        ],
+        "route": null,
+        "condition": "CAUSAL_SCOPE"
+      },
+      "required_tools": [
+        "market.read_bars",
+        "market.resolve_context"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-c1.spec.ts › F15-02 scope pack"
+      ]
+    },
+    {
+      "ref": "skill:evaluation_scope_retrospective:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:4749784decdea17dc1b31fb5752cb0f05b8834a64c76302c19b5486d5040a487",
+      "token_estimate": {
+        "tokens": 135,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "ANALYSIS",
+          "AUTHORING",
+          "EXPERIMENT",
+          "REVIEW"
+        ],
+        "route": null,
+        "condition": "RETROSPECTIVE_SCOPE"
+      },
+      "required_tools": [
+        "research.read_evidence",
+        "research.read_run_spec"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-c1.spec.ts › F15-02 scope pack"
       ]
     },
     {
@@ -280,6 +391,38 @@
       ]
     },
     {
+      "ref": "skill:structured_retrieval:1.0.0",
+      "kind": "SKILL",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:143b2b196c3cbb9124a09e6c30d28dbd782106604f3740c9c0c0cc8e5db8f769",
+      "token_estimate": {
+        "tokens": 252,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "ANALYSIS",
+          "EXPERIMENT"
+        ],
+        "route": null,
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "research.list_runs",
+        "research.search_lexical",
+        "research.read_run_spec",
+        "research.read_evidence",
+        "research.read_lineage",
+        "research.read_compare"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-c1.spec.ts › A: §4.3 selection",
+        "test/ai-native-s11-c1.spec.ts › A: §4.2 diagnostic retrieval"
+      ]
+    },
+    {
       "ref": "runtime:imported_signal_notional_v1:1.0.0",
       "kind": "RUNTIME",
       "version": "1.0.0",
@@ -305,6 +448,33 @@
       ],
       "eval_refs": [
         "test/ai-native-context.spec.ts › HF-V11-13"
+      ]
+    },
+    {
+      "ref": "runtime:builtin_delta_rsi_v1:1.0.0",
+      "kind": "RUNTIME",
+      "version": "1.0.0",
+      "owner": "T",
+      "digest": "sha256:f4c8ba1cb873e93a74d69b1e54e63d99d76858195b63307b791f933e49adbda5",
+      "token_estimate": {
+        "tokens": 219,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "AUTHORING"
+        ],
+        "route": "BUILTIN_DELTA_RSI_V1",
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "research.read_alpha",
+        "research.read_run_spec",
+        "draft.read"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-c1.spec.ts › A: §4.3 runtime packs per route"
       ]
     }
   ]

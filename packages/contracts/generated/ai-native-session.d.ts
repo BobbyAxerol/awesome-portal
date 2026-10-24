@@ -1927,7 +1927,7 @@ export interface components {
             selection_source?: "EXPLICIT" | "LATEST_EXPERIMENT";
             selection_absence?: "SELECTION_NOT_READABLE" | null;
         };
-        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState). S8-B1 (DX-241): provider is the provider axis (absent while FEATURE_AI_NATIVE_PROVIDER is off). */
+        /** @description Nine axes, never one enum (01_IA §17.1). ANX-01 pins every axis except task; later phases widen them additively. S3-B1 adds the optional compute axis (analysis_v1 reservations and the session allowance). S4-B1 widens proposal (latest proposal of the session's draft) and draft_validation (DX-124) and adds the optional draft and preview axes. S5-B1 widens approval (computed effective state), plan, node, run and evidence (UNBOUND without a run, NOT_OBSERVED with one) and adds the optional experiment axis. S7-B1 (DX-213): review is the review state of the selected scope (AiNativeReviewState). S8-B1 (DX-241): provider is the provider axis (absent while FEATURE_AI_NATIVE_PROVIDER is off). S11-C4 (BR-34, F5-30): with the readout on, evidence is derived from persisted receipts of the selected run and lane, and evidence_detail names the read (absent when nothing was read). */
         SnapshotAxes: {
             task: components["schemas"]["TaskState"];
             approval: components["schemas"]["AiNativeApprovalAxis"];
@@ -1943,6 +1943,7 @@ export interface components {
             preview?: components["schemas"]["AiNativePreviewAxis"];
             experiment?: components["schemas"]["AiNativeExperimentAxis"];
             provider?: components["schemas"]["AiNativeProviderAxis"];
+            evidence_detail?: components["schemas"]["AiNativeEvidenceDetail"];
         };
         /** @description S8-B1 (DX-241): EGRESS_CONSENT = the next attempt needs the user's egress consent for the bound profile (ref = model profile). */
         PendingAttention: {
@@ -2061,12 +2062,13 @@ export interface components {
             /** @description NA-05: the evidence reader this deployment binds (optional, additive). The browser labels the whole session with it. */
             evidence_source?: components["schemas"]["EvidenceSourceKind"];
         };
-        /** @description At least one of pin, unpin, mode. A running task keeps its binding (never retargeted). */
+        /** @description At least one of pin, unpin, mode, lane. A running task keeps its binding (never retargeted). S11-C4 (BR-34, F5-30): lane (FEATURE_AI_NATIVE_READOUT on only, else 400 AI_NATIVE_CONTEXT_INVALID) is stored as the one UI_SELECTION lane:<LANE> pin (HISTORICAL = none); it cannot be combined with a lane pin or unpin. */
         ContextPatchRequest: {
             expected_revision: components["schemas"]["Revision"];
             pin?: components["schemas"]["ContextRef"][];
             unpin?: components["schemas"]["ContextRef"][];
             mode?: components["schemas"]["SessionMode"];
+            lane?: components["schemas"]["ReadLane"];
         };
         ContextPatchResult: {
             /** @constant */
@@ -2411,10 +2413,10 @@ export interface components {
             changed_components: components["schemas"]["ContextComponentKey"][];
         };
         /**
-         * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED. S10-B1 appends ANALYSIS_CHANGED (an analysis attempt moved: QUEUED, RUNNING or a terminal state) and SELECTION_CHANGED (the persisted view-context selection changed).
+         * @description Why a snapshot went out of date (F2-04, F3 N3): a context patch, an interaction created / answered / superseded, a Task-axis move, the end of a model attempt. The first that applies in this order names the append. S4-B1 appends AUTHORING_CHANGED: a draft, proposal, preview, validation or registration write that names the session. S5-B1 appends EXPERIMENT_CHANGED. S10-B1 appends ANALYSIS_CHANGED (an analysis attempt moved: QUEUED, RUNNING or a terminal state) and SELECTION_CHANGED (the persisted view-context selection changed). S11-C2 (B4-F15-05) appends BRANCH_CHANGED: a research branch of this session was created (subject BRANCH).
          * @enum {unknown}
          */
-        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED" | "PROVIDER_CHANGED" | "CONSENT_CHANGED" | "ANALYSIS_CHANGED" | "SELECTION_CHANGED";
+        InvalidationReason: "CONTEXT_UPDATED" | "INTERACTION_CHANGED" | "TASK_STATE_CHANGED" | "ATTEMPT_ENDED" | "AUTHORING_CHANGED" | "EXPERIMENT_CHANGED" | "REVIEW_CHANGED" | "PROVIDER_CHANGED" | "CONSENT_CHANGED" | "ANALYSIS_CHANGED" | "SELECTION_CHANGED" | "BRANCH_CHANGED";
         SnapshotInvalidatedPayload: {
             snapshot_revision: components["schemas"]["SnapshotRevision"];
             reason_code: components["schemas"]["InvalidationReason"];
@@ -4221,8 +4223,11 @@ export interface components {
             /** @enum {string} */
             link_kind?: "COMMAND" | "REUSE";
         };
-        /** @enum {string} */
-        AiNativeEvidenceAxis: "UNBOUND" | "NOT_OBSERVED";
+        /**
+         * @description UNBOUND without a run, NOT_OBSERVED with one and nothing read. S11-C4 (BR-34, F5-30): with FEATURE_AI_NATIVE_READOUT on, the newest persisted evidence read of the selected run and lane (selected.run_ref / selected.lane): PENDING, AVAILABLE, PARTIAL, UNAVAILABLE_IN_LANE or ABSENT; no upstream read per snapshot.
+         * @enum {string}
+         */
+        AiNativeEvidenceAxis: "UNBOUND" | "NOT_OBSERVED" | "PENDING" | "AVAILABLE" | "PARTIAL" | "UNAVAILABLE_IN_LANE" | "ABSENT";
         /** @description S5-B1 (DX-154): counts, session probe allowance and runtime of the selected experiment (the latest experiment of the session). */
         AiNativeExperimentAxis: {
             experiment_id: components["schemas"]["AiNativeExperimentId"];
@@ -6065,10 +6070,10 @@ export interface components {
             complete: boolean;
             as_of_utc_ms: number;
         };
-        /** @description S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a snapshot.invalidated announces: its id, its parent (the analysis of an attempt, the experiment of a command), the new revision (attempt state seq, command state seq, selection seq) and the state verbatim. Facts for an ETag re-read only, never a copy of the read. S11-B3 (BR-53) appends PREVIEW: a preview's attempt moved (id = the preview, parent_id = its draft, revision = attempt state seq, state = status), sent with AUTHORING_CHANGED. */
+        /** @description S10-B1 (BR-40, BR-68, BR-78; DX-293): the one entity a snapshot.invalidated announces: its id, its parent (the analysis of an attempt, the experiment of a command), the new revision (attempt state seq, command state seq, selection seq) and the state verbatim. Facts for an ETag re-read only, never a copy of the read. S11-B3 (BR-53) appends PREVIEW: a preview's attempt moved (id = the preview, parent_id = its draft, revision = attempt state seq, state = status), sent with AUTHORING_CHANGED. S11-C2 (B4-F15-05) appends BRANCH: a research branch was created (id = the branch, parent_id = the child session, revision null, state CREATED), sent with BRANCH_CHANGED on the parent session. */
         InvalidationSubject: {
             /** @enum {string} */
-            kind: "ANALYSIS_ATTEMPT" | "EXPERIMENT" | "COMMAND" | "VIEW_SELECTION" | "PREVIEW";
+            kind: "ANALYSIS_ATTEMPT" | "EXPERIMENT" | "COMMAND" | "VIEW_SELECTION" | "PREVIEW" | "BRANCH";
             id: string;
             parent_id: string | null;
             revision: number | null;
@@ -6597,6 +6602,14 @@ export interface components {
             metrics: components["schemas"]["AiNativeUsageMetrics"];
             complete: boolean;
             as_of_utc_ms: number;
+        };
+        /** @description S11-C4 (BR-34, F5-30): what the derived evidence axis was read from: the newest persisted evidence_claims READ_RECEIPT of the selected run and lane, or the newest EVIDENCE card of the run (historical lane only), whichever was persisted later; its typed absence code and lane state verbatim. Never a metric. */
+        AiNativeEvidenceDetail: {
+            /** @enum {string} */
+            source: "READ_RECEIPT" | "EVIDENCE_CARD";
+            read_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            code: string | null;
+            lane_state: string | null;
         };
     };
     responses: {

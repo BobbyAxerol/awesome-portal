@@ -67,7 +67,7 @@ def all_definitions() -> dict[str, Any]:
         "episodes": {"definition_version": EPISODES_VERSION, "overlap_policies": list(OVERLAP_POLICIES),
                      "price_definition": "CLOSE_TO_CLOSE: close[i+h] / close[i] - 1",
                      "censoring": "forward bar index i+h not a scanned bar (scan end or gap)",
-                     "labels": "labels_allowed and forward bar opens at or before cutoff_utc_ms"},
+                     "labels": "labels_allowed and forward bar closes by cutoff_utc_ms (t_open + interval_ms <= cutoff)"},
         "event_study": {"definition_version": EVENT_STUDY_VERSION,
                         "path": "rel_close[k] = close[i+k] / close[i] - 1, k in [-pre_bars, horizon_bars]; k > 0 label-gated",
                         "mfe_mae": "max(high) / close[i] - 1, min(low) / close[i] - 1 over i+1..i+h; intrabar order not assumed"},

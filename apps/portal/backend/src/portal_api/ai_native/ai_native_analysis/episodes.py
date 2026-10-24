@@ -17,8 +17,9 @@ scan give the same counts and the same events for the same bars:
 * ``censored``   a kept event whose forward bar (index + horizon) is not a
   scanned bar: censoring at the scanned range end or at a gap;
 * ``labeled``    a kept, uncensored event whose label is allowed:
-  ``labels_allowed`` AND (no cutoff OR the forward bar OPENS at or before
-  ``cutoff_utc_ms``) AND close[index] ≠ 0;
+  ``labels_allowed`` AND (no cutoff OR the forward bar has CLOSED by
+  ``cutoff_utc_ms``: ``t_open + interval_ms ≤ cutoff``, S11-C1 F15-01)
+  AND close[index] ≠ 0;
 * forward return ``close[index + h] / close[index] − 1`` (CLOSE_TO_CLOSE),
   a double as its shortest round-trip string; ``null`` with
   ``label_available: false`` whenever it is not computed — never 0;
@@ -68,7 +69,8 @@ def parse_episode_parameters(params: dict[str, Any], *, extra: tuple[str, ...] =
 
 
 def label_allowed(series: BarSeries, forward_t: int, *, labels_allowed: bool, cutoff_utc_ms: int | None) -> bool:
-    return labels_allowed and (cutoff_utc_ms is None or forward_t <= cutoff_utc_ms)
+    # S11-C1 (F15-01): the bar must have CLOSED by the cutoff (t_open + interval <= cutoff), the TS engine's rule.
+    return labels_allowed and (cutoff_utc_ms is None or forward_t + series.interval_ms <= cutoff_utc_ms)
 
 
 def scan_events(series: BarSeries, ep: EpisodeParams, deadline: Any, progress: ScanProgress) -> None:
