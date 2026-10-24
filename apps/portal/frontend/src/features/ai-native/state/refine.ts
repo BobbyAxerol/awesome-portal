@@ -33,15 +33,18 @@ import type {
   AiNativeAuthoringErrorDetails,
   AiNativeAuthoringSources,
   AiNativeDraft,
+  AiNativeDraftLineSpan, // S11-B1
+  AiNativeDraftRevisionContract, // S11-B1
   AiNativeDraftValidationAxis,
   AiNativePreview,
   AiNativePreviewListPage,
   AiNativeRegistrationReceipt,
   AiNativeUpstreamGate,
   AiNativeValidation,
+  AiNativeValidationLatest, // S11-B1
 } from "../api/types";
 import type { ChipTone } from "./axes";
-import { digestHead } from "./drafts";
+import { digestHead, lineSpanText } from "./drafts";
 import { pollDelay } from "./writeIndicator";
 
 /* ------------------------------------------------------------------ copy */
@@ -341,6 +344,8 @@ export interface ProblemRow {
   title: string;
   /** The upstream native code, verbatim, when the receipt or the refusal carried one. */
   nativeCode: string | null;
+  /** S11-B1 (F7-18): the source lines of a FAIL gate, located by the AI Native parse of the same bytes (never by the upstream analyser). */
+  span?: AiNativeDraftLineSpan | null;
 }
 
 /** A refusal of Check or Register as the screen keeps it: the module code plus the upstream code verbatim. */
@@ -361,6 +366,8 @@ export function problemRows(input: {
   refusals: readonly RefineRefusal[];
   /** The server's sentence for a FAIL the view holds no record of (affordance `reason_detail`), verbatim. */
   failDetail: string | null;
+  /** S11-B1 (F7-18): the contract read of the bytes the receipt checked; spans are drawn only when its digest is the receipt's. */
+  contract?: AiNativeDraftRevisionContract | null;
 }): ProblemRow[] {
   const { view, validation } = input;
   const dr = input.dr ?? "head";
@@ -383,13 +390,15 @@ export function problemRows(input: {
   } else if (receipt && !receipt.all_pass && view !== "registered") {
     for (const gate of receipt.gates.filter((item) => item.state === "FAIL")) {
       const code = typeof gate.quarantine_code === "string" ? gate.quarantine_code : null;
+      const span = gateSpan(input.contract ?? null, validation?.source_digest ?? null, gate.n); // S11-B1 (F7-18)
       rows.push({
         key: `gate-${gate.n}`,
         chip: "FAIL",
         tone: "red",
-        text: `gate ${gate.n} · ${gate.name} · ${gate.message}`,
-        title: `${gate.message} · ${receipt.gate_receipt_id}`,
+        text: `gate ${gate.n} · ${gate.name} · ${gate.message}${span ? ` · ${lineSpanText(span)}` : ""}`,
+        title: `${gate.message} · ${receipt.gate_receipt_id}${span ? ` · ${SPAN_LOCATED_BY}` : ""}`,
         nativeCode: code,
+        ...(span ? { span } : {}),
       });
     }
     const skipped = receipt.gates.filter((item) => item.state === "SKIPPED");
@@ -729,3 +738,61 @@ export function parityAnnouncement(preview: AiNativePreview): string {
   const e2 = preview.e2;
   return `${preview.preview_id} · E2 parity · ${preview.status}${e2 ? ` · ${e2.differing_bars} of ${e2.compared_bars} bars differ` : ""}`;
 }
+
+/* ------------------------------------------------------------- S11-B1 · F7-18 / BR-61 */
+
+/** BR-60: Inputs from the static `ALPHA_CONTRACT` read of the head bytes. */
+export const INPUTS_DECLARED_HEAD = "Inputs · declared in ALPHA_CONTRACT · fixed / default / user / agent kept apart";
+
+/** Spans come from the AI Native static parse of the same bytes; the upstream analyser publishes none (proposal BR-62). */
+export const SPAN_LOCATED_BY = "lines located by the AI Native parse · not by the upstream analyser";
+
+/**
+ * The upstream gate → the `ALPHA_CONTRACT` part it reads (gate numbers as the
+ * Import facade publishes them): 1 contract-complete → the whole literal,
+ * 2 entrypoint-importable → the entrypoint, 4 parameter-space-sane →
+ * `parameter_space`, 5 determinism-declared → `determinism`, 6
+ * data-contract-known → `required_columns`. Gates 3 (digest-unique) and 7
+ * (static scan) name no contract part.
+ */
+export function gateSpan(contract: AiNativeDraftRevisionContract | null, receiptDigest: string | null, gateNumber: number): AiNativeDraftLineSpan | null {
+  if (contract === null || receiptDigest === null || contract.source_digest !== receiptDigest) return null;
+  const spans = contract.spans;
+  switch (gateNumber) {
+    case 1:
+      return spans.contract;
+    case 2:
+      return spans.entrypoint ?? spans.keys.entrypoint ?? null;
+    case 4:
+      return spans.keys.parameter_space ?? null;
+    case 5:
+      return spans.keys.determinism ?? null;
+    case 6:
+      return spans.keys.required_columns ?? null;
+    default:
+      return null;
+  }
+}
+
+/** BR-61: the latest validation read of one revision, only when it is one and its record is on that revision's bytes. */
+export function latestRecordOf(body: unknown, draft: AiNativeDraft | null): AiNativeValidation | null {
+  if (draft === null || body === null || typeof body !== "object") return null;
+  const latest = body as AiNativeValidationLatest;
+  if (latest.schema_version !== "ai_native.validation_latest.v1" || latest.draft_id !== draft.draft_id || latest.revision_id !== draft.head.revision_id) return null;
+  const record = latest.validation;
+  return record !== null && record.source_digest === draft.head.source_digest ? record : null;
+}
+
+export const latestKeys = {
+  latest: (actor: string, workspace: string, draftId: string, revisionId: string) => [...aiNativeKeys.scope(actor, workspace), "refine", "validation-latest", draftId, revisionId] as const,
+};
+
+/** BR-61: after a reload the screen holds no validation id; the server's newest record on the head bytes comes back (FAIL / EXPIRED included). */
+export function useLatestValidation(actor: string, workspace: string, draftId: string | null, revisionId: string | null, enabled: boolean) {
+  return useRead<AiNativeValidationLatest>(
+    latestKeys.latest(actor, workspace, draftId ?? "@none", revisionId ?? "@none"),
+    enabled && draftId !== null && revisionId !== null,
+    (etag, signal) => authoringApi.latestValidation(draftId as string, { revisionId, etag, signal }),
+  );
+}
+/* end S11-B1 */

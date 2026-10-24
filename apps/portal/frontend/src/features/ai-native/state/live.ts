@@ -76,7 +76,7 @@ export function attentionWords(kind: string): string {
 
 /** The subject kinds this client re-reads on (the others are ignored, DX-271). */
 export type SubjectKind = InvalidationSubject["kind"];
-const KNOWN_SUBJECTS: Record<SubjectKind, true> = { ANALYSIS_ATTEMPT: true, EXPERIMENT: true, COMMAND: true, VIEW_SELECTION: true };
+const KNOWN_SUBJECTS: Record<SubjectKind, true> = { ANALYSIS_ATTEMPT: true, EXPERIMENT: true, COMMAND: true, VIEW_SELECTION: true, PREVIEW: true /* S11-B3 (BR-53) */ };
 
 /** The subject of a `snapshot.invalidated`, when it names one of a known kind; null otherwise. */
 export function subjectOf(event: Pick<AiNativeEvent, "type" | "payload">): InvalidationSubject | null {
@@ -98,6 +98,9 @@ export function reasonOf(event: Pick<AiNativeEvent, "type" | "payload">): string
  * workspace: the analysis of an attempt (and the session's list, where a new
  * agent analysis first appears), the experiment (detail and list), the
  * command with its experiment. A selection re-reads the snapshot only.
+ * S11-B3 (BR-53): a preview re-reads the preview and its draft's list (the
+ * `draftKeys` shape of `drafts.ts`, spelled here to keep this module free of
+ * the drafts state).
  */
 export function subjectKeys(actor: string, workspaceKey: string, sessionId: string, subject: InvalidationSubject): (readonly unknown[])[] {
   switch (subject.kind) {
@@ -114,6 +117,11 @@ export function subjectKeys(actor: string, workspaceKey: string, sessionId: stri
       ];
     case "VIEW_SELECTION":
       return [];
+    case "PREVIEW":
+      return [
+        [...aiNativeKeys.scope(actor, workspaceKey), "drafts", "preview", subject.id],
+        ...(subject.parent_id ? [[...aiNativeKeys.scope(actor, workspaceKey), "drafts", "previews", subject.parent_id]] : []),
+      ];
   }
 }
 

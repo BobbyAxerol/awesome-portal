@@ -53,6 +53,12 @@ import {
   CARD_TITLE,
   cardApplyTitle,
   consoleRows,
+  contractOf, // S11-B1
+  declaredVersionText, // S11-B1
+  fetchRevisionContract, // S11-B1
+  previewPinsPlan, // S11-B1
+  useRevisionContract, // S11-B1
+  VERSION_NOT_READ, // S11-B1
   CONSOLE_GATES,
   digestHead,
   draftIdentity,
@@ -90,7 +96,7 @@ import {
 } from "../state/drafts";
 import type { RefineEntryState } from "../routes";
 import { asPolled } from "../state/useAnalysis";
-import { COLD_TITLES, CONSOLE_HEAD, CONSOLE_PARSE, CONSOLE_PREVIEW, INPUTS_NA, PLOTS_NA } from "../state/writeIndicator";
+import { COLD_TITLES, CONSOLE_HEAD, CONSOLE_PARSE, CONSOLE_PREVIEW, DRAFT_FROM_ANALYSIS, INPUTS_NA, PLOTS_NA } from "../state/writeIndicator";
 import { DiffView } from "./DiffView";
 import { SourceEditor, type SourceSaveOutcome } from "./SourceEditor";
 import { Kv, ToolbarAbsent } from "./StartResearch";
@@ -140,6 +146,9 @@ export interface PathA {
   liveSubjects: LiveSubject[];
   /** `Next: … → 03 Refine` with the exact head revision, or why it cannot open (#4); null when the Next line does not point to 03. */
   nextRefine: { state: RefineEntryState } | { reason: string } | null;
+  // S11-B1 (BR-115)
+  /** Path B `Draft a source from this`: `drafts.create` citing one analysis attempt; resolves null when created, else the refusal line. */
+  draftFromAnalysis: (analysisId: string, attemptOrdinal: number) => Promise<string | null>;
 }
 
 /** A button with its own state: disabled reasons visible as text next to it (spec 02 §5). */
@@ -218,6 +227,9 @@ export function usePathA(ctx: PathAContext): PathA {
   const headId = axes?.draft?.head_revision_id ?? draft?.head.revision_id ?? null;
   const headQuery = useRevision(actor, workspaceKey, draftId, headId);
   const head = headQuery.data?.body ?? null;
+  // S11-B1 (BR-60): the head's static contract read (declared pins, value sources); an answer of another shape is "not read".
+  const contractQuery = useRevisionContract(actor, workspaceKey, draft !== null ? draftId : null, draft !== null ? headId : null);
+  const headContract = contractOf(contractQuery.data?.body ?? null);
 
   const axisProposalId = axes?.proposal?.proposal_id ?? null;
   const proposalQuery = useProposal(actor, workspaceKey, axisProposalId);
@@ -265,6 +277,11 @@ export function usePathA(ctx: PathAContext): PathA {
     void refetchList();
     if (axisProposalId !== null) void refetchProposal();
   }, [revision, draftId, axisProposalId, refetchDraft, refetchList, refetchProposal]);
+  /* S11-B1: a new preview changes the user / agent pins of the head's contract read (its ETag names them). */
+  const { refetch: refetchContract } = contractQuery;
+  useEffect(() => {
+    if (draft !== null && headId !== null) void refetchContract();
+  }, [revision, list?.etag, draft, headId, refetchContract]);
 
   const [applying, setApplying] = useState(false);
   /* A second click before the re-render must not send a second request (DX-116 natural dedupe stays the server's backstop). */
@@ -280,6 +297,9 @@ export function usePathA(ctx: PathAContext): PathA {
   const applyAffordance = snapshot ? findAffordance(snapshot.available_actions, "proposal.apply") : null;
   const previewAffordance = snapshot ? findAffordance(snapshot.available_actions, "preview.request") : null;
   const marketPinned = ctx.pins.some((pin) => pin.ref_kind === "MARKET");
+  /* S11-B1 (BR-60): the pins the head's preview would carry; a declared range with no value disables `Update chart` with its reason. */
+  const carriedPins = facts.lastGoodId ? docs.get(facts.lastGoodId)?.spec.pins ?? null : null;
+  const headPins = previewPinsPlan(headContract, carriedPins);
   /* The apply receipt is the server's answer: the proposal reads as applied from it even before the snapshot catches up. */
   const appliedByReceipt = applyReceipt !== null && applyReceipt.proposalId === axisProposalId;
   const effectiveAxes = axes
@@ -305,6 +325,7 @@ export function usePathA(ctx: PathAContext): PathA {
     applyAffordance,
     previewAffordance,
     marketPinned,
+    pinsBlocked: headPins.reason, // S11-B1
   });
 
   const invalidate = useCallback(() => {
@@ -336,6 +357,27 @@ export function usePathA(ctx: PathAContext): PathA {
     [actor, client, ctx, keys, sessionId, workspaceKey],
   );
 
+  // S11-B1 (BR-115): Path B `Draft a source from this` — one `drafts.create` citing the attempt; the refusal line goes back to the card.
+  const draftFromAnalysis = useCallback(
+    async (analysisId: string, attemptOrdinal: number): Promise<string | null> => {
+      const origin: AiNativeDraftOriginRequest = { kind: "ANALYSIS", analysis_id: analysisId, attempt_ordinal: attemptOrdinal };
+      const intent = `create:${JSON.stringify(origin)}:${sessionId ?? "-"}`;
+      try {
+        const written = await draftsApi.create({ origin, ...(sessionId ? { session_id: sessionId } : {}), idempotency_key: keys.keyFor(intent) });
+        keys.settle(intent);
+        client.setQueryData(draftKeys.draft(actor, workspaceKey, written.body.draft_id), asPolled(written.body));
+        setCreatedDraftId(written.body.draft_id);
+        void ctx.refetchSnapshot();
+        return null;
+      } catch (error) {
+        if (!isTransit(error)) keys.settle(intent);
+        return refusalLine(`${DRAFT_FROM_ANALYSIS} · not created`, toAiNativeRefusal(error));
+      }
+    },
+    [actor, client, ctx, keys, sessionId, workspaceKey],
+  );
+  // end S11-B1
+
   const pickDraft = useCallback(
     async (picked: AiNativeDraft) => {
       if (sessionId === null) {
@@ -355,11 +397,19 @@ export function usePathA(ctx: PathAContext): PathA {
     async (revisionId: string, intentTail: string) => {
       if (draftId === null || binding === null) return;
       const lastGood = facts.lastGoodId ? docs.get(facts.lastGoodId) ?? null : null;
-      const pins: AiNativePreviewPins = lastGood?.spec.pins ?? {};
       const window = lastGood?.spec.window ?? { cursor_from: null, max_bars: Math.min(WINDOW_MAX, ctx.page?.bars.length || WINDOW_MAX), lead_in_bars: 0 };
       const intent = `preview:${draftId}:${revisionId}:${binding.binding_ref}:${intentTail}`;
       setBusy("Update chart");
       setNote(null);
+      /* S11-B1 (BR-60): the revision's declared pins from its contract read, never `{}` for a declared range; an unread contract leaves the loader the authority. */
+      const contract = await fetchRevisionContract(client, actor, workspaceKey, draftId, revisionId).catch(() => null);
+      const plan = previewPinsPlan(contract, lastGood?.spec.pins ?? null);
+      if (plan.pins === null) {
+        setNote({ scope: "preview", text: `Update chart · not requested · ${plan.reason}` });
+        setBusy(null);
+        return;
+      }
+      const pins: AiNativePreviewPins = plan.pins;
       try {
         const written = await draftsApi.createPreview({
           draft_id: draftId,
@@ -761,12 +811,14 @@ export function usePathA(ctx: PathAContext): PathA {
 
   /* ------------------------------------------------------------ identity */
   const version = versionOf(shown, head?.source_digest ?? null);
+  /* S11-B1 (BR-59): the head header's declared label (`declared 1.0.0`, never a registered version); an older header falls back to the preview contract. */
+  const declared = draft ? declaredVersionText(draft.head) : VERSION_NOT_READ;
   const identity =
     draft && headId
       ? draftIdentity({
           draft,
           headId,
-          version,
+          version: declared !== VERSION_NOT_READ ? declared : version,
           proposalId: view.proposalWord === "PROPOSED" || view.proposalWord === "STALE" ? axisProposalId : null,
           restored: view.restoredFrom !== null,
           binding,
@@ -855,6 +907,7 @@ export function usePathA(ctx: PathAContext): PathA {
     renderCard,
     trailingCard,
     previewLabel,
+    draftFromAnalysis, // S11-B1
   };
 }
 

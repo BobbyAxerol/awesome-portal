@@ -67,7 +67,10 @@ import {
   cellText,
   CODE_RENDERED_ABSENT,
   currentArtifacts,
-  DRAFTS_IN_S4,
+  DRAFT_FROM_ANALYSIS, // S11-B1
+  DRAFT_FROM_ANALYSIS_UNWIRED, // S11-B1
+  draftFromAnalysisNotCitable, // S11-B1
+  draftFromAnalysisTitle, // S11-B1
   ENFORCEMENT_TITLE,
   enforcementOf,
   forwardText,
@@ -93,6 +96,7 @@ import { LESSON_NO_ALPHA } from "../state/readResults";
 import { closedReason } from "./InteractionCard";
 import { Kv } from "./StartResearch";
 import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
+import { reasonText } from "../state/axes"; // S11-B1
 
 /** Rows of a table shown in one view; the rest stay in the artifact (and the page cursor). */
 export const TABLE_VIEW_ROWS = 200;
@@ -117,6 +121,11 @@ export interface AnalysisCardContext {
   lessonFor: string | null;
   /** `Continue analysis`: the analysis kept in this focus (drawn with the accent frame). */
   focusId: string | null;
+  // S11-B1 (BR-115)
+  /** Path B: `drafts.create` with an ANALYSIS origin; resolves null when created, else the refusal line. Absent = not offered on this view. */
+  onDraftFromAnalysis?: (analysisId: string, attemptOrdinal: number) => Promise<string | null>;
+  /** The snapshot's `drafts.create` affordance (server truth); null = not offered. */
+  draftAffordance?: ActionAffordance | null;
 }
 
 /**
@@ -164,6 +173,7 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
   const [lessonOpen, setLessonOpen] = useState(false);
   const [lessonNote, setLessonNote] = useState<string | null>(null);
   const [cancelNote, setCancelNote] = useState<string | null>(null); // S10-A1
+  const [draftNote, setDraftNote] = useState<string | null>(null); // S11-B1
   const rememberOpener = useExpandOpener();
   const lessonFor = context.lessonFor;
   useEffect(() => {
@@ -260,6 +270,30 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
   const busy = (name: string) => pending === name;
   const off = (reason: string) => ({ enabled: false, reason, detail: null });
   const on = { enabled: true, reason: null, detail: null };
+  // S11-B1 (BR-115): Path B from the server's affordance and the attempt status; a refusal is printed as the server said it.
+  const draftAffordance = context.draftAffordance ?? null;
+  const draftState =
+    context.onDraftFromAnalysis === undefined || draftAffordance === null
+      ? off(DRAFT_FROM_ANALYSIS_UNWIRED)
+      : !draftAffordance.enabled
+        ? off(reasonText(draftAffordance.reason_code))
+        : attempt === null
+          ? off("no attempt to cite yet")
+          : attempt.status !== "SUCCEEDED" && attempt.status !== "PARTIAL"
+            ? off(draftFromAnalysisNotCitable(attempt.ordinal, attempt.status))
+            : on;
+  const draftFrom = async () => {
+    if (attempt === null || context.onDraftFromAnalysis === undefined) return;
+    setDraftNote(null);
+    setPending(DRAFT_FROM_ANALYSIS);
+    try {
+      const refused = await context.onDraftFromAnalysis(analysisId, attempt.ordinal);
+      setDraftNote(refused);
+    } finally {
+      setPending(null);
+    }
+  };
+  // end S11-B1
   const controls: RowControl[] = [
     {
       name: RERUN_LABEL,
@@ -310,13 +344,16 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
         context.onOpenCode(analysisId);
       },
     },
-    /* DX-99: drawn with its reason, never hidden. S10-A1 (F7-15): no draft origin names an analysis, so it stays disabled with that reason. */
+    /* DX-99: drawn with its reason, never hidden. S11-B1 (BR-115): a draft cites the newest attempt when it SUCCEEDED or PARTIAL; the server re-checks. */
     {
-      name: "Draft a source from this",
-      label: "Draft a source from this",
+      name: DRAFT_FROM_ANALYSIS,
+      label: DRAFT_FROM_ANALYSIS,
       variant: "quiet",
-      state: off(DRAFTS_IN_S4),
-      does: "a draft from an analysis needs a draft origin that cites it · nothing is written here",
+      state: draftState,
+      pending: busy(DRAFT_FROM_ANALYSIS),
+      does: attempt ? draftFromAnalysisTitle(analysisId, attempt.ordinal) : "no attempt to cite yet",
+      actionId: "drafts.create",
+      onClick: () => void draftFrom(),
     },
     {
       name: "Test this claim",
@@ -376,6 +413,11 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
       {cancelNote ? (
         <div className="mono an-note" data-analysis-cancel-note>
           {cancelNote}
+        </div>
+      ) : null}
+      {draftNote ? (
+        <div className="an-reason mono an-card-refusal" role="alert" data-analysis-draft-note>
+          {draftNote}
         </div>
       ) : null}
       {lessonOpen ? (
@@ -546,6 +588,21 @@ export function EnforcementList({ attempt, label }: { attempt: AiNativeAnalysisA
   );
 }
 
+/**
+ * S11-B3 (F14-01): the truncation note of a persisted artifact — how many
+ * rows the output cap cut when the server published the count
+ * (`rows_dropped`, migration 160), else that the count was not published.
+ * Null when the artifact is not truncated or not persisted (its reason says
+ * enough). Typed absence: never `0` / `-` for a count the server did not give.
+ */
+export function artifactTruncationNote(artifact: AiNativeArtifactManifest): string | null {
+  if (!artifact.truncated || artifact.state === "NOT_PERSISTED") return null;
+  const dropped = (artifact as AiNativeArtifactManifest & { rows_dropped?: number | null }).rows_dropped;
+  return typeof dropped === "number"
+    ? `truncated · ${dropped} rows past the output cap not kept`
+    : "truncated · rows past the output cap not kept · count not published";
+}
+
 function ArtifactView({ artifact, siblings, source }: { artifact: AiNativeArtifactManifest; siblings: readonly AiNativeArtifactManifest[]; source: EvidenceSourceKind }) {
   /* PV7 F-04: the head is its own row, never run together with the state or absence under it. */
   const head = (
@@ -573,9 +630,11 @@ function ArtifactView({ artifact, siblings, source }: { artifact: AiNativeArtifa
     );
   }
   const rows = artifact.inline_rows;
+  const truncation = artifactTruncationNote(artifact); // S11-B3 (F14-01)
   return (
     <div data-artifact={artifact.artifact_id}>
       {head}
+      {truncation ? <div className="mono an-note" data-artifact-truncation>{truncation}</div> : null}
       {rows === null ? (
         <span className="mono an-absent">rows stored · read them with Next page</span>
       ) : rows.length === 0 ? (

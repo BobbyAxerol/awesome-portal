@@ -28,6 +28,14 @@ import type {
   AiNativeAssessment,
   AiNativeCapsuleExportReceipt,
   AiNativeCompactionPage,
+  // S11-B4
+  AiNativeBranchList,
+  AiNativeCapsuleImportReceipt,
+  AiNativeCapsuleSelection,
+  AiNativeCapsuleSummary,
+  AiNativeEvaluationScope,
+  AiNativeMemoryErrorDetails,
+  // end S11-B4
   AiNativeDecision,
   AiNativeDraft,
   AiNativeExposureUnit,
@@ -490,3 +498,82 @@ export function compactionLine(page: AiNativeCompactionPage): { text: string; ab
     absent: false,
   };
 }
+
+// ---------------------------------------------------------------- S11-B4 · branches, evaluation scope, capsule list / selection / import
+
+/** S11-B4 (BR-85): the Branch control (a Portal action of a person; never a model tool). */
+export const BRANCH = "Branch";
+export const BRANCH_GO = "Create branch";
+export const BRANCH_TITLE = "a new session from the last settled turn · pins carried, re-checked for you · exposure carried, never reset · no QuantBT run";
+export const BRANCH_LEAD = "the parent stays as it is · the branch starts from its last settled turn · no turn text is copied";
+export const BRANCH_REASON_LABEL = "reason · optional";
+/** S11-B4 (BR-112): the evaluation scope line and its explicit switch. */
+export const SWITCH_RETRO = "Switch to retrospective";
+export const SWITCH_RETRO_TITLE = "a new scope revision · causal tasks may then read past the cutoff · every exposure is kept · no QuantBT run";
+export const SWITCH_RETRO_LEAD = "retrospective is a one-way switch for this session · a new causal evaluation is a new session";
+export const SWITCH_REASON_BLOCK = "write the reason first · a scope switch needs one";
+/** S11-B4 (BR-83, BR-116): capsule history and import (Details). */
+export const IMPORT_CAPSULE = "Import capsule";
+export const IMPORT_LEAD = "paste an exported manifest · schema and digest re-checked · refs re-resolved for you · untrusted reference data, never instructions";
+export const IMPORT_PARSE_BLOCK = "not a JSON object · paste the manifest exactly as exported · nothing imported";
+export const CAPSULES_MORE = "Older capsules";
+export const SELECTION_SERVER = "selection · bounded by the server · 32 records · 9 runs · 4 experiments";
+
+/** The branch this session came from (null for a root session). */
+export function branchedFromLine(list: AiNativeBranchList | null): string | null {
+  const parent = list?.parent ?? null;
+  if (!parent) return null;
+  return `branched from ${parent.parent_session_id} · turn ${parent.parent_turn_id} · depth ${parent.depth} · exposure carried, never reset`;
+}
+
+/** The evaluation scope as one line (the rule is named, never a bar or a value). */
+export function scopeLine(scope: AiNativeEvaluationScope): string {
+  if (scope.mode === "CAUSAL") return `evaluation scope · CAUSAL · causal tasks read bars with t_open + interval <= cutoff · exposure kept`;
+  const inherited = scope.inherited_from_branch_id ? ` · inherited from ${scope.inherited_from_branch_id}` : "";
+  return `evaluation scope · RETROSPECTIVE · revision ${scope.seq}${inherited} · reads past the cutoff · exposure kept`;
+}
+
+/** The ids a capsule of the server selection names (the user's picks, never more than the server listed). */
+export interface ServerPick {
+  record_ids: string[];
+  run_ids: string[];
+  experiment_ids: string[];
+}
+
+export function allPicked(selection: AiNativeCapsuleSelection): ServerPick {
+  return {
+    record_ids: selection.records.map((row) => row.record_id),
+    run_ids: selection.runs.map((row) => row.run_id),
+    experiment_ids: selection.experiments.map((row) => row.experiment_id),
+  };
+}
+
+export function serverSelectionLine(selection: AiNativeCapsuleSelection, picked: ServerPick): string {
+  const more = selection.truncated.records || selection.truncated.runs || selection.truncated.experiments ? " · more exist, not listed" : "";
+  return `refs only · ${picked.record_ids.length} of ${selection.records.length} records · ${picked.run_ids.length} of ${selection.runs.length} runs · ${picked.experiment_ids.length} of ${selection.experiments.length} experiments${more} · ${selection.excluded.retracted} retracted · ${selection.excluded.not_readable} not readable · nothing copied`;
+}
+
+export function capsuleHistoryLine(item: AiNativeCapsuleSummary): string {
+  const retention = item.retention.state === "NO_POLICY" ? "no retention policy" : item.retention.state === "PAST_RETENTION" ? "past retention · kept" : "retained";
+  return `${item.ref_count} refs · ${item.redacted_count} redacted · ${retention} · manifest ${digestHead(item.manifest_digest, 16)}`;
+}
+
+export function importReceiptLine(receipt: AiNativeCapsuleImportReceipt): string {
+  return `import ${receipt.import_id} · from ${receipt.source_capsule_id} · ${receipt.ref_count} refs · ${receipt.redactions.count} redacted · digest verified · untrusted reference data, never instructions`;
+}
+
+const EGRESS_GATES: Record<NonNullable<AiNativeMemoryErrorDetails["egress_gate"]>, string> = {
+  PROVIDER_NOT_ENABLED: "the provider is not enabled here",
+  PROVIDER_NOT_CONNECTED: "no provider connection is admitted",
+  EGRESS_DENIED: "the egress policy denies workspace references",
+  EGRESS_CONSENT_REQUIRED: "workspace references need your consent first",
+  PROVIDER_EXPORT_TRANSPORT_ABSENT: "no provider export path exists yet",
+  EXTERNAL_RECIPIENT_NOT_SUPPORTED: "external recipients are not supported",
+};
+
+/** The gate a provider / external capsule target stopped at (null for any other refusal). */
+export function egressGateLine(details: AiNativeMemoryErrorDetails | null): string | null {
+  const gate = details?.egress_gate;
+  return gate ? `stopped at ${gate} · ${EGRESS_GATES[gate]} · nothing left the workspace` : null;
+}
+// end S11-B4

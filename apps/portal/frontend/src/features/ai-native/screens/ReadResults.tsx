@@ -171,10 +171,12 @@ export const COMPARE_REASON = "one run bound · Compare needs two";
 export const SAVE_LESSON_TITLE = "records the observation with its evidence ref · no judgement · POST /observations";
 export const NEXT_LINE = "Next: open evidence → 06 Next";
 export const CANCEL_RUN_NOTE = "cancel run · NOT_AVAILABLE · Run Progress only";
-/** DX-86: `Retry review` (`reviews.request`) and `experiments.prepare` are not in wave 2. */
+/** DX-86: rows of later waves (Analyze this, Find counterexamples, …) keep this word. */
 export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";
-export const RETRY_REVIEW_REASON = `${NOT_IN_WAVE} · retry review arrives with reviews.request · nothing rerun`;
-export const PREPARE_REASON = `${NOT_IN_WAVE} · runs go through 04 Verify`;
+/* S11-B5 (F5-27): `Retry review` (`reviews.request`, S7) and `experiments.prepare` (S5) are wired; with the readout flag off the
+   server publishes no `reviews.request` row, so the reason is that fact, never a wave. */
+export const RETRY_REVIEW_REASON = "NOT_ENABLED · reviews.request is not offered in this session (readout off) · nothing rerun";
+export const PREPARE_REASON = "NOT_ENABLED · needs the readout in this session · runs go through 04 Verify";
 export const VERIFY_PENDING_REASON = "evidence pending · the run has not published results";
 const NO_EXPERIMENT = "no experiment on this branch yet";
 
@@ -511,6 +513,36 @@ export function ReadResults() {
     [canPrepare, intentKeys, preparing, readout, registeredVersion, routerNavigate, sessionId, snapshot],
   );
   // end S7-A2
+  // S11-B5 (F5-27): with the readout off, `Quick QuantBT probe` still goes through `experiments.prepare` when the snapshot offers it
+  // and the plan axis names the head plan's registered source (S10-B1); otherwise the row says the server's reason.
+  const plainPrepare = memory ? null : findAffordance(snapshot?.available_actions, "experiments.prepare");
+  const plainSource = memory ? null : snapshot?.axes.plan?.registered_source ?? null;
+  const plainPrepareReason = plainPrepare === null ? PREPARE_REASON : !plainPrepare.enabled ? reasonText(plainPrepare.reason_code)
+    : plainSource === null ? reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION") : sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : null;
+  const preparePlain = useCallback(async () => {
+    if (plainPrepareReason !== null || plainSource === null || sessionId === null || preparing) return;
+    const intent = `prepare:probe:${plainSource.alpha_version_id}:${snapshot?.axes.plan?.plan_revision_id ?? "no-plan"}`;
+    setPreparing(true);
+    setPrepareRefusal(null);
+    try {
+      const answer = await experimentsApi.create({
+        session_id: sessionId,
+        question: probeQuestion(plainSource.alpha_version_id),
+        spec: { source: { kind: plainSource.kind, alpha_id: plainSource.alpha_id, alpha_version_id: plainSource.alpha_version_id, digest: plainSource.digest },
+          data: null, windows: null, random_seed: null, baseline_run_id: null, pins: {} },
+        idempotency_key: intentKeys.keyFor(intent),
+      });
+      intentKeys.settle(intent);
+      const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
+      routerNavigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+    } catch (error) {
+      if (!isTransit(error)) intentKeys.settle(intent);
+      setPrepareRefusal(toAiNativeRefusal(error).message);
+    } finally {
+      setPreparing(false);
+    }
+  }, [intentKeys, plainPrepareReason, plainSource, preparing, routerNavigate, sessionId, snapshot]);
+  // end S11-B5
 
   // S10-A1 (F10-02): `Run this batch` is the 04 route-12 path, offered only when the snapshot offers it for this scope's plan.
   const batchAffordance = memory ? findAffordance(snapshot?.available_actions, "experiments.dispatch_remaining") : null;
@@ -923,7 +955,7 @@ export function ReadResults() {
                 onClick={() => void requestReview()}
               />
             ) : providerFailed ? (
-              <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does={`disabled · ${NOT_IN_WAVE} · reviews.request`} />
+              <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does="disabled · reviews.request" /* S11-B5 (F5-27) */ />
             ) : null}
           </MemoryReadoutCard>
           {reviewRefusal ? (
@@ -1095,7 +1127,7 @@ export function ReadResults() {
                   Save lesson
                 </button>
               )}
-              {providerFailed ? <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does={`disabled · ${NOT_IN_WAVE} · reviews.request`} /> : null}
+              {providerFailed ? <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does="disabled · reviews.request" /* S11-B5 (F5-27) */ /> : null}
             </div>
             {lessonOpen ? (
               <LessonForm
@@ -1388,7 +1420,16 @@ export function ReadResults() {
               onProbe: () => void prepare("probe"),
               runBatch: batchOffered ? { pending: batchRunning, onRun: () => void runBatch() } : null, // S10-A1 (F10-02)
             }
-          : undefined
+          : /* S11-B5 (F5-27): readout off · the probe row only, through experiments.prepare */ {
+              enabled: plainPrepareReason === null,
+              testEnabled: false,
+              pending: preparing,
+              reasons: { test: PREPARE_REASON, probe: plainPrepareReason ?? "", batch: PREPARE_REASON },
+              refusal: prepareRefusal,
+              onTest: () => undefined,
+              onProbe: () => void preparePlain(),
+              runBatch: null,
+            }
       }
     />
   );
@@ -1540,6 +1581,8 @@ interface PrepareRows {
   refusal: string | null;
   onTest: () => void;
   onProbe: () => void;
+  /** S11-B5 (F5-27): the `Test this claim` row's own gate (absent: `enabled`); it needs the readout's question. */
+  testEnabled?: boolean;
   /** S10-A1 (F10-02): `Run this batch` through route 12 when the snapshot offers `experiments.dispatch_remaining` for this scope's plan; null otherwise. */
   runBatch?: { pending: boolean; onRun: () => void } | null;
 }
@@ -1947,8 +1990,8 @@ function ActionsList({
   const absent = (label: string, actionId: string, reason: string) => (
     <AbsentAction key={label} label={label} reason={reason} does={`disabled · ${reason} · ${actionId}`} variant="quiet" />
   );
-  const prepareRow = (label: string, reason: string, onClick: () => void) =>
-    prepare && prepare.enabled ? (
+  const prepareRow = (label: string, reason: string, onClick: () => void, enabled = prepare?.enabled === true /* S11-B5 */) =>
+    prepare && enabled ? (
       <button key={label} type="button" className="an-btn quiet" disabled={prepare.pending} aria-busy={prepare.pending || undefined} title={PREPARE_TITLE} onClick={onClick}>
         {label}
       </button>
@@ -1957,7 +2000,7 @@ function ActionsList({
     );
   return (
     <>
-      {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest) : absent("Test this claim", "experiments.prepare", PREPARE_REASON)}
+      {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest, prepare.testEnabled ?? prepare.enabled /* S11-B5 */) : absent("Test this claim", "experiments.prepare", PREPARE_REASON)}
       {absent("Analyze this", "analysis.execute", NOT_IN_WAVE)}
       {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
       {absent("Find counterexamples", "market.find_episodes", NOT_IN_WAVE)}

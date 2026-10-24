@@ -25,10 +25,21 @@
  * per click (Q-01); cancel is offered only when the server's affordance
  * enables it, else the S5 line stays byte for byte (Q-05).
  *
+ * S11-B5 (BR-76, BR-71, F8-10): once the approving person starts the
+ * consented continuation (`Continue the rest`), this page asks route 12 for
+ * the next node with the continuation id while the server says ACTIVE and
+ * offers route 12, one request at a time, waiting on a pacing deferral; any
+ * other refusal or a server STOPPED / HELD / DONE ends it. A single probe
+ * that is INCOMPLETE or DRAFT gets the person's plan inputs (data, four
+ * window bounds, the pins asked for, the seed) and `Check plan` sends them
+ * through `experiments.prepare` with no model. A command the stranded sweep
+ * marked is never reconciled automatically.
+ *
  * What this screen never does: show a run before the run authority named it,
  * mark an approval before the receipt says so, retry WAITING_RESOURCE on its
  * own, cancel a run unless the server offers it, add budget facts into one
- * number, format a number, continue a batch on its own, or build a route from
+ * number, format a number, continue a batch without the person's START and
+ * the server's ACTIVE continuation, or build a route from
  * a string it was sent.
  */
 
@@ -58,6 +69,8 @@ import type {
   AiNativeRunCancelReceipt,
   AiNativeSteer,
   // end S6-A1
+  /* S11-B5 */ AiNativeBatchContinuation,
+  AiNativeProbeSpec,
 } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import { buildScene, withCursor } from "../chart/scene";
@@ -109,6 +122,8 @@ import {
   REVIEW_SETUP_TITLE,
   runStatus,
   experimentLabel, // S10-A1 (F8-05)
+  REASON_COMPILING, // S11-B5 (BR-71)
+  CTA_CHECK_PLAN, // S11-B5 (BR-71)
   SCREEN_TITLE,
   stageChips,
   STOP_DOES,
@@ -189,6 +204,23 @@ import {
   type NodeView,
 } from "../state/verifyBatch";
 import { BatchAttention, BatchNodeTable, BatchPlanJson, ComparisonsSection, ConfirmDialog, GrantSection, revokeBody, type AttentionAction } from "./VerifyBatch";
+// S11-B5 (BR-76, BR-71, F8-10)
+import {
+  autoReconcileAllowed,
+  CONTINUE_DOES,
+  CONTINUE_TITLE,
+  continuationLine,
+  continuationStepKey,
+  CTA_CONTINUE,
+  CTA_STOP_CONTINUE,
+  shouldStep,
+  stepDelay,
+  STOP_CONTINUE_TITLE,
+  STRANDED_LINE,
+  STRANDED_REASON,
+} from "../state/verifyContinuation";
+import { PLAN_INPUTS_TITLE, planInputIssues, planInputsOf, planInputsReason, probeSpecOfInputs, WINDOW_BOUND_LABELS, type PlanInputs } from "../state/verifyInputs";
+// end S11-B5
 // end S6-A1
 import { pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
@@ -210,7 +242,10 @@ type VerifyAction =
   | "experiments.pause_dispatch"
   | "experiments.resume_dispatch"
   | "approvals.revoke"
-  | "research.cancel_run";
+  | "research.cancel_run"
+  // S11-B5 (BR-76)
+  | "experiments.start_continuation"
+  | "experiments.stop_continuation";
 
 interface VerifyRefusal {
   action: VerifyAction;
@@ -460,16 +495,17 @@ export function VerifyProbe() {
     }
   }, [detail, keys, plan, refetchDetail, refetchSelection, selectionOn, sessionId, workspace]);
 
-  const compile = useCallback(async () => {
+  /* S11-B5 (BR-71): `spec` = the person's plan inputs (one intent per exact body); absent: the plan as it is (S5). */
+  const compile = useCallback(async (spec: AiNativeProbeSpec | null = null) => {
     if (plan === null || detail === null) return;
-    const intent = `compile:${plan.plan_revision_id}`;
+    const intent = spec ? `compile:${plan.plan_revision_id}:${JSON.stringify(spec)}` : `compile:${plan.plan_revision_id}`;
     if (inFlight.current.has(intent)) return;
     inFlight.current.add(intent);
     setCompiling(true);
     try {
       const answer = await experimentsApi.compile(detail.experiment.experiment_id, {
         expected_head_plan_revision_id: plan.plan_revision_id,
-        spec: plan.spec,
+        spec: spec ?? plan.spec,
         idempotency_key: keys.keyFor(intent),
       });
       keys.settle(intent);
@@ -646,6 +682,19 @@ export function VerifyProbe() {
       },
     );
   };
+  // S11-B5 (BR-76): start / stop the consented continuation (server affordances; the receipt is the continuation the server derived).
+  const [continuationReceipt, setContinuationReceipt] = useState<AiNativeBatchContinuation | null>(null);
+  const continuationWrite = (action: "START" | "STOP") => {
+    if (plan === null || detail === null) return;
+    const seq = detail.continuation?.seq ?? 0;
+    void batchWrite(
+      action === "START" ? "experiments.start_continuation" : "experiments.stop_continuation",
+      `continuation:${detail.experiment.experiment_id}:${action}:${seq}`,
+      (key) => experimentsApi.continuation(detail.experiment.experiment_id, { action, plan_revision_id: plan.plan_revision_id, expected_continuation_seq: seq, idempotency_key: key }),
+      (answer) => setContinuationReceipt(answer.body.continuation),
+    );
+  };
+  // end S11-B5
   // S10-A1 (BR-78): the user's node selection is also stored for this view context, so the next turn's context names it
   // (ids only, `UI_SELECTION`); a repeat writes nothing on the server; a flag-off answer stops further calls quietly.
   const [selectionNote, setSelectionNote] = useState<string | null>(null);
@@ -685,11 +734,12 @@ export function VerifyProbe() {
   const unknownTargets: (AiNativeCommandSummary | AiNativeCommandRead)[] = [];
   /* PV10 lead fix: a command whose reconcile already answered FOUND is never reconciled again automatically, even while the re-read is still in flight. */
   const foundCommands = new Set(localReconciles.filter((item) => item.answer === "FOUND").map((item) => item.command_id));
-  if (view === "unknown" && command && reconcileEnabled && !foundCommands.has(command.command_id)) unknownTargets.push(command);
+  if (view === "unknown" && command && reconcileEnabled && !foundCommands.has(command.command_id) && autoReconcileAllowed(command) /* S11-B5 (F8-10) */) unknownTargets.push(command);
   if (batch) {
     for (const node of headNodes) {
       const target = newer(node.command ? reads[node.command.command_id] : null, node.command);
       if (!target || target.state !== "OUTCOME_UNKNOWN" || foundCommands.has(target.command_id) || unknownTargets.some((item) => item.command_id === target.command_id)) continue;
+      if (!autoReconcileAllowed(target)) continue; // S11-B5 (F8-10): the stranded sweep's answer cannot change; the manual action stays
       const row = affordanceFor(actions, "commands.reconcile", target.command_id);
       if (row ? row.enabled : target.next_action_ids.includes("commands.reconcile")) unknownTargets.push(target);
     }
@@ -715,6 +765,7 @@ export function VerifyProbe() {
     return () => window.clearTimeout(timer);
   }, [unknownCommand, reconciling, autoAttempts]);
   const autoDone = view === "unknown" && command ? (autoCount[command.command_id] ?? 0) >= VERIFY_TIMING.reconcileMs.length : false;
+  const stranded = view === "unknown" && command !== null && command.reason_code === STRANDED_REASON; // S11-B5 (F8-10)
 
   /* WAITING_RESOURCE: never retried automatically; the button opens only after retry_after_seconds and the server's affordance. */
   const quota = quotaFacts(command);
@@ -1038,6 +1089,90 @@ export function VerifyProbe() {
   const pauseAffordance = batch ? findAffordance(actions, "experiments.pause_dispatch") : null;
   const resumeAffordance = batch ? findAffordance(actions, "experiments.resume_dispatch") : null;
   const revokeAffordance = batch && approval ? affordanceFor(actions, "approvals.revoke", approval.approval_id) : null;
+  /* S11-B5 (BR-76): the consented continuation, driven by this page only while the server says ACTIVE and offers route 12 enabled.
+     One step at a time; the key is one per (continuation, node), so a double tick or a transit retry replays; a pacing deferral waits
+     (5 s, 10 s, 20 s, then 30 s) and asks again; any other refusal halts the driver until the server's continuation moves. */
+  const continuation: AiNativeBatchContinuation | null = batch && detail?.continuation
+    ? continuationReceipt && continuationReceipt.experiment_id === detail.experiment.experiment_id && continuationReceipt.seq > detail.continuation.seq ? continuationReceipt : detail.continuation
+    : null;
+  const startContinuation = batch ? affordanceFor(actions, "experiments.start_continuation", plId) : null;
+  const stopContinuation = batch ? affordanceFor(actions, "experiments.stop_continuation", plId) : null;
+  const stepKey = continuation ? continuationStepKey(continuation) : null;
+  const [stepping, setStepping] = useState(false);
+  const [deferrals, setDeferrals] = useState<{ key: string | null; count: number }>({ key: null, count: 0 });
+  const [spentKeys, setSpentKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const deferCount = deferrals.key === stepKey ? deferrals.count : 0;
+  const driving = shouldStep(continuation, dispatchAffordance?.enabled === true) && stepKey !== null && !spentKeys.has(stepKey);
+  const stepRef = useRef<() => Promise<void>>(async () => undefined);
+  stepRef.current = async () => {
+    if (continuation === null || stepKey === null || plan === null || detail === null || inFlight.current.has(stepKey)) return;
+    inFlight.current.add(stepKey);
+    setStepping(true);
+    try {
+      const answer = await experimentsApi.dispatchRemaining(detail.experiment.experiment_id, {
+        plan_revision_id: plan.plan_revision_id,
+        continuation_id: continuation.continuation_id ?? undefined,
+        idempotency_key: stepKey,
+      });
+      setSpentKeys((prev) => new Set(prev).add(stepKey));
+      setDispatched((prev) => ({ ...prev, [answer.body.command.node_id]: answer.body }));
+      setWritten((prev) => ({ ...prev, [answer.body.command.command_id]: answer.body.command }));
+      clearRefusal("experiments.dispatch_remaining");
+      void refetchDetail();
+      if (sessionId) void workspace.refetchSnapshot();
+      if (selectionOn) void refetchSelection();
+    } catch (error) {
+      if (toAiNativeRefusal(error).code === "DISPATCH_PACING_ACTIVE" || isTransit(error)) {
+        setDeferrals((prev) => ({ key: stepKey, count: (prev.key === stepKey ? prev.count : 0) + 1 }));
+      } else {
+        setSpentKeys((prev) => new Set(prev).add(stepKey));
+        pushRefusal(refusalOf("experiments.dispatch_remaining", error, null, plan.plan_revision_id));
+        void refetchDetail();
+      }
+    } finally {
+      inFlight.current.delete(stepKey);
+      setStepping(false);
+    }
+  };
+  useEffect(() => {
+    if (!driving || stepping) return;
+    const timer = window.setTimeout(() => void stepRef.current(), stepDelay(deferCount));
+    return () => window.clearTimeout(timer);
+  }, [driving, stepping, stepKey, deferCount]);
+  const continuationText = continuationLine(continuation);
+  const continuationWait = driving && deferCount > 0 ? `waiting for the active run · next try in ${stepDelay(deferCount) / 1000} s · ${deferCount} deferred` : null;
+  const continuationControls: RowControl[] = [
+    {
+      name: CTA_CONTINUE,
+      label: CTA_CONTINUE,
+      actionId: "experiments.start_continuation",
+      state: actionState(startContinuation, "experiments.start_continuation not offered in this session", batchPending["experiments.start_continuation"] === true ? "starting · one request per click" : null),
+      variant: "quiet",
+      does: `${startContinuation?.cost_summary ?? CONTINUE_DOES} · ${CONTINUE_TITLE}`,
+      onClick: () => continuationWrite("START"),
+    },
+    {
+      name: CTA_STOP_CONTINUE,
+      label: CTA_STOP_CONTINUE,
+      actionId: "experiments.stop_continuation",
+      state: actionState(stopContinuation, "experiments.stop_continuation not offered in this session", batchPending["experiments.stop_continuation"] === true ? "stopping · one request per click" : null),
+      variant: "quiet",
+      does: STOP_CONTINUE_TITLE,
+      onClick: () => continuationWrite("STOP"),
+    },
+  ];
+  // end S11-B5
+  /* S11-B5 (BR-71): the person's plan inputs for an INCOMPLETE or DRAFT single probe; `Check plan` compiles them (experiments.prepare, no model). */
+  const inputsOpen = !batch && plan !== null && detail !== null && (plan.compilation_status === "INCOMPLETE" || plan.compilation_status === "DRAFT") && "source" in plan.spec;
+  const [inputsDraft, setInputsDraft] = useState<{ planId: string; value: PlanInputs } | null>(null);
+  const formInputs: PlanInputs | null = inputsOpen && plan ? (inputsDraft?.planId === plan.plan_revision_id ? inputsDraft.value : planInputsOf(plan)) : null;
+  const setInputs = (patch: Partial<PlanInputs>) => {
+    if (plan !== null && formInputs !== null) setInputsDraft({ planId: plan.plan_revision_id, value: { ...formInputs, ...patch } });
+  };
+  const inputIssues = formInputs ? planInputIssues(formInputs) : [];
+  const prepareAffordance = detail ? affordanceFor(actions, "experiments.prepare", detail.experiment.experiment_id) : null;
+  const inputsState = actionState(prepareAffordance, "experiments.prepare not offered in this session", compiling ? REASON_COMPILING : planInputsReason(inputIssues));
+  // end S11-B5
 
   /* ---------------------------------------------------------------- header */
   const onCta = () => {
@@ -1237,7 +1372,7 @@ export function VerifyProbe() {
   const reconcileRow =
     view === "unknown" ? (
       <div className="an-verify-actions" data-reconcile-actions>
-        {autoDone || !reconcileEnabled ? (
+        {autoDone || stranded /* S11-B5 */ || !reconcileEnabled ? (
           <ActionRow
             className="an-verify-actions"
             label="Reconcile"
@@ -1258,6 +1393,11 @@ export function VerifyProbe() {
             reconciling automatically · {autoCount[command?.command_id ?? ""] ?? 0} of {VERIFY_TIMING.reconcileMs.length}
           </span>
         )}
+        {stranded ? (
+          <span className="mono an-reason" data-stranded>
+            {STRANDED_REASON} · {STRANDED_LINE}
+          </span>
+        ) : null /* S11-B5 (F8-10) */}
         {refusals.find((item) => item.action === "commands.reconcile") ? (
           <span className="mono an-reason" data-reconcile-refusal>
             {refusals.find((item) => item.action === "commands.reconcile")?.message}
@@ -1460,6 +1600,9 @@ export function VerifyProbe() {
           ) : null}
         </span>
       ) : null}
+      {approval && (startContinuation || stopContinuation) ? (
+        <ActionRow className="an-verify-actions" label="Continuation" trail={continuationControls} extra={<span className="mono an-note" data-continuation-does>{CONTINUE_DOES}</span>} />
+      ) : null /* S11-B5 (BR-76) */}
       {bView === "review" || (approval && approval.effective === "VALID") ? (
         <>
           {bView === "review" ? (
@@ -1488,6 +1631,8 @@ export function VerifyProbe() {
         <Kv k="plan" v={`${plan.compilation_status} · ${plan.plan_revision_id} · rev ${plan.seq}`} title={`${plan.compilation_status} · ${plan.plan_revision_id} · rev ${plan.seq} · plan state · digest in Details`} width={72} />
         <Kv k="approval" v={approval ? `approved ${utcTime(approval.issued_at_utc_ms)}` : "NONE · not approved"} absent={approval === null} title={approval ? `approved ${utcTime(approval.issued_at_utc_ms)} · approval record · history · digest in Details` : undefined} width={72} />
         <Kv k="effective" v={effectiveText} absent={approval === null} title={`${effectiveText} · effective authorization · blocks the not-started nodes only`} width={72} />
+        {continuation ? <Kv k="continuation" v={continuationText} title={`${continuationText} · derived by the server on every read · never a new approval`} width={72} /> : null /* S11-B5 (BR-76) */}
+        {continuationWait ? <Kv k="next step" v={continuationWait} width={72} /> : null}
         {admittedNodes.length > 0 ? (
           <Kv
             k="admitted"
@@ -1518,6 +1663,51 @@ export function VerifyProbe() {
       </>
     ) : null;
   // end S6-A1
+  /* S11-B5 (BR-71): data, four window bounds (IS · OOS · holdout, contiguous), the pins the compiler asked for, the seed; nothing is suggested. */
+  const planInputsForm = formInputs ? (
+    <fieldset className="an-lesson-as" data-plan-inputs>
+      <legend className="an-lbl">your plan inputs · no model</legend>
+      {(["dataset_id", "symbol", "timeframe"] as const).map((field) => (
+        <label key={field} className="an-lesson-field">
+          <span className="an-lbl">{field}</span>
+          <input className="mono" value={formInputs[field]} onChange={(event) => setInputs({ [field]: event.target.value })} data-plan-input={field} />
+        </label>
+      ))}
+      {WINDOW_BOUND_LABELS.map((label, index) => (
+        <label key={label} className="an-lesson-field">
+          <span className="an-lbl">{label}</span>
+          <input
+            className="mono"
+            value={formInputs.bounds[index]}
+            placeholder="YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ"
+            onChange={(event) => {
+              const bounds = [...formInputs.bounds] as PlanInputs["bounds"];
+              bounds[index] = event.target.value;
+              setInputs({ bounds });
+            }}
+            data-plan-bound={index}
+          />
+        </label>
+      ))}
+      {Object.keys(formInputs.pins).map((name) => (
+        <label key={name} className="an-lesson-field">
+          <span className="an-lbl">pin {name}</span>
+          <input className="mono" value={formInputs.pins[name]} onChange={(event) => setInputs({ pins: { ...formInputs.pins, [name]: event.target.value } })} data-plan-pin={name} />
+        </label>
+      ))}
+      <label className="an-lesson-field">
+        <span className="an-lbl">random seed</span>
+        <input className="mono" inputMode="numeric" value={formInputs.seed} onChange={(event) => setInputs({ seed: event.target.value })} data-plan-input="seed" />
+      </label>
+      <ActionRow
+        className="an-verify-actions"
+        label="Plan inputs"
+        trail={[{ name: CTA_CHECK_PLAN, label: CTA_CHECK_PLAN, actionId: "experiments.prepare", state: inputsState, variant: "quiet", does: PLAN_INPUTS_TITLE,
+          onClick: () => { if (plan) void compile(probeSpecOfInputs(plan, formInputs)); } }]}
+      />
+    </fieldset>
+  ) : null;
+  // end S11-B5
   const experimentCard = plan && detail ? (
     <Card
       kind={batch ? "Experiment plan" : "Experiment"}
@@ -1576,6 +1766,7 @@ export function VerifyProbe() {
       {plan.refusals.map((row) => (
         <Kv key={`refused-${row.reason_code}-${row.field_path.join(".")}`} k="refused" v={`${row.reason_code} · ${row.field_path.join(".")}`} width={72} />
       ))}
+      {planInputsForm /* S11-B5 (BR-71) */}
       {registrationMissing && sessionId ? (
         <div className="an-verify-actions">
           <Link to={refinePath(sessionId)} className="an-btn quiet" title="03 Refine · Review registration · the plan needs a registered version">

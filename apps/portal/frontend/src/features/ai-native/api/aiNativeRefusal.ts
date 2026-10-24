@@ -247,6 +247,28 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   /* B2 (BR-33): not an AGENT proposal any more (accepted, retracted, a USER record or a decision). */
   RECORD_NOT_ACCEPTABLE: "NOT_ACCEPTABLE",
   // end S10-A1
+  // S11-B1
+  /* BR-115: the cited analysis attempt is not SUCCEEDED / PARTIAL (409); nothing was created. */
+  AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE: "INVALID",
+  /* BR-60: a declared parameter has no pin (422); nothing was queued. */
+  AI_NATIVE_PREVIEW_PINS_REQUIRED: "INVALID",
+  // end S11-B1
+  // S11-B4 (BR-112, BR-85, BR-83): causal cutoff, evaluation scope, branches, capsule import and provider egress.
+  /* A causal task asked for a bar or label past the cutoff: nothing was read; switching the scope is the user's explicit action. */
+  AI_NATIVE_ANALYSIS_CUTOFF_REFUSED: "INVALID",
+  /* The scope moved since the read (CAS): reload, nothing was switched. */
+  AI_NATIVE_SCOPE_REVISION_CONFLICT: "REVISION_CONFLICT",
+  AI_NATIVE_SCOPE_NOT_SWITCHABLE: "NOT_ACCEPTABLE",
+  AI_NATIVE_BRANCHES_NOT_ENABLED: "NOT_ENABLED",
+  /* The named turn has not ended (or none has): nothing was created. */
+  AI_NATIVE_BRANCH_PARENT_NOT_SETTLED: "NOT_RETRYABLE",
+  AI_NATIVE_BRANCH_DEPTH_EXCEEDED: "INVALID",
+  AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED: "NOT_ENABLED",
+  AI_NATIVE_CAPSULE_IMPORT_INVALID: "INVALID",
+  AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH: "INVALID",
+  /* A provider or external capsule target stopped at its gate (details.egress_gate): nothing left the workspace. */
+  AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED: "INVALID",
+  // end S11-B4
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -484,6 +506,19 @@ export const S10_COPY = {
 } as const;
 // end S10-A1
 
+// S11-B4 (BR-112, BR-85, BR-83)
+export const S11_B4_COPY = {
+  cutoffRefused: "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED · a causal task reads only bars with t_open + interval <= cutoff · nothing was read",
+  scopeConflict: "AI_NATIVE_SCOPE_REVISION_CONFLICT · the evaluation scope changed since you read it · reload · nothing was switched",
+  scopeNotSwitchable: "AI_NATIVE_SCOPE_NOT_SWITCHABLE · this session is already retrospective · a new causal evaluation is a new session",
+  parentNotSettled: "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED · a branch starts from a turn whose task has ended · nothing was created",
+  depthExceeded: "AI_NATIVE_BRANCH_DEPTH_EXCEEDED · a branch chain is at most 8 levels deep · nothing was created",
+  importInvalid: "AI_NATIVE_CAPSULE_IMPORT_INVALID · not an ai_native.capsule_manifest.v1 manifest · nothing was imported",
+  digestMismatch: "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH · the manifest digest does not match its content · nothing was imported",
+  egressNotAllowed: "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED · a capsule leaves the workspace only through an allowed provider connection · nothing was exported",
+} as const;
+// end S11-B4
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -577,6 +612,16 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   CORE_REVISION_CONFLICT: S10_COPY.coreRevisionConflict,
   RECORD_NOT_ACCEPTABLE: S10_COPY.recordNotAcceptable,
   // end S10-A1
+  // S11-B4
+  AI_NATIVE_ANALYSIS_CUTOFF_REFUSED: S11_B4_COPY.cutoffRefused,
+  AI_NATIVE_SCOPE_REVISION_CONFLICT: S11_B4_COPY.scopeConflict,
+  AI_NATIVE_SCOPE_NOT_SWITCHABLE: S11_B4_COPY.scopeNotSwitchable,
+  AI_NATIVE_BRANCH_PARENT_NOT_SETTLED: S11_B4_COPY.parentNotSettled,
+  AI_NATIVE_BRANCH_DEPTH_EXCEEDED: S11_B4_COPY.depthExceeded,
+  AI_NATIVE_CAPSULE_IMPORT_INVALID: S11_B4_COPY.importInvalid,
+  AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH: S11_B4_COPY.digestMismatch,
+  AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED: S11_B4_COPY.egressNotAllowed,
+  // end S11-B4
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

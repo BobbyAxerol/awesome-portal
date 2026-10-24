@@ -43,6 +43,18 @@ import type {
   UsageSummary,
   // S7-A2
   AiNativeCapsuleExportReceipt,
+  // S11-B4
+  AiNativeBranchCreateRequest,
+  AiNativeBranchCreateResult,
+  AiNativeBranchList,
+  AiNativeCapsuleImportReceipt,
+  AiNativeCapsuleImportRequest,
+  AiNativeCapsuleList,
+  AiNativeCapsuleSelection,
+  AiNativeEvaluationScope,
+  AiNativeEvaluationScopeSwitchRequest,
+  AiNativeEvaluationScopeSwitchResult,
+  // end S11-B4
   AiNativeCapsuleExportRequest,
   AiNativeCapsuleManifest,
   AiNativeCompactionPage,
@@ -392,6 +404,36 @@ export const memoryApi = {
   /** S7-9 `aiNativeCompactionListV1` — COMPACTION checkpoints of a session (ids only, never turn text). */
   compactions: (sessionId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
     memoryRead<AiNativeCompactionPage>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/compactions${query({ cursor: options.cursor })}`, options.etag, options.signal),
+
+  // S11-B4 (BR-116, BR-83, BR-85, BR-112)
+  /** `aiNativeCapsuleExportListV1` — the creator's capsules of one owned session, newest first, 20 per page (retention state; never deleted). */
+  capsules: (sessionId: string, options: { cursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeCapsuleList>(`${AI_NATIVE_API}/capsules/exports${query({ session_id: sessionId, cursor: options.cursor })}`, options.etag, options.signal),
+
+  /** `aiNativeCapsuleSelectionGetV1` — the refs a capsule may name, chosen and bounded by the server (32 records · 9 runs · 4 experiments). */
+  capsuleSelection: (sessionId: string, alphaId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeCapsuleSelection>(`${AI_NATIVE_API}/capsules/selection${query({ session_id: sessionId, alpha_id: alphaId })}`, options.etag, options.signal),
+
+  /** `aiNativeCapsuleImportCreateV1` (`capsules.import`) — schema and digest re-checked, refs re-resolved for you; untrusted data, never instructions. */
+  createCapsuleImport: (body: AiNativeCapsuleImportRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeCapsuleImportReceipt>(`${AI_NATIVE_API}/capsules/imports`, body, signal),
+
+  /** `aiNativeSessionBranchListV1` — the branch this session is the child of, its lineage, children and the `branches.create` affordance. */
+  branches: (sessionId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeBranchList>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/branches`, options.etag, options.signal),
+
+  /** `aiNativeSessionBranchCreateV1` (`branches.create`) — a new session from a settled turn; exposure carried, never reset. */
+  createBranch: (sessionId: string, body: AiNativeBranchCreateRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeBranchCreateResult>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/branches`, body, signal),
+
+  /** `aiNativeEvaluationScopeGetV1` — CAUSAL until switched; causal task kinds read bars with t_open + interval <= cutoff. */
+  evaluationScope: (sessionId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeEvaluationScope>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/evaluation-scope`, options.etag, options.signal),
+
+  /** `aiNativeEvaluationScopeSwitchV1` (`evaluation_scope.switch_retrospective`) — a new revision against the one read; exposure kept. */
+  switchRetrospective: (sessionId: string, body: AiNativeEvaluationScopeSwitchRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeEvaluationScopeSwitchResult>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/evaluation-scope/retrospective`, body, signal),
+  // end S11-B4
 
   /** Widened `POST observations` (role, Hub value check while the readout flag is on); refusals keep their check details. */
   createObservation: (body: AiNativeObservationCreateRequest, signal?: AbortSignal) =>

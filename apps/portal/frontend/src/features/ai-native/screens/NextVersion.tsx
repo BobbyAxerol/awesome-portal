@@ -48,7 +48,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { findAffordance } from "../api/actionDispatcher";
-import { aiNativeApi, memoryApi, MemoryApiError, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
+import { aiNativeApi, memoryApi, MemoryApiError, memoryDetails, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
 import { authoringApi, authoringDetails } from "../api/authoringClient";
 import { draftsApi, draftsDetails } from "../api/draftsClient";
 import { experimentsApi } from "../api/experimentsClient";
@@ -67,6 +67,13 @@ import type {
   AiNativePreview,
   AiNativeRegistrationReceipt,
   AiNativeResearchLineage,
+  // S11-B4
+  AiNativeBranchList,
+  AiNativeCapsuleImportReceipt,
+  AiNativeCapsuleList,
+  AiNativeCapsuleSelection,
+  AiNativeEvaluationScope,
+  // end S11-B4
 } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
@@ -169,6 +176,30 @@ import {
   testClaimTitle,
   utcTime,
   type CardRow,
+  // S11-B4
+  allPicked,
+  BRANCH,
+  BRANCH_GO,
+  BRANCH_LEAD,
+  BRANCH_REASON_LABEL,
+  BRANCH_TITLE,
+  branchedFromLine,
+  capsuleHistoryLine,
+  CAPSULES_MORE,
+  egressGateLine,
+  IMPORT_CAPSULE,
+  IMPORT_LEAD,
+  IMPORT_PARSE_BLOCK,
+  importReceiptLine,
+  scopeLine,
+  SELECTION_SERVER,
+  serverSelectionLine,
+  SWITCH_REASON_BLOCK,
+  SWITCH_RETRO,
+  SWITCH_RETRO_LEAD,
+  SWITCH_RETRO_TITLE,
+  type ServerPick,
+  // end S11-B4
 } from "../state/nextVersion";
 import { memoryFlags, exposureUnitText } from "../state/readout";
 import { pinnedAlphaOf } from "../state/readResults";
@@ -446,6 +477,29 @@ export function NextVersion() {
   const compactionsQuery = useRevalidated<AiNativeCompactionPage>(compactionsKey, memory && (viewState.agentTab === "context" || detailsOpen), (etag, signal) =>
     memoryApi.compactions(sessionId as string, { etag, signal }),
   );
+  // S11-B4 (BR-85, BR-112): this session's branches and evaluation scope, read when Activity shows them; a body that is not theirs is no answer (the S10 text stays).
+  const activityShown = viewState.agentTab === "activity";
+  const branchesKey = aiNativeKeys.branches(actor, workspaceKey, sessionId ?? "@none");
+  const branchesQuery = useRevalidated<AiNativeBranchList>(branchesKey, sessionId !== null && activityShown, (etag, signal) => memoryApi.branches(sessionId as string, { etag, signal }));
+  const heldBranches = branchesQuery.data?.body ?? null;
+  const branchList = heldBranches && heldBranches.schema_version === "ai_native.branch_list.v1" && heldBranches.session_id === sessionId ? heldBranches : null;
+  const scopeKey = aiNativeKeys.evaluationScope(actor, workspaceKey, sessionId ?? "@none");
+  const scopeQuery = useRevalidated<AiNativeEvaluationScope>(scopeKey, sessionId !== null && activityShown, (etag, signal) => memoryApi.evaluationScope(sessionId as string, { etag, signal }));
+  const heldScope = scopeQuery.data?.body ?? null;
+  const evaluationScope = heldScope && heldScope.schema_version === "ai_native.evaluation_scope.v1" && heldScope.session_id === sessionId ? heldScope : null;
+  // S11-B4 (BR-116): the server's bounded selection and the capsule history, read only while capsule export is offered.
+  const capsulesOffered = memory && alphaId !== null && (findAffordance(actions, "capsules.prepare_export")?.reason_code ?? "AI_NATIVE_REASON_FLAG_OFF") !== "AI_NATIVE_REASON_FLAG_OFF";
+  const selectionKey = aiNativeKeys.capsuleSelection(actor, workspaceKey, sessionId ?? "@none", alphaId ?? "@none");
+  const selectionQuery = useRevalidated<AiNativeCapsuleSelection>(selectionKey, capsulesOffered, (etag, signal) => memoryApi.capsuleSelection(sessionId as string, alphaId as string, { etag, signal }));
+  const heldSelection = selectionQuery.data?.body ?? null;
+  const serverSelection = heldSelection && heldSelection.schema_version === "ai_native.capsule_selection.v1" && heldSelection.session_id === sessionId && heldSelection.alpha_id === alphaId ? heldSelection : null;
+  const [capsuleCursors, setCapsuleCursors] = useState<string[]>([]);
+  const capsulePage = capsuleCursors[capsuleCursors.length - 1] ?? null;
+  const capsulesKey = aiNativeKeys.capsules(actor, workspaceKey, sessionId ?? "@none", capsulePage);
+  const capsulesQuery = useRevalidated<AiNativeCapsuleList>(capsulesKey, capsulesOffered && detailsOpen, (etag, signal) => memoryApi.capsules(sessionId as string, { cursor: capsulePage, etag, signal }));
+  const heldCapsules = capsulesQuery.data?.body ?? null;
+  const capsuleList = heldCapsules && heldCapsules.schema_version === "ai_native.capsule_list.v1" && heldCapsules.session_id === sessionId ? heldCapsules : null;
+  // end S11-B4
 
   /* --------------------------------------------------------- live region */
   const [liveText, setLiveText] = useState("");
@@ -719,16 +773,37 @@ export function NextVersion() {
   }, [alphaId, announce, noteKind, noteReason, refreshMemory, run]);
 
   const selection = capsuleSelection(profile);
+  // S11-B4 (BR-116): with the server's selection the user unticks refs (decisions go together: include_decisions adds every one); never adds one.
+  const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(() => new Set());
+  const [decisionsPicked, setDecisionsPicked] = useState(true);
+  const serverPick: ServerPick | null = useMemo(() => {
+    if (!serverSelection) return null;
+    const all = allPicked(serverSelection);
+    const decisions = new Set(serverSelection.records.filter((row) => row.kind === "DECISION").map((row) => row.record_id));
+    return {
+      record_ids: all.record_ids.filter((id) => (decisions.has(id) ? decisionsPicked : !unpicked.has(id))),
+      run_ids: all.run_ids.filter((id) => !unpicked.has(id)),
+      experiment_ids: all.experiment_ids.filter((id) => !unpicked.has(id)),
+    };
+  }, [decisionsPicked, serverSelection, unpicked]);
+  const togglePick = useCallback((id: string) => setUnpicked((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  }), []);
+  // end S11-B4
   const exportCapsule = useCallback(() => {
     if (sessionId === null || alphaId === null) return;
-    const picked = selection;
+    const picked = serverPick ?? { ...selection, experiment_ids: [] as string[] }; // S11-B4: the server's selection when it answered
+    const includeDecisions = serverPick ? decisionsPicked : true; // S11-B4
     void run(
       "capsules.prepare_export",
-      `capsule:${alphaId}:${picked.record_ids.join(",")}:${picked.run_ids.join(",")}`,
+      `capsule:${alphaId}:${picked.record_ids.join(",")}:${picked.run_ids.join(",")}${serverPick ? `:${picked.experiment_ids.join(",")}:${includeDecisions ? "d" : "-"}` : ""}`,
       async (key) => {
         const answer = await memoryApi.createCapsuleExport({
           session_id: sessionId,
-          selection: { alpha_id: alphaId, experiment_ids: [], run_ids: picked.run_ids, record_ids: picked.record_ids, include_decisions: true },
+          selection: { alpha_id: alphaId, experiment_ids: picked.experiment_ids, run_ids: picked.run_ids, record_ids: picked.record_ids, include_decisions: includeDecisions },
           target: "WORKSPACE_DOWNLOAD",
           idempotency_key: key,
         });
@@ -738,10 +813,102 @@ export function NextVersion() {
         const line = capsuleReceiptLine(answer, actor);
         announce(`capsule exported · ${line}`, `capsule:${answer.capsule_id}`);
         pushRow({ key: `cap-${answer.capsule_id}`, at: answer.created_at_utc_ms, label: "capsule exported", tone: "plain", detail: `${answer.capsule_id} · refs only · ${answer.redacted_count} refs redacted · actor ${answer.actor_user_id === actor ? "you" : answer.actor_user_id}` });
+        void client.invalidateQueries({ queryKey: aiNativeKeys.capsules(actor, workspaceKey, sessionId, null).slice(0, -1) }); // S11-B4: the history shows it
       },
-      (error) => setRefusal("capsules.prepare_export", refusalLine("capsules.prepare_export", error)),
+      (error) => {
+        // S11-B4 (BR-83): a provider / external target names the gate it stopped at.
+        const gate = egressGateLine(memoryDetails(error));
+        setRefusal("capsules.prepare_export", `${refusalLine("capsules.prepare_export", error)}${gate ? ` · ${gate}` : ""}`);
+      },
     );
-  }, [actor, alphaId, announce, pushRow, run, selection, sessionId]);
+  }, [actor, alphaId, announce, client, decisionsPicked, pushRow, run, selection, serverPick, sessionId, workspaceKey]);
+
+  /* ------------------------------------------- S11-B4 · import, branch, evaluation scope */
+  const [importText, setImportText] = useState("");
+  const [importDone, setImportDone] = useState<AiNativeCapsuleImportReceipt | null>(null);
+  const importCapsule = useCallback(() => {
+    if (sessionId === null) return;
+    let manifest: unknown = null;
+    try {
+      manifest = JSON.parse(importText);
+    } catch {
+      manifest = null;
+    }
+    if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
+      setRefusal("capsules.import", IMPORT_PARSE_BLOCK);
+      return;
+    }
+    const body = manifest as Record<string, unknown>;
+    void run(
+      "capsules.import",
+      `import:${sessionId}:${typeof body.manifest_digest === "string" ? body.manifest_digest : importText.length}`,
+      async (key) => {
+        const answer = await memoryApi.createCapsuleImport({ session_id: sessionId, manifest: body, idempotency_key: key });
+        setRefusal("capsules.import", null);
+        setImportDone(answer);
+        setImportText("");
+        const line = importReceiptLine(answer);
+        announce(line, `import:${answer.import_id}`);
+        pushRow({ key: `imp-${answer.import_id}`, at: answer.created_at_utc_ms, label: "capsule imported", tone: "plain", detail: line });
+      },
+      (error) => setRefusal("capsules.import", refusalLine("capsules.import", error)),
+    );
+  }, [announce, importText, pushRow, run, sessionId]);
+
+  const [branchOpen, setBranchOpen] = useState(false);
+  const [branchReason, setBranchReason] = useState("");
+  const branchAffordance = branchList ? findAffordance(branchList.available_actions, "branches.create") : null;
+  const createBranch = useCallback(() => {
+    if (sessionId === null || branchAffordance === null) return;
+    const turnId = branchAffordance.target_ref;
+    const reason = branchReason.trim();
+    void run(
+      "branches.create",
+      `branch:${sessionId}:${turnId ?? "latest"}:${reason}`,
+      async (key) => {
+        const answer = await memoryApi.createBranch(sessionId, { ...(turnId ? { parent_turn_id: turnId } : {}), ...(reason ? { reason } : {}), idempotency_key: key });
+        setRefusal("branches.create", null);
+        setBranchOpen(false);
+        setBranchReason("");
+        const line = `branch ${answer.branch.branch_id} · session ${answer.child_session.session_id} · from turn ${answer.branch.parent_turn_id} · depth ${answer.branch.depth} · exposure carried, never reset`;
+        announce(line, `branch:${answer.branch.branch_id}`);
+        pushRow({ key: `brn-${answer.branch.branch_id}`, at: answer.branch.created_at_utc_ms, label: "branch created", tone: "teal", detail: line });
+        void client.invalidateQueries({ queryKey: branchesKey });
+        navigate(NAVIGATION_TARGETS.ai_native_next(answer.child_session.session_id) ?? "");
+      },
+      (error) => setRefusal("branches.create", refusalLine("branches.create", error)),
+    );
+  }, [announce, branchAffordance, branchReason, branchesKey, client, navigate, pushRow, run, sessionId]);
+
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const [scopeReason, setScopeReason] = useState("");
+  const switchScope = useCallback(() => {
+    if (sessionId === null || evaluationScope === null) return;
+    const reason = scopeReason.trim();
+    if (reason.length === 0) {
+      setRefusal("evaluation_scope.switch_retrospective", SWITCH_REASON_BLOCK);
+      return;
+    }
+    void run(
+      "evaluation_scope.switch_retrospective",
+      `scope:${sessionId}:${evaluationScope.seq}`,
+      async (key) => {
+        const answer = await memoryApi.switchRetrospective(sessionId, { expected_seq: evaluationScope.seq, reason, idempotency_key: key });
+        setRefusal("evaluation_scope.switch_retrospective", null);
+        setScopeOpen(false);
+        setScopeReason("");
+        const line = `evaluation scope · RETROSPECTIVE · revision ${answer.revision.seq} · exposure kept`;
+        announce(line, `scope:${answer.revision.scope_id}`);
+        pushRow({ key: `esc-${answer.revision.scope_id}`, at: answer.revision.created_at_utc_ms, label: "scope switched", tone: "grey", detail: line });
+        void client.invalidateQueries({ queryKey: scopeKey });
+      },
+      (error) => {
+        setRefusal("evaluation_scope.switch_retrospective", refusalLine("evaluation_scope.switch_retrospective", error));
+        if (error instanceof MemoryApiError && error.code === "AI_NATIVE_SCOPE_REVISION_CONFLICT") void client.invalidateQueries({ queryKey: scopeKey });
+      },
+    );
+  }, [announce, client, evaluationScope, pushRow, run, scopeKey, scopeReason, sessionId]);
+  // end S11-B4
   const capsuleKey = aiNativeKeys.capsule(actor, workspaceKey, capsule?.capsule_id ?? "@none");
   const capsuleQuery = useRevalidated<AiNativeCapsuleManifest>(capsuleKey, detailsOpen && capsule !== null, (etag, signal) => memoryApi.capsuleExport(capsule?.capsule_id as string, { etag, signal }));
 
@@ -1398,8 +1565,19 @@ export function NextVersion() {
     { name: "Pause", label: "Pause", state: blocked("no running experiment"), variant: "quiet" },
     { name: "Steer", label: "Steer", state: blocked(NO_OPEN_PLAN), variant: "quiet" },
     { name: "Resume", label: "Resume", state: blocked("agent idle · nothing to resume"), variant: "quiet", does: "re-attach · nothing re-submitted" },
-    { name: "Branch", label: "Branch", state: blocked(BRANCH_REASON), variant: "quiet", does: "exposure is carried on a branch, never reset" },
+    // S11-B4 (BR-85): the server's branches.create affordance when the branch read answered; else the S10 sentence.
+    branchList
+      ? { name: "Branch", label: BRANCH, state: actionState(branchAffordance, "branch is not offered in this session"), variant: "quiet", actionId: "branches.create", does: BRANCH_TITLE,
+        pending: pending["branches.create"] === true, onClick: () => setBranchOpen(true) }
+      : { name: "Branch", label: "Branch", state: blocked(BRANCH_REASON), variant: "quiet", does: "exposure is carried on a branch, never reset" },
   ];
+  // S11-B4 (BR-112): the evaluation scope and its explicit, versioned switch.
+  const scopeAffordance = evaluationScope ? findAffordance(evaluationScope.available_actions, "evaluation_scope.switch_retrospective") : null;
+  const scopeControls: RowControl[] = evaluationScope
+    ? [{ name: SWITCH_RETRO, label: SWITCH_RETRO, state: actionState(scopeAffordance, "the scope switch is not offered in this session"), variant: "quiet",
+      actionId: "evaluation_scope.switch_retrospective", does: SWITCH_RETRO_TITLE, pending: pending["evaluation_scope.switch_retrospective"] === true, onClick: () => setScopeOpen(true) }]
+    : [];
+  const branchedFrom = branchedFromLine(branchList);
   const activityRows: ActivityRow[] = [
     ...projection.activity,
     ...[...localRows].sort((left, right) => (left.at ?? 0) - (right.at ?? 0)).map((item, index) => ({ sequence: 1_000_000 + index, type: "local", atUtcMs: item.at, label: item.label, tone: item.tone, detail: item.detail, title: item.detail })),
@@ -1413,6 +1591,19 @@ export function NextVersion() {
         <span className="mono an-note" style={{ fontStyle: "italic" }}>
           {CANCEL_RUN_NOTE}
         </span>
+        {/* S11-B4 (BR-85, BR-112) */}
+        {branchedFrom ? (
+          <span className="mono an-note" data-branched-from>
+            {branchedFrom}
+          </span>
+        ) : null}
+        {evaluationScope ? (
+          <div data-evaluation-scope>
+            <span className="mono an-note">{scopeLine(evaluationScope)}</span>
+            <ActionRow className="row" label="Evaluation scope" trail={scopeControls} reasonClassName="an-controls-reason" />
+          </div>
+        ) : null}
+        {/* end S11-B4 */}
       </div>
       <div data-activity-list>
         {activityRows.map((item, index) => (
@@ -1611,14 +1802,91 @@ export function NextVersion() {
           pending={pending["capsules.prepare_export"] === true}
           refusal={refusals["capsules.prepare_export"] ?? null}
         >
-          <div className="an-confirm-line mono" data-capsule-refs>
-            {capsuleRefsLine(selection)}
-          </div>
+          {serverSelection && serverPick ? (
+            <>
+              {/* S11-B4 (BR-116): the server's bounded selection; the user unticks, never adds. */}
+              <div className="an-confirm-line mono" data-capsule-refs data-capsule-selection="server">
+                {serverSelectionLine(serverSelection, serverPick)}
+              </div>
+              <div className="an-confirm-line mono">{SELECTION_SERVER}</div>
+              <fieldset className="an-lesson-field" data-capsule-picker>
+                <legend className="an-lbl">refs</legend>
+                {serverSelection.records.some((row) => row.kind === "DECISION") ? (
+                  <label className="mono">
+                    <input type="checkbox" checked={decisionsPicked} onChange={() => setDecisionsPicked((prev) => !prev)} /> decisions · {serverSelection.records.filter((row) => row.kind === "DECISION").length} · included together
+                  </label>
+                ) : null}
+                {serverSelection.records.filter((row) => row.kind !== "DECISION").map((row) => (
+                  <label key={row.record_id} className="mono">
+                    <input type="checkbox" checked={!unpicked.has(row.record_id)} onChange={() => togglePick(row.record_id)} /> {row.kind.toLowerCase()} · {row.record_id}
+                  </label>
+                ))}
+                {serverSelection.runs.map((row) => (
+                  <label key={row.run_id} className="mono">
+                    <input type="checkbox" checked={!unpicked.has(row.run_id)} onChange={() => togglePick(row.run_id)} /> run · {row.run_id} · linked by {row.linked_by.toLowerCase()}
+                  </label>
+                ))}
+                {serverSelection.experiments.map((row) => (
+                  <label key={row.experiment_id} className="mono">
+                    <input type="checkbox" checked={!unpicked.has(row.experiment_id)} onChange={() => togglePick(row.experiment_id)} /> experiment · {row.experiment_id}
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          ) : (
+            <div className="an-confirm-line mono" data-capsule-refs>
+              {capsuleRefsLine(selection)}
+            </div>
+          )}
           <div className="an-confirm-line mono">{CAPSULE_ACL}</div>
           <div className="an-confirm-line mono">{CAPSULE_TARGET}</div>
           <div className="an-confirm-line mono">{CAPSULE_EGRESS}</div>
         </ConfirmDialog>
       ) : null}
+      {/* S11-B4 (BR-85) */}
+      {branchOpen && sessionId ? (
+        <ConfirmDialog
+          label={BRANCH}
+          title={`${BRANCH} · ${sessionId}`}
+          safe={CANCEL}
+          go={BRANCH_GO}
+          goTitle={BRANCH_TITLE}
+          onGo={createBranch}
+          onClose={() => setBranchOpen(false)}
+          pending={pending["branches.create"] === true}
+          refusal={refusals["branches.create"] ?? null}
+        >
+          <div className="an-confirm-line mono">{BRANCH_LEAD}</div>
+          <Kv k="from turn" v={branchAffordance?.target_ref ?? "the last settled turn"} width={72} />
+          <Kv k="exposure" v="carried from the parent up to that turn · never reset · holdout stays under review" width={72} />
+          <label className="an-lesson-field">
+            <span className="an-lbl">{BRANCH_REASON_LABEL}</span>
+            <textarea rows={2} maxLength={2000} value={branchReason} onChange={(event) => setBranchReason(event.target.value)} />
+          </label>
+        </ConfirmDialog>
+      ) : null}
+      {/* S11-B4 (BR-112) */}
+      {scopeOpen && evaluationScope ? (
+        <ConfirmDialog
+          label={SWITCH_RETRO}
+          title={`${SWITCH_RETRO} · revision ${evaluationScope.seq + 1}`}
+          safe={CANCEL}
+          go={SWITCH_RETRO}
+          goTitle={SWITCH_RETRO_TITLE}
+          onGo={switchScope}
+          onClose={() => setScopeOpen(false)}
+          pending={pending["evaluation_scope.switch_retrospective"] === true}
+          refusal={refusals["evaluation_scope.switch_retrospective"] ?? null}
+        >
+          <div className="an-confirm-line mono">{scopeLine(evaluationScope)}</div>
+          <div className="an-confirm-line mono">{SWITCH_RETRO_LEAD}</div>
+          <label className="an-lesson-field">
+            <span className="an-lbl">reason · required</span>
+            <textarea rows={2} maxLength={2000} value={scopeReason} onChange={(event) => setScopeReason(event.target.value)} />
+          </label>
+        </ConfirmDialog>
+      ) : null}
+      {/* end S11-B4 */}
       {detailsOpen ? (
         <Drawer label="Details" title={`Details · ${sessionId ?? "no session"}`} onClose={() => setDetailsOpen(false)}>
           <DrawerSection title="binding">
@@ -1643,6 +1911,53 @@ export function NextVersion() {
               <Kv k="manifest" v={toAiNativeRefusal(capsuleQuery.error).message} absent width={72} />
             ) : null}
           </DrawerSection>
+          {/* S11-B4 (BR-116, BR-83): this session's capsules and an import of an exported manifest. */}
+          {capsulesOffered ? (
+            <DrawerSection title="capsules">
+              {capsuleList ? (
+                capsuleList.items.length > 0 ? (
+                  capsuleList.items.map((item) => <Kv key={item.capsule_id} k={item.capsule_id} v={capsuleHistoryLine(item)} width={92} />)
+                ) : (
+                  <Kv k="capsules" v="no capsule of this session yet" absent width={92} />
+                )
+              ) : capsulesQuery.error ? (
+                <Kv k="capsules" v={`NOT_AVAILABLE · ${toAiNativeRefusal(capsulesQuery.error).message}`} absent width={92} />
+              ) : (
+                <Kv k="capsules" v="reading capsules…" absent width={92} />
+              )}
+              {capsuleList?.next_cursor ? (
+                <button type="button" className="an-btn quiet" onClick={() => setCapsuleCursors((prev) => [...prev, capsuleList.next_cursor as string])}>
+                  {CAPSULES_MORE}
+                </button>
+              ) : null}
+              {capsuleList ? (
+                <div data-capsule-import>
+                  <div className="an-confirm-line mono">{IMPORT_LEAD}</div>
+                  <label className="an-lesson-field">
+                    <span className="an-lbl">manifest · JSON</span>
+                    <textarea rows={3} value={importText} onChange={(event) => setImportText(event.target.value)} />
+                  </label>
+                  <ActionRow
+                    className="row"
+                    label="Capsule import"
+                    trail={[{
+                      name: IMPORT_CAPSULE,
+                      label: IMPORT_CAPSULE,
+                      state: actionState(findAffordance(capsuleList.available_actions, "capsules.import"), "capsule import is not offered here",
+                        importText.trim().length === 0 ? "paste a manifest first" : null),
+                      variant: "quiet",
+                      actionId: "capsules.import",
+                      pending: pending["capsules.import"] === true,
+                      onClick: importCapsule,
+                    }]}
+                  />
+                  {refusals["capsules.import"] ? <div className="an-reason mono" role="alert">{refusals["capsules.import"]}</div> : null}
+                  {importDone ? <Kv k="import" v={importReceiptLine(importDone)} width={92} /> : null}
+                </div>
+              ) : null}
+            </DrawerSection>
+          ) : null}
+          {/* end S11-B4 */}
           <DrawerSection title="audit">
             {activityRows.length > 0 ? activityRows.map((item, index) => <Kv key={`${item.sequence}-${index}`} k={item.label} v={item.detail} width={92} />) : <Kv k="audit" v="no Activity row yet" absent width={72} />}
           </DrawerSection>

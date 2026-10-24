@@ -70,12 +70,17 @@ export const COLD_TITLES = {
 } as const;
 /** DX-99 / DX-86: a control that exists on the page but not in this wave, disabled with its typed reason. */
 export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";
-/**
- * Path B `Draft a source from this` (AnalysisCard). S10-A1 (F7-15): drafts exist since S4, but no draft origin names an
- * analysis (`AiNativeDraftOriginRequest` is BLANK / TEMPLATE / PARENT_REVISION / REGISTERED_VERSION), so a draft made here
- * would carry no link to it; the reason says where a draft starts instead. The export keeps its S3 name for the importers.
- */
-export const DRAFTS_IN_S4 = "NO_ANALYSIS_ORIGIN · a draft cannot cite an analysis yet · start one from Blank study or a template above";
+// S11-B1 (BR-115, F7-15): Path B `Draft a source from this` (AnalysisCard) is `drafts.create` with an ANALYSIS origin citing one
+// SUCCEEDED / PARTIAL attempt; the S10 closed reason (DRAFTS_IN_S4) is gone. The server checks the analysis permission again.
+export const DRAFT_FROM_ANALYSIS = "Draft a source from this";
+export function draftFromAnalysisTitle(analysisId: string, ordinal: number): string {
+  return `drafts.create · cites ${analysisId} attempt ${ordinal} · definition copied as comments · write ALPHA_CONTRACT yourself · nothing registered`;
+}
+export function draftFromAnalysisNotCitable(ordinal: number, status: string): string {
+  return `attempt ${ordinal} is ${status} · only a SUCCEEDED or PARTIAL attempt can start a draft`;
+}
+export const DRAFT_FROM_ANALYSIS_UNWIRED = "drafts.create is not offered on this view";
+// end S11-B1
 export const DOCK_STATUS_UNBOUND = "source UNBOUND · no draft";
 export const INPUTS_NA = "Inputs · NOT_APPLICABLE · no source pinned";
 export const PLOTS_NA = "plot binding · NOT_APPLICABLE · no source pinned";

@@ -37,12 +37,18 @@ import type {
   AiNativeAuthoringSources,
   AiNativeDraft,
   AiNativeDraftAxis,
+  AiNativeDraftColdEntry, // S11-B1
+  AiNativeDraftContractParameter, // S11-B1
+  AiNativeDraftParameterDeclaration, // S11-B1
   AiNativeDraftRevision,
+  AiNativeDraftRevisionContract, // S11-B1
+  AiNativeDraftRevisionHeader, // S11-B1
   AiNativeMarketBinding,
   AiNativePlotBinding,
   AiNativePreview,
   AiNativePreviewAxis,
   AiNativePreviewListPage,
+  AiNativePreviewPins, // S11-B1
   AiNativePreviewPinValue,
   AiNativeProposalAxis,
   AiNativeProposalDetail,
@@ -120,6 +126,11 @@ export const draftKeys = {
   previews: (actor: string, workspace: string, draftId: string) => [...draftKeys.root(actor, workspace), "previews", draftId] as const,
   preview: (actor: string, workspace: string, previewId: string) => [...draftKeys.root(actor, workspace), "preview", previewId] as const,
   sources: (actor: string, workspace: string) => [...draftKeys.root(actor, workspace), "sources"] as const,
+  // S11-B1
+  contract: (actor: string, workspace: string, draftId: string, revisionId: string) =>
+    [...draftKeys.root(actor, workspace), "contract", draftId, revisionId] as const,
+  coldEntry: (actor: string, workspace: string) => [...draftKeys.root(actor, workspace), "cold-entry"] as const,
+  // end S11-B1
 };
 
 /* ------------------------------------------------------------- reads */
@@ -214,6 +225,43 @@ export function usePreview(actor: string, workspace: string, previewId: string |
 export function useAuthoringSources(actor: string, workspace: string, enabled: boolean) {
   return useRead<AiNativeAuthoringSources>(draftKeys.sources(actor, workspace), enabled, (etag, signal) => draftsApi.sources({ etag, signal }));
 }
+
+// S11-B1
+/** BR-60: the static `ALPHA_CONTRACT` read of one revision (declarations, value sources, required pins, spans); revalidated with its ETag. */
+export function useRevisionContract(actor: string, workspace: string, draftId: string | null, revisionId: string | null) {
+  return useRead<AiNativeDraftRevisionContract>(
+    draftKeys.contract(actor, workspace, draftId ?? "@none", revisionId ?? "@none"),
+    draftId !== null && revisionId !== null,
+    (etag, signal) => draftsApi.contract(draftId as string, revisionId as string, { etag, signal }),
+  );
+}
+
+/** The contract read of a revision the screen has not drawn yet (a fresh apply / restore receipt), through the same cache entry. */
+export async function fetchRevisionContract(client: QueryClient, actor: string, workspace: string, draftId: string, revisionId: string): Promise<AiNativeDraftRevisionContract | null> {
+  const key = draftKeys.contract(actor, workspace, draftId, revisionId);
+  const held = await client.fetchQuery(readQuery(client, key, true, (etag, signal) => draftsApi.contract(draftId, revisionId, { etag, signal })));
+  return contractOf(held.body);
+}
+
+/** BR-49: screen 02 without a session reads its cold-entry affordances (Import source, New draft) from the server. */
+export function useColdEntry(actor: string, workspace: string, enabled: boolean) {
+  return useRead<AiNativeDraftColdEntry>(draftKeys.coldEntry(actor, workspace), enabled, (etag, signal) => draftsApi.coldEntry({ etag, signal }));
+}
+
+/** A contract read only when the body is one (an answer of another shape is "not read", never a guess). */
+export function contractOf(body: unknown): AiNativeDraftRevisionContract | null {
+  return body !== null && typeof body === "object" && (body as { schema_version?: unknown }).schema_version === "ai_native.draft_revision_contract.v1"
+    ? (body as AiNativeDraftRevisionContract)
+    : null;
+}
+
+/** A cold-entry read only when the body is one. */
+export function coldEntryOf(body: unknown): AiNativeDraftColdEntry | null {
+  return body !== null && typeof body === "object" && (body as { schema_version?: unknown }).schema_version === "ai_native.draft_cold_entry.v1"
+    ? (body as AiNativeDraftColdEntry)
+    : null;
+}
+// end S11-B1
 
 /* ------------------------------------------------- one key per click intent */
 
@@ -368,6 +416,8 @@ export interface PathAInput {
   applyAffordance: ActionAffordance | null;
   previewAffordance: ActionAffordance | null;
   marketPinned: boolean;
+  /** S11-B1 (BR-60): why the head's declared pins cannot be sent (a required range pin with no value); null = sendable or not read. */
+  pinsBlocked?: string | null;
 }
 
 export interface PathAView {
@@ -440,6 +490,8 @@ export function pathAView(input: PathAInput): PathAView {
   } else if (!input.marketPinned) {
     const reason = reasonText("AI_NATIVE_REASON_NO_MARKET_BINDING");
     update = { enabled: false, reason, title: reason };
+  } else if (input.pinsBlocked && facts.runningId === null) {
+    update = { enabled: false, reason: input.pinsBlocked, title: input.pinsBlocked }; // S11-B1 (BR-60)
   } else {
     const affordance = input.previewAffordance;
     const blocked = affordance !== null && !affordance.enabled && facts.runningId === null ? affordance.reason_detail ?? reasonText(affordance.reason_code) : null;
@@ -714,3 +766,131 @@ export function liveChanges(seen: Map<string, string>, subjects: readonly LiveSu
 }
 
 /* end S4-A1 F-05a */
+
+/* ------------------------------------------------------- S11-B1 · BR-59 / BR-60 */
+
+/** BR-59: why a revision header names no declared version; the label itself is printed `declared <label>`, never as a registered version. */
+export const VERSION_NOT_READ = "version not read";
+export const VERSION_TITLE = "ALPHA_CONTRACT version as this draft declares it · static parse, never executed · not a registered version";
+
+/** The identity word of a revision's version (BR-59): `declared 1.0.0`, or why there is none. An older header without the field reads "not read". */
+export function declaredVersionText(head: Pick<AiNativeDraftRevisionHeader, "version_label" | "contract_parse"> | null | undefined): string {
+  if (!head || head.version_label === undefined || head.contract_parse === undefined) return VERSION_NOT_READ;
+  if (head.version_label !== null) return `declared ${head.version_label}`;
+  const parse = head.contract_parse;
+  if (parse.state === "NOT_PARSED") return VERSION_NOT_READ;
+  if (parse.state === "NO_CONTRACT") return "no ALPHA_CONTRACT · version not declared";
+  if (parse.state === "PARSE_FAILED") return `contract not parsed · ${parse.reason_code ?? "reason not published"}`;
+  return "version not declared";
+}
+
+/** One declaration as published (`int_range 5–20 step 1`, `fixed 1000`, `categorical a | b`); a decimal is its string. */
+export function declarationText(declaration: AiNativeDraftParameterDeclaration): string {
+  const scalar = (value: unknown): string =>
+    value !== null && typeof value === "object" && "decimal" in (value as object) ? String((value as { decimal: string }).decimal) : value === null ? "None" : String(value);
+  switch (declaration.kind) {
+    case "fixed":
+      return `fixed ${scalar(declaration.value)}`;
+    case "int_range":
+    case "float_range":
+      return `${declaration.kind} ${declaration.low}–${declaration.high} step ${declaration.step}`;
+    case "categorical":
+      return `categorical ${declaration.values.map(scalar).join(" | ")}`;
+  }
+}
+
+/** A declared fixed value as a pin, when the pin vocabulary can carry it (integer, string or decimal); a bool / None cannot. */
+function fixedPin(parameter: AiNativeDraftContractParameter): AiNativePreviewPinValue | null {
+  const value = parameter.fixed?.value;
+  if (typeof value === "number" || typeof value === "string") return value;
+  if (value !== null && typeof value === "object" && "decimal" in value) return { decimal: value.decimal };
+  return null;
+}
+
+export interface PreviewPinsPlan {
+  /** The pins to send; null when a required pin has no value (nothing is sent). */
+  pins: AiNativePreviewPins | null;
+  /** Declared names with no fixed value, no user selection on these bytes and no pin the chart carries. */
+  missing: string[];
+  /** Why the plan cannot be sent, verbatim on `Update chart`. */
+  reason: string | null;
+  /** Where each sent pin came from. */
+  sources: Record<string, "FIXED" | "USER_SELECTED" | "CARRIED">;
+}
+
+/**
+ * BR-60: the pins a preview of one revision carries, from its contract read.
+ * A fixed parameter sends its declared value; any other parameter sends the
+ * user's selection on these bytes, else the pin the chart already carries
+ * (the server checks it against the declaration again). An agent suggestion
+ * is never sent as the user's, and a range never gets an invented default:
+ * a declared name with no value blocks the request with its reason. When the
+ * contract is not read or does not parse, the carried pins go as before and
+ * the server's loader stays the authority.
+ */
+export function previewPinsPlan(contract: AiNativeDraftRevisionContract | null, carried: Readonly<AiNativePreviewPins> | null): PreviewPinsPlan {
+  if (contract === null || contract.parse.state !== "PARSED" || contract.declaration?.state !== "VALID") {
+    return { pins: { ...(carried ?? {}) }, missing: [], reason: null, sources: Object.fromEntries(Object.keys(carried ?? {}).map((name) => [name, "CARRIED" as const])) };
+  }
+  const pins: AiNativePreviewPins = {};
+  const sources: PreviewPinsPlan["sources"] = {};
+  const missing: string[] = [];
+  for (const name of contract.required_pins) {
+    const parameter = contract.parameters.find((item) => item.name === name);
+    if (parameter === undefined) {
+      missing.push(name);
+      continue;
+    }
+    if (parameter.role === "FIXED") {
+      const value = fixedPin(parameter);
+      if (value === null) missing.push(name);
+      else {
+        pins[name] = value;
+        sources[name] = "FIXED";
+      }
+      continue;
+    }
+    const chosen = parameter.user_selected?.value ?? null;
+    const held = carried?.[name] ?? null;
+    if (chosen !== null) {
+      pins[name] = chosen;
+      sources[name] = "USER_SELECTED";
+    } else if (held !== null) {
+      pins[name] = held;
+      sources[name] = "CARRIED";
+    } else missing.push(name);
+  }
+  if (missing.length > 0) {
+    return { pins: null, missing, reason: `pins required · ${missing.join(", ")} · no value selected · a range gets no invented default`, sources };
+  }
+  return { pins, missing, reason: null, sources };
+}
+
+export interface ContractInputRow {
+  name: string;
+  declaration: string;
+  /** fixed / user / agent / default kept apart, each with the preview it came from. */
+  provenance: string[];
+  span: string | null;
+}
+
+/** BR-60: Inputs with provenance, from the contract read of these exact bytes only. */
+export function contractInputRows(contract: AiNativeDraftRevisionContract | null, digest: string | null): ContractInputRow[] | null {
+  if (contract === null || digest === null || contract.source_digest !== digest || contract.declaration?.state !== "VALID") return null;
+  return contract.parameters.map((parameter) => ({
+    name: parameter.name,
+    declaration: declarationText(parameter.declaration),
+    provenance: [
+      parameter.fixed ? "fixed · declared" : "default · not declared",
+      parameter.user_selected ? `user ${pinText(parameter.user_selected.value)} · ${parameter.user_selected.preview_id}` : "user · not selected",
+      parameter.suggested ? `agent ${pinText(parameter.suggested.value)} · ${parameter.suggested.preview_id}` : "agent · no suggestion",
+    ],
+    span: parameter.span ? lineSpanText(parameter.span) : null,
+  }));
+}
+
+/** `lines 3–17` / `line 14`, 1-based as the server published them. */
+export function lineSpanText(span: { start_line: number; end_line: number }): string {
+  return span.start_line === span.end_line ? `line ${span.start_line}` : `lines ${span.start_line}–${span.end_line}`;
+}
+/* end S11-B1 */

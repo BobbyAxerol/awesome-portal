@@ -31,6 +31,7 @@ import type {
   AiNativeRegistrationReceipt,
   AiNativeValidation,
   AiNativeValidationCreateRequest,
+  AiNativeValidationLatest,
 } from "./types";
 
 /** A refusal of an authoring / preview route with its typed details (never parsed from the message). */
@@ -121,4 +122,16 @@ export const authoringApi = {
   registration: (registrationId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
     read<AiNativeRegistrationReceipt>(`${AI_NATIVE_API}/authoring/registrations/${seg(registrationId)}`, options.etag, options.signal),
 
+  // S11-B1
+  /**
+   * `aiNativeAuthoringValidationLatestGetV1` (BR-61) — the newest record on the
+   * revision's exact bytes (head when `revisionId` is absent), FAIL / EXPIRED
+   * kept across a reload; a record on other bytes comes only as `other_bytes`.
+   */
+  latestValidation: (draftId: string, options: { revisionId?: string | null; etag?: string | null; signal?: AbortSignal } = {}) => {
+    const search = new URLSearchParams({ draft_id: draftId });
+    if (options.revisionId) search.set("revision_id", options.revisionId);
+    return read<AiNativeValidationLatest>(`${AI_NATIVE_API}/authoring/validations?${search.toString()}`, options.etag, options.signal);
+  },
+  // end S11-B1
 } as const;

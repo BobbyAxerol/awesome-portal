@@ -51,6 +51,8 @@ import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
 import {
   bindingRows,
+  contractInputRows, // S11-B1
+  contractOf, // S11-B1
   EXAMPLE_PINS,
   HELPER_NOT_COMPUTED,
   INPUTS_HEAD,
@@ -66,6 +68,7 @@ import {
   usePreview,
   usePreviewList,
   useRevision,
+  useRevisionContract, // S11-B1
   versionOf,
 } from "../state/drafts";
 import {
@@ -85,6 +88,8 @@ import {
   gateLine,
   headerChip,
   heldCopy,
+  INPUTS_DECLARED_HEAD, // S11-B1
+  latestRecordOf, // S11-B1
   nextLine,
   parityAnnouncement,
   parityForHead,
@@ -107,6 +112,8 @@ import {
   runtimePack,
   SCOPE_REGISTRATION,
   SCREEN_TITLE,
+  SPAN_LOCATED_BY, // S11-B1
+  useLatestValidation, // S11-B1
   useParityList,
   useRegistrationReceipt,
   useValidationRecord,
@@ -225,7 +232,18 @@ export function RefineCandidate() {
   const validationId = (draftId ? checkByDraft[draftId] : undefined) ?? snapValidationId;
   const validationQuery = useValidationRecord(actor, workspaceKey, validationId);
   const held = validationQuery.data?.body ?? null;
-  const validation: AiNativeValidation | null = held && draft && held.draft_id === draft.draft_id ? held : null;
+  // S11-B1 (BR-61): no id in hand (a reload, a FAIL / EXPIRED the snapshot names no record for) → the server's newest record on the head bytes.
+  const latestQuery = useLatestValidation(actor, workspaceKey, draftId, headId, validationId === null && draft !== null);
+  const latestRecord = validationId === null ? latestRecordOf(latestQuery.data?.body ?? null, draft) : null;
+  const { refetch: refetchLatest } = latestQuery;
+  useEffect(() => {
+    if (validationId === null && draft !== null && headId !== null) void refetchLatest();
+  }, [revision, validationId, draft, headId, refetchLatest]);
+  /* S11-B1 (BR-60, F7-18): the head's static contract read — Inputs with provenance and the lines of a FAIL gate. */
+  const contractQuery = useRevisionContract(actor, workspaceKey, draft !== null ? draftId : null, draft !== null ? headId : null);
+  const contract = contractOf(contractQuery.data?.body ?? null);
+  // end S11-B1
+  const validation: AiNativeValidation | null = (held && draft && held.draft_id === draft.draft_id ? held : null) ?? latestRecord;
   const registrationId = (draftId ? registrationByDraft[draftId] : undefined) ?? draft?.registration.registration_id ?? null;
   const receiptQuery = useRegistrationReceipt(actor, workspaceKey, registrationId);
   const receipt: AiNativeRegistrationReceipt | null = receiptQuery.data?.body ?? null;
@@ -585,10 +603,10 @@ export function RefineCandidate() {
   const chip = headerChip(view, reviewOpen);
   const chips = gateChips(validation, dr, view);
   const line = gateLine({ view, validation, dr, selected: selectedGate, checkedRevisionId: validation?.revision_id ?? null });
-  const problems = problemRows({ view, validation, dr, refusals, failDetail });
+  const problems = problemRows({ view, validation, dr, refusals, failDetail, contract }); // S11-B1: + contract (F7-18 spans)
   const problemCount = problems.filter((row) => row.chip === "FAIL" || row.chip === "REFUSED").length;
   const pack = runtimePack(validation, target ?? parity);
-  const version = versionOf(target, draft?.head.source_digest ?? null) ?? declaredVersion(validation);
+  const version = draft?.head.version_label ?? versionOf(target, draft?.head.source_digest ?? null) ?? declaredVersion(validation); // S11-B1 (BR-59): the header's declared label first
   const registered = view === "registered";
   const parityText = parityRow(parityOnHead);
 
@@ -913,13 +931,28 @@ export function RefineCandidate() {
     </div>
   );
   const inputs = inputRows(target);
+  const declaredInputs = contractInputRows(contract, draft?.head.source_digest ?? null); // S11-B1 (BR-60)
   const dock = {
     source: sourceTab,
     inputs: (
       <div data-refine-inputs>
         {dockTools}
-        <div className="mono an-note">{INPUTS_HEAD}</div>
-        {inputs ? (
+        {/* S11-B1 (BR-60): the declarations of these bytes with fixed / default / user / agent kept apart; the preview contract stays the fallback. */}
+        {declaredInputs ? (
+          <>
+            <div className="mono an-note">{INPUTS_DECLARED_HEAD}</div>
+            {declaredInputs.map((row) => (
+              <div key={row.name} data-input-declared={row.name}>
+                <Kv k={row.name} v={row.declaration} title={row.span ? `${row.span} · ${SPAN_LOCATED_BY}` : SPAN_LOCATED_BY} width={96} />
+                <div className="mono an-note" data-input-provenance={row.name}>
+                  {row.provenance.join(" · ")}
+                </div>
+              </div>
+            ))}
+          </>
+        ) : null}
+        {declaredInputs ? null : <div className="mono an-note">{INPUTS_HEAD}</div>}
+        {declaredInputs ? null : inputs ? (
           inputs.map((row) => <Kv key={row.name} k={row.name} v={`${row.kind} ${row.range} · pin ${row.pin ?? "not pinned"}`} width={96} />)
         ) : (
           <span className="mono an-absent">NOT_EVALUATED · no preview contract on these bytes</span>

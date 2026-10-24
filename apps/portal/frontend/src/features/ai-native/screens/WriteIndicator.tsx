@@ -117,6 +117,7 @@ import { ReceiptCard } from "./ReceiptCard";
 import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 import { usePathA } from "./WritePathA"; // S4-A1
 import { liveChanges } from "../state/drafts"; // S4-A1 F-05a
+import { coldEntryOf, useColdEntry } from "../state/drafts"; // S11-B1
 // S5-A1 · `Quick QuantBT probe` (experiments.prepare → 04 Verify)
 import { NOT_MODIFIED } from "../api/aiNativeClient";
 import { authoringApi } from "../api/authoringClient";
@@ -297,7 +298,11 @@ export function WriteIndicator() {
     await patchPins(rangePinPatch(pins, null));
   };
 
-  const navigationAffordance = snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null;
+  // S11-B1 (BR-49): without a session the cold-entry read carries the session-less `navigation.resolve` to alpha_import (server truth).
+  const coldEntry = coldEntryOf(useColdEntry(actor, workspaceKey, snapshot === null).data?.body ?? null);
+  const navigationAffordance = snapshot
+    ? findAffordance(snapshot.available_actions, "navigation.resolve")
+    : coldEntry?.available_actions.find((action) => action.action_id === "navigation.resolve" && action.navigation_target?.target_key === "alpha_import") ?? null;
   const importSource = async () => {
     setNavRefusal(null);
     const outcome = await workspace.dispatcher.dispatch(navigationAffordance, { action_id: "navigation.resolve", targetKey: "alpha_import", ref: null });
@@ -474,6 +479,8 @@ export function WriteIndicator() {
     onStarted,
     lessonFor,
     focusId,
+    onDraftFromAnalysis: pathA.draftFromAnalysis, // S11-B1 (BR-115)
+    draftAffordance: snapshot ? findAffordance(snapshot.available_actions, "drafts.create") : null, // S11-B1
   };
 
   /* ---------------------------------------------------------------- header */

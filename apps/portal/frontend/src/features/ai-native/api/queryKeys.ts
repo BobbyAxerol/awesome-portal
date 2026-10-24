@@ -127,6 +127,17 @@ export const aiNativeKeys = {
   compactions: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "compactions", sessionId] as const,
   // end S7-A2
 
+  // S11-B4 · capsule list / selection / import, research branches, evaluation scope (06)
+  /** The creator's capsules of one session (one page per cursor). */
+  capsules: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, cursor: string | null) => [...root(actor, workspace), "capsules", sessionId, cursor ?? "@first"] as const,
+  /** The server-bounded capsule selection of one session and alpha. */
+  capsuleSelection: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, alphaId: string) => [...root(actor, workspace), "capsule-selection", sessionId, alphaId] as const,
+  /** The branches, lineage and branch affordance of one session. */
+  branches: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "branches", sessionId] as const,
+  /** The evaluation scope of one session. */
+  evaluationScope: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "evaluation-scope", sessionId] as const,
+  // end S11-B4
+
   // S8-A1 · provider capability, consents, actor usage (every screen's Context panel and Details)
   /** Every provider read of one actor in one workspace: the prefix a consent, revoke or switch invalidates. */
   provider: (actor: ActorId, workspace: WorkspaceKey) => [...root(actor, workspace), "provider"] as const,

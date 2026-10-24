@@ -370,6 +370,21 @@ export type AiNativeMemoryErrorBody = S["AiNativeMemoryError"];
 export type AiNativeMemoryErrorDetails = NonNullable<AiNativeMemoryErrorBody["details"]>;
 export type AiNativeProfileConflictErrorBody = S["AiNativeProfileConflictError"];
 // end S7-A2
+// S11-B4 (BR-116, BR-83, BR-85, BR-112)
+export type AiNativeCapsuleList = S["AiNativeCapsuleList"];
+export type AiNativeCapsuleSummary = S["AiNativeCapsuleSummary"];
+export type AiNativeCapsuleSelection = S["AiNativeCapsuleSelection"];
+export type AiNativeCapsuleImportRequest = S["AiNativeCapsuleImportRequest"];
+export type AiNativeCapsuleImport = S["AiNativeCapsuleImport"];
+export type AiNativeCapsuleImportReceipt = S["AiNativeCapsuleImportReceipt"];
+export type AiNativeBranch = S["AiNativeBranch"];
+export type AiNativeBranchList = S["AiNativeBranchList"];
+export type AiNativeBranchCreateRequest = S["AiNativeBranchCreateRequest"];
+export type AiNativeBranchCreateResult = S["AiNativeBranchCreateResult"];
+export type AiNativeEvaluationScope = S["AiNativeEvaluationScope"];
+export type AiNativeEvaluationScopeSwitchRequest = S["AiNativeEvaluationScopeSwitchRequest"];
+export type AiNativeEvaluationScopeSwitchResult = S["AiNativeEvaluationScopeSwitchResult"];
+// end S11-B4
 
 /* ------------------------------------------------------------- S8-A1
  *
@@ -432,3 +447,25 @@ export type AiNativeExposureFacts = S["AiNativeExposureFacts"];
 /** C1 (BR-94): the user action a send came from. */
 export type MessageSendActionId = NonNullable<S["MessageSendRequest"]["action_id"]>;
 // end S10-A1
+
+// S11-B5 · aliases for the consented batch continuation (BR-76) of screen 04.
+/** BR-76: derived on every read (NONE / ACTIVE / HELD / STOPPED / DONE); never stored, never a dispatch by itself. */
+export type AiNativeBatchContinuation = S["AiNativeBatchContinuation"];
+export type AiNativeBatchContinuationState = S["AiNativeBatchContinuationState"];
+export type AiNativeBatchContinuationRequest = S["AiNativeBatchContinuationRequest"];
+export type AiNativeBatchContinuationReceipt = S["AiNativeBatchContinuationReceipt"];
+// end S11-B5
+// S11-B1 · aliases for the drafts / authoring closeout (BR-49, BR-59, BR-60, BR-61, BR-115).
+/** BR-59: `ALPHA_CONTRACT["version"]` as the draft declares it; never a registered version. */
+export type AiNativeDraftVersionLabel = S["AiNativeDraftVersionLabel"];
+export type AiNativeDraftContractParseSummary = S["AiNativeDraftContractParseSummary"];
+export type AiNativeDraftLineSpan = S["AiNativeDraftLineSpan"];
+/** BR-60: the per-revision contract read (declarations with fixed / default / suggested / user-selected kept apart). */
+export type AiNativeDraftRevisionContract = S["AiNativeDraftRevisionContract"];
+export type AiNativeDraftContractParameter = S["AiNativeDraftContractParameter"];
+export type AiNativeDraftParameterDeclaration = S["AiNativeDraftParameterDeclaration"];
+/** BR-49: the session-less affordances of screen 02's cold entry. */
+export type AiNativeDraftColdEntry = S["AiNativeDraftColdEntry"];
+/** BR-61: the latest Check candidate record of one revision, bound to its digest. */
+export type AiNativeValidationLatest = S["AiNativeValidationLatest"];
+// end S11-B1

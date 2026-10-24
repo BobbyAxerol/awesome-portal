@@ -32,6 +32,11 @@
  * session's evidence is a QuantBT read or a fixture is the snapshot's
  * `evidence_source`, passed through as it is, never inferred from the cards.
  *
+ * S11-B2 (BR-114): on 02 / 03 / 04 a Send carries the screen's send kind
+ * (`analysis.request`, `authoring.request`, `experiment.request`) as its
+ * `action_id` only while the snapshot offers that affordance enabled; the
+ * server re-checks it on send.
+ *
  * What this store never owns: dispatch permission (the snapshot's affordances
  * and the server decide), approval validity, or a turn status the server did
  * not send. The reader's own message is shown as `SENDING` until its receipt.
@@ -39,7 +44,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { researchState, type ResearchState } from "../../../research/state";
 import { findAffordance, type DispatchOutcome } from "../api/actionDispatcher";
@@ -58,6 +63,7 @@ import type {
   TaskControl,
 } from "../api/types";
 import { sessionPath } from "../routes";
+import { offeredSendAction, screenSendAction } from "./sendAction"; // S11-B2 (BR-114)
 import {
   adoptInteraction,
   adoptReceipt,
@@ -186,6 +192,8 @@ export function ConversationProvider({
   const workspace = useWorkspace();
   const { actor, sessionId, snapshot, dispatcher } = workspace;
   const navigate = useNavigate();
+  // S11-B2 (BR-114): the send kind of the screen this composer sits on (02 / 03 / 04), carried only while the snapshot offers it enabled.
+  const screenAction = screenSendAction(useLocation().pathname);
   // S10-A1 (DX-293): the subject of an invalidation re-reads the reads it names, with their ETag.
   const queryClient = useQueryClient();
   const workspaceKey = workspace.workspaceKey;
@@ -354,6 +362,8 @@ export function ConversationProvider({
           navigate(sessionRoute(targetSession), { replace: true });
         }
         const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
+        // S11-B2 (BR-114): a session created by this Send has no snapshot yet, so its first message is a plain one.
+        const sendAction = offeredSendAction(snapshot?.available_actions, screenAction);
         const outcome = await dispatcher.dispatch(
           affordance,
           {
@@ -363,6 +373,7 @@ export function ConversationProvider({
             mode,
             clientMessageId,
             ...(attachments.length > 0 ? { attachments } : {}),
+            ...(sendAction ? { sendAction } : {}),
           },
           revision,
         );
@@ -389,7 +400,7 @@ export function ConversationProvider({
         setSending(false);
       }
     },
-    [actor, dispatcher, mode, navigate, sessionId, sessionRoute, snapshot, workspace],
+    [actor, dispatcher, mode, navigate, screenAction, sessionId, sessionRoute, snapshot, workspace],
   );
 
   const setMode = useCallback(

@@ -27,10 +27,12 @@ import { AI_NATIVE_API, NOT_MODIFIED, type Fresh } from "./aiNativeClient";
 import type {
   AiNativeAuthoringSources,
   AiNativeDraft,
+  AiNativeDraftColdEntry,
   AiNativeDraftCreateRequest,
   AiNativeDraftListPage,
   AiNativeDraftRestoreRequest,
   AiNativeDraftRevision,
+  AiNativeDraftRevisionContract,
   AiNativeDraftRevisionCreateRequest,
   AiNativeDraftRevisionListPage,
   AiNativeDraftWriteReceipt,
@@ -186,4 +188,14 @@ export const draftsApi = {
       options.etag,
       options.signal,
     ),
+
+  // S11-B1
+  /** `aiNativeDraftRevisionContractGetV1` (BR-60) — the static `ALPHA_CONTRACT` read of one revision: declarations, value sources, required pins, spans. */
+  contract: (draftId: string, revisionId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeDraftRevisionContract>(`${AI_NATIVE_API}/drafts/${seg(draftId)}/revisions/${seg(revisionId)}/contract`, options.etag, options.signal),
+
+  /** `aiNativeDraftColdEntryGetV1` (BR-49) — screen 02 without a session: Import source and New draft affordances (server truth). */
+  coldEntry: (options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeDraftColdEntry>(`${AI_NATIVE_API}/drafts/cold-entry`, options.etag, options.signal),
+  // end S11-B1
 } as const;

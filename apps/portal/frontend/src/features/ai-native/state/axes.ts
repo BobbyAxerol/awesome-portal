@@ -273,6 +273,11 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED: "provider access revoked · reconnect in provider settings",
   AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE: "provider contract not supported",
   // end S8-A1
+  // S11-B4 (BR-85, BR-112): branch and evaluation scope reasons
+  AI_NATIVE_REASON_NO_SETTLED_TURN: "no turn of this session has ended yet · a branch starts from a settled turn",
+  AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED: "a branch chain is at most 8 levels deep",
+  AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE: "already retrospective · a new causal evaluation is a new session",
+  // end S11-B4
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */

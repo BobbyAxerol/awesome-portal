@@ -23,6 +23,9 @@
  *    compared with the current one when the answer arrives; an answer for an
  *    older revision is returned as `applied: false`, so the caller reloads
  *    instead of painting it over newer state (UXB-T009).
+ *  - **Send kinds (S11-B2, BR-114).** `conversation.send` may carry the send
+ *    kind the snapshot offered enabled as its `action_id`; the dispatch key,
+ *    lock and affordance stay those of `conversation.send`.
  *  - **Never optimistic.** Nothing here marks APPROVED, REGISTERED, ADMITTED
  *    or EVIDENCE_AVAILABLE; the outcome is whatever the server answered.
  */
@@ -37,6 +40,7 @@ import type {
   ContextRef,
   InteractionAnswer,
   InteractionReplyResult,
+  MessageSendActionId,
   SessionMode,
   TaskControl,
   TaskControlResult,
@@ -52,6 +56,8 @@ export type DispatchInput =
       attachments?: ContextRef[];
       clientMessageId?: string;
       idempotencyKey?: string;
+      /* S11-B2 (BR-114): the send kind the snapshot offered enabled (`state/sendAction.ts`); absent = a plain message (CHAT). */
+      sendAction?: Exclude<MessageSendActionId, "conversation.send">;
     }
   | {
       action_id: "context.update";
@@ -154,6 +160,7 @@ export function createActionDispatcher(deps: DispatcherDeps): ActionDispatcher {
           mode: input.mode,
           ...(input.attachments && input.attachments.length > 0 ? { attachments: input.attachments } : {}),
           context_revision: revisionAtDispatch ?? 0,
+          ...(input.sendAction ? { action_id: input.sendAction } : {}), // S11-B2 (BR-114)
         });
       case "context.update":
         return api.patchContext(input.sessionId, {

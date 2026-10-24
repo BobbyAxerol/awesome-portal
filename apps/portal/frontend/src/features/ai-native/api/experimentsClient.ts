@@ -53,6 +53,8 @@ import type {
   AiNativeRunCancelReceipt,
   SessionSnapshot,
   // end S6-A1
+  /* S11-B5 */ AiNativeBatchContinuationReceipt,
+  AiNativeBatchContinuationRequest,
 } from "./types";
 
 /** A refusal of an experiments route with its typed details (never parsed from the message). */
@@ -201,4 +203,10 @@ export const experimentsApi = {
       options.signal,
     ),
   // end S6-A1
+
+  // S11-B5 (BR-76) · the consented continuation; each step is route 12 above with `continuation_id` (no new dispatch route)
+  /** `aiNativeExperimentContinuationV1` (`experiments.start_continuation` / `stop_continuation`) — START / STOP against the expected seq; never dispatches by itself. */
+  continuation: (experimentId: string, body: AiNativeBatchContinuationRequest, signal?: AbortSignal) =>
+    write<AiNativeBatchContinuationReceipt>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/continuation`, body, signal),
+  // end S11-B5
 } as const;
