@@ -2,11 +2,11 @@
 
 ```text
 status:            PROPOSED · generated view of the manifest; do not edit by hand
-status_detail:     PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22)
-source_commit:     7818d5631e0da37563bca5715fd46d40b66ef1de (origin/docs/research-loop-plan)
-mapping_version:   0.3.0
+status_detail:     PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · S11-C1 0.4.0 (2026-10-25): rebuilt from the contract snapshot at 4fd147ee with --keep-evaluation-cases (0 field rows changed: the research contracts are unchanged since 7818d563); adds retrieval_coverage, the code registry of apps/control-api/src/ai-native/context/rag-coverage.ts
+source_commit:     4fd147ee9be620765a613711f5c589aadc777155 (origin/docs/research-loop-plan)
+mapping_version:   0.4.0
 schema_version:    ai_native.rag_field_manifest.v1
-manifest:          quantbt_rag_field_manifest.json · sha256-16 3bfccbd0f7369fc1 · 12650 lines
+manifest:          quantbt_rag_field_manifest.json · sha256-16 b433b431840dbc9c · 12651 lines
 manifest_by:       tmp/ai-native-impl/tools/build_manifest.py (python3 -I, stdlib only) at 0.2.0; 0.3.0 adds evaluation_cases (S2-D1, DX-73, 2026-10-22), re-emitted with --keep-evaluation-cases
 generator:         tools/gen_coverage_report.py (python3 -I, stdlib only, deterministic)
 authority:         V11 §12.6 · §12.7 · §12.8 · §12.12 · §17.6 ; S2_COMMON.md DX-69…DX-76 ; QUANTBT_RAG_DATA_COVERAGE.md §3 §4 §5

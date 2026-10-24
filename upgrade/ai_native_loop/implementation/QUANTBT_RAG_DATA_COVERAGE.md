@@ -1,20 +1,20 @@
 # QUANTBT_RAG_DATA_COVERAGE · AI Native Loop ANX-00 (re-diffed on Bobby baseline)
 
 ```text
-status:            PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22)
+status:            PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22) · S11-C1 refresh 0.4.0 (2026-10-25)
 package:           A2 (re-diffed by R2)
 source_commit:     7818d5631e0da37563bca5715fd46d40b66ef1de (SNAP = primus-origin/docs/research-loop-plan)
 previous_build:    d3d99f26 · mapping_version 0.1.0 · 5158 fields
-mapping_version:   0.2.0 (this build) · current 0.3.0 with evaluation_cases, sha256-16 3bfccbd0f7369fc1, 12650 lines (S2-D1, §5.5)
+mapping_version:   0.2.0 (this build) · 0.3.0 with evaluation_cases (S2-D1, §5.5) · current 0.4.0 at 4fd147ee, sha256-16 b433b431840dbc9c, 12651 lines, adds retrieval_coverage (S11-C1, §8)
 manifest:          tmp/ai-native-impl/quantbt_rag_field_manifest.json (sha256-16 88e9f83cbc485944, 12586 lines)
 builder:           tmp/ai-native-impl/tools/build_manifest.py <pristine 7818d563 root> <out> --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.2.0 --expect-files 23
 authority:         V11 §12.6 · §12.7 · §12.8 ; PACK:docs/screens/05_read_results.md §6 ; PACK:docs/03_BACKEND_DEPENDENCIES.md §6
-runtime:           nothing was called; every count below is a contract-level catalog count, not a retrieval or runtime receipt
+runtime:           nothing was called; §1–§5 are contract-level catalog counts; §6 retrieval and prompt coverage are code measurements; no runtime receipt (NOT_RUN)
 ```
 
 Baseline: 7818d5631e0da37563bca5715fd46d40b66ef1de (primus-origin/docs/research-loop-plan), re-diffed 2026-10-22 from d3d99f26
 
-This document is the catalog-coverage layer of the three levels in V11 §12.6. It says nothing about retrieval or prompt coverage. Every number is computed from the manifest by the script in §3; nothing is counted by hand. `SNAP` means the baseline tree at 7818d563.
+§1–§5 of this document are the catalog-coverage layer of the three levels in V11 §12.6; §6 adds retrieval and prompt coverage, measured apart in code (S11-C1). Every number is computed from the manifest by the script in §3; nothing is counted by hand. `SNAP` means the baseline tree at 7818d563.
 
 Builder changes for this build, all optional and documented in the script header: `--openapi-dir`, `--source-commit`, `--mapping-version`, `--expect-files`; 16 new operations mapped to groups in `OP_GROUP_R2`, every one flagged `group_basis [SUY RA]`; refs that point inside a schema are followed; placeholder texts read the contract count and the episode tokens from the tree. Run without options on the d3d99f26 archive, the script reproduces the 0.1.0 manifest byte for byte (`cmp` = identical), so classification rules are unchanged.
 
@@ -198,11 +198,11 @@ Owner T thanhvuong, P Bobby provider bridge, Q Bobby QuantBT/platform. Category 
 | GAP-A2-12 | Q | Q_UPSTREAM_REQUEST | 79 component schemas are declared but unreferenced, was 3; most are copied `EnrichedAnalysis*` blocks, and 28 sit inside `research-dataset-index` where no operation reaches them | `component_schema_coverage.*.unreferenced` | ask whether they are published |
 | GAP-A2-13 | T | T_IN_SCOPE | 263 paths come only from command responses and cannot be re-read for retrieval, was 98 | manifest `operation_kind: "command"` | retrieval must persist the receipt it gets |
 | GAP-A2-14 | T | T_IN_SCOPE | C06 wrapper must read `metrics[]` and `oos_performance.metrics[]`, map PENDING_SOURCE_CALLBACK and LEGACY_METADATA_ONLY, and keep `enriched_analysis` metrics apart | §2.1 · PACK:docs/screens/05_read_results.md §6 | T07 C06 wrapper, PACK §6 |
-| GAP-A2-15 | T | T_IN_SCOPE | every `evaluation_cases` is empty in 0.2.0 | manifest | ANX-02 adds cases; the 5 spec-level ids of PACK:docs/05_ACCEPTANCE.md §1.3 stay spec-level |
+| GAP-A2-15 | T | T_IN_SCOPE | every `evaluation_cases` is empty in 0.2.0; ADDRESSED by 0.3.0 (52 cases) and S11-C1 (5 diagnostic retrieval + 18 pack eval cases, §7, §8) | manifest; `packages/contracts/ai-native/evals/diagnostic-retrieval.v1.json`, `pack-evals.v1.json` | ANX-02 adds cases; the 5 spec-level ids of PACK:docs/05_ACCEPTANCE.md §1.3 stay spec-level |
 | GAP-A2-16 | T | T_IN_SCOPE | `quantbt_summary.py` contributes to the portal summary outside the 23 contracts | `SNAP:apps/portal/backend/src/portal_api/adapters/quantbt_summary.py` | inventory with the registry contracts in a later package |
 | GAP-A2-17 | T | T_IN_SCOPE | the A2 brief says 11 groups, V11 §12.6 lists 12 | V11 §12.6 table | none, 12 kept |
 | GAP-A2-18 | Q | Q_UPSTREAM_REQUEST | `scope` and `policy_scope` are inferred [SUY RA] | manifest | confirm aggregation level per V11 §12.2 |
-| GAP-A2-19 | T | T_IN_SCOPE | read operations without an S2 tool: 20 in the regenerated `RAG_COVERAGE_REPORT.md` §3.1 (the first generator map listed 21; corrected against the executors 2026-10-23), 20 in code once the generator's tool map is aligned with the executors (two window reads are covered by `research.read_replay`, the Run Library sparkline is not read by `research.list_runs`) | `RAG_COVERAGE_REPORT.md` §3.1; `tools/gen_coverage_report.py` `TOOL_OPERATIONS`; INTEGRATION_GAPS BR-27 | fields of those operations are not reachable by the agent; candidate tools for a later wave |
+| GAP-A2-19 | T | T_IN_SCOPE | read operations without an S2 tool: 20 in the regenerated `RAG_COVERAGE_REPORT.md` §3.1 (the first generator map listed 21; corrected against the executors 2026-10-23), 20 in code once the generator's tool map is aligned with the executors (two window reads are covered by `research.read_replay`, the Run Library sparkline is not read by `research.list_runs`) | `RAG_COVERAGE_REPORT.md` §3.1; `tools/gen_coverage_report.py` `TOOL_OPERATIONS`; INTEGRATION_GAPS BR-27 | fields of those operations are not reachable by the agent; candidate tools for a later wave; S11-C1: typed in code, every manifest operation is read by a tool or carries one `RAG_OPERATION_STATES` entry with its basis (`rag-coverage.ts`, §6) |
 | GAP-A2-20 | Q | Q_UPSTREAM_REQUEST | PortalUser-only reads: alpha registry `list`/`listPage`, progress `read`, engine `atlas`, methodology `claims[]` of the evidence hub, final audit `read`; the in-process readers never fabricate a user | `SNAP:apps/control-api/src/research/alpha-import.service.ts:240`, `:248`; `progress.service.ts:362`; `foundation.service.ts:69`; `evidence.service.ts:391`; `final-audit.service.ts:57`; INTEGRATION_GAPS BR-20 | `research.read_alpha`, atlas half of `research.read_capabilities`, live progress, methodology claims answer `NOT_AVAILABLE_IN_PROCESS` |
 
 No row is `P_CONTRACT_DEPENDENCY`: Research data does not pass through the provider bridge. No row is `OPTIONAL_DISABLED`.
@@ -233,3 +233,74 @@ Rule 5 above is now implemented by the generated `RAG_COVERAGE_REPORT.md`; this 
 | Business questions | BQ-1 EV-CMP-03, BQ-2 EV-ERN-02, BQ-3 EV-SRT-03, BQ-4 EV-SPF-03, BQ-5 EV-CMP-05, each with a must-not-conclude note (report §5.3) |
 | Uncovered read operations | 21 listed by the first report (20 after the 2026-10-23 map correction: the two window reads are read by `research.read_replay`, `researchRunLibrarySparklineV1` is not read by `research.list_runs`): `researchAlphaVersionPublicationGetV1`, `researchChildAuditCompanionGetV1`, `researchDatasetBarMetadataGetV1`, `researchDatasetCatalogGetV1`, `researchDatasetCatalogGetV2`, `researchDatasetSymbolsGetV1`, `researchDeclarationEstimatePostV1`, `researchFixedReplayObservationsGetV1`, `researchNativeExecutionRecordsGetV1`, `researchPreflightGetV1`, `researchProgressConsoleGetV1`, `researchProgressStreamV1`, `researchReleaseCandidatePublicationGetV1`, `researchReportExportDownloadGetV1`, `researchReportExportStatusGetV1`, `researchRunSetupOptionsGetV1`, `researchRunVersionOptionsGetV1`, `researchRunWindowSuggestionPostV1`, `researchWindowAnalyticsGetV1`, `researchWindowCompareGetV1`, `researchWindowObservationsGetV1`. Correction from the executors (GAP-A2-19, BR-27): `researchWindowObservationsGetV1` and `researchNativeExecutionRecordsGetV1` are read by `research.read_replay`; `researchRunLibrarySparklineV1` is not read by any tool; 20 uncovered in code. The report changes only after `TOOL_OPERATIONS` is aligned and regenerated (F5-07) |
 | Reachable share | lowest `data_requested_spec` 3.7 % and `runtime_capabilities` 5.1 %, highest `search_trials` 99.4 %; no group unreachable (report §3, `[SUY RA]` map) |
+
+## 6. Retrieval and prompt coverage, measured in code (S11-C1, 2026-10-25)
+
+A: §4.1 asks for catalog coverage, retrieval coverage and prompt coverage measured apart. §1–§5 above are the catalog layer (unchanged). The other two layers are now code with a test, not prose:
+
+| Layer | Where it is computed | What it counts | Runtime proof |
+|---|---|---|---|
+| Catalog | `tools/build_manifest.py` + `tools/denominator.py` (§3) | manifest fields with a consumer state: 12 378 of 12 378, 8 placeholders | none needed (catalog) |
+| Retrieval | `apps/control-api/src/ai-native/context/rag-coverage.ts` `measureRagCoverage` | per field: `READ_IN_PROCESS` (a gateway tool reads it in-process), `NOT_UNDERSTOOD` (read, semantics pending, GAP-A2-01), or one typed state `NOT_PUBLISHED` / `PROTECTED_PRODUCER` / `COMMAND_NOT_A_READ` / `DEPRECATED`; `UNCLASSIFIED` must be 0 | `NOT_RUN`: no READ_RECEIPT of a REAL session (BR-04) |
+| Prompt | same file, from `toolsForTask(kind, "BUILD", all flags on)` | per task kind, the groups its tool subset reaches; the compiled prompt itself carries pinned ids only (`PINNED_IDS_ONLY`) | `NOT_RUN` (needs a real model turn) |
+
+Generated view: `packages/contracts/ai-native/evals/rag-coverage.v1.json` (sha256-16 `5aab796771ca9404`), written by `S11_WRITE_RAG_COVERAGE=1 npx vitest run test/ai-native-s11-c1.spec.ts` and checked byte for byte by the same spec. It names the manifest by a digest of its field ids and states (`field_set_digest sha256:caed3d69…`), so a rebuild that changes no row leaves it identical. The manifest 0.4.0 carries the same object under `retrieval_coverage`.
+
+### 6.1 Per group (A: §4.1 family · reader · typed states · policy · pagination)
+
+Counts: READ_IN_PROCESS / NOT_UNDERSTOOD / NOT_PUBLISHED / PROTECTED_PRODUCER / COMMAND_NOT_A_READ / DEPRECATED. "Reachable" = READ_IN_PROCESS + NOT_UNDERSTOOD over the group's fields. Provenance of every row: the read receipt (`operation_id`, `group`, `source_kind`, `ref.run_id`, `ref.revision`, `ref.etag`, `read_at_utc_ms`, `complete`, `truncated`, `absence`). ACL: the tool's pin scope plus workspace membership, re-checked by the gateway on every call (S11-B2). Cutoff: `RUN_EXPOSURE_LEDGER` = every read writes an exposure row (S10-B2), holdout use is tracked there; market bars are the only time-sliced source and follow the B4 rule `t_open + interval ≤ cutoff`.
+
+| group · A: §4.1 family | tools | reachable | counts | cutoff | ACL | pagination | diagnostics |
+|---|---|---|---|---|---|---|---|
+| alpha_source_version · source / version / parameters | `research.read_alpha`, `draft.read` | 0/12 | 0 / 0 / 1 / 7 / 4 / 0 | NOT_TIME_INDEXED | ALPHA+DRAFT | SINGLE_DOCUMENT | — |
+| runtime_capabilities · capabilities | `research.read_capabilities` | 53/1032 | 35 / 18 / 0 / 972 / 7 / 0 | NOT_TIME_INDEXED | WORKSPACE | SECTION_CONTINUATION | DR-05 |
+| data_requested_spec · requested spec / data / costs | `research.read_run_spec` | 11/300 | 11 / 0 / 0 / 289 / 0 / 0 | RUN_EXPOSURE_LEDGER | RUN | SECTION_CONTINUATION | DR-01, DR-02, DR-03, DR-05 |
+| run_library_progress · run / progress / failures | `research.list_runs`, `research.read_run_progress`, `research.search_lexical` | 246/964 | 200 / 46 / 0 / 691 / 27 / 0 | RUN_EXPOSURE_LEDGER | WORKSPACE+RUN | CURSOR_PAGES | DR-01, DR-03, DR-05 |
+| evidence_claims · claims / metrics | `research.read_evidence`, `research.read_evidence_bundle` | 2796/2800 | 2260 / 536 / 3 / 1 / 0 / 0 | RUN_EXPOSURE_LEDGER | RUN | SECTION_CONTINUATION | DR-01, DR-02, DR-03, DR-04 |
+| split_folds · folds | `research.read_split` | 638/647 | 506 / 132 / 0 / 8 / 0 / 1 | RUN_EXPOSURE_LEDGER | RUN | ROW_CONTINUATION | DR-04, DR-05 |
+| search_trials · trials / search | `research.read_search` | 1084/1090 | 820 / 264 / 0 / 6 / 0 / 0 | RUN_EXPOSURE_LEDGER | RUN | ROW_CONTINUATION | DR-04 |
+| freeze_selection · selection / freeze | `research.read_freeze` | 736/870 | 570 / 166 / 0 / 16 / 118 / 0 | RUN_EXPOSURE_LEDGER | RUN | ROW_CONTINUATION | DR-04 |
+| execution_replay_native · execution / replay | `research.read_replay` | 1376/1380 | 1008 / 368 / 2 / 2 / 0 / 0 | RUN_EXPOSURE_LEDGER | RUN | ROW_CONTINUATION | DR-03 |
+| series_episodes · series / sampling | `research.read_series` | 263/273 | 176 / 87 / 2 / 8 / 0 / 0 | RUN_EXPOSURE_LEDGER | RUN | ROW_CONTINUATION | — |
+| compare_lineage · compare / lineage | `research.read_compare`, `research.read_lineage` | 1159/1159 | 987 / 172 / 0 / 0 / 0 / 0 | RUN_EXPOSURE_LEDGER | RUN | SECTION_CONTINUATION | DR-01, DR-02, DR-05 |
+| reports_artifacts_metadata · reports / artifacts | `research.read_report`, `research.read_release_candidate` | 1583/1851 | 1294 / 289 / 0 / 261 / 7 / 0 | RUN_EXPOSURE_LEDGER | RUN | SECTION_CONTINUATION | — |
+| **total** | 17 research read tools + `draft.read` | **9 945 / 12 378** | 7 867 / 2 078 / 8 / 2 261 / 163 / 1 · UNCLASSIFIED 0 | | | | |
+
+Reading the low rows honestly: `alpha_source_version` is 0 reachable because the registry list needs a Portal user (BR-20, `research.read_alpha` answers `NOT_AVAILABLE_IN_PROCESS`) and source bytes are not published (GAP-A2-09); `runtime_capabilities` is mostly the atlas (Portal user) and run-setup options (controller-private, BR-65); `data_requested_spec` is mostly the dataset index (an HTTP proxy with no in-process service) and the requested spec is one opaque external `$ref` (GAP-A2-02). Each of those operations has its typed state and basis in `RAG_OPERATION_STATES`; the minimum producer changes are the BR-20 / BR-64 / BR-65 proposals C4 consolidates.
+
+### 6.2 Prompt coverage
+
+| task kind | groups reached by the tool subset | share |
+|---|---|---|
+| CHAT, ANALYSIS, AUTHORING, EXPERIMENT | all twelve | 12/12 |
+| REVIEW | data_requested_spec, evidence_claims, compare_lineage (the REVIEW scope-only subset) | 3/12 |
+
+"Reached" means the subset offers a tool of the group; whether the tool can answer in-process is the retrieval layer (for example `research.read_alpha` is offered but answers `NOT_AVAILABLE_IN_PROCESS`). Values reach a model only as tool results (`UNTRUSTED_TOOL_OUTPUT`), never in a stable block.
+
+## 7. Research reasoning and diagnostic retrieval (A: §4.2, S11-C1)
+
+`apps/control-api/src/ai-native/context/reasoning.ts` is the pipeline resolve scope → structured retrieval plan → comparability check → evidence pack → hypothesis verdict, pure and deterministic:
+
+- scope: only pinned RUN / ALPHA refs are in scope; anything else is listed unresolved with its reason (`RUN_NOT_PINNED`, `BASELINE_NOT_PINNED`, `ALPHA_NOT_PINNED`);
+- retrieval: every plan includes failed runs, rejected / deprioritised candidates and contradicting evidence, never claims complete history, and plans only operations a tool reads in-process (a `PROTECTED_PRODUCER` operation becomes a typed absence the answer must state);
+- comparability: nine axes (dataset, symbols, timeframe, window, costs, engine release, lane, protocol, parameters); an unintended difference is `NOT_COMPARABLE`, a missing axis `UNKNOWN`;
+- evidence pack: supports / contradicts count only for present evidence of the pack's scope at a read revision; pending stays `PENDING`; a test not run for budget is `UNTESTED_BUDGET` and the verdict is `UNTESTED`, never contradicted or false.
+
+The diagnostic cases of A: §4.2 are expected source / field sets in `packages/contracts/ai-native/evals/diagnostic-retrieval.v1.json`, checked by `test/ai-native-s11-c1.spec.ts › A: §4.2 diagnostic retrieval` (every expected field exists in this manifest; every planned tool is in the asking task kind's subset; the registry's `diagnostics` column names exactly the groups each case reads):
+
+| id | question | sources | typed absences | must not conclude |
+|---|---|---|---|---|
+| DR-01 | why is the new version better | list_runs, read_lineage, read_compare, read_run_spec, read_evidence | source bytes NOT_PUBLISHED | an improvement before the specs are compared |
+| DR-02 | cost or signal | read_evidence (fees, funding, metrics), read_evidence_bundle (turnover), read_run_spec, read_compare | funding_total NOT_PUBLISHED | a funding-adjusted or gross return computed here |
+| DR-03 | no fills: sizing, timing or logic | read_evidence (fills, orders), read_replay (rejected orders, native record kinds), read_run_spec, list_runs | audited_fills, route_ledger NOT_PUBLISHED | fills inferred from targets |
+| DR-04 | parameter sensitivity | read_search (trials, importance, interactions), read_freeze (plateau), read_split (fold selections), read_evidence_bundle (fold verdicts) | — | robustness from the selected trial alone |
+| DR-05 | the discriminating next test | read_capabilities (journey), read_lineage, read_run_spec, read_split, list_runs | run-setup options PROTECTED_PRODUCER | a walk-forward by default, a window the platform did not suggest |
+
+Model quality on these questions (which tool the model actually calls, the narrative) is `NOT_RUN` and stays a live-provider row (A: §10.3).
+
+## 8. Changes in this refresh and gap status
+
+- mapping_version 0.4.0 at source commit 4fd147ee: rebuilt with `tools/build_manifest.py … --mapping-version 0.4.0 --expect-files 23 --keep-evaluation-cases`; 0 of 12 378 field rows changed (the research contracts are unchanged since 7818d563); the 52 evaluation cases are carried; `retrieval_coverage` added. Manifest sha256-16 `b433b431840dbc9c`, 12 651 lines. `RAG_COVERAGE_REPORT.md` regenerated by the unchanged generator (`--check` OK).
+- GAP-A2-15 (evaluation cases) stays addressed; S11-C1 adds the 5 diagnostic retrieval cases and 18 pack eval cases (`pack-evals.v1.json`).
+- GAP-A2-19 (read operations without a tool) is now typed in code: every manifest operation is read by a tool or carries one `RAG_OPERATION_STATES` entry with its basis (the spec fails on an operation with neither).
+- GAP-A2-01, -03, -04, -07, -08, -09, -12, -18, -20 are producer changes (PROTECTED_PRODUCER / NOT_PUBLISHED); they stay PROPOSAL rows (C4 `UPSTREAM_PROPOSALS.md`). Nothing reads a protected table; nothing computes an unpublished financial field.

@@ -1,0 +1,86 @@
+# BACKUP_RESTORE_DRILL_BR110 · ai_native schema backup / restore drill runbook (S11-C3)
+
+```text
+status:     PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25)
+authority:  IMPL INTEGRATION_GAPS BR-110 ; A: §7.1 vận hành ; S9-D1 runbook
+schema:     ai_native · 67 tables · 21 functions (all schema-qualified ai_native.*) · 50 BEFORE INSERT guard triggers · 55 BEFORE UPDATE OR DELETE append-only triggers
+            (counted from apps/control-api/migrations/*ai-native*.sql, 18 files, up to 1723680000162)
+outside:    53 FKs → public.workspaces, 1 FK → public.portal_users ; 30 GRANT … TO portal_research_runtime ; no CREATE EXTENSION
+```
+
+This is a drill: dump the schema, restore it into a **disposable** database, and prove the copy matches. It never restores over a live database. A real disaster restore is a separate, owner-approved procedure.
+
+## 0. Preconditions (each one is a Q-ACCESS item until granted)
+
+1. **Client tools.** `pg_dump`, `pg_restore` and `psql` at the server's major version (`SELECT version();`). Check with `pg_dump --version`.
+2. **Read role for the source.** It must be able to read every ai_native table. Dumping RLS tables needs a role with `BYPASSRLS` or ownership; without it, `pg_dump` fails rather than dumping a partial copy. The DSN comes from the operator's environment (`$SRC_DSN`) and is never written to a file or pasted into a ticket.
+3. **Disposable target database.** `$DRILL_DSN`, with a superuser available for the restore step.
+4. **Disk** for one custom-format dump (`-Fc`, compressed).
+
+## 1. Snapshot facts before the dump (source, read only)
+
+```sql
+-- one row per table: exact row counts (run in a REPEATABLE READ transaction so they match the dump's snapshot as closely as possible)
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT format('SELECT %L AS t, count(*) FROM ai_native.%I', tablename, tablename) FROM pg_tables WHERE schemaname = 'ai_native' ORDER BY 1 \gexec
+COMMIT;
+SELECT count(*) FROM pg_tables WHERE schemaname = 'ai_native';                                   -- expect 67
+SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'ai_native' AND NOT t.tgisinternal;                                           -- expect 105
+SELECT name, run_on FROM pgmigrations WHERE name LIKE '%ai-native%' ORDER BY run_on;             -- node-pg-migrate ledger
+```
+
+Save the output as `before.txt`. It holds counts only, no row content.
+
+## 2. Dump
+
+```bash
+pg_dump "$SRC_DSN" -n ai_native -Fc --no-owner --no-privileges -f ai_native_$(date -u +%Y%m%dT%H%M%SZ).dump
+pg_restore -l ai_native_*.dump | grep -c 'TABLE DATA'                                            # expect 67
+sha256sum ai_native_*.dump > ai_native.dump.sha256
+```
+
+- `-n ai_native` dumps the schema, its 21 functions, triggers, policies and data. It does **not** dump `public.workspaces`, `public.portal_users` or the `pgmigrations` ledger rows.
+- Ownership and grants are left out on purpose: the drill target re-grants them in step 4.
+- The dump contains workspace data (messages, drafts, receipts). Treat it as secret: keep it on the operator host, encrypt it at rest, and delete it after the drill.
+
+## 3. Restore into the disposable target
+
+The 54 cross-schema FKs need their referenced rows. Run the steps in this order:
+
+```bash
+# 3a. the referenced public tables (structure + the rows the FKs point at), from the same source
+pg_dump "$SRC_DSN" -t public.workspaces -t public.portal_users -Fc --no-owner --no-privileges -f public_refs.dump
+pg_restore -d "$DRILL_DSN" --no-owner --no-privileges public_refs.dump
+# 3b. the role the grants name (if the drill keeps privileges; otherwise skip)
+psql "$DRILL_DSN" -c "DO \$\$ BEGIN CREATE ROLE portal_research_runtime NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;"
+# 3c. the schema; triggers off while data loads (append-only / guard triggers would refuse COPY-time checks), superuser only
+pg_restore -d "$DRILL_DSN" --no-owner --no-privileges --disable-triggers --exit-on-error ai_native_*.dump
+```
+
+- **Why `--disable-triggers`:** the 50 BEFORE INSERT guards check cross-row invariants at insert time, and the restore order is not the order the application wrote in.
+- It needs a superuser. Without one, the restore fails loudly (`--exit-on-error`); it never half-loads.
+- Triggers are re-enabled when the restore finishes.
+
+## 4. Verify (target)
+
+1. Repeat the step 1 queries on `$DRILL_DSN` and save `after.txt`. `diff before.txt after.txt` must be empty, apart from the `pgmigrations` rows, which are not dumped.
+2. Constraints hold:
+   ```sql
+   SELECT conname FROM pg_constraint WHERE connamespace = 'ai_native'::regnamespace AND NOT convalidated;   -- expect none
+   ```
+3. Append-only still bites: on one table, an `UPDATE … WHERE false` must succeed (0 rows), and an `UPDATE` of a real row must raise the trigger error. Use a throwaway transaction and roll back.
+4. Read check: point a control-api at the drill DB (no traffic, flag `FEATURE_AI_NATIVE=true`) and `GET` one session snapshot and one analysis receipt. Their ETags must equal the source's, because digests are content-derived. This step needs a cell (Q-ACCESS).
+5. Drop the drill database and delete the dump files. Record the dump sha256, the counts diff and the time each step took.
+
+## 5. What is not covered
+
+- **Artifacts.** Bytes under `AI_NATIVE_ARTIFACT_ROOT` are files, not rows. Back them up with the volume backup. The manifest rows hold their digests, so a restore can be verified with `sha256sum` against `ai_native.artifact_manifests`.
+- **Point-in-time recovery** (WAL archiving) belongs to the platform owner, not this drill.
+- **Restoring over a live database** is not covered at all.
+
+## 6. Status
+
+- NOT_RUN. No pg client tools are on the server, and no cell database is granted to this lane.
+- Owner: Q-ACCESS (Bobby / platform) for tools and a disposable DB.
+- After the first run, record the drill evidence under BR-110 and flip the row.
