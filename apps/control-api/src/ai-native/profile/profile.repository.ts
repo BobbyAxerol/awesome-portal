@@ -154,6 +154,10 @@ export interface AiNativeProfileTx {
   recordsOfRuns(workspaceId: string, kind: ProfileRecordKind, runIds: readonly string[], limit: number): Promise<ProfileRecordRow[]>;
   /** Exposures of the actor's own sessions in the workspace whose ref names one of `runIds`; newest first. */
   exposuresOfRuns(workspaceId: string, ownerUserId: string, runIds: readonly string[], limit: number): Promise<ExposureRow[]>;
+
+  /* S9-F12 (BR-32, F5-28): read receipts persisted in the session's event log, read inside the record write transaction. */
+  /** The `READ_RECEIPT` / `EVIDENCE` cards of the session's persisted `tool.call.completed` events whose `read_at_utc_ms` is one of `readAtUtcMs` (≤ 64, verbatim). */
+  persistedReceiptCards(sessionId: string, readAtUtcMs: readonly number[]): Promise<Array<Record<string, unknown>>>;
 }
 
 export interface AiNativeProfileStore {
@@ -189,6 +193,7 @@ const P = {
   relations: "ai_native.research_relations",
   sessions: "ai_native.sessions",
   context: "ai_native.session_context",
+  events: "ai_native.events", // S9-F12 (BR-32): read only, the receipt cards of a cited session
   receipts: "ai_native.command_receipts",
   audit: "ai_native.audit_log",
 } as const;
@@ -517,6 +522,19 @@ export class AiNativeProfileRepository implements AiNativeProfileStore {
             ORDER BY e.delivered_at_utc_ms DESC, e.exposure_id DESC LIMIT $4`,
           [workspaceId, ownerUserId, [...runIds], limit],
         )).map(exposureFromDb);
+      },
+
+      // S9-F12 (BR-32, F5-28): JSON numbers compare as their text form, so no cast can fail on a stored payload.
+      persistedReceiptCards: async (sessionId, readAtUtcMs) => {
+        if (readAtUtcMs.length === 0) return [];
+        return (await many(
+          `SELECT payload->'card' AS card FROM ${P.events}
+            WHERE session_id = $1 AND type = 'tool.call.completed'
+              AND payload->'card'->>'kind' IN ('READ_RECEIPT', 'EVIDENCE')
+              AND payload->'card'->>'read_at_utc_ms' = ANY($2::text[])
+            ORDER BY sequence ASC LIMIT 64`,
+          [sessionId, readAtUtcMs.map((value) => String(value))],
+        )).map((row) => json<Record<string, unknown>>(row.card));
       },
     };
   }

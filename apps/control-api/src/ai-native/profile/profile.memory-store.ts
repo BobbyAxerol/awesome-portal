@@ -41,6 +41,8 @@ interface ProfileMemoryState {
   relations?: ResearchRelationRow[];
   /** Test seed of migration 153's relation target guard: draft ids per workspace (`workspace\u0000draft`). */
   drafts?: string[];
+  /* S9-F12 (BR-32): the cards of persisted `tool.call.completed` events per session, in append order. */
+  cards?: Array<{ session_id: string; card: Record<string, unknown> }>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -63,6 +65,11 @@ export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
 
   addExposure(row: ExposureRow): void {
     this.state.exposures.push(clone(row));
+  }
+
+  /** S9-F12 (BR-32): seed the card of a persisted `tool.call.completed` event of a session. */
+  addSessionCard(sessionId: string, card: Record<string, unknown>): void {
+    (this.state.cards ??= []).push({ session_id: sessionId, card: clone(card) });
   }
 
   /** S7-B1: seed a draft for migration 153's relation target guard. */
@@ -204,6 +211,13 @@ export class AiNativeProfileMemoryStore implements AiNativeProfileStore {
           .filter((row) => row.ref.run_id !== undefined && runIds.includes(row.ref.run_id))
           .sort((left, right) => right.delivered_at_utc_ms - left.delivered_at_utc_ms || (right.exposure_id > left.exposure_id ? 1 : -1))
           .slice(0, limit)),
+      // S9-F12 (BR-32, F5-28): the same filter as the PostgreSQL statement.
+      persistedReceiptCards: async (sessionId, readAtUtcMs) =>
+        clone((s().cards ?? [])
+          .filter((item) => item.session_id === sessionId)
+          .map((item) => item.card)
+          .filter((card) => (card.kind === "READ_RECEIPT" || card.kind === "EVIDENCE") && readAtUtcMs.includes(card.read_at_utc_ms as number))
+          .slice(0, 64)),
     };
   }
 }

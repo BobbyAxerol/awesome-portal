@@ -240,11 +240,17 @@ function recoverBefore() {
   return { rec, admitted, valid, unknown, detail, plan: s6PlanOf(rec) };
 }
 
+// S9-F12 (F12-A1-7): fixture ids of the contract's shape `<prefix>_[a-z2-7]{20}` (24 characters); they were 23.
+const RECONCILE_ID = (n: number) => `rcl_batchscreenaaaaaaaa${String.fromCharCode(97 + n)}`;
+const REMAINING_APPROVAL_ID = "apv_screenremainingaaaaa";
+const REMAINING_COMMAND_ID = "cmd_screenremainingaaaaa";
+// end S9-F12
+
 function reconcileAnswer(command: AiNativeCommandSummary, answer: "FOUND" | "UNKNOWN", n: number): AiNativeCommandReconcileResult {
   return {
     schema_version: "ai_native.command_reconcile.v1",
     reconcile: {
-      reconcile_id: `rcl_batchscreenaaaaaaa${String.fromCharCode(97 + n)}`,
+      reconcile_id: RECONCILE_ID(n), // S9-F12
       command_id: command.command_id,
       method: answer === "FOUND" ? "SAME_INTENT_REPLAY" : "COMMAND_LOOKUP",
       answer,
@@ -260,6 +266,17 @@ function reconcileAnswer(command: AiNativeCommandSummary, answer: "FOUND" | "UNK
 }
 
 /* ------------------------------------------------------------ pure parts */
+
+// S9-F12 (F12-A1-7)
+describe("04 batch fixture ids", () => {
+  it("match the contract id patterns (`^rcl_|apv_|cmd_[a-z2-7]{20}$`, `^ainl\\.cmd_…`)", () => {
+    for (let n = 0; n < 26; n += 1) expect(RECONCILE_ID(n)).toMatch(/^rcl_[a-z2-7]{20}$/);
+    expect(REMAINING_APPROVAL_ID).toMatch(/^apv_[a-z2-7]{20}$/);
+    expect(REMAINING_COMMAND_ID).toMatch(/^cmd_[a-z2-7]{20}$/);
+    expect(`ainl.${REMAINING_COMMAND_ID}`).toMatch(/^ainl\.cmd_[a-z2-7]{20}$/);
+  });
+});
+// end S9-F12
 
 describe("04 batch selectors", () => {
   it("never double-counts: seven parts sum to planned, extra parts only when non-zero (04-A13, D-13)", () => {
@@ -435,9 +452,9 @@ describe("04 batch", () => {
         return json(201, remaining);
       }
       if (path === `/experiments/${rec.experiment.experiment_id}/approvals`) {
-        const approval: AiNativeApproval = { ...rec.approvals[0], approval_id: "apv_screenremainingaaaa", plan_revision_id: remaining.plan_revision_id, node_ids: body?.node_ids as string[], effective: "VALID" };
+        const approval: AiNativeApproval = { ...rec.approvals[0], approval_id: REMAINING_APPROVAL_ID /* S9-F12 */, plan_revision_id: remaining.plan_revision_id, node_ids: body?.node_ids as string[], effective: "VALID" };
         const bw1 = remaining.nodes.find((node) => node.node_key === "b.w1") as AiNativePlanRevision["nodes"][number];
-        const command: AiNativeCommandSummary = { ...admitted, command_id: "cmd_screenremainingaaaa", node_id: bw1.node_id, approval_id: approval.approval_id, client_intent_id: "ainl.cmd_screenremainingaaaa", state: "READY", seq: 1, run_id: null, link_verified: false, next_action_ids: [] };
+        const command: AiNativeCommandSummary = { ...admitted, command_id: REMAINING_COMMAND_ID /* S9-F12 */, node_id: bw1.node_id, approval_id: approval.approval_id, client_intent_id: `ainl.${REMAINING_COMMAND_ID}`, state: "READY", seq: 1, run_id: null, link_verified: false, next_action_ids: [] };
         state.detail = { ...state.detail, approvals: [...rec.approvals, approval], commands: [admitted, command], head_nodes: (state.detail.head_nodes ?? []).map((node) => (node.node_id === bw1.node_id ? { ...node, state: "READY", command } : node.disposition === "EXECUTE" ? { ...node, state: "READY" } : node)), etag: "\"s6-reapproved\"" };
         return json(202, { schema_version: "ai_native.approval_receipt.v1", label: "202 · dispatch intent · not a run", approval, command, run: null, dispatch: { outcome: "NOT_STARTED", reason_code: null }, replayed: false, batch: { executable_nodes: 3, dispatched_node_ids: [], deferred: [] } });
       }

@@ -145,6 +145,14 @@ const present = (runId: string, revision: string, value = "0.031") =>
   ({ state: "PRESENT" as const, metric_id: "NET_RETURN_FRACTION", value_decimal: value, unit: "FRACTION", evidence_ref: ref(runId, revision) });
 const runRef = (runId: string, readAt: number | null = 1_791_000_000_001): AiNativeProfileRef =>
   ({ operation_id: "researchEvidenceHubGetV1", ref: { run_id: runId, lane: "HISTORICAL" }, receipt_read_at_utc_ms: readAt });
+// S9-F12 (BR-32): with the readout flag a lesson's read time must be a receipt its session persisted; the default lesson session holds one per run.
+const LESSON_SESSION = "ses_lessonreceiptsaaaaaa";
+function seedLessonReceipts(profiles: AiNativeProfileMemoryStore, sessionId: string): void {
+  for (const runId of [RUN_A_W1, RUN_A_W2, RUN_A_W3, RUN_B_W2, RUN_B_W3]) {
+    profiles.addSessionCard(sessionId, { kind: "READ_RECEIPT", operation_id: "researchEvidenceHubGetV1", group: "evidence_claims", source_kind: "FIXTURE",
+      ref: { run_id: runId, lane: "HISTORICAL" }, read_at_utc_ms: 1_791_000_000_001, complete: true, continuation: null, truncated: false });
+  }
+}
 
 class StubRegistrations implements AiNativeDraftRegistrationLookup {
   byDigestMap = new Map<string, DraftRegistrationFacts>();
@@ -242,6 +250,8 @@ function harness(options: { readout?: boolean; reviews?: boolean } = {}) {
     drafts.addMember(WS, member);
   }
   const store = new AiNativeMemoryTablesMemoryStore(sessions, profiles, experiments);
+  profiles.addSession({ session_id: LESSON_SESSION, workspace_id: WS, owner_user_id: USER }); // S9-F12 (BR-32)
+  seedLessonReceipts(profiles, LESSON_SESSION);
   const clock = new StepClock();
   const fanout = new AiNativeEventsFanout();
   const config = {
@@ -273,6 +283,7 @@ async function newSession(h: Harness, pins: AiNativeContextRef[] = [{ ref_kind: 
   const created = await h.sessionService.create({ actorUserId: USER }, { workspace_id: WS, mode: "BUILD", initial_context: { refs: pins }, idempotency_key: key() }, WS);
   const sessionId = created.session.session_id;
   h.profiles.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER, pinned_refs: pins });
+  seedLessonReceipts(h.profiles, sessionId); // S9-F12 (BR-32)
   h.experiments.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER });
   h.drafts.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER });
   return sessionId;
@@ -338,7 +349,7 @@ async function rejection(promise: Promise<unknown>): Promise<AiNativeError> {
 }
 
 const observationBody = (over: Partial<contract.AiNativeObservationCreateRequest> = {}): contract.AiNativeObservationCreateRequest => ({
-  alpha_id: ALPHA_ID, run_id: RUN_A_W1, session_id: null, assertion: "Net return of a.w1 is 3.1 %.", value: present(RUN_A_W1, REV_1), method: "Evidence Hub read",
+  alpha_id: ALPHA_ID, run_id: RUN_A_W1, session_id: LESSON_SESSION /* S9-F12 (BR-32) */, assertion: "Net return of a.w1 is 3.1 %.", value: present(RUN_A_W1, REV_1), method: "Evidence Hub read",
   scope: { lane: "HISTORICAL", window: "w1", fold: null }, refs: [runRef(RUN_A_W1)], ...over,
 });
 
@@ -771,7 +782,7 @@ describe("S7-B1 · profile widenings (DX-205, DX-207…DX-209, DX-212)", () => {
     const h = harness();
     const sessionId = await newSession(h);
     const mine = await h.profilesService.createObservation({ actorUserId: USER }, WS, observationBody({ value: null }));
-    const theirs = await h.profilesService.createObservation({ actorUserId: PEER }, WS, observationBody({ value: null, assertion: "Peer note." }));
+    const theirs = await h.profilesService.createObservation({ actorUserId: PEER }, WS, observationBody({ value: null, assertion: "Peer note.", session_id: null /* S9-F12: not the peer's session */ }));
     await persistCard(h, sessionId, evidenceCard(RUN_A_W1, REV_1));
     const agent = await h.proposals.proposeObservation(toolScope(sessionId), { alpha_id: ALPHA_ID, observation: obs({ value: null }) });
     const retraction = await h.profilesService.retractRecord({ actorUserId: USER }, WS, mine.record_id, { reason: "duplicate", idempotency_key: key() });

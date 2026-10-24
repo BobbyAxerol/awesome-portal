@@ -1934,6 +1934,15 @@ export const AiNativeProfileRefSchema = z.object({
   receipt_read_at_utc_ms: UtcMsSchema.nullable(),
 }).strict();
 
+// S9-F12 (F5-36, BR-35 residual): the C06 `evidence_ref` grammar `<run>@<revision or UNREVISIONED>#<lane>/<registry>/<metric>`
+// (the form `AN/context/readers/evidence.ts` publishes and `memory.ports.ts` parses). It is checked on a new observation write
+// while FEATURE_AI_NATIVE_READOUT is on (400 AI_NATIVE_PROFILE_INVALID); a stored row is read with the S2 bound below, so old
+// rows stay readable. Longest published shape: 37 (run) + 70 (p13r1_ revision) + 14 (lane) + 15 (registry) + 4 separators =
+// 140 characters, leaving 60 for the metric id inside the 200 bound.
+export const AI_NATIVE_EVIDENCE_REF_PATTERN =
+  "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}@[A-Za-z0-9_]{1,200}#(HISTORICAL|CURRENT_SOURCE)/(metrics|oos_performance)/[A-Za-z0-9_.:-]{1,160}$";
+export const AiNativeEvidenceRefSchema = z.string().min(1).max(200).regex(new RegExp(AI_NATIVE_EVIDENCE_REF_PATTERN));
+
 /** V11 §27.7 C06: a sourced decimal string, never a parsed number; `"0"` is a valid PRESENT value. */
 export const AiNativeEvidenceValuePresentSchema = z.object({
   state: z.literal("PRESENT"),

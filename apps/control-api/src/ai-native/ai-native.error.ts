@@ -13,7 +13,9 @@ export type AiNativeErrorStatus = 400 | 403 | 404 | 409 | 503
   /* S2-B3: typed record guards (unsourced value, insufficient evidence, unresolvable ref). */
   | 422
   /* S4-B1 (DX-112): a draft source above 262 144 UTF-8 bytes (`DRAFT_SOURCE_TOO_LARGE`). */
-  | 413;
+  | 413
+  /* S9-F12 (BR-58, F7-07): an upstream bad gateway keeps its status; `details.native_status` carries it too. */
+  | 502;
 
 export class AiNativeError extends Error {
   constructor(

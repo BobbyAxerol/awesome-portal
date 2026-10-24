@@ -71,6 +71,10 @@ export const REASON_QUOTA = "approved · JIT 503 · retry after TTL";
 export const REASON_UNKNOWN = "approved · submit outcome unknown · reconcile first";
 export const REASON_REJECTED = "approved · run blocked · prepare the experiment again";
 export const REASON_MISMATCH = "approved · run link mismatch · read Details";
+// S9-F12 (F12-A1-6): a command state this client does not know; the raw state is in the Details drawer only.
+export const UNSUPPORTED_COMMAND = "unknown state · not supported by this client";
+export const REASON_UNSUPPORTED = "the command is in a state this client does not know · read Details · nothing is sent from here";
+// end S9-F12
 export const REASON_INCOMPLETE = "PLAN_INCOMPLETE · resolve the missing inputs";
 export const REASON_COMPILING = "checking the plan · one compile per click";
 export const REASON_APPROVING = "approving · one request per click";
@@ -110,6 +114,7 @@ export const NEXT = {
   rejected: "Next: Prepare experiment again → new revision",
   expired: "Next: Prepare experiment again → new revision",
   mismatch: "Next: read Details · no automatic action",
+  unsupported: "Next: read Details · this client does not know the command state · no automatic action", // S9-F12
 } as const;
 
 /** Q-08 timings (the poll backs off 2 s → 10 s; reconcile tries 2 s, 5 s, 15 s). Mutable only so tests can shorten them. */
@@ -146,7 +151,8 @@ export function runLabel(runId: string, runtime: string | null | undefined): str
 
 /* ------------------------------------------------------------- the view */
 
-export type VerifyView = "cold" | "draft" | "incomplete" | "review" | "intent" | "running" | "quota" | "unknown" | "rejected" | "expired" | "mismatch";
+export type VerifyView = "cold" | "draft" | "incomplete" | "review" | "intent" | "running" | "quota" | "unknown" | "rejected" | "expired" | "mismatch"
+  | "unsupported"; // S9-F12 (F12-A1-6): a command state this client does not know
 
 /** Command state → view (exhaustive; an approval that expired before dispatch overrides READY / WAITING_RESOURCE). */
 const COMMAND_VIEW: Record<AiNativeCommandState, VerifyView> = {
@@ -179,7 +185,7 @@ const COMMAND_SETTLED: Record<AiNativeCommandState, boolean> = {
 };
 
 export function commandView(state: string): VerifyView {
-  return (COMMAND_VIEW as Record<string, VerifyView>)[state] ?? "mismatch";
+  return (COMMAND_VIEW as Record<string, VerifyView>)[state] ?? "unsupported"; // S9-F12 (F12-A1-6): was "mismatch"
 }
 
 // S5-A1 F2 #1 (DX-160): the server settles an expired, never-sent command to FAILED_BEFORE_ADMISSION `APPROVAL_EXPIRED` on any read.
@@ -282,6 +288,7 @@ const CHIP: Record<VerifyView, { label: string; tone: ChipTone; title: string }>
   rejected: { label: "run blocked", tone: "red", title: "last Activity row · refused before admission · native code verbatim" },
   expired: { label: "approval expired", tone: "gold", title: "last Activity row · the approval expired before dispatch" },
   mismatch: { label: "run link mismatch", tone: "red", title: "last Activity row · the linked run does not match the plan" },
+  unsupported: { label: UNSUPPORTED_COMMAND, tone: "grey", title: "last Activity row · a command state this client does not know · the server's value is in Details" }, // S9-F12
 };
 
 export function headerChip(view: VerifyView): { label: string; tone: ChipTone; title: string } {
@@ -349,6 +356,8 @@ export function ctaModel(input: {
       return approve(false, "APPROVAL_EXPIRED · Prepare experiment again · new revision");
     case "mismatch":
       return approve(false, REASON_MISMATCH);
+    case "unsupported": // S9-F12
+      return approve(false, REASON_UNSUPPORTED);
   }
 }
 
@@ -507,6 +516,9 @@ export function stageChips(input: {
     case "mismatch":
       chips.push(run("run blocked", "red", `run · ${runId ? runLabel(runId, input.runtime) : "run id not published"} · RUN_LINK_MISMATCH · no automatic action`));
       break;
+    case "unsupported": // S9-F12 (F12-A1-6)
+      chips.push(run(`run · ${UNSUPPORTED_COMMAND}`, "grey", `run · ${UNSUPPORTED_COMMAND} · the server's value is in Details · no automatic action`));
+      break;
     case "expired":
       /* S5-A1 F2 #1: nothing was sent, so nothing was blocked by the run authority. */
       chips.push(run("run · not sent", "grey", `run · not attempted — ${command?.reason_code ?? APPROVAL_EXPIRED_CODE} · nothing was sent`));
@@ -598,6 +610,12 @@ export function resultRows(input: {
           : { k: "reconcile", v: "NOT_RUN", note: "reconcile with the run source before any retry", absent: true },
       ];
     }
+    case "unsupported": // S9-F12 (F12-A1-6)
+      return [
+        { k: "command", v: UNSUPPORTED_COMMAND, note: "the server's value is in Details · no automatic action", absent: true, title: "a command state this client does not know" },
+        preflight,
+        { k: "run_id", v: command?.run_id ?? "UNBOUND", note: command?.run_id ? "from the run authority receipt" : "not linked", absent: !command?.run_id, title: command?.run_id ? undefined : NOSEL },
+      ];
     case "rejected":
       return [
         { k: "run", v: `${outcome?.native_status ?? "status not published"} ${outcome?.native_code ?? command?.reason_code ?? "code not published"}`, note: outcome?.native_message ?? "", absent: false, tone: "red" },

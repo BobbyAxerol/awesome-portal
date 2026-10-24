@@ -524,6 +524,15 @@ describe("05 accessibility", () => {
     expect(unnamed).toEqual([]);
   });
 
+  // S9-F12 (PV13 r1): 01 / 02 exist without a cold entry; truncated inspector values carry a title.
+  it("words session-only steps as opening from a session and titles the bar inspector values", async () => {
+    await openView("historical");
+    const steps = screen.getByRole("navigation", { name: "AI Native focus" });
+    expect(steps.textContent).not.toMatch(/no screen yet/);
+    expect(within(steps).getByTitle("02 Write Indicator · opens from a session")).toBeTruthy();
+    expect(screen.getByTitle("hover a bar · no bars read")).toBeTruthy();
+  });
+
   it("uses no tab order, no scrolling focus and no raw colour in the 05 sources", () => {
     const root = join(process.cwd(), "src", "features", "ai-native");
     for (const file of ["screens/ReadResults.tsx", "screens/ReceiptCard.tsx", "screens/ProfileRecords.tsx", "shell/Drawer.tsx", "state/readResults.ts"]) {

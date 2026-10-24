@@ -84,6 +84,8 @@ export const PROVIDER_TEXT = {
   retryLabel: "Retry turn",
   retryDoes: "new attempt of the same turn · your message is not sent again · the same provider profile, no fallback",
   retryAbsent: "the session has not offered a retry for this turn yet",
+  /** S9-F12 (F11-01): the screen's recover card, when the consent card owns the one Retry. */
+  retryOnConsentCard: "Retry is on the consent card · it appears there once the data classes are allowed",
   /** `[SUY RA]` drawer typed absences. */
   readingCapabilities: "reading provider capabilities…",
   readingConsents: "reading consents…",

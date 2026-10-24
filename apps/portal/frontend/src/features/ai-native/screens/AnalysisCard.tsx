@@ -89,6 +89,7 @@ import {
 import { LESSON_NO_ALPHA } from "../state/readResults";
 import { closedReason } from "./InteractionCard";
 import { Kv } from "./StartResearch";
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
 
 /** Rows of a table shown in one view; the rest stay in the artifact (and the page cursor). */
 export const TABLE_VIEW_ROWS = 200;
@@ -387,29 +388,33 @@ function ArtifactTable({ columns, rows, source }: { columns: readonly string[]; 
   const shown = rows.slice(0, TABLE_VIEW_ROWS);
   return (
     <div role="group" aria-label="artifact table" className="an-artifact-table">
-      <table className="an-table mono">
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column}>{column}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((row, index) => (
-            <tr key={index}>
-              {columns.map((column) => {
-                const cell = /forward|return/.test(column) ? forwardText(row, column, source) : column === "t_utc_ms" && typeof row[column] === "number" ? { text: `${row[column]} · ${utcText(row[column] as number)}`, absent: false } : cellText(row[column]);
-                return (
-                  <td key={column} className={cell.absent ? "an-absent" : undefined} title={column === "intrabar_order" && row[column] === INTRABAR_UNKNOWN ? "intrabar order unknown · not assumed" : undefined}>
-                    {cell.text}
-                  </td>
-                );
-              })}
+      {/* S9-F12 (F12-A1-3): the box scrolls (280 px cap); its open disclosure's summary is the native control inside it (keyboard scroll, axe scrollable-region-focusable), never a tab-order attribute. */}
+      <details open className="an-artifact-details">
+        <summary className="mono an-note">artifact table</summary>
+        <table className="an-table mono">
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column}>{column}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.map((row, index) => (
+              <tr key={index}>
+                {columns.map((column) => {
+                  const cell = /forward|return/.test(column) ? forwardText(row, column, source) : column === "t_utc_ms" && typeof row[column] === "number" ? { text: `${row[column]} · ${utcText(row[column] as number)}`, absent: false } : cellText(row[column]);
+                  return (
+                    <td key={column} className={cell.absent ? "an-absent" : undefined} title={column === "intrabar_order" && row[column] === INTRABAR_UNKNOWN ? "intrabar order unknown · not assumed" : undefined}>
+                      {cell.text}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
       {rows.length > shown.length ? (
         <span className="mono an-note">
           {shown.length} of {rows.length} rows shown here · the rest stay in the artifact
@@ -762,7 +767,7 @@ function AnalysisLessonForm({
         </div>
       ) : null}
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="submit" className="an-btn primary" disabled={saving} aria-busy={saving || undefined}>
+        <button type="submit" className="an-btn primary" disabled={saving} title={saving ? LOCAL_DISABLED_REASON.pending : undefined} aria-busy={saving || undefined}>
           Record observation
         </button>
       </div>

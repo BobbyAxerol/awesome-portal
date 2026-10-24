@@ -21,6 +21,7 @@ import { AgentGateway } from "./agent-gateway";
 
 export const AI_NATIVE_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_OUTBOX_SWEEP_MS = 5_000;
+/** Rows claimed per pass; S9-F12 (F12-L1-01): also the most rows one process holds, so the cap of turns in flight. */
 const CLAIM_BATCH = 4;
 
 @Injectable()
@@ -28,6 +29,8 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
   private readonly logger = new Logger("AiNativeTurnWorker");
   private running: Promise<number> | null = null;
   private again = false;
+  /** S9-F12 (F12-L1-01): wakes the running pass when a write kicks the worker; null between passes. */
+  private wake: (() => void) | null = null;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -57,29 +60,72 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
   drain(): Promise<number> {
     if (this.running) {
       this.again = true;
+      this.wake?.(); // S9-F12 (F12-L1-01): a send that commits while turns run is claimed at once, not after them.
       return this.running;
     }
     this.running = (async () => {
-      let processed = 0;
       try {
-        do {
-          this.again = false;
-          for (;;) {
-            const now = this.clock.now();
-            const claimed = await this.store.withSystem((tx) => tx.claimOutbox(CLAIM_BATCH, now - AI_NATIVE_OUTBOX_LEASE_MS, now));
-            if (claimed.length === 0) break;
-            for (const row of claimed) {
-              await this.gateway.process(row);
-              await this.store.withSystem((tx) => tx.ackOutbox(row.outbox_id, this.clock.now()));
-              processed += 1;
-            }
-          }
-        } while (this.again);
+        return await this.pump(); // S9-F12 (F12-L1-01)
       } finally {
         this.running = null;
+        this.wake = null;
       }
-      return processed;
     })();
     return this.running;
+  }
+
+  /**
+   * S9-F12 (F12-L1-01, FINDING-L1-01): at most `CLAIM_BATCH` rows are held at
+   * once (so at most that many turns in flight per process); every free slot
+   * is claimed again as soon as a row settles or a write kicks the worker.
+   * Rows of one session run serially in claim order on one lane; lanes of
+   * different sessions run concurrently; each row is acked after its own
+   * turn. A row this pass already holds is never processed twice (its lease
+   * renewed by a re-claim is ignored). A failed row stops its own lane (it and
+   * the rest of that lane stay unacked for the lease), no new row is claimed,
+   * the other lanes finish, then the drain rejects as before. No executor, no
+   * timer: the loop waits only on its own lanes and on `kick`.
+   */
+  private async pump(): Promise<number> {
+    const lanes = new Map<string, Promise<void>>();
+    const held = new Set<string>();
+    let processed = 0;
+    const outcome: { failure: { error: unknown } | null } = { failure: null };
+    let changed!: Promise<void>;
+    let signal!: () => void;
+    const arm = () => {
+      changed = new Promise<void>((resolve) => { signal = resolve; });
+      this.wake = () => signal();
+    };
+    arm();
+    for (;;) {
+      this.again = false;
+      if (outcome.failure === null && held.size < CLAIM_BATCH) {
+        const now = this.clock.now();
+        const claimed = await this.store.withSystem((tx) => tx.claimOutbox(CLAIM_BATCH - held.size, now - AI_NATIVE_OUTBOX_LEASE_MS, now));
+        for (const row of claimed) {
+          if (held.has(row.outbox_id)) continue;
+          held.add(row.outbox_id);
+          const lane = (lanes.get(row.session_id) ?? Promise.resolve()).then(async () => {
+            await this.gateway.process(row);
+            await this.store.withSystem((tx) => tx.ackOutbox(row.outbox_id, this.clock.now()));
+            processed += 1;
+          });
+          lanes.set(row.session_id, lane);
+          void lane.then(() => undefined, (error: unknown) => { outcome.failure ??= { error }; }).finally(() => {
+            held.delete(row.outbox_id);
+            if (lanes.get(row.session_id) === lane) lanes.delete(row.session_id);
+            signal();
+          });
+        }
+      }
+      if (held.size === 0) {
+        if (outcome.failure !== null) throw outcome.failure.error;
+        if (!this.again) return processed;
+        continue;
+      }
+      await changed;
+      arm();
+    }
   }
 }

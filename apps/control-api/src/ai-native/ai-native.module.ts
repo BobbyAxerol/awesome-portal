@@ -30,7 +30,8 @@ import { FixtureBridge } from "./bridge/fixture-bridge";
 import { UnavailableBridge } from "./bridge/port";
 import { AiNativeClock } from "./clock";
 import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader, FixtureEvidenceReader, ResearchEvidenceReader } from "./context/evidence-reader";
-import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS } from "./context/ref-access";
+import { AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access";
+import { ReaderRefAccess, refAccessFor } from "./context/reader-ref-access"; // S9-F12 (BR-29, Q-10)
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
 import { AiNativeToolExecutor } from "./gateway/tools";
@@ -249,8 +250,15 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
           : new UnavailableBridge()),
     inject: [CONTROL_API_CONFIG, { token: AI_NATIVE_PROVIDER_ADAPTER, optional: true }],
   },
-  /* F2-07: ANX-01 resolves no pin against Research; a real resolver replaces this binding. */
-  { provide: AI_NATIVE_REF_ACCESS, useClass: AdmitAllRefAccess },
+  /* F2-07: ANX-01 resolves no pin against Research; a real resolver replaces this binding.
+     S9-F12 (BR-29, F5-29, Q-10): FEATURE_AI_NATIVE_READOUT on → the reader-backed ReaderRefAccess (scope-only readers, no PortalUser);
+     off → AdmitAllRefAccess, the S8 binding byte for byte (DX-271). */
+  ReaderRefAccess,
+  {
+    provide: AI_NATIVE_REF_ACCESS,
+    useFactory: (config: ControlApiConfig, readers: ReaderRefAccess): AiNativeRefAccess => refAccessFor(config, readers),
+    inject: [CONTROL_API_CONFIG, ReaderRefAccess],
+  },
   ResearchEvidenceReader,
   {
     provide: AI_NATIVE_EVIDENCE_READER,

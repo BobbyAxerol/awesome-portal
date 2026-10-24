@@ -117,7 +117,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
             Pick a run from the Run Library; the chat opens on 05 bound to that run. The latest run is never picked for you.
           </span>
           <span className="an-entry-foot">
-            <AbsentAction label="Discuss a run" reason="05 Read has no screen yet · the run picker opens with it" variant="accent" />
+            <AbsentAction label="Discuss a run" reason="05 Read opens from a session · a run picker entry is not in this release" variant="accent" />
           </span>
         </div>
         <div className="an-card an-entry">

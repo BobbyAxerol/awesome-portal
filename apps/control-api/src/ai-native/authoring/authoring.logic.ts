@@ -282,13 +282,16 @@ export class AuthoringUpstreamRefused extends AiNativeError {
  * `VALIDATION_UNAVAILABLE` (validation and sources) or
  * `REGISTRATION_UPSTREAM_REFUSED` with status 503 (registration). Anything
  * that is not an Import error is rethrown unchanged.
+ * S9-F12 (BR-58, F7-07): an upstream 502 now answers 502 (same code); every
+ * other 5xx stays 503.
  */
 export function mapUpstreamError(error: unknown, area: "VALIDATION" | "REGISTRATION"): never {
   if (error instanceof ResearchAlphaImportError) {
     const message = error.message.slice(0, 480);
     if (error.status >= 500) {
-      if (area === "VALIDATION") throw new AuthoringUpstreamRefused("VALIDATION_UNAVAILABLE", message, 503, error.code, error.status);
-      throw new AuthoringUpstreamRefused("REGISTRATION_UPSTREAM_REFUSED", message, 503, error.code, error.status);
+      const gateway: AiNativeErrorStatus = error.status === 502 ? 502 : 503; // S9-F12 (BR-58)
+      if (area === "VALIDATION") throw new AuthoringUpstreamRefused("VALIDATION_UNAVAILABLE", message, gateway, error.code, error.status);
+      throw new AuthoringUpstreamRefused("REGISTRATION_UPSTREAM_REFUSED", message, gateway, error.code, error.status);
     }
     // The module answers a closed status set; the upstream status always rides in `details.native_status`.
     const status: AiNativeErrorStatus = ([400, 403, 404, 409, 413, 422] as const).find((value) => value === error.status) ?? 409;

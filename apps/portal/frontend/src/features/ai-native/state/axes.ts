@@ -13,7 +13,9 @@
  *    `NO_PLAN`…), never as `0`, `-` or `N/A`;
  *  - an enum value this client does not know keeps its raw value and reads
  *    `<value> · not supported by this client` (01_IA §16.8); it is never
- *    mapped to a completed or healthy state.
+ *    mapped to a completed or healthy state. S9-F12 (F12-A1-6): on the
+ *    approval / evidence / review / draft chips it reads `unknown state ·
+ *    not supported by this client` and the raw value goes to Details only.
  */
 
 import type {
@@ -58,6 +60,8 @@ export interface AxisChip {
   absent: boolean;
   /** One sentence for the accessible title: why it is absent, or what it means. */
   title: string;
+  /** S9-F12 (F12-A1-6): the server's raw value when this client does not know it; shown only in Details, never in the chip. */
+  raw?: string | null;
 }
 
 export const TASK_STATES: readonly TaskState[] = [
@@ -88,6 +92,27 @@ const TASK_TONE: Record<TaskState, ChipTone> = {
 export function unsupported(value: string): string {
   return `${value} · not supported by this client`;
 }
+
+// S9-F12 (F12-A1-6)
+/** The typed label of an axis value this client does not know; the raw value goes to Details only. */
+export const UNKNOWN_STATE = "unknown state";
+const UNKNOWN_STATE_VALUE = `${UNKNOWN_STATE} · not supported by this client`;
+
+/** The values this client knows per enum axis. Exhaustive by type: a new contract value fails the build here. */
+const KNOWN_APPROVAL: Record<SnapshotAxes["approval"], true> = { NONE: true, VALID: true, EXPIRED: true, REVOKED: true, SCOPE_MISMATCH: true, AUTH_REQUIRED: true };
+const KNOWN_EVIDENCE: Record<SnapshotAxes["evidence"], true> = { UNBOUND: true, NOT_OBSERVED: true };
+const KNOWN_REVIEW: Record<SnapshotAxes["review"], true> = { NOT_REQUESTED: true, WAITING_EVIDENCE: true, GENERATING: true, READY: true, FAILED_PROVIDER: true, STALE: true };
+const KNOWN_DRAFT: Record<SnapshotAxes["draft_validation"], true> = { NOT_CHECKED: true, CHECKING: true, PASS: true, FAIL: true, STALE: true, EXPIRED: true };
+
+/** A chip whose value the client does not know: the typed label, grey, absent, the raw value kept for Details. */
+function unknownAxisChip(axis: AxisName, label: string, raw: string, what: string): AxisChip {
+  return { axis, label, value: UNKNOWN_STATE_VALUE, tone: "grey", absent: true, title: `${what} · a value this client does not know · the server's value is in the manifest details`, raw };
+}
+
+function knownValue(known: Record<string, true>, value: unknown): value is string {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(known, value);
+}
+// end S9-F12
 
 export function taskChip(state: string | null): AxisChip {
   if (state === null) {
@@ -128,9 +153,15 @@ export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
     ? bound("run", axes.run.run_id, `run axis · linked from the upstream receipt · link ${axes.run.link_verified ? "verified" : "not verified yet"}`)
     : nullable("run", null);
   // end S5-A1
+  // S9-F12 (F12-A1-6): an approval / evidence / review / draft value this client does not know reads `unknown state` (raw in Details only).
+  const approvalKnown = knownValue(KNOWN_APPROVAL, axes.approval);
+  const evidenceKnown = knownValue(KNOWN_EVIDENCE, axes.evidence);
+  const reviewKnown = knownValue(KNOWN_REVIEW, axes.review);
+  const draftKnown = knownValue(KNOWN_DRAFT, axes.draft_validation);
+  // end S9-F12
   return [
     taskChip(axes.task),
-    {
+    !approvalKnown ? unknownAxisChip("approval", "approval", String(axes.approval), "Approval effective") : {
       axis: "approval",
       label: "approval",
       value: axes.approval,
@@ -141,7 +172,7 @@ export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
     plan,
     node,
     run,
-    {
+    !evidenceKnown ? unknownAxisChip("evidence", "evidence", String(axes.evidence), "Evidence readiness") : {
       axis: "evidence",
       label: "evidence",
       value: axes.evidence,
@@ -149,9 +180,9 @@ export function snapshotAxisChips(axes: SnapshotAxes): AxisChip[] {
       absent: axes.evidence === "UNBOUND",
       title: axes.evidence === "UNBOUND" ? "Evidence readiness · no run, profile or source bound" : "Evidence readiness · a run is linked · read on the command",
     },
-    { axis: "review", label: "review", value: axes.review, tone: "grey", absent: false, title: "Review · nothing to review without evidence" },
+    !reviewKnown ? unknownAxisChip("review", "review", String(axes.review), "Review") : { axis: "review", label: "review", value: axes.review, tone: "grey", absent: false, title: "Review · nothing to review without evidence" },
     nullable("proposal", axes.proposal),
-    { axis: "draft_validation", label: "draft", value: axes.draft_validation, tone: "grey", absent: false, title: "Draft validation · no workspace draft checked" },
+    !draftKnown ? unknownAxisChip("draft_validation", "draft", String(axes.draft_validation), "Draft validation") : { axis: "draft_validation", label: "draft", value: axes.draft_validation, tone: "grey", absent: false, title: "Draft validation · no workspace draft checked" },
   ];
 }
 

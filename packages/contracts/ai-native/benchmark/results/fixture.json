@@ -3487,7 +3487,7 @@
         "counter_evidence_missing": []
       },
       "padding_flags": [],
-      "fixture_latency_ms": 195,
+      "fixture_latency_ms": 200,
       "title": "Two sessions queued before one drain (interleaved, not parallel): usage kept per attempt",
       "status": "PASS",
       "checks": [

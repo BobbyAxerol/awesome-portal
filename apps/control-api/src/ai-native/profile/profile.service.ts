@@ -73,6 +73,9 @@ import {
 import type { AiNativeDecisionRejectRequest, AiNativeRecordRetraction, AiNativeRecordRetractRequest } from "../memory/memory.contract";
 import { AiNativeRecordRetractionSchema } from "../memory/memory.contract";
 import type { AiNativeExposureUnit, AiNativeRecordRetracted, AiNativeValueCheck } from "../session.contract";
+// S9-F12 (BR-32, F5-28, F5-36): the receipt-time check and the evidence_ref grammar of a readout-flag write.
+import { EVIDENCE_HUB_OPERATION_ID } from "../context/readers/evidence";
+import { AiNativeEvidenceRefSchema, AiNativeToolCardSchema, type AiNativeToolCard } from "../session.contract";
 import type { ExposureRow } from "../session.store";
 import type { RecordRetractionRow } from "./profile.repository";
 
@@ -424,6 +427,10 @@ export class AiNativeProfileService {
   async createObservation(actor: AiNativeProfileActor, workspaceId: string, request: AiNativeObservationCreateRequest): Promise<AiNativeObservation> {
     // S7-B1 (DX-199): a role is a readout-flag field; while the flag is off the S2 rule below stays byte for byte.
     if (request.role !== undefined && !this.readoutEnabled()) throw readoutNotEnabled();
+    // S9-F12 (F5-36): with the readout flag a PRESENT value cites its cell in the published grammar; a stored row is never re-checked.
+    if (this.readoutEnabled() && request.value?.state === "PRESENT" && !AiNativeEvidenceRefSchema.safeParse(request.value.evidence_ref).success) {
+      throw new AiNativeError("AI_NATIVE_PROFILE_INVALID", "Invalid AI Native request.", 400);
+    }
     // DX-83 server side: a number without a receipt it was read from is refused before anything is stored.
     if (request.value?.state === "PRESENT" && !request.refs.some((ref) => ref.receipt_read_at_utc_ms !== null)) {
       throw new AiNativeError("OBSERVATION_VALUE_UNSOURCED", "A present value must cite the read receipt it came from.", 422);
@@ -446,6 +453,8 @@ export class AiNativeProfileService {
     const { idempotency_key: key, ...body } = request;
     return this.command(actor, workspaceId, "aiNativeObservationCreateV1", body.alpha_id, body, key, AiNativeObservationSchema, async (tx, now) => {
       await this.resolveRefs(tx, actor.actorUserId, workspaceId, { alphaId: body.alpha_id, runId: body.run_id, sessionId: body.session_id, refs: body.refs });
+      // S9-F12 (BR-32, F5-28): with the readout flag a cited read time must be one the cited session persisted; none from the browser is trusted.
+      if (widened && body.value?.state === "PRESENT") await assertReceiptsPersisted(tx, body.session_id, body.refs);
       const record = AiNativeObservationSchema.parse({
         kind: "OBSERVATION",
         record_id: newAiNativeId("obs"),
@@ -845,4 +854,46 @@ export function profileRecordRow(record: AiNativeObservation | AiNativeAssessmen
     author_source: author.source,
     created_at_utc_ms: now,
   };
+}
+
+/** S9-F12 (BR-32): the 422 of a PRESENT value whose cited read time matches no persisted receipt (existing code). */
+function receiptNotPersisted(): AiNativeError {
+  return new AiNativeError("OBSERVATION_VALUE_UNSOURCED", "A cited read time matches no receipt persisted in the cited session; nothing was saved.", 422);
+}
+
+/**
+ * S9-F12 (BR-32, F5-28): does one cited ref name this persisted card? Same
+ * read time, same operation, and every ref key the citation states equal to
+ * the card's (an EVIDENCE card is the Hub read of one run: it has no lane or
+ * alpha, so a citation that states one of those is checked on the run,
+ * revision and etag only).
+ */
+export function receiptCardMatches(ref: AiNativeProfileRef, card: AiNativeToolCard): boolean {
+  if (ref.receipt_read_at_utc_ms === null) return false;
+  if (card.kind === "READ_RECEIPT") {
+    if (card.operation_id !== ref.operation_id || card.read_at_utc_ms !== ref.receipt_read_at_utc_ms) return false;
+    const cited = ref.ref as Record<string, string | undefined>;
+    const read = card.ref as Record<string, string | undefined>;
+    return Object.entries(cited).every(([key, value]) => value === undefined || read[key] === value);
+  }
+  if (card.kind === "EVIDENCE") {
+    return ref.operation_id === EVIDENCE_HUB_OPERATION_ID && card.read_at_utc_ms === ref.receipt_read_at_utc_ms && ref.ref.run_id === card.run_id
+      && (ref.ref.revision === undefined || ref.ref.revision === card.revision) && (ref.ref.etag === undefined || ref.ref.etag === card.etag);
+  }
+  return false;
+}
+
+/**
+ * S9-F12 (BR-32, F5-28): inside the record write transaction, a PRESENT
+ * value needs a cited session (already proved the actor's own by
+ * `resolveRefs`) and every ref carrying a read time must match a
+ * `READ_RECEIPT` / `EVIDENCE` card that session persisted; otherwise 422
+ * `OBSERVATION_VALUE_UNSOURCED` and nothing is stored.
+ */
+export async function assertReceiptsPersisted(tx: Pick<AiNativeProfileTx, "persistedReceiptCards">, sessionId: string | null, refs: readonly AiNativeProfileRef[]): Promise<void> {
+  const timed = refs.filter((ref) => ref.receipt_read_at_utc_ms !== null);
+  if (sessionId === null || timed.length === 0) throw receiptNotPersisted();
+  const raw = await tx.persistedReceiptCards(sessionId, [...new Set(timed.map((ref) => ref.receipt_read_at_utc_ms as number))]);
+  const cards = raw.map((item) => AiNativeToolCardSchema.safeParse(item)).flatMap((parsed) => (parsed.success ? [parsed.data] : []));
+  if (!timed.every((ref) => cards.some((card) => receiptCardMatches(ref, card)))) throw receiptNotPersisted();
 }

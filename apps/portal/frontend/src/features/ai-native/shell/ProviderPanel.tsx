@@ -29,7 +29,7 @@
  */
 
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"; // S9-F12: useLayoutEffect, useMemo
 
 import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeApi, newClientKey, NOT_MODIFIED, providerApi, type Fresh, type Revalidated } from "../api/aiNativeClient";
@@ -75,6 +75,7 @@ import { ActionButton } from "./ActionButton";
 import { trapTab } from "./AiNativeShell";
 import { Drawer, DrawerSection } from "./Drawer";
 import { StateNotice } from "./StateNotice";
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
 
 // S8-A-F1
 /* --------------------------------------------------------- live receipts */
@@ -104,18 +105,48 @@ export function ProviderAnnounce({ announce, children }: { announce?: (line: str
     seen.current.add(key);
     (target.current ?? setFallback)(line);
   }, []);
+  // S9-F12 (F11-01): which mounts of the provider conversation draw a consent card right now.
+  const [consentMounts, setConsentMounts] = useState<readonly string[]>([]);
+  const markConsent = useCallback((id: string, shown: boolean) => {
+    setConsentMounts((current) => (shown ? (current.includes(id) ? current : [...current, id]) : current.includes(id) ? current.filter((item) => item !== id) : current));
+  }, []);
+  const consentRetry = useMemo(() => ({ shown: consentMounts.length > 0, mark: markConsent }), [consentMounts.length, markConsent]);
+  // end S9-F12
   return (
     <ProviderAnnounceContext.Provider value={once}>
+    <ConsentRetryContext.Provider value={consentRetry} /* S9-F12 */>
       {children}
       {!announce && snapshot?.axes.provider ? (
         <div className="an-sr" role="status" aria-live="polite" aria-atomic="true" data-live-region data-provider-live>
           {fallback}
         </div>
       ) : null}
+    </ConsentRetryContext.Provider>
     </ProviderAnnounceContext.Provider>
   );
 }
 // end S8-A-F1
+
+// S9-F12 (F11-01)
+/**
+ * One Retry per failure: while the consent card is drawn it owns the Retry
+ * (shown there once the classes are allowed), so the screen's recover card
+ * keeps the reason and offers none. With no consent card (flag off, Not now,
+ * a consent already given elsewhere) the recover card keeps its Retry.
+ */
+const ConsentRetryContext = createContext<{ shown: boolean; mark: (id: string, shown: boolean) => void }>({ shown: false, mark: () => undefined });
+
+/** The Retry slot of a screen's recover card: the server's Retry, or the note that the consent card holds it. */
+export function RecoverRetry({ children }: { children: ReactNode }) {
+  const { shown } = useContext(ConsentRetryContext);
+  if (!shown) return <>{children}</>;
+  return (
+    <span className="mono an-note" data-recover-retry-owner>
+      {PROVIDER_TEXT.retryOnConsentCard}
+    </span>
+  );
+}
+// end S9-F12
 
 /* ------------------------------------------------------------------ parts */
 
@@ -331,10 +362,10 @@ function ProviderSwitch({
         <div className="an-provider-confirm" role="group" aria-label={PROVIDER_TEXT.switchLabel} data-switch-confirm>
           <span className="mono an-confirm-line">{PROVIDER_TEXT.switchConfirm(choice)}</span>
           <span className="an-next-action-row">
-            <button type="button" className="an-btn accent" disabled={pending} aria-busy={pending || undefined} onClick={() => void confirm()} data-switch-go>
+            <button type="button" className="an-btn accent" disabled={pending} title={pending ? LOCAL_DISABLED_REASON.pending : undefined} aria-busy={pending || undefined} onClick={() => void confirm()} data-switch-go>
               {PROVIDER_TEXT.switchGo}
             </button>
-            <button type="button" className="an-btn quiet" disabled={pending} onClick={() => setChoice(null)}>
+            <button type="button" className="an-btn quiet" disabled={pending} title={pending ? LOCAL_DISABLED_REASON.pending : undefined} onClick={() => setChoice(null)}>
               {PROVIDER_TEXT.switchKeep}
             </button>
           </span>
@@ -616,7 +647,7 @@ function RevokeConfirm({
           <button ref={safe} type="button" className="an-btn primary" onClick={onClose} data-confirm-safe>
             {PROVIDER_TEXT.revokeKeep}
           </button>
-          <button type="button" className="an-btn quiet" disabled={pending} aria-busy={pending || undefined} onClick={() => void revoke()} data-confirm-go>
+          <button type="button" className="an-btn quiet" disabled={pending} title={pending ? LOCAL_DISABLED_REASON.pending : undefined} aria-busy={pending || undefined} onClick={() => void revoke()} data-confirm-go>
             {PROVIDER_TEXT.revokeLabel}
           </button>
         </div>
@@ -650,6 +681,15 @@ function ProviderConversationBody({ snapshot, sessionId }: { snapshot: SessionSn
   /* A receipt belongs to the card it answered; a new ask (another attempt, profile or class set) gets its own card. */
   const activeReceipt = receipt && (model === null || model.key === receipt.model.key) ? receipt : null;
   const shownModel = activeReceipt?.model ?? (model && !dismissed.includes(model.key) ? model : null);
+  // S9-F12 (F11-01): tell the screen's recover card that this consent card holds the Retry.
+  const mountId = useId();
+  const { mark: markConsent } = useContext(ConsentRetryContext);
+  const consentShown = shownModel !== null;
+  useLayoutEffect(() => {
+    markConsent(mountId, consentShown);
+    return () => markConsent(mountId, false);
+  }, [consentShown, markConsent, mountId]);
+  // end S9-F12
   const failureLine = failure ? providerFailureLine(failure.payload) : null;
   const retry = (
     <ActionButton

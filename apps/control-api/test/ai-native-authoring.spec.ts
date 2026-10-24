@@ -962,3 +962,36 @@ describe.skipIf(!PYTHON)("S4-B2 · LocalSubprocessRunner runs the real S4-C1 pre
 });
 
 void sha256Digest;
+
+// S9-F12 (BR-58, F7-07): an upstream bad gateway is a 502 of the module, the native status kept.
+describe("S9-F12 · BR-58 upstream 502 keeps its status (no more 503 for a bad gateway)", () => {
+  it("maps an Import 502 to 502 on Check candidate and Register as draft with details.native_status 502; 503 stays 503", async () => {
+    const h = harness();
+    const draft = await templateDraft(h);
+    const validationBody = () => ({ draft_id: draft.draft_id, revision_id: draft.head.revision_id, expected_source_digest: draft.head.source_digest, idempotency_key: key() });
+    h.imports.failNext = new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_ANALYSIS_UNAVAILABLE", "bad gateway", 502);
+    const gateway = await rejection(h.validations.create(user, actor, validationBody(), "r-502"));
+    expect(gateway).toBeInstanceOf(AuthoringUpstreamRefused);
+    expect(gateway).toMatchObject({ code: "VALIDATION_UNAVAILABLE", status: 502 });
+    expect(authoringErrorDetails(gateway)).toEqual({ native_code: "RESEARCH_ALPHA_IMPORT_ANALYSIS_UNAVAILABLE", native_status: 502 });
+    h.imports.failNext = new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_ANALYSIS_UNAVAILABLE", "down", 503);
+    expect(await rejection(h.validations.create(user, actor, validationBody(), "r-503"))).toMatchObject({ code: "VALIDATION_UNAVAILABLE", status: 503 });
+
+    const { validation } = await h.validations.create(user, actor, validationBody(), "r-pass");
+    // The stub fails only `parse` through failNext; the register call is made to answer the bad gateway here.
+    h.imports.register = async () => { throw new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_ANALYSIS_UNAVAILABLE", "bad gateway", 502); };
+    const registration = await rejection(h.registrations.create(user, actor, { validation_id: validation.validation_id, alpha_id: "sma-regime",
+      acknowledged_source_digest: validation.source_digest, idempotency_key: key() }, "r-reg-502"));
+    expect(registration).toMatchObject({ code: "REGISTRATION_UPSTREAM_REFUSED", status: 502 });
+    expect(authoringErrorDetails(registration)).toMatchObject({ native_status: 502 });
+  });
+
+  it("documents 502 with the authoring error envelope on both upstream-calling operations (additive)", () => {
+    const paths = openapi.paths as unknown as Record<string, Record<string, { responses: Record<string, { $ref?: string }> }>>;
+    for (const path of ["/api/v1/quantbt/ai-native/authoring/validations", "/api/v1/quantbt/ai-native/authoring/registrations"]) {
+      const responses = paths[path]!.post!.responses;
+      expect(responses["502"], path).toEqual({ $ref: "#/components/responses/AiNativeAuthoringError" });
+      expect(responses["503"], path).toEqual({ $ref: "#/components/responses/AiNativeAuthoringError" });
+    }
+  });
+});

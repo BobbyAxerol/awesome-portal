@@ -19,6 +19,8 @@
 
 import { useMemo, useRef, useState } from "react";
 
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
+
 /** One line operation of the LCS walk: kept, removed from `before`, added in `after`. */
 export interface DiffOp {
   kind: "KEEP" | "DEL" | "ADD";
@@ -203,10 +205,10 @@ export function DiffView({ before, after, beforeLabel, afterLabel, label = "Sour
         <span className="an-diff-note">LCS · context 0</span>
         {hunks.length > 1 ? (
           <span className="an-diff-nav">
-            <button type="button" className="an-btn quiet" disabled={active <= 0} onClick={() => go(active - 1)}>
+            <button type="button" className="an-btn quiet" disabled={active <= 0} title={active <= 0 ? LOCAL_DISABLED_REASON.firstHunk : undefined} onClick={() => go(active - 1)}>
               previous hunk
             </button>
-            <button type="button" className="an-btn quiet" disabled={active >= hunks.length - 1} onClick={() => go(active + 1)}>
+            <button type="button" className="an-btn quiet" disabled={active >= hunks.length - 1} title={active >= hunks.length - 1 ? LOCAL_DISABLED_REASON.lastHunk : undefined} onClick={() => go(active + 1)}>
               next hunk
             </button>
           </span>

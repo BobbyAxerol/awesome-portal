@@ -351,6 +351,25 @@ describe("02 study (cold entry, source UNBOUND, E1 analysis)", () => {
     expect(within(expanded).queryByText("0", { selector: "td" })).toBeNull();
   });
 
+  // S9-F12 (F12-A1-3): the artifact table's own scroll box (02 Expand, axe scrollable-region-focusable) holds a native control, never a tab-order attribute.
+  it("keeps every artifact table scroll box reachable by keyboard: an open disclosure whose summary sits inside the box", async () => {
+    await openView("study");
+    const scope = await cardReady(AN_STUDY);
+    fireEvent.click(within(scope).getByRole("button", { name: "Open code" }));
+    const dialog = await screen.findByRole("dialog", { name: "Conversation · expanded" });
+    const boxes = [...dialog.querySelectorAll<HTMLElement>(".an-artifact-table")];
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) {
+      const details = box.querySelector("details");
+      expect(details?.hasAttribute("open")).toBe(true);
+      const summary = details?.querySelector(":scope > summary");
+      expect(summary?.textContent).toBe("artifact table");
+      expect(details?.querySelector("table")).not.toBeNull();
+      expect(box.querySelector("[tabindex]")).toBeNull();
+    }
+  });
+  // end S9-F12
+
   it("navigates Import source to Alpha Import through navigation.resolve and nothing else", async () => {
     await openView("study");
     fireEvent.click(screen.getByRole("button", { name: "Import source" }));

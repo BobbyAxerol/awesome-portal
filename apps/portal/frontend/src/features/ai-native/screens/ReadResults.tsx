@@ -68,7 +68,7 @@ import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } f
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
-import { ProviderContext } from "../shell/ProviderPanel";
+import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F12: RecoverRetry
 // end S8-A1
 // S8-A-F1
 import { providerOwnsFailure } from "../state/provider";
@@ -499,6 +499,10 @@ export function ReadResults() {
   );
   // end S7-A2
 
+  // S9-F12 (F12-A1-4): every hook runs before the neutral early return; a hook below it crashed the page (React error 300) on an unknown session and with the flag off.
+  useLaneAnnounce(memory, lanePendingAnnounce, lane, `lane: ${LANE_WORD[lane]} · ${readinessText(view)}`, announce, () => setLanePendingAnnounce(null));
+  // end S9-F12
+
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
   }
@@ -573,8 +577,9 @@ export function ReadResults() {
         <span className="an-lbl">Bar inspector</span>
         <span className="an-chip grey">UNBOUND</span>
       </div>
-      <Kv k="bar" v="hover a bar · no bars read" absent width={60} />
-      <Kv k="execution" v={runId ? "replay · when published" : "UNBOUND · no run selected"} absent width={60} />
+      {/* S9-F12 (PV13 r1): the truncated values carry their text as the title. */}
+      <Kv k="bar" v="hover a bar · no bars read" title="hover a bar · no bars read" absent width={60} />
+      <Kv k="execution" v={runId ? "replay · when published" : "UNBOUND · no run selected"} title={runId ? "replay · when published" : "UNBOUND · no run selected"} absent width={60} />
     </>
   );
 
@@ -719,7 +724,7 @@ export function ReadResults() {
 
   // S7-A2
   /* ------------------------------------------------- the S7 readout entry */
-  useLaneAnnounce(memory, lanePendingAnnounce, lane, `lane: ${LANE_WORD[lane]} · ${readinessText(view)}`, announce, () => setLanePendingAnnounce(null));
+  /* S9-F12 (F12-A1-4): the lane announce hook moved above the neutral early return (hook order). */
   const observationsAffordance = memory ? findAffordance(snapshot?.available_actions, "observations.create") : null;
   const decisionsAffordance = memory ? findAffordance(snapshot?.available_actions, "decisions.create") : null;
   // S7-A1 · `Review decision` → 06 Next bound to this session (target `ai_native_next`, ref = session id), the decision in focus as router state (`NextEntryState`, like `VerifyEntryState`).
@@ -1116,16 +1121,19 @@ export function ReadResults() {
               </div>
               <div className="txt">{failure.payload.message_safe}</div>
               <span className="mono an-note">what ran · the evidence reads already persisted · what did not · the model turn · nothing rerun</span>
-              <ActionButton
-                affordance={conversation.retryAffordance}
-                label="Retry turn"
-                reasonLabel="Retry turn"
-                absentReason="the session has not offered a retry for this turn yet"
-                does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
-                variant="accent"
-                pending={conversation.sending}
-                onClick={() => void conversation.retryTurn()}
-              />
+              {/* S9-F12 (F11-01): one Retry per failure; with the consent card drawn it owns the Retry and this card keeps the reason only. */}
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason="the session has not offered a retry for this turn yet"
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
             </div>
           );
         }

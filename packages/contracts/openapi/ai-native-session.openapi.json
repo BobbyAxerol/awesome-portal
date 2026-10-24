@@ -2629,6 +2629,9 @@
           "422": {
             "$ref": "#/components/responses/AiNativeAuthoringError"
           },
+          "502": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
           "503": {
             "$ref": "#/components/responses/AiNativeAuthoringError"
           }
@@ -2757,6 +2760,9 @@
             "$ref": "#/components/responses/AiNativeAuthoringError"
           },
           "422": {
+            "$ref": "#/components/responses/AiNativeAuthoringError"
+          },
+          "502": {
             "$ref": "#/components/responses/AiNativeAuthoringError"
           },
           "503": {
@@ -9352,6 +9358,13 @@
             }
           }
         ]
+      },
+      "AiNativeEvidenceRef": {
+        "description": "S9-F12 (F5-36): grammar of the evidence_ref of a PRESENT C06 value on a new observation write while FEATURE_AI_NATIVE_READOUT is on (otherwise 400 AI_NATIVE_PROFILE_INVALID): <run>@<revision or UNREVISIONED>#<lane>/<registry>/<metric>. Additive: stored records and AiNativeEvidenceValue keep the S2 bound (1..200 characters), so rows written before stay readable.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}@[A-Za-z0-9_]{1,200}#(HISTORICAL|CURRENT_SOURCE)/(metrics|oos_performance)/[A-Za-z0-9_.:-]{1,160}$"
       },
       "AiNativeRecordScope": {
         "type": "object",

@@ -281,7 +281,7 @@ export function nodeView(node: AiNativeNodeView | null, command: Pick<AiNativeCo
 
 export type BatchView = VerifyView | "recover" | "revoked" | "paused" | "waiting" | "approved";
 
-const COMMAND_VIEWS = new Set<NodeView>(["intent", "running", "quota", "unknown", "rejected", "mismatch"]);
+const COMMAND_VIEWS = new Set<NodeView>(["intent", "running", "quota", "unknown", "rejected", "mismatch", "unsupported"]); // S9-F12 (F12-A1-6): an unknown command state keeps its own view in a batch
 
 /** The one business state of a batch head (header chip, CTA, Next line). */
 export function batchView(input: {

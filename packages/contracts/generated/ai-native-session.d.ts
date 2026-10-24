@@ -2326,6 +2326,8 @@ export interface components {
             native_reason_code: string;
             source_ref: string;
         };
+        /** @description S9-F12 (F5-36): grammar of the evidence_ref of a PRESENT C06 value on a new observation write while FEATURE_AI_NATIVE_READOUT is on (otherwise 400 AI_NATIVE_PROFILE_INVALID): <run>@<revision or UNREVISIONED>#<lane>/<registry>/<metric>. Additive: stored records and AiNativeEvidenceValue keep the S2 bound (1..200 characters), so rows written before stay readable. */
+        AiNativeEvidenceRef: string;
         AiNativeRecordScope: {
             lane: components["schemas"]["ReadLane"] | null;
             window: string | null;
@@ -7377,6 +7379,7 @@ export interface operations {
             404: components["responses"]["AiNativeAuthoringError"];
             409: components["responses"]["AiNativeAuthoringError"];
             422: components["responses"]["AiNativeAuthoringError"];
+            502: components["responses"]["AiNativeAuthoringError"];
             503: components["responses"]["AiNativeAuthoringError"];
         };
     };
@@ -7460,6 +7463,7 @@ export interface operations {
             404: components["responses"]["AiNativeAuthoringError"];
             409: components["responses"]["AiNativeAuthoringError"];
             422: components["responses"]["AiNativeAuthoringError"];
+            502: components["responses"]["AiNativeAuthoringError"];
             503: components["responses"]["AiNativeAuthoringError"];
         };
     };

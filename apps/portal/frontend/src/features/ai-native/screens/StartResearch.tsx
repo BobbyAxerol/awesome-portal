@@ -54,7 +54,7 @@ import { AiNativeShell, useExpandClose } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
-import { ProviderContext } from "../shell/ProviderPanel";
+import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F12: RecoverRetry
 // end S8-A1
 // S8-A-F1
 import { providerOwnsFailure } from "../state/provider";
@@ -315,7 +315,7 @@ export function StartResearch() {
           </button>
         ))}
         {datasetBound ? null : (
-          <span id={rangeReasonId} className="mono an-note" style={{ padding: "0 6px" }} data-reason>
+          <span id={rangeReasonId} className="mono an-note" style={{ padding: "0 6px" }} title={RANGE_REASON /* S9-F12 (F6-22) */} data-reason>
             {RANGE_REASON}
           </span>
         )}
@@ -463,17 +463,20 @@ export function StartResearch() {
                 what ran · your message was stored · what did not · the model turn
                 {failure.payload.retry_after_seconds !== null ? ` · retry after ${failure.payload.retry_after_seconds} s` : ""}
               </span>
-              <ActionButton
-                affordance={conversation.retryAffordance}
-                label="Retry turn"
-                reasonLabel="Retry turn"
-                absentReason={RETRY_ABSENT}
-                does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
-                variant="accent"
-                pending={conversation.sending}
-                localReason={retryLocalReason}
-                onClick={() => void conversation.retryTurn()}
-              />
+              {/* S9-F12 (F11-01): one Retry per failure; with the consent card drawn it owns the Retry and this card keeps the reason only. */}
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryLocalReason}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
             </div>
           );
         }
@@ -632,6 +635,14 @@ export function StartResearch() {
               </span>
             ))}
           </div>
+          {/* S9-F12 (F12-A1-6): the raw value of an axis this client does not know, here in the details only. */}
+          {axes.some((chip) => chip.raw) ? (
+            <div data-axis-raw>
+              {axes.filter((chip) => chip.raw).map((chip) => (
+                <Kv key={chip.axis} k={`${chip.label} raw`} v={chip.raw ?? ""} title="the server's value · not supported by this client" width={80} />
+              ))}
+            </div>
+          ) : null}
           <Kv k="context rev" v={`${snapshot.context.revision}`} width={80} />
           <Kv k="mode" v={snapshot.context.mode} width={80} />
           {contextRows(snapshot.context.manifest).map((row) => (

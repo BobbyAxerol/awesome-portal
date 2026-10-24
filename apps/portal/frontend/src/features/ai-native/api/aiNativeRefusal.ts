@@ -46,8 +46,11 @@ type Kind =
   | "NOT_RETRACTABLE"
   // end S7-A2
   // S8-A1
-  | "PROVIDER_MOVED";
+  | "PROVIDER_MOVED"
 // end S8-A1
+  // S9-F12 (F7-07, BR-58): an upstream bad gateway; told by the status, not by the code.
+  | "BAD_GATEWAY";
+// end S9-F12
 
 /** Every code the contract declares, each with its kind. Exhaustive by type. */
 const CODES: Record<AiNativeErrorCode, Kind> = {
@@ -267,6 +270,10 @@ const KIND_STATE: Record<Kind, ResearchState["state"]> = {
   /* The provider policy, profile admission or consent moved since the read: reload, nothing was changed. */
   PROVIDER_MOVED: "stale",
   // end S8-A1
+  // S9-F12 (F7-07, BR-58)
+  /* The module answered 502: an upstream service gave a bad gateway; the code and details.native_status ride along; trying again is allowed. */
+  BAD_GATEWAY: "unavailable",
+  // end S9-F12
 };
 
 /** The screen's sentences this module needs beyond the shared Research copy. */
@@ -285,6 +292,9 @@ export const AI_NATIVE_COPY = {
   evidenceInsufficient: "Supported or contradicted needs a sourced observation. Nothing was saved.",
   profileConflict: "The alpha profile changed since you read it. Reload it to see what was accepted; nothing was accepted here.",
   notProposed: "This decision is no longer a proposal. Reload the profile to see its state.",
+  // S9-F12 (F7-07, BR-58)
+  badGateway: "An upstream service answered 502 bad gateway. Try again.",
+  // end S9-F12
 } as const;
 
 /**
@@ -525,6 +535,7 @@ const KIND_COPY: Partial<Record<Kind, string>> = {
   EVIDENCE_INSUFFICIENT: AI_NATIVE_COPY.evidenceInsufficient,
   PROFILE_CONFLICT: AI_NATIVE_COPY.profileConflict,
   NOT_PROPOSED: AI_NATIVE_COPY.notProposed,
+  BAD_GATEWAY: AI_NATIVE_COPY.badGateway, // S9-F12
 };
 
 export interface AiNativeRefusal {
@@ -566,11 +577,14 @@ export function toAiNativeRefusal(error: unknown): AiNativeRefusal {
   const sessionExpired = status === 401;
   if (sessionExpired) reportSessionExpired();
 
-  const kind: Kind | null = kindOf(code);
+  // S9-F12 (F7-07, BR-58): a 502 is the bad-gateway kind whatever its code; the code stays on the refusal.
+  const kind: Kind | null = status === 502 ? "BAD_GATEWAY" : kindOf(code);
+  const kindMessage = kind === "BAD_GATEWAY" ? KIND_COPY.BAD_GATEWAY : kind ? CODE_COPY[code as AiNativeErrorCode] ?? KIND_COPY[kind] : undefined;
+  // end S9-F12
   const state = kind ? KIND_STATE[kind] : stateOfStatus(status);
   const message = sessionExpired
     ? REFUSAL_COPY.session
-    : (kind ? CODE_COPY[code as AiNativeErrorCode] ?? KIND_COPY[kind] : undefined) ??
+    : kindMessage ??
       (state === "unavailable" ? AI_NATIVE_COPY.unavailable : undefined) ??
       REFUSAL_COPY[state] ??
       REFUSAL_COPY.terminal;

@@ -24,6 +24,7 @@ import { DrawerSection } from "../shell/Drawer";
 import { runLabel, utcFull, utcTime } from "../state/verify";
 import { nodeLabel, planJson, revokeScope, STAGE_INTENT } from "../state/verifyBatch";
 import { Kv } from "./StartResearch";
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
 
 /* ------------------------------------------------------------ node table */
 
@@ -285,7 +286,7 @@ export function ConfirmDialog({
           <button ref={safe} type="button" className="an-btn primary" onClick={onCancel} data-confirm-safe>
             {safeLabel}
           </button>
-          <button type="button" className="an-btn quiet" disabled={pending} aria-busy={pending || undefined} onClick={onConfirm} data-confirm-go>
+          <button type="button" className="an-btn quiet" disabled={pending} title={pending ? LOCAL_DISABLED_REASON.pending : undefined} aria-busy={pending || undefined} onClick={onConfirm} data-confirm-go>
             {confirmLabel}
           </button>
         </div>

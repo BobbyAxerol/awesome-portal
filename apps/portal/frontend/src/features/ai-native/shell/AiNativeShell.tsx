@@ -54,7 +54,7 @@ export interface StepLink {
   n: string;
   label: string;
   title: string;
-  /** The route, when this focus exists in this release. */
+  /** The cold-entry route; null when the focus opens only from a session (S9-F12). */
   to: string | null;
 }
 
@@ -163,6 +163,22 @@ function Tabs<T extends string>({
     </div>
   );
 }
+
+// S9-F12 (F12-A1-1, F12-A1-2)
+/**
+ * The last control of a scrolling tabpanel: shown when focused, it returns
+ * focus to the panel's active tab. It is what makes a panel of text alone
+ * reachable by keyboard (axe `scrollable-region-focusable`): with it focused,
+ * the arrow keys scroll the panel. A real button, never a tab-order attribute.
+ */
+function PanelReturn({ label, tabId }: { label: string; tabId: string }) {
+  return (
+    <button type="button" className="an-panel-return mono" onClick={() => document.getElementById(tabId)?.focus()} data-panel-return>
+      {`back to the ${label} tabs`}
+    </button>
+  );
+}
+// end S9-F12
 
 export const FOCUSABLE = 'button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled])';
 
@@ -299,9 +315,10 @@ export function AiNativeShell(props: AiNativeShellProps) {
                   {step.n} {step.label}
                 </Link>
               ) : (
-                <span key={step.n} className="an-step off" title={`${step.title} · no screen yet`}>
+                // S9-F12 (PV13 r1): 01 / 02 / 05 exist but have no cold entry; they open from a session.
+                <span key={step.n} className="an-step off" title={`${step.title} · opens from a session`}>
                   {step.n} {step.label}
-                  <span className="an-sr"> · no screen yet</span>
+                  <span className="an-sr"> · opens from a session</span>
                 </span>
               ),
             )}
@@ -353,6 +370,7 @@ export function AiNativeShell(props: AiNativeShellProps) {
             </div>
             <div className="an-dock-body" role="tabpanel" id="an-dock-panel" aria-labelledby={`an-dock-tab-${dockTab}`}>
               {props.dock[dockTab] ?? null}
+              <PanelReturn label="Dock" tabId={`an-dock-tab-${dockTab}`} /> {/* S9-F12 */}
             </div>
           </div>
         </section>
@@ -378,6 +396,7 @@ export function AiNativeShell(props: AiNativeShellProps) {
           </div>
           <div className="an-agent-body" role="tabpanel" id="an-agent-panel" aria-labelledby={`an-agent-tab-${view.agentTab}`}>
             {agentPanel}
+            <PanelReturn label="Agent" tabId={`an-agent-tab-${view.agentTab}`} /> {/* S9-F12 */}
           </div>
           {view.focusChat ? null : props.composer}
         </aside>

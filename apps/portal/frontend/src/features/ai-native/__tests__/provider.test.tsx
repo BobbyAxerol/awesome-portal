@@ -709,3 +709,55 @@ describe("S8-A-F1 · PV12 round 1", () => {
     expect(document.querySelector("[data-provider-failure]")).toBeNull();
   });
 });
+
+// S9-F12 (F11-01): one Retry per failure. The consent card owns it; the screen's recover card keeps the reason only.
+describe("S9-F12 · F11-01 one Retry per failure", () => {
+  for (const [name, path] of [
+    ["01", (sid: string) => `/research/quantbt/ai-native/s/${sid}`],
+    ["05", (sid: string) => `/research/quantbt/ai-native/read-results/${sid}`],
+  ] as const) {
+    it(`${name}: EGRESS_CONSENT_REQUIRED shows the reason on the recover card and one Retry, on the consent card, once allowed`, async () => {
+      const gate = deferred<Response>();
+      let posted = false;
+      serve({
+        snapshot: () => (posted ? gate.promise : json(200, CONSENT_SNAPSHOT)),
+        createConsent: () => {
+          posted = true;
+          return json(201, sample<AiNativeEgressConsent>("consent-created", "aiNativeEgressConsentCreateV1"));
+        },
+      });
+      await openSession(PSID, path);
+      const recover = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>('[data-recover="failed"]');
+        if (!element) throw new Error("no recover card");
+        return element;
+      });
+      expect(recover.textContent).toContain(failureLabel("EGRESS_CONSENT_REQUIRED"));
+      expect(within(recover).queryAllByRole("button")).toHaveLength(0);
+      expect(recover.querySelector("[data-recover-retry-owner]")?.textContent).toBe(PROVIDER_TEXT.retryOnConsentCard);
+      const card = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>(`[data-consent-card="${PROFILE_A}"]`);
+        if (!element) throw new Error("no consent card");
+        return element;
+      });
+      expect(screen.queryAllByRole("button", { name: PROVIDER_TEXT.retryLabel })).toHaveLength(0);
+      fireEvent.click(within(card).getByRole("button", { name: PROVIDER_TEXT.consentAllow }));
+      await waitFor(() => expect(posts("/provider/consents")).toHaveLength(1));
+      const next: SessionSnapshot = {
+        ...CONSENT_SNAPSHOT,
+        snapshot_revision: CONSENT_SNAPSHOT.snapshot_revision + 1,
+        pending_attention: [],
+        axes: { ...CONSENT_SNAPSHOT.axes, provider: { ...CONSENT_SNAPSHOT.axes.provider!, consent_missing_classes: [] } },
+      };
+      await act(async () => {
+        gate.resolve(json(200, next));
+      });
+      await waitFor(() => expect(document.querySelector("[data-consent-allowed]")).not.toBeNull());
+      const retries = screen.getAllByRole("button", { name: PROVIDER_TEXT.retryLabel });
+      expect(retries).toHaveLength(1);
+      expect((document.querySelector("[data-consent-card]") as HTMLElement).contains(retries[0])).toBe(true);
+      expect(within(document.querySelector('[data-recover="failed"]') as HTMLElement).queryAllByRole("button")).toHaveLength(0);
+    });
+  }
+});
+// end S9-F12

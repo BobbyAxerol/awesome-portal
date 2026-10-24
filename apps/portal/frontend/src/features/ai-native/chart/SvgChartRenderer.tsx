@@ -34,6 +34,7 @@ import { Legend } from "./Legend";
 import { brushRange, GAP_TEXT, inspectAt, MARKET_PANE_ID, PREVIEW_LABEL, sceneAxis, sceneInterval, sceneText, WARMUP_TEXT } from "./scene";
 import "./chart.css";
 import { fitPaneHeights } from "./fit"; // S4-A1 F-05a
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
 
 function allGaps(layers: readonly ChartLayer[]): ChartGap[] {
   const seen = new Map<number, ChartGap>();
@@ -331,16 +332,17 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
       <div className="an-cs-inspector mono" data-chart-inspector>
         <span className="an-cs-inspector-title">Bar inspector</span>
         <span className="an-cs-inspector-keys">
-          <button type="button" className="an-btn quiet mono" disabled={count === 0 || cursor === 0} onClick={() => handlers.onCursor(cursor === null ? count - 1 : cursor - 1)}>
+          <button type="button" className="an-btn quiet mono" disabled={count === 0 || cursor === 0} title={count === 0 ? LOCAL_DISABLED_REASON.noBars : cursor === 0 ? LOCAL_DISABLED_REASON.firstBar : undefined} onClick={() => handlers.onCursor(cursor === null ? count - 1 : cursor - 1)}>
             previous bar
           </button>
-          <button type="button" className="an-btn quiet mono" disabled={count === 0 || cursor === count - 1} onClick={() => handlers.onCursor(cursor === null ? 0 : cursor + 1)}>
+          <button type="button" className="an-btn quiet mono" disabled={count === 0 || cursor === count - 1} title={count === 0 ? LOCAL_DISABLED_REASON.noBars : cursor === count - 1 ? LOCAL_DISABLED_REASON.lastBar : undefined} onClick={() => handlers.onCursor(cursor === null ? 0 : cursor + 1)}>
             next bar
           </button>
           <button
             type="button"
             className="an-btn quiet mono"
             disabled={cursor === null}
+            title={cursor === null ? LOCAL_DISABLED_REASON.noCursor : undefined}
             onClick={() => {
               setKeyAnchor(null);
               handlers.onCursor(null);

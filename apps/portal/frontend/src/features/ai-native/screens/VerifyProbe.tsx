@@ -262,7 +262,7 @@ function newer<T extends AiNativeCommandSummary>(read: AiNativeCommandRead | nul
   return read && read.command_id === summary.command_id && read.seq >= summary.seq ? read : summary;
 }
 
-const COMMAND_VIEWS = new Set<string>(["intent", "running", "quota", "unknown", "rejected", "mismatch"]);
+const COMMAND_VIEWS = new Set<string>(["intent", "running", "quota", "unknown", "rejected", "mismatch", "unsupported"]); // S9-F12 (F12-A1-6): an unknown command state keeps its own view in a batch
 // end S6-A1
 
 /** The affordance for an action on this exact target, or the untargeted one; never one aimed at another target. */

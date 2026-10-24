@@ -1,0 +1,119 @@
+/**
+ * S9-F12 (BR-29, F5-29, Q-10): the reader-backed `AI_NATIVE_REF_ACCESS`.
+ *
+ * A RUN or ALPHA ref is admitted only when the actor is a member of the
+ * workspace (re-checked on every call) and the ref resolves through the same
+ * in-process, scope-only readers the agent tools use: a RUN through the
+ * `research.read_evidence` reader (`AI_NATIVE_EVIDENCE_READER`) or, when the
+ * Hub does not answer it, through the Run Library reader with `ids`
+ * (`research.list_runs`); an ALPHA through the alpha registry reader
+ * (`AI_NATIVE_ALPHA_READER`) or, when the registry is not read in process
+ * (BR-20) or lists no version of it, through the Run Library reader with an
+ * `alpha` filter. Unknown, unreadable, another workspace's, or not
+ * confirmable → denied, and every caller keeps its existing neutral answer
+ * (404 `AI_NATIVE_NOT_READABLE` on a read, 422 `PROFILE_REF_NOT_RESOLVABLE`
+ * on a record write, a `DENIED` component on a pin). Other ref kinds are not
+ * judged here and keep the S8 behaviour (admitted as opaque refs).
+ *
+ * The module binds it only while `FEATURE_AI_NATIVE_READOUT` is on
+ * (`refAccessFor`); off, `AdmitAllRefAccess` stays bound, so a flag-off
+ * deployment behaves byte for byte as S8 (DX-271).
+ *
+ * What it never does: hold or fabricate a PortalUser (the readers are
+ * scope-only), tell a denied ref from a missing one, read another workspace,
+ * write, retry, start a timer or an executor, or cache across calls.
+ */
+
+import { Inject, Injectable, Optional } from "@nestjs/common";
+
+import type { ControlApiConfig } from "../../config";
+import { WorkspacesRepository } from "../../repos/workspaces";
+import { AiNativeClock } from "../clock";
+import type { AiNativeContextRef } from "../session.contract";
+import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./evidence-reader";
+import { refKey } from "./manifest";
+import { AI_NATIVE_ALPHA_READER, type AiNativeAlphaReader } from "./readers/alpha";
+import { AiNativeReadError } from "./readers/receipt";
+import { AI_NATIVE_RUN_LIBRARY_READER, type AiNativeRunLibraryReader, type RunLibraryFilters } from "./readers/run-library";
+import { AdmitAllRefAccess, type AiNativeRefAccess } from "./ref-access";
+
+/** The ref kinds a reader can confirm; every other kind is passed through unjudged. */
+export const READER_JUDGED_REF_KINDS: ReadonlySet<AiNativeContextRef["ref_kind"]> = new Set(["RUN", "ALPHA"]);
+
+/** At most this many reads at once per call (pins are ≤ 32, record refs ≤ 18). */
+const READ_CONCURRENCY = 4;
+
+type Scope = { actorUserId: string; workspaceId: string };
+
+@Injectable()
+export class ReaderRefAccess implements AiNativeRefAccess {
+  constructor(
+    @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember">,
+    @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    @Optional() @Inject(AI_NATIVE_EVIDENCE_READER) private readonly evidence: Pick<AiNativeEvidenceReader, "read"> | null = null,
+    @Optional() @Inject(AI_NATIVE_RUN_LIBRARY_READER) private readonly library: Pick<AiNativeRunLibraryReader, "read"> | null = null,
+    @Optional() @Inject(AI_NATIVE_ALPHA_READER) private readonly alphas: Pick<AiNativeAlphaReader, "read"> | null = null,
+  ) {}
+
+  async deniedRefs(input: { actorUserId: string; workspaceId: string; refs: readonly AiNativeContextRef[] }): Promise<ReadonlySet<string>> {
+    const judged = [...new Map(input.refs.filter((ref) => READER_JUDGED_REF_KINDS.has(ref.ref_kind)).map((ref) => [refKey(ref), ref])).values()];
+    if (judged.length === 0) return new Set<string>();
+    const scope: Scope = { actorUserId: input.actorUserId, workspaceId: input.workspaceId };
+    // A revoked member resolves nothing (DX-68), whatever the kind.
+    if (!(await this.workspaces.isMember(scope.workspaceId, scope.actorUserId))) return new Set(input.refs.map(refKey));
+    const denied = new Set<string>();
+    for (let start = 0; start < judged.length; start += READ_CONCURRENCY) {
+      const slice = judged.slice(start, start + READ_CONCURRENCY);
+      const readable = await Promise.all(slice.map((ref) => (ref.ref_kind === "RUN" ? this.runReadable(scope, ref.ref) : this.alphaReadable(scope, ref.ref))));
+      slice.forEach((ref, index) => { if (!readable[index]) denied.add(refKey(ref)); });
+    }
+    return denied;
+  }
+
+  /** The Hub read of `research.read_evidence`; otherwise a Run Library row with this id. */
+  private async runReadable(scope: Scope, runId: string): Promise<boolean> {
+    if (this.evidence) {
+      try {
+        const read = await this.evidence.read({ ...scope, runId });
+        if (read.hub.run_id === runId) return true;
+      } catch {
+        // NOT_READABLE or UNAVAILABLE: the Run Library is asked under the same scope; nothing is told apart.
+      }
+    }
+    return this.listed(scope, { ids: [runId], limit: 1 }, (item) => item.run_id === runId);
+  }
+
+  /** A registry version of this alpha; otherwise a Run Library row of this alpha. */
+  private async alphaReadable(scope: Scope, alphaId: string): Promise<boolean> {
+    if (this.alphas) {
+      try {
+        const read = await this.alphas.read({ ...scope, alphaId, nowUtcMs: this.clock.now() });
+        if (read.data.registry?.entries.some((entry) => entry.alpha_id === alphaId)) return true;
+      } catch (error) {
+        if (error instanceof AiNativeReadError && error.reason === "NOT_READABLE") return false;
+      }
+    }
+    // The upstream applies the alpha filter; any row of the page is a run of this alpha in this workspace.
+    return this.listed(scope, { alpha: [alphaId], limit: 1 }, () => true);
+  }
+
+  private async listed(scope: Scope, filters: RunLibraryFilters, match: (item: { run_id?: unknown }) => boolean): Promise<boolean> {
+    if (!this.library) return false;
+    try {
+      const read = await this.library.read({ ...scope, nowUtcMs: this.clock.now(), filters });
+      const items = (read.data as { items?: Array<{ run_id?: unknown }> } | null)?.items ?? [];
+      return items.some(match);
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * S9-F12 (Q-10, DX-271): the `AI_NATIVE_REF_ACCESS` binding. The reader-backed
+ * resolver while `FEATURE_AI_NATIVE_READOUT` (with `FEATURE_AI_NATIVE`) is on;
+ * otherwise the S8 `AdmitAllRefAccess`.
+ */
+export function refAccessFor(config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_READOUT">, readers: AiNativeRefAccess): AiNativeRefAccess {
+  return config.FEATURE_AI_NATIVE === "true" && config.FEATURE_AI_NATIVE_READOUT === "true" ? readers : new AdmitAllRefAccess();
+}
