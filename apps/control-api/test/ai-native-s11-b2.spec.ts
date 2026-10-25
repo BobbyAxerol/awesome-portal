@@ -488,7 +488,7 @@ describe("S11-B2 · F6-06 / BR-41 the ANX-01 catalog reflects FEATURE_AI_NATIVE_
     expect(off.block.digest).toBe(digestOf(toolsForConfig("ASK", { FEATURE_AI_NATIVE_ANALYSIS: "false" })));
     expect(off.block.digest).not.toBe(digestOf(toolsForMode("ASK")));
     expect(attemptTools(off.stored, off.block, "ASK", "CHAT").names.filter((name) => ANALYSIS_TOOLS.includes(name))).toEqual([]);
-    expect(anx01ToolCandidates("ASK", "CHAT")).toHaveLength(4);
+    expect(anx01ToolCandidates("ASK", "CHAT")).toHaveLength(8); // S11-K2 (A: 7.3c): + the four lists of a REAL-reader deployment (no research.read_report)
     for (const analysis of ["true", undefined]) {
       const kept = await plan(analysis);
       expect(kept.block.digest, String(analysis)).toBe(digestOf(toolsForMode("ASK")));

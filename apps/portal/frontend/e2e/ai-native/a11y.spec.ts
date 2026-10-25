@@ -21,6 +21,9 @@ import { baseURL, INK_MUTE_ALLOWLIST, lane, open, politeRegions, receipt, runJou
 import { S10_CANCEL, S10_PROPOSALS, VS_A, VS_A_LESSON, VS_B_FIXTURE, VS_C, VS_D, VS_D_REJECT, VS_E_PARTIAL, VS_F, VS_G } from "./journeys";
 import { S11_JOURNEYS } from "./journeys-s11"; // S11-A1
 import { S11F_JOURNEYS } from "./journeys-s11f"; // S11-F1
+import { S11F2_JOURNEYS } from "./journeys-s11f2"; // S11-F2
+import { s11NextScenario, s11WriteScenario } from "./sc-s11"; // S11-F2
+import { s11fBriefScenario } from "./sc-s11f"; // S11-F2
 import { analysisScenario } from "./sc-analysis";
 import { authoringScenario } from "./sc-authoring";
 import { batchScenario } from "./sc-batch";
@@ -49,7 +52,7 @@ function finding(key: string, id: string, text: string): void {
 // BUG-S9-A1-1…3 (scrollable-region-focusable) fixed in S9-F12-A: any recurrence now fails as a violation.
 const KNOWN_AXE: Array<{ bug: string; rule: string; target: RegExp; where: string }> = [];
 
-const WALKERS: Journey[] = [VS_A, VS_A_LESSON, VS_B_FIXTURE, VS_C, VS_D, VS_D_REJECT, VS_E_PARTIAL, VS_F, VS_G, S10_CANCEL, S10_PROPOSALS, ...S11_JOURNEYS, ...S11F_JOURNEYS]; // S10-A1: + the S10 journeys · S11-A1: + the S11 journeys · S11-F1: + the S11-F1 journeys
+const WALKERS: Journey[] = [VS_A, VS_A_LESSON, VS_B_FIXTURE, VS_C, VS_D, VS_D_REJECT, VS_E_PARTIAL, VS_F, VS_G, S10_CANCEL, S10_PROPOSALS, ...S11_JOURNEYS, ...S11F_JOURNEYS, ...S11F2_JOURNEYS]; // S10-A1: + the S10 journeys · S11-A1: + the S11 journeys · S11-F1: + the S11-F1 journeys · S11-F2: + the S11-F2 journeys
 const allowlist: Array<{ journey: string; state: string; target: string; color: string; reason: string }> = [];
 
 test.describe("a11y · axe on every settled journey state (1440)", () => {
@@ -293,6 +296,105 @@ test.describe("a11y · 200% zoom at 1280: composer and primary CTA reachable", (
         const overflow = await l.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (overflow > 1) finding(sc.key, "ZOOM-OVERFLOW", `horizontal page scroll of ${overflow} px at 200%`);
         receipt("a11y-screens.json", `zoom-${sc.key}`, { result: "PASS · fixture", composer_reachable: composer, cta_reachable: cta, horizontal_overflow_px: overflow });
+      } finally {
+        await l.close();
+      }
+    });
+  }
+});
+
+/* ------------------------------------------------- S11-F2 · S11 dialogs */
+
+/**
+ * S11-F2 (CA-23): the S11 dialogs trap Tab / Shift+Tab, `Esc` closes them
+ * without a write and focus goes back to the opener (Compare with baseline
+ * opens from the Actions popover, which closes on pick: focus must land on a
+ * control of the screen, never on <body>).
+ */
+test.describe("a11y · S11 dialogs trap focus; Esc closes without a write (S11-F2)", () => {
+  const cases: Array<{ key: string; name: string; scenario: () => Scenario; path: (sid: string) => string; root: string; open: (page: Page) => Promise<ReturnType<Page["locator"]> | null>; write: string }> = [
+    {
+      key: "02-switch-retrospective",
+      name: "Switch to retrospective",
+      scenario: () => s11WriteScenario(),
+      path: (sid) => `${ROOT}/write/${sid}`,
+      root: screenRoot("02 Write Indicator"),
+      async open(page) {
+        const opener = page.locator("[data-scope-switch]");
+        await expect(opener).toBeEnabled({ timeout: 10_000 });
+        await opener.click();
+        return opener;
+      },
+      write: "/evaluation-scope/retrospective",
+    },
+    {
+      key: "06-branch",
+      name: "Branch",
+      scenario: () => s11NextScenario(),
+      path: () => `${ROOT}/next/${SID}`,
+      root: screenRoot("06 Next Version"),
+      async open(page) {
+        const tab = page.getByRole("tab", { name: "Activity", exact: true });
+        if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+        const opener = page.getByRole("group", { name: "Agent controls" }).getByRole("button", { name: "Branch", exact: true });
+        await expect(opener).toBeEnabled({ timeout: 10_000 });
+        await opener.click();
+        return opener;
+      },
+      write: "/branches",
+    },
+    {
+      key: "01-edit-brief",
+      name: "Edit brief",
+      scenario: () => s11fBriefScenario(),
+      path: () => `${ROOT}/s/${SID}`,
+      root: screenRoot("01 Start Research"),
+      async open(page) {
+        const opener = page.locator("[data-brief-card]").getByRole("button", { name: "Edit brief", exact: true });
+        await expect(opener).toBeEnabled({ timeout: 15_000 });
+        await opener.click();
+        return opener;
+      },
+      write: "/brief/revisions",
+    },
+    {
+      key: "05-compare-baseline",
+      name: "Compare with baseline",
+      scenario: () => s11fBriefScenario(),
+      path: () => `${ROOT}/read-results/${SID}`,
+      root: screenRoot("05 Read Results"),
+      async open(page) {
+        await expect(page.locator("[data-memory-readout]")).toBeVisible({ timeout: 15_000 });
+        await page.getByRole("button", { name: "Actions", exact: true }).click();
+        await page.locator("[data-compare-baseline]").click();
+        return null; // the popover holding the opener closes on pick
+      },
+      write: "/baseline",
+    },
+  ];
+  for (const c of cases) {
+    test(`S11 dialog · ${c.key}`, async ({ browser }) => {
+      const l = await lane(browser, c.scenario(), { width: 1440, height: 900 });
+      try {
+        const sid = [...l.stub.world.sessions.values()][0]?.session_id ?? SID;
+        await open(l.page, l.stub, c.path(sid), c.root);
+        const opener = await c.open(l.page);
+        const dialog = l.page.getByRole("dialog", { name: c.name, exact: true });
+        await expect(dialog).toBeVisible({ timeout: 10_000 });
+        await expect(dialog).toHaveAttribute("aria-modal", "true");
+        const trap = await dialogTrap(l.page, c.name);
+        expect(trap.escaped, `focus stays inside ${c.name}`).toEqual([]);
+        await l.page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        if (opener) await expect(opener).toBeFocused();
+        const landed = await l.page.evaluate(() => {
+          const el = document.activeElement;
+          return el === null || el === document.body ? "body" : `${el.tagName.toLowerCase()}${el.getAttribute("aria-label") ? `[${el.getAttribute("aria-label")}]` : ""} ${(el.textContent ?? "").trim().slice(0, 40)}`;
+        });
+        expect(landed, `${c.name}: focus returns to a control, never <body>`).not.toBe("body");
+        expect(l.stub.net.writes(c.write).map((r) => `${r.method} ${r.path}`), `${c.name}: Esc writes nothing`).toEqual([]);
+        expect.soft(l.stub.unhandled, `${c.key}: every request answered by a stub route`).toEqual([]);
+        receipt("a11y-screens.json", `dialog-s11f2-${c.key}`, { result: "PASS · fixture", escaped: trap.escaped, focus_after_escape: landed, unhandled: l.stub.unhandled });
       } finally {
         await l.close();
       }

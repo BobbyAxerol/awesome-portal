@@ -18,6 +18,11 @@
  * - journey C passes C1–C4 through the S8 test adapter (`PASS · test
  *   adapter`), the AGENT analysis and the AGENT DRAFT plan read back by SQL;
  *   C5 / C6 stay BLOCKED Q_ACCESS;
+ * - S11-K2 (A: 10.5): C4P (AGENT source proposal), C4R (lexical retrieval,
+ *   FIXTURE source) and the fixture halves C5F (the person's plan approved,
+ *   one command on the S6 scripted authority) and C6F (review READY with a
+ *   decision proposal) pass on the repositories; SQL shows the proposal, the
+ *   person's plan, one approval / command and the stored review output;
  * - journey C with the context v1 planner on the context repository: every
  *   attempt carries a v1 plan (ANALYSIS, CHAT, EXPERIMENT), as on memory.
  * Nothing here is a QuantBT run or a provider answer. Written for PostgreSQL:
@@ -59,7 +64,8 @@ const manifest = loadManifest();
 const offlineSmoke = () => runSmoke({ manifest, env: process.env, probes: offlineProbes() });
 
 const C_STEPS = [["C1", "PASS", "PASS · test adapter"], ["C2", "PASS", "PASS · test adapter"], ["C3", "PASS", "PASS"], ["C4", "PASS", "PASS · test adapter"],
-  ["C5", "BLOCKED", "Q_ACCESS"], ["C6", "BLOCKED", "Q_ACCESS"]];
+  ["C4P", "PASS", "PASS · test adapter"], ["C4R", "PASS", "PASS · fixture"], ["C5F", "PASS", "PASS · fixture"], /* S11-K2 (A: 10.5) */
+  ["C5", "BLOCKED", "Q_ACCESS"], ["C6F", "PASS", "PASS · fixture"] /* S11-K2 (A: 10.5) */, ["C6", "BLOCKED", "Q_ACCESS"]];
 
 describe.skipIf(!baseUrl || !pythonOk())("AI Native S11-G1 · journeys A / B / C on the PostgreSQL repositories (TEST_DATABASE_URL, Python ≥ 3.10)", () => {
   let database: Pool;
@@ -111,7 +117,7 @@ describe.skipIf(!baseUrl || !pythonOk())("AI Native S11-G1 · journeys A / B / C
     }
 
     expect(report.steps.filter((step) => step.journey === "C").map((step) => [step.id, step.verdict, step.label ?? step.blocked_class])).toEqual(C_STEPS);
-    expect(report.summary).toEqual({ A: { PASS: 5, FAIL: 0, BLOCKED: 0 }, B: { PASS: 1, FAIL: 0, BLOCKED: 7 }, C: { PASS: 4, FAIL: 0, BLOCKED: 2 } });
+    expect(report.summary).toEqual({ A: { PASS: 5, FAIL: 0, BLOCKED: 0 }, B: { PASS: 1, FAIL: 0, BLOCKED: 7 }, C: { PASS: 8, FAIL: 0, BLOCKED: 2 } }); // S11-K2: C PASS 4 → 8
 
     // What the run wrote, read back by SQL in its own workspace.
     const ws = workspaceOf(report);
@@ -138,11 +144,19 @@ describe.skipIf(!baseUrl || !pythonOk())("AI Native S11-G1 · journeys A / B / C
     const plans = await rows<{ compilation_status: string; author: string }>(
       "SELECT compilation_status::text AS compilation_status, author::text AS author FROM ai_native.plan_revisions WHERE workspace_id = $1", [ws]);
     expect(plans.length).toBeGreaterThan(0);
-    expect(plans.every((plan) => plan.compilation_status === "DRAFT" && plan.author === "AGENT")).toBe(true);
+    // S11-K2 (A: 10.5): the AGENT plans stay DRAFT; C5F adds the person's plan (one approval, one command on the scripted authority).
+    expect(plans.filter((plan) => plan.author === "AGENT").every((plan) => plan.compilation_status === "DRAFT")).toBe(true);
+    expect(plans.filter((plan) => plan.author === "USER")).toHaveLength(1);
     const effects = await rows<{ approvals: string; commands: string }>(`SELECT
         (SELECT count(*) FROM ai_native.approvals WHERE workspace_id = $1)::text AS approvals,
         (SELECT count(*) FROM ai_native.dispatch_commands WHERE workspace_id = $1)::text AS commands`, [ws]);
-    expect(effects[0]).toEqual({ approvals: "0", commands: "0" });
+    expect(effects[0]).toEqual({ approvals: "1", commands: "1" }); // S11-K2 (A: 10.5): C5F only; journeys A / B wrote none
+    // S11-K2 (A: 10.5): C4P's AGENT proposal and C6F's stored review output, in this workspace.
+    const proposals = await rows<{ kind: string }>("SELECT created_by_kind AS kind FROM ai_native.proposals WHERE workspace_id = $1", [ws]);
+    expect(proposals.map((row) => row.kind)).toEqual(["AGENT"]);
+    const reviews = await rows<{ n: string }>(`SELECT count(*)::text AS n FROM ai_native.review_attempts a
+      JOIN ai_native.review_outputs o ON o.review_id = a.review_id WHERE a.workspace_id = $1`, [ws]);
+    expect(reviews[0]!.n).toBe("1");
   }, 300_000);
 
   it("journey C with the context v1 planner on the context repository: C1–C4 pass, every attempt carries a v1 plan; C5 / C6 BLOCKED Q_ACCESS", async () => {
@@ -151,11 +165,11 @@ describe.skipIf(!baseUrl || !pythonOk())("AI Native S11-G1 · journeys A / B / C
     for (const line of formatJourneys(report)) process.stdout.write(`${line}\n`);
     expect([report.lane, report.variant]).toEqual(["IN_PROCESS_TEST_DB", "CONTEXT_V1"]);
     expect(report.steps.map((step) => [step.id, step.verdict, step.label ?? step.blocked_class])).toEqual(C_STEPS);
-    expect(report.summary.C).toEqual({ PASS: 4, FAIL: 0, BLOCKED: 2 });
-    expect(report.context_v1).toEqual({ attempts: 3, v1_plans: 3, task_kinds: ["ANALYSIS", "CHAT", "EXPERIMENT"] });
+    expect(report.summary.C).toEqual({ PASS: 8, FAIL: 0, BLOCKED: 2 }); // S11-K2: C PASS 4 → 8
+    expect(report.context_v1).toEqual({ attempts: 6, v1_plans: 6, task_kinds: ["ANALYSIS", "AUTHORING", "CHAT", "EXPERIMENT", "REVIEW"] }); // S11-K2: + C4P / C4R / C6F
     const ws = workspaceOf(report);
     const plans = await rows<{ n: string }>(`SELECT count(*)::text AS n FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id
       JOIN ai_native.sessions s ON s.session_id = t.session_id AND s.workspace_id = $1 WHERE a.context_plan IS NOT NULL`, [ws]);
-    expect(plans[0]!.n).toBe("3");
+    expect(plans[0]!.n).toBe("6"); // S11-K2 (A: 10.5): + C4P, C4R, C6F
   }, 300_000);
 });

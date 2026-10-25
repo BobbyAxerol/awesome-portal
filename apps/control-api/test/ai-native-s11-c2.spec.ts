@@ -96,7 +96,8 @@ describe("S11-C2 · conformance through the provider test adapter (A: §5.3, §5
       const result = summary.results[0];
       expect(result.checks.filter((check) => !check.ok), result.reason ?? "").toEqual([]);
       expect(result.status).toBe("PASS");
-      expect(result.label).toBe(scenario.id === "S02_EVIDENCE_READ" ? "PASS · fixture" : "PASS · test adapter");
+      // S11-K2 (A: 5.9): S13's positive review branch reads the labelled FIXTURE evidence for the review readiness gate.
+      expect(result.label).toBe(scenario.id === "S02_EVIDENCE_READ" || scenario.id === "S13_COMPACTION_AND_REVIEW_REQUESTS" ? "PASS · fixture" : "PASS · test adapter");
     }, 60_000);
   }
 
@@ -483,9 +484,10 @@ describe("S11-C2 · smoke runner swaps the adapter by configuration only (A: §5
     expect(adapter.code).toBe(0);
     expect(adapter.out).toContain("PASS 2");
     const bridge = await captured(() => smokeMain(["--json"], { AI_NATIVE_SMOKE_ADAPTER: "bridge", AI_NATIVE_SMOKE_BRIDGE_MODULE: "/nonexistent/s11c2/adapter.module.js" }));
-    expect(bridge.code).toBe(0);
+    expect(bridge.code).toBe(3); // S11-K3 (C-L7): nothing ran → exit 3 (SMOKE_EXIT.NOTHING_RAN), unless --allow-not-run
     expect(bridge.out).toContain("bridge module not loadable");
     const summary = JSON.parse(bridge.out.slice(bridge.out.indexOf("{"))) as { lane: string; totals: Record<string, number> };
-    expect([summary.lane, summary.totals.PASS, summary.totals.FAIL, summary.totals.NOT_RUN]).toEqual(["BRIDGE", 0, 0, CONFORMANCE_SCENARIOS.length]);
+    // S11-K3 (CA-22): the bridge lane also lists the four live checks (NOT_RUN without a module).
+    expect([summary.lane, summary.totals.PASS, summary.totals.FAIL, summary.totals.NOT_RUN]).toEqual(["BRIDGE", 0, 0, CONFORMANCE_SCENARIOS.length + 4]);
   });
 });

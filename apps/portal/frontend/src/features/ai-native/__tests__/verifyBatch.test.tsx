@@ -884,3 +884,31 @@ describe("S10-A1 · BR-78: a node selection is stored for the view context, ids 
     expect(document.querySelector("[data-selection-note]")).toBeNull();
   });
 });
+
+// S11-F2 (A 3.9): `counts` is optional in the experiment read; an unpublished count is never printed as 0.
+describe("S11-F2 · 04 batch with no published counts", () => {
+  it("recover: the message, Review remaining work and the Activity row say `count not published`, never `the 0 runs`", async () => {
+    const rec = s6Detail("batch-recover");
+    const { counts: _counts, ...noCounts } = rec;
+    const state = makeServer(noCounts as AiNativeExperimentDetail, s6PlanOf(rec));
+    serve(state);
+    // Neither the experiment read nor the session axis publishes counts (the fixture axis would fill zeros).
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const answer = await inner(url, init);
+      if (!url.includes("/snapshot")) return answer;
+      const body = (await answer.json()) as SessionSnapshot;
+      const { experiment: _experiment, ...axes } = body.axes as SessionSnapshot["axes"] & { experiment?: unknown };
+      return json(200, { ...body, axes });
+    }));
+    renderAt(VERIFY);
+    await waitFor(() => expect(cta().textContent).toBe("Review remaining work"), READ_WAIT);
+    expect(cta().title).toBe(reviewRemainingTitle(null));
+    expect(cta().title).toContain("count not published");
+    await waitFor(() => expect(document.querySelector("[data-entry='experiment'] .txt")?.textContent).toContain("the runs not started (count not published) need a new approval; the reused runs (count not published) are never rerun."));
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    expect(document.querySelector("[data-activity-list]")?.textContent).toContain("not started · count not published · approval expired");
+    expect(document.body.textContent).not.toMatch(/the 0 runs|\b0 not started|the 0 reused/);
+  });
+});
+// end S11-F2

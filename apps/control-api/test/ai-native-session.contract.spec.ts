@@ -178,11 +178,15 @@ const SAMPLES: [component: string, schema: z.ZodTypeAny, sample: unknown][] = [
       counters: [{ measure: "db_write_rate", unit: "writes_per_s", labels: { store: "session" }, writes: 2, window_ms: 400, rate_milli_per_s: null, rate_state: "WINDOW_TOO_SHORT" }] } }],
   ["AiNativeOpsMetricsRead", opsMetricsContract.AiNativeOpsMetricsReadSchema, { schema_version: "ai_native.ops_metrics_read.v1", lane: "IN_PROCESS", scope: "PROCESS",
     access: { state: "NOT_PERMITTED", reason_code: "PORTAL_ADMIN_REQUIRED" }, metrics: null }],
+  // S11-K2 (A: 5.5): an expired question card and its typed expiry.
+  ["Interaction", contract.AiNativeInteractionSchema, { ...interaction, status: "EXPIRED", expiry: { reason_code: "INTERACTION_TTL_ELAPSED", expired_at_utc_ms: 9 } }],
+  ["InteractionExpiry", contract.AiNativeInteractionExpirySchema, { reason_code: "INTERACTION_TTL_ELAPSED", expired_at_utc_ms: 9 }],
   ...events.map((event): [string, z.ZodTypeAny, unknown] => ["AiNativeEvent", contract.AiNativeEventSchema, event]),
 ];
 
 /** Strict object components whose keys must match the zod shape one to one. */
 const SHAPES: [component: string, schema: z.ZodTypeAny][] = [
+  ["InteractionExpiry", contract.AiNativeInteractionExpirySchema], // S11-K2 (A: 5.5)
   ["ContextRef", contract.AiNativeContextRefSchema],
   ["ContextComponent", contract.AiNativeContextComponentSchema],
   ["ContextManifest", contract.AiNativeContextManifestSchema],
@@ -423,6 +427,8 @@ describe("AI Native session contract · responses and events", () => {
       "experiments.start_continuation", "experiments.stop_continuation",
       // S11-F1 (01 Edit brief): save a brief revision, after the continuation actions and before the S5 block.
       "brief.save",
+      // S11-F2 (A 3.4): Find counterexamples, after brief.save and before the S5 block.
+      "analysis.find_counterexamples",
       // S5-B1 (DX-154): the experiment actions.
       "experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch",
     ]);

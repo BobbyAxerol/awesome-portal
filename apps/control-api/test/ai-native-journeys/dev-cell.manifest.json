@@ -172,5 +172,61 @@
         "binding.imported_alpha"
       ]
     }
-  }
+  },
+  "researcher_identity": {
+    "id": "identity.ai_native_researcher",
+    "role": "USER",
+    "declared_by": "S11-K2 (A: 7.3f): real permissions are tested with a researcher identity, never only with the shared ADMIN one",
+    "why": "a non-ADMIN Portal user who is a member of the dev workspace; every negative row below runs as this identity and must be refused (BR-66 grants it on the cell)",
+    "workspace_key": "AI_NATIVE_DEV_CELL_WORKSPACE_ID",
+    "session_token_key": "AI_NATIVE_DEV_CELL_RESEARCHER_SESSION_TOKEN",
+    "session_token_note": "an operator-created Portal session cookie value of the researcher; read from the environment only with --probe-network, sent only to the control-api URL above, never printed or written",
+    "probe": [
+      { "method": "GET", "path": "/api/auth/context", "expect": "principal.role == USER (an ADMIN identity is refused: ROLE_NOT_RESEARCHER)" },
+      { "method": "GET", "path": "/api/v1/quantbt/ai-native/drafts/cold-entry", "expect": "200 (workspace membership, S11-B1 BR-49)" }
+    ]
+  },
+  "negative_rows": [
+    {
+      "id": "negative.workspace_totals_denied",
+      "identity": "identity.ai_native_researcher",
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/usage/totals?workspace_id={workspace_id}&scope=WORKSPACE",
+      "inputs": [],
+      "flags": ["FEATURE_AI_NATIVE", "FEATURE_AI_NATIVE_USAGE_V2"],
+      "expect": { "status": 200, "json": { "scope_requested": "WORKSPACE", "scope_applied": "ACTOR", "scope_reason": "WORKSPACE_TOTALS_NOT_PERMITTED" } },
+      "source": "S11-B4 BR-101: workspace totals only for the existing Portal ADMIN role (usage.controller.ts usage/totals); in process: ai-native-s11-b4.spec.ts usage totals rows"
+    },
+    {
+      "id": "negative.other_session_not_found",
+      "identity": "identity.ai_native_researcher",
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/{other_session_id}/snapshot",
+      "inputs": ["AI_NATIVE_DEV_CELL_OTHER_SESSION_ID"],
+      "flags": ["FEATURE_AI_NATIVE"],
+      "expect": { "status": 404, "json": { "error.code": "AI_NATIVE_SESSION_NOT_FOUND" } },
+      "source": "F-04 neutral 404: another user's session (AI_NATIVE_DEV_CELL_OTHER_SESSION_ID, e.g. one the ADMIN identity owns) is not readable; in process: ai-native-session specs ownedSession rows"
+    },
+    {
+      "id": "negative.ops_metrics_admin_only",
+      "identity": "identity.ai_native_researcher",
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/ops/metrics",
+      "inputs": [],
+      "flags": ["FEATURE_AI_NATIVE"],
+      "expect": { "status": 200, "json": { "access.state": "NOT_PERMITTED", "metrics": null } },
+      "source": "S11-E1 BR-108: metrics values for the existing Portal ADMIN role only (typed 200 NOT_PERMITTED); in process: ai-native-s11-e1.spec.ts read rows"
+    },
+    {
+      "id": "negative.run_create_admin_only",
+      "identity": "identity.ai_native_researcher",
+      "method": "POST",
+      "path": "/api/v1/research/runs",
+      "inputs": [],
+      "flags": ["FEATURE_RESEARCH_RUN_PRODUCER"],
+      "probe": "JOURNEY_ONLY",
+      "expect": { "status": 403, "json": { "error.code": "RESEARCH_RUN_CREATE_FORBIDDEN" } },
+      "source": "research/run-admission.service.ts: run creation needs a Portal ADMIN (BR-13); a write probe is never issued by the smoke (a mis-granted identity would create a run), so the row stays NOT_RUN there and is exercised by journey B on the cell"
+    }
+  ]
 }

@@ -28,6 +28,13 @@
  * workspaces and memberships, the memory-store fields of the cell refuse any
  * read (a memory read on that lane would pass vacuously), and the facts the
  * journeys check are read back through `persisted` by SQL.
+ *
+ * S11-K2 (A: 10.5): the review path (memory tables of the lane, the memory
+ * proposals / readout / reviews services, route S7-1 / S7-2) and the lexical
+ * index for journey C. Two more labelled doubles: the review readiness read
+ * (`ReviewReadyFixtureEvidence`) and the FIXTURE lexical source behind an
+ * in-process index store. The review route answers only with READOUT +
+ * REVIEWS on (the journeys set them; the boots leave them off).
  */
 
 import { execFile } from "node:child_process";
@@ -124,6 +131,18 @@ import { AiNativeProfileRepository } from "../../src/ai-native/profile/profile.r
 import { AiNativeSessionRepository } from "../../src/ai-native/session.repository";
 import type { AiNativeStore } from "../../src/ai-native/session.store";
 import { BatchScriptedRunAuthority } from "../ai-native-faults.scripted-admission";
+// S11-K2 (A: 10.5): journey C source proposal, RAG retrieval and the review / decision half on the test adapter.
+import { AI_NATIVE_LEXICAL_INDEX, AiNativeLexicalIndex, AiNativeLexicalMemoryStore, FixtureLexicalSource } from "../../src/ai-native/context/readers/lexical-index";
+import { AiNativeMemoryTablesMemoryStore } from "../../src/ai-native/memory/memory.memory-store";
+import { AiNativeEvidenceFindingCheck } from "../../src/ai-native/memory/memory.ports";
+import { AiNativeMemoryRepository } from "../../src/ai-native/memory/memory.repository";
+import type { AiNativeMemoryStore as AiNativeMemoryTablesStore } from "../../src/ai-native/memory/memory.store";
+import { AI_NATIVE_MEMORY_TOOL_SERVICES } from "../../src/ai-native/memory/memory.tools";
+import { AiNativeMemoryProposalsService } from "../../src/ai-native/memory/proposals.service";
+import { AiNativeReadoutService } from "../../src/ai-native/memory/readout.service";
+import { AiNativeReviewsController } from "../../src/ai-native/memory/reviews.controller";
+import { AiNativeReviewsService } from "../../src/ai-native/memory/reviews.service";
+import { ReviewReadyFixtureEvidence } from "../../src/ai-native/provider/conformance/scenarios";
 import { testConfig } from "../harness";
 
 export const CELL_BASE = "/api/v1/quantbt/ai-native";
@@ -297,6 +316,9 @@ export interface CellPersisted {
   analysisOrigin(workspaceId: string, analysisId: string): Promise<string | null>;
   /** The context plan of every turn attempt (null when the attempt has none). */
   attemptPlans(workspaceId: string): Promise<Array<unknown | null>>;
+  /* S11-K2 (A: 10.5): draft proposals by author kind, and every review attempt with whether its output is stored. */
+  proposalAuthors(workspaceId: string): Promise<string[]>;
+  reviewOutputs(workspaceId: string): Promise<Array<{ review_id: string; has_output: boolean }>>;
 }
 
 /** S11-G1: a memory-store field on the POSTGRES lane refuses every read, so no check can pass on empty memory state. */
@@ -338,6 +360,12 @@ function sqlPersisted(database: Pool): CellPersisted {
       `SELECT a.context_plan FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id
         JOIN ai_native.sessions s ON s.session_id = t.session_id AND s.workspace_id = $1 ORDER BY a.attempt_id`, [workspaceId]))
       .map((row) => (typeof row.context_plan === "string" ? JSON.parse(row.context_plan) as unknown : row.context_plan ?? null)),
+    // S11-K2 (A: 10.5)
+    proposalAuthors: async (workspaceId) => (await rows<{ kind: string }>(
+      "SELECT created_by_kind AS kind FROM ai_native.proposals WHERE workspace_id = $1 ORDER BY created_at_utc_ms, proposal_id", [workspaceId])).map((row) => row.kind),
+    reviewOutputs: async (workspaceId) => rows<{ review_id: string; has_output: boolean }>(
+      `SELECT a.review_id, (o.review_id IS NOT NULL) AS has_output FROM ai_native.review_attempts a
+        LEFT JOIN ai_native.review_outputs o ON o.review_id = a.review_id WHERE a.workspace_id = $1 ORDER BY a.created_at_utc_ms, a.review_id`, [workspaceId]),
   };
 }
 
@@ -427,6 +455,18 @@ export async function bootCell(options: CellOptions) {
   const reads = new AiNativeCommandReadService(experimentsPort, clock, authority);
   const commands = new AiNativeCommandsService(experimentsPort, clock, dispatcher, new UnavailableCommandLookup(), experiments, pacing, config);
 
+  // S11-K2 (A: 10.5): the review path on the memory tables of the lane (memory store, or AiNativeMemoryRepository on the pool); the review
+  // readiness read is the labelled ReviewReadyFixtureEvidence double (readiness only, no metric changed); the lexical index reads the
+  // labelled FIXTURE lexical source (research lineage / compare fixtures) through an in-process index store, membership over the actors.
+  const memoryTables: AiNativeMemoryTablesStore = pg
+    ? new AiNativeMemoryRepository(pg, sessionPort as AiNativeSessionRepository, new AiNativeProfileRepository(pg), experimentsPort as AiNativeExperimentsRepository)
+    : new AiNativeMemoryTablesMemoryStore(sessionStore, profilesStore, experimentsStore);
+  const findings = new AiNativeEvidenceFindingCheck(new ReviewReadyFixtureEvidence(), config, clock);
+  const memoryProposals = new AiNativeMemoryProposalsService(memoryTables, clock, findings, config);
+  const readouts = new AiNativeReadoutService(memoryTables, clock, config);
+  const members = { isMember: async (workspaceId: string, userId: string) => options.actors.some((actor) => actor.workspaceId === workspaceId && actor.userId === userId) };
+  const lexical = new AiNativeLexicalIndex(new AiNativeLexicalMemoryStore(), new FixtureLexicalSource(), members, clock, config);
+
   // Gateway: the bridge (FixtureBridge or the scripted test adapter) and the real tool executor over the real services.
   const bridge = options.bridge ?? new FixtureBridge();
   const toolServices = new Map<symbol, unknown>([
@@ -438,6 +478,10 @@ export async function bootCell(options: CellOptions) {
       const read = await drafts.readForTool(actor, source.draft_id, source.revision_id);
       return { kind: "WORKSPACE_REVISION", draft_id: source.draft_id, revision_id: read.revision.revision_id, digest: read.revision.source_digest };
     } } }],
+    // S11-K2 (A: 10.5): reviews.submit / readouts on the memory tables (profiles.read is not wired in this cell); research.search_lexical.
+    [AI_NATIVE_MEMORY_TOOL_SERVICES, { proposals: memoryProposals, readouts,
+      profiles: { readForTool: async () => { throw new Error("profiles.read is not wired in the journeys cell"); } } }],
+    [AI_NATIVE_LEXICAL_INDEX, lexical],
   ]);
   const tools = new AiNativeToolExecutor(null, { get: <T>(token: symbol) => (toolServices.get(token) as T | undefined) ?? null });
   const gateway = new AgentGateway(sessionPort, bridge, fanout, clock, tools, null, config);
@@ -446,12 +490,15 @@ export async function bootCell(options: CellOptions) {
   // S11-E1 (C3 leftover): with context v1 the planner (packs, task subsets, compaction, ledger) on the memory stores; off → the ANX-01 compile.
   const planner = options.contextV1 ? new AiNativeContextPlanner(contextPort(), config) : null; // S11-G1: contextPort() is the memory context store by default
   const messages = new AiNativeMessageService(sessionPort, fanout, clock, gateway, worker, config, analyses, planner);
+  // S11-K2 (A: 10.5): a person's review request opens a REVIEW task on the same worker (route S7-1, gated by READOUT + REVIEWS).
+  const reviews = new AiNativeReviewsService(memoryTables, clock, findings, fanout, worker, config, planner);
 
   const identity = new IdentityDouble(options.actors, options.role ?? "ADMIN");
   const controllers: Array<Type<unknown>> = [
     AiNativeSessionController, AiNativeAnalysisController, AiNativeAnalysisIngressController, AiNativeDraftsController, AiNativeExperimentsController,
     AiNativeExperimentApprovalsController, AiNativeExperimentBatchController, AiNativeExperimentDispatchRemainingController, AiNativeExperimentControlsController,
     AiNativeCommandRunCancelController, AiNativeCommandsController,
+    AiNativeReviewsController, // S11-K2 (A: 10.5)
   ];
   const providers: Provider[] = [
     { provide: CONTROL_API_CONFIG, useValue: config },
@@ -473,6 +520,7 @@ export async function bootCell(options: CellOptions) {
     { provide: AiNativeRunCancelService, useValue: cancels },
     { provide: AiNativeCommandReadService, useValue: reads },
     { provide: AiNativeCommandsService, useValue: commands },
+    { provide: AiNativeReviewsService, useValue: reviews }, // S11-K2 (A: 10.5)
   ];
   class AiNativeS11C3CellModule {}
   const module: DynamicModule = { module: AiNativeS11C3CellModule, controllers, providers };
@@ -524,6 +572,10 @@ export async function bootCell(options: CellOptions) {
     planRevisions: async () => experimentsStore.state.revisions.map((plan) => ({ compilation_status: plan.compilation_status, author: plan.author })),
     analysisOrigin: async (_workspaceId, analysisId) => analysisStore.state.analyses.find((analysis) => analysis.analysis_id === analysisId)?.origin ?? null,
     attemptPlans: async () => Object.values(sessionStore.state.attempts).map((row) => row.context_plan ?? null),
+    // S11-K2 (A: 10.5)
+    proposalAuthors: async () => draftsStore.state.proposals.map((row) => row.created_by_kind),
+    reviewOutputs: async () => (memoryTables as AiNativeMemoryTablesMemoryStore).state.attempts
+      .map((row) => ({ review_id: row.review_id, has_output: (memoryTables as AiNativeMemoryTablesMemoryStore).state.outputs.some((out) => out.review_id === row.review_id) })),
   };
 
   return {
@@ -532,5 +584,6 @@ export async function bootCell(options: CellOptions) {
     ingressTransport, analyses, outbox,
     drafts, proposals, authority, compiler, dispatcher, pacing, experiments, axis, remaining, continuations, controls, revocations, cancels, reads, commands,
     bridge, tools, gateway, worker, sessions, messages, identity, registerSession, call, close, artifactRoot,
+    memoryTables, memoryProposals, readouts, reviews, lexical, // S11-K2 (A: 10.5)
   };
 }

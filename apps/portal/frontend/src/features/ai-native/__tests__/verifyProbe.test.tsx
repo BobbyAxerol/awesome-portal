@@ -306,7 +306,7 @@ describe("04 Verify with QuantBT", () => {
     expect(rowOf(card, "will run")).toBe(`1 new run · ${S5_PROFILE} fixed · 1 trial`);
     expect(rowOf(card, "counts")).toBe("planned 1 · reused 0 · admitted 0 · not started 1 · skipped 0");
     expect(within(card).getAllByText("counts", { selector: ".k" })[0].nextElementSibling?.getAttribute("title")).toBe(
-      "planned 1 · reused 0 · admitted 0 · not started 1 · skipped 0 · canonical counts · compute and reuse nodes only until the backend rules on validation / review nodes",
+      "planned 1 · reused 0 · admitted 0 · not started 1 · skipped 0 · canonical counts · compute and reuse nodes only · validation / review nodes not counted", // S11-F2 (A 3.10): scope statement
     );
     const live = recordLive();
 

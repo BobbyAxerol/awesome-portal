@@ -51,6 +51,9 @@ class CleanupTests(unittest.TestCase):
         acked.mkdir(parents=True)
         (acked / "ana_done.json").write_text("{}", encoding="utf-8")
         age(acked / "ana_done.json", 90)
+        # S11-K3 (C-L9): the old attempt was ingested (its result marker moved to acked/); its marker stays while the staging does.
+        (acked / "ana_old.json").write_text("{}", encoding="utf-8")
+        age(acked / "ana_old.json", 100)
         # Finalized artifacts: workspace data under <root>/<workspace>/…, older than anything; never a candidate.
         self.workspace = self.root / "ws_a" / "an_old"
         self.workspace.mkdir(parents=True)

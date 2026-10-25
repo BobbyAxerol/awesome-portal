@@ -336,7 +336,7 @@ describe("S11-C1 · instruction / skill packs (A: §4.3, CA-17)", () => {
   it("A: §4.3 every S11 pack names only tools its task kinds are offered (the gateway still decides)", () => {
     const s11 = PACK_REGISTRY.filter((pack) => pack.changelog.some((line) => line.note.startsWith("S11-C1")));
     expect(s11.map((pack) => pack.name).sort()).toEqual(["builtin_delta_rsi_v1", "candle_analyst", "decision_recorder", "evaluation_scope_causal", "evaluation_scope_retrospective",
-      "structured_retrieval"]);
+      "structured_retrieval", /* S11-K4: the retired 1.0.0 (no task kind) beside 1.1.0 */ "structured_retrieval"]);
     for (const pack of s11) {
       for (const kind of pack.applies_to.task_kinds) for (const tool of pack.required_tools) expect(toolsOfTask(kind), `${pack.ref} ${kind} ${tool}`).toContain(tool);
     }

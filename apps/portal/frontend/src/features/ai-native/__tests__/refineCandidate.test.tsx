@@ -66,6 +66,11 @@ import {
   SID,
 } from "./fixtures";
 import { contractDoc, latestDoc, NOTIONAL, rangeParameter, userSelected } from "./s11B1Fixtures"; // S11-B1
+// S11-F2 (A 3.4 / CA-10)
+import { useLocation } from "react-router-dom";
+import { reasonText } from "../state/axes";
+import { affordance, analysisDoc, AN_STUDY } from "./fixtures";
+// end S11-F2
 
 type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
 let calls: Call[] = [];
@@ -792,3 +797,97 @@ describe("S11-B1 · BR-61 the latest validation after a reload, F7-18 gate lines
   });
 });
 // end S11-B1
+
+// S11-F2 (A 3.4 / CA-10): `Find counterexamples` and `Send to full verification` from the server's affordances, never a client-side no-op.
+describe("S11-F2 · 03 Actions from the server's affordances (A 3.4 / CA-10)", () => {
+  const NEW_AN = "an_cccccccccccccccccccc";
+  function Where() {
+    const location = useLocation();
+    return <div data-testid="where">{location.pathname}</div>;
+  }
+  async function openWith(state: Server, extra: (url: string, method: string) => Response | undefined) {
+    serve(state);
+    const inner = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = (init?.method ?? "GET").toUpperCase();
+        const answer = extra(url, method);
+        if (!answer) return inner(url, init);
+        calls.push({ url, method, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined });
+        return answer;
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[REFINE]}>
+          <Where />
+          <Routes>
+            <Route path="/research/quantbt/ai-native/*" element={<AiNativeModule />} />
+            <Route path="/research/quantbt/runs/new" element={<div data-testid="new-run">new run</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(cta().textContent).not.toBe(""));
+    await waitFor(() => expect(document.querySelector("[data-refine-card='checkpoint'], [data-refine-card='registered']")).not.toBeNull());
+  }
+  const withActions = (state: Server, actions: ReturnType<typeof affordance>[]) => ({ ...state.snapshot, available_actions: [...state.snapshot.available_actions, ...actions] });
+  const nav = affordance({ action_id: "navigation.resolve", effect_class: "READ_AUTHORIZED", navigation_target: { target_key: "ai_native_loop", ref: null } });
+  function actions(): HTMLElement {
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    return document.querySelector("[data-actions-popover]") as HTMLElement;
+  }
+  const lineOf = (pop: HTMLElement, label: string) => [...pop.querySelectorAll("*")].map((node) => node.textContent ?? "").find((text) => text.startsWith(`${label} · `)) ?? null;
+
+  it("Find counterexamples runs the negation of the analysis the server names (counter_of_analysis_id); unregistered → Send to full verification says why", async () => {
+    const state = baseServer("NOT_CHECKED");
+    state.snapshot = withActions(state, [nav, affordance({ action_id: "analysis.find_counterexamples", target_ref: AN_STUDY, effect_class: "ANALYZE_BOUNDED" })]);
+    const study = analysisDoc();
+    await openWith(state, (url, method) => {
+      if (url.startsWith(`${API}/analyses/${AN_STUDY}`) && method === "GET") return json(200, study, { ETag: '"an-1"' });
+      if (url === `${API}/market-context/${MKT}/episodes` && method === "POST") return json(200, { ...study.episode_set, analysis_id: NEW_AN });
+      return undefined;
+    });
+    let pop = actions();
+    expect(within(pop).getByRole("button", { name: "Find counterexamples" }).hasAttribute("disabled")).toBe(false);
+    expect(lineOf(pop, "Send to full verification")).toBe(`Send to full verification · ${reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")}`);
+    fireEvent.click(within(pop).getByRole("button", { name: "Find counterexamples" }));
+    await waitFor(() => expect(posts("/episodes")).toHaveLength(1));
+    expect(posts("/episodes")[0]!.body).toMatchObject({ counter_of_analysis_id: AN_STUDY, session_id: SID, predicate: { op: "<" }, scan: { binding_ref: MKT } });
+    await waitFor(() => expect(document.querySelector("[data-counter-note]")?.textContent).toBe(`counterexamples of ${AN_STUDY} · ${NEW_AN} · matched 3 · eligible 2 · read it on 02 Write`));
+    pop = actions();
+    expect(pop.textContent).not.toContain("not comparable · align the binding first");
+  });
+
+  it("a NOT_COMPARABLE row says the hi-fi reason; no row says the action is not offered; nothing is posted", async () => {
+    const state = baseServer("NOT_CHECKED");
+    state.snapshot = withActions(state, [affordance({ action_id: "analysis.find_counterexamples", target_ref: AN_STUDY, enabled: false, reason_code: "AI_NATIVE_REASON_NOT_COMPARABLE", reason_detail: "align the binding first", effect_class: "ANALYZE_BOUNDED" })]);
+    await openWith(state, () => undefined);
+    const pop = actions();
+    expect(lineOf(pop, "Find counterexamples")).toBe("Find counterexamples · not comparable · align the binding first");
+    expect(posts("/episodes")).toHaveLength(0);
+    cleanup();
+    await openWith(baseServer("NOT_CHECKED"), () => undefined);
+    expect(lineOf(actions(), "Find counterexamples")).toBe("Find counterexamples · analysis.find_counterexamples is not offered in this session");
+  });
+
+  it("registered: Send to full verification is the server's navigation.resolve → New Run; no POST", async () => {
+    const state = baseServer("PASS");
+    const receipt = r3Registration();
+    state.registrations[receipt.registration_id] = receipt;
+    state.draft = { ...state.draft, registration: { state: "DRAFT", alpha_version_id: receipt.alpha_version_id, registration_id: receipt.registration_id } };
+    state.snapshot = withActions({ ...state, snapshot: r3Snapshot("PASS", { registered: true }) }, [nav]);
+    await openWith(state, () => undefined);
+    await waitFor(() => expect(document.querySelector("[data-refine-card='registered']")).not.toBeNull());
+    const pop = actions();
+    const button = within(pop).getByRole("button", { name: "Send to full verification" });
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(button.getAttribute("title")).toContain(receipt.alpha_version_id);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/research/quantbt/runs/new"));
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+  });
+});
+// end S11-F2

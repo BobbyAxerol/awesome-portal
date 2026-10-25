@@ -27,6 +27,7 @@ import { AiNativeDraftsRepository } from "../src/ai-native/drafts/drafts.reposit
 import { AiNativeExperimentsRepository } from "../src/ai-native/experiments/experiments.repository";
 import { AI_NATIVE_OPS_METRICS } from "../src/ai-native/metrics/ops-metrics";
 import { AiNativeProfileRepository } from "../src/ai-native/profile/profile.repository";
+import { AiNativeMemoryRepository } from "../src/ai-native/memory/memory.repository"; // S11-K2 (A: 5.9)
 import { type ConformanceBackend, type ConformanceStateView, type ConformanceStores, conformanceHarnessWith } from "../src/ai-native/provider/conformance/harness";
 import { CONFORMANCE_SCENARIOS, runProviderSmoke } from "../src/ai-native/provider/conformance/scenarios";
 import { AiNativeProviderRepository } from "../src/ai-native/provider/provider.repository";
@@ -141,6 +142,8 @@ describe.skipIf(!baseUrl)("AI Native S11-E1 · the conformance scenarios and the
       experimentsStore: experiments,
       providerStore: new AiNativeProviderRepository(database, session),
       contextStore: new AiNativeContextRepository(database, session, profiles, experiments),
+      // S11-K2 (A: 5.9): the review path on the repositories (S13's positive reviews.submit branch persists a READY review by SQL).
+      memoryTables: new AiNativeMemoryRepository(database, session, profiles, experiments),
     };
   });
 
@@ -157,7 +160,7 @@ describe.skipIf(!baseUrl)("AI Native S11-E1 · the conformance scenarios and the
     expect(failures).toEqual([]);
     expect(summary.totals).toEqual({ PASS: CONFORMANCE_SCENARIOS.length, FAIL: 0, NOT_RUN: 0 });
     expect(summary.results.map((result) => [result.id, result.label])).toEqual(CONFORMANCE_SCENARIOS.map((scenario) =>
-      [scenario.id, scenario.id === "S02_EVIDENCE_READ" ? "PASS · fixture" : "PASS · test adapter"]));
+      [scenario.id, scenario.id === "S02_EVIDENCE_READ" || /* S11-K2 (A: 5.9) */ scenario.id === "S13_COMPACTION_AND_REVIEW_REQUESTS" ? "PASS · fixture" : "PASS · test adapter"]));
     expect(summary.lane).toBe("TEST_ADAPTER");
     // C3 leftover (BR-108): the repositories counted their committed writes per store while the scenarios ran.
     const writes = Object.fromEntries(AI_NATIVE_OPS_METRICS.snapshot().counters.map((row) => [row.labels.store, row.writes]));

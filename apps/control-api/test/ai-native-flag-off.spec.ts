@@ -1086,3 +1086,55 @@ describe("AI Native S11-F1 · brief, baseline comparability and effort level wit
     expect({ ...withReader.body, server_time_utc_ms: 0, observed_at_utc_ms: 0 }).toEqual({ ...without.body, server_time_utc_ms: 0, observed_at_utc_ms: 0 });
   });
 });
+
+// S11-K1 (DX-300) · append only: research.diagnose is in no ANX-01 catalog and needs context v1 + the readout flag at the gateway; with the readout
+// flag off the profile carries no hypotheses fields (the S2 body byte for byte); the alpha context block and the budget authority exist only in v1 plans.
+describe("AI Native S11-K1 · research.diagnose, profile hypotheses and the alpha context with their flags off (DX-300)", () => {
+  it("no ANX-01 list offers research.diagnose; the gateway refuses it TOOL_NOT_ENABLED without context v1 or the readout flag", async () => {
+    const policy = await import("../src/ai-native/gateway/policy");
+    for (const mode of ["ASK", "BUILD"] as const) {
+      for (const kind of [null, "CHAT", "ANALYSIS", "EXPERIMENT", "REVIEW"] as const) {
+        expect(policy.toolsForMode(mode, kind).map((tool) => tool.name), `${mode} ${kind}`).not.toContain("research.diagnose");
+        expect(policy.toolsForConfig(mode, { FEATURE_AI_NATIVE_ANALYSIS: "true" }, kind).map((tool) => tool.name)).not.toContain("research.diagnose");
+      }
+    }
+    const check = policy.checkToolCall({ name: "research.diagnose", arguments: { alpha_id: "alpha-demo", intent: "COST_VS_SIGNAL" }, arguments_complete: true }, "ASK", "ANALYSIS");
+    for (const flags of [{ FEATURE_AI_NATIVE_CONTEXT_V1: "false", FEATURE_AI_NATIVE_READOUT: "true" }, { FEATURE_AI_NATIVE_CONTEXT_V1: "true", FEATURE_AI_NATIVE_READOUT: "false" }]) {
+      expect(policy.checkToolFlags(check, flags)).toMatchObject({ ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_ENABLED" });
+    }
+  });
+
+  it("readout off: the profile read has no open_hypotheses / rivals / hypotheses_truncated", async () => {
+    const { AiNativeProfileMemoryStore } = await import("../src/ai-native/profile/profile.memory-store");
+    const { AiNativeProfileService } = await import("../src/ai-native/profile/profile.service");
+    const { AiNativeClock } = await import("../src/ai-native/clock");
+    const store = new AiNativeProfileMemoryStore();
+    store.addMember("ws_s11k1_off", "usr_s11k1_off");
+    const off = new AiNativeProfileService(store, new AiNativeClock(), undefined, { FEATURE_AI_NATIVE: "true", FEATURE_AI_NATIVE_READOUT: "false" } as never);
+    const body = (await off.profile({ actorUserId: "usr_s11k1_off" }, "ws_s11k1_off", "alpha-demo", undefined)).body;
+    for (const key of ["open_hypotheses", "rivals", "hypotheses_truncated", "strengths", "core"]) expect(key in body, key).toBe(false);
+  });
+});
+
+// S11-K2 (DX-300) · append only; dynamic imports keep the rows above untouched: with FEATURE_AI_NATIVE off the question card expiry sweep
+// (A: 5.5) reads and writes nothing whatever the TTL, so the turn worker's tick is the S10 tick; no route is added (the totals stay).
+describe("AI Native S11-K2 · question card expiry with the module flag off (DX-300)", () => {
+  it("FEATURE_AI_NATIVE off: the sweep touches no store and publishes nothing, even with a TTL set; TTL 0 is off with the flag on too", async () => {
+    const { AiNativeInteractionExpiry } = await import("../src/ai-native/gateway/interaction-expiry");
+    const { AiNativeEventsFanout } = await import("../src/ai-native/events.fanout");
+    const fanout = new AiNativeEventsFanout();
+    let published = 0;
+    fanout.publish = () => { published += 1; };
+    const untouched = { withSystem: () => { throw new Error("no store access with the flag off"); }, withActor: () => { throw new Error("no store access with the flag off"); } };
+    const released: string[] = [];
+    const release = { releaseExpired: async (attemptId: string) => { released.push(attemptId); } };
+    for (const config of [{ FEATURE_AI_NATIVE: "false", AI_NATIVE_INTERACTION_TTL_MS: 60_000 }, { FEATURE_AI_NATIVE: "false", AI_NATIVE_INTERACTION_TTL_MS: 86_400_000 },
+      { FEATURE_AI_NATIVE: "true", AI_NATIVE_INTERACTION_TTL_MS: 0 }]) {
+      const expiry = new AiNativeInteractionExpiry(untouched as never, fanout, config as never, release);
+      expect(expiry.ttlMs()).toBe(0);
+      expect(await expiry.sweep(Date.now() + 365 * 86_400_000)).toBe(0);
+    }
+    expect(published).toBe(0);
+    expect(released).toEqual([]);
+  });
+});

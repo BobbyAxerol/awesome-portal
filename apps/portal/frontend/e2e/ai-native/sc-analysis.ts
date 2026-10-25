@@ -85,6 +85,33 @@ function stagedAnalysis(s: StubSession, spec: AiNativeAnalysis["spec"], origin: 
   return { id, stages: [queued, queued, running, done], doc: queued, gets: 0 };
 }
 
+// S11-K4 (F2 leftover, DX-304): the analysis read carries the server's per-analysis `analysis.find_counterexamples` row; this mirrors
+// the gate of `apps/control-api/src/ai-native/analysis/counterexamples.logic.ts` (finished, a single negation, the session's last MARKET pin).
+const NEGATED_OP: Record<string, string | null> = { ">": "<=", "<": ">=", ">=": "<", "<=": ">", "==": null };
+const COUNTER_FROM = new Set(["SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT", "CANCELLED"]);
+
+function withCounterRow(s: StubSession, doc: AiNativeAnalysis): AiNativeAnalysis {
+  const predicate = doc.spec.kind === "EPISODES" || doc.spec.kind === "EVENT_STUDY" ? (doc.spec.parameters as { predicate?: { op: string } }).predicate : undefined;
+  const binding = doc.spec.inputs.binding_ref;
+  const markets = s.pinned.filter((pin) => pin.ref_kind === "MARKET");
+  const pinned = markets.length > 0 ? markets[markets.length - 1].ref : null;
+  const finished = COUNTER_FROM.has(doc.status);
+  const gate = !finished || !predicate || NEGATED_OP[predicate.op] == null || binding === null
+    ? { enabled: false, reason_code: "AI_NATIVE_REASON_NO_EPISODE_ANALYSIS" as const,
+      reason_detail: `${doc.analysis_id} · ${finished ? "no predicate with a single negation" : `${doc.status} · not finished`}` }
+    : pinned === null
+      ? { enabled: false, reason_code: "AI_NATIVE_REASON_NO_MARKET_BINDING" as const, reason_detail: "the session pins no market context" }
+      : pinned !== binding
+        ? { enabled: false, reason_code: "AI_NATIVE_REASON_NOT_COMPARABLE" as const,
+          reason_detail: `${doc.analysis_id} ran on ${binding} · the session pins ${pinned} · align the binding first`.slice(0, 240) }
+        : { enabled: true, reason_code: "AI_NATIVE_REASON_NONE" as const };
+  const row = { action_id: "analysis.find_counterexamples" as const, target_ref: doc.analysis_id, context_revision: s.context_revision, ...gate,
+    required_inputs: ["predicate", "scan", "idempotency_key"], approval_requirement: "NONE" as const, effect_class: "ANALYZE_BOUNDED" as const, cost_summary: null,
+    navigation_target: null };
+  return { ...doc, available_actions: [row], etag: `${doc.etag.replace(/"$/, "")}-k4${gate.enabled ? "e" : "d"}${s.context_revision}"` };
+}
+// end S11-K4
+
 function analysisSnapshot(s: StubSession, snap: Parameters<NonNullable<import("./world").Extension["snapshot"]>>[1]) {
   const st = analysisState(s);
   const docs = [...st.analyses.values()].map(current);
@@ -152,7 +179,8 @@ export function analysisRoutes(ctx: RouteCtx): Reply | null {
     const doc = current(rec);
     if (rec.stages) rec.gets += 1;
     st.served.push({ id, status: doc.status });
-    return revalidate(ctx, doc.etag, doc, `${ORIGIN} · staged read`);
+    const read = withCounterRow(s, doc); // S11-K4
+    return revalidate(ctx, read.etag, read, `${ORIGIN} · staged read`);
   }
   if (sub === "/analyses" && method === "POST") {
     const s = world.byId.get(String(body?.session_id ?? ""));

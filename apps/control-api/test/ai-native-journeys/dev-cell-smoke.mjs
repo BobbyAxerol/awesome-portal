@@ -22,6 +22,14 @@
  * presence only and never appear in the report. Exit code: 0 when every
  * prerequisite is READY, 2 otherwise, 64 on a usage error.
  *
+ * S11-K2 (A: 7.3f): with `researcher_identity` declared, the report adds a
+ * `negatives` section: the researcher (a non-ADMIN member) is probed like
+ * the ADMIN identity, and each `negative_rows` GET runs as the researcher
+ * and must be refused as declared (PASS), never answered (FAIL), or is
+ * NOT_RUN with its reason (offline, researcher not READY, an input or flag
+ * missing, or a write row the smoke never issues). A FAIL makes the
+ * verdict NOT_READY; NOT_RUN never does.
+ *
  * Usage: node dev-cell-smoke.mjs [--env-file <path>] [--manifest <path>] [--probe-network] [--json]
  */
 
@@ -127,6 +135,7 @@ export async function runSmoke({ manifest, env, probes }) {
     journeys[name] = { ready: blocked.length === 0, blocked_by: blocked };
   }
   const summary = Object.fromEntries(VERDICTS.map((verdict) => [verdict, prerequisites.filter((item) => item.verdict === verdict).length]));
+  const negatives = await runNegatives({ manifest, env, probes }); // S11-K2 (A: 7.3f)
   return {
     schema_version: SCHEMA_VERSION,
     mode: probes.mode,
@@ -134,8 +143,41 @@ export async function runSmoke({ manifest, env, probes }) {
     prerequisites,
     journeys,
     summary,
-    verdict: prerequisites.every((item) => item.verdict === "READY") ? "READY" : "NOT_READY",
+    ...(negatives ? { negatives } : {}),
+    verdict: prerequisites.every((item) => item.verdict === "READY") && !(negatives?.rows ?? []).some((row) => row.status === "FAIL") ? "READY" : "NOT_READY",
   };
+}
+
+// ------------------------------------------------------------------ S11-K2 (A: 7.3f) researcher identity and negative rows
+
+export const NEGATIVE_STATUSES = Object.freeze(["PASS", "FAIL", "NOT_RUN"]);
+
+/** The researcher identity, then every negative row as PASS / FAIL / NOT_RUN with a reason; null when the manifest declares none. */
+async function runNegatives({ manifest, env, probes }) {
+  const researcher = manifest.researcher_identity;
+  if (!researcher) return null;
+  const identity = typeof probes.researcher === "function" ? await guarded(() => probes.researcher(manifest, env)) : answer("MISSING_PERMISSION", "PROBE_NOT_PROVIDED");
+  const rows = [];
+  for (const row of manifest.negative_rows ?? []) {
+    const notRun = (reason_code) => rows.push({ id: row.id, status: "NOT_RUN", reason_code });
+    if (row.probe === "JOURNEY_ONLY" || row.method !== "GET") { notRun("WRITE_NOT_PROBED_BY_SMOKE"); continue; }
+    const off = (row.flags ?? []).find((flag) => env[flag] !== "true");
+    if (off) { notRun(`FLAG_OFF_${off}`); continue; }
+    if (identity.verdict !== "READY") { notRun(`RESEARCHER_${identity.reason_code ?? identity.verdict}`); continue; }
+    if (typeof probes.negative !== "function") { notRun("PROBE_NOT_PROVIDED"); continue; }
+    try {
+      const result = await probes.negative(row, manifest, env);
+      rows.push({ id: row.id, status: NEGATIVE_STATUSES.includes(result?.status) ? result.status : "NOT_RUN", reason_code: result?.reason_code ?? null });
+    } catch {
+      notRun("PROBE_FAILED");
+    }
+  }
+  return { identity: { id: researcher.id, verdict: identity.verdict, reason_code: identity.reason_code ?? null }, rows };
+}
+
+/** A dotted path of a JSON body (`error.code`). */
+function at(body, path) {
+  return path.split(".").reduce((value, key) => (value !== null && typeof value === "object" ? value[key] : undefined), body);
 }
 
 function serviceUrl(service, env) {
@@ -174,6 +216,7 @@ export function offlineProbes(options = {}) {
       if (env[manifest.adapter_binding.flag] !== "true") return answer("MISSING_FLAG", "BINDING_FLAG_OFF");
       return answer("MISSING_PERMISSION", "BINDING_NOT_PROBED");
     },
+    researcher: async () => answer("MISSING_PERMISSION", "IDENTITY_NOT_PROBED"), // S11-K2 (A: 7.3f)
   };
 }
 
@@ -284,6 +327,45 @@ export function networkProbes(manifest, options = {}) {
         return answer("NOT_REACHABLE", "HTTP_FAILED");
       }
     },
+    // S11-K2 (A: 7.3f): the researcher (a non-ADMIN member) and its refusals; GET only, the researcher's own cookie, the control-api URL only.
+    researcher: async (_manifest, env) => {
+      const researcher = manifest.researcher_identity;
+      const token = env[researcher.session_token_key];
+      const workspace = env[researcher.workspace_key];
+      if (!token || !workspace) return answer("MISSING_PERMISSION", "IDENTITY_NOT_CONFIGURED");
+      const base = controlApi(env);
+      if (!base) return answer("NOT_REACHABLE", "HOST_NOT_DECLARED");
+      const headers = { cookie: `__Host-portal_session=${token}`, accept: "application/json" };
+      try {
+        const context = await httpGet(fetchImpl, `${base.origin}/api/auth/context`, headers, timeoutMs);
+        if (context.status !== 200) return answer("MISSING_PERMISSION", `HTTP_STATUS_${context.status}`);
+        const body = await context.json();
+        if (body?.principal?.role !== researcher.role) return answer("MISSING_PERMISSION", "ROLE_NOT_RESEARCHER");
+        const entry = await httpGet(fetchImpl, `${base.origin}/api/v1/quantbt/ai-native/drafts/cold-entry?workspace_id=${encodeURIComponent(workspace)}`, headers, timeoutMs);
+        return entry.status === 200 ? answer("READY") : answer("MISSING_PERMISSION", `WORKSPACE_HTTP_STATUS_${entry.status}`);
+      } catch {
+        return answer("NOT_REACHABLE", "HTTP_FAILED");
+      }
+    },
+    negative: async (row, _manifest, env) => {
+      const researcher = manifest.researcher_identity;
+      const base = controlApi(env);
+      if (!base) return { status: "NOT_RUN", reason_code: "HOST_NOT_DECLARED" };
+      const missing = (row.inputs ?? []).find((key) => !env[key]);
+      if (missing) return { status: "NOT_RUN", reason_code: `INPUT_NOT_CONFIGURED_${missing}` };
+      const values = { workspace_id: env[researcher.workspace_key], other_session_id: env.AI_NATIVE_DEV_CELL_OTHER_SESSION_ID };
+      const path = row.path.replace(/\{([a-z_]+)\}/g, (_match, name) => encodeURIComponent(values[name] ?? ""));
+      const headers = { cookie: `__Host-portal_session=${env[researcher.session_token_key]}`, accept: "application/json" };
+      try {
+        const response = await httpGet(fetchImpl, `${base.origin}${path}`, headers, timeoutMs);
+        if (response.status !== row.expect.status) return { status: "FAIL", reason_code: `HTTP_STATUS_${response.status}` };
+        const body = await response.json();
+        const wrong = Object.entries(row.expect.json ?? {}).find(([key, value]) => JSON.stringify(at(body, key) ?? null) !== JSON.stringify(value));
+        return wrong ? { status: "FAIL", reason_code: `FIELD_${wrong[0].toUpperCase().replace(/[^A-Z0-9]+/g, "_")}` } : { status: "PASS", reason_code: null };
+      } catch {
+        return { status: "NOT_RUN", reason_code: "HTTP_FAILED" };
+      }
+    },
   };
 }
 
@@ -296,6 +378,12 @@ export function formatReport(report) {
   }
   for (const [name, journey] of Object.entries(report.journeys)) {
     lines.push(`journey ${name}: ${journey.ready ? "READY" : `BLOCKED by ${journey.blocked_by.join(", ")}`}`);
+  }
+  // S11-K2 (A: 7.3f): the researcher and the negative rows (prefixed, so a prerequisite line count is unchanged).
+  if (report.negatives) {
+    const identity = report.negatives.identity;
+    lines.push(`researcher ${identity.verdict}  ${identity.id}${identity.reason_code ? `  (${identity.reason_code})` : ""}`);
+    for (const row of report.negatives.rows) lines.push(`negative ${row.status.padEnd(7)}  ${row.id}${row.reason_code ? `  (${row.reason_code})` : ""}`);
   }
   lines.push(`summary ${VERDICTS.map((verdict) => `${verdict} ${report.summary[verdict]}`).join(" · ")}`);
   return lines;

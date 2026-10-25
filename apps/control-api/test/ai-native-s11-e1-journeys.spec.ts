@@ -36,8 +36,9 @@ describe.skipIf(!pythonOk())("S11-E1 · journey C with context v1 on (Python ≥
     expect(report.variant).toBe("CONTEXT_V1");
     expect(report.steps.map((step) => [step.id, step.verdict, step.label ?? step.blocked_class])).toEqual([
       ["C1", "PASS", "PASS · test adapter"], ["C2", "PASS", "PASS · test adapter"], ["C3", "PASS", "PASS"], ["C4", "PASS", "PASS · test adapter"],
-      ["C5", "BLOCKED", "Q_ACCESS"], ["C6", "BLOCKED", "Q_ACCESS"]]);
-    expect(report.summary.C).toEqual({ PASS: 4, FAIL: 0, BLOCKED: 2 });
-    expect(report.context_v1).toEqual({ attempts: 3, v1_plans: 3, task_kinds: ["ANALYSIS", "CHAT", "EXPERIMENT"] });
+      ["C4P", "PASS", "PASS · test adapter"], ["C4R", "PASS", "PASS · fixture"], ["C5F", "PASS", "PASS · fixture"], /* S11-K2 (A: 10.5) */
+      ["C5", "BLOCKED", "Q_ACCESS"], ["C6F", "PASS", "PASS · fixture"] /* S11-K2 (A: 10.5) */, ["C6", "BLOCKED", "Q_ACCESS"]]);
+    expect(report.summary.C).toEqual({ PASS: 8, FAIL: 0, BLOCKED: 2 }); // S11-K2: C PASS 4 → 8
+    expect(report.context_v1).toEqual({ attempts: 6, v1_plans: 6, task_kinds: ["ANALYSIS", "AUTHORING", "CHAT", "EXPERIMENT", "REVIEW"] }); // S11-K2: + C4P / C4R / C6F
   }, 180_000);
 });

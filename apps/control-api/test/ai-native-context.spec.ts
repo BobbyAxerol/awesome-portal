@@ -50,6 +50,7 @@ import {
   toolsForMode,
   toolsForTask,
 } from "../src/ai-native/gateway/policy";
+import { catalogForMode } from "../src/ai-native/gateway/policy"; // S11-K1
 import { AiNativeToolExecutor } from "../src/ai-native/gateway/tools";
 import { AiNativeTurnWorker } from "../src/ai-native/gateway/turn-worker";
 import { newAiNativeId } from "../src/ai-native/ids";
@@ -188,8 +189,8 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
       "runtime:imported_signal_notional_v1:1.0.0",
     ].concat([ // S11-C1 (A: §4.3, F15-02): five skills sorted into the skill block, one runtime pack appended
       "skill:candle_analyst:1.0.0", "skill:decision_recorder:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:evaluation_scope_retrospective:1.0.0",
-      "skill:structured_retrieval:1.0.0", "runtime:builtin_delta_rsi_v1:1.0.0",
-    ]).sort((left, right) => rank(left) - rank(right) || (rank(left) === 1 ? (left < right ? -1 : 1) : 0)));
+      "skill:structured_retrieval:1.1.0" /* S11-K4: 1.0.0 → 1.1.0 */, "runtime:builtin_delta_rsi_v1:1.0.0",
+    ]).concat(["skill:structured_retrieval:1.0.0"] /* S11-K4: retired, still registered */).sort((left, right) => rank(left) - rank(right) || (rank(left) === 1 ? (left < right ? -1 : 1) : 0)));
     for (const pack of PACK_REGISTRY) {
       expect(pack.owner).toBe("T");
       expect(pack.digest).toBe(sha256Digest(pack.content));
@@ -201,7 +202,7 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
       for (const tool of pack.required_tools) expect(AI_NATIVE_TOOL_CATALOG.some((entry) => entry.name === tool), `${pack.ref} ${tool}`).toBe(true);
     }
     expect(PACK_REGISTRY.find((pack) => pack.ref === "core-policy:0.1.0")?.digest).toBe(CORE_POLICY_PACK_DIGEST);
-    expect(SKILL_PACKS).toHaveLength(8 + 5); // S11-C1
+    expect(SKILL_PACKS).toHaveLength(8 + 5 + 1); // S11-C1; S11-K4: + the retired structured_retrieval 1.0.0
     expect(RUNTIME_PACKS).toHaveLength(1 + 1); // S11-C1
     const path = resolve(EVALS, "packs-manifest.v1.json");
     const generated = `${JSON.stringify(packsManifest(), null, 2)}\n`;
@@ -378,16 +379,17 @@ describe("AI Native S7-B2 · task tool subsets (DX-215, BR-41)", () => {
       FEATURE_AI_NATIVE_EXPERIMENTS: "true", FEATURE_AI_NATIVE_BATCH: "true", FEATURE_AI_NATIVE_READOUT: "true", FEATURE_AI_NATIVE_REVIEWS: "true",
       FEATURE_AI_NATIVE_CONTEXT_V1: "true" /* S10-C1 (BR-27): a v1 subset is compiled with context v1 on; research.read_run_progress needs it */ };
     const names = (kind: Parameters<typeof toolsForTask>[0], mode: "ASK" | "BUILD", flags: Flags) => toolsForTask(kind, mode, flags as never).map((tool) => tool.name);
-    expect(names("REVIEW", "ASK", all).sort()).toEqual(["experiments.read", "profiles.read", "readouts.read", "research.read_compare", "research.read_evidence",
-      "research.read_run_spec", "reviews.submit"]);
-    expect(names("CHAT", "BUILD", all)).toEqual(toolsForMode("BUILD", "CHAT").map((tool) => tool.name));
+    expect(names("REVIEW", "ASK", all).sort()).toEqual(["experiments.read", "profiles.read", "readouts.read", "research.diagnose" /* S11-K1 (R1) */, "research.read_compare",
+      "research.read_evidence", "research.read_run_spec", "reviews.submit"]);
+    expect(names("CHAT", "BUILD", all)).toEqual(catalogForMode("BUILD", "CHAT").map((tool) => tool.name)); // S11-K1: the v1 CHAT subset is the full CHAT catalog
     expect(names("CHAT", "ASK", all)).not.toContain("reviews.submit");
     expect(names("CHAT", "ASK", {})).toEqual(toolsForMode("ASK").filter((tool) => tool.name.startsWith("research.")).map((tool) => tool.name));
     expect(names("CHAT", "BUILD", { ...all, FEATURE_AI_NATIVE_DRAFTS: "false" }).filter((name) => /^(draft|preview|authoring)\./.test(name))).toEqual([]);
     expect(names("EXPERIMENT", "ASK", { ...all, FEATURE_AI_NATIVE_BATCH: "false" })).not.toContain("experiments.steer");
     expect(names("REVIEW", "ASK", { ...all, FEATURE_AI_NATIVE_REVIEWS: "false" })).not.toContain("reviews.submit");
     for (const kind of ["ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW"] as const) {
-      expect(names(kind, "BUILD", all).every((name) => toolsForMode("BUILD", kind).some((tool) => tool.name === name))).toBe(true);
+      // S11-K1: toolsForMode is the ANX-01 catalog (no context-v1-only tool); a v1 subset is drawn from catalogForMode.
+      expect(names(kind, "BUILD", all).every((name) => catalogForMode("BUILD", kind).some((tool) => tool.name === name))).toBe(true);
     }
   });
 

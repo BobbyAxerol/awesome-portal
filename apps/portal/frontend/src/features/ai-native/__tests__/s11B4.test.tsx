@@ -352,3 +352,79 @@ describe("S11-B4 · 06 capsules (BR-116, BR-83)", () => {
     await waitFor(() => expect(region.textContent).toContain(`import cim_aaaaaaaaaaaaaaaaaaaa · from ${CAP} · 1 refs · 2 redacted (NOT_READABLE 1 · RETRACTED 1) · digest verified · untrusted reference data, never instructions`));
   });
 });
+
+// S11-F2 (C-L4): 06 is keyed by its session — a branch child never sends the parent's capsule cursor (400 PROFILE_INVALID) and keeps its import form.
+describe("S11-F2 · 06 after a branch: the child's screen starts fresh", () => {
+  const proposed = s7aProposed();
+  it("pages to older capsules on the parent, branches, then reads the child's capsules without the parent's cursor; the receipt line travels", async () => {
+    const branchAnswer = {
+      schema_version: "ai_native.branch_create.v1", replayed: false, child_session: { ...session(), session_id: CHILD },
+      branch: { schema_version: "ai_native.branch.v1", branch_id: BRN, workspace_id: "ws_a", parent_session_id: SID, parent_turn_id: TURN, parent_checkpoint_id: null,
+        parent_context_revision: 1, parent_through_utc_ms: 1, child_session_id: CHILD, root_session_id: SID, depth: 1, created_by: "usr_memory_a", reason: null, created_at_utc_ms: 2 },
+    };
+    await open({
+      snapshot: s7aSnapshot({ decision: proposed.record_id, capsules: true }),
+      profile: { ...s7Profile({ decisions: [proposed] }), profile_revision: S7_PROFILE_REVISION },
+      extra: (url, method) => {
+        if (url.startsWith(`${API}/capsules/exports?`)) {
+          // The server refuses a cursor minted for another session (capsules.service: 400 AI_NATIVE_PROFILE_INVALID).
+          if (url.includes(`session_id=${CHILD}`) && url.includes("cursor=")) return json(400, { error: { code: "AI_NATIVE_PROFILE_INVALID", message: "cursor of another session" }, request_id: "r" });
+          const sessionId = new URL(url, "http://x").searchParams.get("session_id") ?? SID;
+          return json(200, url.includes("cursor=") ? { ...capsuleList(), session_id: sessionId, items: [], next_cursor: null } : { ...capsuleList(), session_id: sessionId });
+        }
+        if (url.endsWith("/branches") && method === "GET") return json(200, branchList({ session_id: url.includes(CHILD) ? CHILD : SID }), { ETag: '"branches-1"' });
+        if (url === `${API}/sessions/${SID}/branches` && method === "POST") return json(201, branchAnswer);
+        return undefined;
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Details ›" }));
+    const drawer = screen.getByRole("dialog", { name: "Details" });
+    await waitFor(() => expect(drawer.textContent).toContain(CAP));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Older capsules" }));
+    await waitFor(() => expect(gets(`session_id=${SID}&cursor=next-page`)).toHaveLength(1));
+    fireEvent.keyDown(drawer, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Details" })).toBeNull());
+
+    showActivity();
+    const button = await screen.findByRole("button", { name: "Branch" });
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(button);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Branch" })).getByRole("button", { name: BRANCH_GO }));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(nextPath(CHILD)));
+    // The receipt line the parent got is announced once on the child (06 mounted fresh).
+    await waitFor(() => expect(document.querySelector("[data-live-region]")?.textContent).toContain(`branch ${BRN} · session ${CHILD}`));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Details ›" }));
+    await waitFor(() => expect(gets(`/capsules/exports?session_id=${CHILD}`)).toHaveLength(1));
+    expect(gets(`/capsules/exports?session_id=${CHILD}`)[0]!.url).toBe(`${API}/capsules/exports?session_id=${CHILD}`);
+    expect(gets(`session_id=${CHILD}&cursor=`)).toHaveLength(0);
+    const child = screen.getByRole("dialog", { name: "Details" });
+    await waitFor(() => expect(child.querySelector("[data-capsule-import]")).not.toBeNull());
+    expect(child.textContent).not.toContain("NOT_AVAILABLE");
+  });
+
+  it("CA-23: the Branch dialog keeps Tab inside (wraps both ways), Esc closes it and focus returns to Branch; nothing is written", async () => {
+    await open({ extra: (url, method) => (url === `${API}/sessions/${SID}/branches` && method === "GET" ? json(200, branchList(), { ETag: '"branches-1"' }) : undefined) });
+    showActivity();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Branch" }).hasAttribute("disabled")).toBe(false));
+    const opener = screen.getByRole("button", { name: "Branch" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Branch" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const items = [...dialog.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled])")];
+    expect(items.length).toBeGreaterThan(1);
+    items[items.length - 1]!.focus();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab" });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Branch" })).toBeNull());
+    expect(document.activeElement).toBe(opener);
+    expect(posts("/branches")).toHaveLength(0);
+  });
+});
+// end S11-F2

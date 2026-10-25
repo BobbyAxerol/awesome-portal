@@ -65,8 +65,9 @@ describe.skipIf(!pythonOk())("S11-C3 · journeys A / B / C in process (Python �
 
     expect(report.steps.filter((step) => step.journey === "C").map((step) => [step.id, step.verdict, step.label ?? step.blocked_class]))
       .toEqual([["C1", "PASS", "PASS · test adapter"], ["C2", "PASS", "PASS · test adapter"], ["C3", "PASS", "PASS"], ["C4", "PASS", "PASS · test adapter"],
-        ["C5", "BLOCKED", "Q_ACCESS"], ["C6", "BLOCKED", "Q_ACCESS"]]);
-    expect(report.summary).toEqual({ A: { PASS: 5, FAIL: 0, BLOCKED: 0 }, B: { PASS: 1, FAIL: 0, BLOCKED: 7 }, C: { PASS: 4, FAIL: 0, BLOCKED: 2 } });
+        ["C4P", "PASS", "PASS · test adapter"], ["C4R", "PASS", "PASS · fixture"], ["C5F", "PASS", "PASS · fixture"], /* S11-K2 (A: 10.5) */
+        ["C5", "BLOCKED", "Q_ACCESS"], ["C6F", "PASS", "PASS · fixture"] /* S11-K2 (A: 10.5) */, ["C6", "BLOCKED", "Q_ACCESS"]]);
+    expect(report.summary).toEqual({ A: { PASS: 5, FAIL: 0, BLOCKED: 0 }, B: { PASS: 1, FAIL: 0, BLOCKED: 7 }, C: { PASS: 8, FAIL: 0, BLOCKED: 2 } }); // S11-K2: C PASS 4 → 8
     expect(report.smoke.mode).toBe("OFFLINE");
   }, 180_000);
 

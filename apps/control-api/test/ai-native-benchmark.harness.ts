@@ -18,7 +18,8 @@
  * What it never does: call a provider or the network, set or read a budget
  * switch on its own (lane `provider` stays NOT_RUN unless both
  * AI_NATIVE_BENCH_BRIDGE=provider and AI_NATIVE_BENCH_BUDGET_APPROVED=1 are
- * set by a person, and even then no adapter is registered here), warm a
+ * set by a person; S11-K3: then a bridge module named by
+ * AI_NATIVE_SMOKE_BRIDGE_MODULE runs the unscripted live checks), warm a
  * cache or ping a model, write the result unless AI_NATIVE_BENCH_WRITE=1, or
  * present a fixture number as provider evidence (FIXTURE_NOT_EVIDENCE).
  */
@@ -28,6 +29,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { vi } from "vitest";
+// S11-K3 (CA-22): the provider lane loads a bridge module the way the smoke runner does.
+import { liveCheckSettingsFromEnv, LIVE_CHECK_IDS, runLiveChecks } from "../src/ai-native/provider/conformance/live-checks";
+import { loadSmokeBridge } from "../src/ai-native/provider/conformance/smoke.cli";
 
 import { providerBridge } from "../src/ai-native/ai-native.module";
 import type { AgentBridgePort, ContextDeliveryPlanV1 } from "../src/ai-native/bridge/contract";
@@ -774,6 +778,41 @@ export function providerLane(env: Readonly<Record<string, string | undefined>>):
   return { state: "NOT_RUN", reason: "ADAPTER_NOT_REGISTERED", gap: "BR-10" };
 }
 
+/**
+ * S11-K3 (CA-22): the provider lane as it runs. Behind the same two switches, a bridge module named by
+ * `AI_NATIVE_SMOKE_BRIDGE_MODULE` is loaded exactly as the smoke runner loads it (`loadSmokeBridge`) and the
+ * unscripted live checks run against it (`AI_NATIVE_SMOKE_LIVE_CHECKS`, default all; L4 needs a revoked handle).
+ * No module → the S8 NOT_RUN `ADAPTER_NOT_REGISTERED`; a module that does not load → NOT_RUN with the loader's line.
+ * Never a fixture number as provider evidence: the live result says `LIVE_UNSCRIPTED_CHECKS_ONLY`.
+ */
+export interface LiveProviderLane {
+  state: "PASS" | "FAIL";
+  reason: null;
+  gap: "BR-10";
+  evidence: "LIVE_UNSCRIPTED_CHECKS_ONLY";
+  bridge_module: string;
+  checks: Array<{ id: string; status: string; label: string; reason: string | null }>;
+}
+export interface UnloadableProviderLane { state: "NOT_RUN"; reason: "BRIDGE_MODULE_NOT_LOADABLE"; gap: "BR-10"; detail: string }
+
+export async function providerLaneLive(env: Readonly<Record<string, string | undefined>>): Promise<ProviderLane | UnloadableProviderLane | LiveProviderLane> {
+  const gate = providerLane(env);
+  if (gate.reason !== "ADAPTER_NOT_REGISTERED" || !env.AI_NATIVE_SMOKE_BRIDGE_MODULE) return gate;
+  const loaded = await loadSmokeBridge(env.AI_NATIVE_SMOKE_BRIDGE_MODULE);
+  if (!loaded.make) return { state: "NOT_RUN", reason: "BRIDGE_MODULE_NOT_LOADABLE", gap: "BR-10", detail: (loaded.message ?? "").slice(0, 400) };
+  const configured = liveCheckSettingsFromEnv(env);
+  const settings = configured.enabled.size > 0 ? configured : { ...configured, enabled: new Set(LIVE_CHECK_IDS) };
+  const results = await runLiveChecks({ lane: "BRIDGE", bridge: loaded.make, settings });
+  return {
+    state: results.some((row) => row.status === "FAIL") || !results.some((row) => row.status === "PASS") ? "FAIL" : "PASS",
+    reason: null,
+    gap: "BR-10",
+    evidence: "LIVE_UNSCRIPTED_CHECKS_ONLY",
+    bridge_module: loaded.path,
+    checks: results.map(({ id, status, label, reason }) => ({ id, status, label, reason })),
+  };
+}
+
 export interface CohortSummary {
   requests: number;
   cases: string[];
@@ -789,7 +828,7 @@ export interface BenchmarkResult {
   evidence: "FIXTURE_NOT_EVIDENCE";
   workload: { id: string; version: string; sha256: string; cases: number; groups: number };
   lanes: { fixture: { state: "PASS" | "FAIL"; bridge: string; runtime_label: "TEST_ADAPTER"; materializer: "PRESENT" | "NOT_PRESENT"; pricing: string };
-    provider: ProviderLane };
+    provider: ProviderLane | UnloadableProviderLane | LiveProviderLane /* S11-K3 */ };
   cases: Array<Omit<CaseRecord, "requests"> & { title: string; status: "PASS" | "FAIL"; checks: CheckOutcome[]; repeats: number; deterministic: boolean }>;
   cohorts: Record<AiNativeUsageCohort, CohortSummary>;
   invariants: Array<{ id: string; cases: number; pass: boolean }>;
@@ -853,7 +892,7 @@ export async function runWorkload(options: { workload?: Workload; sha256?: strin
     lanes: {
       fixture: { state: cases.every((row) => row.status === "PASS") ? "PASS" : "FAIL", bridge: "FixtureBridge behind ValidatingBridge (S8-B1)", runtime_label: "TEST_ADAPTER",
         materializer: materializer ? "PRESENT" : "NOT_PRESENT", pricing: "ABSENT · PRICING_NOT_CONFIGURED" },
-      provider: providerLane(options.env ?? {}),
+      provider: await providerLaneLive(options.env ?? {}), // S11-K3 (CA-22): loads a bridge module behind the budget gate
     },
     cases,
     cohorts,

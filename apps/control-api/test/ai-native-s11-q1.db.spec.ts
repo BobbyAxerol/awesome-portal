@@ -135,16 +135,17 @@ describe.skipIf(!baseUrl)("AI Native S11-Q1 · CA-09 / CA-18 scope and branch AC
     const parent = await newSession();
     await settle(parent);
     const before = await counts([parent]);
-    const attempts: Array<Promise<unknown>> = [
-      branches.switchRetrospective(member, WS, parent, { expected_seq: 0, reason: "not mine", idempotency_key: key("sw") }),
-      branches.create(member, WS, parent, { idempotency_key: key("br") }),
-      branches.list(member, WS, parent),
-      branches.scope(outsider, WS_OTHER, parent),
-      branches.switchRetrospective(outsider, WS_OTHER, parent, { expected_seq: 0, reason: "other workspace", idempotency_key: key("sw") }),
-      branches.switchRetrospective(owner, WS_OTHER, parent, { expected_seq: 0, reason: "wrong workspace", idempotency_key: key("sw") }),
-      branches.create(owner, WS_OTHER, parent, { idempotency_key: key("br") }),
+    // S11 wave 5 (lead): thunks run one at a time; promises created up front rejected before their await (4 unhandled rejections, vitest exit 1).
+    const attempts: Array<() => Promise<unknown>> = [
+      () => branches.switchRetrospective(member, WS, parent, { expected_seq: 0, reason: "not mine", idempotency_key: key("sw") }),
+      () => branches.create(member, WS, parent, { idempotency_key: key("br") }),
+      () => branches.list(member, WS, parent),
+      () => branches.scope(outsider, WS_OTHER, parent),
+      () => branches.switchRetrospective(outsider, WS_OTHER, parent, { expected_seq: 0, reason: "other workspace", idempotency_key: key("sw") }),
+      () => branches.switchRetrospective(owner, WS_OTHER, parent, { expected_seq: 0, reason: "wrong workspace", idempotency_key: key("sw") }),
+      () => branches.create(owner, WS_OTHER, parent, { idempotency_key: key("br") }),
     ];
-    for (const [index, attempt] of attempts.entries()) expect((await refusal(attempt)).status, `attempt ${index}`).toBe(404);
+    for (const [index, attempt] of attempts.entries()) expect((await refusal(attempt())).status, `attempt ${index}`).toBe(404);
     expect(await counts([parent])).toEqual(before);
     expect(await branches.effectiveScope({ ...owner, workspaceId: WS }, parent)).toMatchObject({ mode: "CAUSAL" });
   });

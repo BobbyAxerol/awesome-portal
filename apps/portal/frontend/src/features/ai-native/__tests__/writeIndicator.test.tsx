@@ -90,6 +90,8 @@ import {
 } from "./fixtures";
 import { affordance, attempt as s11Attempt, DFT, draftDoc, draftRevision, previewList } from "./fixtures"; // S11-B1
 import { coldEntryDoc } from "./s11B1Fixtures"; // S11-B1
+import type { ActionAffordance, AiNativeAnalysis } from "../api/types"; // S11-K4
+import { COUNTER_CARD_NOT_OFFERED } from "../screens/AnalysisCard"; // S11-K4
 
 type Call = { url: string; method: string; body: unknown };
 let calls: Call[] = [];
@@ -522,8 +524,10 @@ describe("02 agent (E1 analysis by the agent, approval waiting)", () => {
   });
 
   it("finds counterexamples with the negated predicate on the same binding and scan", async () => {
+    const offered = s11K4Offered(); // S11-K4: the card enables from the server's per-analysis row only
     await openView("agent", (url, method) =>
-      method === "POST" && url.includes(`/market-context/${MKT}/episodes`) ? json(200, { ...analysisDoc().episode_set, analysis_id: AN_STUDY }) : undefined,
+      method === "POST" && url.includes(`/market-context/${MKT}/episodes`) ? json(200, { ...analysisDoc().episode_set, analysis_id: AN_STUDY })
+        : method === "GET" && url === `${API}/analyses/${AN_AGENT}` ? json(200, offered, { ETag: offered.etag }) : undefined,
     );
     const scope = await cardReady(AN_AGENT);
     fireEvent.click(within(scope).getByRole("button", { name: "Find counterexamples" }));
@@ -1137,3 +1141,42 @@ describe("S11-B1 · BR-49 Import source without a session, BR-115 Path B `Draft 
   });
 });
 // end S11-B1
+
+// S11-K4 (F2 leftover, DX-304): the card's `Find counterexamples` is the server's per-analysis affordance.
+function s11K4Offered(patch: Partial<ActionAffordance> = {}): AiNativeAnalysis {
+  const doc = agentAnalysis();
+  return { ...doc, etag: `${doc.etag}-k4`, available_actions: [affordance({ action_id: "analysis.find_counterexamples", target_ref: AN_AGENT, effect_class: "ANALYZE_BOUNDED",
+    required_inputs: ["predicate", "scan", "idempotency_key"], ...patch })] };
+}
+
+describe("S11-K4 · 02 card Find counterexamples from the analysis read's affordance", () => {
+  const counterButton = (scope: HTMLElement) => within(scope).getByRole("button", { name: "Find counterexamples" }) as HTMLButtonElement;
+
+  it("without a published row the card offers nothing, says so, and a click sends nothing", async () => {
+    await openView("agent");
+    const scope = await cardReady(AN_AGENT);
+    expect(agentAnalysis().available_actions).toBeUndefined();
+    expect(counterButton(scope).disabled).toBe(true);
+    expect(counterButton(scope).getAttribute("data-action-id")).toBe("analysis.find_counterexamples");
+    expect(scope.querySelector("[data-reason]")?.textContent).toContain(`Find counterexamples · ${COUNTER_CARD_NOT_OFFERED}`);
+    fireEvent.click(counterButton(scope));
+    expect(posts("/episodes")).toEqual([]);
+  });
+
+  it("a disabled row shows the server's reason and detail; a row for another analysis is not this card's", async () => {
+    const refused = s11K4Offered({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_COMPARABLE",
+      reason_detail: `${AN_AGENT} ran on ${MKT} · the session pins mkt_zzzzzzzzzzzzzzzzzzzz · align the binding first` });
+    await openView("agent", (url, method) => (method === "GET" && url === `${API}/analyses/${AN_AGENT}` ? json(200, refused, { ETag: refused.etag }) : undefined));
+    const scope = await cardReady(AN_AGENT);
+    expect(counterButton(scope).disabled).toBe(true);
+    expect(scope.querySelector("[data-reason]")?.textContent).toContain("Find counterexamples · not comparable · align the binding first");
+    expect(scope.querySelector("[data-reason-detail]")?.textContent).toContain("align the binding first");
+    fireEvent.click(counterButton(scope));
+    expect(posts("/episodes")).toEqual([]);
+    cleanup();
+    const other = s11K4Offered({ target_ref: AN_STUDY });
+    await openView("agent", (url, method) => (method === "GET" && url === `${API}/analyses/${AN_AGENT}` ? json(200, other, { ETag: other.etag }) : undefined));
+    expect(counterButton(await cardReady(AN_AGENT)).disabled).toBe(true);
+  });
+});
+// end S11-K4

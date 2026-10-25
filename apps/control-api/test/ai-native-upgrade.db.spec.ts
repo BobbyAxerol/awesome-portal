@@ -86,7 +86,8 @@ const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWi
 const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, ""));
 // S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
 // S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162; S11-C1 163; S11-F1 167; 165 left unused so a database at 166 still accepts it); the regex takes the 16x files too.
-const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9])_ai-native-/.test(name));
+// S11-K3: 170 (tighter guards) is the first 17x file; the regex takes 17x too.
+const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9]|17[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
 /**
  * Objects the migrations after 154 add (absent at 154, present after). A new
@@ -116,20 +117,27 @@ const S11_F1_TABLES = ["session_briefs"] as const;
 const S11_F1_FUNCTIONS = ["session_brief_target_guard"] as const;
 const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES, ...S11_C2_TABLES,
   ...S11_F1_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2, S11-F1
+/** S11-K3: 170 (C-L11, tighter target guards on branches / evaluation_scopes / provider_cache_invalidations; new triggers on 161 / 164 tables only). */
+const S11_K3_FUNCTIONS = ["branch_scope_tight_guard", "provider_invalidation_target_guard"] as const;
 const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS,
-  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1
+  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS, ...S11_K3_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1, S11-K3
 /** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
 const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"], /* S11-B1 (159) */ draft_revisions: ["contract_summary"],
-  /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"] };
+  /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"], /* S11-K2 (169) */ interactions: ["expired_at", "expiry_reason"] };
 const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_facts_shape_check ", "index ai_native_exposure_events_prompt_once_idx ",
   // S11-B1 (159): the named CHECK of `draft_revisions.contract_summary` and the purpose-named replacement of the 149 origin_kind column CHECK.
   "constraint ai_native.draft_revisions draft_revisions_contract_summary_shape_check ", "constraint ai_native.drafts drafts_origin_kind_shape_check ",
   /* S11-B3 (160, F14-01) */ "constraint ai_native.artifact_manifests artifact_manifests_rows_dropped_shape_check ",
   /* S11-B4: 161 keyset index of the capsule list on the existing capsule_exports. */ "index ai_native_capsule_exports_session_idx ",
-  /* S11-C4 (166): the fair-share tie-break index on the existing resource_reservations. */ "index ai_native_resource_reservations_acquired_idx "] as const;
+  /* S11-C4 (166): the fair-share tie-break index on the existing resource_reservations. */ "index ai_native_resource_reservations_acquired_idx ",
+  /* S11-K2 (169): the widened status CHECK, the expiry columns' CHECKs and the sweep index on the existing interactions. */
+  "constraint ai_native.interactions interactions_status_v2_check ", "constraint ai_native.interactions interactions_expiry_reason_check ",
+  "constraint ai_native.interactions interactions_expiry_shape_check ", "index ai_native_interactions_expirable_idx "] as const;
 /* S11-B1 (159, DX-S11-B1-3): the one 145…154 object replaced, not dropped in effect: the 149 inline CHECK `drafts_origin_kind_check` gives way to
    `drafts_origin_kind_shape_check`, which admits every value it admitted plus ANALYSIS (BR-115). */
-const REPLACED_ON_EXISTING = ["constraint ai_native.drafts drafts_origin_kind_check "] as const;
+const REPLACED_ON_EXISTING = ["constraint ai_native.drafts drafts_origin_kind_check ",
+  /* S11-K2 (169): the 145 inline status CHECK gives way to interactions_status_v2_check (every old value plus EXPIRED). */
+  "constraint ai_native.interactions interactions_status_check "] as const;
 /** Purpose-named CHECK / UNIQUE constraints of 155 … 158 (DX-192: never `<table>_<column>_check` for a table constraint). */
 const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_events_facts_shape_check", "lexical_observed_terms_term_shape_check",
   "profile_core_entries_refs_shape_check", "profile_core_revisions_invariants_shape_check", "provider_attempt_bindings_consents_shape_check",
@@ -139,7 +147,8 @@ const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_
   /* S11-B4 (161) */ "branches_lineage_shape_check", "branches_child_unique", "evaluation_scopes_seq_unique", "capsule_imports_refs_shape_check",
   /* S11-B5 (162) */ "batch_continuations_reason_shape_check", "batch_continuations_seq_unique",
   /* S11-C2 (164) */ "provider_cache_invalidations_attempt_shape_check",
-  /* S11-F1 (167) */ "session_briefs_fields_not_blank_check", "session_briefs_seq_unique"] as const;
+  /* S11-F1 (167) */ "session_briefs_fields_not_blank_check", "session_briefs_seq_unique",
+  /* S11-K2 (169) */ "interactions_status_v2_check", "interactions_expiry_shape_check"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";

@@ -28,6 +28,10 @@ export interface DevCellManifest {
   identity: { id: string; role: string; workspace_key: string; session_token_key: string; [key: string]: unknown };
   adapter_binding: { id: string; profile_id: string; flag: string; alpha_version_key: string; probe: { method: string; path: string; expect: string } };
   journeys: Record<string, { title: string; requires: string[] }>;
+  /* S11-K2 (A: 7.3f): a non-ADMIN member and the refusals it must get. */
+  researcher_identity?: { id: string; role: string; workspace_key: string; session_token_key: string; [key: string]: unknown };
+  negative_rows?: Array<{ id: string; identity: string; method: string; path: string; inputs: string[]; flags?: string[]; probe?: "JOURNEY_ONLY";
+    expect: { status: number; json?: Record<string, unknown> }; source: string }>;
 }
 
 export interface ProbeAnswer {
@@ -40,6 +44,16 @@ export interface SmokeProbes {
   service(service: ManifestService, env: SmokeEnv): Promise<ProbeAnswer>;
   identity(manifest: DevCellManifest, env: SmokeEnv): Promise<ProbeAnswer>;
   binding(manifest: DevCellManifest, env: SmokeEnv): Promise<ProbeAnswer>;
+  /* S11-K2 (A: 7.3f): optional; absent → the negative rows are NOT_RUN PROBE_NOT_PROVIDED. */
+  researcher?(manifest: DevCellManifest, env: SmokeEnv): Promise<ProbeAnswer>;
+  negative?(row: NonNullable<DevCellManifest["negative_rows"]>[number], manifest: DevCellManifest, env: SmokeEnv): Promise<NegativeAnswer>;
+}
+
+/** S11-K2 (A: 7.3f): PASS = refused as declared, FAIL = answered (a permission leak), NOT_RUN = not evaluated (reason). */
+export type NegativeStatus = "PASS" | "FAIL" | "NOT_RUN";
+export interface NegativeAnswer {
+  status: NegativeStatus;
+  reason_code: string | null;
 }
 
 export interface SmokePrerequisite {
@@ -57,6 +71,8 @@ export interface SmokeReport {
   prerequisites: SmokePrerequisite[];
   journeys: Record<string, { ready: boolean; blocked_by: string[] }>;
   summary: Record<SmokeVerdict, number>;
+  /* S11-K2 (A: 7.3f): present when the manifest declares a researcher identity. */
+  negatives?: { identity: { id: string; verdict: SmokeVerdict; reason_code: string | null }; rows: Array<{ id: string } & NegativeAnswer> };
   verdict: "READY" | "NOT_READY";
 }
 
@@ -71,6 +87,7 @@ export interface ProbeOptions {
 
 export const SCHEMA_VERSION: "ai_native.dev_cell_smoke.v1";
 export const VERDICTS: readonly SmokeVerdict[];
+export const NEGATIVE_STATUSES: readonly NegativeStatus[]; // S11-K2
 export function loadManifest(path?: string): DevCellManifest;
 export function parseEnvFile(text: string): Record<string, string>;
 export function prerequisitesOf(manifest: DevCellManifest): Array<{ id: string; kind: SmokePrerequisite["kind"]; name: string }>;

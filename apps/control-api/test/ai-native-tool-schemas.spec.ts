@@ -129,6 +129,10 @@ const SAMPLES: Record<string, Samples> = {
   // S10-C1 (BR-27)
   "research.read_run_progress": { positive: [{ run_id: RUN, view: "CONSOLE" }, { run_id: RUN, view: "CONSOLE", after_seq: 40, limit: 100 }, { run_id: RUN, view: "SPARKLINE" }],
     negative: [{ run_id: RUN }, { run_id: RUN, view: "STREAM" }, { run_id: RUN, view: "CONSOLE", limit: 201 }, { run_id: "../run", view: "CONSOLE" }] },
+  // S11-K1 (A: §4.2, R1)
+  "research.diagnose": { positive: [{ alpha_id: ALPHA, intent: "COST_VS_SIGNAL" }, { alpha_id: ALPHA, intent: "VERSION_IMPROVEMENT_WHY", run_ids: [RUN], baseline_run_id: RUN,
+    experiment_id: XPT, hypothesis_id: id("asm") }], negative: [{ alpha_id: ALPHA }, { alpha_id: ALPHA, intent: "WHY" }, { alpha_id: ALPHA, intent: "NO_FILL_CAUSE", run_ids: Array(10).fill(RUN) },
+    { alpha_id: ALPHA, intent: "NO_FILL_CAUSE", note: "free text" }, { alpha_id: ALPHA, intent: "NO_FILL_CAUSE", hypothesis_id: "asm_1" }] },
 };
 
 const ajv = () => new Ajv2020({ strict: true, allErrors: true });
@@ -165,7 +169,7 @@ describe("AI Native S8-B2 · tool argument JSON Schemas (DX-245)", () => {
     expect(Object.keys(SAMPLES).sort()).toEqual(AI_NATIVE_TOOL_CATALOG.map((tool) => tool.name).sort());
     const converted = catalogToolSchemas();
     expect(converted).toHaveLength(AI_NATIVE_TOOL_CATALOG.length);
-    expect(converted).toHaveLength(35); // S10-C1 (BR-27): + research.read_run_progress
+    expect(converted).toHaveLength(36); // S10-C1 (BR-27): + research.read_run_progress; S11-K1: + research.diagnose
     for (const [index, entry] of converted.entries()) {
       const definition = AI_NATIVE_TOOL_CATALOG[index];
       expect(entry.tool).toMatchObject({ name: definition.name, description: definition.request_summary, effect_class: definition.effect_class,

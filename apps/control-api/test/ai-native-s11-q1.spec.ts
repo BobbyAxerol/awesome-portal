@@ -171,19 +171,20 @@ describe("S11-Q1 · CA-09 / CA-18 scope and branch writes are the owner's only (
     await h.settle(parent, 1_780_000_000_000);
     await h.branches.create(OWNER, WS, parent, { idempotency_key: key("br") });
     const rows = JSON.stringify({ scopes: h.sessions.state.evaluation_scopes ?? [], branches: h.sessions.state.branches ?? [], audit: h.sessions.state.audit.length });
-    const attempts: Array<Promise<unknown>> = [
-      h.branches.switchRetrospective(MEMBER, WS, parent, { expected_seq: 0, reason: "not mine", idempotency_key: key("sw") }),
-      h.branches.list(MEMBER, WS, parent),
-      h.branches.switchRetrospective(OUTSIDER, WS_OTHER, parent, { expected_seq: 0, reason: "other workspace", idempotency_key: key("sw") }),
-      h.branches.scope(OUTSIDER, WS_OTHER, parent),
-      h.branches.create(OUTSIDER, WS_OTHER, parent, { idempotency_key: key("br") }),
+    // S11 wave 5 (lead): thunks run one at a time so no refusal rejects before its await (unhandled rejections on the DB variant).
+    const attempts: Array<() => Promise<unknown>> = [
+      () => h.branches.switchRetrospective(MEMBER, WS, parent, { expected_seq: 0, reason: "not mine", idempotency_key: key("sw") }),
+      () => h.branches.list(MEMBER, WS, parent),
+      () => h.branches.switchRetrospective(OUTSIDER, WS_OTHER, parent, { expected_seq: 0, reason: "other workspace", idempotency_key: key("sw") }),
+      () => h.branches.scope(OUTSIDER, WS_OTHER, parent),
+      () => h.branches.create(OUTSIDER, WS_OTHER, parent, { idempotency_key: key("br") }),
       // The owner naming the wrong workspace (the owner is a member of both) is refused the same way.
-      h.branches.scope(OWNER, WS_OTHER, parent),
-      h.branches.switchRetrospective(OWNER, WS_OTHER, parent, { expected_seq: 0, reason: "wrong workspace", idempotency_key: key("sw") }),
-      h.branches.create(OWNER, WS_OTHER, parent, { idempotency_key: key("br") }),
+      () => h.branches.scope(OWNER, WS_OTHER, parent),
+      () => h.branches.switchRetrospective(OWNER, WS_OTHER, parent, { expected_seq: 0, reason: "wrong workspace", idempotency_key: key("sw") }),
+      () => h.branches.create(OWNER, WS_OTHER, parent, { idempotency_key: key("br") }),
     ];
     for (const [index, attempt] of attempts.entries()) {
-      const error = await refusal(attempt);
+      const error = await refusal(attempt());
       expect([error.status, error.message], `attempt ${index}`).toEqual([404, contract.AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE]);
     }
     expect(JSON.stringify({ scopes: h.sessions.state.evaluation_scopes ?? [], branches: h.sessions.state.branches ?? [], audit: h.sessions.state.audit.length })).toBe(rows);
@@ -294,7 +295,7 @@ function authoringHarness() {
   const market = new AiNativeMarketContextService(analysisStore, clock, cfg, null, null);
   const previews = new AiNativePreviewService(store, market, governor, wakeup, new RecordingTransport(), clock, cfg, null);
   const drafts = new AiNativeDraftsService(draftsStore, clock, cfg, new AiNativeDraftTemplates(), null, null, null, null, previews, null);
-  return { market, previews, drafts };
+  return { market, previews, drafts, store }; // S11 wave 5 (lead): the store for the page-depth case
 }
 
 describe("S11-Q1 · CA-04 a contract read never presents another person's pins as the reader's selection", () => {
@@ -318,6 +319,30 @@ describe("S11-Q1 · CA-04 a contract read never presents another person's pins a
     const read = await h.drafts.contract(author, draft.draft_id, revisionId);
     const fast = read.parameters.find((row) => row.name === "fast")!;
     expect(fast.user_selected?.value).toBe(12);
+  });
+
+  // S11 wave 5 (lead, audit A 6.3): the actor filter ran after one page of every actor's previews (50 rows), so more than 50 newer peer
+  // previews hid the author's own pins as absent. Failing-first: "expected undefined to be 12" before the paging fix.
+  it("CA-04 page depth: the author's pins survive more than one page of newer peer previews of the same bytes", async () => {
+    const h = authoringHarness();
+    const author = { actorUserId: AUTHOR, workspaceId: DWS };
+    const peer = { actorUserId: PEER, workspaceId: DWS };
+    const { binding } = await h.market.resolve(author, { source_kind: "FIXTURE", symbol: "BTCUSDT", timeframe: "1h",
+      range: { start_inclusive_utc_ms: START, end_exclusive_utc_ms: END }, idempotency_key: key("bind") }, null);
+    const { draft } = await h.drafts.create(author, { origin: { kind: "TEMPLATE", template_id: TEMPLATE_ID }, session_id: DSESSION, idempotency_key: key("draft") });
+    const revisionId = draft.head.revision_id;
+    const request = (sessionId: string, pins: Record<string, unknown>) => ({ draft_id: draft.draft_id, session_id: sessionId,
+      target: { kind: "WORKSPACE_REVISION" as const, revision_id: revisionId }, mode: "TARGET" as const, pins, binding_ref: binding.binding_ref,
+      window: { cursor_from: null, max_bars: 48, lead_in_bars: 0 }, idempotency_key: key("pv") });
+    await h.previews.create(author, request(DSESSION, PINS) as never, { origin: "USER", taskId: null });
+    await h.previews.create(peer, request(PEER_SESSION, { ...PINS, fast: 20 }) as never, { origin: "USER", taskId: null });
+    const peerRow = h.store.state.previews.find((row) => row.actor_user_id === PEER)!;
+    const top = Math.max(...h.store.state.previews.map((row) => row.request_seq));
+    for (let n = 1; n <= 55; n += 1) {
+      h.store.state.previews.push({ ...peerRow, preview_id: `${peerRow.preview_id.slice(0, -3)}${String(n).padStart(3, "0")}`, request_seq: top + n });
+    }
+    const read = await h.drafts.contract(author, draft.draft_id, revisionId);
+    expect(read.parameters.find((row) => row.name === "fast")!.user_selected?.value).toBe(12);
   });
 });
 
