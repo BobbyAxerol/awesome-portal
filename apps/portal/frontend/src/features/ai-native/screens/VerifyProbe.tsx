@@ -196,6 +196,8 @@ import {
   RESULTS_WAITING,
   REVOKE_LABEL,
   reviewRemainingTitle,
+  countedPhrase, // S11-F2
+  notStartedText, // S11-F2
   RUN_REST_TITLE,
   STEER_FIRST,
   STEER_FIRST_TITLE,
@@ -1003,7 +1005,9 @@ export function VerifyProbe() {
   /* S6-A1: a declared reuse that failed its re-check blocks this revision's approve; no fresh run is offered (UXB-T038). */
   const reuseRefusal = batch ? refusals.find((item) => item.action === "experiments.approve" && item.code === "REUSE_UNAVAILABLE" && item.planId === plan?.plan_revision_id) ?? null : null;
   const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: flagOff ? flagOff.message : null, approving, compiling, ordinal: detail?.ordinal }); // S10-A1 (F8-05): + ordinal
-  const notStarted = detail?.counts?.not_started_nodes ?? 0;
+  // S11-F2 (A 3.9): the experiment read's count, else the session axis's for this experiment (both server-published); none → null, never 0.
+  const axisCounts = snapshot?.axes.experiment && snapshot.axes.experiment.experiment_id === experimentId ? snapshot.axes.experiment.counts : null;
+  const notStarted = detail?.counts?.not_started_nodes ?? axisCounts?.not_started_nodes ?? null;
   const remainingAffordance = affordanceFor(actions, "experiments.review_remaining", plan?.plan_revision_id ?? null);
   const remainingState = actionState(remainingAffordance, "experiments.review_remaining not offered in this session");
   const cta = batch
@@ -1880,11 +1884,11 @@ export function VerifyProbe() {
   /* S6-A1: batch messages composed from receipts and reads only (no sentence about a worker freeing up, Q-01). */
   const foundReconcile = [...reconciles, ...localReconciles].filter((item) => item.answer === "FOUND" && item.run_id !== null).slice(-1)[0] ?? null;
   const foundNode = foundReconcile ? headNodes.find((node) => node.command?.command_id === foundReconcile.command_id) ?? null : null;
-  const reusedCount = batchCounts?.reused_nodes ?? 0;
+  const reusedCount = batchCounts?.reused_nodes ?? null; // S11-F2 (A 3.9)
   const batchText: Partial<Record<BatchView, string>> = {
     waiting: `Approved: ${INTENT_LABEL}. Nothing has been submitted${selectedNode ? `: ${nodeLabel(selectedNode)} waits (${command?.reason_code ?? selectedNode.reason_code ?? "reason not published"})` : ""}. The approval is ${approval?.effective ?? "NONE"} until ${approval ? utcTime(approval.expires_at_utc_ms) : "time not published"}; ${CTA_RUN_REST} sends one node per click.`,
-    recover: `${foundReconcile && foundNode ? `Reconciled: ${nodeLabel(foundNode)} was admitted as ${runLabel(foundReconcile.run_id as string, runtime)}. ` : ""}The approval expired at ${approval ? utcTime(approval.expires_at_utc_ms) : "time not published"}, so the ${notStarted} runs not started need a new approval; the ${reusedCount} reused runs are never rerun.`,
-    revoked: `The approval was revoked at ${utcTime(revocation?.at_utc_ms ?? null)}${revocation ? ` (${revocation.revocation_id})` : ""}. The ${notStarted} runs not started need a new approval; runs already admitted keep running. Revoke is not cancel.`,
+    recover: `${foundReconcile && foundNode ? `Reconciled: ${nodeLabel(foundNode)} was admitted as ${runLabel(foundReconcile.run_id as string, runtime)}. ` : ""}The approval expired at ${approval ? utcTime(approval.expires_at_utc_ms) : "time not published"}, so ${countedPhrase(notStarted, "runs not started")} need a new approval; ${countedPhrase(reusedCount, "reused runs")} are never rerun.`, // S11-F2
+    revoked: `The approval was revoked at ${utcTime(revocation?.at_utc_ms ?? null)}${revocation ? ` (${revocation.revocation_id})` : ""}. ${countedPhrase(notStarted, "runs not started").replace(/^the/, "The")} need a new approval; runs already admitted keep running. Revoke is not cancel.`, // S11-F2
     paused: `Dispatch is paused${detail?.dispatch_control ? ` (control seq ${detail.dispatch_control.seq})` : ""}. Runs already sent keep running; nothing new is sent until you resume.`,
   };
   // S10-A1 (F9-02, DX-193): a probe head under the batch flag approved while dispatch is paused reads the same pause text as a batch head (its command stays READY · DISPATCH_PAUSED).
@@ -2062,10 +2066,10 @@ export function VerifyProbe() {
       const node = headNodes.find((row) => row.node_id === item.node_id);
       localRows.push({ key: `pcr-${item.pacing_id}`, at: item.at_utc_ms, label: "waiting for resource", tone: "gold", detail: `${node ? nodeLabel(node) : item.node_id} · ${item.reason_code ?? "DEFER"} · ${item.active.map((run) => `${run.run_id ? runLabel(run.run_id, runtime) : run.command_id} ${run.native_status ?? run.state}`).join(" · ") || "no active run listed"} · nothing submitted` });
     }
-    if (approval && approval.effective === "EXPIRED" && notStarted > 0) {
-      localRows.push({ key: `exp-${approval.approval_id}`, at: approval.expires_at_utc_ms, label: "awaiting approval", tone: "gold", detail: `${notStarted} not started · approval expired ${utcTime(approval.expires_at_utc_ms)} · review remaining work` });
+    if (approval && approval.effective === "EXPIRED" && (notStarted === null || notStarted > 0)) { // S11-F2 (A 3.9)
+      localRows.push({ key: `exp-${approval.approval_id}`, at: approval.expires_at_utc_ms, label: "awaiting approval", tone: "gold", detail: `${notStartedText(notStarted)} · approval expired ${utcTime(approval.expires_at_utc_ms)} · review remaining work` });
     }
-    if (revocation) localRows.push({ key: `rvk-${revocation.revocation_id}`, at: revocation.at_utc_ms, label: "approval revoked", tone: "gold", detail: `${revocation.revocation_id} · ${notStarted} not started · review remaining work · revoke is not cancel` });
+    if (revocation) localRows.push({ key: `rvk-${revocation.revocation_id}`, at: revocation.at_utc_ms, label: "approval revoked", tone: "gold", detail: `${revocation.revocation_id} · ${notStartedText(notStarted)} · review remaining work · revoke is not cancel` }); // S11-F2
     if (controlReceipt) localRows.push({ key: `ctl-${controlReceipt.control.control_id}`, at: controlReceipt.control.at_utc_ms, label: controlReceipt.effective === "PAUSED" ? "dispatch paused" : "approved", tone: "gold", detail: controlAck(controlReceipt) });
   }
   for (const item of reconciles) {

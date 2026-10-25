@@ -93,10 +93,17 @@ import {
   utcText,
 } from "../state/writeIndicator";
 import { LESSON_NO_ALPHA } from "../state/readResults";
-import { closedReason } from "./InteractionCard";
+import { closedReason, isExpired } from "./InteractionCard"; // S11-K2: isExpired
 import { Kv } from "./StartResearch";
 import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
 import { reasonText } from "../state/axes"; // S11-B1
+// S11-K4 (F2 leftover): `Find counterexamples` on a card reads the server's per-analysis affordance.
+import { findAffordance } from "../api/actionDispatcher";
+import { actionState } from "../shell/ActionButton";
+import { COUNTER_ACTION_ID } from "../state/counterexamples";
+
+/** S11-K4: the typed absence when the analysis read publishes no `analysis.find_counterexamples` row for this card. */
+export const COUNTER_CARD_NOT_OFFERED = "analysis.find_counterexamples is not published for this analysis";
 
 /** Rows of a table shown in one view; the rest stay in the artifact (and the page cursor). */
 export const TABLE_VIEW_ROWS = 200;
@@ -149,6 +156,7 @@ export async function startCounterexamples(analysis: AiNativeAnalysis, sessionId
     labels_allowed: false,
     session_id: sessionId,
     idempotency_key: newClientKey(),
+    counter_of_analysis_id: analysis.analysis_id, // S11-F2 (A 3.4): the server re-checks `analysis.find_counterexamples` on this analysis
   });
   return true;
 }
@@ -261,9 +269,12 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
       setPages((current) => [...current, answer]);
     });
 
+  // S11-K4 (F2 leftover, DX-304): the server's row for THIS analysis (enabled + typed reason); the scan re-checks it.
+  const counterAffordance = findAffordance(analysis.available_actions, COUNTER_ACTION_ID, analysis.analysis_id);
+  const counterState = actionState(counterAffordance, COUNTER_CARD_NOT_OFFERED, sessionId === null ? "no session" : null);
   const findCounter = () =>
     run("Find counterexamples", async () => {
-      if (sessionId === null) return;
+      if (sessionId === null || !counterState.enabled) return; // S11-K4
       if (await startCounterexamples(analysis, sessionId)) context.onStarted();
     });
 
@@ -328,7 +339,8 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
       name: "Find counterexamples",
       label: "Find counterexamples",
       variant: "quiet",
-      state: counter === null ? off(predicate ? "== has no single negation" : "no predicate on this analysis") : sessionId === null ? off("no session") : on,
+      state: counterState, // S11-K4: was enabled locally (predicate negatable + session)
+      actionId: COUNTER_ACTION_ID, // S11-K4
       pending: busy("Find counterexamples"),
       does: counter ? `${ACTION_TITLES.counter} · ${counter.feature} ${counter.op} ${counter.value} · same binding` : ACTION_TITLES.counter,
       onClick: () => void findCounter(),
@@ -942,8 +954,14 @@ export function ApprovalCard({
         )}
         <span className="mono an-note">effect {interaction.effect} · approving runs exactly the analysis described · nothing else</span>
       </div>
-      <ActionRow className="af" label={`Answer ${interaction.title}`} trail={controls} reasonClassName="an-card-reason" />
-      {!open && interaction.status !== "SUPERSEDED" ? <span className="mono an-note an-card-note">recorded · revision {interaction.revision}</span> : null}
+      {isExpired(interaction) /* S11-K2 (A: 5.5): an expired approval has no reply controls; it granted nothing */ ? (
+        <span className="an-reason mono an-card-reason" data-reason data-closed-reason>
+          {closed}
+        </span>
+      ) : (
+        <ActionRow className="af" label={`Answer ${interaction.title}`} trail={controls} reasonClassName="an-card-reason" />
+      )}
+      {!open && interaction.status !== "SUPERSEDED" && !isExpired(interaction) /* S11-K2 */ ? <span className="mono an-note an-card-note">recorded · revision {interaction.revision}</span> : null}
     </div>
   );
 }

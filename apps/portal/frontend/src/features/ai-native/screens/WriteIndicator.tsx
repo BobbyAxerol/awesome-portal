@@ -1090,7 +1090,20 @@ export function WriteIndicator() {
     { label: "@run", title: () => "@run · UNBOUND · nothing selected", on: () => false },
     { label: "@window", title: () => "@window · UNBOUND · no run selected · no windows", on: () => false },
   ];
-  const counterTarget = [...sorted].reverse().find((analysis) => predicateOf(analysis.spec) !== null && TERMINAL.has(analysis.status)) ?? null;
+  // S11-F2 (A 3.4): the server's `analysis.find_counterexamples` row names the analysis and its reason; without the row, the S3 list rule.
+  const counterAffordance = findAffordance(snapshot?.available_actions ?? [], "analysis.find_counterexamples");
+  const counterTarget =
+    (counterAffordance?.enabled ? sorted.find((analysis) => analysis.analysis_id === counterAffordance.target_ref) : undefined) ??
+    [...sorted].reverse().find((analysis) => predicateOf(analysis.spec) !== null && TERMINAL.has(analysis.status)) ??
+    null;
+  const counterReason = analysisOff
+    ? ANALYSIS_OFF_REASON
+    : counterAffordance !== null && !counterAffordance.enabled
+      ? reasonText(counterAffordance.reason_code)
+      : counterTarget === null
+        ? "no finished episode analysis yet"
+        : null;
+  // end S11-F2
   const actionRow = (label: string, does: string, reason: string | null, onClick?: () => void) =>
     reason ? (
       <AbsentAction key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
@@ -1106,7 +1119,7 @@ export function WriteIndicator() {
       })}
       {actionRow("Analyze this", ACTION_TITLES.analyze, analyzeReason, () => setFormOpen(true))}
       {actionRow("Quick QuantBT probe", ACTION_TITLES.probe, probeReason, () => void quickProbe()) /* S5-A1 */}
-      {actionRow("Find counterexamples", ACTION_TITLES.counter, analysisOff ? ANALYSIS_OFF_REASON : counterTarget === null ? "no finished episode analysis yet" : null, () => {
+      {actionRow("Find counterexamples", ACTION_TITLES.counter, counterReason /* S11-F2 */, () => {
         if (counterTarget && sessionId) {
           setActionNote(null);
           startCounterexamples(counterTarget, sessionId)

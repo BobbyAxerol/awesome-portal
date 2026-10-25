@@ -245,15 +245,22 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
     const element = plotRef.current;
     if (!element || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
-      const height = Math.floor(entries[0]?.contentRect.height ?? 0);
-      setPlotPx(height > 0 ? height : null);
+      /* S11-F2: a pane head that re-wraps reports here too; only the plot's own entry sets the plot height. */
+      const own = entries.find((entry) => entry.target === element || entry.target === undefined);
+      if (own) {
+        const height = Math.floor(own.contentRect.height);
+        setPlotPx(height > 0 ? height : null);
+      }
       /* S4-A1 F-06: the pane heads as laid out (they wrap at 1280), so the minimums are checked against the real room. */
       const heads = [...element.querySelectorAll<HTMLElement>(".an-cs-pane-head")].reduce((sum, head) => sum + head.offsetHeight, 0);
       setChromePx(heads > 0 ? heads + Math.max(0, element.children.length - 1) * 4 + 4 * element.children.length /* plot gap 4 · head→svg gap 2 + svg border 2 per pane */ : null);
     });
     observer.observe(element);
+    /* S11-F2: a head that grows when a preview arrives (more chips, one more wrapped row) re-fits the panes; a stale
+       head height let the panes overflow the plot, which then scrolled with no focusable content (axe scrollable-region-focusable). */
+    element.querySelectorAll<HTMLElement>(".an-cs-pane-head").forEach((head) => observer.observe(head));
     return () => observer.disconnect();
-  }, []);
+  }, [scene.scene_revision]);
   const fit = plotPx === null ? null : fitPaneHeights(scene.panes, plotPx, chromePx);
   // end S4-A1 F-05a
   const axisEntries = sceneAxis(scene);

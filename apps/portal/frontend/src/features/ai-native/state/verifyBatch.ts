@@ -97,12 +97,25 @@ export const UNPIN_LABEL = "Unpin"; // [SUY RA]
 /** [SUY RA] Q-05: the reason the upstream cancel receives from 04. */
 export const CANCEL_REASON = "cancelled from 04 Verify with QuantBT";
 
-export function reviewRemainingTitle(notStarted: number): string {
-  return `new plan revision for the ${notStarted} not-started runs · asks a new approval · reused and admitted nodes keep their keys`;
+/** S11-F2 (A 3.9): a count the experiment read did not publish (`counts` is optional in the contract) — never printed as 0. */
+export const COUNT_NOT_PUBLISHED = "count not published";
+
+/** `the <n> <noun>` from a published count, `the <noun> (count not published)` from none. */
+export function countedPhrase(count: number | null, noun: string): string {
+  return count === null ? `the ${noun} (${COUNT_NOT_PUBLISHED})` : `the ${count} ${noun}`;
 }
 
-export function blockedLine(notStarted: number): string {
-  return `${notStarted} not started are blocked`;
+/** `<n> not started` from a published count, `not started · count not published` from none. */
+export function notStartedText(count: number | null): string {
+  return count === null ? `not started · ${COUNT_NOT_PUBLISHED}` : `${count} not started`;
+}
+
+export function reviewRemainingTitle(notStarted: number | null): string {
+  return `new plan revision for ${countedPhrase(notStarted, "not-started runs")} · asks a new approval · reused and admitted nodes keep their keys`;
+}
+
+export function blockedLine(notStarted: number | null): string {
+  return notStarted === null ? `not-started runs are blocked · ${COUNT_NOT_PUBLISHED}` : `${notStarted} not started are blocked`;
 }
 
 /**
@@ -296,9 +309,10 @@ export function batchView(input: {
   if (plan.compilation_status === "DRAFT") return "draft";
   if (plan.compilation_status === "INCOMPLETE") return "incomplete";
   if (approval === null) return "review";
-  const notStarted = detail?.counts?.not_started_nodes ?? 0;
+  // S11-F2 (A 3.9): an unpublished count is not 0; an expired approval with an unknown remainder still asks a review (the server gates the action).
+  const notStarted = detail?.counts?.not_started_nodes ?? null;
   if (approval.effective === "REVOKED") return "revoked";
-  if (approval.effective === "EXPIRED" && notStarted > 0) return "recover";
+  if (approval.effective === "EXPIRED" && (notStarted === null || notStarted > 0)) return "recover";
   if (detail?.dispatch_control?.state === "PAUSED") return "paused";
   if (detail?.task_state === "WAITING_RESOURCE" || input.selected === "waiting") return "waiting";
   if (COMMAND_VIEWS.has(input.selected)) return input.selected as BatchView;
@@ -349,7 +363,7 @@ export function batchCtaModel(input: {
   view: BatchView;
   plan: AiNativePlanRevision | null;
   approval: AiNativeApproval | null;
-  notStarted: number;
+  notStarted: number | null; // S11-F2 (A 3.9)
   approveBlocked: string | null;
   remainingBlocked: string | null;
   compileBlocked: string | null;
@@ -398,7 +412,7 @@ export function batchRunStage(input: {
   view: NodeView;
   node: AiNativeNodeView | null;
   runtime: string | null;
-  notStarted: number;
+  notStarted: number | null; // S11-F2 (A 3.9)
   reconciled: AiNativeReconcileReceipt | null;
   runId: string | null;
   dispatched: AiNativeDispatchRemainingResult | null;
@@ -421,7 +435,7 @@ export function batchRunStage(input: {
         : { label: "run", tone: "gold", detail: `run · ${label} · approved · not dispatched yet · ${CTA_RUN_REST} takes one node per click` };
     case "running":
       if (input.reconciled && input.reconciled.answer === "FOUND" && input.runId)
-        return { label: "run admitted", tone: "teal", detail: `run · ${label} admitted as ${runLabel(input.runId, runtime)} after reconcile · ${input.notStarted} not started` };
+        return { label: "run admitted", tone: "teal", detail: `run · ${label} admitted as ${runLabel(input.runId, runtime)} after reconcile · ${notStartedText(input.notStarted)}` }; // S11-F2
       return null;
     default:
       return null;
@@ -476,7 +490,7 @@ export function batchResultRows(input: {
   }
   if (approval) {
     const issued = utcTime(approval.issued_at_utc_ms);
-    const notStarted = input.counts?.not_started_nodes ?? 0;
+    const notStarted = input.counts?.not_started_nodes ?? null; // S11-F2 (A 3.9)
     if (approval.effective === "EXPIRED") {
       rows.push({ k: "approval", v: `approved ${issued} · EXPIRED ${utcTime(approval.expires_at_utc_ms)}`, note: blockedLine(notStarted), absent: false, tone: "plain" });
     } else if (approval.effective === "REVOKED") {

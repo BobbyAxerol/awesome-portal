@@ -79,6 +79,7 @@ import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
 import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
 import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, type NextEntryState, type VerifyEntryState } from "../routes";
+import type { NextBranchEntryState } from "../routes"; // S11-F2 (C-L4)
 import { AiNativeShell, trapTab } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type ActionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
@@ -512,6 +513,13 @@ export function NextVersion() {
   }, []);
   const [localRows, setLocalRows] = useState<LocalRow[]>([]);
   const pushRow = useCallback((item: LocalRow) => setLocalRows((prev) => (prev.some((row) => row.key === item.key) ? prev : [...prev, item])), []);
+  // S11-F2 (C-L4): a branch created on the parent's 06 is announced once on the child's (the receipt the server returned there).
+  const carriedBranch = (location.state as Partial<NextBranchEntryState> | null)?.branch ?? null;
+  useEffect(() => {
+    if (carriedBranch === null) return;
+    announce(carriedBranch.line, `branch:${carriedBranch.branch_id}`);
+    pushRow({ key: `brn-${carriedBranch.branch_id}`, at: carriedBranch.at_utc_ms, label: "branch created", tone: "teal", detail: carriedBranch.line });
+  }, [announce, carriedBranch, pushRow]);
 
   /* ------------------------------------------------------------- chart */
   const bindingRef = pinnedMarketOf(pins);
@@ -875,7 +883,9 @@ export function NextVersion() {
         announce(line, `branch:${answer.branch.branch_id}`);
         pushRow({ key: `brn-${answer.branch.branch_id}`, at: answer.branch.created_at_utc_ms, label: "branch created", tone: "teal", detail: line });
         void client.invalidateQueries({ queryKey: branchesKey });
-        navigate(NAVIGATION_TARGETS.ai_native_next(answer.child_session.session_id) ?? "");
+        // S11-F2 (C-L4): the child's 06 mounts fresh (keyed by session); the receipt line travels with the navigation.
+        const carried: NextBranchEntryState = { branch: { branch_id: answer.branch.branch_id, line, at_utc_ms: answer.branch.created_at_utc_ms } };
+        navigate(NAVIGATION_TARGETS.ai_native_next(answer.child_session.session_id) ?? "", { state: carried });
       },
       (error) => setRefusal("branches.create", refusalLine("branches.create", error)),
     );

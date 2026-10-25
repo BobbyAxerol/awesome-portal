@@ -295,6 +295,10 @@ export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED: "a branch chain is at most 8 levels deep",
   AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE: "already retrospective · a new causal evaluation is a new session",
   // end S11-B4
+  // S11-F2 (A 3.4): `analysis.find_counterexamples` reasons
+  AI_NATIVE_REASON_NO_EPISODE_ANALYSIS: "no finished episode analysis yet · Analyze this runs on 02 Write",
+  AI_NATIVE_REASON_NOT_COMPARABLE: "not comparable · align the binding first",
+  // end S11-F2
 };
 
 /** The sentence for a reason code; a value newer than this client keeps its raw value (01_IA §16.8). */

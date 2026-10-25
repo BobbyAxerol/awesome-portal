@@ -90,6 +90,14 @@ import { ACTION_TITLES } from "../state/writeIndicator";
 import { briefContextRow, levelContextRow, useSessionBrief } from "../state/brief";
 import { BriefCard } from "./BriefCard";
 // end S11-F1
+// S11-F2 (C-M2): the 01 Actions rows from the server's affordances
+import type { ActionId } from "../api/types";
+import { experimentsApi } from "../api/experimentsClient";
+import { NAVIGATION_TARGETS, type VerifyEntryState } from "../routes";
+import { COUNTER_DOES, useCounterexamples } from "../state/counterexamples";
+import { isTransit, useIntentKeys } from "../state/drafts";
+import { probeQuestion } from "../state/verify";
+// end S11-F2
 
 /* S11-A1 (sweep): drafts exist (02 Write cold entry, `drafts.create` under its server affordance); 01's draft controls open 02 there.
    `DRAFTS_REASON` stays exported for older imports only; no control on 01 shows it. */
@@ -114,6 +122,23 @@ export const START_ACTION_REASONS = {
   batch: "no plan · approval lives on 04",
   verify: "needs a registered version",
   lesson: "nothing to save · draft only",
+} as const;
+/**
+ * S11-F2 (C-M2): the fixed reasons above are kept only for an action the server publishes no row for. A published disabled row says the
+ * server's reason; a published enabled row says the 01 precondition below (a fact of the session context) or runs.
+ */
+export const START_PRECONDITIONS = {
+  test: "no claim on 01 · a claim comes from an analysis on 02 or a readout on 05",
+  lesson: "nothing to cite on 01 · pin a run first",
+  compare: "no run to compare · pin a run first",
+  keep: "nothing to keep yet · no draft or version on this session",
+} as const;
+/** What the enabled 01 rows open: the screen where the action runs (the action itself is that screen's server-gated control). */
+export const START_OPENS = {
+  compare: "opens 05 Read on this session · Compare with baseline reads the comparability there",
+  keep: "opens 06 Next on this session · the child draft or branch is created there",
+  batch: "opens 04 Verify on this session · Run the rest sends one node per click there",
+  lesson: "opens 05 Read on this session · Save lesson records an observation with its refs there",
 } as const;
 /** DX-52: `Retry turn` when the snapshot offers no `turns.retry` (yet). */
 export const RETRY_ABSENT = "the session has not offered a retry for this turn yet";
@@ -197,6 +222,46 @@ export function StartResearch() {
     },
     [sessionId, snapshot, workspace],
   );
+
+  // S11-F2 (C-M2): Find counterexamples, Quick QuantBT probe and Send to full verification run from the server's affordances.
+  const counter = useCounterexamples({ actor: workspace.actor, workspaceKey: workspace.workspaceKey, sessionId, snapshot, onDone: () => void workspace.refetchSnapshot() });
+  const counterNote = counter.note?.line ?? null;
+  useEffect(() => {
+    if (counterNote) setLiveText(counterNote);
+  }, [counterNote]);
+  const probeKeys = useIntentKeys();
+  const [probing, setProbing] = useState(false);
+  const [startNote, setStartNote] = useState<string | null>(null);
+  const registeredSource = snapshot?.axes.plan?.registered_source ?? null;
+  const quickProbe = useCallback(async () => {
+    if (registeredSource === null || sessionId === null || probing) return;
+    const intent = `probe:${registeredSource.alpha_version_id}:${snapshot?.axes.plan?.plan_revision_id ?? "no-plan"}`;
+    setProbing(true);
+    setStartNote(null);
+    try {
+      const answer = await experimentsApi.create({
+        session_id: sessionId,
+        question: probeQuestion(registeredSource.alpha_version_id),
+        spec: { source: { kind: registeredSource.kind, alpha_id: registeredSource.alpha_id, alpha_version_id: registeredSource.alpha_version_id, digest: registeredSource.digest },
+          data: null, windows: null, random_seed: null, baseline_run_id: null, pins: {} },
+        idempotency_key: probeKeys.keyFor(intent),
+      });
+      probeKeys.settle(intent);
+      const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
+      navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+    } catch (error) {
+      if (!isTransit(error)) probeKeys.settle(intent);
+      setStartNote(`Quick QuantBT probe · not done · ${toAiNativeRefusal(error).message}`);
+    } finally {
+      setProbing(false);
+    }
+  }, [navigate, probeKeys, probing, registeredSource, sessionId, snapshot]);
+  const sendToVerification = useCallback(async () => {
+    setStartNote(null);
+    const outcome = await workspace.dispatcher.dispatch(snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null, { action_id: "navigation.resolve", targetKey: "new_run", ref: null });
+    if (outcome.kind === "rejected") setStartNote(`Send to full verification · not opened · ${outcome.reasonCode ? reasonText(outcome.reasonCode) : "new_run is not offered here"}`);
+  }, [snapshot, workspace.dispatcher]);
+  // end S11-F2
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -368,19 +433,55 @@ export function StartResearch() {
       </button>
     );
   const writeTarget = resolveNavigationTarget("ai_native_write", sessionId);
+  // S11-F2 (C-M2): each row reads the server's row for its action: none published → the fixed reason; disabled → the server's reason;
+  // enabled → the 01 precondition (a context fact) or the row runs / opens the screen where it runs.
+  const serverReason = (actionId: ActionId, fixed: string, precondition: string | null): string | null => {
+    const row = snapshot ? findAffordance(snapshot.available_actions, actionId) : null;
+    if (row === null) return fixed;
+    if (!row.enabled) return reasonText(row.reason_code);
+    return precondition;
+  };
+  const pins = snapshot?.context.pinned_refs ?? [];
+  const runPinned = pinnedRunOf(pins) !== null;
+  const sourcePinned = pins.some((ref) => ref.ref_kind === "DRAFT" || ref.ref_kind === "ALPHA_VERSION");
+  const noRegistered = reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION");
+  const openOn = (target: "ai_native_read" | "ai_native_next" | "ai_native_verify") => () => {
+    const path = resolveNavigationTarget(target, sessionId);
+    if (path) navigate(path);
+  };
+  const probeReason = probing ? "preparing the probe · one request per click" : serverReason("experiments.prepare", START_ACTION_REASONS.probe, registeredSource === null ? noRegistered : null);
+  const verifyReason = serverReason("navigation.resolve", START_ACTION_REASONS.verify, registeredSource === null ? noRegistered : null);
+  const counterReason = counter.state.enabled ? null : counter.affordance === null ? START_ACTION_REASONS.counter : counter.state.reason;
   const startActions = (
     <>
-      {startRow("Test this claim", `${ACTION_TITLES.test} · experiments.prepare`, START_ACTION_REASONS.test)}
+      {startRow("Test this claim", `${ACTION_TITLES.test} · experiments.prepare`, serverReason("experiments.prepare", START_ACTION_REASONS.test, START_PRECONDITIONS.test))}
       {startRow("Analyze this", `opens 02 Write with this data · ${ACTION_TITLES.analyze}`, selection === null ? START_ACTION_REASONS.analyze : null, () => (writeTarget ? navigate(writeTarget) : undefined))}
-      {startRow("Quick QuantBT probe", `${ACTION_TITLES.probe} · experiments.prepare`, START_ACTION_REASONS.probe)}
-      {startRow("Find counterexamples", `${ACTION_TITLES.counter} · market.find_episodes`, START_ACTION_REASONS.counter)}
-      {startRow("Compare with baseline", `${ACTION_TITLES.compare} · experiments.prepare`, START_ACTION_REASONS.compare)}
-      {startRow("Keep this, try another direction", `${ACTION_TITLES.keep} · context.update`, START_ACTION_REASONS.keep)}
-      {startRow("Run this batch", `${ACTION_TITLES.batch} · experiments.approve`, START_ACTION_REASONS.batch)}
-      {startRow("Send to full verification", `${ACTION_TITLES.verify} · navigation.resolve`, START_ACTION_REASONS.verify)}
-      {startRow("Save lesson", "saves a sourced observation · AI text is not a fact · observation write", START_ACTION_REASONS.lesson)}
+      {startRow("Quick QuantBT probe", `${ACTION_TITLES.probe} · experiments.prepare${registeredSource ? ` · ${registeredSource.alpha_version_id}` : ""}`, probeReason, () => void quickProbe())}
+      {startRow("Find counterexamples", `${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`, counterReason, () => void counter.run())}
+      {startRow("Compare with baseline", `${START_OPENS.compare} · experiments.prepare`, serverReason("experiments.prepare", START_ACTION_REASONS.compare, runPinned ? null : START_PRECONDITIONS.compare), openOn("ai_native_read"))}
+      {startRow("Keep this, try another direction", `${START_OPENS.keep} · drafts.create`, serverReason("drafts.create", START_ACTION_REASONS.keep, sourcePinned ? null : START_PRECONDITIONS.keep), openOn("ai_native_next"))}
+      {startRow("Run this batch", `${START_OPENS.batch} · experiments.dispatch_remaining`, serverReason("experiments.dispatch_remaining", START_ACTION_REASONS.batch, null), openOn("ai_native_verify"))}
+      {startRow("Send to full verification", `${ACTION_TITLES.verify} · navigation.resolve · new_run`, verifyReason, () => void sendToVerification())}
+      {startRow("Save lesson", `${START_OPENS.lesson} · observations.create`, serverReason("observations.create", START_ACTION_REASONS.lesson, runPinned ? null : START_PRECONDITIONS.lesson), openOn("ai_native_read"))}
     </>
   );
+  /* A picked action closes the popover, so its answer is drawn above the composer (and announced). */
+  const actionNotes =
+    counter.note || startNote ? (
+      <div className="an-composer-notes" data-action-notes>
+        {counter.note ? (
+          <span className="an-reason mono" role={counter.note.refused ? "alert" : "status"} data-counter-note>
+            {counter.note.line}
+          </span>
+        ) : null}
+        {startNote ? (
+          <span className="an-reason mono" role="alert" data-start-note>
+            {startNote}
+          </span>
+        ) : null}
+      </div>
+    ) : null;
+  // end S11-F2
   // end S11-A1
 
   const dock = {
@@ -746,7 +847,12 @@ export function StartResearch() {
       conversation={conversationPanel}
       activityPanel={activityPanel}
       contextPanel={contextPanel}
-      composer={<Composer controlAffordance={controlAffordance} actions={startActions} /* S11-A1 */ />}
+      composer={
+        <>
+          {actionNotes /* S11-F2 */}
+          <Composer controlAffordance={controlAffordance} actions={startActions} /* S11-A1 */ />
+        </>
+      }
       footerLeft={
         snapshot
           ? `snapshot ${snapshot.snapshot_revision} · cursor ${snapshot.event_cursor} · as_of ${iso(snapshot.observed_at_utc_ms)}`

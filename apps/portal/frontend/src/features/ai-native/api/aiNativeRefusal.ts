@@ -273,6 +273,11 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   AI_NATIVE_BRIEF_REVISION_CONFLICT: "REVISION_CONFLICT",
   AI_NATIVE_BRIEF_NOT_WRITABLE: "NOT_ACCEPTABLE",
   // end S11-F1
+  // S11-K2 (A: 5.5): the question expired before the reply; the card is closed, nothing was recorded.
+  AI_NATIVE_INTERACTION_EXPIRED: "SUPERSEDED",
+  // S11-F2 (A 3.4): a counterexample scan the session's affordance would not offer (re-checked at execution; details in the message).
+  AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED: "NOT_ACCEPTABLE",
+  // end S11-F2
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -530,6 +535,12 @@ export const S11_F1_COPY = {
 } as const;
 // end S11-F1
 
+// S11-F2 (A 3.4)
+export const S11_F2_COPY = {
+  counterexampleNotOffered: "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED · the session does not offer this counterexample scan · nothing was scanned",
+} as const;
+// end S11-F2
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -637,6 +648,11 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_BRIEF_REVISION_CONFLICT: S11_F1_COPY.briefConflict,
   AI_NATIVE_BRIEF_NOT_WRITABLE: S11_F1_COPY.briefNotWritable,
   // end S11-F1
+  // S11-K2 (A: 5.5)
+  AI_NATIVE_INTERACTION_EXPIRED: "AI_NATIVE_INTERACTION_EXPIRED · this question expired without an answer · nothing was recorded · send a new message to continue",
+  // S11-F2
+  AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED: S11_F2_COPY.counterexampleNotOffered,
+  // end S11-F2
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

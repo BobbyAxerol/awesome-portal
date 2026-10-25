@@ -52,9 +52,19 @@ export function buildAnswers(
  * answer's option labels when this view holds them (the server's copy, else
  * the reader's own choice), otherwise the typed fact that it was answered.
  */
+/** S11-K2 (A: 5.5): the label of a card that expired with no answer. */
+export const EXPIRED_LABEL = "Expired · no answer in time";
+
+/** S11-K2 (A: 5.5): matched as a string so the type compiles before and after the generated union gains EXPIRED. */
+export function isExpired(interaction: Pick<Interaction, "status">): boolean {
+  return (interaction.status as string) === "EXPIRED";
+}
+
 export function closedReason(interaction: Interaction, chosen: Record<string, readonly string[]>): string {
   if (interaction.status === "SKIPPED") return "skipped";
   if (interaction.status === "SUPERSEDED") return "replaced by a newer question";
+  // S11-K2 (A: 5.5): the server closed the card with no answer (AI_NATIVE_INTERACTION_TTL_MS); nothing was recorded or granted.
+  if ((interaction.status as string) === "EXPIRED") return EXPIRED_LABEL;
   const labels: string[] = [];
   for (const question of interaction.questions) {
     const recorded = interaction.answers?.find((answer) => answer.question_id === question.id);
@@ -216,7 +226,7 @@ export function InteractionCard({
           <span id={closedId} className="an-reason mono" data-reason data-closed-reason>
             {closed}
           </span>
-          {interaction.status === "SUPERSEDED" ? null : <span className="mono an-note">recorded · revision {interaction.revision}</span>}
+          {interaction.status === "SUPERSEDED" || isExpired(interaction) /* S11-K2 */ ? null : <span className="mono an-note">recorded · revision {interaction.revision}</span>}
         </div>
       )}
     </div>

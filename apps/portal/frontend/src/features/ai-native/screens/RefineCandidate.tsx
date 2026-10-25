@@ -139,6 +139,13 @@ import { experimentsApi } from "../api/experimentsClient";
 import type { VerifyEntryState } from "../routes";
 import { PREPARING_REASON } from "../state/refine";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
+// S11-F2 (A 3.4 / CA-10): Find counterexamples and Send to full verification from the server's affordances
+import { COUNTER_DOES, COUNTER_NOT_OFFERED, useCounterexamples } from "../state/counterexamples";
+/** The 03 title of `Send to full verification` (hi-fi 03: `navigation.resolve`, enabled in `registered`). */
+export function fullVerificationDoes(versionId: string): string {
+  return `opens New Run with ${versionId} to review · protocol reviewed by you · navigation.resolve · new_run`;
+}
+// end S11-F2
 // end S5-A1
 
 const NO_EXPERIMENT = "no experiment";
@@ -565,6 +572,21 @@ export function RefineCandidate() {
       <AbsentAction label={label} reason={prepareBlocked ?? PREPARE_REASON} does={prepareTitle(receipt?.alpha_version_id ?? registeredVersionHint ?? "the registered version")} variant="quiet" />
     );
   // end S5-A1
+  // S11-F2 (A 3.4 / CA-10): `analysis.find_counterexamples` (the server names the analysis it negates or says why not) and
+  // `navigation.resolve` → new_run for a registered version; both only from the snapshot's affordances, re-checked server side.
+  const counter = useCounterexamples({ actor, workspaceKey, sessionId, snapshot, onDone: () => void workspace.refetchSnapshot() });
+  const counterNote = counter.note?.line ?? null;
+  useEffect(() => {
+    if (counterNote) setLiveText(counterNote);
+  }, [counterNote]);
+  const navigationAffordance = snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null;
+  const [verifyRefusal, setVerifyRefusal] = useState<string | null>(null);
+  const sendToVerification = useCallback(async () => {
+    setVerifyRefusal(null);
+    const outcome = await workspace.dispatcher.dispatch(navigationAffordance, { action_id: "navigation.resolve", targetKey: "new_run", ref: null });
+    if (outcome.kind === "rejected") setVerifyRefusal(outcome.reasonCode ? reasonText(outcome.reasonCode) : "new_run is not offered here");
+  }, [navigationAffordance, workspace.dispatcher]);
+  // end S11-F2
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -1364,13 +1386,48 @@ export function RefineCandidate() {
     { label: "@run", title: () => "@run · UNBOUND · nothing selected", on: () => false },
     { label: "@window", title: () => "@window · UNBOUND · no run selected · no windows", on: () => false },
   ];
+  // S11-F2: a registered version first (the registration receipt), then the server's navigation affordance.
+  const verifyState =
+    registered && receipt
+      ? actionState(navigationAffordance, "navigation.resolve is not offered in this session")
+      : { enabled: false, reason: reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"), detail: null };
   const composerActions = (
     <>
       {registered ? prepareControl("Prepare experiment") : <AbsentAction label="Prepare experiment" reason="needs a registered version" does={prepareTitle(registeredVersion ?? "the registered version")} variant="quiet" /> /* S5-A1 */}
-      <AbsentAction label="Find counterexamples" reason="not comparable · align the binding first" variant="quiet" />
-      <AbsentAction label="Send to full verification" reason={registered ? PREPARE_REASON : "needs a registered version"} variant="quiet" />
+      {/* S11-F2 (A 3.4 / CA-10): both rows from the server's affordances; the reason is the server's when it publishes one. */}
+      {counter.state.enabled ? (
+        <button type="button" className="an-btn quiet" aria-busy={counter.pending || undefined} title={COUNTER_DOES} onClick={() => void counter.run()} data-action-id="analysis.find_counterexamples">
+          Find counterexamples
+        </button>
+      ) : (
+        <AbsentAction label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" />
+      )}
+      {verifyState.enabled && receipt ? (
+        <button type="button" className="an-btn quiet" title={fullVerificationDoes(receipt.alpha_version_id)} onClick={() => void sendToVerification()} data-action-id="navigation.resolve">
+          Send to full verification
+        </button>
+      ) : (
+        <AbsentAction label="Send to full verification" reason={verifyState.reason ?? reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")} does={fullVerificationDoes(registeredVersion ?? "the registered version")} variant="quiet" />
+      )}
+      {/* end S11-F2 */}
     </>
   );
+  // S11-F2: a picked action closes the popover, so its answer is drawn above the composer (the counter line is also announced).
+  const actionNotes =
+    counter.note || verifyRefusal ? (
+      <div className="an-composer-notes" data-action-notes>
+        {counter.note ? (
+          <span className="an-reason mono" role={counter.note.refused ? "alert" : "status"} data-counter-note>
+            {counter.note.line}
+          </span>
+        ) : null}
+        {verifyRefusal ? (
+          <span className="an-reason mono" role="alert" data-verify-refusal>
+            not opened · {verifyRefusal}
+          </span>
+        ) : null}
+      </div>
+    ) : null;
 
   const dockTabs = [
     { id: "source" as const, label: "Source" },
@@ -1407,7 +1464,12 @@ export function RefineCandidate() {
       conversation={conversationPanel}
       activityPanel={activityPanel}
       contextPanel={contextPanel}
-      composer={<Composer controlAffordance={controlAffordance} chips={composerChips} placeholder="Ask about the chart, or describe a change to the draft…" actions={composerActions} />}
+      composer={
+        <>
+          {actionNotes /* S11-F2 */}
+          <Composer controlAffordance={controlAffordance} chips={composerChips} placeholder="Ask about the chart, or describe a change to the draft…" actions={composerActions} />
+        </>
+      }
       footerLeft={`${PREVIEW_LABEL}${fixture ? ` · ${FIXTURE_FOOTER}` : ""}`}
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
       announce={setLiveText} /* S8-A-F1 */

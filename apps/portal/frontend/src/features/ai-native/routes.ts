@@ -95,6 +95,10 @@ export function nextPath(sessionId: string): string {
 export interface NextEntryState {
   decision_id: string;
 }
+/** S11-F2 (C-L4): 06 is keyed by its session; the branch a parent just created travels to the child's 06 as this state (its receipt line). */
+export interface NextBranchEntryState {
+  branch: { branch_id: string; line: string; at_utc_ms: number };
+}
 // end S7-A1
 
 /** 00 opened on its capability card (01's route chip links here). */

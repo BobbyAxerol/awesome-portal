@@ -113,7 +113,8 @@ export function AiNativeModule() {
             <Route path="verify/:sessionId" element={<VerifyProbe />} />
             {/* S7-A1 · 06 Next version, cold entry and bound to a session */}
             <Route path="next" element={<NextVersion />} />
-            <Route path="next/:sessionId" element={<NextVersion />} />
+            {/* S11-F2 (C-L4): keyed by the session, so a branch child never inherits the parent's capsule cursor, picks or local rows */}
+            <Route path="next/:sessionId" element={<NextVersion key={`next:${nextMatch?.params.sessionId ?? ""}`} />} />
             {/* S11-A1 · entry resolver: allowlisted target + return context, then replace */}
             <Route path="enter" element={<EntryResolver />} />
             <Route path="*" element={<Navigate to={AI_NATIVE_ROOT} replace />} />

@@ -43,7 +43,7 @@ export function StateNotice({
 export function ReloadNotice({ refusal, onReload }: { refusal: AiNativeRefusal; onReload: () => void }) {
   return (
     <div className="an-banner" role="alert" data-reload-notice>
-      <span className="an-chip gold">{refusal.conflict === "SUPERSEDED" ? "question superseded" : "context changed"}</span>
+      <span className="an-chip gold">{refusal.code === "AI_NATIVE_INTERACTION_EXPIRED" /* S11-K2 */ ? "question expired" : refusal.conflict === "SUPERSEDED" ? "question superseded" : "context changed"}</span>
       <span>{refusal.message}</span>
       <button type="button" className="an-btn accent" onClick={onReload}>
         Reload session

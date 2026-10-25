@@ -2422,3 +2422,11 @@ a.an-btn:hover {
   margin: 4px 0;
   padding-left: 14px;
 }
+
+/* S11-F2 (A 3.4, C-M2): the answer of a picked Actions row (the popover closes on a pick), drawn above the composer. */
+.an-composer-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 12px 0;
+}

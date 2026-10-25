@@ -43,8 +43,21 @@ export function checkRequest(draft: Pick<AiNativeDraft, "draft_id" | "head">, se
   };
 }
 
-/** The check line of the head bytes: the record's word and gate counts, or the typed absence. */
-export function checkLine(record: AiNativeValidation | null, headDigest: string | null): { value: string; absent: boolean; title: string } {
+/** S11-F2 (C-M1): the state of the latest-validation read; NOT_RUN only once it answered with no record. */
+export interface LatestReadState {
+  pending: boolean;
+  refusal: { code: string | null; message: string } | null;
+}
+export const CHECK_READING = "reading the latest check…";
+
+/** The check line of the head bytes: the record's word and gate counts, or the typed absence (loading ≠ unavailable ≠ empty). */
+export function checkLine(record: AiNativeValidation | null, headDigest: string | null, read: LatestReadState = { pending: false, refusal: null }): { value: string; absent: boolean; title: string } {
+  // S11-F2 (C-M1): a record written by this view wins; else the read decides between loading, refused and empty.
+  if (record === null && read.refusal !== null) {
+    const value = `NOT_READABLE · ${read.refusal.code ?? "no code"}`;
+    return { value, absent: true, title: `${value} · ${read.refusal.message} · the latest check is not known · Check candidate still asks the server` };
+  }
+  if (record === null && read.pending) return { value: CHECK_READING, absent: true, title: `${CHECK_READING} · the server's newest record of the head bytes` };
   if (record === null) return { value: "NOT_RUN · no check on these bytes", absent: true, title: "NOT_RUN · no check on these bytes · the server holds no validation of the head bytes" };
   const gates = record.upstream_gates ? gateCounts(record.upstream_gates.gates) : "gates not run";
   const value = `${record.validation_id} · ${validationWord(record, headDigest)} · ${gates}`;
@@ -111,7 +124,8 @@ export function CheckCandidateRow({
       setChecking(false);
     }
   };
-  const line = checkLine(record, draft.head.source_digest);
+  const latestRefusal = latestQuery.error ? toAiNativeRefusal(latestQuery.error) : null; // S11-F2 (C-M1)
+  const line = checkLine(record, draft.head.source_digest, { pending: latestQuery.isPending && latestQuery.data === undefined, refusal: latestRefusal ? { code: latestRefusal.code, message: latestRefusal.message } : null });
   return (
     <div data-check-candidate>
       <Kv k="check" v={line.value} absent={line.absent} title={line.title} width={72} />
