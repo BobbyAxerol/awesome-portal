@@ -9,6 +9,7 @@ schema_version:    ai_native.rag_field_manifest.v1
 manifest:          quantbt_rag_field_manifest.json · sha256-16 b433b431840dbc9c · 12651 lines
 manifest_by:       tmp/ai-native-impl/tools/build_manifest.py (python3 -I, stdlib only) at 0.2.0; 0.3.0 adds evaluation_cases (S2-D1, DX-73, 2026-10-22), re-emitted with --keep-evaluation-cases
 generator:         tools/gen_coverage_report.py (python3 -I, stdlib only, deterministic)
+registry:          rag-coverage.v1.json · sha256-16 5aab796771ca9404 · field_set_digest sha256:caed3d691dafc27dd166f3e4f6737f0380f56b3e27d529a5d295426f0bca2001 (S11-E1, F5-07: tool map, typed states and group tools from code)
 authority:         V11 §12.6 · §12.7 · §12.8 · §12.12 · §17.6 ; S2_COMMON.md DX-69…DX-76 ; QUANTBT_RAG_DATA_COVERAGE.md §3 §4 §5
 runtime:           NOT_RUN · no tool was called and no runtime receipt exists; every count is a catalog count
 ```
@@ -53,12 +54,12 @@ metric_vocabulary 19
 
 ## 3. Read path per group
 
-| group | S2 tool(s) | reader_operation present | no reader (gap) | read | mixed | command only | artifact only | reachable by an S2 tool [SUY RA] |
+| group | tool(s) | reader_operation present | no reader (gap) | read | mixed | command only | artifact only | reachable by a tool |
 |---|---|---|---|---|---|---|---|---|
-| alpha_source_version | `research.read_alpha` | 11 | 1 | 1 | 4 | 4 | 2 | 5 (41.7%) |
-| runtime_capabilities | `research.read_capabilities` | 1032 | 0 | 623 | 353 | 56 | 0 | 53 (5.1%) |
+| alpha_source_version | `research.read_alpha`, `draft.read` | 11 | 1 | 1 | 4 | 4 | 2 | 5 (41.7%) |
+| runtime_capabilities | `research.read_capabilities` | 1032 | 0 | 623 | 353 | 56 | 0 | 415 (40.2%) |
 | data_requested_spec | `research.read_run_spec` | 300 | 0 | 236 | 12 | 51 | 1 | 11 (3.7%) |
-| run_library_progress | `research.list_runs`, `research.read_run_progress` | 964 | 0 | 933 | 4 | 27 | 0 | 246 (25.5%) |
+| run_library_progress | `research.list_runs`, `research.read_run_progress`, `research.search_lexical` | 964 | 0 | 933 | 4 | 27 | 0 | 246 (25.5%) |
 | evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` | 2797 | 3 | 2789 | 7 | 0 | 1 | 2796 (99.9%) |
 | split_folds | `research.read_split` | 647 | 0 | 639 | 0 | 0 | 8 | 639 (98.8%) |
 | search_trials | `research.read_search` | 1090 | 0 | 1084 | 0 | 0 | 6 | 1084 (99.4%) |
@@ -68,11 +69,11 @@ metric_vocabulary 19
 | compare_lineage | `research.read_compare`, `research.read_lineage` | 1159 | 0 | 1159 | 0 | 0 | 0 | 1159 (100.0%) |
 | reports_artifacts_metadata | `research.read_report`, `research.read_release_candidate` | 1851 | 0 | 1517 | 314 | 7 | 13 | 1583 (85.5%) |
 
-Groups without any field reachable by an S2 tool: none. Groups without an S2 tool in S2_COMMON: none. `research.search_lexical` reads a derived per-workspace index (DX-71), not an upstream operation.
+Groups without any field reachable by a tool: none (a group whose operations are all typed PROTECTED_PRODUCER or COMMAND_NOT_A_READ reads 0 here; section 3.1 names each state). Groups without a tool in the registry: none. `research.search_lexical` reads a derived per-workspace index (DX-71), not an upstream operation.
 
-### 3.1 Upstream operations and the S2 tool that reads them [SUY RA]
+### 3.1 Upstream operations and the tool or typed state of each (code registry)
 
-| operation | fields | groups | S2 reader |
+| operation | fields | groups | tool or typed state |
 |---|---|---|---|
 | `ARTIFACT_READER:candidates` | 5 | freeze_selection | NO_CONSUMER_ROUTE (GAP-A2-03) |
 | `ARTIFACT_READER:document:current_source_summary` | 1 | reports_artifacts_metadata | NO_CONSUMER_ROUTE (GAP-A2-03) |
@@ -92,12 +93,12 @@ Groups without any field reachable by an S2 tool: none. Groups without an S2 too
 | `ARTIFACT_READER:selection` | 6 | freeze_selection | NO_CONSUMER_ROUTE (GAP-A2-03) |
 | `ARTIFACT_READER:trials` | 6 | search_trials | NO_CONSUMER_ROUTE (GAP-A2-03) |
 | `ARTIFACT_READER:whatif_results` | 4 | freeze_selection | NO_CONSUMER_ROUTE (GAP-A2-03) |
-| `researchAlphaActivateV1` | 5 | alpha_source_version | COMMAND_NEVER_CALLED |
-| `researchAlphaImportGatesV1` | 5 | alpha_source_version | COMMAND_NEVER_CALLED |
-| `researchAlphaImportParseV1` | 5 | alpha_source_version | COMMAND_NEVER_CALLED |
-| `researchAlphaImportRegisterV1` | 5 | alpha_source_version | COMMAND_NEVER_CALLED |
-| `researchAlphaRegistryListV1` | 5 | alpha_source_version | `research.read_alpha` |
-| `researchAlphaVersionPublicationGetV1` | 101 | reports_artifacts_metadata | NO_S2_TOOL |
+| `researchAlphaActivateV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list) |
+| `researchAlphaImportGatesV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list (BR-52)) |
+| `researchAlphaImportParseV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list (BR-52)) |
+| `researchAlphaImportRegisterV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list) |
+| `researchAlphaRegistryListV1` | 5 | alpha_source_version | `research.read_alpha` · PROTECTED_PRODUCER (BR-20: the registry list needs a Portal user; research.read_alpha answers NOT_AVAILABLE_IN_PROCESS) |
+| `researchAlphaVersionPublicationGetV1` | 101 | reports_artifacts_metadata | PROTECTED_PRODUCER (release-candidate-publication.service takes a Portal user) |
 | `researchAttemptLineageGetV1` | 299 | compare_lineage | `research.read_lineage` |
 | `researchChildAuditCompanionGetV1` | 69 | execution_replay_native | `research.read_replay` |
 | `researchCompareGetV1` | 548 | compare_lineage | `research.read_compare` |
@@ -109,54 +110,54 @@ Groups without any field reachable by an S2 tool: none. Groups without an S2 too
 | `researchCurrentSourceReplayTransitionsGetV1` | 199 | evidence_claims, execution_replay_native | `research.read_replay` |
 | `researchCurrentSourceSearchGetV1` | 781 | evidence_claims, search_trials | `research.read_search` |
 | `researchCurrentSourceSplitGetV1` | 430 | evidence_claims, split_folds | `research.read_split` |
-| `researchCurrentSourceWhatIfEvaluatePostV1` | 19 | evidence_claims, freeze_selection | COMMAND_NEVER_CALLED |
-| `researchDatasetBarMetadataGetV1` | 36 | data_requested_spec | NO_S2_TOOL |
-| `researchDatasetCatalogGetV1` | 43 | data_requested_spec, runtime_capabilities | NO_S2_TOOL |
-| `researchDatasetCatalogGetV2` | 111 | data_requested_spec | NO_S2_TOOL |
-| `researchDatasetSymbolsGetV1` | 83 | data_requested_spec | NO_S2_TOOL |
-| `researchDeclarationEstimatePostV1` | 63 | data_requested_spec | NO_S2_TOOL |
-| `researchEngineAtlasGetV1` | 366 | runtime_capabilities | NOT_AVAILABLE_IN_PROCESS (foundation.atlas needs a PortalUser, BR-20) |
+| `researchCurrentSourceWhatIfEvaluatePostV1` | 19 | evidence_claims, freeze_selection | COMMAND_NOT_A_READ (S2 never list (a what-if evaluation computes; readers never ask)) |
+| `researchDatasetBarMetadataGetV1` | 36 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
+| `researchDatasetCatalogGetV1` | 43 | data_requested_spec, runtime_capabilities | PROTECTED_PRODUCER (dataset-catalog.client: an HTTP proxy, no in-process service (BR-64)) |
+| `researchDatasetCatalogGetV2` | 111 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
+| `researchDatasetSymbolsGetV1` | 83 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
+| `researchDeclarationEstimatePostV1` | 63 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
+| `researchEngineAtlasGetV1` | 366 | runtime_capabilities | `research.read_capabilities` · PROTECTED_PRODUCER (BR-20: foundation.atlas needs a Portal user (the journey half is read)) |
 | `researchEvidenceHubGetV1` | 1159 | evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` |
 | `researchEvidenceSeriesGetV1` | 29 | evidence_claims, series_episodes | `research.read_series` |
 | `researchFixedReplayObservationsGetV1` | 59 | execution_replay_native | `research.read_replay` |
 | `researchFreezeDetailGetV1` | 307 | freeze_selection | `research.read_freeze` |
-| `researchFreezeVerifyPostV1` | 110 | freeze_selection | COMMAND_NEVER_CALLED |
+| `researchFreezeVerifyPostV1` | 110 | freeze_selection | COMMAND_NOT_A_READ (S2 never list) |
 | `researchJourneyGetV1` | 53 | runtime_capabilities | `research.read_capabilities` |
-| `researchLinkedFinalAuditCreateV1` | 40 | reports_artifacts_metadata | COMMAND_NEVER_CALLED |
-| `researchLinkedFinalAuditGetV1` | 40 | reports_artifacts_metadata | NOT_AVAILABLE_IN_PROCESS (final_audit.read needs a PortalUser, BR-20) |
+| `researchLinkedFinalAuditCreateV1` | 40 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
+| `researchLinkedFinalAuditGetV1` | 40 | reports_artifacts_metadata | PROTECTED_PRODUCER (BR-20: final_audit.read needs a Portal user) |
 | `researchNativeExecutionRecordsGetV1` | 399 | evidence_claims | `research.read_replay` |
-| `researchP04DeltaBindingInstallV1` | 11 | run_library_progress, runtime_capabilities | COMMAND_NEVER_CALLED |
-| `researchPreflightCreateV1` | 340 | runtime_capabilities | COMMAND_NEVER_CALLED |
-| `researchPreflightGetV1` | 340 | runtime_capabilities | NO_S2_TOOL |
-| `researchProgressCancelV1` | 8 | run_library_progress | COMMAND_NEVER_CALLED |
+| `researchP04DeltaBindingInstallV1` | 11 | run_library_progress, runtime_capabilities | COMMAND_NOT_A_READ (S2 never list) |
+| `researchPreflightCreateV1` | 340 | runtime_capabilities | COMMAND_NOT_A_READ (S2 never list) |
+| `researchPreflightGetV1` | 340 | runtime_capabilities | PROTECTED_PRODUCER (preflight.service takes a Portal user (BR-64)) |
+| `researchProgressCancelV1` | 8 | run_library_progress | COMMAND_NOT_A_READ (S2 never list) |
 | `researchProgressConsoleGetV1` | 17 | run_library_progress | `research.read_run_progress` |
-| `researchProgressGetV1` | 265 | run_library_progress | NOT_AVAILABLE_IN_PROCESS (progress.read needs a PortalUser, BR-20) |
-| `researchProgressStreamV1` | 695 | run_library_progress | NO_S2_TOOL |
+| `researchProgressGetV1` | 265 | run_library_progress | PROTECTED_PRODUCER (BR-20: progress.read needs a Portal user; the console and sparkline are read) |
+| `researchProgressStreamV1` | 695 | run_library_progress | PROTECTED_PRODUCER (SSE of progress.service (Portal user); no in-process stream entry) |
 | `researchReleaseCandidateComposeGetV1` | 161 | reports_artifacts_metadata | `research.read_release_candidate` |
-| `researchReleaseCandidateDraftPatchV1` | 161 | reports_artifacts_metadata | COMMAND_NEVER_CALLED |
-| `researchReleaseCandidateLocalSealCreateV1` | 11 | reports_artifacts_metadata | COMMAND_NEVER_CALLED |
+| `researchReleaseCandidateDraftPatchV1` | 161 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
+| `researchReleaseCandidateLocalSealCreateV1` | 11 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
 | `researchReleaseCandidatePackGetV1` | 76 | reports_artifacts_metadata | `research.read_release_candidate` |
-| `researchReleaseCandidatePublicationGetV1` | 95 | reports_artifacts_metadata | NO_S2_TOOL |
-| `researchReleaseCandidatePublishV1` | 95 | reports_artifacts_metadata | COMMAND_NEVER_CALLED |
+| `researchReleaseCandidatePublicationGetV1` | 95 | reports_artifacts_metadata | PROTECTED_PRODUCER (release-candidate-publication.service takes a Portal user) |
+| `researchReleaseCandidatePublishV1` | 95 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
 | `researchReplayDetailGetV1` | 303 | execution_replay_native | `research.read_replay` |
 | `researchReportDetailGetV1` | 1350 | reports_artifacts_metadata | `research.read_report` |
-| `researchReportExportCreateV1` | 18 | reports_artifacts_metadata | COMMAND_NEVER_CALLED |
-| `researchReportExportDownloadGetV1` | 6 | reports_artifacts_metadata | NO_S2_TOOL |
-| `researchReportExportStatusGetV1` | 18 | reports_artifacts_metadata | NO_S2_TOOL |
-| `researchRunCreateV1` | 23 | run_library_progress | COMMAND_NEVER_CALLED |
+| `researchReportExportCreateV1` | 18 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
+| `researchReportExportDownloadGetV1` | 6 | reports_artifacts_metadata | PROTECTED_PRODUCER (binary export of a user command; no reader) |
+| `researchReportExportStatusGetV1` | 18 | reports_artifacts_metadata | PROTECTED_PRODUCER (follows researchReportExportCreateV1, a user command readers never call) |
+| `researchRunCreateV1` | 23 | run_library_progress | COMMAND_NOT_A_READ (runs are created only through plan, approval and admission) |
 | `researchRunLibraryListV1` | 229 | run_library_progress | `research.list_runs` |
 | `researchRunLibrarySparklineV1` | 28 | run_library_progress, series_episodes | `research.read_run_progress` |
 | `researchRunRequestedSpecGetV1` | 15 | data_requested_spec, run_library_progress | `research.read_run_spec` |
-| `researchRunSetupOptionsGetV1` | 197 | runtime_capabilities | NO_S2_TOOL |
-| `researchRunVersionOptionsGetV1` | 37 | runtime_capabilities | NO_S2_TOOL |
-| `researchRunWindowSuggestionPostV1` | 62 | runtime_capabilities | NO_S2_TOOL |
+| `researchRunSetupOptionsGetV1` | 197 | runtime_capabilities | PROTECTED_PRODUCER (BR-65: controller-private composition in run-setup.controller) |
+| `researchRunVersionOptionsGetV1` | 37 | runtime_capabilities | PROTECTED_PRODUCER (BR-65: controller-private composition in run-setup.controller) |
+| `researchRunWindowSuggestionPostV1` | 62 | runtime_capabilities | PROTECTED_PRODUCER (BR-65: controller-private composition in run-setup.controller) |
 | `researchSearchDetailGetV1` | 310 | search_trials | `research.read_search` |
 | `researchSplitDetailGetV1` | 216 | split_folds | `research.read_split` |
 | `researchWindowAnalyticsGetV1` | 399 | evidence_claims | `research.read_replay` |
 | `researchWindowCompareGetV1` | 312 | compare_lineage | `research.read_replay` |
 | `researchWindowObservationsGetV1` | 399 | evidence_claims | `research.read_replay` |
 
-14 read operations have no S2 tool assigned: `researchAlphaVersionPublicationGetV1`, `researchDatasetBarMetadataGetV1`, `researchDatasetCatalogGetV1`, `researchDatasetCatalogGetV2`, `researchDatasetSymbolsGetV1`, `researchDeclarationEstimatePostV1`, `researchPreflightGetV1`, `researchProgressStreamV1`, `researchReleaseCandidatePublicationGetV1`, `researchReportExportDownloadGetV1`, `researchReportExportStatusGetV1`, `researchRunSetupOptionsGetV1`, `researchRunVersionOptionsGetV1`, `researchRunWindowSuggestionPostV1`.
+0 read operations have neither a tool nor a typed state. Operations without a tool, by typed state: COMMAND_NOT_A_READ 15, PROTECTED_PRODUCER 16. A tool that names a PROTECTED_PRODUCER operation answers NOT_AVAILABLE_IN_PROCESS (BR-20).
 
 ## 4. Gap owners
 
@@ -202,7 +203,7 @@ Owner T thanhvuong, Q Bobby QuantBT/platform, P Bobby provider bridge (no P row:
 
 ### 5.1 Readers named by cases
 
-| expected_reader | DETERMINISTIC | RETRIEVAL | in S2_COMMON |
+| expected_reader | DETERMINISTIC | RETRIEVAL | in the registry |
 |---|---|---|---|
 | `research.list_runs` | 2 | 1 | yes |
 | `research.read_alpha` | 1 | 3 | yes |
@@ -307,20 +308,20 @@ Owner T thanhvuong, Q Bobby QuantBT/platform, P Bobby provider bridge (no P row:
 
 ## 6. Retrieval and prompt coverage (receipts)
 
-| group | S2 tool(s) | real READ_RECEIPT | retrieval coverage | prompt coverage |
-|---|---|---|---|---|
-| alpha_source_version | `research.read_alpha` | NOT_RUN | NOT_RUN | NOT_RUN |
-| runtime_capabilities | `research.read_capabilities` | NOT_RUN | NOT_RUN | NOT_RUN |
-| data_requested_spec | `research.read_run_spec` | NOT_RUN | NOT_RUN | NOT_RUN |
-| run_library_progress | `research.list_runs`, `research.read_run_progress` | NOT_RUN | NOT_RUN | NOT_RUN |
-| evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` | NOT_RUN | NOT_RUN | NOT_RUN |
-| split_folds | `research.read_split` | NOT_RUN | NOT_RUN | NOT_RUN |
-| search_trials | `research.read_search` | NOT_RUN | NOT_RUN | NOT_RUN |
-| freeze_selection | `research.read_freeze` | NOT_RUN | NOT_RUN | NOT_RUN |
-| execution_replay_native | `research.read_replay` | NOT_RUN | NOT_RUN | NOT_RUN |
-| series_episodes | `research.read_series` | NOT_RUN | NOT_RUN | NOT_RUN |
-| compare_lineage | `research.read_compare`, `research.read_lineage` | NOT_RUN | NOT_RUN | NOT_RUN |
-| reports_artifacts_metadata | `research.read_report`, `research.read_release_candidate` | NOT_RUN | NOT_RUN | NOT_RUN |
+| group | tool(s) | real READ_RECEIPT | retrieval coverage | prompt coverage | code-measured reachable fields |
+|---|---|---|---|---|---|
+| alpha_source_version | `research.read_alpha`, `draft.read` | NOT_RUN | NOT_RUN | NOT_RUN | 0/12 |
+| runtime_capabilities | `research.read_capabilities` | NOT_RUN | NOT_RUN | NOT_RUN | 53/1032 |
+| data_requested_spec | `research.read_run_spec` | NOT_RUN | NOT_RUN | NOT_RUN | 11/300 |
+| run_library_progress | `research.list_runs`, `research.read_run_progress`, `research.search_lexical` | NOT_RUN | NOT_RUN | NOT_RUN | 246/964 |
+| evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` | NOT_RUN | NOT_RUN | NOT_RUN | 2796/2800 |
+| split_folds | `research.read_split` | NOT_RUN | NOT_RUN | NOT_RUN | 638/647 |
+| search_trials | `research.read_search` | NOT_RUN | NOT_RUN | NOT_RUN | 1084/1090 |
+| freeze_selection | `research.read_freeze` | NOT_RUN | NOT_RUN | NOT_RUN | 736/870 |
+| execution_replay_native | `research.read_replay` | NOT_RUN | NOT_RUN | NOT_RUN | 1376/1380 |
+| series_episodes | `research.read_series` | NOT_RUN | NOT_RUN | NOT_RUN | 263/273 |
+| compare_lineage | `research.read_compare`, `research.read_lineage` | NOT_RUN | NOT_RUN | NOT_RUN | 1159/1159 |
+| reports_artifacts_metadata | `research.read_report`, `research.read_release_candidate` | NOT_RUN | NOT_RUN | NOT_RUN | 1583/1851 |
 
 A cell leaves `NOT_RUN` only with a Start Receipt and a real runtime `READ_RECEIPT` (V11 §3.1, DX-70); fixture receipts (`source_kind: FIXTURE`) never fill it.
 
@@ -520,7 +521,6 @@ A cell leaves `NOT_RUN` only with a Start Receipt and a real runtime `READ_RECEI
 ## 9. Exit gate reading
 
 - Catalog: 100.0% classified, with 8 missing families, 13 unexpanded external refs and 2690 semantics-pending paths open; the catalog is not called complete.
-- Readers: 14 read operations without an S2 tool, 3 NOT_AVAILABLE_IN_PROCESS (section 3.1).
+- Readers: 0 read operations without a tool or a typed state; 31 without a tool carry a typed state (section 3.1).
 - Evaluation: 52 cases (23 DETERMINISTIC, 29 RETRIEVAL); the research-quality layer of V11 §12.12 needs reviewer samples and is not in this manifest.
 - Receipts: NOT_RUN for every group.
-

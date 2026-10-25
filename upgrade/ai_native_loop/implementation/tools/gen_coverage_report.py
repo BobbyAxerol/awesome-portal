@@ -1,10 +1,23 @@
 """RAG_COVERAGE_REPORT.md generator (S2-D1, DX-73; V11 §12.6 output 3).
 
-Run:   python3 -I tools/gen_coverage_report.py [manifest] [--out PATH] [--check]
+Run:   python3 -I tools/gen_coverage_report.py [manifest] [--out PATH] [--registry PATH] [--check]
 Default manifest: ../quantbt_rag_field_manifest.json next to this tools/ dir;
 default output: RAG_COVERAGE_REPORT.md next to the manifest. `--check`
 regenerates in memory and exits 1 when the file on disk differs (CI rule 6 of
 QUANTBT_RAG_DATA_COVERAGE.md §5).
+
+S11-E1 (F5-07): the tool map is no longer a hand table. It comes from the
+code registry `packages/contracts/ai-native/evals/rag-coverage.v1.json`
+(generated from apps/control-api/src/ai-native/context/rag-coverage.ts:
+`tool_operations`, `operation_states`, the tools of each group and the
+code measurements). `--registry PATH` names it; otherwise the generator
+walks up from this file and from the manifest to the first
+`packages/contracts/ai-native/evals/rag-coverage.v1.json`, and exits 2 when
+there is none (never a stale table). An operation a manifest field names is
+either read by a tool, carries a typed state with its basis
+(PROTECTED_PRODUCER, COMMAND_NOT_A_READ, ...), is an artifact-internal path,
+or is listed as UNTYPED: the report lists no read without its tool or state.
+The output ends with exactly one newline.
 
 What it never does: it never counts by hand, never reads a runtime, never
 calls a service and never prints a timestamp, so the same manifest gives the
@@ -34,6 +47,7 @@ def _arg(name):
 
 
 OUT_ARG = _arg("--out")
+REGISTRY_ARG = _arg("--registry")
 CHECK = "--check" in sys.argv
 if CHECK:
     sys.argv.remove("--check")
@@ -46,8 +60,29 @@ ABBR = {"READY_STRUCTURED": "RS", "READY_ARTIFACT_READER": "RAR", "PUBLISHED_BUT
         "NOT_PUBLISHED_IN_SCOPE": "NPIS", "DEPRECATED": "DEP", "POLICY_EXCLUDED": "PE"}
 KINDS = ["read", "mixed", "command", "artifact_internal", None]
 
-# S2_COMMON.md "Group → package → tool" table (authoritative tool names).
-GROUP_TOOLS = {
+REGISTRY_RELATIVE = Path("packages/contracts/ai-native/evals/rag-coverage.v1.json")
+
+
+def _find_registry():
+    if REGISTRY_ARG:
+        return Path(REGISTRY_ARG)
+    for start in (HERE, MANIFEST.resolve().parent):
+        for base in (start, *start.parents):
+            candidate = base / REGISTRY_RELATIVE
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+REGISTRY_PATH = _find_registry()
+if REGISTRY_PATH is None or not REGISTRY_PATH.is_file():
+    print(f"registry not found: pass --registry PATH ({REGISTRY_RELATIVE})", file=sys.stderr)
+    sys.exit(2)
+REGISTRY_RAW = REGISTRY_PATH.read_bytes()
+REGISTRY = json.loads(REGISTRY_RAW)
+
+# S11-E1 (F5-07): pre-S11 hand table, kept only for the record of what the registry replaced (not read below).
+_S2_COMMON_GROUP_TOOLS = {
     "alpha_source_version": ["research.read_alpha"],
     "runtime_capabilities": ["research.read_capabilities"],
     "data_requested_spec": ["research.read_run_spec"],
@@ -61,10 +96,12 @@ GROUP_TOOLS = {
     "compare_lineage": ["research.read_compare", "research.read_lineage"],
     "reports_artifacts_metadata": ["research.read_report", "research.read_release_candidate"],
 }
+# S11-E1 (F5-07): the tools of each group, from the code registry (the read tools and the non-research tools a group answers through).
+GROUP_TOOLS = {g["group"]: list(g["tools"]) for g in REGISTRY["groups"]}
 LEXICAL_TOOL = "research.search_lexical"
 # Upstream operationIds behind each tool; first inferred from S2_COMMON [SUY RA], then checked against the executors (2026-10-23)
 # in-process service list (service method → contract operationId).
-TOOL_OPERATIONS = {
+_S2_COMMON_TOOL_OPERATIONS = {
     # Checked against the executors on 2026-10-23 (read-tools-1.ts, read-tools-2.ts, readers/replay.ts REPLAY_OPERATIONS).
     "research.read_alpha": ["researchAlphaRegistryListV1"],
     "research.read_capabilities": ["researchJourneyGetV1"],
@@ -91,11 +128,14 @@ TOOL_OPERATIONS = {
     # S10-C1 (BR-27): readers/run-progress.ts RUN_PROGRESS_OPERATIONS (context v1 subsets only).
     "research.read_run_progress": ["researchProgressConsoleGetV1", "researchRunLibrarySparklineV1"],
 }
-# S2_COMMON: methods that need a PortalUser are exposed as NOT_AVAILABLE_IN_PROCESS (BR-20).
-NOT_IN_PROCESS = {"researchProgressGetV1": "progress.read", "researchEngineAtlasGetV1": "foundation.atlas",
+# S11-E1 (F5-07): the tool → operation map and the typed states of operations no tool reads in-process, from the code registry.
+TOOL_OPERATIONS = {tool: list(ops) for tool, ops in REGISTRY["tool_operations"].items()}
+OPERATION_STATES = REGISTRY["operation_states"]
+# S2_COMMON: methods that need a PortalUser are exposed as NOT_AVAILABLE_IN_PROCESS (BR-20); superseded by OPERATION_STATES.
+_S2_NOT_IN_PROCESS = {"researchProgressGetV1": "progress.read", "researchEngineAtlasGetV1": "foundation.atlas",
                   "researchLinkedFinalAuditGetV1": "final_audit.read"}
 # S2_COMMON "never" list: commands a reader never calls.
-NEVER_CALLED = {"researchAlphaImportParseV1", "researchAlphaImportGatesV1", "researchAlphaImportRegisterV1",
+_S2_NEVER_CALLED = {"researchAlphaImportParseV1", "researchAlphaImportGatesV1", "researchAlphaImportRegisterV1",
                 "researchAlphaActivateV1", "researchFreezeVerifyPostV1", "researchReportExportCreateV1",
                 "researchReleaseCandidateDraftPatchV1", "researchReleaseCandidateLocalSealCreateV1",
                 "researchReleaseCandidatePublishV1", "researchCurrentSourceWhatIfEvaluatePostV1",
@@ -164,6 +204,8 @@ def build(raw):
           f"manifest:          quantbt_rag_field_manifest.json · sha256-16 {sha[:16]} · {line_count} lines",
           f"manifest_by:       {m.get('generated_by')}",
           "generator:         tools/gen_coverage_report.py (python3 -I, stdlib only, deterministic)",
+          f"registry:          rag-coverage.v1.json · sha256-16 {hashlib.sha256(REGISTRY_RAW).hexdigest()[:16]} · field_set_digest "
+          f"{REGISTRY['manifest'].get('field_set_digest')} (S11-E1, F5-07: tool map, typed states and group tools from code)",
           "authority:         V11 §12.6 · §12.7 · §12.8 · §12.12 · §17.6 ; S2_COMMON.md DX-69…DX-76 ; QUANTBT_RAG_DATA_COVERAGE.md §3 §4 §5",
           "runtime:           NOT_RUN · no tool was called and no runtime receipt exists; every count is a catalog count",
           "```", ""]
@@ -208,8 +250,8 @@ def build(raw):
           "(DETERMINISTIC cases assert this, HF-V11-05/07).", ""]
 
     # 3 read paths
-    hdr = ["group", "S2 tool(s)", "reader_operation present", "no reader (gap)", "read", "mixed", "command only", "artifact only",
-           "reachable by an S2 tool [SUY RA]"]
+    hdr = ["group", "tool(s)", "reader_operation present", "no reader (gap)", "read", "mixed", "command only", "artifact only",
+           "reachable by a tool"]
     trs = []
     unreached_groups = []
     for g in groups:
@@ -222,8 +264,10 @@ def build(raw):
         trs.append([g["group"], ", ".join(f"`{t}`" for t in GROUP_TOOLS.get(g["group"], [])) or "NONE", present,
                     len(f_) - present, k["read"], k["mixed"], k["command"], k["artifact_internal"], f"{reach} ({pct(reach, len(f_))})"])
     L += ["## 3. Read path per group", ""] + table(hdr, trs)
-    L += ["", f"Groups without any field reachable by an S2 tool: {', '.join(unreached_groups) if unreached_groups else 'none'}. "
-          f"Groups without an S2 tool in S2_COMMON: {', '.join(g['group'] for g in groups if not GROUP_TOOLS.get(g['group'])) or 'none'}. "
+    # S11-E1 (F5-07): the header's tool column now comes from the code registry (no [SUY RA] mapping left).
+    L += ["", f"Groups without any field reachable by a tool: {', '.join(unreached_groups) if unreached_groups else 'none'} "
+          "(a group whose operations are all typed PROTECTED_PRODUCER or COMMAND_NOT_A_READ reads 0 here; section 3.1 names each state). "
+          f"Groups without a tool in the registry: {', '.join(g['group'] for g in groups if not GROUP_TOOLS.get(g['group'])) or 'none'}. "
           f"`{LEXICAL_TOOL}` reads a derived per-workspace index (DX-71), not an upstream operation.", ""]
     op_fields = collections.Counter()
     op_groups = collections.defaultdict(set)
@@ -237,23 +281,28 @@ def build(raw):
         for op in ops:
             op_tool[op].append(t)
     trs = []
+    typed = collections.Counter()
     for op in sorted(op_fields):
+        state = OPERATION_STATES.get(op)
         if op in op_tool:
             status = ", ".join(f"`{t}`" for t in op_tool[op])
-        elif op in NOT_IN_PROCESS:
-            status = f"NOT_AVAILABLE_IN_PROCESS ({NOT_IN_PROCESS[op]} needs a PortalUser, BR-20)"
-        elif op in NEVER_CALLED:
-            status = "COMMAND_NEVER_CALLED"
+            if state:
+                status += f" · {state['state']} ({state['basis']})"
+        elif state:
+            status = f"{state['state']} ({state['basis']})"
+            typed[state["state"]] += 1
         elif op.startswith("ARTIFACT_READER:"):
             status = "NO_CONSUMER_ROUTE (GAP-A2-03)"
         else:
-            status = "NO_S2_TOOL"
+            status = "UNTYPED (no tool and no typed state)"
         trs.append([f"`{op}`", op_fields[op], ", ".join(sorted(op_groups[op])), status])
-    L += ["### 3.1 Upstream operations and the S2 tool that reads them [SUY RA]", ""]
-    L += table(["operation", "fields", "groups", "S2 reader"], trs)
-    no_tool = [op for op in sorted(op_fields) if op not in op_tool and op not in NOT_IN_PROCESS
-               and op not in NEVER_CALLED and not op.startswith("ARTIFACT_READER:")]
-    L += ["", f"{len(no_tool)} read operations have no S2 tool assigned: " + ", ".join(f"`{o}`" for o in no_tool) + ".", ""]
+    L += ["### 3.1 Upstream operations and the tool or typed state of each (code registry)", ""]
+    L += table(["operation", "fields", "groups", "tool or typed state"], trs)
+    no_tool = [op for op in sorted(op_fields) if op not in op_tool and op not in OPERATION_STATES and not op.startswith("ARTIFACT_READER:")]
+    L += ["", f"{len(no_tool)} read operations have neither a tool nor a typed state"
+          + (": " + ", ".join(f"`{o}`" for o in no_tool) if no_tool else "") + ". "
+          + (f"Operations without a tool, by typed state: {', '.join(f'{k} {v}' for k, v in sorted(typed.items()))}. " if typed else "")
+          + "A tool that names a PROTECTED_PRODUCER operation answers NOT_AVAILABLE_IN_PROCESS (BR-20).", ""]
 
     # 4 gaps
     trs = []
@@ -286,7 +335,7 @@ def build(raw):
     for _, c in cases:
         rk[c["expected_reader"]][c["kind"]] += 1
     L += ["### 5.1 Readers named by cases", ""]
-    L += table(["expected_reader", "DETERMINISTIC", "RETRIEVAL", "in S2_COMMON"],
+    L += table(["expected_reader", "DETERMINISTIC", "RETRIEVAL", "in the registry"],
                [[f"`{r}`", rk[r]["DETERMINISTIC"], rk[r]["RETRIEVAL"],
                  "yes" if r in TOOL_OPERATIONS or r == LEXICAL_TOOL else "NO"] for r in sorted(readers)])
     hf = collections.defaultdict(list)
@@ -309,8 +358,10 @@ def build(raw):
 
     # 6 receipts
     L += ["## 6. Retrieval and prompt coverage (receipts)", ""]
-    L += table(["group", "S2 tool(s)", "real READ_RECEIPT", "retrieval coverage", "prompt coverage"],
-               [[g["group"], ", ".join(f"`{t}`" for t in GROUP_TOOLS.get(g["group"], [])), "NOT_RUN", "NOT_RUN", "NOT_RUN"]
+    per_group = REGISTRY["measurements"]["retrieval"]["per_group"]
+    L += table(["group", "tool(s)", "real READ_RECEIPT", "retrieval coverage", "prompt coverage", "code-measured reachable fields"],
+               [[g["group"], ", ".join(f"`{t}`" for t in GROUP_TOOLS.get(g["group"], [])), "NOT_RUN", "NOT_RUN", "NOT_RUN",
+                 per_group.get(g["group"], {}).get("reachable_share", "n/a")]
                 for g in groups])
     L += ["", "A cell leaves `NOT_RUN` only with a Start Receipt and a real runtime `READ_RECEIPT` (V11 §3.1, DX-70); "
           "fixture receipts (`source_kind: FIXTURE`) never fill it.", ""]
@@ -348,11 +399,13 @@ def build(raw):
           f"- Catalog: {pct(len(classified), len(paths))} classified, with {len(placeholders)} missing families, "
           f"{len(ext_refs)} unexpanded external refs and {sum(1 for f in rows if f['consumer_state'] == 'PUBLISHED_BUT_SEMANTICS_PENDING')} "
           "semantics-pending paths open; the catalog is not called complete.",
-          f"- Readers: {len(no_tool)} read operations without an S2 tool, "
-          f"{len([o for o in op_fields if o in NOT_IN_PROCESS])} NOT_AVAILABLE_IN_PROCESS (section 3.1).",
+          f"- Readers: {len(no_tool)} read operations without a tool or a typed state; "
+          f"{sum(typed.values())} without a tool carry a typed state (section 3.1).",
           f"- Evaluation: {sum(ktot.values())} cases ({ktot['DETERMINISTIC']} DETERMINISTIC, {ktot['RETRIEVAL']} RETRIEVAL); "
           "the research-quality layer of V11 §12.12 needs reviewer samples and is not in this manifest.",
           "- Receipts: NOT_RUN for every group.", ""]
+    while L and L[-1] == "":
+        L.pop()  # S11-E1: exactly one final newline
     return "\n".join(L) + "\n", {
         "sha16": sha[:16], "mapping_version": m.get("mapping_version"), "fields": len(rows), "paths": len(paths),
         "classified": len(classified), "placeholders": len(placeholders), "cases": sum(ktot.values()),
@@ -373,7 +426,7 @@ def main():
     print(f"manifest sha256-16 {s['sha16']} mapping_version {s['mapping_version']}")
     print(f"fields {s['fields']} schema_paths {s['paths']} classified {s['classified']} placeholders {s['placeholders']}")
     print(f"evaluation_cases {s['cases']} (DETERMINISTIC {s['deterministic']}, RETRIEVAL {s['retrieval']}); fields with back-refs {s['backrefs']}")
-    print(f"read operations without an S2 tool {s['no_tool_ops']}; groups unreachable by any S2 tool: {s['unreached_groups'] or 'none'}")
+    print(f"read operations without a tool or a typed state {s['no_tool_ops']}; groups unreachable by any tool: {s['unreached_groups'] or 'none'}")
     print("receipts NOT_RUN")
 
 
