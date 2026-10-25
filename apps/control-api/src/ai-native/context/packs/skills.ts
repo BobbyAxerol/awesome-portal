@@ -203,21 +203,28 @@ const S11_C1_FIRST = [{ version: "1.0.0", note: "S11-C1: first version (A: §4.2
 export const S11_C1_SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
   {
     name: "structured_retrieval",
-    version: "1.0.0",
+    version: "1.1.0", // S11-K4: names research.diagnose with when-to-use guidance (1.0.0 stays registered, retired: STRUCTURED_RETRIEVAL_V100_RETIRED)
     // REVIEW keeps DX-203's scope-only subset (no list / lexical / lineage reads), so this skill is not selected there.
     applies_to: { task_kinds: ["ANALYSIS", "EXPERIMENT"], route: null, condition: "ALWAYS" },
-    source_basis: ["A: §4.1", "A: §4.2", "G:1141-1175"],
-    required_tools: ["research.list_runs", "research.search_lexical", "research.read_run_spec", "research.read_evidence", "research.read_lineage", "research.read_compare"],
+    source_basis: ["A: §4.1", "A: §4.2", "G:1141-1175", /* S11-K4 */ "context/diagnose.ts"],
+    required_tools: ["research.list_runs", "research.search_lexical", "research.read_run_spec", "research.read_evidence", "research.read_lineage", "research.read_compare",
+      /* S11-K4 */ "research.diagnose"],
     output_expectations: ["the scope resolved and the groups read, with what each read covered and what it did not",
-      "failed runs, rejected or deprioritised candidates and contradicting evidence kept beside the good runs"],
-    forbidden_claims: ["one page or the top results are the whole history", "a field the source did not publish, or a value computed in place of one"],
+      "failed runs, rejected or deprioritised candidates and contradicting evidence kept beside the good runs",
+      /* S11-K4 */ "for a why question, the research.diagnose verdict of each hypothesis with its coverage, its exclusions and the sources it names"],
+    forbidden_claims: ["one page or the top results are the whole history", "a field the source did not publish, or a value computed in place of one",
+      /* S11-K4 */ "a research.diagnose verdict is a recorded decision, or a hypothesis it left open is settled"],
     body: [
       "Skill: structured retrieval.",
       "Work in order: resolve the scope (alpha, versions, runs, windows), read the structured sources that answer the question, check that the results are comparable, then build the evidence you will cite.",
       "Read failed runs, rejected or deprioritised candidates and evidence that contradicts the idea, not only the best runs.",
       "A read that is not complete says so; follow its continuation or state the part you covered. Never present one page as everything.",
+      // S11-K4 (K1 leftover): when to use research.diagnose, and when not.
+      "Use research.diagnose when the question is why: why an alpha or one of its stored hypotheses looks supported, contradicted, mixed or still open, or why a run or a version did not hold up. Call it on the pinned alpha, with the pinned experiment when there is one.",
+      "It resolves the scope, plans the retrieval with failed runs, rejected candidates and contradicting evidence included, checks comparability and classifies each stored hypothesis; it records nothing and runs nothing.",
+      "Do not use it for a plain lookup of one run, one spec or one field: read that source directly. Cite its coverage and the items it excluded, and read the sources it names before a claim it cannot carry.",
     ],
-    changelog: S11_C1_FIRST,
+    changelog: [...S11_C1_FIRST, { version: "1.1.0", note: "S11-K4: names research.diagnose with when-to-use guidance (why questions; not for a plain lookup)." }],
   },
   {
     name: "candle_analyst",
@@ -298,6 +305,31 @@ export const BUILTIN_DELTA_RUNTIME_PACK_SOURCE: SkillPackSource = Object.freeze<
     `Protocol ${P04_DELTA_DECLARED_CONTRACT.execution.protocol}; parameter mode ${P04_DELTA_DECLARED_CONTRACT.execution.parameter_mode};`
       + ` fixed parameters ${Object.keys(P04_DELTA_FIXED_PARAMETERS).join(", ")}.`,
     "The kernel is protected: discuss it, read its runs and propose a new imported draft; never propose a change to the built-in kernel.",
+  ],
+  changelog: S11_C1_FIRST,
+});
+
+// ------------------------------------------------------------------ S11-K4 (K1 leftover)
+
+/**
+ * S11-K4: `skill:structured_retrieval:1.0.0` exactly as S11-C1 published it (same text, same digest), kept registered and
+ * never selected, so a plan recorded before the 1.1.0 bump still resolves by ref + digest (the materializer re-renders
+ * every pack block it is handed). The `core-policy:0.1.0` / `0.2.0` precedent: a new version never unregisters the old.
+ */
+export const STRUCTURED_RETRIEVAL_V100_RETIRED: SkillPackSource = Object.freeze<SkillPackSource>({
+  name: "structured_retrieval",
+  version: "1.0.0",
+  applies_to: { task_kinds: [], route: null, condition: "NOT_AUTO_SELECTED" },
+  source_basis: ["A: §4.1", "A: §4.2", "G:1141-1175"],
+  required_tools: ["research.list_runs", "research.search_lexical", "research.read_run_spec", "research.read_evidence", "research.read_lineage", "research.read_compare"],
+  output_expectations: ["the scope resolved and the groups read, with what each read covered and what it did not",
+    "failed runs, rejected or deprioritised candidates and contradicting evidence kept beside the good runs"],
+  forbidden_claims: ["one page or the top results are the whole history", "a field the source did not publish, or a value computed in place of one"],
+  body: [
+    "Skill: structured retrieval.",
+    "Work in order: resolve the scope (alpha, versions, runs, windows), read the structured sources that answer the question, check that the results are comparable, then build the evidence you will cite.",
+    "Read failed runs, rejected or deprioritised candidates and evidence that contradicts the idea, not only the best runs.",
+    "A read that is not complete says so; follow its continuation or state the part you covered. Never present one page as everything.",
   ],
   changelog: S11_C1_FIRST,
 });

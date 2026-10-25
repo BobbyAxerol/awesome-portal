@@ -118,6 +118,25 @@ export function providerEtag(kind: string, facts: unknown): string {
 
 const keyOf = (workspaceId: string, actorUserId: string, digest: string) => `${workspaceId}\u0000${actorUserId}\u0000${digest}`;
 
+/**
+ * S11-K3 (C-L5): the real profiles of a read that are connected and compatible but have no operator egress rule:
+ * nothing may leave for them, so a send through them is refused at `prepare` (EGRESS_POLICY_DENIED, not configured).
+ * The capability read already marks them not admitted (`EGRESS_NOT_ADMITTED`); this names them for the affordances.
+ */
+export function egressNotConfiguredProfiles(read: CapabilityRead, policy: EgressPolicy): string[] {
+  return read.profiles
+    .filter((entry) => !entry.admitted && entry.reason === "EGRESS_NOT_ADMITTED" && entry.profile.runtime_label === "REAL_PROVIDER" && !policy.configuredFor(entry.profile))
+    .map((entry) => entry.profile.model_profile_ref);
+}
+
+/** S11-K3 (C-L5): the profile a send would need but whose egress is not configured (selection failed because of it), or null. */
+export function sendBlockedByEgress(read: CapabilityRead, selection: ProfileSelection, policy: EgressPolicy): string | null {
+  if (selection.ok || read.absence !== null) return null;
+  const blocked = egressNotConfiguredProfiles(read, policy);
+  if (selection.code === "PROVIDER_PROFILE_UNAVAILABLE") return blocked.includes(selection.preferred) ? selection.preferred : null;
+  return blocked[0] ?? null;
+}
+
 @Injectable()
 export class AiNativeCapabilityService {
   readonly policy: EgressPolicy;
@@ -192,6 +211,9 @@ export class AiNativeCapabilityService {
     const store = this.store;
     if (!store) return null;
     try {
+      // S11-K3 (C-L6): the clock-free key (count + greatest id) when the store offers it; else the S11-C2 newest row id.
+      const keyed = await store.withSystem((unit) => unit.provider.cacheInvalidationKey ? unit.provider.cacheInvalidationKey(workspaceId, actorUserId) : Promise.resolve(undefined));
+      if (keyed !== undefined) return keyed;
       const row = await store.withSystem((unit) => unit.provider.latestCacheInvalidation ? unit.provider.latestCacheInvalidation(workspaceId, actorUserId) : Promise.resolve(null));
       return row?.invalidation_id ?? null;
     } catch {

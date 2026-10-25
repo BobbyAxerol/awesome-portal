@@ -101,6 +101,8 @@ export type CapsulesConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CAPSULES"
   & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CAPSULE_IMPORT" | "AI_NATIVE_CAPSULE_RETENTION_MS">>;
 
 const isRunId = (value: string): boolean => AiNativeQuantbtRunIdSchema.safeParse(value).success;
+/** S11-K3 (C-L2): a record's run that was not judged before the unit (it appeared in between) is treated as unreadable. Absent set → S11 behaviour. */
+const runUnjudged = (runId: string | null, checked: ReadonlySet<string> | undefined): boolean => runId !== null && checked !== undefined && !checked.has(runId);
 
 function stateCode(value: unknown): string | null {
   return typeof value === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(value) ? value : null;
@@ -215,7 +217,14 @@ export class AiNativeCapsulesService {
     // Q-13: only the workspace download is enabled; nothing is resolved or written for another target.
     if (request.target !== "WORKSPACE_DOWNLOAD") {
       // S11-B4 (BR-83, BR-97): with the provider flag on, the typed gate the target stopped at; off, the S7 refusal byte for byte.
-      if (this.capabilities?.enabled()) await this.refuseEgress(actor, workspaceId, request);
+      if (this.capabilities?.enabled()) {
+        // S11-K3 (C-L3): ownership first — a session the actor does not own answers the neutral 404, never its egress gate.
+        await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", async (unit) => {
+          const owned = await ownedSession(unit.session, actor.actorUserId, request.session_id);
+          if (owned.workspace_id !== workspaceId) throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
+        });
+        await this.refuseEgress(actor, workspaceId, request);
+      }
       throw new AiNativeError("CAPSULE_TARGET_NOT_ENABLED", "Only a workspace download capsule can be prepared; nothing was exported.", 409);
     }
     const selection = request.selection;
@@ -226,6 +235,9 @@ export class AiNativeCapsulesService {
     }
     const digest = requestDigest(OPERATION_ID, request.session_id, { ...request, idempotency_key: undefined });
     // The ref access port answers from in-process facts (no network call inside the transaction).
+    // S11-K3 (C-L2): the runs the selected records (and the included decisions) are linked to are judged too, by readability.
+    const recordRuns = await this.recordRunsOf(actor.actorUserId, workspaceId, request.session_id, selection.record_ids,
+      selection.include_decisions ? selection.alpha_id : null);
     const denied = await this.access.deniedRefs({
       actorUserId: actor.actorUserId,
       workspaceId,
@@ -233,8 +245,10 @@ export class AiNativeCapsulesService {
         { ref_kind: "ALPHA", ref: selection.alpha_id },
         ...selection.experiment_ids.map((ref): AiNativeContextRef => ({ ref_kind: "EXPERIMENT", ref })),
         ...selection.run_ids.map((ref): AiNativeContextRef => ({ ref_kind: "RUN", ref })),
+        ...recordRuns.map((ref): AiNativeContextRef => ({ ref_kind: "RUN", ref })), // S11-K3 (C-L2)
       ],
     });
+    const checkedRuns = new Set([...selection.run_ids, ...recordRuns]); // S11-K3 (C-L2)
     return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (unit) => {
       const session = await ownedSession(unit.session, actor.actorUserId, request.session_id, true);
       if (session.workspace_id !== workspaceId) throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
@@ -246,7 +260,8 @@ export class AiNativeCapsulesService {
       }
       const now = this.clock.now();
       const capsuleId = newAiNativeId("cap");
-      const manifest = await this.resolve(unit, { actorUserId: actor.actorUserId, workspaceId, sessionId: session.session_id, capsuleId, now, request, denied });
+      const manifest = await this.resolve(unit, { actorUserId: actor.actorUserId, workspaceId, sessionId: session.session_id, capsuleId, now, request, denied,
+        checkedRuns /* S11-K3 (C-L2) */ });
       if (jsonbTextBytes(manifest) > CAPSULE_MANIFEST_MAX_BYTES) {
         throw new AiNativeError("CAPSULE_TOO_LARGE", "The capsule manifest is larger than 256 KiB; select fewer refs.", 422);
       }
@@ -430,7 +445,13 @@ export class AiNativeCapsulesService {
     const runs = manifest.refs.filter((ref) => ref.kind === "RUN" && isRunId(ref.id)).map((ref): AiNativeContextRef => ({ ref_kind: "RUN", ref: ref.id }));
     const experiments = manifest.refs.filter((ref) => ref.kind === "EXPERIMENT" && AiNativeExperimentIdSchema.safeParse(ref.id).success)
       .map((ref): AiNativeContextRef => ({ ref_kind: "EXPERIMENT", ref: ref.id }));
-    const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId, refs: [{ ref_kind: "ALPHA", ref: manifest.alpha_id }, ...runs, ...experiments] });
+    // S11-K3 (C-L2): the runs of the manifest's records are judged by readability, listed in the manifest or not.
+    const recordIds = manifest.refs.filter((ref) => (ref.kind === "OBSERVATION" || ref.kind === "ASSESSMENT" || ref.kind === "DECISION") && REF_GRAMMAR[ref.kind].test(ref.id))
+      .map((ref) => ref.id);
+    const recordRuns = await this.recordRunsOf(actor.actorUserId, workspaceId, request.session_id, recordIds, null);
+    const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId, refs: [{ ref_kind: "ALPHA", ref: manifest.alpha_id }, ...runs, ...experiments,
+      ...recordRuns.map((ref): AiNativeContextRef => ({ ref_kind: "RUN", ref }))] });
+    const checkedRuns = new Set([...runs.map((ref) => ref.ref), ...recordRuns]); // S11-K3 (C-L2)
     return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (unit) => {
       const session = await ownedSession(unit.session, actor.actorUserId, request.session_id, true);
       if (session.workspace_id !== workspaceId) throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
@@ -441,7 +462,8 @@ export class AiNativeCapsulesService {
         return AiNativeCapsuleImportReceiptSchema.parse({ ...prior, replayed: true });
       }
       const now = this.clock.now();
-      const resolved = await this.resolveImport(unit, { workspaceId, actorUserId: actor.actorUserId, sessionId: session.session_id, manifest, denied });
+      const resolved = await this.resolveImport(unit, { workspaceId, actorUserId: actor.actorUserId, sessionId: session.session_id, manifest, denied,
+        checkedRuns /* S11-K3 (C-L2) */ });
       const row: CapsuleImportRow = {
         import_id: newAiNativeId("cim"),
         workspace_id: workspaceId,
@@ -480,6 +502,7 @@ export class AiNativeCapsulesService {
   /** Each imported ref re-resolved now in this workspace for this actor; the stored state and digest are the server's, never the manifest's. */
   private async resolveImport(unit: AiNativeCapsulesUnit, input: {
     workspaceId: string; actorUserId: string; sessionId: string; manifest: AiNativeCapsuleManifest; denied: ReadonlySet<string>;
+    /* S11-K3 (C-L2) */ checkedRuns?: ReadonlySet<string>;
   }): Promise<{ refs: CapsuleImportRow["refs"]; redactions: ImportRedactions }> {
     const redactions = new ImportRedactions();
     const refs: CapsuleImportRow["refs"] = [];
@@ -492,7 +515,8 @@ export class AiNativeCapsulesService {
         const record = await unit.profile.getRecord(ref.id);
         if (record && record.workspace_id !== input.workspaceId) { redactions.add("OTHER_WORKSPACE"); continue; }
         if (!record || record.kind !== ref.kind || record.alpha_id !== input.manifest.alpha_id || alphaDenied
-          || (record.run_id !== null && input.denied.has(refKey({ ref_kind: "RUN", ref: record.run_id })))) { redactions.add("NOT_READABLE"); continue; }
+          || (record.run_id !== null && input.denied.has(refKey({ ref_kind: "RUN", ref: record.run_id })))
+          || runUnjudged(record.run_id, input.checkedRuns) /* S11-K3 (C-L2) */) { redactions.add("NOT_READABLE"); continue; }
         if ((await unit.profile.retractionsOf([record.record_id])).length > 0) { redactions.add("RETRACTED"); continue; }
         const state = record.kind === "DECISION"
           ? (await unit.profile.decisionStates([record.record_id])).sort((left, right) => left.at_utc_ms - right.at_utc_ms).at(-1)?.state ?? "PROPOSED"
@@ -524,6 +548,28 @@ export class AiNativeCapsulesService {
       }
     }
     return { refs, redactions };
+  }
+
+  /**
+   * S11-K3 (C-L2): the run ids the given records (and, with an alpha, that alpha's included decisions) are linked to, read in a read
+   * unit under session ownership before the access port is asked (the port is not called inside a write unit). A non-owner gets the
+   * neutral 404 here, as the write unit would answer.
+   */
+  private async recordRunsOf(actorUserId: string, workspaceId: string, sessionId: string, recordIds: readonly string[], decisionsOf: string | null): Promise<string[]> {
+    if (recordIds.length === 0 && decisionsOf === null) return [];
+    return this.store.withActor({ actorUserId, workspaceId }, "read", async (unit) => {
+      const session = await ownedSession(unit.session, actorUserId, sessionId);
+      if (session.workspace_id !== workspaceId) throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
+      const runs = new Set<string>();
+      for (const recordId of [...new Set(recordIds)]) {
+        const record = await unit.profile.getRecord(recordId);
+        if (record && record.workspace_id === workspaceId && record.run_id !== null) runs.add(record.run_id);
+      }
+      if (decisionsOf !== null) {
+        for (const record of await unit.profile.listRecords(workspaceId, decisionsOf, "DECISION", null, INCLUDED_DECISIONS_MAX)) if (record.run_id !== null) runs.add(record.run_id);
+      }
+      return [...runs].sort();
+    });
   }
 
   /** BR-83 / BR-97: the gate a provider or external target stops at (always a refusal: no bridge operation exports a capsule). */
@@ -560,6 +606,7 @@ export class AiNativeCapsulesService {
 
   private async resolve(unit: AiNativeCapsulesUnit, input: {
     actorUserId: string; workspaceId: string; sessionId: string; capsuleId: string; now: number; request: AiNativeCapsuleExportRequest; denied: ReadonlySet<string>;
+    /* S11-K3 (C-L2): the run ids judged before the unit; a record linked to any other run is NOT_READABLE (fail closed). */ checkedRuns?: ReadonlySet<string>;
   }): Promise<AiNativeCapsuleManifest> {
     const { selection } = input.request;
     const redactions = new Redactions();
@@ -606,14 +653,21 @@ export class AiNativeCapsulesService {
       const record = await unit.profile.getRecord(recordId);
       if (record && record.workspace_id !== input.workspaceId) { redactions.add("OTHER_WORKSPACE"); continue; }
       if (!record || record.alpha_id !== selection.alpha_id || alphaDenied
-        || (record.run_id !== null && input.denied.has(refKey({ ref_kind: "RUN", ref: record.run_id })))) { redactions.add("NOT_READABLE"); continue; }
+        || (record.run_id !== null && input.denied.has(refKey({ ref_kind: "RUN", ref: record.run_id })))
+        || runUnjudged(record.run_id, input.checkedRuns) /* S11-K3 (C-L2) */) { redactions.add("NOT_READABLE"); continue; }
       if (record.kind === "DECISION" && !selection.include_decisions) continue;
       named.add(record.record_id);
       records.push(record);
     }
     if (selection.include_decisions && !alphaDenied) {
       for (const record of await unit.profile.listRecords(input.workspaceId, selection.alpha_id, "DECISION", null, INCLUDED_DECISIONS_MAX)) {
-        if (!named.has(record.record_id)) records.push(record);
+        if (named.has(record.record_id)) continue;
+        // S11-K3 (C-L2): an included decision linked to a run the actor cannot read is left out like a named one.
+        if (record.run_id !== null && (input.denied.has(refKey({ ref_kind: "RUN", ref: record.run_id })) || runUnjudged(record.run_id, input.checkedRuns))) {
+          redactions.add("NOT_READABLE");
+          continue;
+        }
+        records.push(record);
       }
     }
     const retracted = new Set(records.length > 0 ? (await unit.profile.retractionsOf(records.map((row) => row.record_id))).map((row) => row.record_id) : []);

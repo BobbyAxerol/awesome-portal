@@ -34,6 +34,7 @@ import { EXPERIMENT_TOOLS } from "../experiments/experiments.tools";
 // S7-B1 (DX-204, DX-206)
 import { MEMORY_TOOLS } from "../memory/memory.tools";
 import { READ_TOOLS_3 } from "./read-tools-3"; // S10-C1 (BR-27)
+import { DIAGNOSE_TOOLS } from "./diagnose.tool"; // S11-K1 (A: §4.2, R1)
 import type { ToolExecutionContext, ToolExecutionOutput } from "./tools";
 
 /** Inline output bound shared with `tools.ts` (same value, kept here to avoid a load-order cycle). */
@@ -174,6 +175,8 @@ export function aiNativeToolRegistry(): Readonly<Record<string, ToolRegistryEntr
     ...MEMORY_TOOLS,
     // S10-C1 (BR-27): research.read_run_progress.
     ...READ_TOOLS_3,
+    // S11-K1 (A: §4.2, R1): research.diagnose.
+    ...DIAGNOSE_TOOLS,
   });
   return registry;
 }

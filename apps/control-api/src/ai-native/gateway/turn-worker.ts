@@ -10,7 +10,7 @@
  * in PostgreSQL.
  */
 
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
@@ -19,6 +19,7 @@ import { AiNativeClock } from "../clock";
 import { AI_NATIVE_OPS_METRICS } from "../metrics/ops-metrics"; // S11-C3 (BR-108)
 import type { AiNativeStore } from "../session.store";
 import { AgentGateway } from "./agent-gateway";
+import { AiNativeInteractionExpiry } from "./interaction-expiry"; // S11-K2 (A: 5.5)
 
 export const AI_NATIVE_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_OUTBOX_SWEEP_MS = 5_000;
@@ -39,6 +40,8 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
     @Inject(AgentGateway) private readonly gateway: AgentGateway,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE">,
+    /* S11-K2 (A: 5.5): the question card expiry sweep, run once per pass on this existing tick; absent → no sweep (old wirings byte for byte). */
+    @Optional() @Inject(AiNativeInteractionExpiry) private readonly expiry: Pick<AiNativeInteractionExpiry, "sweep"> | null = null,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -66,6 +69,7 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
     }
     this.running = (async () => {
       try {
+        if (this.expiry) await this.expiry.sweep(this.clock.now()); // S11-K2 (A: 5.5): never throws; only wirings that bind the sweep read the clock here
         return await this.pump(); // S9-F12 (F12-L1-01)
       } finally {
         this.running = null;

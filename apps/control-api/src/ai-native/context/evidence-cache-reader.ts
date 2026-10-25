@@ -22,7 +22,10 @@
  * - past `ttlMs` the entry is gone.
  * Only a COMPLETE hub with a revision is stored (`revision` pins immutable
  * evidence vectors); PARTIAL / NOT_READY hubs and hubs without a revision are
- * always read live. Invalidation: any live read (with or without cache facts)
+ * always read live. S11-K1 (C-L8): only a sealed hub (also an ETag and a
+ * TERMINAL / COMPLETED lifecycle) is stored, the observed version is the
+ * revision with the full-Hub ETag, and the age bound is 120 s.
+ * Invalidation: any live read (with or without cache facts)
  * that observes a revision other than the run's last one drops every entry of
  * the run, for every actor; the scope mode is part of the key, so a
  * retrospective entry never serves the causal scope.
@@ -43,8 +46,11 @@ import { FixtureEvidenceReader, type AiNativeEvidenceRead, type AiNativeEvidence
 /** The upstream operation the Evidence Hub read names (RAG coverage registry). */
 export const EVIDENCE_CACHE_OPERATION = "researchEvidenceHubGetV1" as const;
 
-/** Bounds of the process cache: entries and age (an immutable revision; the age bounds memory and a membership change's reach). */
-export const AI_NATIVE_EVIDENCE_CACHE_LIMITS = Object.freeze({ maxEntries: 256, ttlMs: 600_000, maxHeads: 1_024 });
+/**
+ * Bounds of the process cache: entries and age. S11-K1 (C-L8): the age is 120 s (was 600 s): it bounds how long a
+ * sealed hub can be reused while no live read looks at the run (a durable fact changed or the run went away).
+ */
+export const AI_NATIVE_EVIDENCE_CACHE_LIMITS = Object.freeze({ maxEntries: 256, ttlMs: 120_000, maxHeads: 1_024 });
 
 /** What a cache-capable read carries (the tool path); absent → a live read. */
 export interface EvidenceCacheFacts {
@@ -58,9 +64,20 @@ export interface EvidenceCacheFacts {
 
 export type EvidenceCacheStats = Record<"HIT" | "MISS" | "BYPASS" | "INVALIDATED", number>;
 
-/** A hub whose revision pins immutable evidence (the only kind stored). */
-export function reusableHub(hub: Pick<ResearchEvidenceHubResponse, "readiness" | "revision">): boolean {
-  return hub.readiness === "COMPLETE" && hub.revision !== null;
+/**
+ * A hub that may be stored. S11-K1 (C-L8): `revision` pins only the evidence vectors (the producer says so); the Hub
+ * also carries current durable lifecycle / identity / claim facts, which its full-Hub weak ETag names. So only a
+ * sealed read is reusable: COMPLETE, a revision AND an ETag, and a run TERMINAL with outcome COMPLETED (nothing left to
+ * progress); an in-progress, failed, cancelled or recovery-required run is always read live.
+ */
+export function reusableHub(hub: Pick<ResearchEvidenceHubResponse, "readiness" | "revision" | "etag" | "lifecycle">): boolean {
+  return hub.readiness === "COMPLETE" && hub.revision !== null && hub.etag !== null
+    && hub.lifecycle?.phase === "TERMINAL" && hub.lifecycle.terminal_outcome === "COMPLETED";
+}
+
+/** S11-K1 (C-L8): the version a live read observed: the evidence revision and the full-Hub ETag together (either moving is a change). */
+export function hubVersionOf(hub: Pick<ResearchEvidenceHubResponse, "revision" | "etag">): string | null {
+  return hub.revision === null ? null : `${hub.revision}|${hub.etag ?? "no-etag"}`;
 }
 
 /** The latest market time the hub's data depends on: the published dataset coverage end (exclusive), else null (not published). */
@@ -116,12 +133,22 @@ export class CachedEvidenceReader implements AiNativeEvidenceReader {
     return live;
   }
 
-  /** A live read: a new revision drops every entry of the run; a COMPLETE hub with a revision is stored for this key. */
+  /**
+   * A live read: a new version (revision or full-Hub ETag, S11-K1 C-L8) drops every entry of the run, and so does a read
+   * that sees no revision at all; a sealed hub (`reusableHub`) is stored for this key.
+   */
   private observe(input: AiNativeEvidenceReadInput, read: AiNativeEvidenceRead, facts: EvidenceCacheFacts | null): void {
-    const revision = read.hub.revision;
-    if (revision === null) return;
+    const revision = hubVersionOf(read.hub);
     const head = headKey(input);
     const previous = this.heads.get(head);
+    if (revision === null) {
+      // S11-K1 (C-L8): the run no longer publishes a revision: nothing of it may be served again.
+      if (previous !== undefined) {
+        this.stats.INVALIDATED += this.cache.invalidateRef(input.workspaceId, input.runId);
+        this.heads.delete(head);
+      }
+      return;
+    }
     if (previous !== undefined && previous !== revision) this.stats.INVALIDATED += this.cache.invalidateRef(input.workspaceId, input.runId);
     this.heads.delete(head);
     this.heads.set(head, revision);

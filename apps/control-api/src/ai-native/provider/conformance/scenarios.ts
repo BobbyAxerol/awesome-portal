@@ -13,6 +13,7 @@
  */
 
 import type { AgentBridgePort } from "../../bridge/contract";
+import { FixtureEvidenceReader, type AiNativeEvidenceRead, type AiNativeEvidenceReader, type AiNativeEvidenceReadInput } from "../../context/evidence-reader"; // S11-K2
 import type { AiNativeEvent } from "../../session.contract";
 import { conformanceHarness, type conformanceHarnessWith, type ConformanceHarnessOptions, CONFORMANCE_WORKSPACE } from "./harness";
 import { ProviderTestAdapter, scriptUsage, type ProviderTestAdapterOptions, type Script, type ScriptContext, type ScriptItem } from "./test-adapter";
@@ -66,14 +67,16 @@ export class Checks {
  * `view()` (memory state, or SQL on the repository backend), never through a memory store's internals.
  */
 export type ScenarioHarness = Pick<ReturnType<typeof conformanceHarnessWith>, "createSession" | "send" | "activity" | "reply" | "revokeMembership" | "draft" | "view"
-  | "key" | "actor" | "messages" | "sessions" | "worker" | "tools" | "actorContexts" | "materializer">;
+  | "key" | "actor" | "messages" | "sessions" | "worker" | "tools" | "actorContexts" | "materializer"
+  | /* S11-K2 (A: 5.9) */ "reviews" | "workspace">;
 type ConformanceHarness = ScenarioHarness;
 
 export interface ScenarioEnv {
   lane: SmokeLane;
   /** The adapter of this run: a fresh test adapter for the script, or the configured bridge (live lane). */
   adapter(script: Script, options?: ProviderTestAdapterOptions): AgentBridgePort;
-  harness(adapter: AgentBridgePort, options?: { policy?: string; config?: Record<string, string | number>; contextV1?: boolean }): ConformanceHarness;
+  harness(adapter: AgentBridgePort, options?: { policy?: string; config?: Record<string, string | number>; contextV1?: boolean;
+    /* S11-K2 (A: 5.9) */ evidence?: AiNativeEvidenceReader }): ConformanceHarness;
   checks: Checks;
 }
 
@@ -129,6 +132,19 @@ const proposalArgs = (draftId: string, base: string) => ({
   draft_id: draftId, base_revision_id: base, edits: [{ start_line: 1, end_line: 1, replacement: "line_1 = 100\n" }],
   summary: { title: "Raise the first constant", adds: ["constant"], keeps: ["entrypoint"] },
 });
+
+/**
+ * S11-K2 (A: 5.9): the evidence of the review readiness read in S13 — the labelled FIXTURE hub of the bridge fixtures with its
+ * readiness set to one COMPLETE, AVAILABLE revision (the contract fixture is NOT_PUBLISHED, which refuses every review request).
+ * A test double for the readiness gate only: no metric value is changed or presented as a QuantBT result.
+ */
+export class ReviewReadyFixtureEvidence implements AiNativeEvidenceReader {
+  readonly kind = "FIXTURE" as const;
+  async read(input: AiNativeEvidenceReadInput): Promise<AiNativeEvidenceRead> {
+    const read = await new FixtureEvidenceReader().read(input);
+    return { source_kind: "FIXTURE", hub: { ...read.hub, readiness: "COMPLETE", availability: { state: "AVAILABLE", reason_code: null }, revision: `p13r1_${"c".repeat(64)}` } };
+  }
+}
 
 // ---------------------------------------------------------------- scenarios
 
@@ -495,6 +511,30 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const review = payloadOf(eventsOf(await h.activity(session.session_id), "tool.call.completed").at(-1));
       c.eq("reviews.submit outside a review task is refused at the gateway", [review.outcome, review.failure_code], ["DENIED", "TOOL_NOT_IN_TASK_KIND"]);
       c.eq("the bridge saw only the generic turn operations", [...new Set(adapter.turnCalls())].sort(), ["startTurn", "streamTurn", "submitToolResults"]);
+
+      // S11-K2 (A: 5.9): the positive branch. A person's review request opens a REVIEW task; the scripted model submits its findings through
+      // the generic turn port and the real gateway; the review is persisted and READY once the turn completes. The evidence readiness read
+      // is the labelled FIXTURE reader (`PASS · fixture`); nothing is approved, planned or run.
+      const reviewer = env.adapter(() => [started(), tool("tc_review_02", "reviews.submit", { alpha_id: "alpha-demo", observations: [], assessment: null,
+        keep: [{ text: "the pinned run is the one reviewed", refs: [RUN_ID] }], limits: [], next_test: null, decision: null }),
+      awaitTools(["tc_review_02"]), started(), text("Review submitted; the person decides what to keep."), end()]) as ProviderTestAdapter;
+      const r = env.harness(reviewer, { config: { FEATURE_AI_NATIVE_READOUT: "true", FEATURE_AI_NATIVE_REVIEWS: "true", AI_NATIVE_REVIEW_MAX_ATTEMPTS_PER_SCOPE: 3,
+        AI_NATIVE_REVIEW_EVIDENCE_TIMEOUT_MS: 5_000 }, evidence: new ReviewReadyFixtureEvidence() });
+      if (!r.reviews) {
+        c.ok("the review path is wired on this backend", false, "no memory tables");
+        return;
+      }
+      c.fixture = true;
+      const reviewed = await r.createSession("ASK", [{ ref_kind: "RUN", ref: RUN_ID }, { ref_kind: "ALPHA", ref: "alpha-demo" }]);
+      const receipt = await r.reviews.request(r.actor, r.workspace, { session_id: reviewed.session_id, scope: { run_ids: [RUN_ID] }, idempotency_key: r.key("review") });
+      await drained(r);
+      const submitted = payloadOf(eventsOf(await r.activity(reviewed.session_id), "tool.call.completed").at(-1));
+      c.eq("reviews.submit inside the REVIEW task passes the gateway and the service", [submitted.name, submitted.outcome], ["reviews.submit", "SUCCEEDED"]);
+      c.eq("the REVIEW task completed", (await r.view()).tasks[receipt.task_id]?.state, "COMPLETED");
+      const detail = (await r.reviews.get(r.actor, r.workspace, receipt.review_id)).body;
+      c.eq("the review is persisted and READY", [detail.state, detail.output !== null], ["READY", true]);
+      c.eq("a review creates no approval, plan or command", [(await r.view()).approvals.length, (await r.view()).planRevisions.length, (await r.view()).commands.length], [0, 0, 0]);
+      c.eq("the review turn used the generic turn operations only", [...new Set(reviewer.turnCalls())].sort(), ["startTurn", "streamTurn", "submitToolResults"]);
     },
   },
   {
@@ -689,6 +729,7 @@ export async function runProviderSmoke(options: SmokeOptions = {}): Promise<Smok
         policy: harnessOptions.policy ?? (lane === "BRIDGE" ? options.policy : undefined),
         config: { ...(harnessOptions.contextV1 ? { FEATURE_AI_NATIVE_CONTEXT_V1: "true", AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS: 8 } : {}), ...harnessOptions.config },
         contextV1: harnessOptions.contextV1 === true,
+        ...(harnessOptions.evidence ? { evidence: harnessOptions.evidence } : {}), // S11-K2 (A: 5.9)
       }),
     };
     try {

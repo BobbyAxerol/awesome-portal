@@ -47,6 +47,7 @@ import {
 } from "./analysis.store";
 import { AiNativeAnalysisEvents } from "./analysis.events"; // S10-B1 (BR-40)
 import { AiNativeAnalysisGovernor } from "./governor.service";
+import { labelCutoffGated, nonconformingWorker, refusedWorkerResult } from "./worker-admission"; // S11-K4 (DX-S11-K4-1)
 
 /** Repository root (same depth from src/ and dist/), for relative worker / artifact paths. */
 export const REPOSITORY_ROOT = resolve(__dirname, "../../../../..");
@@ -102,9 +103,11 @@ export class AiNativeAnalysisIngestService {
     await this.events?.attemptChanged(attemptId).catch(() => null);
   }
 
-  async ingest(result: AiNativeAnalysisResultIngest): Promise<IngestReceipt> {
-    const states = await this.store.withSystem((tx) => tx.attemptStatesOf(result.attempt_id));
-    const current = this.check(states, result.analysis_id, result.fencing_token);
+  async ingest(reported: AiNativeAnalysisResultIngest): Promise<IngestReceipt> {
+    const states = await this.store.withSystem((tx) => tx.attemptStatesOf(reported.attempt_id));
+    const current = this.check(states, reported.analysis_id, reported.fencing_token);
+    // S11-K4 (DX-S11-K4-1): a terminal result of a worker that predates the label cutoff fix is judged first, so a resend replays the refusal.
+    const result = reported.status === "RUNNING" ? reported : await this.admitWorker(reported);
     const receipt = (status: AiNativeAnalysisStatus, replayed: boolean): IngestReceipt => ({
       schema_version: "ai_native.analysis_ingest_receipt.v1", analysis_id: result.analysis_id, attempt_id: result.attempt_id, status, replayed,
     });
@@ -155,6 +158,28 @@ export class AiNativeAnalysisIngestService {
     // S11-C3 (BR-108): preview latency, sandbox peak RSS and artifact IO of the terminal result, once (never on a replay).
     if (!replayed) observeAnalysisTerminal(AI_NATIVE_OPS_METRICS, analysis, states[0]?.at_utc_ms ?? now, now, result, manifests);
     return receipt(result.status, replayed);
+  }
+
+  /**
+   * S11-K4 (DX-S11-K4-1): the result as reported, or — for a worker build that labels past the cutoff answering a
+   * label-gated EPISODES / EVENT_STUDY job with a cutoff (the analysis's own cutoff, else its binding's, as the job
+   * carried it) — FAILED `WORKER_VERSION_UNSUPPORTED` with no artifact and no episode set. A binding that is no longer
+   * readable counts as a cutoff (fail closed).
+   */
+  private async admitWorker(result: AiNativeAnalysisResultIngest): Promise<AiNativeAnalysisResultIngest> {
+    if (!nonconformingWorker(result.reproducibility)) return result;
+    const kind = await this.store.withSystem(async (tx) => {
+      const analysis = await tx.getAnalysis(result.analysis_id);
+      if (!analysis) return null;
+      let cutoff = analysis.spec.cutoff_utc_ms;
+      const bindingRef = analysis.spec.inputs.binding_ref;
+      if (cutoff === null && bindingRef !== null) {
+        const binding = await tx.getBinding(bindingRef);
+        cutoff = binding ? binding.body.cutoff_utc_ms : Number.MAX_SAFE_INTEGER;
+      }
+      return labelCutoffGated(analysis.spec.kind, analysis.labels_allowed, cutoff) ? analysis.spec.kind : null;
+    });
+    return kind === null ? result : refusedWorkerResult(result, kind);
   }
 
   /**

@@ -135,6 +135,7 @@ export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
       answered_at_utc_ms: row.answered_at,
       created_at_utc_ms: row.created_at,
       ...(card.approval ? { approval: card.approval } : {}),
+      ...expiryOf(row), // S11-K2 (A: 5.5)
     };
   }
   return {
@@ -152,7 +153,14 @@ export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
     answers: answer?.answers && answer.answers.length > 0 ? answer.answers : null,
     answered_at_utc_ms: row.answered_at,
     created_at_utc_ms: row.created_at,
+    ...expiryOf(row), // S11-K2 (A: 5.5)
   };
+}
+
+/** S11-K2 (A: 5.5): the public expiry of an EXPIRED card (absent on every other status). */
+function expiryOf(row: InteractionRow): Pick<AiNativeInteraction, "expiry"> {
+  if (row.status !== "EXPIRED") return {};
+  return { expiry: { reason_code: "INTERACTION_TTL_ELAPSED", expired_at_utc_ms: row.expired_at ?? row.created_at } };
 }
 
 export function toPublicEvent(row: EventRow): AiNativeEvent {

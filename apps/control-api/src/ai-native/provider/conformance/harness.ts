@@ -33,7 +33,7 @@ import { AiNativeClock } from "../../clock";
 import type { ControlApiConfig } from "../../../config";
 import { AiNativeContextMemoryStore } from "../../context/context.memory-store";
 import { AiNativeContextPlanner } from "../../context/context-planner";
-import { FixtureEvidenceReader } from "../../context/evidence-reader";
+import { FixtureEvidenceReader, type AiNativeEvidenceReader } from "../../context/evidence-reader";
 import { AiNativeDraftsMemoryStore } from "../../drafts/drafts.memory-store";
 import { AiNativeDraftsService } from "../../drafts/drafts.service";
 import { AI_NATIVE_DRAFT_TOOL_SERVICES } from "../../drafts/drafts.tools";
@@ -55,11 +55,20 @@ import { AiNativeSessionService } from "../../session.service";
 import { providerBridge } from "../../ai-native.module";
 import { AiNativeActorContextService } from "../actor-context";
 import { AiNativeCapabilityService } from "../capability.service";
+import type { AiNativeConnectionResolver } from "../capability.service"; // S11-K3 (CA-22)
 import { AiNativeProviderGateway } from "../gateway-hooks";
 import { AiNativeContextMaterializerService } from "../materialize/materializer.service";
 import { AiNativeProviderAxisService } from "../provider.axis";
 import { AiNativeProviderMemoryStore } from "../provider.memory-store";
 import { AiNativeProviderService } from "../provider.service";
+// S11-K2 (A: 5.9): the review path (memory tables, review requests, finding submissions, readout) for the positive reviews.submit branch.
+import { AiNativeMemoryTablesMemoryStore } from "../../memory/memory.memory-store";
+import { AiNativeEvidenceFindingCheck } from "../../memory/memory.ports";
+import type { AiNativeMemoryStore as AiNativeMemoryTablesStore } from "../../memory/memory.store";
+import { AI_NATIVE_MEMORY_TOOL_SERVICES } from "../../memory/memory.tools";
+import { AiNativeMemoryProposalsService } from "../../memory/proposals.service";
+import { AiNativeReadoutService } from "../../memory/readout.service";
+import { AiNativeReviewsService } from "../../memory/reviews.service";
 
 export const CONFORMANCE_WORKSPACE = "ws_conformance";
 export const CONFORMANCE_ACTOR = { actorUserId: "usr_conformance_a" };
@@ -86,6 +95,10 @@ export interface ConformanceHarnessOptions {
   config?: Record<string, string | number>;
   /** Wire the context v1 planner (packs, task subsets, deterministic compaction) into the message service. */
   contextV1?: boolean;
+  /** S11-K3 (CA-22): the connection resolver a live check binds (BR-103 slot); absent → "default", as the module without one. */
+  resolver?: AiNativeConnectionResolver | null;
+  /* S11-K2 (A: 5.9): the evidence reader of the review readiness read (default: the labelled FIXTURE reader). */
+  evidence?: AiNativeEvidenceReader;
 }
 
 export type ConformanceHarness = ReturnType<typeof conformanceHarness>;
@@ -117,6 +130,8 @@ export interface ConformanceStores {
   experimentsStore: ConstructorParameters<typeof AiNativeExperimentsService>[0];
   providerStore: ConstructorParameters<typeof AiNativeActorContextService>[0] & ConstructorParameters<typeof AiNativeProviderService>[1];
   contextStore: ConstructorParameters<typeof AiNativeContextPlanner>[0] & ConstructorParameters<typeof AiNativeContextMaterializerService>[1];
+  /* S11-K2 (A: 5.9): the memory tables of the review path (memory store or AiNativeMemoryRepository); absent → reviews are not wired (null). */
+  memoryTables?: AiNativeMemoryTablesStore;
 }
 
 /** S11-E1: one harness's storage: its stores, its identity and the glue the scenarios need (seeding, revocation, the state view). */
@@ -142,7 +157,8 @@ export function memoryConformanceBackend() {
   for (const member of [store, drafts, experimentsStore, profiles]) member.addMember(CONFORMANCE_WORKSPACE, CONFORMANCE_ACTOR.actorUserId);
   const providerStore = new AiNativeProviderMemoryStore(store);
   const contextStore = new AiNativeContextMemoryStore(store, profiles, experimentsStore);
-  const stores = { store, drafts, experimentsStore, profiles, providerStore, contextStore };
+  const memoryTables = new AiNativeMemoryTablesMemoryStore(store, profiles, experimentsStore); // S11-K2 (A: 5.9)
+  const stores = { store, drafts, experimentsStore, profiles, providerStore, contextStore, memoryTables };
   const backend: ConformanceBackend<typeof stores> = {
     stores,
     workspaceId: CONFORMANCE_WORKSPACE,
@@ -209,7 +225,7 @@ export function conformanceHarnessWith<S extends ConformanceStores>(backend: Con
   // The adapter slot: behind the validating boundary when the provider flag is on; the raw port (the S7 binding) when off.
   const bridge = providerOn ? providerBridge(config, options.adapter, new UnavailableBridge()) : (options.adapter ?? new UnavailableBridge());
   const actorContexts = new AiNativeActorContextService(providerStore);
-  const capabilities = new AiNativeCapabilityService(bridge, actorContexts, clock, config, providerStore);
+  const capabilities = new AiNativeCapabilityService(bridge, actorContexts, clock, config, providerStore, options.resolver ?? null); // S11-K3: resolver slot
   const providerGateway = new AiNativeProviderGateway(capabilities, providerStore, clock);
   const draftsService = new AiNativeDraftsService(drafts, clock, config, new AiNativeDraftTemplates(), store, fanout);
   const proposals = new AiNativeProposalsService(drafts, clock, draftsService);
@@ -217,10 +233,17 @@ export function conformanceHarnessWith<S extends ConformanceStores>(backend: Con
     { loadRunAdapterEligibility: NOT_WIRED } as never, { atlas: NOT_WIRED } as never, { catalog: NOT_WIRED } as never, { requestedSpec: NOT_WIRED } as never,
     config, null, draftsService);
   const experiments = new AiNativeExperimentsService(experimentsStore, clock, config as unknown as ExperimentsConfig, compile, store, fanout);
+  // S11-K2 (A: 5.9): the review path on the backend's memory tables; the evidence readiness reads the labelled FIXTURE reader.
+  const memoryTables = stores.memoryTables ?? null;
+  const findings = new AiNativeEvidenceFindingCheck(options.evidence ?? new FixtureEvidenceReader(), config, clock);
+  const memoryProposals = memoryTables ? new AiNativeMemoryProposalsService(memoryTables, clock, findings, config) : null;
+  const readouts = memoryTables ? new AiNativeReadoutService(memoryTables, clock, config) : null;
   const tools = new AiNativeToolExecutor(new FixtureEvidenceReader(), {
     get: <T>(token: symbol): T | null => {
       if (token === AI_NATIVE_DRAFT_TOOL_SERVICES) return { drafts: draftsService, proposals } as T;
       if (token === AI_NATIVE_EXPERIMENT_TOOL_SERVICES) return { experiments, sources: compile } as T;
+      // S11-K2 (A: 5.9): profiles.read is not wired in this lane (its executor answers typed).
+      if (token === AI_NATIVE_MEMORY_TOOL_SERVICES && memoryProposals && readouts) return { proposals: memoryProposals, readouts, profiles: { readForTool: NOT_WIRED } } as T;
       return null;
     },
   });
@@ -230,6 +253,8 @@ export function conformanceHarnessWith<S extends ConformanceStores>(backend: Con
   const sessions = new AiNativeSessionService(store, fanout, clock, undefined, null, null, null, null, null, null, providerOn ? axis : null);
   const planner = options.contextV1 ? new AiNativeContextPlanner(contextStore, config) : null;
   const messages = new AiNativeMessageService(store, fanout, clock, gateway, worker, config, null, planner);
+  // S11-K2 (A: 5.9): review requests open a REVIEW task on the same worker; null when the backend has no memory tables.
+  const reviews = memoryTables ? new AiNativeReviewsService(memoryTables, clock, findings, fanout, worker, config, planner) : null;
   const provider = new AiNativeProviderService(store, providerStore, capabilities, fanout, clock);
   const materializer = new AiNativeContextMaterializerService(actorContexts, contextStore, providerStore, capabilities);
 
@@ -276,5 +301,6 @@ export function conformanceHarnessWith<S extends ConformanceStores>(backend: Con
     ...stores, clock, fanout, config, bridge, actorContexts, capabilities, providerGateway, draftsService, proposals,
     experiments, tools, gateway, worker, axis, sessions, messages, provider, planner, materializer, key, actor, workspace,
     createSession, send, activity, reply, revokeMembership, draft, view,
+    reviews, readouts, /* S11-K2 (A: 5.9) */
   };
 }

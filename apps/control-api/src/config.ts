@@ -370,6 +370,9 @@ const EnvSchema = z.object({
   FEATURE_AI_NATIVE_CAPSULE_IMPORT: z.enum(["true", "false"]).default("false"),
   // S11-B4 (BR-116) [SUY RA]: capsule retention window the list reports against (0 = no retention policy configured; nothing is ever deleted).
   AI_NATIVE_CAPSULE_RETENTION_MS: z.coerce.number().int().min(0).max(31_622_400_000).default(0),
+  // S11-K2 (A: 5.5): a question card (clarification, suggestion, analysis approval) left AWAITING_USER this long expires: status EXPIRED, its
+  // task STOPPED (INTERACTION_EXPIRED), no answer recorded, nothing granted. Swept on the turn worker tick and re-checked on reply. 0 = no expiry.
+  AI_NATIVE_INTERACTION_TTL_MS: z.coerce.number().int().min(0).max(2_678_400_000).default(86_400_000),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),

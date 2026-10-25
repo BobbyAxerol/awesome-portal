@@ -143,7 +143,7 @@ export interface EventDraft {
   payload: Record<string, unknown>;
 }
 
-export type InteractionStatus = "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED";
+export type InteractionStatus = "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED" | /* S11-K2 (A: 5.5) */ "EXPIRED";
 
 export interface InteractionRow {
   interaction_id: string;
@@ -162,6 +162,9 @@ export interface InteractionRow {
   answered_by: string | null;
   answered_at: number | null;
   created_at: number;
+  /* S11-K2 (A: 5.5, migration 169): set exactly on an EXPIRED card; absent (memory) or null (database) otherwise. */
+  expired_at?: number | null;
+  expiry_reason?: string | null;
 }
 
 export type CheckpointKind = "TOOL_REQUEST" | "TOOL_RESULT" | "INTERACTION" | "STOP" | "COMPACTION";
@@ -303,8 +306,10 @@ export interface AiNativeTx {
   insertInteraction(row: InteractionRow): Promise<void>;
   getInteraction(interactionId: string): Promise<InteractionRow | null>;
   lockInteraction(interactionId: string): Promise<InteractionRow | null>;
-  updateInteraction(interactionId: string, patch: Partial<Pick<InteractionRow, "status" | "answer" | "answered_by" | "answered_at">>): Promise<void>;
+  updateInteraction(interactionId: string, patch: Partial<Pick<InteractionRow, "status" | "answer" | "answered_by" | "answered_at" | /* S11-K2 */ "expired_at" | "expiry_reason">>): Promise<void>;
   awaitingInteractions(sessionId: string): Promise<InteractionRow[]>;
+  /** S11-K2 (A: 5.5): AWAITING_USER cards created at or before `createdAtOrBefore`, oldest first, at most `limit` (any session; the expiry sweep). */
+  expirableInteractions?(createdAtOrBefore: number, limit: number): Promise<InteractionRow[]>;
 
   insertCheckpoint(row: CheckpointRow): Promise<void>;
   findCheckpoint(attemptId: string, kind: CheckpointKind, toolCallId: string): Promise<CheckpointRow | null>;

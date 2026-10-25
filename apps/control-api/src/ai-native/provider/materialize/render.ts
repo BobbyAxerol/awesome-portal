@@ -23,6 +23,7 @@ import { MAXIMUM_RETAINED_TURNS, PROMPT_LAYOUT_VERSION_V1 } from "../../context/
 import { packByRef, type InstructionPack } from "../../context/packs/registry";
 import { AI_NATIVE_TOOL_CATALOG, recordedToolSubset } from "../../gateway/policy";
 import { anx01ToolCandidates } from "../../gateway/policy"; // S11-B2 (F6-06)
+import { ALPHA_CONTEXT_REF_PREFIX, alphaContextOfPlan } from "../../context/alpha-context"; // S11-K1 (R3)
 import type { AiNativeContextManifest, AiNativeEgressClass, AiNativeSessionMode } from "../../session.contract";
 import type { CheckpointRow, SessionContextRow, TaskKind, TurnRow } from "../../session.store";
 import { blockEgressClass, toolEgressClass } from "../egress-classes";
@@ -150,6 +151,12 @@ function compactionContent(block: ContextDeliveryBlockV1, sources: RenderSources
   return canonicalJson(body);
 }
 
+/** S11-K1 (R3): the alpha / branch context the planner recorded with the plan (`context_plan.alpha_context`), canonical JSON. */
+function alphaContextContent(sources: RenderSources): string {
+  const payload = alphaContextOfPlan(sources.contextPlan);
+  return payload ? canonicalJson(payload) : mismatch("The alpha context block");
+}
+
 function currentTaskContent(sources: RenderSources): string {
   // S10-B1 (BR-78): the UI selection the planner recorded with the plan (ids only); absent → the S8 content byte for byte.
   const selection = (sources.contextPlan as { ui_selection?: unknown } | null)?.ui_selection;
@@ -187,7 +194,8 @@ export function renderBlocks(sources: RenderSources, classes: readonly AiNativeE
         content = packContent(block, "SKILL");
         break;
       case "UNTRUSTED_REFERENCE_DATA":
-        content = block.ref.startsWith("compaction:") ? compactionContent(block, sources) : manifestContent(sources);
+        content = block.ref.startsWith("compaction:") ? compactionContent(block, sources)
+          : block.ref.startsWith(ALPHA_CONTEXT_REF_PREFIX) ? alphaContextContent(sources) /* S11-K1 (R3) */ : manifestContent(sources);
         break;
       case "CURRENT_TASK_DATA":
         content = currentTaskContent(sources);

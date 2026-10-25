@@ -18,6 +18,16 @@
  * the bridge lane (they need scripted model events); the live-capable ones run
  * with unscripted checks only. Exit code 0 when no scenario FAILed.
  *
+ * S11-K3 (CA-22, C-L7): exit codes `SMOKE_EXIT` — 0 at least one row PASSed
+ * and none FAILed; 1 a row FAILed; 2 the runner itself threw; 3 nothing ran
+ * (PASS 0 · FAIL 0, e.g. every row NOT_RUN because no bridge module loads),
+ * unless `--allow-not-run` is given, which turns that case into 0. A gate
+ * that reads the exit code never records green for an empty run. The bridge
+ * lane also lists the four live checks (`live-checks.ts`), switched on by
+ * `AI_NATIVE_SMOKE_LIVE_CHECKS`; the test adapter lane runs them only when
+ * switched on (a self-test of the checks). `loadSmokeBridge` is the one
+ * module loader; the benchmark provider lane uses it too.
+ *
  * What it never does: open a listener, read a secret itself (the adapter
  * module owns its connection), write a file, or report a real provider PASS
  * for a scripted scenario.
@@ -28,6 +38,11 @@ import { isAbsolute, resolve } from "node:path";
 import type { AgentBridgePort } from "../../bridge/contract";
 import { AI_NATIVE_PROVIDER_ADAPTER } from "../provider.tokens";
 import { formatSmokeSummary, runProviderSmoke, type SmokeOptions } from "./scenarios";
+// S11-K3 (CA-22, C-L7): live checks, the shared module loader and the exit codes.
+import { liveCheckSettingsFromEnv, runLiveChecks, withLiveResults } from "./live-checks";
+
+/** S11-K3 (C-L7): the smoke runner's exit codes (documented in the integration kit §7). */
+export const SMOKE_EXIT = Object.freeze({ OK: 0, FAILED: 1, RUNNER_ERROR: 2, NOTHING_RAN: 3 } as const);
 
 export const DEFAULT_SMOKE_BRIDGE_MODULE = resolve(__dirname, "../../bridge/provider/adapter.module.js");
 
@@ -52,28 +67,48 @@ export function bridgeFromModule(module: Record<string, unknown>): { ok: true; m
   return { ok: false, reason: "the adapter provider needs injected dependencies; export createSmokeBridge() for the smoke lane" };
 }
 
+/**
+ * S11-K3 (CA-22): load a bridge module the way the smoke runner does (absolute or cwd-relative path; default the
+ * registration point). Returns the factory, or null with the line that says why; never guesses.
+ */
+export async function loadSmokeBridge(modulePath: string | undefined, cwd: string = process.cwd()): Promise<{ make: (() => AgentBridgePort) | null; message: string | null; path: string }> {
+  const path = modulePath ? (isAbsolute(modulePath) ? modulePath : resolve(cwd, modulePath)) : DEFAULT_SMOKE_BRIDGE_MODULE;
+  let loaded: Record<string, unknown> | null = null;
+  try {
+    loaded = (await import(path)) as Record<string, unknown>;
+  } catch (error) {
+    return { make: null, message: `bridge module not loadable (${path}): ${error instanceof Error ? error.message : String(error)}; scenarios NOT_RUN (BR-10)`, path };
+  }
+  const resolved = bridgeFromModule(loaded);
+  return resolved.ok ? { make: resolved.make, message: null, path } : { make: null, message: `bridge module not usable: ${resolved.reason}; scenarios NOT_RUN`, path };
+}
+
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
   const json = argv.includes("--json");
   const only = argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",").filter(Boolean);
   const lane = env.AI_NATIVE_SMOKE_ADAPTER === "bridge" ? "BRIDGE" : "TEST_ADAPTER";
   const options: SmokeOptions = { lane, ...(only && only.length > 0 ? { only } : {}) };
   if (lane === "BRIDGE") {
-    const path = env.AI_NATIVE_SMOKE_BRIDGE_MODULE ? (isAbsolute(env.AI_NATIVE_SMOKE_BRIDGE_MODULE) ? env.AI_NATIVE_SMOKE_BRIDGE_MODULE : resolve(process.cwd(), env.AI_NATIVE_SMOKE_BRIDGE_MODULE))
-      : DEFAULT_SMOKE_BRIDGE_MODULE;
-    let loaded: Record<string, unknown> | null = null;
-    try {
-      loaded = (await import(path)) as Record<string, unknown>;
-    } catch (error) {
-      process.stdout.write(`bridge module not loadable (${path}): ${error instanceof Error ? error.message : String(error)}; scenarios NOT_RUN (BR-10)\n`);
-    }
-    const resolved = loaded ? bridgeFromModule(loaded) : null;
-    if (resolved && !resolved.ok) process.stdout.write(`bridge module not usable: ${resolved.reason}; scenarios NOT_RUN\n`);
-    if (resolved?.ok) options.bridge = resolved.make;
+    // S11-K3 (CA-22): the one loader, shared with the benchmark provider lane.
+    const loaded = await loadSmokeBridge(env.AI_NATIVE_SMOKE_BRIDGE_MODULE);
+    if (loaded.message) process.stdout.write(`${loaded.message}\n`);
+    if (loaded.make) options.bridge = loaded.make;
     options.policy = env.AI_NATIVE_EGRESS_POLICY ?? "";
   }
-  const summary = await runProviderSmoke(options);
+  const smoke = await runProviderSmoke(options);
+  // S11-K3 (CA-22): the live checks (bridge lane: always listed; test adapter lane: only when switched on).
+  const settings = liveCheckSettingsFromEnv(env);
+  if (settings.unknown.length > 0) process.stdout.write(`live checks: unknown names ignored: ${settings.unknown.join(", ")}\n`);
+  const live = await runLiveChecks({ lane, bridge: options.bridge ?? null, settings, ...(options.only ? { only: options.only } : {}) });
+  const summary = withLiveResults(smoke, live);
   process.stdout.write(`${json ? JSON.stringify(summary, null, 2) : formatSmokeSummary(summary)}\n`);
-  return summary.totals.FAIL === 0 ? 0 : 1;
+  if (summary.totals.FAIL > 0) return SMOKE_EXIT.FAILED;
+  // S11-K3 (C-L7): an empty run is never green unless a person says so.
+  if (summary.totals.PASS === 0 && !argv.includes("--allow-not-run")) {
+    process.stderr.write(`nothing ran (PASS 0 · NOT_RUN ${summary.totals.NOT_RUN}): exit ${SMOKE_EXIT.NOTHING_RAN}; pass --allow-not-run to accept an empty run\n`);
+    return SMOKE_EXIT.NOTHING_RAN;
+  }
+  return SMOKE_EXIT.OK;
 }
 
 if (require.main === module) {
@@ -81,6 +116,6 @@ if (require.main === module) {
     process.exitCode = code;
   }, (error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
-    process.exitCode = 2;
+    process.exitCode = 2; // SMOKE_EXIT.RUNNER_ERROR
   });
 }

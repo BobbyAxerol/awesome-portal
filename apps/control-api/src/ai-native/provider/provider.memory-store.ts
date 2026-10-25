@@ -131,11 +131,23 @@ export class AiNativeProviderMemoryStore implements AiNativeProviderStore {
       insertCacheInvalidation: async (row) => {
         if (s().invalidations.some((item) => item.invalidation_id === row.invalidation_id)) throw Object.assign(new Error("duplicate invalidation"), { code: "23505" });
         if (row.attempt_id !== null && row.session_id === null) throw Object.assign(new Error("invalidation attempt shape"), { code: "23514" });
+        // S11-K3 (C-L11, migration 170): the session is of the row's workspace and the attempt is of that session.
+        const session = row.session_id === null ? null : this.sessions.state.sessions[row.session_id];
+        const attempt = row.attempt_id === null ? null : this.sessions.state.attempts[row.attempt_id];
+        if ((row.session_id !== null && session?.workspace_id !== row.workspace_id)
+          || (row.attempt_id !== null && this.sessions.state.turns[attempt?.turn_id ?? ""]?.session_id !== row.session_id)) {
+          throw Object.assign(new Error("invalidation outside the target guard"), { code: "23514" });
+        }
         s().invalidations.push(clone(row));
       },
       latestCacheInvalidation: async (workspaceId, actorUserId) => clone(newest(
         s().invalidations.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId),
         (row) => row.created_at_utc_ms, (row) => row.invalidation_id)[0] ?? null),
+      // S11-K3 (C-L6): count + greatest id, the same key as the repository (no clock involved).
+      cacheInvalidationKey: async (workspaceId, actorUserId) => {
+        const rows = s().invalidations.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId);
+        return rows.length === 0 ? null : `${rows.length}:${rows.map((row) => row.invalidation_id).sort().at(-1)}`;
+      },
     };
   }
 }

@@ -267,7 +267,7 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
         (await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId])).rowCount === 1,
       sessionFacts: async (sessionId) => {
         const [row] = await many(
-          `SELECT s.session_id, s.workspace_id, s.owner_user_id, c.pinned_refs
+          `SELECT s.session_id, s.workspace_id, s.owner_user_id, c.pinned_refs, s.context_revision
              FROM ${T.sessions} s
              LEFT JOIN ${T.context} c ON c.session_id = s.session_id AND c.context_revision = s.context_revision
             WHERE s.session_id = $1`, [sessionId]);
@@ -277,6 +277,7 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
           workspace_id: String(row.workspace_id),
           owner_user_id: String(row.owner_user_id),
           pinned_refs: row.pinned_refs === null ? [] : json<AiNativeContextRef[]>(row.pinned_refs),
+          context_revision: Number(row.context_revision), // S11-K4
         };
       },
 

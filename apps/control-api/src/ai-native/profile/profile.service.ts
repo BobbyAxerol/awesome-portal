@@ -92,6 +92,8 @@ import {
 } from "../memory/memory.contract";
 import { AiNativeMemoryError } from "../memory/memory.http";
 import { AiNativeCoreEntrySchema, AiNativeProfileCoreSchema, type AiNativeCoreEntry, type AiNativeProfileCore, type AiNativeRecordAccepted } from "../session.contract";
+// S11-K1 (A: §4.2, R2): open hypotheses and rivals projected from the assessments.
+import { AI_NATIVE_HYPOTHESIS_LIMITS, projectHypotheses, type HypothesisProjection } from "./hypotheses";
 
 /** At most 50 items per list per page (frozen contract). */
 export const PROFILE_PAGE_LIMIT = 50;
@@ -408,7 +410,12 @@ export class AiNativeProfileService {
       // S10-B2 (BR-33, BR-84): acceptances of the listed records and the core of the alpha (readout flag only).
       const acceptances = widened ? await tx.acceptancesOf(listed) : [];
       const core = widened ? await readCore(tx, workspaceId, alphaId) : null;
-      return { observations, assessments, decisions, exposures, states, revision, retractions, unitRows, acceptances, core };
+      // S11-K1 (A: §4.2, R2): the newest assessments of the alpha (any page), with their retractions and acceptances, for the hypotheses (readout flag only).
+      const hypothesisRows = widened ? await tx.listRecords(workspaceId, alphaId, "ASSESSMENT", null, AI_NATIVE_HYPOTHESIS_LIMITS.assessments + 1) : [];
+      const hypothesisIds = hypothesisRows.map((row) => row.record_id);
+      const hypothesisRetracted = hypothesisIds.length > 0 ? await tx.retractionsOf(hypothesisIds) : [];
+      const hypothesisAccepted = hypothesisIds.length > 0 ? await tx.acceptancesOf(hypothesisIds) : [];
+      return { observations, assessments, decisions, exposures, states, revision, retractions, unitRows, acceptances, core, hypothesisRows, hypothesisRetracted, hypothesisAccepted };
     });
     const widened = this.readoutEnabled();
     const retractionOf = (recordId: string) => retractedOf(read.retractions.find((row) => row.record_id === recordId));
@@ -484,6 +491,8 @@ export class AiNativeProfileService {
     // S7-B1 (DX-209, DX-212): strengths / limits of the live observations, own units, inherited units of every ancestor source.
     const live = observations.filter((item) => !item.retracted);
     const inherited = await this.inheritedUnits(actor, workspaceId, alphaId);
+    const hypotheses = projectHypotheses(read.hypothesisRows.slice(0, AI_NATIVE_HYPOTHESIS_LIMITS.assessments), // S11-K1 (R2)
+      new Set(read.hypothesisRetracted.map((row) => row.record_id)), new Set(read.hypothesisAccepted.map((row) => row.record_id)));
     const widenedBody: AiNativeAlphaProfile = {
       ...body,
       strengths: live.filter((item) => item.role === "STRENGTH").map((item) => item.record_id),
@@ -491,10 +500,13 @@ export class AiNativeProfileService {
       exposure_units: exposureUnitsOf(read.unitRows),
       inherited_exposures: inherited,
       ...(read.core ? { core: read.core } : {}), // S10-B2 (BR-84)
+      // S11-K1 (A: §4.2, R2): open hypotheses and rivals of the newest 50 assessments; more exist → hypotheses_truncated.
+      ...hypotheses,
+      hypotheses_truncated: read.hypothesisRows.length > AI_NATIVE_HYPOTHESIS_LIMITS.assessments,
     };
-    // S10-B2: acceptances and the core move the tag (they are part of the widened body).
+    // S10-B2: acceptances and the core move the tag (they are part of the widened body). S11-K1: so do the hypotheses.
     const widenedEtag = `"an-profile-${sha256Digest([facts, read.retractions.map((row) => row.retraction_id), widenedBody.exposure_units, inherited,
-      read.acceptances.map((row) => row.acceptance_id), read.core]).slice(7, 39)}"`;
+      read.acceptances.map((row) => row.acceptance_id), read.core, hypotheses, widenedBody.hypotheses_truncated]).slice(7, 39)}"`;
     return { body: { ...widenedBody, etag: widenedEtag }, etag: widenedEtag };
   }
 
@@ -855,6 +867,8 @@ export class AiNativeProfileService {
     truncated: boolean;
     /* S10-B2 (BR-84): the approved core only (drafts are not profile facts, G:1247); absent with the readout flag off. */
     core?: Pick<AiNativeProfileCore, "core_revision" | "core_idea" | "invariants" | "absence">;
+    /* S11-K1 (R2): open hypotheses and rivals of the listed assessments (readout flag only; research.diagnose reads them). */
+    hypotheses?: HypothesisProjection;
   }> {
     return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", async (tx) => {
       await this.assertAlphaReadable(actor.actorUserId, workspaceId, alphaId);
@@ -885,7 +899,9 @@ export class AiNativeProfileService {
         return row.kind === "OBSERVATION" ? { ...row.body, role: row.body.role ?? "FINDING", check: valueCheckOf(row.body), ...status } : { ...row.body, ...status };
       });
       const approved = core ? { core: { core_revision: core.core_revision, core_idea: core.core_idea, invariants: core.invariants, absence: core.absence } } : {};
-      return { profile_revision: revision?.profile_revision ?? null, records, present_values: present, truncated, ...approved };
+      const hypotheses = widened ? { hypotheses: projectHypotheses(kept.filter((row) => row.kind === "ASSESSMENT"), retracted, // S11-K1 (R2)
+        new Set(acceptances.map((row) => row.record_id))) } : {};
+      return { profile_revision: revision?.profile_revision ?? null, records, present_values: present, truncated, ...approved, ...hypotheses };
     });
   }
 

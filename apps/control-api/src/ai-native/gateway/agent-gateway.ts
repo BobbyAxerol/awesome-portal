@@ -96,11 +96,14 @@ import { AI_NATIVE_PROVIDER_GATEWAY } from "../provider/provider.tokens";
 // S11-B2 (F14-02): the deployment flags of the gateway's flag gate; absent → no flag gate (the executors' typed refusals stay the guard).
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { checkToolFlags, type ToolSubsetFlags } from "./policy";
+import { checkToolSideEffect } from "./policy"; // S11-K2 (A: 7.3c)
 import { ToolFailure } from "./tools";
 // S11-C3 (BR-108): in-process operations metrics (TTFT, model latency, tool latency).
 import { AI_NATIVE_OPS_METRICS, opsMonotonicMs } from "../metrics/ops-metrics";
 // S11-E1 (C1 leftover): the evaluation scope an attempt's plan recorded, handed to the tool context (evidence cache facts).
 import { evaluationScopeOfPlan } from "../context/evidence-cache-reader";
+// S11-K1 (audit 5.3): the budget ref of a v1 plan resolves to the authority document recorded with it.
+import { ANX01_BUDGET_REF, resolveBudgetRef } from "../context/budget-ref";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -238,6 +241,22 @@ export class AgentGateway {
 
   isLive(attemptId: string): boolean {
     return this.live.has(attemptId);
+  }
+
+  /**
+   * S11-K2 (A: 5.5): an expired question card already cancelled this attempt
+   * by POLICY in its own unit; release the provider's turn best effort. No
+   * state is written here and nothing is retried.
+   */
+  async releaseExpired(attemptId: string): Promise<void> {
+    const run = this.live.get(attemptId);
+    if (run) {
+      run.abort.abort();
+      if (run.handle) await this.bridge.cancelModelTurn(run.handle, "POLICY").catch(() => null);
+      return;
+    }
+    const ctx = await this.load(attemptId);
+    if (ctx) await this.bridge.cancelModelTurn(this.handleOf(ctx), "POLICY").catch(() => null);
   }
 
   /**
@@ -974,7 +993,7 @@ export class AgentGateway {
       context_manifest_ref: ctx.task.binding.context_manifest_id,
       message_bundle_ref: `message_bundle:${ctx.agentTurn.turn_id}${fixture ? `:fixture.${fixture}` : ""}`,
       tool_catalog_ref: catalogRef ?? "tool_catalog:anx01",
-      budget_ref: "budget:anx01_default",
+      budget_ref: v1 ? resolveBudgetRef(ctx.attempt.context_plan).ref : ANX01_BUDGET_REF, // S11-K1 (audit 5.3): the recorded authority ref of a v1 plan
       policy_revision: capabilities.policy_revision,
       ...(capabilities.contract.accepts_context_delivery_plan && plan?.plan ? { context_delivery_plan: plan.plan } : {}),
     };
@@ -1028,7 +1047,8 @@ export class AgentGateway {
     if (!(await this.ownerIsMember(ctx))) {
       return { ok: false, outcome: "DENIED", failure_code: "MEMBERSHIP_REVOKED", message_safe: "The session owner is no longer a member of this workspace; nothing was dispatched." };
     }
-    return checkToolFlags(checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode, ctx.task.kind ?? null), ctx.attempt.context_plan), this.flags);
+    const flagged = checkToolFlags(checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode, ctx.task.kind ?? null), ctx.attempt.context_plan), this.flags);
+    return checkToolSideEffect(flagged, this.flags as Readonly<Record<string, unknown>> | null); // S11-K2 (A: 7.3c, BR-21)
   }
 
   /** The session owner is still a member of the session's workspace (read now, never cached). */

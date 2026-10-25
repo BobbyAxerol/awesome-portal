@@ -260,3 +260,27 @@ export function classifyHypothesis(pack: EvidencePack): { verdict: HypothesisVer
   if (pending > 0) return { verdict: "PENDING", basis: `${pending} items pending; nothing counted yet` };
   return { verdict: "UNTESTED", basis: untested > 0 ? `${untested} tests not run for budget; the hypothesis is untested, not false` : "no counted evidence in scope" };
 }
+
+// ------------------------------------------------------------------ S11-K1 (A: §4.2, R1): the diagnostic question set and axis verdicts
+
+/** The diagnostic questions A: §4.2 asks to prepare (A:212), one per intent; none of them is forced into WFO or tuning. */
+export const DIAGNOSTIC_QUESTIONS: Readonly<Record<DiagnosticIntent, string>> = Object.freeze({
+  VERSION_IMPROVEMENT_WHY: "Why is the new version better (or not): which controlled difference explains it?",
+  COST_VS_SIGNAL: "Is a weak result caused by costs or by the signal?",
+  NO_FILL_CAUSE: "Is a missing fill caused by sizing, by timing or by the logic?",
+  PARAMETER_SENSITIVITY: "Are the parameters sensitive (plateau or peak)?",
+  DISCRIMINATING_NEXT_TEST: "Which next test would tell the hypotheses apart?",
+});
+
+export const DIAGNOSTIC_INTENTS = Object.freeze(Object.keys(DIAGNOSTIC_QUESTIONS) as DiagnosticIntent[]);
+
+/**
+ * S11-K1: the comparability verdict of a comparison already made axis by axis (the experiment compiler's same /
+ * intended / uncontrolled / missing lists), in this module's vocabulary: an uncontrolled difference is
+ * NOT_COMPARABLE, a missing axis is UNKNOWN (never assumed equal).
+ */
+export function comparabilityFromAxes(axes: { intended_differences: readonly string[]; uncontrolled_differences: readonly string[]; missing_axes: readonly string[] })
+  : { verdict: ComparabilityVerdict["verdict"]; intended: string[]; uncontrolled: string[]; unknown: string[] } {
+  const verdict = axes.uncontrolled_differences.length > 0 ? "NOT_COMPARABLE" : axes.missing_axes.length > 0 ? "UNKNOWN" : "COMPARABLE";
+  return { verdict, intended: [...axes.intended_differences], uncontrolled: [...axes.uncontrolled_differences], unknown: [...axes.missing_axes] };
+}

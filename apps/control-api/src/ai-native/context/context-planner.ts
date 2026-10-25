@@ -59,6 +59,9 @@ import { AI_NATIVE_CONTEXT_BUDGET_TOKENS, alphaSwitched, contextLedger } from ".
 import { composePacks } from "./packs/loader";
 // S11-E1 (C1 leftover, A: §4.4): the context item path (the send's attachments through the causal admission rule).
 import { admitContextItems, attachmentItems } from "./context-items";
+// S11-K1 (R3, audit 5.3): the alpha / branch context block and the budget authority ref.
+import { readAlphaContext } from "./alpha-context";
+import { budgetAuthorityOf, type BudgetCapsConfig } from "./budget-ref";
 
 /** S11-C1 (F15-03): pages of the parent's COMPACTION checkpoints scanned for the one a branch recorded. */
 const INHERITED_COMPACTION_PAGE = 50;
@@ -69,7 +72,9 @@ export const AI_NATIVE_CONTEXT_PLANNER = Symbol("AI_NATIVE_CONTEXT_PLANNER");
 
 export type ContextPlannerConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1" | "AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS"> & ToolSubsetFlags
   /* S10-B2 (BR-30): a deployment is REAL or FIXTURE as a whole (config.ts); its PROMPT rows say which. */
-  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE">>;
+  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE">>
+  /* S11-K1 (R3, audit 5.3): the readout flag gates the alpha profile parts; the service caps name the budget authorities. */
+  & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_READOUT">> & BudgetCapsConfig;
 
 /** S10-B2 (BR-30): the operation a PROMPT row names: the route that bound the pinned refs the manifest block delivers. */
 export const PROMPT_EXPOSURE_OPERATION_ID = "aiNativeSessionContextPatchV1";
@@ -326,6 +331,16 @@ export class AiNativeContextPlanner {
     const contextItems = admitContextItems(attachmentItems(input.attachments, context.pinned_refs),
       { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs: null });
 
+    // S11-K1 (A: §4.3, R3): the versioned alpha / branch context (brief, approved core, accepted decisions, open hypotheses, branch, scope).
+    const alphaContext = await readAlphaContext(unit, {
+      session: { session_id: session.session_id, workspace_id: workspaceId, owner_user_id: session.owner_user_id },
+      pins: context.pinned_refs, manifest: context.manifest, scope, branch,
+      causal: { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs: null },
+      profileEnabled: this.config.FEATURE_AI_NATIVE_READOUT === "true",
+    });
+    // S11-K1 (audit 5.3, DX-310): the ref naming the budget authorities of this deployment (no second budget).
+    const budget = budgetAuthorityOf(this.config, AI_NATIVE_CONTEXT_BUDGET_TOKENS);
+
     const instruction = packs.instruction;
     const manifest: AiNativeContextManifest = {
       ...context.manifest,
@@ -350,6 +365,7 @@ export class AiNativeContextPlanner {
       cachePolicy: { ref: policy.ref, reuse_intent: policy.reuse_intent },
       ...(uiSelection ? { uiSelection } : {}), // S10-B1 (BR-78)
       ...(contextItems.delivered.length > 0 ? { contextItems: contextItems.delivered } : {}), // S11-E1 (C1 leftover)
+      ...(alphaContext ? { alphaContext: alphaContext.block } : {}), // S11-K1 (R3)
     });
     const previousPlan = (previous?.context_plan as { plan?: ContextDeliveryPlanV1 } | null)?.plan ?? null;
     const attemptContext: AiNativeAttemptContext = AiNativeAttemptContextSchema.parse({
@@ -391,6 +407,8 @@ export class AiNativeContextPlanner {
       uiSelection: uiSelection !== null,
       budgetTokens: AI_NATIVE_CONTEXT_BUDGET_TOKENS,
       contextItems, // S11-E1 (C1 leftover)
+      ...(alphaContext ? { alphaContext: { facts: alphaContext.facts, exclusions: alphaContext.exclusions } } : {}), // S11-K1 (R3)
+      budgetRef: budget.ref, // S11-K1 (audit 5.3)
     });
     return {
       precompiled: {
@@ -409,6 +427,9 @@ export class AiNativeContextPlanner {
           context_ledger: ledger, // S11-C1 (A: §4.4)
           // S11-E1 (C1 leftover): recorded so the materializer re-renders the current task block to the same digest and a retry keeps them.
           ...(contextItems.delivered.length > 0 ? { context_items: contextItems.delivered } : {}),
+          // S11-K1 (R3): recorded so the materializer re-renders the alpha context block to the same digest.
+          ...(alphaContext ? { alpha_context: alphaContext.payload } : {}),
+          budget_authority: budget, // S11-K1 (audit 5.3): the document the request's budget_ref names (resolveBudgetRef)
         },
       },
       tools,

@@ -115,6 +115,11 @@ export interface AiNativeProviderTx {
   insertCacheInvalidation?(row: ProviderCacheInvalidationRow): Promise<void>;
   /** The newest invalidation row of (workspace, actor), or null. */
   latestCacheInvalidation?(workspaceId: string, actorUserId: string): Promise<ProviderCacheInvalidationRow | null>;
+  /**
+   * S11-K3 (C-L6): the shared invalidation key of (workspace, actor) independent of any clock: the number of rows (append-only, no
+   * DELETE grant, so it only grows) and the greatest id; null before any row. Preferred over `latestCacheInvalidation` when bound.
+   */
+  cacheInvalidationKey?(workspaceId: string, actorUserId: string): Promise<string | null>;
 }
 
 export interface AiNativeProviderUnit {

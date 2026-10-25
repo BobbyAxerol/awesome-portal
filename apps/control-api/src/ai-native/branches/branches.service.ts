@@ -113,11 +113,14 @@ export class AiNativeBranchesService implements AiNativeEvaluationScopeReader {
     if (!this.branchesEnabled()) throw new AiNativeError("AI_NATIVE_BRANCHES_NOT_ENABLED", "AI Native resource was not found.", 404);
     const digest = requestDigest(CREATE_OPERATION_ID, sessionId, { ...request, idempotency_key: undefined });
     // Pins are re-checked for the creator before the unit (the access port answers from in-process facts).
-    const pinsOfParent = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", async (unit) => {
+    // S11-K2 (C-L1): the read unit names the turn whose pins are checked; the write unit copies that same turn, never a newer one.
+    const checked = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", async (unit) => {
       const parent = await ownedSession(unit.session, actor.actorUserId, sessionId);
       if (parent.workspace_id !== workspaceId) throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
-      return (await this.settledTurn(unit.session, sessionId, request.parent_turn_id ?? null))?.pinned ?? [];
+      const turn = await this.settledTurn(unit.session, sessionId, request.parent_turn_id ?? null);
+      return { turnId: turn?.turn.turn_id ?? null, pinned: turn?.pinned ?? [] };
     });
+    const pinsOfParent = checked.pinned;
     const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId, refs: pinsOfParent });
     let announced: AiNativeEvent[] = []; // S11-C2 (B4-F15-05)
     const created = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (unit) => {
@@ -131,7 +134,8 @@ export class AiNativeBranchesService implements AiNativeEvaluationScopeReader {
         return AiNativeBranchCreateResultSchema.parse({ ...prior, replayed: true });
       }
       if (!tx.insertBranch || !tx.branchOfSession) throw AiNativeError.unavailable("Research branches are not available in this deployment; nothing was written.");
-      const settled = await this.settledTurn(tx, sessionId, request.parent_turn_id ?? null);
+      // S11-K2 (C-L1): the turn the access check ran on (none settled then → refused, even if one settled since).
+      const settled = checked.turnId === null ? null : await this.settledTurn(tx, sessionId, checked.turnId);
       if (!settled) {
         throw new AiNativeError("AI_NATIVE_BRANCH_PARENT_NOT_SETTLED",
           "A branch starts from a turn whose task has ended; wait for the task or pick an earlier turn. Nothing was written.", 409);

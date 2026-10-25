@@ -261,6 +261,10 @@ export class AiNativeMemoryStore implements AiNativeStore {
       updateInteraction: async (id, patch) => { Object.assign(s().interactions[id], clone(patch)); interactionChanged = true; },
       awaitingInteractions: async (sessionId) =>
         clone(byNewest(Object.values(s().interactions).filter((row) => row.session_id === sessionId && row.status === "AWAITING_USER"), (row) => row.interaction_id)),
+      // S11-K2 (A: 5.5): the expiry sweep's candidates (any session), oldest first.
+      expirableInteractions: async (createdAtOrBefore, limit) =>
+        clone(Object.values(s().interactions).filter((row) => row.status === "AWAITING_USER" && row.created_at <= createdAtOrBefore)
+          .sort((left, right) => left.created_at - right.created_at || (left.interaction_id < right.interaction_id ? -1 : 1)).slice(0, limit)),
 
       insertCheckpoint: async (row) => {
         if (row.tool_call_id !== null && s().checkpoints.some((item) =>
@@ -376,6 +380,13 @@ export class AiNativeMemoryStore implements AiNativeStore {
         if (!parent || parent.workspace_id !== row.workspace_id || !turn || turn.session_id !== row.parent_session_id || row.depth < 1 || row.depth > 8) {
           throw new Error("branch outside the target guard");
         }
+        // S11-K3 (C-L11): the rest of the 161 guard (parent and child owned by the creator) and the 170 checkpoint rule.
+        const child = s().sessions[row.child_session_id];
+        const checkpoint = row.parent_checkpoint_id === null ? null : s().checkpoints.find((item) => item.checkpoint_id === row.parent_checkpoint_id);
+        if (parent.owner_user_id !== row.created_by || !child || child.workspace_id !== row.workspace_id || child.owner_user_id !== row.created_by
+          || (row.parent_checkpoint_id !== null && (checkpoint?.kind !== "COMPACTION" || s().tasks[checkpoint.task_id]?.session_id !== row.parent_session_id))) {
+          throw Object.assign(new Error("branch outside the target guard"), { code: "23514" });
+        }
         branches.push(clone(row));
       },
       branchOfSession: async (sessionId) => clone((s().branches ?? []).find((row) => row.child_session_id === sessionId) ?? null),
@@ -386,6 +397,14 @@ export class AiNativeMemoryStore implements AiNativeStore {
       insertEvaluationScope: async (row) => {
         const scopes = (s().evaluation_scopes ??= []);
         if (scopes.some((item) => item.scope_id === row.scope_id || (item.session_id === row.session_id && item.seq === row.seq))) throw new Error("duplicate scope seq");
+        // S11-K3 (C-L11): the 161 guard (same workspace, gapless, inherited from the own branch) and the 170 rules (owner, inherited = seq 1 RETROSPECTIVE).
+        const scoped = s().sessions[row.session_id];
+        const top = scopes.filter((item) => item.session_id === row.session_id).reduce((max, item) => Math.max(max, item.seq), 0);
+        const inheritedFrom = row.inherited_from_branch_id === null ? null : (s().branches ?? []).find((item) => item.branch_id === row.inherited_from_branch_id);
+        if (!scoped || scoped.workspace_id !== row.workspace_id || scoped.owner_user_id !== row.actor_user_id || row.seq !== top + 1
+          || (row.inherited_from_branch_id !== null && (inheritedFrom?.child_session_id !== row.session_id || row.seq !== 1 || row.mode !== "RETROSPECTIVE"))) {
+          throw Object.assign(new Error("evaluation scope outside the target guard"), { code: "23514" });
+        }
         scopes.push(clone(row));
       },
       evaluationScopes: async (sessionId, limit) =>

@@ -99,6 +99,8 @@ import { AiNativeAuthoringInvalidation } from "./authoring.invalidation";
 export const PREVIEW_CREATE_OPERATION_ID = "aiNativePreviewCreateV1";
 /** The newest previews of a scope the latest-request-wins derivation reads. */
 const SCOPE_WINDOW = 50;
+/** S11 wave 5: pages `latestPins` may read (20 × 50 = 1 000 newest TARGET previews of a draft). */
+const PINS_PAGE_LIMIT = 20;
 
 export type PreviewConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_DRAFTS" | "FEATURE_AI_NATIVE_PREVIEW"
   | "AI_NATIVE_PREVIEW_PYTHON" | "AI_NATIVE_PREVIEW_ALLOWANCE" | "AI_NATIVE_ARTIFACT_ROOT">;
@@ -480,10 +482,21 @@ export class AiNativePreviewService {
   async latestPins(scope: PreviewActor, draft: { draft_id: string; source_digest: string }): Promise<DraftPreviewPins | null> {
     if (!this.enabled()) return null;
     return this.store.withActor(scope, "read", async (tx) => {
-      const rows = (await tx.listPreviews(draft.draft_id, "TARGET", null, SCOPE_WINDOW))
-        .filter((row) => row.source_digest === draft.source_digest && row.actor_user_id === scope.actorUserId);
+      // S11 wave 5 (lead, audit A 6.3): page newest-first until both origins are found, so other actors' previews never push the
+      // reader's own out of one window; bounded by PINS_PAGE_LIMIT pages (beyond it the pins read as absent, as before).
+      const found: Partial<Record<"USER" | "AGENT", PreviewRow>> = {};
+      let before: number | null = null;
+      for (let page = 0; page < PINS_PAGE_LIMIT && !(found.USER && found.AGENT); page += 1) {
+        const rows = await tx.listPreviews(draft.draft_id, "TARGET", before, SCOPE_WINDOW);
+        for (const row of rows) {
+          if (row.origin === "VALIDATION" || row.source_digest !== draft.source_digest || row.actor_user_id !== scope.actorUserId) continue;
+          if (!found[row.origin]) found[row.origin] = row;
+        }
+        if (rows.length < SCOPE_WINDOW) break;
+        before = rows[rows.length - 1]!.request_seq;
+      }
       const newest = (origin: "USER" | "AGENT") => {
-        const row = rows.find((item) => item.origin === origin);
+        const row = found[origin];
         return row ? { preview_id: row.preview_id, pins: { ...row.spec.pins } } : null;
       };
       return { USER: newest("USER"), AGENT: newest("AGENT") };

@@ -261,6 +261,9 @@ export const AI_NATIVE_ACTION_REASON_CODES = [
   "AI_NATIVE_REASON_NO_SETTLED_TURN",
   "AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED",
   "AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE",
+  /* S11-F2 (A 3.4): `analysis.find_counterexamples` — no finished episode analysis in the session; its binding is not the session's market pin. */
+  "AI_NATIVE_REASON_NO_EPISODE_ANALYSIS",
+  "AI_NATIVE_REASON_NOT_COMPARABLE",
 ] as const;
 export const AiNativeActionReasonCodeSchema = z.enum(AI_NATIVE_ACTION_REASON_CODES);
 
@@ -330,6 +333,10 @@ export const AiNativeActionIdSchema = z.enum([
   // S11-F1 (01 Edit brief): save a session brief revision against the revision read; a Portal action of a person, never a model tool.
   // Placed after the S11-B5 block and before the S5 block so the S5 tail guard and the S11-B2 send-kind slice hold.
   "brief.save",
+  // S11-F2 (A 3.4, C-M2): `Find counterexamples` on 01 / 02 / 03 — the predicate of a finished episode analysis negated on the same binding;
+  // a Portal action of a person, never a model tool (the model calls `market.find_episodes`). Placed after the S11-F1 block and before the S5
+  // block so the S5 tail guard and the S11-B2 send-kind slice hold.
+  "analysis.find_counterexamples",
   /* S5-B1 (DX-153, DX-154): `experiments.prepare` is also a model tool (DRAFT plans only); the three others are Portal actions of a person. */
   "experiments.prepare",
   "experiments.approve",
@@ -539,6 +546,10 @@ export const AI_NATIVE_ERROR_CODES = [
   // S11-F1 (01 Edit brief): a brief moved since it was read (CAS), a brief save on a session that is not ACTIVE.
   "AI_NATIVE_BRIEF_REVISION_CONFLICT",
   "AI_NATIVE_BRIEF_NOT_WRITABLE",
+  // S11-K2 (A: 5.5): a reply to a question card that expired (no answer in time); nothing is recorded or granted.
+  "AI_NATIVE_INTERACTION_EXPIRED",
+  // S11-F2 (A 3.4): a counterexample scan the session's `analysis.find_counterexamples` affordance would not offer (re-checked at execution).
+  "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -1460,6 +1471,16 @@ export const AiNativeInteractionApprovalSchema = z.object({
   }).strict(),
 }).strict();
 
+/**
+ * S11-K2 (A: 5.5): why and when an AWAITING_USER card expired (it stayed
+ * unanswered for AI_NATIVE_INTERACTION_TTL_MS). The task stops
+ * (`INTERACTION_EXPIRED`), no answer is recorded and nothing is granted.
+ */
+export const AiNativeInteractionExpirySchema = z.object({
+  reason_code: z.literal("INTERACTION_TTL_ELAPSED"),
+  expired_at_utc_ms: UtcMsSchema,
+}).strict();
+
 /** Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it. */
 export const AiNativeInteractionSchema = z.object({
   schema_version: z.literal("ai_native.user_interaction.v1"),
@@ -1470,7 +1491,7 @@ export const AiNativeInteractionSchema = z.object({
   context_revision: RevisionSchema,
   /* S3-B1 (DX-97): `approval` is opened by the server only, never by the bridge, when an analysis exceeds the session allowance. */
   kind: z.enum(["clarification", "suggestion", "approval"]),
-  status: z.enum(["AWAITING_USER", "ANSWERED", "SKIPPED", "SUPERSEDED"]),
+  status: z.enum(["AWAITING_USER", "ANSWERED", "SKIPPED", "SUPERSEDED", /* S11-K2 (A: 5.5): no answer within AI_NATIVE_INTERACTION_TTL_MS */ "EXPIRED"]),
   title: z.string().min(1).max(200),
   questions: z.array(AiNativeInteractionQuestionSchema).min(1).max(5),
   /* S3-B1: an `approval` answered `approve` grants exactly the one analysis it describes (GRANT_ONE_ANALYSIS); nothing else ever grants compute. */
@@ -1480,10 +1501,16 @@ export const AiNativeInteractionSchema = z.object({
   created_at_utc_ms: UtcMsSchema,
   /** S3-B1: present exactly on an `approval`: the estimate of the one analysis it would grant and the allowance it exceeds. */
   approval: AiNativeInteractionApprovalSchema.optional(),
+  /** S11-K2 (A: 5.5): present exactly on an EXPIRED card: why and when it expired (no answer recorded, nothing granted). */
+  expiry: AiNativeInteractionExpirySchema.optional(),
 }).strict().superRefine((value, context) => {
   const approval = value.kind === "approval";
   if (approval !== (value.effect === "GRANT_ONE_ANALYSIS") || approval !== (value.approval !== undefined)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["effect"], message: "only an approval grants one analysis and carries its estimate" });
+  }
+  // S11-K2 (A: 5.5)
+  if ((value.status === "EXPIRED") !== (value.expiry !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["expiry"], message: "expiry is present exactly on an EXPIRED card" });
   }
 });
 
@@ -1707,7 +1734,8 @@ export const AiNativeInteractionRequestedPayloadSchema = z.object({
 export const AiNativeInteractionAnsweredPayloadSchema = z.object({
   interaction_id: AiNativeInteractionIdSchema,
   revision: PositiveRevisionSchema,
-  status: z.enum(["ANSWERED", "SKIPPED"]),
+  /* S11-K2 (A: 5.5): EXPIRED = the card closed with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted). */
+  status: z.enum(["ANSWERED", "SKIPPED", "EXPIRED"]),
   answered_at_utc_ms: UtcMsSchema,
 }).strict();
 
@@ -2374,6 +2402,41 @@ export const AiNativeExposureSchema = z.object({
   }
 });
 
+// S11-K1 (A: §4.2, R2): open hypotheses and rivals of an alpha, projected from its live assessments (stored records with sources and scope).
+/** Why a hypothesis is still open: its evidence is pending or inconclusive, or the assessment is a proposal nobody recorded (never a fact). */
+export const AiNativeOpenHypothesisReasonSchema = z.enum(["EVIDENCE_PENDING", "INCONCLUSIVE", "PROPOSAL_NOT_RECORDED"]);
+/** One open hypothesis: the newest live assessment of a (hypothesis, scope) with every assessment and observation it rests on. */
+export const AiNativeOpenHypothesisSchema = z.object({
+  hypothesis_id: AiNativeAssessmentIdSchema,
+  hypothesis: z.string().min(1).max(2_000),
+  scope: AiNativeRecordScopeSchema,
+  evidence_status: AiNativeAssessmentEvidenceStatusSchema,
+  review_status: AiNativeRecordReviewStatusSchema,
+  open_reason: AiNativeOpenHypothesisReasonSchema,
+  sources: z.object({
+    assessment_ids: z.array(AiNativeAssessmentIdSchema).min(1).max(50),
+    observation_ids: z.array(AiNativeObservationIdSchema).max(64),
+    refs: z.array(AiNativeProfileRefSchema).max(32),
+  }).strict(),
+  author_source: z.enum(["USER", "AGENT"]),
+  created_at_utc_ms: UtcMsSchema,
+}).strict();
+/** One rival of a hypothesis; a supported hypothesis never refutes its rivals, so a rival is UNTESTED until an assessment of its own exists. */
+export const AiNativeRivalSchema = z.object({
+  rival: z.string().min(1).max(2_000),
+  of_hypothesis_id: AiNativeAssessmentIdSchema,
+  scope: AiNativeRecordScopeSchema,
+  state: z.enum(["UNTESTED", "ASSESSED"]),
+  assessed_hypothesis_id: AiNativeAssessmentIdSchema.nullable(),
+  assessed_evidence_status: AiNativeAssessmentEvidenceStatusSchema.nullable(),
+  sources: z.object({ assessment_ids: z.array(AiNativeAssessmentIdSchema).min(1).max(50) }).strict(),
+}).strict().superRefine((value, context) => {
+  if ((value.state === "ASSESSED") !== (value.assessed_hypothesis_id !== null && value.assessed_evidence_status !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "an ASSESSED rival names its assessment and status; an UNTESTED one names neither" });
+  }
+});
+// S11-K1 end
+
 /** The profile projection of one alpha, newest first, at most 50 per list per page. */
 export const AiNativeAlphaProfileSchema = z.object({
   schema_version: z.literal("ai_native.alpha_profile.v1"),
@@ -2395,6 +2458,10 @@ export const AiNativeAlphaProfileSchema = z.object({
   inherited_exposures: z.array(AiNativeExposureUnitSchema).max(64).optional(),
   /* S10-B2 (BR-84): emitted only while FEATURE_AI_NATIVE_READOUT is on. */
   core: AiNativeProfileCoreSchema.optional(),
+  /* S11-K1 (A: §4.2, R2): emitted only while FEATURE_AI_NATIVE_READOUT is on; from the newest 50 assessments (`hypotheses_truncated` when more exist). */
+  open_hypotheses: z.array(AiNativeOpenHypothesisSchema).max(50).optional(),
+  rivals: z.array(AiNativeRivalSchema).max(64).optional(),
+  hypotheses_truncated: z.boolean().optional(),
 }).strict().superRefine((value, context) => {
   if (value.complete && value.continuation !== null) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a continued page is never complete" });
@@ -2512,6 +2579,8 @@ export type AiNativeDecisionState = z.infer<typeof AiNativeDecisionStateSchema>;
 export type AiNativeExposure = z.infer<typeof AiNativeExposureSchema>;
 export type AiNativeExposurePolicy = z.infer<typeof AiNativeExposurePolicySchema>;
 export type AiNativeAlphaProfile = z.infer<typeof AiNativeAlphaProfileSchema>;
+export type AiNativeOpenHypothesis = z.infer<typeof AiNativeOpenHypothesisSchema>; // S11-K1
+export type AiNativeRival = z.infer<typeof AiNativeRivalSchema>; // S11-K1
 export type AiNativeExposurePage = z.infer<typeof AiNativeExposurePageSchema>;
 export type AiNativeObservationCreateRequest = z.infer<typeof AiNativeObservationCreateRequestSchema>;
 export type AiNativeAssessmentCreateRequest = z.infer<typeof AiNativeAssessmentCreateRequestSchema>;
@@ -2739,6 +2808,9 @@ export const AiNativeEpisodeRequestSchema = z.object({
   /** When named, the scan is persisted as an `EPISODES` analysis of that session and counts toward its allowance. */
   session_id: AiNativeSessionIdSchema.optional(),
   idempotency_key: AiNativeIdempotencyKeySchema.optional(),
+  /* S11-F2 (A 3.4): `Find counterexamples` names the finished analysis whose predicate it negates; the server re-checks the
+     `analysis.find_counterexamples` gate on that analysis (same session, terminal, negated predicate, same binding = the session's market pin). */
+  counter_of_analysis_id: AiNativeAnalysisIdSchema.optional(),
 }).strict();
 
 export const AiNativeEpisodeForwardSchema = z.object({
@@ -3073,6 +3145,12 @@ export const AiNativeAnalysisSchema = z.object({
   created_at_utc_ms: UtcMsSchema,
   updated_at_utc_ms: UtcMsSchema,
   etag: z.string().min(1).max(160),
+  /**
+   * S11-K4 (F2 leftover, DX-304): the per-analysis affordances — `analysis.find_counterexamples` on THIS analysis
+   * against the session's market pin (the gate the scan naming `counter_of_analysis_id` re-checks). Optional: a
+   * reader of an older server sees none and offers nothing.
+   */
+  available_actions: z.array(AiNativeActionAffordanceSchema).max(4).optional(),
 }).strict();
 
 export const AiNativeAnalysisCreateRequestSchema = z.object({

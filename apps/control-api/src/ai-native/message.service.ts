@@ -57,6 +57,7 @@ import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
 import { toolsForConfig } from "./gateway/policy"; // S11-B2 (F6-06 / BR-41)
+import { expireInteraction, interactionExpired, interactionTtlMs } from "./gateway/interaction-expiry"; // S11-K2 (A: 5.5)
 import { classifySendAction } from "./gateway/policy"; // S10-C1 (BR-94)
 import { AiNativeTurnWorker } from "./gateway/turn-worker";
 import { newAiNativeId } from "./ids";
@@ -429,12 +430,21 @@ export class AiNativeMessageService {
       const interaction = await tx.lockInteraction(interactionId);
       const task = interaction ? await tx.getTask(interaction.task_id) : null;
       if (!interaction || !task) throw AiNativeError.notFound("AI_NATIVE_INTERACTION_NOT_FOUND");
+      // S11-K2 (A: 5.5): an expired card is its own typed refusal; nothing is recorded.
+      if (interaction.status === "EXPIRED") throw interactionExpiredError();
       if (interaction.status !== "AWAITING_USER" || request.revision !== interaction.revision || task.state !== "WAITING_INPUT") {
         throw new AiNativeError("AI_NATIVE_INTERACTION_SUPERSEDED", "This question was already answered or replaced; open the current one.", 409);
       }
+      const now = this.clock.now(); // S11-K2 (A: 5.5): read before the TTL check (was after the answer validation)
+      // S11-K2 (A: 5.5): past its TTL (the sweep has not run yet): expire it in this unit, then refuse 409 after the commit.
+      const ttlMs = interactionTtlMs(this.config as unknown as Readonly<Record<string, unknown>>);
+      if (interactionExpired(interaction, now, ttlMs)) {
+        const expiredNow = await expireInteraction(tx, interaction, now, ttlMs);
+        const appended = await tx.appendEvents(session.session_id, expiredNow.drafts, now);
+        return { result: null, events: appended.map(toPublicEvent), continued: false, sessionId: session.session_id, expired: expiredNow.releaseAttemptId ?? "" };
+      }
       const card = toPublicInteraction(interaction);
       validateAnswers(card, request.answers ?? [], request.skipped);
-      const now = this.clock.now();
       const status = request.skipped ? "SKIPPED" as const : "ANSWERED" as const;
       if (interaction.kind === "APPROVAL") {
         // S3-B1 (DX-97): an approval answer grants (approve) or refuses (deny) exactly one analysis; no model continuation follows.
@@ -525,10 +535,15 @@ export class AiNativeMessageService {
       return { result, events: appended.map(toPublicEvent), continued: true, approval: false, sessionId: session.session_id };
     });
     this.fanout.publish(outcome.sessionId, outcome.events);
+    // S11-K2 (A: 5.5): the card expired in this unit (committed); release a held provider turn, then refuse typed.
+    if ("expired" in outcome && typeof outcome.expired === "string") {
+      if (outcome.expired !== "") await Promise.resolve((this.gateway as Partial<Pick<AgentGateway, "releaseExpired">>).releaseExpired?.(outcome.expired)).catch(() => undefined);
+      throw interactionExpiredError();
+    }
     if (outcome.continued) this.worker.kick();
     // S3-B1: after the approval answer committed, the handler creates the one approved analysis (deny creates nothing).
     if ("approval" in outcome && outcome.approval && this.approvals) await this.approvals.onApprovalAnswered(interactionId).catch(() => undefined);
-    return outcome.result;
+    return outcome.result as AiNativeInteractionReplyResult; // S11-K2: null only on the expired path, which threw above
   }
 
   private async supersedeWaitingTask(tx: AiNativeTx, task: TaskRow, now: number): Promise<EventDraft[]> {
@@ -565,4 +580,9 @@ export function validateAnswers(card: AiNativeInteraction, answers: readonly AiN
   for (const question of card.questions) {
     if (question.required && !answers.some((answer) => answer.question_id === question.id)) invalid("A required question has no answer.");
   }
+}
+
+/** S11-K2 (A: 5.5): the reply refusal of an expired question card. */
+function interactionExpiredError(): AiNativeError {
+  return new AiNativeError("AI_NATIVE_INTERACTION_EXPIRED", "This question expired without an answer; nothing was recorded. Send a new message to continue.", 409);
 }

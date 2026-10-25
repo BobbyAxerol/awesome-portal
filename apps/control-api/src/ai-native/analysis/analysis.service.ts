@@ -90,6 +90,11 @@ import {
   effectiveScope,
   requestedWindow,
 } from "../context/cutoff";
+// S11-F2 (A 3.4): `analysis.find_counterexamples` published on the snapshot and re-checked on the scan that names its analysis.
+import type { AiNativeActionAffordance, AiNativeContextRef } from "../session.contract";
+import type { AiNativeAnalysisStatus } from "../session.contract"; // S11-K4
+import { counterexampleAffordance, counterexampleCandidate, counterexampleGate, counterexampleRefusal, type CounterexampleCandidate } from "./counterexamples.logic";
+// end S11-F2
 
 export const ANALYSIS_CREATE_OPERATION_ID = "aiNativeAnalysisCreateV1";
 export const ANALYSIS_RERUN_OPERATION_ID = "aiNativeAnalysisRerunV1";
@@ -406,6 +411,23 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       parameters: { predicate: request.predicate, overlap_policy: request.overlap_policy, horizon_bars: request.horizon_bars ?? null },
     });
     const sessionId = request.session_id ?? null;
+    // S11-F2 (A 3.4, DX-304): a counterexample scan re-checks the `analysis.find_counterexamples` gate on the analysis it names, before any scan.
+    const counterOf = request.counter_of_analysis_id;
+    if (counterOf !== undefined) {
+      if (!sessionId) throw invalid("A counterexample scan names the session of the analysis it negates.");
+      await this.store.withActor(actor, "read", async (tx) => {
+        const facts = await tx.sessionFacts(sessionId);
+        if (!facts || facts.owner_user_id !== actor.actorUserId || facts.workspace_id !== actor.workspaceId) throw analysisNotReadable();
+        const row = await tx.getAnalysis(counterOf);
+        if (!row || row.session_id !== sessionId || row.workspace_id !== actor.workspaceId || isPreviewAnalysis(row)) throw analysisNotReadable();
+        const [candidate] = await this.counterexampleCandidates(tx, [row]);
+        const refusal = candidate
+          ? counterexampleRefusal({ candidate, pins: facts.pinned_refs, predicate: request.predicate, bindingRef })
+          : { message: `AI_NATIVE_REASON_NO_EPISODE_ANALYSIS · ${counterOf} has no attempt yet · nothing was scanned.` };
+        if (refusal) throw new AiNativeError("AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED", refusal.message, 409);
+      });
+    }
+    // end S11-F2
     let usage: AllowanceUsage | null = null;
     if (sessionId) {
       usage = await this.store.withActor(actor, "read", async (tx) => {
@@ -601,6 +623,34 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       return null;
     }
   }
+
+  // S11-F2 (A 3.4)
+  /** The `analysis.find_counterexamples` affordance of the session (newest negatable analysis vs the snapshot's market pin); null when off. */
+  async counterexamples(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number,
+    pins: readonly AiNativeContextRef[]): Promise<AiNativeActionAffordance | null> {
+    if (!this.enabled()) return null;
+    try {
+      const candidate = await this.store.withActor({ actorUserId, workspaceId }, "read", async (tx) => {
+        const rows = (await tx.listAnalyses(sessionId, null, ANALYSIS_LIST_PAGE)).filter((row) => !isPreviewAnalysis(row));
+        return counterexampleCandidate(await this.counterexampleCandidates(tx, rows));
+      });
+      return counterexampleAffordance(counterexampleGate(candidate, pins), contextRevision);
+    } catch {
+      // The snapshot never fails because the analysis store is unavailable; the row is simply absent.
+      return null;
+    }
+  }
+
+  /** Newest-first rows with the status of their newest attempt (a row with no attempt is left out). */
+  private async counterexampleCandidates(tx: AiNativeAnalysisTx, rows: readonly AnalysisRow[]): Promise<CounterexampleCandidate[]> {
+    if (rows.length === 0) return [];
+    const latest = [...latestStates(await tx.attemptStates(rows.map((row) => row.analysis_id))).values()];
+    return rows.flatMap((row) => {
+      const current = latest.filter((state) => state.analysis_id === row.analysis_id).sort((a, b) => b.ordinal - a.ordinal)[0];
+      return current ? [{ analysis_id: row.analysis_id, binding_ref: row.binding_ref, status: current.status, spec: row.spec }] : [];
+    });
+  }
+  // end S11-F2
 
   // ------------------------------------------------------------ S10-B1 cancel
 
@@ -986,9 +1036,22 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       created_at_utc_ms: analysis.created_at_utc_ms,
       updated_at_utc_ms: updated,
     };
-    const etag = `W/"aian_${sha256Digest([analysis.analysis_id, states.length, manifests.length, attempts.map((item) => [item.status, item.queue_position])]).slice(7, 47)}"`;
-    return { ...body, etag };
+    // S11-K4 (F2 leftover, DX-304): `analysis.find_counterexamples` on this analysis, the gate `episodes()` re-checks for `counter_of_analysis_id`.
+    const actions = await this.analysisActions(tx, analysis, latest.status);
+    const etag = `W/"aian_${sha256Digest([analysis.analysis_id, states.length, manifests.length, attempts.map((item) => [item.status, item.queue_position]),
+      ...(actions ? [actions.map((item) => [item.action_id, item.enabled, item.reason_code, item.target_ref, item.context_revision])] : [])]).slice(7, 47)}"`;
+    return { ...body, ...(actions ? { available_actions: actions } : {}), etag };
   }
+
+  // S11-K4 (F2 leftover)
+  /** The per-analysis rows (analysis flag on): this analysis as the counterexample candidate, gated by the session's market pin. */
+  private async analysisActions(tx: AiNativeAnalysisTx, analysis: AnalysisRow, status: AiNativeAnalysisStatus): Promise<AiNativeActionAffordance[] | null> {
+    if (!this.enabled()) return null;
+    const facts = await tx.sessionFacts(analysis.session_id);
+    const candidate: CounterexampleCandidate = { analysis_id: analysis.analysis_id, binding_ref: analysis.binding_ref, status, spec: analysis.spec };
+    return [counterexampleAffordance(counterexampleGate(candidate, facts?.pinned_refs ?? []), facts?.context_revision ?? 0)];
+  }
+  // end S11-K4
 
   private manifestOf(row: ArtifactManifestRow): AiNativeArtifactManifest {
     const inlineCount = row.inline_rows?.length ?? 0;

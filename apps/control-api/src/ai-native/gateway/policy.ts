@@ -63,6 +63,8 @@ import {
 } from "../memory/memory.tools.args";
 import type { TaskKind } from "../session.store";
 import { ReadRunProgressArgumentsSchema } from "./read-tools-3.args"; // S10-C1 (BR-27)
+import { ResearchDiagnoseArgumentsSchema } from "./diagnose.args"; // S11-K1 (A: §4.2, R1)
+import { REPORT_READ_HAS_SIDE_EFFECT_MESSAGE, sideEffectReadOffered, sideEffectReadRefused } from "./side-effect-reads"; // S11-K2 (A: 7.3c)
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
 export type PolicyEffectClass =
@@ -435,6 +437,15 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments_schema_ref: "ai_native.tool.read_run_progress.args.v1",
     request_summary: "Read the console lines or the Run Library sparkline of a pinned run; live progress state is not read",
   },
+  // S11-K1 (A: §4.2, R1): the research reasoning pipeline as a read; offered to context v1 ANALYSIS / EXPERIMENT / REVIEW subsets only.
+  {
+    name: "research.diagnose",
+    effect_class: "READ_AUTHORIZED",
+    task_kinds: ["ANALYSIS", "EXPERIMENT", "REVIEW"],
+    arguments: ResearchDiagnoseArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.research_diagnose.args.v1",
+    request_summary: "Plan one diagnostic question about a pinned alpha: scope, retrieval steps with failed and rejected runs, comparability and the stored hypotheses' evidence; nothing is recorded or run",
+  },
 ]);
 
 export type ToolCheck =
@@ -478,8 +489,17 @@ export function checkToolCall(
   return { ok: true, tool, arguments: parsed.data as Record<string, unknown> };
 }
 
-/** The tool subset offered to the model for a mode (stable order for the context plan). */
+/**
+ * The tool subset offered to the model for a mode (stable order for the context plan). S11-K1: this is the ANX-01
+ * catalog, so it never holds a context-v1-only tool (`withoutContextV1Only`); the v1 task subsets start from
+ * `catalogForMode`.
+ */
 export function toolsForMode(mode: AiNativeSessionMode, /* S7-B1 (DX-204) */ taskKind: TaskKind | null = null): ToolDefinition[] {
+  return withoutContextV1Only(catalogForMode(mode, taskKind)); // S11-K1
+}
+
+/** S11-K1: catalog ∩ mode matrix ∩ tool modes ∩ tool task kinds (the S7-B1 `toolsForMode` body), context-v1-only tools included. */
+export function catalogForMode(mode: AiNativeSessionMode, taskKind: TaskKind | null): ToolDefinition[] {
   return AI_NATIVE_TOOL_CATALOG.filter((tool) => modelMayInvoke(tool.effect_class, mode).allowed && (tool.modes === undefined || tool.modes.includes(mode))
     && (tool.task_kinds === undefined || (taskKind !== null && tool.task_kinds.includes(taskKind))));
 }
@@ -514,6 +534,7 @@ const TOOL_FLAGS: Readonly<Record<string, readonly SubsetFlag[]>> = Object.freez
   "profiles.read": ["FEATURE_AI_NATIVE_READOUT"],
   "readouts.read": ["FEATURE_AI_NATIVE_READOUT"],
   "research.read_run_progress": ["FEATURE_AI_NATIVE_CONTEXT_V1"], // S10-C1 (BR-27)
+  "research.diagnose": ["FEATURE_AI_NATIVE_CONTEXT_V1", "FEATURE_AI_NATIVE_READOUT"], // S11-K1 (R1): the profile and readout it reads need the readout flag
 });
 
 const RESEARCH_READS = [
@@ -522,6 +543,7 @@ const RESEARCH_READS = [
   "research.read_replay", "research.read_series", "research.read_compare", "research.read_lineage", "research.read_report",
   "research.read_release_candidate", "research.search_lexical",
   /* S10-C1 (BR-27) */ "research.read_run_progress",
+  /* S11-K1 (R1): offered by task_kinds to ANALYSIS / EXPERIMENT only among these kinds */ "research.diagnose",
 ] as const;
 const MEMORY_READS_AND_PROPOSALS = ["profiles.read", "readouts.read", "observations.propose", "decisions.propose"] as const;
 
@@ -538,7 +560,8 @@ const TASK_ALLOWLIST: Readonly<Record<TaskKind, "ALL" | readonly string[]>> = Ob
     "preview.request", "authoring.read_validation"],
   EXPERIMENT: [...RESEARCH_READS, ...MEMORY_READS_AND_PROPOSALS, "draft.read", "experiments.prepare", "experiments.read", "experiments.steer",
     "experiments.review_remaining"],
-  REVIEW: ["readouts.read", "profiles.read", "research.read_evidence", "research.read_run_spec", "research.read_compare", "experiments.read", "reviews.submit"],
+  REVIEW: ["readouts.read", "profiles.read", "research.read_evidence", "research.read_run_spec", "research.read_compare", "experiments.read", "reviews.submit",
+    /* S11-K1 (R1): scope-only like the rest (pinned alpha, profile and readout of this session) */ "research.diagnose"],
 });
 
 function flagsOn(tool: ToolDefinition, flags: ToolSubsetFlags): boolean {
@@ -552,7 +575,8 @@ function flagsOn(tool: ToolDefinition, flags: ToolSubsetFlags): boolean {
  */
 export function toolsForTask(kind: TaskKind, mode: AiNativeSessionMode, flags: ToolSubsetFlags): ToolDefinition[] {
   const allow = TASK_ALLOWLIST[kind];
-  return toolsForMode(mode, kind).filter((tool) => (allow === "ALL" || allow.includes(tool.name)) && flagsOn(tool, flags));
+  return catalogForMode(mode, kind).filter((tool) => (allow === "ALL" || allow.includes(tool.name)) && flagsOn(tool, flags) // S11-K1: from the full catalog
+    && /* S11-K2 (A: 7.3c, BR-21) */ sideEffectReadOffered(tool.name, flags as Readonly<Record<string, unknown>>));
 }
 
 /** `tool_catalog:<kind>:<digest16>` (DX-215; `:` instead of `@`, which neither the bridge ref pattern nor `AiNativeRefSchema` admits). */
@@ -613,14 +637,41 @@ const ANX01_CONFIG_TOOLS: Readonly<Record<string, SubsetFlag>> = Object.freeze({
 export function toolsForConfig(mode: AiNativeSessionMode, flags: Readonly<Record<string, unknown>>, taskKind: TaskKind | null = null): ToolDefinition[] {
   return toolsForMode(mode, taskKind).filter((tool) => {
     const flag = ANX01_CONFIG_TOOLS[tool.name];
-    return flag === undefined || flags[flag] !== "false";
+    return (flag === undefined || flags[flag] !== "false") && /* S11-K2 (A: 7.3c, BR-21) */ sideEffectReadOffered(tool.name, flags);
   });
 }
 
 /** The tool lists an ANX-01 plan may have been compiled with, for the materializer's digest match (S8-B2 `attemptTools`). */
 export function anx01ToolCandidates(mode: AiNativeSessionMode, taskKind: TaskKind): ToolDefinition[][] {
   const off = { FEATURE_AI_NATIVE_ANALYSIS: "false" };
-  return [toolsForMode(mode), toolsForMode(mode, taskKind), toolsForConfig(mode, off), toolsForConfig(mode, off, taskKind)];
+  // S11-K2 (A: 7.3c, BR-21): + the lists of a REAL-reader deployment (no research.read_report), with and without the analysis tools.
+  const real = [{ FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" }, { FEATURE_AI_NATIVE_ANALYSIS: "false", FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" }];
+  return [toolsForMode(mode), toolsForMode(mode, taskKind), toolsForConfig(mode, off), toolsForConfig(mode, off, taskKind),
+    ...real.flatMap((flags) => [toolsForConfig(mode, flags), toolsForConfig(mode, flags, taskKind)])];
+}
+
+// ------------------------------------------------------------ S11-K1 (A: §4.2, R1)
+
+/**
+ * The tools added for context v1 task subsets only (every flag list naming FEATURE_AI_NATIVE_CONTEXT_V1). The ANX-01
+ * catalog (`toolsForMode`, so `toolsForConfig`, the review fallback and the materializer's ANX-01 candidates) leaves
+ * them out, so a v0 catalog stays the list it was; `research.read_run_progress` was already out of every v0 compile
+ * (null task kind).
+ */
+export function withoutContextV1Only(tools: readonly ToolDefinition[]): ToolDefinition[] {
+  return tools.filter((tool) => !(TOOL_FLAGS[tool.name] ?? []).includes("FEATURE_AI_NATIVE_CONTEXT_V1"));
+}
+
+/**
+ * Whether a task kind's subset may offer a catalog tool (catalog ∩ task-kind allowlist ∩ the tool's task kinds), the
+ * part of DX-215 that does not depend on the deployment flags; `research.diagnose` marks its plan steps with it. The
+ * gateway still decides every call (recorded subset, flags, mode).
+ */
+export function toolOfferedInTask(kind: TaskKind | null, name: string): boolean {
+  const tool = AI_NATIVE_TOOL_CATALOG.find((entry) => entry.name === name);
+  if (!tool || kind === null) return false;
+  const allow = TASK_ALLOWLIST[kind];
+  return (allow === "ALL" || allow.includes(name)) && (tool.task_kinds === undefined || tool.task_kinds.includes(kind));
 }
 
 // ------------------------------------------------------------ S10-C1 (BR-94) send action → task kind
@@ -809,4 +860,19 @@ export function availableActions(input: AffordanceInput): AiNativeActionAffordan
     });
   }
   return actions;
+}
+
+// ------------------------------------------------------------ S11-K2 (A: 7.3c, BR-21) reads with an upstream side effect
+
+/**
+ * The gateway rule of `side-effect-reads.ts`: a read tool whose REAL read can
+ * write (`research.read_report`, BR-21) is refused DENIED with its typed
+ * reason before anything runs, unless the deployment binds the FIXTURE
+ * readers. `null` flags (a wiring without config) is refused too.
+ */
+export function checkToolSideEffect(check: ToolCheck, flags: Readonly<Record<string, unknown>> | null): ToolCheck {
+  if (!check.ok) return check;
+  const refused = sideEffectReadRefused(check.tool.name, flags);
+  if (!refused) return check;
+  return { ok: false, outcome: "DENIED", failure_code: refused.reason_code, message_safe: REPORT_READ_HAS_SIDE_EFFECT_MESSAGE };
 }

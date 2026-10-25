@@ -131,4 +131,11 @@ export interface AiNativeTaskStopHook {
 
 export interface AiNativeComputeAxisReader {
   axis(actorUserId: string, workspaceId: string, sessionId: string): Promise<import("../session.contract").AiNativeComputeAxis | null>;
+  /**
+   * S11-F2 (A 3.4): the `analysis.find_counterexamples` affordance of the session (the newest finished analysis with a negatable predicate,
+   * checked against the snapshot's market pin); null when the analysis flag is off or the store is unreadable. Optional: readers without it
+   * publish nothing.
+   */
+  counterexamples?(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number,
+    pins: readonly import("../session.contract").AiNativeContextRef[]): Promise<import("../session.contract").AiNativeActionAffordance | null>;
 }

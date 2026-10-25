@@ -73,6 +73,7 @@ import {
 } from "./read-tools-2.args";
 import type { ToolReaderResolver, ToolRegistryEntry } from "./tool-registry";
 import { ToolFailure, ToolReadFailure, ToolRefusal, type ToolExecutionContext, type ToolExecutionOutput } from "./tools";
+import { REPORT_READ_HAS_SIDE_EFFECT, REPORT_READ_HAS_SIDE_EFFECT_MESSAGE } from "./side-effect-reads"; // S11-K2 (A: 7.3c)
 
 export const READ_CONTINUATION_INVALID_MESSAGE = "This continuation does not belong to this read; start again without it.";
 export const PAIR_NOT_PINNED_MESSAGE = "Pin both runs in Context before comparing them.";
@@ -600,6 +601,9 @@ async function readLineage(raw: Record<string, unknown>, context: ToolExecutionC
 async function readReport(raw: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const args = raw as ReadReportArguments;
   const tool = "research.read_report";
+  // S11-K2 (A: 7.3c, BR-21): a REAL report read may repair a missing report upstream (a write); refused without calling the reader.
+  const bound = readers.get<{ kind?: unknown }>(AI_NATIVE_REPORT_READER);
+  if (bound && bound.kind !== "FIXTURE") throw new ToolRefusal(REPORT_READ_HAS_SIDE_EFFECT, REPORT_READ_HAS_SIDE_EFFECT_MESSAGE);
   const state = continuationOf(args.continuation, { tool, ref: args.run_id, view: "REPORT" });
   const read = await readThrough<AiNativeReportReader, ReaderPage>(readers, AI_NATIVE_REPORT_READER, context,
     { operation_id: "researchReportDetailGetV1", group: "reports_artifacts_metadata", source_kind: "REAL", ref: { run_id: args.run_id } },

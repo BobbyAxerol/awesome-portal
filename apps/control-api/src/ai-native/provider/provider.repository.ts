@@ -235,6 +235,15 @@ export function providerStatements(client: PoolClient): AiNativeProviderTx {
          ORDER BY created_at_utc_ms DESC, invalidation_id DESC LIMIT 1`, [workspaceId, actorUserId]);
       return rows[0] ? invalidationFromDb(rows[0] as Record<string, unknown>) : null;
     },
+    // S11-K3 (C-L6): order-independent key — the row count of an append-only table (no DELETE grant) and the greatest id.
+    // A row from a replica whose clock is behind still changes the count, so every instance re-reads at once.
+    cacheInvalidationKey: async (workspaceId, actorUserId) => {
+      const { rows } = await client.query(
+        `SELECT count(*)::text AS n, max(invalidation_id) AS id FROM ai_native.provider_cache_invalidations WHERE workspace_id = $1 AND actor_user_id = $2`,
+        [workspaceId, actorUserId]);
+      const row = rows[0] as { n: string; id: string | null } | undefined;
+      return !row || row.n === "0" || row.id === null ? null : `${row.n}:${row.id}`;
+    },
   };
 }
 

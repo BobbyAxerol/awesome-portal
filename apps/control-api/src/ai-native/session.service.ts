@@ -266,6 +266,11 @@ export class AiNativeSessionService {
     // S3-B1: the compute axis is read after the session transaction (its own store); it never fails the snapshot.
     const compute = this.compute ? await this.compute.axis(actor.actorUserId, body.workspace_id, sessionId) : null;
     if (compute) body.axes = { ...body.axes, compute };
+    // S11-F2 (A 3.4, C-M2): `analysis.find_counterexamples` from the analysis reader (analysis off or no reader → the snapshot as before).
+    const counterexamples = this.compute?.counterexamples
+      ? await this.compute.counterexamples(actor.actorUserId, body.workspace_id, sessionId, body.context.revision, body.context.pinned_refs)
+      : null;
+    if (counterexamples) body.available_actions = [...body.available_actions, counterexamples].slice(0, 64);
     // S4-B1: read after the session transaction (its own store); it never fails the snapshot.
     const authoring = this.draftAxis
       ? await this.draftAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.pinned_refs, body.context.revision)
@@ -315,7 +320,8 @@ export class AiNativeSessionService {
         ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : []),
         ...(persisted ? [{ persisted_selection: persisted }] : []), // S10-B1 (BR-78)
         ...(sendKinds ? [{ send_kinds: sendKinds }] : []), // S11-B2 (BR-114)
-        ...(effort ? [{ effort_level: effort }] : [])]), // S11-F1
+        ...(effort ? [{ effort_level: effort }] : []), // S11-F1
+        ...(counterexamples ? [{ counterexamples }] : [])]), // S11-F2
     };
   }
 

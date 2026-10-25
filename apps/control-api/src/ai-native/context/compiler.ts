@@ -79,6 +79,8 @@ export interface ContextCompileInput {
   uiSelection?: { ref_kind: "UI_SELECTION"; view_context_id: string; experiment_id: string; node_id: string | null; seq: number };
   /* S11-E1 (C1 leftover, A: §4.4): the admitted context items of the task (attachments, ids only in V1), current task data; absent / empty → the block as before. */
   contextItems?: readonly DeliveredContextItem[];
+  /* S11-K1 (A: §4.3, R3): the versioned alpha / branch context block (`alpha_context:v1:<digest16>`), pinned reference data after the manifest; absent → the plan as before. */
+  alphaContext?: CompileSkillEntry;
 }
 
 export interface CompiledContext {
@@ -171,6 +173,16 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
       sensitivity: "WORKSPACE_PRIVATE",
       acl_scope_ref: "workspace_scope",
     },
+    // S11-K1 (R3): the alpha / branch context (brief, approved core, accepted decisions, open hypothesis ids, branch, scope), the owner's data.
+    ...(input.alphaContext ? [{
+      ref: input.alphaContext.ref,
+      kind: "UNTRUSTED_REFERENCE_DATA" as const,
+      stability: "PINNED_REVISION" as const,
+      digest: input.alphaContext.digest,
+      token_estimate: estimateTokens(input.alphaContext.chars),
+      sensitivity: "USER_PRIVATE" as const,
+      acl_scope_ref: "workspace_scope",
+    }] : []),
     // S7-B2 (DX-216): the latest COMPACTION as pinned reference data (untrusted, ids only), after the manifest block.
     ...(input.compaction ? [{
       ref: input.compaction.ref,

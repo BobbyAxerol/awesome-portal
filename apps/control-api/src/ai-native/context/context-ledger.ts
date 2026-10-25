@@ -33,13 +33,16 @@ import type { ComposedPackSet } from "./packs/loader";
 import type { AiNativeRuntimeRoute } from "./packs/skills";
 // S11-E1 (C1 leftover): the delivered context items (type only; context-items imports the admission rule from here).
 import type { DeliveredContextItem } from "./context-items";
+// S11-K1 (R3): the alpha / branch context block (type and ref prefix; alpha-context imports the admission rule from here).
+import { ALPHA_CONTEXT_REF_PREFIX, type AlphaContextFacts } from "./alpha-context";
 
 export const CONTEXT_LEDGER_SCHEMA_VERSION = "ai_native.context_ledger.v1";
 /** The estimate budget of one compiled plan (chars / 4); over it the ledger says so (the compiler already bounds turns). */
 export const AI_NATIVE_CONTEXT_BUDGET_TOKENS = 32_000;
 
 export type ContextTrust = "TRUSTED_POLICY" | "TRUSTED_RUNTIME" | "APPROVED_SKILL" | "UNTRUSTED_DATA" | "CURRENT_TASK";
-export type ContextInclusion = "CORE_POLICY" | "TASK_TOOL_SUBSET" | "RUNTIME_ROUTE" | "SKILL_SELECTED" | "SCOPE_RULE" | "PINNED_MANIFEST" | "COMPACTION" | "CURRENT_TASK";
+export type ContextInclusion = "CORE_POLICY" | "TASK_TOOL_SUBSET" | "RUNTIME_ROUTE" | "SKILL_SELECTED" | "SCOPE_RULE" | "PINNED_MANIFEST" | "COMPACTION" | "CURRENT_TASK"
+  | /* S11-K1 (R3) */ "ALPHA_CONTEXT";
 export type ContextExclusion =
   | "OUT_OF_RETAINED_BUDGET"
   | "COVERED_BY_COMPACTION"
@@ -58,7 +61,9 @@ export interface ContextLedgerEntry {
   cutoff: "NOT_TIME_INDEXED" | "IDS_ONLY" | "SCOPE_RULE";
   inclusion: ContextInclusion;
   token_estimate: number;
-  depends_on: { context_revision?: number; pack_version?: string; checkpoint_id?: string; scope_seq?: number };
+  depends_on: { context_revision?: number; pack_version?: string; checkpoint_id?: string; scope_seq?: number;
+    /* S11-K1 (R3): the revisions the alpha / branch context block was built from. */
+    brief_seq?: number | null; core_revisions?: string[]; profile_revisions?: string[]; branch_id?: string | null };
 }
 
 export interface ContextLedgerExclusion {
@@ -74,7 +79,9 @@ export interface ContextLedger {
   scope: { mode: EvaluationScopeMode; scope_id: string | null; seq: number; causal: boolean; rule: typeof AI_NATIVE_CUTOFF_RULE };
   entries: ContextLedgerEntry[];
   exclusions: ContextLedgerExclusion[];
-  budget: { limit_tokens: number; total_tokens: number; over_budget: boolean; method: "CHARS_DIV_4"; estimate: true };
+  budget: { limit_tokens: number; total_tokens: number; over_budget: boolean; method: "CHARS_DIV_4"; estimate: true;
+    /* S11-K1 (audit 5.3): the versioned ref naming the budget authorities (`budget-ref.ts`); absent on a ledger built without it. */
+    budget_ref?: string };
 }
 
 export interface ContextLedgerInput {
@@ -96,6 +103,9 @@ export interface ContextLedgerInput {
   budgetTokens?: number;
   /* S11-E1 (C1 leftover, A: §4.4): the task's context items after the causal admission rule (delivered in the current task block, refused as exclusions). */
   contextItems?: { delivered: readonly DeliveredContextItem[]; exclusions: readonly ContextLedgerExclusion[] };
+  /* S11-K1 (R3, audit 5.3): the alpha / branch context facts and the texts the causal rule refused; the budget ref. */
+  alphaContext?: { facts: AlphaContextFacts; exclusions: readonly ContextLedgerExclusion[] };
+  budgetRef?: string;
 }
 
 /** The version a pack ref ends with (`core-policy:0.2.0`, `skill:<name>:1.0.0`). */
@@ -119,6 +129,13 @@ function entryOf(block: ContextDeliveryPlanV1["blocks"][number], input: ContextL
         ? { ...base, trust: "APPROVED_SKILL", cutoff: "SCOPE_RULE", inclusion: "SCOPE_RULE", depends_on: { pack_version: versionOf(block.ref), scope_seq: input.scope.seq } }
         : { ...base, trust: "APPROVED_SKILL", cutoff: "NOT_TIME_INDEXED", inclusion: "SKILL_SELECTED", depends_on: { pack_version: versionOf(block.ref) } };
     case "UNTRUSTED_REFERENCE_DATA":
+      // S11-K1 (R3): the alpha / branch context: the owner's notes and ids, under the causal rule, with the revisions it was built from.
+      if (block.ref.startsWith(ALPHA_CONTEXT_REF_PREFIX)) {
+        const facts = input.alphaContext?.facts;
+        return { ...base, trust: "UNTRUSTED_DATA", cutoff: "SCOPE_RULE", inclusion: "ALPHA_CONTEXT", depends_on: { scope_seq: facts?.scope_seq ?? input.scope.seq,
+          brief_seq: facts?.brief_seq ?? null, core_revisions: [...(facts?.core_revisions ?? [])], profile_revisions: [...(facts?.profile_revisions ?? [])],
+          branch_id: facts?.branch_id ?? null } };
+      }
       return block.ref.startsWith("compaction:")
         ? { ...base, trust: "UNTRUSTED_DATA", cutoff: "IDS_ONLY", inclusion: "COMPACTION", depends_on: { checkpoint_id: block.ref.slice("compaction:".length) } }
         : { ...base, trust: "UNTRUSTED_DATA", cutoff: "IDS_ONLY", inclusion: "PINNED_MANIFEST", depends_on: { context_revision: input.contextRevision } };
@@ -144,6 +161,7 @@ export function contextLedger(input: ContextLedgerInput): ContextLedger {
   if (input.taskKind === "AUTHORING" && input.route === null) exclusions.push({ source: "RUNTIME_PACK", ref: null, reason: "NO_ADMITTED_RUNTIME_ROUTE", count: 1 });
   if (input.compaction.alpha_switched) exclusions.push({ source: "COMPACTION", ref: input.compaction.checkpoint_id, reason: "ALPHA_SWITCHED_PRIVATE_STATE", count: 1 });
   for (const exclusion of input.contextItems?.exclusions ?? []) exclusions.push({ ...exclusion }); // S11-E1 (C1 leftover): refused context items
+  for (const exclusion of input.alphaContext?.exclusions ?? []) exclusions.push({ ...exclusion }); // S11-K1 (R3): alpha context texts the causal rule refused
   const total = entries.reduce((sum, entry) => sum + entry.token_estimate, 0);
   const limit = input.budgetTokens ?? AI_NATIVE_CONTEXT_BUDGET_TOKENS;
   return {
@@ -152,7 +170,8 @@ export function contextLedger(input: ContextLedgerInput): ContextLedger {
     scope: { ...input.scope, rule: AI_NATIVE_CUTOFF_RULE },
     entries,
     exclusions,
-    budget: { limit_tokens: limit, total_tokens: total, over_budget: total > limit, method: "CHARS_DIV_4", estimate: true },
+    budget: { limit_tokens: limit, total_tokens: total, over_budget: total > limit, method: "CHARS_DIV_4", estimate: true,
+      ...(input.budgetRef ? { budget_ref: input.budgetRef } : {}) }, // S11-K1 (audit 5.3)
   };
 }
 

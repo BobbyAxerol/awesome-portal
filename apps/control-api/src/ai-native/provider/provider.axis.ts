@@ -25,6 +25,8 @@ import type {
   AiNativeProviderAxis,
 } from "../session.contract";
 import { AiNativeCapabilityService, type CapabilityRead } from "./capability.service";
+import { sendBlockedByEgress } from "./capability.service"; // S11-K3 (C-L5)
+import { AI_NATIVE_SEND_ACTIONS } from "../session.contract"; // S11-K3 (C-L5)
 import { EGRESS_CLASSES, type EgressClassRules } from "./egress";
 import { classesOfPlan } from "./egress-classes";
 import { validConsentsOf } from "./gateway-hooks";
@@ -149,10 +151,17 @@ export class AiNativeProviderAxisService implements AiNativeProviderAxisReader {
     ];
     const attention: AiNativePendingAttention[] = missing.length > 0 && axis.model_profile_ref ? [{ kind: "EGRESS_CONSENT", ref: axis.model_profile_ref }] : [];
 
+    // S11-K3 (C-L5, DX-304): a send that `prepare` would refuse because no egress policy names the profile is not offered.
+    const egressBlocked = memo && selection ? sendBlockedByEgress(memo, selection, this.capabilities.policy) : null;
     const authRevoked = facts.attempt?.status === "FAILED" && facts.attempt.terminal_reason === "AUTH_REVOKED";
     const retryTurn = facts.agentTurn?.turn_id ?? null;
     const adjust = (list: AiNativeActionAffordance[]): AiNativeActionAffordance[] => {
       const out = list.map((action) => {
+        // S11-K3 (C-L5): re-checked at prepare (the same verdict); the reason names the missing policy, nothing else changes.
+        if (egressBlocked && action.enabled && (AI_NATIVE_SEND_ACTIONS as readonly string[]).includes(action.action_id)) {
+          return { ...action, enabled: false, reason_code: "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED" as const,
+            reason_detail: `no egress policy is configured for ${egressBlocked}; nothing may leave the workspace` };
+        }
         if (action.action_id !== "turns.retry") return action;
         if (authRevoked) return { ...action, enabled: false, reason_code: "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED" as const, reason_detail: "reconnect the provider account first" };
         if (missing.length > 0) return { ...action, enabled: false, reason_code: "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED" as const, reason_detail: `allow ${missing.join(", ")} first` };

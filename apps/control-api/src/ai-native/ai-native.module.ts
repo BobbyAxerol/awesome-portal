@@ -36,6 +36,7 @@ import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
 import { AiNativeToolExecutor } from "./gateway/tools";
 import { AI_NATIVE_TOOL_READERS } from "./gateway/tools";
+import { AI_NATIVE_TURN_RELEASE, AiNativeInteractionExpiry } from "./gateway/interaction-expiry"; // S11-K2 (A: 5.5)
 import type { ToolReaderResolver } from "./gateway/tool-registry";
 import { AI_NATIVE_ALPHA_READER, FixtureAlphaReader, ResearchAlphaReader } from "./context/readers/alpha";
 import { AI_NATIVE_CAPABILITIES_READER, FixtureCapabilitiesReader, ResearchCapabilitiesReader } from "./context/readers/capabilities";
@@ -347,6 +348,9 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeToolExecutor,
   AgentGateway,
   AiNativeTurnWorker,
+  // S11-K2 (A: 5.5): the question card expiry sweep (run by the turn worker's tick) and the gateway's provider-turn release.
+  AiNativeInteractionExpiry,
+  { provide: AI_NATIVE_TURN_RELEASE, useExisting: AgentGateway },
   AiNativeSessionService,
   AiNativeMessageService,
   // S2-B3 (DX-80, DX-81): profile store over migration 147; the exposure write hook lives in the gateway commit.

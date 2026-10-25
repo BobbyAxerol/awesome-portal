@@ -152,6 +152,8 @@ export interface AnalysisSessionFacts {
   workspace_id: string;
   owner_user_id: string;
   pinned_refs: AiNativeContextRef[];
+  /** S11-K4: the session's context revision the pins belong to (the per-analysis affordance names it); absent → 0, as drafts / capsules rows. */
+  context_revision?: number;
 }
 
 export interface AnalysisListBoundary {

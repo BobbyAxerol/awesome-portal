@@ -40,6 +40,7 @@ import { newAiNativeId } from "../ids";
 import type { AiNativeEgressClass } from "../session.contract";
 import type { AttemptRow, SessionRow } from "../session.store";
 import { AiNativeCapabilityService, type CapabilityRead } from "./capability.service";
+import { sendBlockedByEgress } from "./capability.service"; // S11-K3 (C-L5)
 import { classesOfPlan, toolEgressClass } from "./egress-classes";
 import { type EgressClassRules } from "./egress";
 // S11-C2 (BR-97): one send verdict on every path that can let content leave.
@@ -155,6 +156,10 @@ export class AiNativeProviderGateway {
         const preference = await unit.provider.latestPreference(session.session_id);
         const selection = this.capabilities.select(read, preference?.model_profile_ref ?? null);
         if (!selection.ok) {
+          // S11-K3 (C-L5): the profile it needs has no egress rule → the same gate the affordance names (DX-S11-C2-6 code).
+          if (sendBlockedByEgress(read, selection, this.capabilities.policy)) {
+            return { ok: false, cancel: false, failure: fail("EGRESS_POLICY_DENIED", EGRESS_NOT_CONFIGURED_MESSAGE) };
+          }
           return { ok: false, cancel: false, failure: selection.code === "PROVIDER_PROFILE_UNAVAILABLE"
             ? fail("PROVIDER_PROFILE_UNAVAILABLE", "The chosen AI provider profile is not available; nothing was sent and no other profile was used.", true)
             : fail("CAPABILITY_UNSUPPORTED", "No enabled model profile is available; nothing was sent.") };

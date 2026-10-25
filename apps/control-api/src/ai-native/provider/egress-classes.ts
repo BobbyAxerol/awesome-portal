@@ -54,6 +54,7 @@ export const TOOL_EGRESS_CLASSES: Readonly<Record<string, AiNativeEgressClass>> 
   "profiles.read": "PRIVATE_NOTES",
   "readouts.read": "AGGREGATE_METRICS",
   "research.read_run_progress": "AGGREGATE_METRICS", // S10-C1 (BR-27): console lines and a ≤ 24-point card curve, no bars
+  "research.diagnose": "PRIVATE_NOTES", // S11-K1 (R1): stored hypothesis and rival texts of the profile (as profiles.read), ids and statuses
 });
 
 /** The class of one catalog tool, or null for a name the table does not know. */
@@ -65,6 +66,8 @@ export function toolEgressClass(name: string): AiNativeEgressClass | null {
 export function blockEgressClass(block: { kind: string; ref: string }): AiNativeEgressClass | null {
   if (block.kind === "TRUSTED_POLICY" || block.kind === "TRUSTED_RUNTIME_REFERENCE" || block.kind === "APPROVED_SKILL") return "PLATFORM_INSTRUCTIONS";
   if (block.kind === "UNTRUSTED_REFERENCE_DATA" && (block.ref.startsWith("context_manifest:") || block.ref.startsWith("compaction:"))) return "WORKSPACE_REFERENCE";
+  // S11-K1 (R3): the alpha / branch context carries the owner's brief and the approved core texts: private notes.
+  if (block.kind === "UNTRUSTED_REFERENCE_DATA" && block.ref.startsWith("alpha_context:v1:")) return "PRIVATE_NOTES";
   if (block.kind === "CURRENT_TASK_DATA" && block.ref === "current_task") return "CONVERSATION";
   return null;
 }

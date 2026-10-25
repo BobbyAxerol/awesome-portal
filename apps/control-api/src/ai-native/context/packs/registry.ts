@@ -20,6 +20,7 @@ import { CORE_POLICY_PACK } from "../manifest";
 import { CORE_POLICY_V020_CONTENT, CORE_POLICY_V020_FORBIDDEN_CLAIMS, CORE_POLICY_V020_OUTPUT_EXPECTATIONS } from "./core-policy";
 import { type AiNativeRuntimeRoute, type PackCondition, RUNTIME_PACK_SOURCE, SKILL_PACK_SOURCES, type SkillPackSource } from "./skills";
 import { BUILTIN_DELTA_RUNTIME_PACK_SOURCE, S11_C1_SKILL_PACK_SOURCES } from "./skills"; // S11-C1 (A: §4.3, F15-02)
+import { STRUCTURED_RETRIEVAL_V100_RETIRED } from "./skills"; // S11-K4
 
 export type PackKind = "CORE_POLICY" | "SKILL" | "RUNTIME";
 
@@ -46,6 +47,7 @@ export interface InstructionPack {
 const ALL_KINDS: readonly TaskKind[] = ["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW"];
 const SPEC = "test/ai-native-context.spec.ts";
 const S11_C1_SPEC = "test/ai-native-s11-c1.spec.ts"; // S11-C1
+const S11_K4_SPEC = "test/ai-native-s11-k4.spec.ts"; // S11-K4
 
 function composeContent(body: readonly string[], tools: readonly string[], output: readonly string[], forbidden: readonly string[]): string {
   return [
@@ -129,7 +131,8 @@ const SKILL_EVALS: Record<string, readonly string[]> = {
   readout_reviewer: [`${SPEC} › DX-214 selection`],
   recovery_assistant: [`${SPEC} › DX-214 selection`],
   // S11-C1 (A: §4.3): the eval cases of the new packs (`packages/contracts/ai-native/evals/pack-evals.v1.json`).
-  structured_retrieval: [`${S11_C1_SPEC} › A: §4.3 selection`, `${S11_C1_SPEC} › A: §4.2 diagnostic retrieval`],
+  structured_retrieval: [`${S11_C1_SPEC} › A: §4.3 selection`, `${S11_C1_SPEC} › A: §4.2 diagnostic retrieval`,
+    /* S11-K4 */ `${S11_K4_SPEC} › research.diagnose guidance`],
   candle_analyst: [`${S11_C1_SPEC} › A: §4.3 selection`],
   decision_recorder: [`${S11_C1_SPEC} › A: §4.3 selection`, `${S11_C1_SPEC} › A: §4.2 evidence pack`],
   evaluation_scope_causal: [`${S11_C1_SPEC} › F15-02 scope pack`],
@@ -137,7 +140,9 @@ const SKILL_EVALS: Record<string, readonly string[]> = {
 };
 
 export const SKILL_PACKS: readonly InstructionPack[] = Object.freeze([...SKILL_PACK_SOURCES, ...S11_C1_SKILL_PACK_SOURCES /* S11-C1 */]
-  .map((source) => fromSource("SKILL", source, SKILL_EVALS[source.name] ?? [])));
+  .map((source) => fromSource("SKILL", source, SKILL_EVALS[source.name] ?? []))
+  // S11-K4: the retired 1.0.0 stays resolvable (NOT_AUTO_SELECTED, so selection never offers it).
+  .concat([fromSource("SKILL", STRUCTURED_RETRIEVAL_V100_RETIRED, [`${S11_K4_SPEC} › retired structured_retrieval 1.0.0 resolves`])]));
 export const RUNTIME_PACKS: readonly InstructionPack[] = Object.freeze([fromSource("RUNTIME", RUNTIME_PACK_SOURCE, [`${SPEC} › HF-V11-13`]),
   fromSource("RUNTIME", BUILTIN_DELTA_RUNTIME_PACK_SOURCE, [`${S11_C1_SPEC} › A: §4.3 runtime packs per route`])]); // S11-C1
 

@@ -101,6 +101,8 @@ export const RAG_OPERATION_STATES: Readonly<Record<string, { state: RagTypedStat
   researchRunCreateV1: { state: "COMMAND_NOT_A_READ", basis: "runs are created only through plan, approval and admission" },
   researchP04DeltaBindingInstallV1: { state: "COMMAND_NOT_A_READ", basis: "S2 never list" },
   researchPreflightCreateV1: { state: "COMMAND_NOT_A_READ", basis: "S2 never list" },
+  // S11-K2 (A: 7.3c): the read may run its bounded local WFO report repair (a write); research.read_report stays a typed refusal until readStored exists.
+  researchReportDetailGetV1: { state: "PROTECTED_PRODUCER", basis: "BR-21: ResearchReportService.read may repair a missing WFO report (a write); research.read_report answers REPORT_READ_HAS_SIDE_EFFECT until a side-effect-free readStored exists" },
 });
 
 export type RagCutoffPolicy = "RUN_EXPOSURE_LEDGER" | "NOT_TIME_INDEXED";
@@ -154,7 +156,8 @@ export const RAG_GROUP_COVERAGE: readonly RagGroupCoverage[] = Object.freeze([
     provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "ROW_CONTINUATION", diagnostics: [] },
   { group: "compare_lineage", label: "compare / lineage", tools: ["research.read_compare", "research.read_lineage"], not_published: [],
     provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: ["DR-01", "DR-02", "DR-05"] },
-  { group: "reports_artifacts_metadata", label: "reports / artifacts", tools: ["research.read_report", "research.read_release_candidate"], not_published: [],
+  // S11-K2 (A: 7.3c): research.read_report is not a read tool while its upstream read can write (BR-21); the operation carries its typed state.
+  { group: "reports_artifacts_metadata", label: "reports / artifacts", tools: ["research.read_release_candidate"], not_published: [],
     provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: [] },
 ] satisfies RagGroupCoverage[]);
 

@@ -336,6 +336,10 @@ export class AiNativeSessionRepository implements AiNativeStore {
       awaitingInteractions: (sessionId) =>
         many(`SELECT * FROM ${T.interactions} WHERE session_id = $1 AND status = 'AWAITING_USER'
                ORDER BY created_at DESC, interaction_id DESC LIMIT 32`, [sessionId]),
+      // S11-K2 (A: 5.5): the expiry sweep's candidates (any session), oldest first; migration 169's partial index serves it.
+      expirableInteractions: (createdAtOrBefore, limit) =>
+        many(`SELECT * FROM ${T.interactions} WHERE status = 'AWAITING_USER' AND created_at <= $1
+               ORDER BY created_at, interaction_id LIMIT $2`, [new Date(createdAtOrBefore), limit]),
 
       insertCheckpoint: (row) => insert(client, T.checkpoints, row),
       findCheckpoint: (attemptId, kind, toolCallId) =>
