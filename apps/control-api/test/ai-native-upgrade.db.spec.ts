@@ -85,7 +85,7 @@ const runnerOrder = (a: string, b: string) => Number(a.split("_")[0]) - Number(b
 const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort(runnerOrder);
 const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, ""));
 // S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
-// S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162; S11-C1 163); the regex takes the 16x files too.
+// S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162; S11-C1 163; S11-F1 167; 165 left unused so a database at 166 still accepts it); the regex takes the 16x files too.
 const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
 /**
@@ -111,9 +111,13 @@ const S11_B5_FUNCTIONS = ["batch_continuation_target_guard"] as const;
 const S11_C1_FUNCTIONS = ["prune_superseded_lexical_builds"] as const;
 /** S11-C2: 164 (the shared provider capability cache invalidations, F11-07 / BR-100); no new function (the existing append-only guard). */
 const S11_C2_TABLES = ["provider_cache_invalidations"] as const;
-const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES, ...S11_C2_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2
+/** S11-F1: 167 (the session brief revisions, 01 Edit brief). */
+const S11_F1_TABLES = ["session_briefs"] as const;
+const S11_F1_FUNCTIONS = ["session_brief_target_guard"] as const;
+const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES, ...S11_C2_TABLES,
+  ...S11_F1_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2, S11-F1
 const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS,
-  ...S11_C1_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1
+  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1
 /** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
 const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"], /* S11-B1 (159) */ draft_revisions: ["contract_summary"],
   /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"] };
@@ -134,7 +138,8 @@ const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_
   /* S11-B3 (160) */ "artifact_manifests_rows_dropped_shape_check", "run_status_observations_status_shape_check", "run_status_observations_seq_unique",
   /* S11-B4 (161) */ "branches_lineage_shape_check", "branches_child_unique", "evaluation_scopes_seq_unique", "capsule_imports_refs_shape_check",
   /* S11-B5 (162) */ "batch_continuations_reason_shape_check", "batch_continuations_seq_unique",
-  /* S11-C2 (164) */ "provider_cache_invalidations_attempt_shape_check"] as const;
+  /* S11-C2 (164) */ "provider_cache_invalidations_attempt_shape_check",
+  /* S11-F1 (167) */ "session_briefs_fields_not_blank_check", "session_briefs_seq_unique"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";

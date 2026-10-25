@@ -28,6 +28,9 @@ import * as usageV2Contract from "../src/ai-native/usage/usage-v2.contract";
 import * as branchesContract from "../src/ai-native/branches/branches.contract";
 // S11-E1: the scope-only ops metrics read zod.
 import * as opsMetricsContract from "../src/ai-native/metrics/ops-metrics.contract";
+// S11-F1: the session brief and baseline comparability zod.
+import * as briefsContract from "../src/ai-native/briefs/briefs.contract";
+import * as baselineContract from "../src/ai-native/memory/baseline.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -418,6 +421,8 @@ describe("AI Native session contract · responses and events", () => {
       "approvals.revoke", "research.cancel_run",
       // S11-B5 (BR-76): start / stop the consented continuation, after the batch actions.
       "experiments.start_continuation", "experiments.stop_continuation",
+      // S11-F1 (01 Edit brief): save a brief revision, after the continuation actions and before the S5 block.
+      "brief.save",
       // S5-B1 (DX-154): the experiment actions.
       "experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch",
     ]);
@@ -617,13 +622,18 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeUsageTotalsGetV1",
       // S11-E1 (C3 leftover): the scope-only ops metrics read.
       "aiNativeOpsMetricsGetV1",
+      // S11-F1: the session brief read / save and the baseline comparability read.
+      "aiNativeSessionBriefGetV1",
+      "aiNativeSessionBriefSaveV1",
+      "aiNativeBaselineComparabilityGetV1",
     ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {
     const exports = { ...contract, ...draftsContract, ...authoringContract, ...experimentsContract,
       /* S7-B1 */ ...memoryContract, ...capsulesContract, ...contextContract,
-      /* S8-B1 */ ...providerContract, ...usageV2Contract, /* S11-B4 */ ...branchesContract, /* S11-E1 */ ...opsMetricsContract } as unknown as Record<string, unknown>;
+      /* S8-B1 */ ...providerContract, ...usageV2Contract, /* S11-B4 */ ...branchesContract, /* S11-E1 */ ...opsMetricsContract,
+      /* S11-F1 */ ...briefsContract, ...baselineContract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);

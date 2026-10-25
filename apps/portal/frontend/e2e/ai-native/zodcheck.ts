@@ -15,7 +15,9 @@ import { join } from "node:path";
 
 import * as AnalysisZ from "../../../../control-api/src/ai-native/analysis/analysis.contract";
 import * as AuthoringZ from "../../../../control-api/src/ai-native/authoring/authoring.contract";
+import * as BaselineZ from "../../../../control-api/src/ai-native/memory/baseline.contract"; // S11-F1 (05 baseline comparability)
 import * as BranchesZ from "../../../../control-api/src/ai-native/branches/branches.contract"; // S11-A1 (S11-B4 branches + evaluation scope)
+import * as BriefsZ from "../../../../control-api/src/ai-native/briefs/briefs.contract"; // S11-F1 (01 session brief)
 import * as CapsulesZ from "../../../../control-api/src/ai-native/capsules/capsules.contract";
 import * as ContextZ from "../../../../control-api/src/ai-native/context/context.contract";
 import * as DraftsZ from "../../../../control-api/src/ai-native/drafts/drafts.contract";
@@ -31,7 +33,7 @@ interface SafeParser {
   safeParse(value: unknown): { success: boolean; error?: { issues: Array<{ path: Array<string | number>; message: string }> } };
 }
 
-const MODULES: Array<Record<string, unknown>> = [SessionZ, DraftsZ, AuthoringZ, ExperimentsZ, MemoryZ, CapsulesZ, ContextZ, ProviderZ, UsageZ, AnalysisZ, BranchesZ]; // S11-A1: + BranchesZ
+const MODULES: Array<Record<string, unknown>> = [SessionZ, DraftsZ, AuthoringZ, ExperimentsZ, MemoryZ, CapsulesZ, ContextZ, ProviderZ, UsageZ, AnalysisZ, BranchesZ, BriefsZ, BaselineZ]; // S11-A1: + BranchesZ · S11-F1: + BriefsZ, BaselineZ
 
 export function schema(name: string): SafeParser | null {
   for (const module of MODULES) {

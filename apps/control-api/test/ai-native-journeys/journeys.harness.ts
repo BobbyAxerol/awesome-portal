@@ -22,10 +22,18 @@
  * Labels: `PASS · fixture` when a FIXTURE source fed the step (journey A
  * data), `PASS · test adapter` when scripted model events drove it; the
  * services, the gateway, the stores and the HTTP routes are real.
+ *
+ * S11-G1 (F15-21): `database` runs the same steps on the PostgreSQL
+ * repositories (lane IN_PROCESS_TEST_DB, a fresh workspace per run); the
+ * facts a step checks are read through `cell.persisted` (memory state or
+ * SQL), so no check reads an empty memory store on that lane.
  */
 
+import { randomBytes } from "node:crypto"; // S11-G1
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+
+import type { Pool } from "pg"; // S11-G1
 
 import { DEFAULT_ANALYSIS_BUDGET } from "../../src/ai-native/analysis/analysis.service";
 import { loadBridgeFixture, ScriptedBridge, type TranscriptItem } from "../ai-native-bridge-conformance.harness";
@@ -55,7 +63,7 @@ export interface StepResult {
 
 export interface JourneysReport {
   schema_version: typeof JOURNEYS_SCHEMA;
-  lane: "IN_PROCESS_MEMORY";
+  lane: "IN_PROCESS_MEMORY" | "IN_PROCESS_TEST_DB"; // S11-G1: IN_PROCESS_TEST_DB = the repositories on a disposable PostgreSQL database
   smoke: { mode: string; verdict: string; summary: Record<string, number> };
   doubles: string[];
   steps: StepResult[];
@@ -64,6 +72,8 @@ export interface JourneysReport {
   variant?: "CONTEXT_V1";
   /** S11-E1: what the v1 planner compiled for the variant's attempts (task kinds of v1 plans, sorted). */
   context_v1?: { attempts: number; v1_plans: number; task_kinds: string[] };
+  /* S11-G1: the workspace this run wrote on the IN_PROCESS_TEST_DB lane (for SQL cross-checks); absent on the memory lane. */
+  test_db?: { workspace_id: string };
 }
 
 /** The caller a live cell would supply (same shape as the in-process `cell.call`). */
@@ -144,7 +154,8 @@ async function pin(ctx: JourneyContext, evidence: StepEvidence[], sessionId: str
   const revision = await contextRevision(ctx, evidence, sessionId);
   const patched = await http(ctx, evidence, "PATCH", `/sessions/${sessionId}/context`, { expected_revision: revision, pin: refs });
   check(patched.status === 200, `context patch answered ${patched.status} ${patched.body.slice(0, 160)}`);
-  ctx.cell.analysisStore.addSession({ session_id: sessionId, workspace_id: ctx.actor.workspaceId, owner_user_id: ctx.actor.userId, pinned_refs: refs as never });
+  // S11-G1: memory lane only; the repositories read the pins from the session context row the PATCH wrote.
+  if (ctx.cell.storeFamily === "MEMORY") ctx.cell.analysisStore.addSession({ session_id: sessionId, workspace_id: ctx.actor.workspaceId, owner_user_id: ctx.actor.userId, pinned_refs: refs as never });
   return contextRevision(ctx, evidence, sessionId);
 }
 
@@ -174,6 +185,8 @@ const DOUBLES = [
   "market data: FIXTURE bars `fixture-600 · seed 20261008` behind FEATURE_AI_NATIVE_FIXTURE_EVIDENCE (journeys A and C data)",
   "no run authority is called in journeys A / B / C; journey B live steps need the dev cell",
 ];
+/** S11-G1: appended to DOUBLES on the IN_PROCESS_TEST_DB lane (not a double: the stores are the real repositories). */
+const TEST_DB_NOTE = "stores: the PostgreSQL repositories (session, analysis, drafts, experiments, profile, context) on a disposable test database, every migration applied";
 
 // ================================================================== journey A
 
@@ -226,8 +239,8 @@ const JOURNEY_A: StepDefinition[] = [
     check(revision.status === 200, `revision read answered ${revision.status}`);
     const text = revision.json<{ source_text: string }>().source_text;
     check(text.includes("# code digest: sha256:") && !/ALPHA_CONTRACT\s*=/.test(text), "the scaffold is not the cited, contract-free source");
-    const experiments = ctx.cell.experimentsStore.state;
-    check(experiments.experiments.length === 0 && experiments.commands.length === 0, "an experiment or a command was created");
+    const experiments = await ctx.cell.persisted.experimentCounts(ctx.actor.workspaceId); // S11-G1: memory state or SQL
+    check(experiments.experiments === 0 && experiments.commands === 0, "an experiment or a command was created");
     check(ctx.cell.authority.calls.length === 0, "the run authority was called");
     return { verdict: "PASS" };
   } },
@@ -307,13 +320,13 @@ const JOURNEY_C: StepDefinition[] = [
     check(completed?.payload.outcome === "SUCCEEDED", `tool outcome ${String(completed?.payload.outcome)} ${String(completed?.payload.failure_code ?? "")}`);
     const card = completed!.payload.card as { kind?: string; analysis_id?: string } | undefined;
     check(card?.kind === "ANALYSIS_RECEIPT", "no ANALYSIS_RECEIPT card");
-    const row = ctx.cell.analysisStore.state.analyses.find((analysis) => analysis.analysis_id === card!.analysis_id);
-    check(row?.origin === "AGENT", "the analysis row is not origin AGENT");
+    const origin = await ctx.cell.persisted.analysisOrigin(ctx.actor.workspaceId, String(card!.analysis_id)); // S11-G1: memory state or SQL
+    check(origin === "AGENT", "the analysis row is not origin AGENT");
     ctx.facts.c_after = String(items.at(-1)?.sequence ?? 0);
     return { verdict: "PASS", label: "PASS · test adapter", reason: "scripted model events; gateway, tool executor, analysis service and stores are real (FIXTURE bars)" };
   } },
   { journey: "C", id: "C2", title: "user question answered through the reply route: CONTEXT_ONLY, never an approval; the turn continues", after: ["C1"], run: async (ctx, evidence) => {
-    const before = JSON.stringify(ctx.cell.experimentsStore.state.approvals);
+    const before = await ctx.cell.persisted.approvalsDigest(ctx.actor.workspaceId); // S11-G1: memory state or SQL
     ctx.queue.push(loadBridgeFixture("transcript_question_reply"));
     await send(ctx, evidence, ctx.facts.c_session, "Which delay should we check first?");
     const items = await activity(ctx, evidence, ctx.facts.c_session, Number(ctx.facts.c_after));
@@ -328,7 +341,7 @@ const JOURNEY_C: StepDefinition[] = [
     await ctx.cell.worker.drain();
     const after = await activity(ctx, evidence, ctx.facts.c_session, Number(ctx.facts.c_after));
     check(after.some((item) => item.type === "turn.completed"), "the turn did not continue to completion");
-    check(JSON.stringify(ctx.cell.experimentsStore.state.approvals) === before, "an approval was written");
+    check(await ctx.cell.persisted.approvalsDigest(ctx.actor.workspaceId) === before, "an approval was written"); // S11-G1
     check(ctx.cell.authority.calls.length === 0, "the run authority was called");
     ctx.facts.c_mid = String(after.at(-1)?.sequence ?? 0);
     return { verdict: "PASS", label: "PASS · test adapter" };
@@ -361,9 +374,11 @@ const JOURNEY_C: StepDefinition[] = [
     const completed = items.find((item) => item.type === "tool.call.completed");
     check(completed?.payload.outcome === "SUCCEEDED", `tool outcome ${String(completed?.payload.outcome)} ${String(completed?.payload.failure_code ?? "")} ${String(completed?.payload.summary ?? "")}`);
     check((completed!.payload.card as { kind?: string } | undefined)?.kind === "EXPERIMENT_PLAN", "no EXPERIMENT_PLAN card");
-    const state = ctx.cell.experimentsStore.state;
-    check(state.revisions.length > 0 && state.revisions.every((plan) => plan.compilation_status === "DRAFT" && plan.author === "AGENT"), "a plan is not an AGENT DRAFT");
-    check(state.approvals.length === 0 && state.commands.length === 0, "an approval or a command exists");
+    // S11-G1: memory state or SQL (same predicates).
+    const revisions = await ctx.cell.persisted.planRevisions(ctx.actor.workspaceId);
+    check(revisions.length > 0 && revisions.every((plan) => plan.compilation_status === "DRAFT" && plan.author === "AGENT"), "a plan is not an AGENT DRAFT");
+    const approvals = JSON.parse(await ctx.cell.persisted.approvalsDigest(ctx.actor.workspaceId)) as unknown[];
+    check(approvals.length === 0 && (await ctx.cell.persisted.experimentCounts(ctx.actor.workspaceId)).commands === 0, "an approval or a command exists");
     return { verdict: "PASS", label: "PASS · test adapter" };
   } },
   { journey: "C", id: "C5", title: "the person approves the compiled plan → canonical run (same gates as B4 / B5)", live: B_RUN, after: ["C4"], run: async () =>
@@ -382,13 +397,18 @@ export interface RunJourneysOptions {
   out?: string | null;
   /* S11-E1 (C3 leftover): boot the cell with the context v1 planner (journey C variant). */
   contextV1?: boolean;
+  /* S11-G1 (F15-21): run on the PostgreSQL repositories of this pool (a disposable, migrated database); each run gets a fresh workspace. */
+  database?: Pool;
 }
 
 export async function runJourneys(options: RunJourneysOptions): Promise<JourneysReport> {
-  const actor = cellActor("c3_journey", "ws_c3_journeys");
+  // S11-G1: on the test DB a fresh actor + workspace per run (the memory lane gets a fresh cell per run instead).
+  const runTag = options.database ? `g1_${randomBytes(4).toString("hex")}` : null;
+  const actor = runTag ? cellActor(runTag, `ws_${runTag}`) : cellActor("c3_journey", "ws_c3_journeys");
   const queue: TranscriptItem[][] = [];
   const bridge = new ScriptedBridge(() => queue.shift() ?? loadBridgeFixture("transcript_plain_text"));
-  const cell = await bootCell({ actors: [actor], bridge, runner: "LOCAL_SUBPROCESS", contextV1: options.contextV1 === true /* S11-E1 */ });
+  const cell = await bootCell({ actors: [actor], bridge, runner: "LOCAL_SUBPROCESS", contextV1: options.contextV1 === true /* S11-E1 */,
+    ...(options.database ? { database: options.database } : {}) /* S11-G1 */ });
   const ctx: JourneyContext = { cell, actor, cellCall: options.cellCall ?? null, facts: {}, queue, contextV1: options.contextV1 === true };
   const verdictOf = new Map(options.smoke.prerequisites.map((item) => [item.id, item]));
   const steps: StepResult[] = [];
@@ -423,9 +443,9 @@ export async function runJourneys(options: RunJourneysOptions): Promise<Journeys
     await cell.close();
   }
   // S11-E1 (C3 leftover): what the v1 planner compiled (a v1 plan carries its context ledger and instruction pack ref).
-  const contextV1 = options.contextV1 === true ? (() => {
-    const attempts = Object.values(cell.sessionStore.state.attempts);
-    const v1 = attempts.map((row) => row.context_plan as { context_ledger?: unknown; context?: { instruction_pack_ref?: unknown }; task_kind?: unknown } | null)
+  const contextV1 = options.contextV1 === true ? await (async () => {
+    const attempts = await cell.persisted.attemptPlans(actor.workspaceId); // S11-G1: memory state or SQL
+    const v1 = attempts.map((plan) => plan as { context_ledger?: unknown; context?: { instruction_pack_ref?: unknown }; task_kind?: unknown } | null)
       .filter((plan) => plan !== null && plan.context_ledger !== undefined && typeof plan.context?.instruction_pack_ref === "string");
     return { attempts: attempts.length, v1_plans: v1.length, task_kinds: [...new Set(v1.map((plan) => String(plan!.task_kind)))].sort() };
   })() : null;
@@ -433,12 +453,13 @@ export async function runJourneys(options: RunJourneysOptions): Promise<Journeys
     .map((verdict) => [verdict, steps.filter((step) => step.journey === journey && step.verdict === verdict).length]))])) as JourneysReport["summary"];
   const report: JourneysReport = {
     schema_version: JOURNEYS_SCHEMA,
-    lane: "IN_PROCESS_MEMORY",
+    lane: cell.storeFamily === "POSTGRES" ? "IN_PROCESS_TEST_DB" : "IN_PROCESS_MEMORY", // S11-G1
     smoke: { mode: options.smoke.mode, verdict: options.smoke.verdict, summary: options.smoke.summary },
-    doubles: DOUBLES,
+    doubles: cell.storeFamily === "POSTGRES" ? [...DOUBLES, TEST_DB_NOTE] : DOUBLES, // S11-G1
     steps,
     summary,
     ...(contextV1 ? { variant: "CONTEXT_V1" as const, context_v1: contextV1 } : {}), // S11-E1
+    ...(cell.storeFamily === "POSTGRES" ? { test_db: { workspace_id: actor.workspaceId } } : {}), // S11-G1
   };
   if (options.out) writeFileSync(resolve(options.out), `${JSON.stringify(report, null, 2)}\n`);
   return report;

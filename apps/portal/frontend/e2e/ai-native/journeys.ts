@@ -692,7 +692,7 @@ export async function disabledReason(control: Locator): Promise<string> {
 
 export const VS_G: Journey = {
   id: "vs-g",
-  title: "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch UNREACHABLE (no contract sample)",
+  title: "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch on 02 since S11-B4 (lane s11-write)",
   scenario: () => memoryScenario({ exposure: true, start: "child" }),
   async walk(j) {
     const { page } = j;
@@ -729,8 +729,8 @@ export const VS_G: Journey = {
       expect(await page.evaluate(() => /retrospective/i.test(document.body.innerText))).toBe(false);
     });
     await j.settled("05 cutoff absent");
-    j.note("UNREACHABLE · cutoff refusal: the contract has no typed refusal or result for a causal task asking labels / evidence / summary past the cutoff (only AiNativeEpisodeForward.label_available, every sample true); the FE draws none. Missing: an analysis or turn sample with a cutoff refusal (Backend request).");
-    j.note("UNREACHABLE · retrospective switch: no action id, mode or field for a retrospective switch exists in ai-native-session.openapi.json; the FE offers none (checked: no 'retrospective' text on 05 / 06).");
+    j.note("S11 (F15-28) · cutoff refusal: AI_NATIVE_ANALYSIS_CUTOFF_REFUSED since S11-B4 (service + gateway; ai-native-s11-b4.spec.ts); 05 still shows the cutoff as a typed absence in this memory scenario.");
+    j.note("S11 (F15-28) · retrospective switch: the evaluation scope banner and its explicit switch live on 02 since S11-B4 / S11-A1 (lane s11-write); 05 draws none, as checked above.");
     j.note("UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION.");
   },
 };

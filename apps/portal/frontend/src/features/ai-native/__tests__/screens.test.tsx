@@ -125,13 +125,14 @@ describe("01 Start research", () => {
   });
 
   // S11-A1 (sweep): drafts exist; the template card's Use template opens 02 Write (drafts.create runs there), Edit brief keeps the server fact.
+  // S11-F1: the server writes brief revisions on a session; before the first Send there is no session, so Edit brief says that (by design).
   it("draws the template card: Use template opens 02 Write, Edit brief says the server has no brief write", async () => {
     mockFetch((url) => (url.startsWith("/api/v1/research/datasets") ? json(200, CATALOG) : json(200, listPage([session()]))));
     renderAt("/research/quantbt/ai-native/start");
     const button = await screen.findByRole("button", { name: "Use template" });
     expect(button).toHaveProperty("disabled", false);
     expect(button.getAttribute("data-open-focus")).toBe("ai_native_write");
-    expect(screen.getByText(/Edit brief · the brief is sent with the first message/)).toBeTruthy();
+    expect(screen.getByText(/Edit brief · no session yet · the first Send creates the session; a brief is saved on it/)).toBeTruthy(); // S11-F1
     expect(screen.queryByText(/ANX-04/)).toBeNull();
     await screen.findByText("crypto-binance-1m");
   });

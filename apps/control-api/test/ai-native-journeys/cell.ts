@@ -20,6 +20,14 @@
  * the LocalSubprocessRunner, or `IngressWorkerTransport`, which runs the
  * real Python worker with the runner's own argv and posts its result
  * document to the real worker ingress over HTTP with a signed principal.
+ *
+ * S11-G1 (F15-21): `database` selects the store family. Absent (default) →
+ * the memory stores above, unchanged. A pool of a disposable, migrated
+ * PostgreSQL database → the real repositories (session, analysis, drafts,
+ * experiments, profile, context) on it; the actors are seeded as users,
+ * workspaces and memberships, the memory-store fields of the cell refuse any
+ * read (a memory read on that lane would pass vacuously), and the facts the
+ * journeys check are read back through `persisted` by SQL.
  */
 
 import { execFile } from "node:child_process";
@@ -32,6 +40,7 @@ import type { DynamicModule, Provider, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import fastifyCookie from "@fastify/cookie";
+import type { Pool } from "pg";
 
 import { sha256 } from "../../src/auth/argon";
 import { AuthService } from "../../src/auth/auth.service";
@@ -102,6 +111,18 @@ import { AiNativeSessionService } from "../../src/ai-native/session.service";
 import { AiNativeContextMemoryStore } from "../../src/ai-native/context/context.memory-store";
 import { AiNativeContextPlanner } from "../../src/ai-native/context/context-planner";
 import { AiNativeProfileMemoryStore } from "../../src/ai-native/profile/profile.memory-store";
+// S11-G1 (F15-21): the PostgreSQL store family (the real repositories) for the DB-lane variant.
+import { AiNativeAnalysisRepository } from "../../src/ai-native/analysis/analysis.repository";
+import type { AiNativeAnalysisStore } from "../../src/ai-native/analysis/analysis.store";
+import { AiNativeContextRepository } from "../../src/ai-native/context/context.repository";
+import type { AiNativeContextStore } from "../../src/ai-native/context/context.store";
+import { AiNativeDraftsRepository } from "../../src/ai-native/drafts/drafts.repository";
+import type { AiNativeDraftsStore } from "../../src/ai-native/drafts/drafts.store";
+import { AiNativeExperimentsRepository } from "../../src/ai-native/experiments/experiments.repository";
+import type { AiNativeExperimentsStore } from "../../src/ai-native/experiments/experiments.store";
+import { AiNativeProfileRepository } from "../../src/ai-native/profile/profile.repository";
+import { AiNativeSessionRepository } from "../../src/ai-native/session.repository";
+import type { AiNativeStore } from "../../src/ai-native/session.store";
 import { BatchScriptedRunAuthority } from "../ai-native-faults.scripted-admission";
 import { testConfig } from "../harness";
 
@@ -255,9 +276,70 @@ export interface CellOptions {
   bridge?: AgentBridgePort;
   /* S11-E1 (C3 leftover): compose the context v1 planner (FEATURE_AI_NATIVE_CONTEXT_V1 on); default off (the S11-C3 cell). */
   contextV1?: boolean;
+  /* S11-G1 (F15-21): the store family. Absent → memory stores (the S11-C3 cell); a pool of a disposable, migrated database → the repositories. */
+  database?: Pool;
 }
 
 export type Cell = Awaited<ReturnType<typeof bootCell>>;
+
+/** S11-G1: which store family the cell runs on. */
+export type CellStoreFamily = "MEMORY" | "POSTGRES";
+
+/** S11-G1: the persisted facts the journeys check, read from the memory state or by SQL (scoped to one workspace on the POSTGRES lane). */
+export interface CellPersisted {
+  /** Experiments and dispatch commands that exist. */
+  experimentCounts(workspaceId: string): Promise<{ experiments: number; commands: number }>;
+  /** Every approval row, serialized in a stable order (compared before / after a step). */
+  approvalsDigest(workspaceId: string): Promise<string>;
+  /** Status and author of every plan revision. */
+  planRevisions(workspaceId: string): Promise<Array<{ compilation_status: string; author: string }>>;
+  /** The persisted origin of one analysis (null when absent). */
+  analysisOrigin(workspaceId: string, analysisId: string): Promise<string | null>;
+  /** The context plan of every turn attempt (null when the attempt has none). */
+  attemptPlans(workspaceId: string): Promise<Array<unknown | null>>;
+}
+
+/** S11-G1: a memory-store field on the POSTGRES lane refuses every read, so no check can pass on empty memory state. */
+function memoryLaneOnly<T>(name: string): T {
+  return new Proxy({}, { get: (_target, property) => {
+    if (typeof property === "symbol" || property === "then") return undefined;
+    throw new Error(`${name}.${property}: a memory-store read on the POSTGRES lane (use cell.persisted)`);
+  } }) as T;
+}
+
+/** S11-G1: users, workspaces and memberships of the actors (disposable database only; idempotent). */
+async function seedCellActors(database: Pool, actors: readonly CellActor[]): Promise<void> {
+  for (const actor of actors) {
+    await database.query(`INSERT INTO portal_users (user_id, username, display_name, role, status, must_change_password)
+      VALUES ($1, $1, $1, 'USER', 'ACTIVE', false) ON CONFLICT DO NOTHING`, [actor.userId]);
+    await database.query("INSERT INTO workspaces (workspace_id, name, owner_user_id) VALUES ($1, $1, $2) ON CONFLICT DO NOTHING", [actor.workspaceId, actor.userId]);
+    await database.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'OWNER') ON CONFLICT DO NOTHING", [actor.workspaceId, actor.userId]);
+  }
+}
+
+/** S11-G1: the same facts by SQL, every read filtered by the workspace. */
+function sqlPersisted(database: Pool): CellPersisted {
+  const rows = async <R>(sql: string, params: unknown[]): Promise<R[]> => (await database.query(sql, params)).rows as R[];
+  return {
+    experimentCounts: async (workspaceId) => {
+      const [row] = await rows<{ experiments: string; commands: string }>(`SELECT
+          (SELECT count(*) FROM ai_native.experiments WHERE workspace_id = $1)::text AS experiments,
+          (SELECT count(*) FROM ai_native.dispatch_commands WHERE workspace_id = $1)::text AS commands`, [workspaceId]);
+      return { experiments: Number(row!.experiments), commands: Number(row!.commands) };
+    },
+    approvalsDigest: async (workspaceId) => JSON.stringify((await rows<{ row: string }>(
+      "SELECT to_jsonb(a)::text AS row FROM ai_native.approvals a WHERE a.workspace_id = $1 ORDER BY a.approval_id", [workspaceId])).map((item) => item.row)),
+    planRevisions: async (workspaceId) => rows<{ compilation_status: string; author: string }>(
+      "SELECT compilation_status::text AS compilation_status, author::text AS author FROM ai_native.plan_revisions WHERE workspace_id = $1 ORDER BY plan_revision_id",
+      [workspaceId]),
+    analysisOrigin: async (workspaceId, analysisId) => (await rows<{ origin: string }>(
+      "SELECT origin::text AS origin FROM ai_native.analyses WHERE workspace_id = $1 AND analysis_id = $2", [workspaceId, analysisId]))[0]?.origin ?? null,
+    attemptPlans: async (workspaceId) => (await rows<{ context_plan: unknown }>(
+      `SELECT a.context_plan FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id
+        JOIN ai_native.sessions s ON s.session_id = t.session_id AND s.workspace_id = $1 ORDER BY a.attempt_id`, [workspaceId]))
+      .map((row) => (typeof row.context_plan === "string" ? JSON.parse(row.context_plan) as unknown : row.context_plan ?? null)),
+  };
+}
 
 const ALL_FLAGS = {
   FEATURE_AI_NATIVE: "true",
@@ -287,47 +369,63 @@ export async function bootCell(options: CellOptions) {
   });
   const clock = new AiNativeClock();
   const fanout = new AiNativeEventsFanout();
-  const sessionStore = new AiNativeMemoryStore();
-  const analysisStore = new AiNativeAnalysisMemoryStore();
-  const draftsStore = new AiNativeDraftsMemoryStore();
-  const experimentsStore = new AiNativeExperimentsMemoryStore();
-  const profilesStore = new AiNativeProfileMemoryStore(); // S11-E1: read by the context v1 planner only
-  for (const actor of options.actors) {
-    profilesStore.addMember(actor.workspaceId, actor.userId); // S11-E1
-    sessionStore.addMember(actor.workspaceId, actor.userId);
-    analysisStore.addMember(actor.workspaceId, actor.userId);
-    draftsStore.addMember(actor.workspaceId, actor.userId);
-    experimentsStore.addMember(actor.workspaceId, actor.userId);
+  // S11-G1 (F15-21): the store family; without `database` everything below is the S11-C3 / S11-E1 memory cell.
+  const pg = options.database ?? null;
+  const storeFamily: CellStoreFamily = pg ? "POSTGRES" : "MEMORY";
+  const sessionStore = pg ? memoryLaneOnly<AiNativeMemoryStore>("sessionStore") : new AiNativeMemoryStore(); // S11-G1
+  const analysisStore = pg ? memoryLaneOnly<AiNativeAnalysisMemoryStore>("analysisStore") : new AiNativeAnalysisMemoryStore(); // S11-G1
+  const draftsStore = pg ? memoryLaneOnly<AiNativeDraftsMemoryStore>("draftsStore") : new AiNativeDraftsMemoryStore(); // S11-G1
+  const experimentsStore = pg ? memoryLaneOnly<AiNativeExperimentsMemoryStore>("experimentsStore") : new AiNativeExperimentsMemoryStore(); // S11-G1
+  const profilesStore = pg ? memoryLaneOnly<AiNativeProfileMemoryStore>("profilesStore") : new AiNativeProfileMemoryStore(); // S11-E1: read by the context v1 planner only; S11-G1
+  if (pg) {
+    await seedCellActors(pg, options.actors); // S11-G1
+  } else { // S11-G1: the memory memberships, unchanged
+    for (const actor of options.actors) {
+      profilesStore.addMember(actor.workspaceId, actor.userId); // S11-E1
+      sessionStore.addMember(actor.workspaceId, actor.userId);
+      analysisStore.addMember(actor.workspaceId, actor.userId);
+      draftsStore.addMember(actor.workspaceId, actor.userId);
+      experimentsStore.addMember(actor.workspaceId, actor.userId);
+    }
   }
+  // S11-G1: the ports the services get — the memory stores themselves, or the repositories on the pool.
+  const sessionPort: AiNativeStore = pg ? new AiNativeSessionRepository(pg) : sessionStore;
+  const analysisPort: AiNativeAnalysisStore = pg ? new AiNativeAnalysisRepository(pg) : analysisStore;
+  const draftsPort: AiNativeDraftsStore = pg ? new AiNativeDraftsRepository(pg) : draftsStore;
+  const experimentsPort: AiNativeExperimentsStore = pg ? new AiNativeExperimentsRepository(pg) : experimentsStore;
+  const contextPort = (): AiNativeContextStore => pg
+    ? new AiNativeContextRepository(pg, sessionPort as AiNativeSessionRepository, new AiNativeProfileRepository(pg), experimentsPort as AiNativeExperimentsRepository)
+    : new AiNativeContextMemoryStore(sessionStore, profilesStore, experimentsStore);
 
   // Analysis: real governor / market / ingest / service / outbox; the runner is real (local subprocess or the ingress worker).
   const wakeup = new AiNativeAnalysisWakeup();
-  const governor = new AiNativeAnalysisGovernor(analysisStore, clock, config);
-  const market = new AiNativeMarketContextService(analysisStore, clock, config, null, null);
-  const ingest = new AiNativeAnalysisIngestService(analysisStore, governor, clock, config, wakeup);
+  // S11-G1: analysisPort / sessionPort / draftsPort / experimentsPort below are the memory stores on the default lane.
+  const governor = new AiNativeAnalysisGovernor(analysisPort, clock, config);
+  const market = new AiNativeMarketContextService(analysisPort, clock, config, null, null);
+  const ingest = new AiNativeAnalysisIngestService(analysisPort, governor, clock, config, wakeup);
   const ingressTransport = options.runner === "INGRESS_WORKER" ? new IngressWorkerTransport(config, CELL_INGRESS_SECRET) : null;
   const transport: AiNativeAnalysisTransport = ingressTransport ?? new LocalSubprocessRunner(config, ingest);
-  const analyses = new AiNativeAnalysisService(analysisStore, sessionStore, market, governor, clock, config, wakeup, transport, fanout);
-  const outbox = new AiNativeAnalysisOutboxService(analysisStore, governor, market, transport, ingest, clock, config, wakeup);
+  const analyses = new AiNativeAnalysisService(analysisPort, sessionPort, market, governor, clock, config, wakeup, transport, fanout);
+  const outbox = new AiNativeAnalysisOutboxService(analysisPort, governor, market, transport, ingest, clock, config, wakeup);
 
   // Drafts: templates from packages/contracts, the ANALYSIS origin port over the S3 analysis read (BR-115).
-  const drafts = new AiNativeDraftsService(draftsStore, clock, config, new AiNativeDraftTemplates(), sessionStore, fanout, null, null, null, analysisLookupOver(analyses));
-  const proposals = new AiNativeProposalsService(draftsStore, clock, drafts);
+  const drafts = new AiNativeDraftsService(draftsPort, clock, config, new AiNativeDraftTemplates(), sessionPort, fanout, null, null, null, analysisLookupOver(analyses));
+  const proposals = new AiNativeProposalsService(draftsPort, clock, drafts);
 
   // Experiments: scripted compile facts and the S6 scripted run authority (never QuantBT).
   const authority = new BatchScriptedRunAuthority(clock, CELL_ALPHA.alpha_version_id);
   const compiler = new ScriptedCompileFacts();
-  const dispatcher = new AiNativeDispatcherService(experimentsStore, clock, config, authority);
-  const pacing = new AiNativeDispatchPacingService(experimentsStore, clock, config, authority);
-  const experiments = new AiNativeExperimentsService(experimentsStore, clock, config, compiler as never, sessionStore, fanout, dispatcher, pacing);
-  const axis = new AiNativeExperimentAxis(experimentsStore, experiments, clock);
-  const remaining = new AiNativeDispatchRemainingService(experimentsStore, clock, config, dispatcher, pacing, experiments);
-  const continuations = new AiNativeBatchContinuationService(experimentsStore, clock, config, experiments);
-  const controls = new AiNativeExperimentControlsService(experimentsStore, clock, config, experiments);
-  const revocations = new AiNativeApprovalRevokeService(experimentsStore, clock, experiments);
-  const cancels = new AiNativeRunCancelService(experimentsStore, clock, config, authority, experiments);
-  const reads = new AiNativeCommandReadService(experimentsStore, clock, authority);
-  const commands = new AiNativeCommandsService(experimentsStore, clock, dispatcher, new UnavailableCommandLookup(), experiments, pacing, config);
+  const dispatcher = new AiNativeDispatcherService(experimentsPort, clock, config, authority);
+  const pacing = new AiNativeDispatchPacingService(experimentsPort, clock, config, authority);
+  const experiments = new AiNativeExperimentsService(experimentsPort, clock, config, compiler as never, sessionPort, fanout, dispatcher, pacing);
+  const axis = new AiNativeExperimentAxis(experimentsPort, experiments, clock);
+  const remaining = new AiNativeDispatchRemainingService(experimentsPort, clock, config, dispatcher, pacing, experiments);
+  const continuations = new AiNativeBatchContinuationService(experimentsPort, clock, config, experiments);
+  const controls = new AiNativeExperimentControlsService(experimentsPort, clock, config, experiments);
+  const revocations = new AiNativeApprovalRevokeService(experimentsPort, clock, experiments);
+  const cancels = new AiNativeRunCancelService(experimentsPort, clock, config, authority, experiments);
+  const reads = new AiNativeCommandReadService(experimentsPort, clock, authority);
+  const commands = new AiNativeCommandsService(experimentsPort, clock, dispatcher, new UnavailableCommandLookup(), experiments, pacing, config);
 
   // Gateway: the bridge (FixtureBridge or the scripted test adapter) and the real tool executor over the real services.
   const bridge = options.bridge ?? new FixtureBridge();
@@ -342,12 +440,12 @@ export async function bootCell(options: CellOptions) {
     } } }],
   ]);
   const tools = new AiNativeToolExecutor(null, { get: <T>(token: symbol) => (toolServices.get(token) as T | undefined) ?? null });
-  const gateway = new AgentGateway(sessionStore, bridge, fanout, clock, tools, null, config);
-  const worker = new AiNativeTurnWorker(sessionStore, gateway, clock, config);
-  const sessions = new AiNativeSessionService(sessionStore, fanout, clock, undefined, null, analyses, null, axis, null, config);
+  const gateway = new AgentGateway(sessionPort, bridge, fanout, clock, tools, null, config);
+  const worker = new AiNativeTurnWorker(sessionPort, gateway, clock, config);
+  const sessions = new AiNativeSessionService(sessionPort, fanout, clock, undefined, null, analyses, null, axis, null, config);
   // S11-E1 (C3 leftover): with context v1 the planner (packs, task subsets, compaction, ledger) on the memory stores; off → the ANX-01 compile.
-  const planner = options.contextV1 ? new AiNativeContextPlanner(new AiNativeContextMemoryStore(sessionStore, profilesStore, experimentsStore), config) : null;
-  const messages = new AiNativeMessageService(sessionStore, fanout, clock, gateway, worker, config, analyses, planner);
+  const planner = options.contextV1 ? new AiNativeContextPlanner(contextPort(), config) : null; // S11-G1: contextPort() is the memory context store by default
+  const messages = new AiNativeMessageService(sessionPort, fanout, clock, gateway, worker, config, analyses, planner);
 
   const identity = new IdentityDouble(options.actors, options.role ?? "ADMIN");
   const controllers: Array<Type<unknown>> = [
@@ -387,6 +485,7 @@ export async function bootCell(options: CellOptions) {
 
   /** The memory stores keep per-domain session facts the repositories read from ai_native.sessions (harness glue, memory lane only). */
   const registerSession = (sessionId: string, actor: CellActor, pinnedRefs: unknown[] = []) => {
+    if (pg) return; // S11-G1: the repositories read the session and its pins from ai_native.sessions (written by the session routes)
     analysisStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId, pinned_refs: pinnedRefs as never });
     draftsStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId });
     experimentsStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId });
@@ -418,7 +517,17 @@ export async function bootCell(options: CellOptions) {
     await app.close();
   };
 
+  /** S11-G1: the persisted facts the journeys check (memory state, or SQL on the POSTGRES lane). */
+  const persisted: CellPersisted = pg ? sqlPersisted(pg) : {
+    experimentCounts: async () => ({ experiments: experimentsStore.state.experiments.length, commands: experimentsStore.state.commands.length }),
+    approvalsDigest: async () => JSON.stringify(experimentsStore.state.approvals),
+    planRevisions: async () => experimentsStore.state.revisions.map((plan) => ({ compilation_status: plan.compilation_status, author: plan.author })),
+    analysisOrigin: async (_workspaceId, analysisId) => analysisStore.state.analyses.find((analysis) => analysis.analysis_id === analysisId)?.origin ?? null,
+    attemptPlans: async () => Object.values(sessionStore.state.attempts).map((row) => row.context_plan ?? null),
+  };
+
   return {
+    storeFamily /* S11-G1 */, persisted /* S11-G1 */, sessionPort /* S11-G1 */, analysisPort /* S11-G1 */, draftsPort /* S11-G1 */, experimentsPort /* S11-G1 */,
     app, config, clock, fanout, sessionStore, analysisStore, draftsStore, experimentsStore, profilesStore /* S11-E1 */, planner /* S11-E1 */, market, ingest, transport,
     ingressTransport, analyses, outbox,
     drafts, proposals, authority, compiler, dispatcher, pacing, experiments, axis, remaining, continuations, controls, revocations, cancels, reads, commands,

@@ -389,12 +389,14 @@ export class Stub {
    * `FEATURE_AI_NATIVE_BRANCHES` off, the screens keep their S10 text); 02's
    * cold entry is the B1 sample re-keyed to the workspace; a latest-validation
    * or contract read of a draft no scenario holds is the neutral 404.
+   * S11-F1: 01's brief read 404s with the context v1 code like the scope read.
    */
   private wave2(ctx: RouteCtx): Reply | null {
     const { method, sub, world } = ctx;
     if (method !== "GET") return null;
     if (/^\/sessions\/[^/]+\/evaluation-scope$/.test(sub)) return refuse(404, "AI_NATIVE_CONTEXT_V1_NOT_ENABLED", NEUTRAL, "BUILT AiNativeErrorSchema · context v1 off on this lane");
     if (/^\/sessions\/[^/]+\/branches$/.test(sub)) return refuse(404, "AI_NATIVE_BRANCHES_NOT_ENABLED", NEUTRAL, "BUILT AiNativeErrorSchema · branches off on this lane");
+    if (/^\/sessions\/[^/]+\/brief$/.test(sub)) return refuse(404, "AI_NATIVE_CONTEXT_V1_NOT_ENABLED", NEUTRAL, "BUILT AiNativeErrorSchema · context v1 off on this lane"); // S11-F1 (01 brief read)
     if (sub === "/drafts/cold-entry") {
       const body: Record<string, unknown> = { ...readJson<Record<string, unknown>>(join(CONTRACTS, "ai-native", "drafts", "samples", "draft-cold-entry.json")), workspace_id: world.opts.workspace };
       return revalidate(ctx, String(body.etag), body, "SAMPLE drafts/draft-cold-entry re-keyed");

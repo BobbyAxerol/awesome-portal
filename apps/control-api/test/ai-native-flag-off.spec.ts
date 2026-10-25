@@ -132,6 +132,9 @@ const GATE_CHAINS: Readonly<Record<string, readonly GateStep[]>> = {
     step("AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED", "FEATURE_AI_NATIVE_CAPSULE_IMPORT")],
   // S11-E1 (C3 leftover): the scope-only ops metrics read behind the module gate only (values for the existing ADMIN role).
   AiNativeOpsMetricsController: [MODULE],
+  // S11-F1: the session brief rides CONTEXT_V1; the baseline comparability read rides the readout flag.
+  AiNativeBriefController: [MODULE, step("AI_NATIVE_CONTEXT_V1_NOT_ENABLED", "FEATURE_AI_NATIVE_CONTEXT_V1")],
+  AiNativeBaselineComparabilityController: [MODULE, READOUT],
 };
 
 /** What an unauthenticated request meets once every flag step passes. */
@@ -314,7 +317,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       expect(fastify.hasRoute({ method: route.method, url: route.pattern }), `${route.method} ${route.pattern}`).toBe(true);
     }
     expect(new Set(routes.map((route) => `${route.method} ${route.pattern}`)).size).toBe(routes.length);
-    expect(routes.length).toBe(95); // S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
+    expect(routes.length).toBe(98); // S11-F1: + brief read / save, + baseline comparability read; S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
   });
 
   it("refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off", async () => {
@@ -388,7 +391,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     const counts = Object.fromEntries(Object.entries(gatedBy).map(([label, list]) => [label, list.length]));
     expect(counts).toEqual({
       "ALL_ON": 0,
-      "FEATURE_AI_NATIVE=false": 95, // S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics
+      "FEATURE_AI_NATIVE=false": 98, // S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics; S11-F1 brief 2 + baseline 1
       "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0,
       "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
       "FEATURE_AI_NATIVE_ANALYSIS=false": 11, // S10-B1: + cancel
@@ -401,9 +404,9 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0,
       "FEATURE_AI_NATIVE_BATCH=false": 6, // S11-B5: + continuation
       "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1,
-      "FEATURE_AI_NATIVE_READOUT=false": 8 + 3 + 4, // S10-B2; S11-B4: capsule list, selection, imports (behind the capsules gate)
+      "FEATURE_AI_NATIVE_READOUT=false": 8 + 3 + 4 + 1, // S10-B2; S11-B4: capsule list, selection, imports (behind the capsules gate); S11-F1: baseline comparability
       "FEATURE_AI_NATIVE_REVIEWS=false": 2,
-      "FEATURE_AI_NATIVE_CONTEXT_V1=false": 1 + 4, // S10-B1: the selection route; S11-B4: branches 2, evaluation scope 2
+      "FEATURE_AI_NATIVE_CONTEXT_V1=false": 1 + 4 + 2, // S10-B1: the selection route; S11-B4: branches 2, evaluation scope 2; S11-F1: brief 2
       "FEATURE_AI_NATIVE_CAPSULES=false": 2 + 4, // S11-B4: capsule list, selection, imports
       "FEATURE_AI_NATIVE_PROVIDER=false": 5,
       "FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true (fixture bridge off)": 0,
@@ -1040,5 +1043,46 @@ describe("AI Native S11-E1 · evidence cache, context items and the ops read wit
     } finally {
       await close(booted);
     }
+  });
+});
+
+// S11-F1 (DX-300) · append only: with FEATURE_AI_NATIVE_CONTEXT_V1 off the brief routes answer their typed 404 before the session lookup and the
+// snapshot carries no effort level; with FEATURE_AI_NATIVE_READOUT off the baseline comparability read is the readout's typed 404 (GATE_CHAINS rows).
+describe("AI Native S11-F1 · brief, baseline comparability and effort level with their flags off (DX-300)", () => {
+  it("context v1 off: brief read / save 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED without a database touch; readout off: baseline 404 AI_NATIVE_READOUT_NOT_ENABLED", async () => {
+    for (const [flag, code, suffixes] of [["FEATURE_AI_NATIVE_CONTEXT_V1", "AI_NATIVE_CONTEXT_V1_NOT_ENABLED", ["/brief", "/brief/revisions"]],
+      ["FEATURE_AI_NATIVE_READOUT", "AI_NATIVE_READOUT_NOT_ENABLED", ["/baseline-comparability"]]] as const) {
+      const booted = await boot({ ...ALL_ON, [flag]: "false" });
+      try {
+        const routes = aiNativeRoutes().filter((route) => suffixes.some((suffix) => route.pattern.endsWith(suffix)));
+        expect(routes, flag).toHaveLength(suffixes.length);
+        for (const route of routes) {
+          const { response, touched } = await call(booted, route, "req-s11f1-flag-off");
+          expect([response.statusCode, response.json().error?.code, touched], route.pattern).toEqual([404, code, 0]);
+        }
+      } finally {
+        await close(booted);
+      }
+    }
+  });
+
+  it("context v1 off: the session snapshot has no effort_level (the S11-E1 snapshot byte for byte)", async () => {
+    const { AiNativeMemoryStore } = await import("../src/ai-native/session.memory-store");
+    const { AiNativeSessionService } = await import("../src/ai-native/session.service");
+    const { AiNativeEventsFanout } = await import("../src/ai-native/events.fanout");
+    const { AiNativeClock } = await import("../src/ai-native/clock");
+    const store = new AiNativeMemoryStore();
+    store.addMember("ws_s11f1_off", "usr_s11f1_off");
+    const plans = { planKind: async () => ({ plan_revision_id: `pl_${"a".repeat(20)}`, kind: "BATCH" as const }) };
+    const off = new AiNativeSessionService(store, new AiNativeEventsFanout(), new AiNativeClock(), undefined, null, null, null, null, null,
+      { FEATURE_AI_NATIVE_CONTEXT_V1: "false" } as never, null, null, null, plans as never);
+    const plain = new AiNativeSessionService(store, new AiNativeEventsFanout(), new AiNativeClock(), undefined, null, null, null, null, null,
+      { FEATURE_AI_NATIVE_CONTEXT_V1: "false" } as never);
+    const created = await off.create({ actorUserId: "usr_s11f1_off" }, { workspace_id: "ws_s11f1_off", mode: "ASK", idempotency_key: "s11f1-off-00000001" }, "ws_s11f1_off");
+    const withReader = await off.snapshot({ actorUserId: "usr_s11f1_off" }, created.session.session_id, null);
+    const without = await plain.snapshot({ actorUserId: "usr_s11f1_off" }, created.session.session_id, null);
+    expect("effort_level" in withReader.body.axes).toBe(false);
+    expect(withReader.etag).toBe(without.etag);
+    expect({ ...withReader.body, server_time_utc_ms: 0, observed_at_utc_ms: 0 }).toEqual({ ...without.body, server_time_utc_ms: 0, observed_at_utc_ms: 0 });
   });
 });
