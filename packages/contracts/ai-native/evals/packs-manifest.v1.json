@@ -402,6 +402,34 @@
         "estimate": true
       },
       "applies_to": {
+        "task_kinds": [],
+        "route": null,
+        "condition": "NOT_AUTO_SELECTED"
+      },
+      "required_tools": [
+        "research.list_runs",
+        "research.search_lexical",
+        "research.read_run_spec",
+        "research.read_evidence",
+        "research.read_lineage",
+        "research.read_compare"
+      ],
+      "eval_refs": [
+        "test/ai-native-s11-k4.spec.ts › retired structured_retrieval 1.0.0 resolves"
+      ]
+    },
+    {
+      "ref": "skill:structured_retrieval:1.1.0",
+      "kind": "SKILL",
+      "version": "1.1.0",
+      "owner": "T",
+      "digest": "sha256:43f3834b0e95739b27fbc97d1d7fc07cc85a045ed6551694961c642b2ac7f4d2",
+      "token_estimate": {
+        "tokens": 482,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
         "task_kinds": [
           "ANALYSIS",
           "EXPERIMENT"
@@ -415,11 +443,13 @@
         "research.read_run_spec",
         "research.read_evidence",
         "research.read_lineage",
-        "research.read_compare"
+        "research.read_compare",
+        "research.diagnose"
       ],
       "eval_refs": [
         "test/ai-native-s11-c1.spec.ts › A: §4.3 selection",
-        "test/ai-native-s11-c1.spec.ts › A: §4.2 diagnostic retrieval"
+        "test/ai-native-s11-c1.spec.ts › A: §4.2 diagnostic retrieval",
+        "test/ai-native-s11-k4.spec.ts › research.diagnose guidance"
       ]
     },
     {

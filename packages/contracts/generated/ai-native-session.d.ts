@@ -159,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Answer or skip a question card
-         * @description Effect CONTEXT_ONLY; never grants compute or approval. A stale revision, or an interaction already answered / skipped / superseded, is 409 AI_NATIVE_INTERACTION_SUPERSEDED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description Effect CONTEXT_ONLY; never grants compute or approval. A stale revision, or an interaction already answered / skipped / superseded, is 409 AI_NATIVE_INTERACTION_SUPERSEDED. S11-K2 (A: 5.5): a card past AI_NATIVE_INTERACTION_TTL_MS (or already EXPIRED) is 409 AI_NATIVE_INTERACTION_EXPIRED; the expiry itself is committed (card EXPIRED, task STOPPED INTERACTION_EXPIRED), nothing is recorded or granted. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
          */
         post: operations["aiNativeInteractionReplyV1"];
         delete?: never;
@@ -1969,7 +1969,7 @@ export interface components {
          * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch. S11-B2 (BR-114) inserts analysis.request, authoring.request and experiment.request after profile_core.approve: the non-CHAT send actions as affordances (effect CHAT, published with context v1 only); the browser passes one as the send action_id only while it is enabled. S11-B4 appends then branches.create, evaluation_scope.switch_retrospective and capsules.import (Portal actions of a person, never model tools) after profile_core.approve.
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "records.accept" | "profile_core.approve" | "analysis.request" | "authoring.request" | "experiment.request" | "branches.create" | "evaluation_scope.switch_retrospective" | "capsules.import" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.start_continuation" | "experiments.stop_continuation" | "brief.save" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "records.accept" | "profile_core.approve" | "analysis.request" | "authoring.request" | "experiment.request" | "branches.create" | "evaluation_scope.switch_retrospective" | "capsules.import" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.start_continuation" | "experiments.stop_continuation" | "brief.save" | "analysis.find_counterexamples" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -1978,7 +1978,7 @@ export interface components {
          * @description Closed affordance reason (DX-31). AI_NATIVE_REASON_NONE exactly when the affordance is enabled; any other value names why it is not. A new value is a contract change. S5-B1 appends the experiment reasons (plan incomplete or superseded, approval valid or expired, dependency required, probe allowance exhausted, retry not yet, reconcile not applicable). S11-B4 appends NO_SETTLED_TURN, BRANCH_DEPTH_EXCEEDED and SCOPE_ALREADY_RETROSPECTIVE.
          * @enum {unknown}
          */
-        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL" | "AI_NATIVE_REASON_EVIDENCE_NOT_READY" | "AI_NATIVE_REASON_REVIEW_IN_PROGRESS" | "AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_NO_ALPHA" | "AI_NATIVE_REASON_DECISION_NOT_PROPOSED" | "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE" | "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED" | "AI_NATIVE_REASON_NO_REGISTERED_VERSION" | "AI_NATIVE_REASON_SINGLE_PROVIDER" | "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED" | "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED" | "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED" | "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE" | "AI_NATIVE_REASON_NO_SETTLED_TURN" | "AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE";
+        ActionReasonCode: "AI_NATIVE_REASON_NO_SESSION" | "AI_NATIVE_REASON_NO_WORKSPACE" | "AI_NATIVE_REASON_NO_TASK" | "AI_NATIVE_REASON_TASK_BUSY" | "AI_NATIVE_REASON_TASK_NOT_RUNNING" | "AI_NATIVE_REASON_INTERACTION_STALE" | "AI_NATIVE_REASON_FLAG_OFF" | "AI_NATIVE_REASON_NOT_IN_PHASE" | "AI_NATIVE_REASON_PERMISSION" | "AI_NATIVE_REASON_PROVIDER_UNAVAILABLE" | "AI_NATIVE_REASON_BUDGET" | "AI_NATIVE_REASON_NONE" | "AI_NATIVE_REASON_NO_DRAFT" | "AI_NATIVE_REASON_NO_PROPOSAL" | "AI_NATIVE_REASON_ALREADY_APPLIED" | "AI_NATIVE_REASON_PROPOSAL_STALE" | "AI_NATIVE_REASON_HEAD_REGISTERED" | "AI_NATIVE_REASON_SOURCE_EMPTY" | "AI_NATIVE_REASON_NO_MARKET_BINDING" | "AI_NATIVE_REASON_VALIDATION_REQUIRED" | "AI_NATIVE_REASON_VALIDATION_STALE" | "AI_NATIVE_REASON_NO_EXPERIMENT" | "AI_NATIVE_REASON_NO_COMMAND" | "AI_NATIVE_REASON_PLAN_INCOMPLETE" | "AI_NATIVE_REASON_PLAN_SUPERSEDED" | "AI_NATIVE_REASON_APPROVAL_VALID" | "AI_NATIVE_REASON_APPROVAL_EXPIRED" | "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" | "AI_NATIVE_REASON_PROBE_ALLOWANCE_EXHAUSTED" | "AI_NATIVE_REASON_RETRY_NOT_YET" | "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" | "AI_NATIVE_REASON_DISPATCH_PAUSED" | "AI_NATIVE_REASON_NOT_PAUSED" | "AI_NATIVE_REASON_APPROVAL_REVOKED" | "AI_NATIVE_REASON_PACING_RUN_ACTIVE" | "AI_NATIVE_REASON_NOTHING_REMAINING" | "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_REUSE_UNAVAILABLE" | "AI_NATIVE_REASON_STEER_NOT_APPLICABLE" | "AI_NATIVE_REASON_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_REASON_RUN_TERMINAL" | "AI_NATIVE_REASON_EVIDENCE_NOT_READY" | "AI_NATIVE_REASON_REVIEW_IN_PROGRESS" | "AI_NATIVE_REASON_REVIEW_BUDGET_EXHAUSTED" | "AI_NATIVE_REASON_NO_ALPHA" | "AI_NATIVE_REASON_DECISION_NOT_PROPOSED" | "AI_NATIVE_REASON_RECORD_NOT_RETRACTABLE" | "AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED" | "AI_NATIVE_REASON_NO_REGISTERED_VERSION" | "AI_NATIVE_REASON_SINGLE_PROVIDER" | "AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED" | "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED" | "AI_NATIVE_REASON_PROVIDER_RECONNECT_REQUIRED" | "AI_NATIVE_REASON_PROVIDER_INCOMPATIBLE" | "AI_NATIVE_REASON_NO_SETTLED_TURN" | "AI_NATIVE_REASON_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_REASON_SCOPE_ALREADY_RETROSPECTIVE" | "AI_NATIVE_REASON_NO_EPISODE_ANALYSIS" | "AI_NATIVE_REASON_NOT_COMPARABLE";
         /** @description 01_IA §17.3. The label is presentation; dispatch goes by action_id. enabled is not a licence to skip the server check. */
         ActionAffordance: {
             action_id: components["schemas"]["ActionId"];
@@ -2264,7 +2264,7 @@ export interface components {
             option_ids: components["schemas"]["Ref"][];
             free_text: string | null;
         };
-        /** @description Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. */
+        /** @description Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. S11-K2 (A: 5.5): a card left AWAITING_USER for AI_NATIVE_INTERACTION_TTL_MS becomes EXPIRED with `expiry` (present exactly on EXPIRED); no answer is recorded and nothing is granted. */
         Interaction: {
             /** @constant */
             schema_version: "ai_native.user_interaction.v1";
@@ -2276,7 +2276,7 @@ export interface components {
             /** @enum {unknown} */
             kind: "clarification" | "suggestion" | "approval";
             /** @enum {unknown} */
-            status: "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED";
+            status: "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED" | "EXPIRED";
             title: string;
             questions: components["schemas"]["InteractionQuestion"][];
             /**
@@ -2289,6 +2289,13 @@ export interface components {
             answered_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             approval?: components["schemas"]["AiNativeInteractionApproval"];
+            expiry?: components["schemas"]["InteractionExpiry"];
+        };
+        /** @description S11-K2 (A: 5.5): why and when an AWAITING_USER card expired (unanswered for AI_NATIVE_INTERACTION_TTL_MS). The task stops (INTERACTION_EXPIRED), no answer is recorded and nothing is granted. */
+        InteractionExpiry: {
+            /** @constant */
+            reason_code: "INTERACTION_TTL_ELAPSED";
+            expired_at_utc_ms: components["schemas"]["UtcMilliseconds"];
         };
         /** @description Either answers (one per question id, no repeats; each with at least one option id or free text) or skipped=true with no answers. A stale revision is 409 AI_NATIVE_INTERACTION_SUPERSEDED. */
         InteractionReplyRequest: {
@@ -2364,7 +2371,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE" | "AI_NATIVE_INTERACTION_EXPIRED" | "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -2443,11 +2450,12 @@ export interface components {
         InteractionRequestedPayload: {
             interaction: components["schemas"]["Interaction"];
         };
+        /** @description S11-K2 (A: 5.5): status EXPIRED closes a card with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted). */
         InteractionAnsweredPayload: {
             interaction_id: components["schemas"]["InteractionId"];
             revision: number;
             /** @enum {unknown} */
-            status: "ANSWERED" | "SKIPPED";
+            status: "ANSWERED" | "SKIPPED" | "EXPIRED";
             answered_at_utc_ms: components["schemas"]["UtcMilliseconds"];
         };
         /** @description The attempt's counters after the upsert (cumulative snapshots replace, never add). */
@@ -2855,7 +2863,7 @@ export interface components {
                 parent_session_id: components["schemas"]["SessionId"];
             };
         };
-        /** @description Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only. S7-B1 (DX-209, DX-212): strengths / limits id lists, exposure_units and inherited_exposures (readout flag on). */
+        /** @description Profile projection of one alpha from the append-only records, newest first, at most 50 per list per page. complete only on a first page that cut nothing; a later page holds the rest only. S7-B1 (DX-209, DX-212): strengths / limits id lists, exposure_units and inherited_exposures (readout flag on). S11-K1 (A: §4.2, R2): open_hypotheses, rivals and hypotheses_truncated from the newest 50 assessments (readout flag on). */
         AiNativeAlphaProfile: {
             /** @constant */
             schema_version: "ai_native.alpha_profile.v1";
@@ -2875,6 +2883,9 @@ export interface components {
             exposure_units?: components["schemas"]["AiNativeExposureUnit"][];
             inherited_exposures?: components["schemas"]["AiNativeExposureUnit"][];
             core?: components["schemas"]["AiNativeProfileCore"];
+            open_hypotheses?: components["schemas"]["AiNativeOpenHypothesis"][];
+            rivals?: components["schemas"]["AiNativeRival"][];
+            hypotheses_truncated?: boolean;
         };
         /** @description One page of a session's exposure ledger, newest first, at most 50 rows; same page rules as the profile. */
         AiNativeExposurePage: {
@@ -3087,6 +3098,7 @@ export interface components {
             labels_allowed: boolean;
             session_id?: components["schemas"]["SessionId"];
             idempotency_key?: components["schemas"]["IdempotencyKey"];
+            counter_of_analysis_id?: components["schemas"]["AiNativeAnalysisId"];
         };
         AiNativeEpisodeForward: {
             horizon_bars: number;
@@ -3337,6 +3349,8 @@ export interface components {
             created_at_utc_ms: number;
             updated_at_utc_ms: number;
             etag: string;
+            /** @description S11-K4 (DX-304): per-analysis affordances: analysis.find_counterexamples on this analysis against the session's market pin, the gate a scan naming counter_of_analysis_id re-checks. Optional; absent from older servers (nothing offered). */
+            available_actions?: components["schemas"]["ActionAffordance"][];
         };
         AiNativeAnalysisCreateRequest: {
             session_id: components["schemas"]["SessionId"];
@@ -6873,6 +6887,41 @@ export interface components {
             complete: boolean;
             etag: string;
             as_of_utc_ms: number;
+        };
+        /**
+         * @description S11-K1 (A: §4.2): why a hypothesis is still open; a proposal nobody recorded is never a fact.
+         * @enum {string}
+         */
+        AiNativeOpenHypothesisReason: "EVIDENCE_PENDING" | "INCONCLUSIVE" | "PROPOSAL_NOT_RECORDED";
+        /** @description S11-K1 (A: §4.2, R2): one open hypothesis of an alpha, the newest live assessment of a (hypothesis, scope) with every assessment, observation and ref it rests on. */
+        AiNativeOpenHypothesis: {
+            hypothesis_id: components["schemas"]["AssessmentId"];
+            hypothesis: string;
+            scope: components["schemas"]["AiNativeRecordScope"];
+            evidence_status: components["schemas"]["AssessmentEvidenceStatus"];
+            review_status: components["schemas"]["RecordReviewStatus"];
+            open_reason: components["schemas"]["AiNativeOpenHypothesisReason"];
+            sources: {
+                assessment_ids: components["schemas"]["AssessmentId"][];
+                observation_ids: components["schemas"]["ObservationId"][];
+                refs: components["schemas"]["AiNativeProfileRef"][];
+            };
+            /** @enum {string} */
+            author_source: "USER" | "AGENT";
+            created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+        };
+        /** @description S11-K1 (A: §4.2, R2): one rival of a hypothesis; a supported hypothesis never refutes its rivals, so a rival is UNTESTED until an assessment of its own text exists in the same scope (ASSESSED names it and its status). */
+        AiNativeRival: {
+            rival: string;
+            of_hypothesis_id: components["schemas"]["AssessmentId"];
+            scope: components["schemas"]["AiNativeRecordScope"];
+            /** @enum {string} */
+            state: "UNTESTED" | "ASSESSED";
+            assessed_hypothesis_id: components["schemas"]["AssessmentId"] | null;
+            assessed_evidence_status: components["schemas"]["AssessmentEvidenceStatus"] | null;
+            sources: {
+                assessment_ids: components["schemas"]["AssessmentId"][];
+            };
         };
     };
     responses: {

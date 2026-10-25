@@ -369,7 +369,6 @@
       "group": "reports_artifacts_metadata",
       "label": "reports / artifacts",
       "tools": [
-        "research.read_report",
         "research.read_release_candidate"
       ],
       "not_published": [],
@@ -592,6 +591,10 @@
     "researchPreflightCreateV1": {
       "state": "COMMAND_NOT_A_READ",
       "basis": "S2 never list"
+    },
+    "researchReportDetailGetV1": {
+      "state": "PROTECTED_PRODUCER",
+      "basis": "BR-21: ResearchReportService.read may repair a missing WFO report (a write); research.read_report answers REPORT_READ_HAS_SIDE_EFFECT until a side-effect-free readStored exists"
     }
   },
   "measurements": {
@@ -713,14 +716,14 @@
           "reachable_share": "1159/1159"
         },
         "reports_artifacts_metadata": {
-          "READ_IN_PROCESS": 1294,
-          "NOT_UNDERSTOOD": 289,
+          "READ_IN_PROCESS": 199,
+          "NOT_UNDERSTOOD": 34,
           "NOT_PUBLISHED": 0,
-          "PROTECTED_PRODUCER": 261,
+          "PROTECTED_PRODUCER": 1611,
           "COMMAND_NOT_A_READ": 7,
           "DEPRECATED": 0,
           "UNCLASSIFIED": 0,
-          "reachable_share": "1583/1851"
+          "reachable_share": "233/1851"
         }
       },
       "unclassified": []

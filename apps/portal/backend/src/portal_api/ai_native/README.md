@@ -7,7 +7,7 @@ Runs one declared analysis job (DX-91) and writes one result document (DX-98).
 | Metadata | Value |
 |---|---|
 | Distribution name | `ai-native-analysis-py` (not installed; run from this directory) |
-| Package | `ai_native_analysis`, version `0.1.0` (`PACKAGE_VERSION`) |
+| Package | `ai_native_analysis`, version `0.1.1` (`PACKAGE_VERSION`; S11-K1: 0.1.1 = the label cutoff conformance fix `t_open + interval_ms <= cutoff`, definitions unchanged) |
 | Python | ≥ 3.10; standard library only, no declared dependency |
 | numpy | optional, never required; element-wise FORMULA ops only, bit-identical results |
 | Definitions | `candle_features.v1`, `episodes.v1`, `event_study.v1`, `formula.v1` |
@@ -138,9 +138,14 @@ python3 -I -m unittest discover -s $T -t $T
 
 1. Dry run and read the report (nothing is deleted):
    `python3 -I -B cleanup_staging.py --root "$AI_NATIVE_ARTIFACT_ROOT"`.
-   Candidates are `staging/<analysis>/<attempt>/` directories and
-   `transport/{acked,tmp}/` files older than `--min-age-hours` (72) that no live
-   transport claim names; symlinks are never followed or deleted.
+   Candidates are files and directories older than `--min-age-hours` (72):
+   a `staging/<analysis>/<attempt>/` directory only when its attempt is
+   terminal and ingested (`transport/acked/<attempt>.json` exists), and
+   `transport/{acked,tmp}/` files. Queued, claimed, unread and unmarked
+   attempts are reported with their reason (`QUEUED`, `LIVE_CLAIM`,
+   `RESULT_NOT_INGESTED`, `NOT_ACKED`) and never deleted, whatever their age;
+   an acked marker stays while its staging attempt does (`STAGING_PRESENT`).
+   Symlinks are never followed or deleted (S11-K3, C-L9).
 2. Finalized artifacts `<root>/<workspace>/<analysis>/<artifact>.jsonl` are
    workspace data and are never listed; their retention needs an owner and a
    policy (Bobby, A: §8 Q-19).

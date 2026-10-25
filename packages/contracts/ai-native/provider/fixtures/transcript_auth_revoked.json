@@ -113,7 +113,7 @@
     "payload": {
       "terminal_reason": "AWAITING_TOOL_RESULTS",
       "pending_tool_call_ids": [
-        "tc_evidence_01"
+        "tc_auth_01"
       ],
       "pending_interaction_id": null,
       "final_usage_receipt_id": null,

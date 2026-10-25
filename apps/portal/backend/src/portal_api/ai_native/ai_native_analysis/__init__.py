@@ -18,7 +18,10 @@ from __future__ import annotations
 import os
 
 PACKAGE_NAME = "ai-native-analysis-py"
-PACKAGE_VERSION = "0.1.0"
+#: S11-K1 (C-L10): 0.1.1 = the S11-C1 label cutoff conformance fix (t_open + interval_ms <= cutoff, the shared
+#: episodes.v1 / event_study.v1 rule of the TS engine); the definitions keep their v1 ids. Results carry it in
+#: ``reproducibility.worker_version``, so a result of the S10 worker (0.1.0) is distinguishable.
+PACKAGE_VERSION = "0.1.1"
 RESULT_SCHEMA_VERSION = "ai_native.analysis_result.v1"
 JOB_SCHEMA_VERSION = "ai_native.analysis_job.v1"
 

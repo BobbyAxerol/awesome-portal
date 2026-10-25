@@ -45,3 +45,4 @@ raw tool output or secrets.
 | Version | Date | Change |
 |---|---|---|
 | 1.0.0-proposed | 2026-10-19 | First consumer proposal from thanhvuong for Bobby review: 8 schemas copied into the contracts workspace unchanged. |
+| 1.1.0-proposed (candidate) | 2026-10-25 | S11-K3: candidate written by thanhvuong (`PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md`), **not accepted**. Schemas unchanged (every 1.1.0 clause is expressible in the `*.v1.json` documents). Fixtures added: the four CI-12 error transcripts `transcript_{provider_unavailable,context_too_large,capability_unsupported,auth_revoked}.json` (the same documents as the scripted twins in `../provider/fixtures/`) and the BR-118 candidate `transcript_pull_refused.json`. The fixture validator gains their case rows and rule 7 (an `AWAITING_TOOL_RESULTS` names only tool calls of its attempt). |

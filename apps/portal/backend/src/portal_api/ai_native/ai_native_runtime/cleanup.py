@@ -12,7 +12,17 @@ Under ``AI_NATIVE_ARTIFACT_ROOT`` the control-api keeps two kinds of files:
 A candidate is a staging attempt directory or an acked / temp transport file
 whose newest modification is older than ``--min-age-hours`` (default 72)
 and that no live transport claim names (a claim without a result is a
-running job). Symbolic links are never followed or deleted; every candidate
+running job). S11-K3 (C-L9): a staging attempt is a candidate only when its
+state is terminal and ingested — ``transport/acked/<attempt>.json`` exists
+(the control-api moves the result marker there after ingest). A queued job
+(``jobs/``), a claimed one (``claims/`` without a result), a result not yet
+ingested (``results/``) and an attempt with no transport marker at all (the
+ingest state is not provable from files, e.g. the in-process local runner)
+are never deleted, whatever their age; each is reported skipped with its
+reason (``QUEUED``, ``LIVE_CLAIM``, ``RESULT_NOT_INGESTED``, ``NOT_ACKED``).
+An acked marker is kept while its staging attempt is still there
+(``STAGING_PRESENT``), so the evidence that the attempt was ingested is
+never removed before the attempt itself. Symbolic links are never followed or deleted; every candidate
 is re-checked to resolve inside ``staging/`` or ``transport/`` of the root.
 Each run stops at ``--max-entries`` (default 500) or ``--max-bytes``
 (default 1 GiB), whichever comes first.
@@ -78,6 +88,32 @@ def _live_claims(root: Path) -> set[str]:
     return {name[:-5] for name in os.listdir(claims) if name.endswith(".json") and not (results / name).exists()}
 
 
+def _attempts_in(directory: Path) -> set[str]:
+    """Attempt ids with a ``<attempt>.json`` marker in one transport directory (a symlinked directory counts as none)."""
+    if not directory.is_dir() or os.path.islink(directory):
+        return set()
+    return {name[:-5] for name in os.listdir(directory) if name.endswith(".json") and not name.endswith(".claim.json")}
+
+
+def _transport_state(root: Path) -> dict[str, set[str]]:
+    """S11-K3 (C-L9): which attempts the file staging transport knows in each state (acked wins over every earlier state)."""
+    transport = root / "transport"
+    return {name: _attempts_in(transport / name) for name in ("jobs", "claims", "running", "results", "acked")}
+
+
+def _not_ingested_reason(attempt: str, state: dict[str, set[str]], live: set[str]) -> str | None:
+    """None when the attempt is terminal and ingested (acked); otherwise why its staging must stay."""
+    if attempt in state["acked"]:
+        return None
+    if attempt in state["results"]:
+        return "RESULT_NOT_INGESTED"
+    if attempt in live or attempt in state["claims"] or attempt in state["running"]:
+        return "LIVE_CLAIM"
+    if attempt in state["jobs"]:
+        return "QUEUED"
+    return "NOT_ACKED"
+
+
 def _inside(path: Path, base: Path) -> bool:
     real, top = Path(os.path.realpath(path)), Path(os.path.realpath(base))
     return real != top and top in real.parents
@@ -87,6 +123,8 @@ def scan(root: Path, min_age_hours: float, max_entries: int, max_bytes: int, now
     """The candidates of one run (oldest first, capped) and the entries it skipped with a reason."""
     now = time.time() if now is None else now
     live = _live_claims(root)
+    state = _transport_state(root)  # S11-K3 (C-L9)
+    staged: set[str] = set()
     found: list[Candidate] = []
     skipped: list[dict[str, str]] = []
     staging = root / "staging"
@@ -99,15 +137,18 @@ def scan(root: Path, min_age_hours: float, max_entries: int, max_bytes: int, now
             for attempt in sorted(os.listdir(adir)):
                 path = adir / attempt
                 rel = str(path.relative_to(root))
+                staged.add(attempt)  # S11-K3 (C-L9): any staging entry keeps its acked marker
                 if os.path.islink(path) or not path.is_dir() or not _inside(path, staging):
                     skipped.append({"path": rel, "reason": "NOT_A_DIRECTORY"})
-                    continue
-                if attempt in live:
-                    skipped.append({"path": rel, "reason": "LIVE_CLAIM"})
                     continue
                 newest, size, link = _newest_and_size(path)
                 if link:
                     skipped.append({"path": rel, "reason": "SYMLINK_INSIDE"})
+                    continue
+                # S11-K3 (C-L9): only a terminal, ingested attempt may go; a queued job or an unread result never does.
+                reason = _not_ingested_reason(attempt, state, live)
+                if reason is not None:
+                    skipped.append({"path": rel, "reason": reason})
                     continue
                 age = (now - newest) / 3600.0
                 if age >= min_age_hours:
@@ -121,6 +162,11 @@ def scan(root: Path, min_age_hours: float, max_entries: int, max_bytes: int, now
             info = os.lstat(path)
             if not stat.S_ISREG(info.st_mode) or not _inside(path, root / "transport"):
                 skipped.append({"path": str(path.relative_to(root)), "reason": "NOT_A_REGULAR_FILE"})
+                continue
+            # S11-K3 (C-L9): an acked marker outlives its staging attempt (it is the proof the attempt was ingested).
+            owner = name[: -len(".claim.json")] if name.endswith(".claim.json") else name[:-5] if name.endswith(".json") else None
+            if sub == "acked" and owner is not None and owner in staged:
+                skipped.append({"path": str(path.relative_to(root)), "reason": "STAGING_PRESENT"})
                 continue
             age = (now - info.st_mtime) / 3600.0
             if age >= min_age_hours:
