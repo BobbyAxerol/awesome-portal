@@ -84,9 +84,12 @@ import { EvidenceCard, EvidenceSourceNotice } from "./EvidenceCard";
 import { InteractionCard } from "./InteractionCard";
 // S11-A1 (sweep)
 import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
-import { BRIEF_NOT_WRITABLE } from "../state/axes";
 import { ACTION_TITLES } from "../state/writeIndicator";
 // end S11-A1
+// S11-F1 (01 Edit brief, Context brief / level rows)
+import { briefContextRow, levelContextRow, useSessionBrief } from "../state/brief";
+import { BriefCard } from "./BriefCard";
+// end S11-F1
 
 /* S11-A1 (sweep): drafts exist (02 Write cold entry, `drafts.create` under its server affordance); 01's draft controls open 02 there.
    `DRAFTS_REASON` stays exported for older imports only; no control on 01 shows it. */
@@ -135,6 +138,7 @@ export function StartResearch() {
   const [liveText, setLiveText] = useState("");
   useActivityAnnouncement(projection.activity, sessionId, conversation.activityState.state, setLiveText);
   // end S10-A1
+  const briefRead = useSessionBrief(workspace.actor, workspace.workspaceKey, sessionId); // S11-F1
 
   const catalogQuery = useQuery({
     queryKey: aiNativeKeys.capability(workspace.actor, workspace.workspaceKey, "datasets"),
@@ -468,7 +472,10 @@ export function StartResearch() {
         <div className="txt">
           Ask anything: no alpha, data or run is needed to start. Pick data only when you want candles analysed; start a draft when you want to write.
         </div>
-        {projection.turns.length === 0 ? <BriefCard dataLabel={dataLabel} sessionId={sessionId} /> : null}
+        {/* S11-F1: the card reads the server's brief; after the first turn it stays while the brief is readable (Edit brief writes a revision on the session). */}
+        {projection.turns.length === 0 || briefRead.brief !== null ? (
+          <BriefCard dataLabel={dataLabel} sessionId={sessionId} read={briefRead} announce={setLiveText} Row={Kv} />
+        ) : null}
       </div>
 
       {/* B1: user messages, agent segments, question cards and the recover card in sequence order. */}
@@ -660,6 +667,9 @@ export function StartResearch() {
     runtimeLabel: projection.runtimeLabel,
     hasSession: snapshot !== null,
     provider: snapshot?.axes.provider /* S8-A1 */,
+    // S11-F1: the brief row from the brief read (with a session) and the level row from the snapshot's effort level (context v1 on).
+    ...(sessionId !== null ? { brief: briefContextRow({ sessionId, brief: briefRead.brief, refusal: briefRead.refusal }) } : {}),
+    ...(snapshot?.axes.effort_level ? { level: levelContextRow(snapshot.axes.effort_level) } : {}),
   });
   const contextPanel = (
     <div style={{ padding: "8px 12px" }} data-context-panel>
@@ -793,30 +803,6 @@ export function useActivityAnnouncement(
 // end S10-A1
 
 /* ---------------------------------------------------------------- parts */
-
-function BriefCard({ dataLabel, sessionId }: { dataLabel: string | null; sessionId: string | null }) {
-  return (
-    <div className="an-acard" data-brief-card>
-      <div className="ah">
-        <span className="an-chip teal">Research brief</span>
-        <span className="t">New research</span>
-        <span className="an-chip grey">empty</span>
-      </div>
-      <div className="ab">
-        <Kv k="question" v="not set" absent width={104} />
-        <Kv k="data" v={dataLabel ?? "UNBOUND"} absent={dataLabel === null} title={dataLabel ? "" : "nothing selected · optional for chat"} width={104} />
-        <Kv k="keep unchanged" v="not set" absent width={104} />
-        <Kv k="scope" v="not set" absent width={104} />
-      </div>
-      <div className="af">
-        {/* S11-A1 (sweep): Use template / Start blank open 02 Write; Edit brief keeps the server fact (no brief write route · E1 field request). */}
-        <OpenFocusButton label="Use template" target="ai_native_write" sessionRef={sessionId} variant="accent" does={`${OPEN_WRITE_DOES} · template sma-regime-example 1.0.0`} />
-        <AbsentAction label="Edit brief" reason={BRIEF_NOT_WRITABLE} variant="quiet" does="edit the four fields · saving writes a brief revision" />
-        <OpenFocusButton label="Start blank" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · blank`} />
-      </div>
-    </div>
-  );
-}
 
 const TURN_CHIP: Partial<Record<ConversationTurn["status"], { label: string; tone: string }>> = {
   SENDING: { label: "sending", tone: "grey" },

@@ -385,6 +385,18 @@ export type AiNativeEvaluationScope = S["AiNativeEvaluationScope"];
 export type AiNativeEvaluationScopeSwitchRequest = S["AiNativeEvaluationScopeSwitchRequest"];
 export type AiNativeEvaluationScopeSwitchResult = S["AiNativeEvaluationScopeSwitchResult"];
 // end S11-B4
+// S11-F1 (01 Edit brief, 05 Compare with baseline, Context level)
+export type AiNativeBrief = S["AiNativeBrief"];
+export type AiNativeBriefFields = S["AiNativeBriefFields"];
+export type AiNativeBriefRevision = S["AiNativeBriefRevision"];
+export type AiNativeBriefSaveRequest = S["AiNativeBriefSaveRequest"];
+export type AiNativeBriefSaveResult = S["AiNativeBriefSaveResult"];
+export type AiNativeBaselineComparability = S["AiNativeBaselineComparability"];
+export type AiNativeBaselinePair = S["AiNativeBaselinePair"];
+export type AiNativeBaselineFact = S["AiNativeBaselineFact"];
+export type AiNativeBaselineSide = S["AiNativeBaselineSide"];
+export type AiNativeEffortLevel = S["AiNativeEffortLevel"];
+// end S11-F1
 
 /* ------------------------------------------------------------- S8-A1
  *

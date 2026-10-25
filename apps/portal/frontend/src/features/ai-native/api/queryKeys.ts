@@ -137,6 +137,13 @@ export const aiNativeKeys = {
   /** The evaluation scope of one session. */
   evaluationScope: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "evaluation-scope", sessionId] as const,
   // end S11-B4
+  // S11-F1 · the session brief (01) and the baseline comparability read (05)
+  /** The research brief of one session (head revision, history, `brief.save`). */
+  brief: (actor: ActorId, workspace: WorkspaceKey, sessionId: string) => [...root(actor, workspace), "brief", sessionId] as const,
+  /** The baseline comparability of one session scope. */
+  baselineComparability: (actor: ActorId, workspace: WorkspaceKey, sessionId: string, scope: string) =>
+    [...root(actor, workspace), "baseline-comparability", sessionId, scope] as const,
+  // end S11-F1
 
   // S8-A1 · provider capability, consents, actor usage (every screen's Context panel and Details)
   /** Every provider read of one actor in one workspace: the prefix a consent, revoke or switch invalidates. */

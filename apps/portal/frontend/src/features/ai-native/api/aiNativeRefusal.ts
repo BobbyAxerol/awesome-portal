@@ -269,6 +269,10 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   /* A provider or external capsule target stopped at its gate (details.egress_gate): nothing left the workspace. */
   AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED: "INVALID",
   // end S11-B4
+  // S11-F1 (01 Edit brief): the brief moved since it was read (CAS); a brief save on an archived session.
+  AI_NATIVE_BRIEF_REVISION_CONFLICT: "REVISION_CONFLICT",
+  AI_NATIVE_BRIEF_NOT_WRITABLE: "NOT_ACCEPTABLE",
+  // end S11-F1
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -519,6 +523,13 @@ export const S11_B4_COPY = {
 } as const;
 // end S11-B4
 
+// S11-F1 (01 Edit brief)
+export const S11_F1_COPY = {
+  briefConflict: "AI_NATIVE_BRIEF_REVISION_CONFLICT · the brief changed since you read it · reload · nothing was saved",
+  briefNotWritable: "AI_NATIVE_BRIEF_NOT_WRITABLE · the session is archived · a brief is saved on an active session · nothing was saved",
+} as const;
+// end S11-F1
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -622,6 +633,10 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH: S11_B4_COPY.digestMismatch,
   AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED: S11_B4_COPY.egressNotAllowed,
   // end S11-B4
+  // S11-F1
+  AI_NATIVE_BRIEF_REVISION_CONFLICT: S11_F1_COPY.briefConflict,
+  AI_NATIVE_BRIEF_NOT_WRITABLE: S11_F1_COPY.briefNotWritable,
+  // end S11-F1
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

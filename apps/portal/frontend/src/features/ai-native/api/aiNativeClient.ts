@@ -55,6 +55,12 @@ import type {
   AiNativeEvaluationScopeSwitchRequest,
   AiNativeEvaluationScopeSwitchResult,
   // end S11-B4
+  // S11-F1
+  AiNativeBaselineComparability,
+  AiNativeBrief,
+  AiNativeBriefSaveRequest,
+  AiNativeBriefSaveResult,
+  // end S11-F1
   AiNativeCapsuleExportRequest,
   AiNativeCapsuleManifest,
   AiNativeCompactionPage,
@@ -435,6 +441,24 @@ export const memoryApi = {
   switchRetrospective: (sessionId: string, body: AiNativeEvaluationScopeSwitchRequest, signal?: AbortSignal) =>
     memoryWrite<AiNativeEvaluationScopeSwitchResult>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/evaluation-scope/retrospective`, body, signal),
   // end S11-B4
+
+  // S11-F1 (01 Edit brief, 05 Compare with baseline)
+  /** `aiNativeSessionBriefGetV1` — the head brief revision (seq 0 = none yet), history and the `brief.save` affordance. */
+  brief: (sessionId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeBrief>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/brief`, options.etag, options.signal),
+
+  /** `aiNativeSessionBriefSaveV1` (`brief.save`) — a new revision of the four fields against the one read (409 AI_NATIVE_BRIEF_REVISION_CONFLICT). */
+  saveBrief: (sessionId: string, body: AiNativeBriefSaveRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeBriefSaveResult>(`${AI_NATIVE_API}/sessions/${seg(sessionId)}/brief/revisions`, body, signal),
+
+  /** `aiNativeBaselineComparabilityGetV1` — five facts per candidate / baseline pair; never a metric (values NOT_COMPUTED). */
+  baselineComparability: (sessionId: string, options: { experimentId?: string | null; nodeId?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeBaselineComparability>(
+      `${AI_NATIVE_API}/sessions/${seg(sessionId)}/baseline-comparability${query({ experiment_id: options.experimentId, node_id: options.nodeId })}`,
+      options.etag,
+      options.signal,
+    ),
+  // end S11-F1
 
   /** Widened `POST observations` (role, Hub value check while the readout flag is on); refusals keep their check details. */
   createObservation: (body: AiNativeObservationCreateRequest, signal?: AbortSignal) =>

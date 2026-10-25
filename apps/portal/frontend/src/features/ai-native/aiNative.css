@@ -2416,3 +2416,9 @@ a.an-btn:hover {
   overflow-wrap: anywhere;
 }
 /* end S10-A1 */
+
+/* S11-F1 (05 Compare with baseline): the five facts of a pair, one per line (no colour of its own; DIFFERENT rows take .an-reason). */
+.an-baseline-facts {
+  margin: 4px 0;
+  padding-left: 14px;
+}

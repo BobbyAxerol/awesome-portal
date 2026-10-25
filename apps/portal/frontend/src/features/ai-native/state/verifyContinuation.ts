@@ -57,6 +57,7 @@ const REASON_WORDS: Record<string, string> = {
   RECONCILE_REQUIRED: "a node's submit outcome is unknown · reconcile it; it resumes then",
   NODE_WAITING_RESOURCE: "a node waits for quota · retry it when offered; it resumes then",
   NOTHING_REMAINING: "no approved node is left to send",
+  APPROVER_MEMBERSHIP_ENDED: "the approving person is no longer a member (or rejoined since) · a member starts it again", // S11-F1 (Q1-OBS-3)
 };
 
 /** One line for the continuation as the server derived it (the reason code verbatim beside the words). */

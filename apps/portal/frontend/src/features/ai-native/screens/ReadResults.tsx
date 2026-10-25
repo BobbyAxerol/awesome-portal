@@ -168,6 +168,8 @@ import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from
 // end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
 import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BaselineDrawer, baselineLine, COMPARE_BASELINE_DOES } from "./BaselineCompare"; // S11-F1
+import type { AiNativeBaselineComparability } from "../api/types"; // S11-F1
 
 /* ---------------------------------------------------------- spec 05 §8.4 */
 
@@ -185,7 +187,8 @@ export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";
 export const ANALYZE_ON_WRITE = "opens 02 Write on this session · analysis.execute runs there · no alpha needed";
 export const COUNTER_ON_WRITE = "opens 02 Write on this session · market.find_episodes runs from a finished episode analysis there";
 export const KEEP_ON_NEXT = "opens 06 Next on this session · branches.create from a settled turn or a child draft · nothing executed";
-export const COMPARE_BASELINE_REASON = "no baseline run pinned · a comparison needs two runs of the same binding";
+// S11-F1: the comparability read exists; with the readout not offered (the read rides it) the row says so.
+export const COMPARE_BASELINE_REASON = "the readout is not offered in this session · the comparability read rides it";
 /** S11-A1 (F5-21 / VD-F05-3, decided): toolbar `Replay` and card `Open replay` are one behaviour: `navigation.resolve` → `execute_replay` with the run the context pins; never Run Progress. */
 export function replayTitle(runText: string): string {
   return `replay ${runText} · modelled events · navigation.resolve · execute_replay · the pinned run`;
@@ -247,6 +250,10 @@ export function ReadResults() {
   const [runPinPending, setRunPinPending] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [lessonOpen, setLessonOpen] = useState(false);
+  // S11-F1 (05 Compare with baseline): one read per click; the dialog draws the server's answer, never a computed number.
+  const [baseline, setBaseline] = useState<AiNativeBaselineComparability | null>(null);
+  const [baselinePending, setBaselinePending] = useState(false);
+  const [baselineRefusal, setBaselineRefusal] = useState<string | null>(null);
   const [lessonNote, setLessonNote] = useState<string | null>(null);
   const [navRefusal, setNavRefusal] = useState<string | null>(null);
   /* BUG-2: the lane live region speaks only after the reader switched a lane and the server answered. */
@@ -1457,9 +1464,29 @@ export function ReadResults() {
     },
     { label: "@experiment", title: () => `@experiment · ${NO_EXPERIMENT}`, on: () => false },
   ];
+  // S11-F1 (05 Compare with baseline): the readout's own scope; one GET; the answer opens the dialog and says one line.
+  const compareBaseline = async () => {
+    if (sessionId === null) return;
+    setBaselinePending(true);
+    setBaselineRefusal(null);
+    try {
+      const answer = await memoryApi.baselineComparability(sessionId, { experimentId: readout?.scope.experiment_id ?? null, nodeId: readout?.scope.node_id ?? null });
+      if (answer === NOT_MODIFIED) return;
+      setBaseline(answer.body);
+      announce(baselineLine(answer.body));
+    } catch (error) {
+      const refused = toAiNativeRefusal(error);
+      const line = `${refused.code ? `${refused.code} · ` : ""}${refused.message}`;
+      setBaselineRefusal(line);
+      announce(`baseline comparability · not read · ${line}`); // the popover closes on the pick; the row keeps the reason for the next open
+    } finally {
+      setBaselinePending(false);
+    }
+  };
   const actions = (
     <ActionsList
       sessionId={sessionId} /* S11-A1 */
+      compare={memory ? { pending: baselinePending, refusal: baselineRefusal, onCompare: () => void compareBaseline() } : null /* S11-F1 */}
       readable={readable}
       onVerify={() => void navigateTo("new_run", null)}
       onLesson={(memory ? lessonGate === null : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
@@ -1554,6 +1581,8 @@ export function ReadResults() {
             />
           </Drawer>
           ) : null}
+          {/* S11-F1 (05 Compare with baseline): the comparability read's answer. */}
+          {baseline ? <BaselineDrawer body={baseline} onClose={() => setBaseline(null)} /> : null}
           {/* S11-A1 (F5-22): Expand of the results table: the same rows, refs and titles, in a dialog. */}
           {tableOpen ? (
             <Drawer label="Results table" title={`Results · ${runId ?? "no run selected"} · ${LANE_WORD[lane]}`} onClose={() => setTableOpen(false)}>
@@ -2069,6 +2098,7 @@ function LessonForm({
 /** The Actions popover of the composer (spec 05 §8.4): every row labelled, disabled rows say why in text. */
 function ActionsList({
   sessionId, // S11-A1
+  compare, // S11-F1
   readable,
   onVerify,
   onLesson,
@@ -2076,6 +2106,8 @@ function ActionsList({
   prepare,
 }: {
   sessionId: string | null;
+  /** S11-F1: the baseline comparability read while the readout is offered; null keeps the typed reason. */
+  compare?: { pending: boolean; refusal: string | null; onCompare: () => void } | null;
   readable: boolean;
   onVerify: () => void;
   onLesson: (() => void) | null;
@@ -2100,7 +2132,19 @@ function ActionsList({
       <OpenFocusButton key="Analyze this" label="Analyze this" target="ai_native_write" sessionRef={sessionId} does={ANALYZE_ON_WRITE} /* S11-A1 */ />
       {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
       <OpenFocusButton key="Find counterexamples" label="Find counterexamples" target="ai_native_write" sessionRef={sessionId} does={COUNTER_ON_WRITE} /* S11-A1 */ />
-      {absent("Compare with baseline", "experiments.prepare", COMPARE_BASELINE_REASON) /* S11-A1 */}
+      {compare ? (
+        <button key="Compare with baseline" type="button" className="an-btn quiet" title={COMPARE_BASELINE_DOES} disabled={compare.pending}
+          aria-busy={compare.pending || undefined} onClick={compare.onCompare} data-compare-baseline>
+          Compare with baseline
+        </button>
+      ) : (
+        absent("Compare with baseline", "comparability read", COMPARE_BASELINE_REASON) /* S11-A1; S11-F1 */
+      )}
+      {compare?.refusal ? (
+        <span className="an-reason mono" role="alert" data-compare-refusal>
+          not read · {compare.refusal}
+        </span>
+      ) : null}
       <OpenFocusButton key="Keep this, try another direction" label="Keep this, try another direction" target="ai_native_next" sessionRef={sessionId} does={KEEP_ON_NEXT} /* S11-A1 */ />
       {prepare?.runBatch ? (
         <button type="button" className="an-btn quiet" disabled={prepare.runBatch.pending} aria-busy={prepare.runBatch.pending || undefined} title={prepare.runBatch.pending ? LOCAL_DISABLED_REASON.pending : RUN_BATCH_TITLE} onClick={prepare.runBatch.onRun} data-run-batch>

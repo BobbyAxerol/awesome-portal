@@ -219,7 +219,8 @@ export const START_RESEARCH_AXES: readonly AxisName[] = ["task", "approval", "ev
  * fails the build here until it has its sentence.
  */
 // S11-A1 (sweep): the brief is sent with the first message; no route writes a brief revision (E1 field request in S11_A1_ASBUILT).
-export const BRIEF_NOT_WRITABLE = "the brief is sent with the first message · the server has no brief revision write";
+// S11-F1: the server now writes brief revisions on a session (`brief.save`); before the first Send there is no session to save on.
+export const BRIEF_NOT_WRITABLE = "no session yet · the first Send creates the session; a brief is saved on it";
 
 export const ACTION_REASON_SENTENCES: Record<ActionReasonCode, string> = {
   AI_NATIVE_REASON_NO_SESSION: "no session yet · the first Send creates it",
@@ -630,6 +631,10 @@ export function curatedContextRows(input: {
   hasSession: boolean;
   /** S8-A1: the snapshot's provider axis; absent (flag off) keeps the S7 rows byte for byte. */
   provider?: AiNativeProviderAxis;
+  /** S11-F1: the `brief` row from the brief read (`state/brief.ts` briefContextRow); absent keeps the S11-A1 row. */
+  brief?: ContextRowView;
+  /** S11-F1: the `level` row from the snapshot's effort level (`state/brief.ts` levelContextRow); absent (context v1 off) keeps the S11-A1 row. */
+  level?: ContextRowView;
 }): ContextRowView[] {
   const { manifest } = input;
   /* One curated row read from one manifest component; `row` is the hi-fi's row name. */
@@ -652,7 +657,7 @@ export function curatedContextRows(input: {
           }
         : { key: "data", value: "UNBOUND", absent: true, title: UNBOUND_TITLE.data, state: "UNBOUND" };
   const rows: ContextRowView[] = [
-    { key: "brief", value: "empty · not pinned", absent: true, title: BRIEF_NOT_WRITABLE }, // S11-A1 (sweep)
+    input.brief ?? { key: "brief", value: "empty · not pinned", absent: true, title: BRIEF_NOT_WRITABLE }, // S11-A1 (sweep); S11-F1 brief read
     component("source", "source", label),
     data,
     { key: "inputs", value: "none declared", absent: true, title: "no source · nothing declared" },
@@ -665,7 +670,7 @@ export function curatedContextRows(input: {
       title: "runtime label as the server reports it · a test adapter is never named a provider",
     },
     component("instruction", "policy", label),
-    { key: "level", value: "NOT_PUBLISHED · the session snapshot carries no effort level", absent: true, title: "effort level · not a field of the session snapshot" }, // S11-A1 (sweep)
+    input.level ?? { key: "level", value: "NOT_PUBLISHED · the session snapshot carries no effort level", absent: true, title: "effort level · not a field of the session snapshot" }, // S11-A1 (sweep); S11-F1 effort_level
   ];
   // S8-A1: with the provider axis the `provider` / `policy` rows read it (S01:118, DX-250); without it nothing changes.
   const axis = input.provider;
