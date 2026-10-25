@@ -327,6 +327,9 @@ export const AiNativeActionIdSchema = z.enum([
   // tools. Placed after the S6 block and before the S5 block so the S5 tail guard (the last four ids) holds.
   "experiments.start_continuation",
   "experiments.stop_continuation",
+  // S11-F1 (01 Edit brief): save a session brief revision against the revision read; a Portal action of a person, never a model tool.
+  // Placed after the S11-B5 block and before the S5 block so the S5 tail guard and the S11-B2 send-kind slice hold.
+  "brief.save",
   /* S5-B1 (DX-153, DX-154): `experiments.prepare` is also a model tool (DRAFT plans only); the three others are Portal actions of a person. */
   "experiments.prepare",
   "experiments.approve",
@@ -533,6 +536,9 @@ export const AI_NATIVE_ERROR_CODES = [
   "AI_NATIVE_CAPSULE_IMPORT_INVALID",
   "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH",
   "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED",
+  // S11-F1 (01 Edit brief): a brief moved since it was read (CAS), a brief save on a session that is not ACTIVE.
+  "AI_NATIVE_BRIEF_REVISION_CONFLICT",
+  "AI_NATIVE_BRIEF_NOT_WRITABLE",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -878,6 +884,34 @@ export const AiNativeProviderAxisSchema = z.object({
   egress_policy_digest: AiNativeDigestSchema,
 }).strict();
 
+/**
+ * S11-F1 (hi-fi Context `level`; guide §2.3): the effort level of the
+ * session's latest task, derived only from what AI Native stores. The task
+ * kind decides it where the gateway's `task_kinds` enforcement (F14-02) bounds
+ * what the task can do: CHAT and REVIEW read and discuss (E0), ANALYSIS runs a
+ * bounded analysis (E1), AUTHORING previews and checks semantics (E2); an
+ * EXPERIMENT task takes the level of the selected experiment's head plan
+ * (a probe E3, a batch E4). E5 (a research protocol) is never derived: AI
+ * Native stores no protocol run. Without a task, or an EXPERIMENT task
+ * without a stored plan, the level is a typed absence, never a guess.
+ */
+export const AiNativeEffortLevelSchema = z.object({
+  level: z.enum(["E0", "E1", "E2", "E3", "E4"]).nullable(),
+  label: z.enum(["read-back", "exploratory analysis", "semantics check", "QuantBT probe", "mini batch"]).nullable(),
+  source: z.enum(["TASK_KIND", "PLAN_KIND"]).nullable(),
+  task_id: AiNativeTaskIdSchema.nullable(),
+  task_kind: AiNativeTaskKindSchema.nullable(),
+  plan_revision_id: AiNativePlanRevisionIdSchema.nullable(),
+  absence: z.enum(["NO_TASK", "PLAN_NOT_STORED"]).nullable(),
+}).strict().superRefine((value, context) => {
+  if ((value.level === null) !== (value.absence !== null) || (value.level === null) !== (value.label === null) || (value.level === null) !== (value.source === null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["absence"], message: "a level names its label and source, an absence names neither" });
+  }
+  if ((value.source === "PLAN_KIND") !== (value.plan_revision_id !== null)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["plan_revision_id"], message: "a plan level names its plan revision, no other level does" });
+  }
+});
+
 /** Nine axes, never one enum. ANX-01 pinned every axis except task; S4 and S5 widened them additively. */
 export const AiNativeSnapshotAxesSchema = z.object({
   task: AiNativeTaskStateSchema,
@@ -907,6 +941,8 @@ export const AiNativeSnapshotAxesSchema = z.object({
   provider: AiNativeProviderAxisSchema.optional(),
   /** S11-C4 (BR-34, F5-30): where the derived `evidence` value came from; absent while nothing was read or the readout is off. */
   evidence_detail: AiNativeEvidenceDetailSchema.optional(),
+  /** S11-F1: the effort level of the latest task from stored facts only; absent while FEATURE_AI_NATIVE_CONTEXT_V1 is off. */
+  effort_level: AiNativeEffortLevelSchema.optional(),
 }).strict();
 
 export const AiNativePendingAttentionSchema = z.object({
@@ -3290,6 +3326,7 @@ export type AiNativeNodeAxis = z.infer<typeof AiNativeNodeAxisSchema>;
 export type AiNativeRunAxis = z.infer<typeof AiNativeRunAxisSchema>;
 export type AiNativeEvidenceAxis = z.infer<typeof AiNativeEvidenceAxisSchema>;
 export type AiNativeEvidenceDetail = z.infer<typeof AiNativeEvidenceDetailSchema>; // S11-C4 (BR-34)
+export type AiNativeEffortLevel = z.infer<typeof AiNativeEffortLevelSchema>; // S11-F1
 export type AiNativeExperimentAxis = z.infer<typeof AiNativeExperimentAxisSchema>;
 export type AiNativeExperimentPlanCard = z.infer<typeof AiNativeExperimentPlanCardSchema>;
 

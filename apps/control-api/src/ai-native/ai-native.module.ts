@@ -239,6 +239,12 @@ import { evidenceReaderFor } from "./context/evidence-cache-reader";
 import { AiNativeOpsMetricsController } from "./metrics/ops-metrics.controller";
 import { AiNativeOpsMetricsReadService } from "./metrics/ops-metrics.read";
 import { WorkspacesRepository } from "../repos/workspaces";
+// S11-F1 (01 Edit brief, 05 Compare with baseline, Context level): the brief routes, the baseline comparability read, the effort plan reader.
+import { AiNativeBriefController } from "./briefs/briefs.controller";
+import { AiNativeBriefsService } from "./briefs/briefs.service";
+import { AiNativeBaselineComparabilityController } from "./memory/baseline.controller";
+import { AiNativeBaselineComparabilityService } from "./memory/baseline.service";
+import { AI_NATIVE_EFFORT_PLAN, AiNativeEffortPlanReader } from "./context/effort-level";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -268,7 +274,9 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S11-B4 controllers (branches behind the branches + context v1 flags, the evaluation scope behind context v1, capsule import behind its flag).
   AiNativeBranchesController, AiNativeEvaluationScopeController, AiNativeCapsuleImportsController,
   // S11-E1 controllers (the scope-only ops metrics read behind the module gate; values for the existing ADMIN role only).
-  AiNativeOpsMetricsController];
+  AiNativeOpsMetricsController,
+  // S11-F1 controllers (the session brief behind context v1; the baseline comparability read behind the readout flag).
+  AiNativeBriefController, AiNativeBaselineComparabilityController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -555,6 +563,11 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   // S11-C3 (BR-108): the process registry as an injectable value (a later read route or platform exporter reads `snapshot()`).
   { provide: AiNativeOpsMetrics, useValue: AI_NATIVE_OPS_METRICS },
   AiNativeOpsMetricsReadService, // S11-E1 (C3 leftover)
+  // S11-F1: the session brief service, the baseline comparability read and the effort plan reader the snapshot takes optionally.
+  AiNativeBriefsService,
+  AiNativeBaselineComparabilityService,
+  AiNativeEffortPlanReader,
+  { provide: AI_NATIVE_EFFORT_PLAN, useExisting: AiNativeEffortPlanReader },
 ];
 
 /**

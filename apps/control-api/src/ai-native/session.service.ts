@@ -59,6 +59,7 @@ import type {
   AiNativeUsageSummary,
 } from "./session.contract";
 import type { AiNativeStore, SessionListBoundary, SessionRow } from "./session.store";
+import type { TaskKind } from "./session.store"; // S11-F1
 // S7-B1 (DX-213)
 import { AI_NATIVE_MEMORY_AXIS, type AiNativeMemoryAxisReader } from "./memory/memory.axis";
 import { aggregateUsage } from "./usage/usage-consumer";
@@ -70,6 +71,7 @@ import { AI_NATIVE_USAGE_V2, type AiNativeUsageV2Reader } from "./usage/usage-v2
 // S10-B1 (BR-78)
 import { AI_NATIVE_VIEW_SELECTION_READER, type AiNativeViewSelectionReader } from "./experiments/view-selection.service";
 import { sendKindAffordances } from "./gateway/policy"; // S11-B2 (BR-114)
+import { AI_NATIVE_EFFORT_PLAN, type AiNativeEffortPlanPort, effortLevelOf } from "./context/effort-level"; // S11-F1
 
 export interface AiNativeActor {
   actorUserId: string;
@@ -127,6 +129,8 @@ export class AiNativeSessionService {
     @Optional() @Inject(AI_NATIVE_USAGE_V2) private readonly usageV2: AiNativeUsageV2Reader | null = null,
     /* S10-B1 (BR-78): the persisted view-context selection; absent (or FEATURE_AI_NATIVE_CONTEXT_V1 off) → the S9 snapshot byte for byte. */
     @Optional() @Inject(AI_NATIVE_VIEW_SELECTION_READER) private readonly viewSelections: AiNativeViewSelectionReader | null = null,
+    /* S11-F1: the head plan kind of an EXPERIMENT task's experiment (the effort level); absent → an EXPERIMENT task reads PLAN_NOT_STORED. */
+    @Optional() @Inject(AI_NATIVE_EFFORT_PLAN) private readonly effortPlan: AiNativeEffortPlanPort | null = null,
   ) {
     this.access = access ?? new AdmitAllRefAccess();
     this.evidenceSource = evidence?.kind ?? null;
@@ -228,11 +232,13 @@ export class AiNativeSessionService {
   async snapshot(actor: AiNativeActor, sessionId: string, viewContextId: string | null,
     /* S6-B1 (DX-184): the snapshot query selection (strict-parsed by the controller; never persisted, BR-78). */
     selection: { experimentId?: string; nodeId?: string } = {}): Promise<{ body: AiNativeSessionSnapshot; etag: string }> {
+    let latestTaskFacts: { task_id: string; kind: TaskKind } | null = null; // S11-F1
     const body = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", async (tx) => {
       const session = await ownedSession(tx, actor.actorUserId, sessionId);
       const context = await tx.getContext(sessionId, session.context_revision);
       if (!context) throw AiNativeError.unavailable("The session context is not readable right now.");
       const latestTask = await tx.latestTask(sessionId);
+      latestTaskFacts = latestTask ? { task_id: latestTask.task_id, kind: latestTask.kind } : null; // S11-F1
       return buildSnapshot({
         session,
         context: { ...context, manifest: withInstructionPack(context.manifest, this.instructionPack()) }, // S7-B2-F1
@@ -298,6 +304,9 @@ export class AiNativeSessionService {
       body.available_actions = provider.adjust([...body.available_actions, ...provider.actions]).slice(0, 64);
       if (provider.attention.length > 0) body.pending_attention = [...body.pending_attention, ...provider.attention].slice(0, 32);
     }
+    // S11-F1: the effort level from stored facts only (context v1 on; off or no config → the snapshot as before); it never fails the snapshot.
+    const effort = this.contextConfig?.FEATURE_AI_NATIVE_CONTEXT_V1 === "true" ? await this.effortLevel(actor, sessionId, body, latestTaskFacts) : null;
+    if (effort) body.axes = { ...body.axes, effort_level: effort };
     return {
       body,
       etag: etagOf("snap", [body.session_id, body.snapshot_revision, body.event_cursor, body.view_context_id, actor.actorUserId, body.evidence_source ?? null,
@@ -305,8 +314,18 @@ export class AiNativeSessionService {
         ...(evidenceScope ? [{ evidence_scope: evidenceScope }] : []), // S11-C4 (BR-34)
         ...(provider ? [{ axis: provider.axis, actions: body.available_actions, attention: provider.attention }] : []),
         ...(persisted ? [{ persisted_selection: persisted }] : []), // S10-B1 (BR-78)
-        ...(sendKinds ? [{ send_kinds: sendKinds }] : [])]), // S11-B2 (BR-114)
+        ...(sendKinds ? [{ send_kinds: sendKinds }] : []), // S11-B2 (BR-114)
+        ...(effort ? [{ effort_level: effort }] : [])]), // S11-F1
     };
+  }
+
+  /** S11-F1: the latest task's level; an EXPERIMENT task reads the head plan kind of the selected (else the axis') experiment. */
+  private async effortLevel(actor: AiNativeActor, sessionId: string, body: AiNativeSessionSnapshot, task: { task_id: string; kind: TaskKind } | null) {
+    const experimentId = body.selected.experiment_id ?? body.axes.plan?.experiment_id ?? null;
+    const plan = task?.kind === "EXPERIMENT" && experimentId && this.effortPlan
+      ? await this.effortPlan.planKind({ actorUserId: actor.actorUserId, workspaceId: body.workspace_id }, sessionId, experimentId)
+      : null;
+    return effortLevelOf({ task, plan });
   }
 
   /**

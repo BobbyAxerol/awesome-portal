@@ -37,6 +37,7 @@ import type { ExposureRow } from "./session.store";
 import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow } from "./session.store";
 // S11-B4 (BR-85, BR-112; migration 161)
 import type { BranchRow, EvaluationScopeRow } from "./session.store";
+import type { BriefRevisionRow } from "./session.store"; // S11-F1 (migration 167)
 import { AiNativeError } from "./ai-native.error";
 import { newAiNativeId } from "./ids";
 import { invalidationFor } from "./invalidation";
@@ -62,6 +63,8 @@ interface MemoryState {
   /** S11-B4 research branches and evaluation scope revisions (append-only, migration 161). */
   branches?: BranchRow[];
   evaluation_scopes?: EvaluationScopeRow[];
+  /** S11-F1 session brief revisions (append-only, migration 167). */
+  brief_revisions?: BriefRevisionRow[];
 }
 
 function emptyState(): MemoryState {
@@ -393,6 +396,20 @@ export class AiNativeMemoryStore implements AiNativeStore {
           .sort((left, right) => right.last_activity_at - left.last_activity_at || (right.session_id > left.session_id ? 1 : -1))
           .slice(0, limit)
           .map((row) => ({ session_id: row.session_id, owner_user_id: row.owner_user_id, last_activity_at: row.last_activity_at })),
+      // S11-F1 (migration 167 rules a test can observe: the author owns the session, gapless seq per session, append-only).
+      insertBriefRevision: async (row) => {
+        const briefs = (s().brief_revisions ??= []);
+        const session = s().sessions[row.session_id];
+        if (!session || session.workspace_id !== row.workspace_id || session.owner_user_id !== row.author_user_id) throw new Error("brief revision outside the target guard");
+        if (briefs.some((item) => item.brief_revision_id === row.brief_revision_id || (item.session_id === row.session_id && item.seq === row.seq))) {
+          throw new Error("duplicate brief seq");
+        }
+        const top = briefs.filter((item) => item.session_id === row.session_id).reduce((max, item) => Math.max(max, item.seq), 0);
+        if (row.seq !== top + 1) throw new Error("brief revisions are gapless per session");
+        briefs.push(clone(row));
+      },
+      briefRevisions: async (sessionId, limit) =>
+        clone((s().brief_revisions ?? []).filter((row) => row.session_id === sessionId).sort((left, right) => right.seq - left.seq).slice(0, limit)),
     };
   }
 }

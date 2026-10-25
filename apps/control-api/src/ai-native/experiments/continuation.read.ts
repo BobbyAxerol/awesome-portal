@@ -25,9 +25,10 @@ export async function readContinuation(tx: AiNativeExperimentsTx, experiment: Pi
   const controls = await tx.controlsOfExperiment(experiment.experiment_id, 64);
   const view = batchViewOf({ plan: head, facts, approval: revoked.approval, revokedAtUtcMs: revoked.revokedAtUtcMs, controls, nowUtcMs });
   const budget = await tx.runBudgetFacts(experiment.workspace_id, experiment.session_id ? { sessionId: experiment.session_id } : { experimentId: experiment.experiment_id });
+  const stored = rows ?? await tx.continuationsOfExperiment(experiment.experiment_id, CONTINUATION_ROWS_READ);
   return continuationOf({
     experimentId: experiment.experiment_id,
-    rows: rows ?? await tx.continuationsOfExperiment(experiment.experiment_id, CONTINUATION_ROWS_READ),
+    rows: stored,
     headPlanRevisionId: head.plan_revision_id,
     headApproval: revoked.approval,
     revokedAtUtcMs: revoked.revokedAtUtcMs,
@@ -35,5 +36,15 @@ export async function readContinuation(tx: AiNativeExperimentsTx, experiment: Pi
     views: view.views,
     runBudget: runBudgetOf(budget, nowUtcMs, runBudgetLimit),
     nowUtcMs,
+    // S11-F1 (Q1-OBS-3): stored rows only; the START pre-check's hypothetical row is the caller's own (a member under its unit).
+    ...(rows ? {} : await approverMembership(tx, experiment.workspace_id, stored)),
   });
+}
+
+/** S11-F1 (Q1-OBS-3): the membership start of the newest START's person, when the store can tell (absent = rule not evaluated). */
+export async function approverMembership(tx: AiNativeExperimentsTx, workspaceId: string, rows: readonly BatchContinuationRow[])
+  : Promise<{ approverMemberSinceUtcMs?: number | null }> {
+  const latest = rows[0];
+  if (!latest || latest.action !== "START" || !tx.memberSince) return {};
+  return { approverMemberSinceUtcMs: await tx.memberSince(workspaceId, latest.actor_user_id) };
 }

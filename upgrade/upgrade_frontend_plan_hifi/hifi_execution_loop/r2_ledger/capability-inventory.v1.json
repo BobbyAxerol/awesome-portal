@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 348,
+ "route_count": 351,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -3234,6 +3234,36 @@
    "consumer": "FRONTEND",
    "unused_capability": true,
    "evidence": "S11-E1 (AI Native, FEATURE_AI_NATIVE off by default): scope-only in-process operations metrics read (BR-108); values for the existing Portal ADMIN role only, NOT_PERMITTED otherwise; no screen consumes it yet.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/brief",
+   "controller": "ai-native/briefs/briefs.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-F1 (AI Native, FEATURE_AI_NATIVE + CONTEXT_V1): 01 research brief card and Context brief row read the head revision, history and the brief.save affordance.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/sessions/:sessionId/brief/revisions",
+   "controller": "ai-native/briefs/briefs.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-F1 (AI Native, FEATURE_AI_NATIVE + CONTEXT_V1): 01 Edit brief saves one append-only revision against the revision read (CAS on seq); origin + CSRF; idempotency key; never edits a turn.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/sessions/:sessionId/baseline-comparability",
+   "controller": "ai-native/memory/baseline.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S11-F1 (FEATURE_AI_NATIVE_READOUT): 05 Compare with baseline reads five comparability facts per pair; values NOT_COMPUTED.",
    "owner": "claude",
    "test_owner": "claude"
   }

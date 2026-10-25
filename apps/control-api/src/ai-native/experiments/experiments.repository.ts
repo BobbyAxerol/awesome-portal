@@ -421,6 +421,12 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
     return {
       isMember: async (workspaceId, userId) =>
         (await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [workspaceId, userId])).rowCount === 1,
+      // S11-F1 (Q1-OBS-3): the start of the current membership (the same table isMember reads; read-only).
+      memberSince: async (workspaceId, userId) => {
+        const row = await one("SELECT (EXTRACT(EPOCH FROM joined_at) * 1000)::bigint AS since FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+          [workspaceId, userId]);
+        return row ? Number(row.since) : null;
+      },
       sessionFacts: async (sessionId) => {
         const row = await one(`SELECT session_id, workspace_id, owner_user_id FROM ${T.sessions} WHERE session_id = $1`, [sessionId]);
         return row ? { session_id: String(row.session_id), workspace_id: String(row.workspace_id), owner_user_id: String(row.owner_user_id) } : null;

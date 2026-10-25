@@ -391,6 +391,8 @@ export const AiNativeMemoryErrorSchema = z.object({
     egress_gate: z.enum(["PROVIDER_NOT_ENABLED", "PROVIDER_NOT_CONNECTED", "EGRESS_DENIED", "EGRESS_CONSENT_REQUIRED", "PROVIDER_EXPORT_TRANSPORT_ABSENT",
       "EXTERNAL_RECIPIENT_NOT_SUPPORTED"]).optional(),
     egress_class: z.literal("WORKSPACE_REFERENCE").optional(),
+    // S11-F1 (01 Edit brief): the brief revision an AI_NATIVE_BRIEF_REVISION_CONFLICT found (0 = none yet).
+    current_brief_seq: z.number().int().nonnegative().max(2_147_483_647).optional(),
   }).strict().optional(),
 }).strict();
 

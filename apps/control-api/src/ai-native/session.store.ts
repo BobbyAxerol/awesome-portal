@@ -362,6 +362,30 @@ export interface AiNativeTx {
   evaluationScopes?(sessionId: string, limit: number): Promise<EvaluationScopeRow[]>;
   /** Every session of a workspace active at or after `fromUtcMs`, newest activity first (only for an actor holding the totals capability). */
   workspaceUsageSessions?(workspaceId: string, fromUtcMs: number, limit: number): Promise<Array<UsageSessionRef & { owner_user_id: string }>>;
+
+  // S11-F1 (01 Edit brief; migration 167): the session brief revisions. Optional: a store without them answers "no brief route" (503 on save).
+  /** Append-only; gapless `seq` per session (UNIQUE = the CAS of a save). */
+  insertBriefRevision?(row: BriefRevisionRow): Promise<void>;
+  /** Brief revisions of a session, newest first (seq DESC). */
+  briefRevisions?(sessionId: string, limit: number): Promise<BriefRevisionRow[]>;
+}
+
+/**
+ * S11-F1 (migration 167): one revision of a session's research brief. A save
+ * replaces the four fields as a new gapless revision; a past revision and a
+ * past turn are never edited.
+ */
+export interface BriefRevisionRow {
+  brief_revision_id: string;
+  workspace_id: string;
+  session_id: string;
+  seq: number;
+  question: string | null;
+  data: string | null;
+  keep_unchanged: string | null;
+  scope: string | null;
+  author_user_id: string;
+  created_at_utc_ms: number;
 }
 
 /**

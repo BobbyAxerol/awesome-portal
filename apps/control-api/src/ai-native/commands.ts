@@ -61,7 +61,9 @@ export type AiNativeOperationId =
   /* S11-B4 (BR-85, BR-112, BR-83): branch create, evaluation scope switch, capsule import. */
   | "aiNativeSessionBranchCreateV1"
   | "aiNativeEvaluationScopeSwitchV1"
-  | "aiNativeCapsuleImportCreateV1";
+  | "aiNativeCapsuleImportCreateV1"
+  // S11-F1 (01 Edit brief): save a session brief revision.
+  | "aiNativeSessionBriefSaveV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });

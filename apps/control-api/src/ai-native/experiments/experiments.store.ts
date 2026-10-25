@@ -325,6 +325,8 @@ export interface CommandLease {
 
 export interface AiNativeExperimentsTx {
   isMember(workspaceId: string, userId: string): Promise<boolean>;
+  /** S11-F1 (Q1-OBS-3): when the user's current membership of the workspace began (UTC ms), null for a non-member; optional (absent = not evaluated). */
+  memberSince?(workspaceId: string, userId: string): Promise<number | null>;
   sessionFacts(sessionId: string): Promise<ExperimentSessionFacts | null>;
   /** Serializes plan head moves and approvals of one experiment for the rest of the transaction. */
   lockExperiment(experimentId: string): Promise<void>;

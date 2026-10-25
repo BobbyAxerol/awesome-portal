@@ -38,6 +38,7 @@ import { CONTROL_API_CONFIG as USAGE_V2_CONFIG } from "../tokens";
 import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow, type UsageSessionRef } from "./session.store";
 // S11-B4 (BR-85, BR-112; migration 161)
 import type { BranchRow, EvaluationScopeRow } from "./session.store";
+import type { BriefRevisionRow } from "./session.store"; // S11-F1 (migration 167)
 // S11-E1 (C3 leftover): the db_write_rate counter.
 import { countWriteStatements, recordCommittedWrites } from "./metrics/db-writes";
 
@@ -510,6 +511,19 @@ export class AiNativeSessionRepository implements AiNativeStore {
                WHERE workspace_id = $1 AND last_activity_at >= $2
                ORDER BY last_activity_at DESC, session_id DESC
                LIMIT $3`, [workspaceId, new Date(fromUtcMs), limit]),
+      // S11-F1 (migration 167): session brief revisions (a code-constant table; the unique key is the CAS).
+      insertBriefRevision: async (row) => {
+        await client.query(
+          `INSERT INTO ${BRIEFS_TABLE} (brief_revision_id, workspace_id, session_id, seq, question, data, keep_unchanged, scope, author_user_id, created_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [row.brief_revision_id, row.workspace_id, row.session_id, row.seq, row.question, row.data, row.keep_unchanged, row.scope, row.author_user_id,
+            row.created_at_utc_ms],
+        );
+      },
+      briefRevisions: async (sessionId, limit) => {
+        const result = await client.query(`SELECT * FROM ${BRIEFS_TABLE} WHERE session_id = $1 ORDER BY seq DESC LIMIT $2`, [sessionId, limit]);
+        return result.rows.map((row: Record<string, unknown>) => briefFromDb(row));
+      },
     };
   }
 }
@@ -548,6 +562,26 @@ function scopeFromDb(row: Record<string, unknown>): EvaluationScopeRow {
     inherited_from_branch_id: row.inherited_from_branch_id === null ? null : String(row.inherited_from_branch_id),
     reason: String(row.reason),
     actor_user_id: String(row.actor_user_id),
+    created_at_utc_ms: Number(row.created_at_utc_ms),
+  };
+}
+
+/** S11-F1: migration 167 table (a code constant, never a caller value). */
+const BRIEFS_TABLE = "ai_native.session_briefs";
+
+/** S11-F1: a migration 167 brief revision row (bigint columns arrive as strings). */
+function briefFromDb(row: Record<string, unknown>): BriefRevisionRow {
+  const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
+  return {
+    brief_revision_id: String(row.brief_revision_id),
+    workspace_id: String(row.workspace_id),
+    session_id: String(row.session_id),
+    seq: Number(row.seq),
+    question: text(row.question),
+    data: text(row.data),
+    keep_unchanged: text(row.keep_unchanged),
+    scope: text(row.scope),
+    author_user_id: String(row.author_user_id),
     created_at_utc_ms: Number(row.created_at_utc_ms),
   };
 }

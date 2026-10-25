@@ -94,13 +94,19 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
   /** Test hook: when set, units of work are not serialized (to exercise the unique keys instead of the locks). */
   concurrent = false;
 
-  addMember(workspaceId: string, userId: string): void {
+  /** S11-F1 (Q1-OBS-3): `joinedAtUtcMs` is when this membership began (default 0, before any row a test writes). */
+  addMember(workspaceId: string, userId: string, joinedAtUtcMs = 0): void {
     this.state.members.push(`${workspaceId}\u0000${userId}`);
+    this.joinedAt.set(`${workspaceId}\u0000${userId}`, joinedAtUtcMs); // S11-F1
   }
 
   removeMember(workspaceId: string, userId: string): void {
     this.state.members = this.state.members.filter((key) => key !== `${workspaceId}\u0000${userId}`);
+    this.joinedAt.delete(`${workspaceId}\u0000${userId}`); // S11-F1
   }
+
+  /** S11-F1 (Q1-OBS-3): when each current membership began (the `workspace_members.joined_at` of the repository). */
+  private readonly joinedAt = new Map<string, number>();
 
   addSession(facts: ExperimentSessionFacts): void {
     this.state.sessions[facts.session_id] = { ...facts };
@@ -142,6 +148,9 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
     };
     return {
       isMember: async (workspaceId, userId) => s().members.includes(`${workspaceId}\u0000${userId}`),
+      // S11-F1 (Q1-OBS-3): a member without a recorded join time joined at 0.
+      memberSince: async (workspaceId, userId) =>
+        s().members.includes(`${workspaceId}\u0000${userId}`) ? this.joinedAt.get(`${workspaceId}\u0000${userId}`) ?? 0 : null,
       sessionFacts: async (sessionId) => clone(s().sessions[sessionId] ?? null),
       lockExperiment: async () => undefined,
       lockCommand: async () => undefined,

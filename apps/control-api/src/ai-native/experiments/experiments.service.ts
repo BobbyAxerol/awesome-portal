@@ -119,6 +119,7 @@ import {
 } from "./experiments.store";
 // S11-B5 (BR-76): the derived continuation of a batch head; (F8-10) the stranded intent sweep.
 import { CONTINUATION_ROWS_READ, continuationOf } from "./continuation.logic";
+import { approverMembership } from "./continuation.read"; // S11-F1 (Q1-OBS-3)
 import { STRANDED_DEFAULT_TTL_MS, sweepStrandedOnTouch } from "./stranded";
 
 export interface ExperimentsActor {
@@ -336,7 +337,9 @@ export class AiNativeExperimentsService {
         ordinal: await tx.experimentOrdinal(actor.workspaceId, experimentId),
         // S11-B5 (BR-76): the continuation rows of a batch head while the batch flag is on.
         continuations: isBatchSpec(head.spec) && this.batchEnabled() ? await tx.continuationsOfExperiment(experimentId, CONTINUATION_ROWS_READ) : null,
+        approver: {} as { approverMemberSinceUtcMs?: number | null }, // S11-F1 (Q1-OBS-3): filled below from the continuation rows
       } : null;
+      if (batch?.continuations) batch.approver = await approverMembership(tx, actor.workspaceId, batch.continuations); // S11-F1 (Q1-OBS-3)
       return { experiment, revisions, approvals, commands, states, nodes, used, reconciles, revocations, batch };
     });
     const head = read.revisions[0] ?? null;
@@ -378,12 +381,14 @@ export class AiNativeExperimentsService {
     controls: Awaited<ReturnType<AiNativeExperimentsTx["controlsOfExperiment"]>>; pacing: Awaited<ReturnType<AiNativeExperimentsTx["pacingReceiptsOfExperiment"]>>;
     cancels: Awaited<ReturnType<AiNativeExperimentsTx["runCancelsOfCommands"]>>; budget: Awaited<ReturnType<AiNativeExperimentsTx["runBudgetFacts"]>>; ordinal: number | null;
     /* S11-B5 */ continuations: BatchContinuationRow[] | null;
+    /* S11-F1 (Q1-OBS-3) */ approver: { approverMemberSinceUtcMs?: number | null };
   }, revocations: Awaited<ReturnType<AiNativeExperimentsTx["revocationsOfApprovals"]>>, now: number) {
     const view = batchViewOf({ plan: head, facts: batch.facts, approval: batch.head.approval, revokedAtUtcMs: batch.head.revokedAtUtcMs, controls: batch.controls, nowUtcMs: now });
     const runBudget = runBudgetOf(batch.budget, now, this.runBudgetLimit());
     // S11-B5 (BR-76): the derived continuation (batch head, batch flag on); one rule with the continuation route and route 12.
     const continuation = batch.continuations ? continuationOf({ experimentId: head.experiment_id, rows: batch.continuations, headPlanRevisionId: head.plan_revision_id,
-      headApproval: batch.head.approval, revokedAtUtcMs: batch.head.revokedAtUtcMs, controls: batch.controls, views: view.views, runBudget, nowUtcMs: now }) : null;
+      headApproval: batch.head.approval, revokedAtUtcMs: batch.head.revokedAtUtcMs, controls: batch.controls, views: view.views, runBudget, nowUtcMs: now,
+      ...batch.approver }) : null; // S11-F1 (Q1-OBS-3)
     return {
       ordinal: batch.ordinal,
       head_nodes: view.views,

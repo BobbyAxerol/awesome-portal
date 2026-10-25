@@ -14,6 +14,10 @@
  *
  * Order of the rules (the first that applies wins):
  * 1. no row → NONE; the newest row a STOP → STOPPED with its reason;
+ * 1b. S11-F1 (Q1-OBS-3): the START's person is no member of the workspace
+ *    now, or their current membership began after the START (lost and
+ *    restored) → STOPPED `APPROVER_MEMBERSHIP_ENDED` (sticky: the consent
+ *    belonged to the membership that ended; a new START is a new consent);
  * 2. the START's revision is no longer the head, or the head approval is
  *    another one → STOPPED `PLAN_SUPERSEDED` (steer, remaining plan);
  * 3. the approval revoked → STOPPED `APPROVAL_REVOKED`; expired → STOPPED
@@ -44,6 +48,8 @@ export const CONTINUATION_ROWS_READ = 16;
 
 /** The reason a person's STOP row carries. */
 export const CONTINUATION_USER_STOPPED = "USER_STOPPED" as const;
+/** S11-F1 (Q1-OBS-3): the derived stop when the START's person left the workspace (or rejoined after the START). */
+export const CONTINUATION_APPROVER_MEMBERSHIP_ENDED = "APPROVER_MEMBERSHIP_ENDED" as const;
 
 export interface ContinuationFacts {
   experimentId: string;
@@ -58,6 +64,8 @@ export interface ContinuationFacts {
   views: readonly AiNativeNodeView[];
   runBudget: AiNativeRunBudget | null;
   nowUtcMs: number;
+  /** S11-F1 (Q1-OBS-3): when the newest START's person's current membership began; null = not a member; absent = not evaluated. */
+  approverMemberSinceUtcMs?: number | null;
 }
 
 const FAILED_FOR_REVIEW = new Set(["FAILED_BEFORE_ADMISSION", "RUN_LINK_MISMATCH"]);
@@ -88,6 +96,9 @@ export function continuationOf(facts: ContinuationFacts): AiNativeBatchContinuat
   if (latest.action === "STOP") return stopped(latest.reason_code ?? CONTINUATION_USER_STOPPED, latest.at_utc_ms);
 
   const startAt = latest.at_utc_ms;
+  // S11-F1 (Q1-OBS-3): rule 1b — a consent never outlives the membership it was given under.
+  const since = facts.approverMemberSinceUtcMs;
+  if (since !== undefined && (since === null || since > startAt)) return stopped(CONTINUATION_APPROVER_MEMBERSHIP_ENDED, since ?? facts.nowUtcMs);
   const approval = facts.headApproval;
   if (facts.headPlanRevisionId !== latest.plan_revision_id || approval === null || approval.approval_id !== latest.approval_id) return stopped("PLAN_SUPERSEDED");
   const effective = approvalEffectiveWithRevocation(approval, facts.nowUtcMs, facts.revokedAtUtcMs);
