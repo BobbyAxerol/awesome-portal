@@ -18,7 +18,8 @@ Branch / approved base / full HEAD:
                 S11 start 5939a3a5f654b54763207bcfa9b95c3cd8dd161c
                 S11 code head cb9577f9995f7eb4d91663835aef0eed89ed5911 (waves 1-4); this hand-off is in the docs commit after it
                 (full SHAs per commit: COMMIT_PLAN.md "S11")
-Merged to dev/main: NO (Draft PR into dev opened at CL-08, not merged; never merge dev / main, DX-308)
+Merged to dev/main: NO (Draft PR into dev: body ready in the lead's report; thanhvuong opens it from
+                the GitHub compare page because no `gh` CLI exists on the hosts; never merge, DX-308)
 AI Native FE + domain backend implemented:
                 yes for screens 00-06 and every AI Native domain (§3)
 RAG + instructions + context + cache implemented:
@@ -49,7 +50,7 @@ Module tests and browser lanes:
 Live provider: NOT_RUN (no receipts; bridge lane of the smoke runner NOT_RUN 18)
 Protected diff / policy changes:
                 DX-298 (snapshot.py TRACKED + 6 manifest lines) awaiting Bobby's review;
-                full-range guard 965 rows at the code head, 14 FAIL = the expected policy / immutable-input rows;
+                full-range guard 965 rows at the code head and 1 021 at the docs head 2de007c4, 14 FAIL = the expected policy / immutable-input rows;
                 every product path PASS; no protected producer edited (proposals only)
 Remaining T-owned defects:
                 none: no known open defect, no open T row (§5.3)
