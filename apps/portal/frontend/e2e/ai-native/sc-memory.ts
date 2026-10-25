@@ -47,6 +47,7 @@ import {
   SID,
 } from "../../src/features/ai-native/__tests__/fixtures";
 
+import { latestValidationBody } from "./s11-bodies"; // S11-A1
 import { idempotent, ok, refuse, revalidate, sampleError, type Reply, type RouteCtx, type Scenario } from "./stubs";
 import { now, overlaySnapshot, type StubSession, type World } from "./world";
 
@@ -177,6 +178,15 @@ export function memoryRoutes(ctx: RouteCtx): Reply | null {
     if (sub === `/drafts/${S7A1_DFT}/previews`) return ok({ schema_version: "ai_native.preview_list.v1", draft_id: S7A1_DFT, items: [], current_preview_id: null, running_preview_id: null, as_of_utc_ms: now(), complete: true, continuation: null, etag: '"pv-none"' }, "BUILT empty preview list (AiNativePreviewListPageSchema)");
     if (sub === `/drafts/${S7A1_DFT}`) return x.draft ? ok(s7aDraft({ registered: x.registered }), "FE_FIXTURE s7aDraft()") : refuse(404, "AI_NATIVE_NOT_READABLE", "AI Native resource was not found.");
     if (sub.startsWith("/authoring/validations/")) return ok(s7aValidation(), "FE_FIXTURE s7aValidation()");
+    // S11-A1: the B1 latest validation (BR-61) of the child draft: s7aValidation on DR(2) (the head)
+    if (sub === "/authoring/validations" && ctx.url.searchParams.get("draft_id") === S7A1_DFT && x.draft) {
+      const head = s7aDraft({ registered: x.registered }).head;
+      const revisionId = ctx.url.searchParams.get("revision_id") ?? head.revision_id;
+      const digest = revisionId === DR(1) ? draftRevision({ revision_id: DR(1), seq: 1 }, S4_SOURCE_BASE).source_digest : head.source_digest;
+      const body = latestValidationBody(S7A1_DFT, revisionId, digest, s7aValidation());
+      return revalidate(ctx, String(body.etag), body, "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema");
+    }
+    // end S11-A1
     if (sub.startsWith("/authoring/registrations/")) return x.registered ? ok(s7aRegistration(), "FE_FIXTURE s7aRegistration()") : refuse(404, "AI_NATIVE_NOT_READABLE", "AI Native resource was not found.");
     if (sub.startsWith("/authoring/sources")) return ok(r3Sources([], [{ alpha_id: S7_ALPHA, alpha_version_id: S7_PARENT, version_label: "1.1.0", lifecycle_state: "DRAFT" }]), "FE_FIXTURE r3Sources(registered parent)");
     if (sub === "/analyses" || sub.startsWith("/analyses?")) return ok({ schema_version: "ai_native.analysis_list.v1", session_id: ctx.url.searchParams.get("session_id") ?? SID, items: [], as_of_utc_ms: now(), complete: true, continuation: null, etag: '"an-none"' }, "BUILT empty analysis list (AiNativeAnalysisListV1ResponseSchema)");

@@ -203,8 +203,9 @@ describe("composer row (B4, DX-45)", () => {
     const stop = within(row).getByRole("button", { name: "Stop" });
     const line = document.getElementById(stop.getAttribute("aria-describedby") as string) as HTMLElement;
     expect(line.className).toContain("an-composer-reason");
-    expect(line.textContent).toBe("Actions · shortcuts arrive with drafts (ANX-04) · Stop · agent idle");
-    expect(within(row).getByRole("button", { name: "Actions" }).getAttribute("aria-describedby")).toBe(line.id);
+    // S11-A1 (sweep): 01 has its nine Actions rows, so `+` is enabled and only Stop has a reason.
+    expect(line.textContent).toBe("Stop · agent idle");
+    expect(within(row).getByRole("button", { name: "Actions" })).toHaveProperty("disabled", false);
     expect(within(row).getByRole("button", { name: "Send" })).toHaveProperty("disabled", false);
   });
 
@@ -242,7 +243,7 @@ describe("composer reason line (N1)", () => {
     const line = document.getElementById(send.getAttribute("aria-describedby") as string) as HTMLElement;
     expect(line.className).toContain("an-composer-reason");
     /* The whole reason is in the DOM: every disabled control and its words, nothing cut. */
-    const text = "Actions · shortcuts arrive with drafts (ANX-04) · Send · the agent is answering · Stop it or wait for the reply";
+    const text = "Send · the agent is answering · Stop it or wait for the reply"; // S11-A1 (sweep): `+` Actions is enabled on 01
     expect(line.textContent).toBe(text);
     expect(line.getAttribute("title")).toBe(text);
     /* The details disclosure is under the reason line, outside the flex row. */
@@ -543,7 +544,9 @@ describe("chart toolbar reasons (DX-48)", () => {
     renderAt("/research/quantbt/ai-native/start");
     await screen.findByText("crypto-binance-1m");
     const toolbar = document.querySelector("[data-chart-toolbar]") as HTMLElement;
-    for (const name of ["Indicators", "Alphas", "Focus"]) {
+    // S11-A1 (sweep): Indicators / Alphas open the `Indicators, helpers and alphas` dialog; Focus keeps its read-out reason.
+    for (const name of ["Indicators", "Alphas"]) expect(within(toolbar).getByRole("button", { name })).toHaveProperty("disabled", false);
+    for (const name of ["Focus"]) {
       const button = within(toolbar).getByRole("button", { name });
       expect(button).toHaveProperty("disabled", true);
       expect(button.getAttribute("title")).toBeTruthy();

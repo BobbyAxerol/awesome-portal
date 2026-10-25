@@ -39,6 +39,7 @@ import {
 } from "../../src/features/ai-native/__tests__/fixtures";
 
 import { idempotent, ok, refuse, revalidate, type Reply, type RouteCtx, type Scenario } from "./stubs";
+import { latestValidationBody, noContractBody } from "./s11-bodies"; // S11-A1
 import { now, overlaySnapshot, type StubSession, type World } from "./world";
 
 const FX = "FE_FIXTURE";
@@ -100,6 +101,23 @@ export function authoringRoutes(ctx: RouteCtx): Reply | null {
     if ((m = sub.match(/^\/authoring\/validations\/([^/]+)$/))) {
       return x.validationId && decodeURIComponent(m[1]) === x.validationId ? ok(r3Validation("PASS"), `${FX} r3Validation(PASS)`) : refuse(404, "AI_NATIVE_NOT_READABLE", "AI Native resource was not found.");
     }
+    // S11-A1: the B1 latest validation (BR-61) and static contract read (BR-60) of the fixture draft
+    if (sub === "/authoring/validations" && url.searchParams.get("draft_id") === DFT) {
+      const head = draft(x).head;
+      const revisionId = url.searchParams.get("revision_id") ?? head.revision_id;
+      const revision = pathAFixture("applied").revisions.find((r) => r.revision_id === revisionId) ?? null;
+      const digest = revisionId === head.revision_id ? head.source_digest : revision?.source_digest ?? head.source_digest;
+      const body = latestValidationBody(DFT, revisionId, digest, x.validationId ? r3Validation("PASS") : null);
+      return revalidate(ctx, String(body.etag), body, `${FX} r3Validation(PASS) as BUILT AiNativeValidationLatestSchema`);
+    }
+    if ((m = sub.match(/^\/drafts\/([^/]+)\/revisions\/([^/]+)\/contract$/)) && decodeURIComponent(m[1]) === DFT) {
+      const id = decodeURIComponent(m[2]);
+      const head = draft(x).head;
+      const revision = pathAFixture("applied").revisions.find((r) => r.revision_id === id) ?? null;
+      const body = noContractBody(DFT, id, id === head.revision_id ? head.source_digest : revision?.source_digest ?? head.source_digest);
+      return revalidate(ctx, String(body.etag), body, "SAMPLE drafts/draft-revision-contract.no-contract re-keyed");
+    }
+    // end S11-A1
     if ((m = sub.match(/^\/authoring\/registrations\/([^/]+)$/))) {
       return x.registered ? ok(r3Registration(), `${FX} r3Registration()`) : refuse(404, "AI_NATIVE_NOT_READABLE", "AI Native resource was not found.");
     }

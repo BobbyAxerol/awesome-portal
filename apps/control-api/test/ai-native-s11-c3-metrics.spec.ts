@@ -80,14 +80,15 @@ beforeEach(() => {
 });
 
 describe("S11-C3 · BR-108 the registry", () => {
-  it("names the H:1096 measures; never-observed reads NOT_OBSERVED with nulls; DB write rate NOT_INSTRUMENTED; the lane is IN_PROCESS", () => {
+  it("names the H:1096 measures; never-observed reads NOT_OBSERVED with nulls; DB write rate NOT_OBSERVED until written (S11-E1 counter); the lane is IN_PROCESS", () => {
     expect(Object.keys(AI_NATIVE_OPS_MEASURES)).toEqual(["queue_wait_ms", "model_latency_ms", "ttft_ms", "tool_latency_ms", "preview_latency_ms",
       "sandbox_peak_rss_bytes", "db_write_rate", "artifact_io_bytes", "run_admission_delay_ms", "review_delay_ms"]);
     const registry = new AiNativeOpsMetrics({ logger: { log: () => undefined } });
     const snapshot = registry.snapshot();
     expect(snapshot).toMatchObject({ schema_version: "ai_native.ops_metrics.v1", lane: "IN_PROCESS", observations: 0, series: [] });
     expect(snapshot.measures.find((row) => row.measure === "ttft_ms")).toEqual({ measure: "ttft_ms", unit: "ms", state: "NOT_OBSERVED", count: 0 });
-    expect(snapshot.measures.find((row) => row.measure === "db_write_rate")).toMatchObject({ state: "NOT_INSTRUMENTED", count: null });
+    // S11-E1 (C3 leftover): the DB write rate is a counter now; never written → NOT_OBSERVED (the read publishes count null).
+    expect(snapshot.measures.find((row) => row.measure === "db_write_rate")).toMatchObject({ state: "NOT_OBSERVED", count: 0 });
     expect(snapshot.measures.find((row) => row.measure === "sandbox_peak_rss_bytes")?.unit).toBe("bytes");
     expect(AI_NATIVE_PREVIEW_DEFINITION).toBe(AI_NATIVE_PREVIEW_DEFINITION_VERSION);
   });

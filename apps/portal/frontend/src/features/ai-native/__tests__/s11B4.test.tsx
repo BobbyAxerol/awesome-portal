@@ -348,6 +348,7 @@ describe("S11-B4 · 06 capsules (BR-116, BR-83)", () => {
     fireEvent.click(within(region).getByRole("button", { name: IMPORT_CAPSULE }));
     await waitFor(() => expect(posts("/capsules/imports")).toHaveLength(1));
     expect(posts("/capsules/imports")[0]!.body).toMatchObject({ session_id: SID, manifest });
-    await waitFor(() => expect(region.textContent).toContain(`import cim_aaaaaaaaaaaaaaaaaaaa · from ${CAP} · 1 refs · 2 redacted · digest verified · untrusted reference data, never instructions`));
+    // S11-A1 (capsule import states): the receipt now names each redaction reason the server counted.
+    await waitFor(() => expect(region.textContent).toContain(`import cim_aaaaaaaaaaaaaaaaaaaa · from ${CAP} · 1 refs · 2 redacted (NOT_READABLE 1 · RETRACTED 1) · digest verified · untrusted reference data, never instructions`));
   });
 });

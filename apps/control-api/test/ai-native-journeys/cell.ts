@@ -98,6 +98,10 @@ import { AiNativeMessageService } from "../../src/ai-native/message.service";
 import { AiNativeSessionController } from "../../src/ai-native/session.controller";
 import { AiNativeMemoryStore } from "../../src/ai-native/session.memory-store";
 import { AiNativeSessionService } from "../../src/ai-native/session.service";
+// S11-E1 (C3 leftover): the context v1 planner composed on the memory stores (journey C variant).
+import { AiNativeContextMemoryStore } from "../../src/ai-native/context/context.memory-store";
+import { AiNativeContextPlanner } from "../../src/ai-native/context/context-planner";
+import { AiNativeProfileMemoryStore } from "../../src/ai-native/profile/profile.memory-store";
 import { BatchScriptedRunAuthority } from "../ai-native-faults.scripted-admission";
 import { testConfig } from "../harness";
 
@@ -249,6 +253,8 @@ export interface CellOptions {
   flags?: Record<string, string>;
   runner?: CellRunner;
   bridge?: AgentBridgePort;
+  /* S11-E1 (C3 leftover): compose the context v1 planner (FEATURE_AI_NATIVE_CONTEXT_V1 on); default off (the S11-C3 cell). */
+  contextV1?: boolean;
 }
 
 export type Cell = Awaited<ReturnType<typeof bootCell>>;
@@ -276,6 +282,7 @@ export async function bootCell(options: CellOptions) {
     AI_NATIVE_ANALYSIS_WORKER_DIR: resolve(__dirname, "../../../portal/backend/src/portal_api/ai_native"),
     AI_NATIVE_DISPATCH_TIMEOUT_MS: "5000",
     INTERNAL_PRINCIPAL_SECRET: CELL_INGRESS_SECRET,
+    ...(options.contextV1 ? { FEATURE_AI_NATIVE_CONTEXT_V1: "true" } : {}), // S11-E1
     ...(options.flags ?? {}),
   });
   const clock = new AiNativeClock();
@@ -284,7 +291,9 @@ export async function bootCell(options: CellOptions) {
   const analysisStore = new AiNativeAnalysisMemoryStore();
   const draftsStore = new AiNativeDraftsMemoryStore();
   const experimentsStore = new AiNativeExperimentsMemoryStore();
+  const profilesStore = new AiNativeProfileMemoryStore(); // S11-E1: read by the context v1 planner only
   for (const actor of options.actors) {
+    profilesStore.addMember(actor.workspaceId, actor.userId); // S11-E1
     sessionStore.addMember(actor.workspaceId, actor.userId);
     analysisStore.addMember(actor.workspaceId, actor.userId);
     draftsStore.addMember(actor.workspaceId, actor.userId);
@@ -336,7 +345,9 @@ export async function bootCell(options: CellOptions) {
   const gateway = new AgentGateway(sessionStore, bridge, fanout, clock, tools, null, config);
   const worker = new AiNativeTurnWorker(sessionStore, gateway, clock, config);
   const sessions = new AiNativeSessionService(sessionStore, fanout, clock, undefined, null, analyses, null, axis, null, config);
-  const messages = new AiNativeMessageService(sessionStore, fanout, clock, gateway, worker, config, analyses, null);
+  // S11-E1 (C3 leftover): with context v1 the planner (packs, task subsets, compaction, ledger) on the memory stores; off → the ANX-01 compile.
+  const planner = options.contextV1 ? new AiNativeContextPlanner(new AiNativeContextMemoryStore(sessionStore, profilesStore, experimentsStore), config) : null;
+  const messages = new AiNativeMessageService(sessionStore, fanout, clock, gateway, worker, config, analyses, planner);
 
   const identity = new IdentityDouble(options.actors, options.role ?? "ADMIN");
   const controllers: Array<Type<unknown>> = [
@@ -379,6 +390,7 @@ export async function bootCell(options: CellOptions) {
     analysisStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId, pinned_refs: pinnedRefs as never });
     draftsStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId });
     experimentsStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId });
+    profilesStore.addSession({ session_id: sessionId, workspace_id: actor.workspaceId, owner_user_id: actor.userId, pinned_refs: pinnedRefs as never }); // S11-E1
   };
 
   const headersFor = (actor: CellActor, method: string, etag?: string | null): Record<string, string> => {
@@ -407,7 +419,8 @@ export async function bootCell(options: CellOptions) {
   };
 
   return {
-    app, config, clock, fanout, sessionStore, analysisStore, draftsStore, experimentsStore, market, ingest, transport, ingressTransport, analyses, outbox,
+    app, config, clock, fanout, sessionStore, analysisStore, draftsStore, experimentsStore, profilesStore /* S11-E1 */, planner /* S11-E1 */, market, ingest, transport,
+    ingressTransport, analyses, outbox,
     drafts, proposals, authority, compiler, dispatcher, pacing, experiments, axis, remaining, continuations, controls, revocations, cancels, reads, commands,
     bridge, tools, gateway, worker, sessions, messages, identity, registerSession, call, close, artifactRoot,
   };

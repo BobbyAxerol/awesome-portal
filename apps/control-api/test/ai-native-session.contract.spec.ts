@@ -26,6 +26,8 @@ import * as providerContract from "../src/ai-native/provider/provider.contract";
 import * as usageV2Contract from "../src/ai-native/usage/usage-v2.contract";
 // S11-B4: the research branch and evaluation scope zod.
 import * as branchesContract from "../src/ai-native/branches/branches.contract";
+// S11-E1: the scope-only ops metrics read zod.
+import * as opsMetricsContract from "../src/ai-native/metrics/ops-metrics.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -165,6 +167,14 @@ const SAMPLES: [component: string, schema: z.ZodTypeAny, sample: unknown][] = [
   ["StreamTerminalFrame", contract.AiNativeStreamTerminalFrameSchema, { schema_version: "ai_native.event_stream.v1", event_type: "ai_native.gap", terminal: true, reconnect_required: false, reason_code: "EVENT_RANGE_EXPIRED", last_sequence: 13 }],
   ["StreamHeartbeat", contract.AiNativeStreamHeartbeatSchema, { schema_version: "ai_native.event_stream.v1", event_type: "ai_native.heartbeat", terminal: false }],
   ["AiNativeError", contract.AiNativeErrorSchema, { error: { code: "AI_NATIVE_REVISION_CONFLICT", message: "Context changed; reload." }, request_id: "req-1" }],
+  // S11-E1 (C3 leftover): the ops metrics read, admin (typed absence) and non-admin (no values).
+  ["AiNativeOpsMetricsRead", opsMetricsContract.AiNativeOpsMetricsReadSchema, { schema_version: "ai_native.ops_metrics_read.v1", lane: "IN_PROCESS", scope: "PROCESS",
+    access: { state: "PERMITTED", reason_code: null }, metrics: { observations: 1, dropped_series: 0,
+      measures: [{ measure: "ttft_ms", unit: "ms", state: "NOT_OBSERVED", count: null, reason: null }, { measure: "tool_latency_ms", unit: "ms", state: "MEASURED", count: 1, reason: null }],
+      series: [{ measure: "tool_latency_ms", unit: "ms", labels: { tool: "research.read_evidence", outcome: "SUCCEEDED" }, count: 1, sum: 12, min: 12, max: 12, p50: 12, p95: 12, retained: 1 }],
+      counters: [{ measure: "db_write_rate", unit: "writes_per_s", labels: { store: "session" }, writes: 2, window_ms: 400, rate_milli_per_s: null, rate_state: "WINDOW_TOO_SHORT" }] } }],
+  ["AiNativeOpsMetricsRead", opsMetricsContract.AiNativeOpsMetricsReadSchema, { schema_version: "ai_native.ops_metrics_read.v1", lane: "IN_PROCESS", scope: "PROCESS",
+    access: { state: "NOT_PERMITTED", reason_code: "PORTAL_ADMIN_REQUIRED" }, metrics: null }],
   ...events.map((event): [string, z.ZodTypeAny, unknown] => ["AiNativeEvent", contract.AiNativeEventSchema, event]),
 ];
 
@@ -605,13 +615,15 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeSessionBranchCreateV1",
       "aiNativeSessionBranchListV1",
       "aiNativeUsageTotalsGetV1",
+      // S11-E1 (C3 leftover): the scope-only ops metrics read.
+      "aiNativeOpsMetricsGetV1",
     ].sort());
   });
 
   it("has a zod <OperationId>RequestSchema and ResponseSchema export for every operation", () => {
     const exports = { ...contract, ...draftsContract, ...authoringContract, ...experimentsContract,
       /* S7-B1 */ ...memoryContract, ...capsulesContract, ...contextContract,
-      /* S8-B1 */ ...providerContract, ...usageV2Contract, /* S11-B4 */ ...branchesContract } as unknown as Record<string, unknown>;
+      /* S8-B1 */ ...providerContract, ...usageV2Contract, /* S11-B4 */ ...branchesContract, /* S11-E1 */ ...opsMetricsContract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);

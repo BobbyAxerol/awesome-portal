@@ -19,6 +19,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { baseURL, INK_MUTE_ALLOWLIST, lane, open, politeRegions, receipt, runJourney, screenRoot, tail, writeJson, type Journey } from "./harness";
 import { S10_CANCEL, S10_PROPOSALS, VS_A, VS_A_LESSON, VS_B_FIXTURE, VS_C, VS_D, VS_D_REJECT, VS_E_PARTIAL, VS_F, VS_G } from "./journeys";
+import { S11_JOURNEYS } from "./journeys-s11"; // S11-A1
 import { analysisScenario } from "./sc-analysis";
 import { authoringScenario } from "./sc-authoring";
 import { batchScenario } from "./sc-batch";
@@ -47,7 +48,7 @@ function finding(key: string, id: string, text: string): void {
 // BUG-S9-A1-1…3 (scrollable-region-focusable) fixed in S9-F12-A: any recurrence now fails as a violation.
 const KNOWN_AXE: Array<{ bug: string; rule: string; target: RegExp; where: string }> = [];
 
-const WALKERS: Journey[] = [VS_A, VS_A_LESSON, VS_B_FIXTURE, VS_C, VS_D, VS_D_REJECT, VS_E_PARTIAL, VS_F, VS_G, S10_CANCEL, S10_PROPOSALS]; // S10-A1: + the S10 journeys
+const WALKERS: Journey[] = [VS_A, VS_A_LESSON, VS_B_FIXTURE, VS_C, VS_D, VS_D_REJECT, VS_E_PARTIAL, VS_F, VS_G, S10_CANCEL, S10_PROPOSALS, ...S11_JOURNEYS]; // S10-A1: + the S10 journeys · S11-A1: + the S11 journeys
 const allowlist: Array<{ journey: string; state: string; target: string; color: string; reason: string }> = [];
 
 test.describe("a11y · axe on every settled journey state (1440)", () => {

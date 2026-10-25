@@ -130,6 +130,8 @@ const GATE_CHAINS: Readonly<Record<string, readonly GateStep[]>> = {
   AiNativeEvaluationScopeController: [MODULE, step("AI_NATIVE_CONTEXT_V1_NOT_ENABLED", "FEATURE_AI_NATIVE_CONTEXT_V1")],
   AiNativeCapsuleImportsController: [MODULE, step("AI_NATIVE_CAPSULES_NOT_ENABLED", "FEATURE_AI_NATIVE_CAPSULES", "FEATURE_AI_NATIVE_READOUT"),
     step("AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED", "FEATURE_AI_NATIVE_CAPSULE_IMPORT")],
+  // S11-E1 (C3 leftover): the scope-only ops metrics read behind the module gate only (values for the existing ADMIN role).
+  AiNativeOpsMetricsController: [MODULE],
 };
 
 /** What an unauthenticated request meets once every flag step passes. */
@@ -312,7 +314,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       expect(fastify.hasRoute({ method: route.method, url: route.pattern }), `${route.method} ${route.pattern}`).toBe(true);
     }
     expect(new Set(routes.map((route) => `${route.method} ${route.pattern}`)).size).toBe(routes.length);
-    expect(routes.length).toBe(94); // S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
+    expect(routes.length).toBe(95); // S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
   });
 
   it("refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off", async () => {
@@ -386,7 +388,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     const counts = Object.fromEntries(Object.entries(gatedBy).map(([label, list]) => [label, list.length]));
     expect(counts).toEqual({
       "ALL_ON": 0,
-      "FEATURE_AI_NATIVE=false": 94, // S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4
+      "FEATURE_AI_NATIVE=false": 95, // S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics
       "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0,
       "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
       "FEATURE_AI_NATIVE_ANALYSIS=false": 11, // S10-B1: + cancel
@@ -1007,6 +1009,36 @@ describe("AI Native S11-C4 · readout off keeps the S10 evidence axis and contex
         .then(() => null, (error: { code?: string; status?: number }) => [error.code, error.status]);
       expect(refused).toEqual(["AI_NATIVE_CONTEXT_INVALID", 400]);
       expect((await w.sessions.snapshot(ACTOR_A, w.session_id, "view_main")).body.context.revision).toBe(w.body.context.revision);
+    }
+  });
+});
+
+// S11-E1 (DX-300) · append only; dynamic imports keep the rows above untouched: with FEATURE_AI_NATIVE_CONTEXT_V1 off the evidence reader is the
+// S10 binding (no cache) and a send's attachments never reach a plan; with FEATURE_AI_NATIVE off no AI Native repository write is counted and the
+// ops metrics read is the typed 404 before the session lookup (matrix above, GATE_CHAINS row).
+describe("AI Native S11-E1 · evidence cache, context items and the ops read with their flags off (DX-300)", () => {
+  it("FEATURE_AI_NATIVE_CONTEXT_V1 off: the module binds the S10 evidence reader itself; the planner is off, so attachments stay out of every plan", async () => {
+    const { evidenceReaderFor } = await import("../src/ai-native/context/evidence-cache-reader");
+    const { ResearchEvidenceReader } = await import("../src/ai-native/context/evidence-reader");
+    const research = Object.create(ResearchEvidenceReader.prototype) as InstanceType<typeof ResearchEvidenceReader>;
+    Object.defineProperty(research, "kind", { value: "REAL" });
+    expect(evidenceReaderFor({ FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false", FEATURE_AI_NATIVE_CONTEXT_V1: "false" }, research, { isMember: async () => true })).toBe(research);
+    const { AiNativeContextPlanner } = await import("../src/ai-native/context/context-planner");
+    expect(new AiNativeContextPlanner({} as never, { FEATURE_AI_NATIVE_CONTEXT_V1: "false" } as never).enabled()).toBe(false);
+  });
+
+  it("FEATURE_AI_NATIVE off: every mounted AI Native route answers and the registry counts no repository write", async () => {
+    const { AI_NATIVE_OPS_METRICS } = await import("../src/ai-native/metrics/ops-metrics");
+    AI_NATIVE_OPS_METRICS.reset();
+    const booted = await boot({ FEATURE_AI_NATIVE: "false" });
+    try {
+      for (const route of aiNativeRoutes()) {
+        const { response } = await call(booted, route, "req-s11e1-flag-off");
+        if (route.pattern.endsWith("/ops/metrics")) expect([response.statusCode, response.json().error?.code]).toEqual([404, "AI_NATIVE_NOT_ENABLED"]);
+      }
+      expect(AI_NATIVE_OPS_METRICS.snapshot().counters).toEqual([]);
+    } finally {
+      await close(booted);
     }
   });
 });

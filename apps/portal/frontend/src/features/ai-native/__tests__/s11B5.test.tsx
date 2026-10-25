@@ -28,6 +28,12 @@ import {
   STRANDED_REASON,
 } from "../state/verifyContinuation";
 import { boundMs, pinNamesOf, pinValue, planInputIssues, planInputsOf, planInputsReason, probeSpecOfInputs } from "../state/verifyInputs";
+// S11-A1
+import type { AiNativeBatchSpec } from "../api/types";
+import { PROJECTION_NOTE, projectionText, resultRows } from "../state/verify";
+import { batchSpecOfWindowSets, windowSetInputsOf, windowSetIssues } from "../state/verifyBatchInputs";
+import { recoverDefaultNode } from "../state/verifySelection";
+// end S11-A1
 import {
   affordance,
   json,
@@ -325,3 +331,102 @@ describe("S11-B5 · F5-27 no wave words on Retry review and prepare", () => {
     expect(TID).toMatch(/^tsk_/);
   });
 });
+
+// S11-A1
+/* ------------------------------------------- S11-A1 · 04 F9-07, projection, window sets, contract pins */
+
+describe("S11-A1 · 04 Verify", () => {
+  it("F9-07 (pure): node-level attention first; with only review-remaining attention the node whose command moved last with a run; else nothing", () => {
+    const { detail } = s6WaitingOnReady();
+    const nodes = detail.head_nodes ?? [];
+    const [a, b] = nodes;
+    const ran = { ...a, command: { ...(a.command ?? nodes.find((node) => node.command)!.command!), run_id: `rrun_${"8".repeat(32)}`, updated_at_utc_ms: 50 } };
+    const later = { ...b, command: { ...(b.command ?? nodes.find((node) => node.command)!.command!), run_id: `rrun_${"9".repeat(32)}`, updated_at_utc_ms: 90 } };
+    const remaining = [{ node_id: a.node_id, reason_code: "REMAINING_SCOPE_APPROVAL_EXPIRED", next_action_ids: ["experiments.review_remaining" as const] }];
+    expect(recoverDefaultNode([ran, later], remaining)).toBe(later.node_id);
+    expect(recoverDefaultNode([ran, later], [{ node_id: a.node_id, reason_code: "OUTCOME_UNKNOWN", next_action_ids: ["commands.reconcile", "navigation.resolve"] }])).toBe(a.node_id);
+    expect(recoverDefaultNode([ran, later], [])).toBeNull();
+    expect(recoverDefaultNode([{ ...a, command: null }], remaining)).toBeNull();
+  });
+
+  it("F9-07 (screen): with the server's default selection and only review-remaining attention, 04 reads the snapshot of the node with the run; nothing is stored", async () => {
+    const waiting = s6WaitingOnReady();
+    const plan = s6ReadyPlan();
+    const nodes = waiting.detail.head_nodes ?? [];
+    const withCommand = nodes.find((node) => node.command !== null)!;
+    const target = { ...withCommand, state: "ADMITTED" as const, command: { ...withCommand.command!, state: "ADMITTED" as const, run_id: `rrun_${"7".repeat(32)}`, updated_at_utc_ms: 1790900000900 } };
+    const expired = nodes.find((node) => node.node_id !== target.node_id)!;
+    const head_nodes = nodes.map((node) => (node.node_id === target.node_id ? target : node));
+    const detail = { ...waiting.detail, head_nodes, attention: [{ node_id: expired.node_id, reason_code: "REMAINING_SCOPE_APPROVAL_EXPIRED", next_action_ids: ["experiments.review_remaining" as const] }], etag: "\"s11a1-recover\"" };
+    const state: Server = { detail, plans: { [plan.plan_revision_id]: plan }, commands: {}, snapshot: () => s6Snapshot(detail, plan), post: () => undefined };
+    serve(state);
+    renderAt(VERIFY);
+    await waitFor(() => expect(calls.some((call) => call.method === "GET" && call.url.includes("/snapshot") && call.url.includes(`node_id=${target.node_id}`))).toBe(true), READ_WAIT);
+    expect(calls.some((call) => call.method === "POST" && call.url.includes("/selection"))).toBe(false);
+  });
+
+  it("F14-05 projection: a running command read with a stored projection adds one PROJECTION row, never the run's word", () => {
+    const read = { ...s5Command("admitted") } as AiNativeCommandRead;
+    const projected = { ...read, observation: { ...read.observation, projection: { authority: "PROJECTION" as const, run_id: read.run_id ?? "r", native_status: "RUNNING", terminal: false, seq: 3, source: "COMMAND_READ" as const, observed_at_utc_ms: Date.UTC(2026, 9, 25, 14, 32, 7) } } };
+    const row = resultRows({ view: "running", command: projected, lastReconcile: null }).find((item) => item.k === "projection");
+    expect(row).toMatchObject({ v: "RUNNING · observed 14:32Z · seq 3", note: PROJECTION_NOTE });
+    expect(projectionText(read)).toBeNull();
+    expect(resultRows({ view: "running", command: read, lastReconcile: null }).some((item) => item.k === "projection")).toBe(false);
+  });
+
+  it("C4 B5-F15-01: a DRAFT batch shows its window sets; a bad bound gates Check plan; a good set compiles the plan's spec with only the window sets replaced", async () => {
+    const ready = s6ReadyPlan();
+    const draftPlan = { ...ready, compilation_status: "DRAFT" as const };
+    const base = s6WaitingOnReady().detail;
+    const detail = { ...base, experiment: { ...base.experiment, head_plan_revision_id: draftPlan.plan_revision_id }, approvals: [], etag: "\"s11a1-draft\"" };
+    const state: Server = { detail, plans: { [draftPlan.plan_revision_id]: draftPlan }, commands: {}, snapshot: () => s6Snapshot(detail, draftPlan), post: () => json(409, { error: { code: "PLAN_HEAD_CONFLICT", message: "x" }, request_id: "r" }) };
+    serve(state);
+    renderAt(VERIFY);
+    await waitFor(() => expect(document.querySelector("[data-window-sets]")).not.toBeNull(), READ_WAIT);
+    const sets = (draftPlan.spec as AiNativeBatchSpec).window_sets;
+    const key = sets[0].window_key;
+    const check = () => [...document.querySelectorAll("[data-window-sets] button")].find((button) => button.textContent === "Check plan") as HTMLButtonElement;
+    fireEvent.change(document.querySelector(`[data-window-bound="${key}.3"]`) as HTMLInputElement, { target: { value: "2020-01-01" } });
+    expect(check().disabled).toBe(true);
+    expect(document.querySelector("[data-window-sets]")?.textContent).toContain(`window_sets.${key}.windows.holdout · PROBE_WINDOW_EMPTY`);
+    const original = windowSetInputsOf(draftPlan.spec as AiNativeBatchSpec)[key];
+    fireEvent.change(document.querySelector(`[data-window-bound="${key}.3"]`) as HTMLInputElement, { target: { value: original[3] } });
+    await waitFor(() => expect(check().disabled).toBe(false));
+    fireEvent.click(check());
+    await waitFor(() => expect(posts("/plans")).toHaveLength(1));
+    const sent = posts("/plans")[0].body as { spec: AiNativeBatchSpec; expected_head_plan_revision_id: string };
+    expect(sent.expected_head_plan_revision_id).toBe(draftPlan.plan_revision_id);
+    expect(sent.spec.configs).toEqual((draftPlan.spec as AiNativeBatchSpec).configs);
+    expect(sent.spec.window_sets).toEqual(batchSpecOfWindowSets(draftPlan.spec as AiNativeBatchSpec, windowSetInputsOf(draftPlan.spec as AiNativeBatchSpec)).window_sets);
+    expect(windowSetIssues({ w: ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"] })).toEqual([]);
+    expect(windowSetIssues({ w: ["2026-01-01", "x", "2026-01-03", "2026-01-04"] }).map((row) => row.field)).toEqual(["window_sets.w.oos.start"]);
+  });
+
+  it("C4 B5-F15-02: a WORKSPACE_REVISION plan reads its B1 contract; a declared FIXED pin is prefilled, a range never", async () => {
+    const DRAFT_ID = `dft_${"a".repeat(20)}`;
+    const REVISION_ID = `drv_${"a".repeat(20)}`;
+    const incomplete = s5IncompletePlan();
+    const plan = { ...incomplete, spec: { ...incomplete.spec, source: { kind: "WORKSPACE_REVISION", draft_id: DRAFT_ID, revision_id: REVISION_ID, digest: `sha256:${"a".repeat(64)}` } },
+      missing: [...incomplete.missing, { field_path: ["parameter_space_overrides", "fee_bps"], reason_code: "IMPORTED_PARAMETER_PIN_REQUIRED" }] } as unknown as AiNativePlanRevision;
+    const contract = { schema_version: "ai_native.draft_revision_contract.v1", draft_id: DRAFT_ID, revision_id: REVISION_ID, parse: { state: "PARSED", reason_code: null, message: null, line: null },
+      parameters: [{ name: "fee_bps", declaration: {}, role: "FIXED", fixed: { value: { decimal: "2.5" } }, default: { state: "NOT_DECLARED" }, suggested: null, user_selected: null, span: null },
+        { name: "entry_z", declaration: {}, role: "RANGE", fixed: null, default: { state: "NOT_DECLARED" }, suggested: { value: 9 }, user_selected: null, span: null }],
+      required_pins: ["entry_z"], pins_source: "PREVIEWS" };
+    const base = s5ReadyDetail();
+    const state: Server = {
+      detail: { ...base, experiment: { ...base.experiment, head_plan_revision_id: plan.plan_revision_id } },
+      plans: { [plan.plan_revision_id]: plan },
+      commands: {},
+      snapshot: () => s5Snapshot({ plan, approve: { enabled: false, reason_code: "AI_NATIVE_REASON_PLAN_INCOMPLETE" } }),
+      post: () => undefined,
+    };
+    serve(state);
+    const plain = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).includes(`/drafts/${DRAFT_ID}/revisions/${REVISION_ID}/contract`) ? json(200, contract) : plain(url as string, init));
+    renderAt(VERIFY);
+    await waitFor(() => expect((document.querySelector("[data-plan-pin='fee_bps']") as HTMLInputElement | null)?.value).toBe("2.5"), READ_WAIT);
+    expect((document.querySelector("[data-plan-pin='entry_z']") as HTMLInputElement).value).toBe("");
+  });
+});
+// end S11-A1

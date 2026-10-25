@@ -39,6 +39,7 @@ import { AI_NATIVE_ANALYSIS_TRANSPORT } from "../src/ai-native/analysis/analysis
 import { AiNativeAnalysisOutboxService } from "../src/ai-native/analysis/outbox.service";
 import { DEFAULT_ANALYSIS_BUDGET } from "../src/ai-native/analysis/analysis.service";
 import { AI_NATIVE_EVIDENCE_READER, FixtureEvidenceReader, ResearchEvidenceReader } from "../src/ai-native/context/evidence-reader";
+import { CachedEvidenceReader } from "../src/ai-native/context/evidence-cache-reader"; // S11-E1
 import { AI_NATIVE_ALPHA_READER, FixtureAlphaReader, ResearchAlphaReader } from "../src/ai-native/context/readers/alpha";
 import { AI_NATIVE_CAPABILITIES_READER, FixtureCapabilitiesReader, ResearchCapabilitiesReader } from "../src/ai-native/context/readers/capabilities";
 import { AI_NATIVE_COMPARE_READER, AI_NATIVE_LINEAGE_READER, FixtureCompareReader, FixtureLineageReader, ResearchCompareReader, ResearchLineageReader }
@@ -100,7 +101,8 @@ const AI_NATIVE_ON = {
 
 /** [token, REAL class, FIXTURE class] of every S2 / S10 reader the module binds through `fixtureOrReal`. */
 const READERS: Array<[symbol, unknown, unknown]> = [
-  [AI_NATIVE_EVIDENCE_READER, ResearchEvidenceReader, FixtureEvidenceReader],
+  // S11-E1 (C1 leftover): with FEATURE_AI_NATIVE_CONTEXT_V1 on (AI_NATIVE_ON) the REAL evidence reader sits behind the evidence cache.
+  [AI_NATIVE_EVIDENCE_READER, CachedEvidenceReader, FixtureEvidenceReader],
   [AI_NATIVE_ALPHA_READER, ResearchAlphaReader, FixtureAlphaReader],
   [AI_NATIVE_CAPABILITIES_READER, ResearchCapabilitiesReader, FixtureCapabilitiesReader],
   [AI_NATIVE_RUN_SPEC_READER, ResearchRunSpecReader, FixtureRunSpecReader],
@@ -139,6 +141,9 @@ describe("S11-C3 · F5-13 the whole AppModule with FEATURE_AI_NATIVE=true resolv
       expect(app.get(AI_NATIVE_ANALYSIS_TRANSPORT, { strict: false })).toBeInstanceOf(LocalSubprocessRunner);
       expect(app.get(AiNativeAnalysisOutboxService, { strict: false })).toBeInstanceOf(AiNativeAnalysisOutboxService);
       expect(app.get(AiNativeOpsMetrics, { strict: false })).toBe(AI_NATIVE_OPS_METRICS);
+      // S11-E1 (C1 leftover): the cache decorates the REAL reader (the class the module still registers) and keeps its kind.
+      expect((app.get(AI_NATIVE_EVIDENCE_READER, { strict: false }) as CachedEvidenceReader).kind).toBe("REAL");
+      expect(app.get(ResearchEvidenceReader, { strict: false })).toBeInstanceOf(ResearchEvidenceReader);
     } finally {
       await app.close();
       await pool.end();

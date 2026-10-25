@@ -231,7 +231,7 @@ describe("S11-C4 · B5-F15-03 continuation samples (BR-76 receipts)", () => {
     const stopped = read("continuation-stop-stopped.json").responses.aiNativeExperimentContinuationV1 as x.AiNativeBatchContinuationReceipt;
     expect(stopped).toMatchObject({ replayed: false, continuation: { state: "STOPPED", reason_code: "USER_STOPPED", seq: 2, next_node_id: null,
       started_at_utc_ms: started.continuation.started_at_utc_ms } });
-    // Observed (recorded as an S11-C4 discrepancy, owner B5 logic): a STOPPED continuation names the STOP row's id, not the START's.
-    expect(stopped.continuation.continuation_id).not.toBe(started.continuation.continuation_id);
+    // S11-E1 (B5 / C4 leftover): a STOPPED continuation names its START (the continuation identity), not the STOP row.
+    expect(stopped.continuation.continuation_id).toBe(started.continuation.continuation_id);
   });
 });

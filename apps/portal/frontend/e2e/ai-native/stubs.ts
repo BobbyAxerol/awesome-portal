@@ -375,9 +375,34 @@ export class Stub {
       });
     }
     if ((m = sub.match(/^\/sessions\/([^/]+)\/view-contexts\/([^/]+)\/selection$/)) && method === "POST") return this.selection(ctx, decodeURIComponent(m[1]), decodeURIComponent(m[2]));
+    const wave2 = this.wave2(ctx); // S11-A1
+    if (wave2) return wave2;
     this.unhandled.push(`${method} ${ctx.path}`);
     return refuse(404, "AI_NATIVE_SESSION_NOT_FOUND", NEUTRAL, "BUILT unhandled route");
   }
+
+  // S11-A1
+  /**
+   * The S11 wave-2 reads every screen now makes, answered as the server does
+   * on this lane when no scenario models them: the evaluation scope and the
+   * branch list 404 with their flag codes (`FEATURE_AI_NATIVE_CONTEXT_V1` /
+   * `FEATURE_AI_NATIVE_BRANCHES` off, the screens keep their S10 text); 02's
+   * cold entry is the B1 sample re-keyed to the workspace; a latest-validation
+   * or contract read of a draft no scenario holds is the neutral 404.
+   */
+  private wave2(ctx: RouteCtx): Reply | null {
+    const { method, sub, world } = ctx;
+    if (method !== "GET") return null;
+    if (/^\/sessions\/[^/]+\/evaluation-scope$/.test(sub)) return refuse(404, "AI_NATIVE_CONTEXT_V1_NOT_ENABLED", NEUTRAL, "BUILT AiNativeErrorSchema · context v1 off on this lane");
+    if (/^\/sessions\/[^/]+\/branches$/.test(sub)) return refuse(404, "AI_NATIVE_BRANCHES_NOT_ENABLED", NEUTRAL, "BUILT AiNativeErrorSchema · branches off on this lane");
+    if (sub === "/drafts/cold-entry") {
+      const body: Record<string, unknown> = { ...readJson<Record<string, unknown>>(join(CONTRACTS, "ai-native", "drafts", "samples", "draft-cold-entry.json")), workspace_id: world.opts.workspace };
+      return revalidate(ctx, String(body.etag), body, "SAMPLE drafts/draft-cold-entry re-keyed");
+    }
+    if (sub === "/authoring/validations" || /^\/drafts\/[^/]+\/revisions\/[^/]+\/contract$/.test(sub)) return refuse(404, "AI_NATIVE_NOT_READABLE", NEUTRAL, "BUILT AiNativeErrorSchema · no draft held");
+    return null;
+  }
+  // end S11-A1
 
   /**
    * S10-A1 · `POST sessions/{sid}/view-contexts/{vc}/selection` (S10-B1

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiNativeModule } from "../AiNativeModule";
 import type { AiNativeAlphaProfile, AiNativeDecision, AiNativeResearchLineage, SessionSnapshot } from "../api/types";
 import { NEXT_LINE } from "../screens/ReadResults";
+import { checkIntent, checkLine, checkRequest } from "../screens/CheckCandidate"; // S11-A1
 import { STEPS } from "../shell/AiNativeShell";
 import { nextPath, resolveNavigationTarget, type NextEntryState } from "../routes";
 import {
@@ -758,3 +759,53 @@ describe("S10-A1 · 06 closeout items", () => {
   });
 });
 // end S10-A1
+
+// S11-A1
+/* ---------------------------------------------------- S11-A1 · F10-05 Check reachable from 06 */
+
+describe("S11-A1 · F10-05 Check candidate on 06", () => {
+  const withCheck = (snap: SessionSnapshot): SessionSnapshot => ({
+    ...snap,
+    available_actions: [...snap.available_actions.filter((row) => row.action_id !== "authoring.validate"), { action_id: "authoring.validate", enabled: true, reason_code: "AI_NATIVE_REASON_NONE", reason_detail: null, target_ref: S7A1_DFT, effect_class: "CHAT", approval_requirement: "NONE", required_inputs: [] } as unknown as SessionSnapshot["available_actions"][number]],
+  });
+
+  it("shows the server's newest record of the head bytes after a reload (FAIL survives), then Check posts the 03 body once and re-reads the snapshot", async () => {
+    const fail = { ...s7aValidation(), outcome: "FAIL" as const, statement: "gate 2 FAIL · restricted loader", validation_id: R3_VAL(2) };
+    let snapshots = 0;
+    await open({
+      snapshot: withCheck(s7aSnapshot({ decision: null })),
+      extra: (url, method) => {
+        if (url.includes("/snapshot")) snapshots += 1;
+        if (url.startsWith(`${API}/authoring/validations?`)) return json(200, { schema_version: "ai_native.validation_latest.v1", draft_id: S7A1_DFT, revision_id: DR(2), source_digest: s7aDraft().head.source_digest, axis: "FAIL", validation: fail, other_bytes: null, as_of_utc_ms: 1, etag: "\"latest\"" });
+        if (method === "POST" && url === `${API}/authoring/validations`) return json(201, s7aValidation());
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(document.querySelector("[data-check-candidate]")?.textContent).toContain(`${R3_VAL(2)} · FAIL`));
+    const before = snapshots;
+    const button = document.querySelector('[data-control="check-candidate"]') as HTMLButtonElement;
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(posts("/authoring/validations")).toHaveLength(1));
+    const draft = s7aDraft();
+    expect(posts("/authoring/validations")[0].body).toMatchObject({ draft_id: S7A1_DFT, revision_id: draft.head.revision_id, expected_source_digest: draft.head.source_digest, session_id: SID });
+    await waitFor(() => expect(document.querySelector("[data-check-candidate]")?.textContent).toContain(`${s7aValidation().validation_id} · PASS`));
+    await waitFor(() => expect(snapshots).toBeGreaterThan(before));
+  });
+
+  it("without the server's authoring.validate the control says why; nothing is posted", async () => {
+    await open({ snapshot: { ...s7aSnapshot({ decision: null }), available_actions: s7aSnapshot({ decision: null }).available_actions.filter((row) => row.action_id !== "authoring.validate") } });
+    await waitFor(() => expect(document.querySelector("[data-check-candidate]")).not.toBeNull());
+    expect(document.querySelector("[data-check-candidate]")?.textContent).toContain("Check candidate · not offered in this session");
+    expect(document.querySelector('[data-control="check-candidate"]')).toBeNull();
+    expect(posts("/authoring/validations")).toHaveLength(0);
+  });
+
+  it("03 and 06 share one Check intent and body", () => {
+    const draft = s7aDraft();
+    expect(checkIntent(draft)).toBe(`check:${draft.draft_id}:${draft.head.revision_id}:${draft.head.source_digest}`);
+    expect(checkRequest(draft, SID, false, "k")).toEqual({ draft_id: draft.draft_id, revision_id: draft.head.revision_id, expected_source_digest: draft.head.source_digest, idempotency_key: "k" });
+    expect(checkLine(null, draft.head.source_digest)).toMatchObject({ value: "NOT_RUN · no check on these bytes", absent: true });
+  });
+});
+// end S11-A1

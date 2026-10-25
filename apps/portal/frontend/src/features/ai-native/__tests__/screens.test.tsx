@@ -124,12 +124,15 @@ describe("01 Start research", () => {
     await screen.findByText("crypto-binance-1m");
   });
 
-  it("draws the template card with its typed ANX-04 reason instead of hiding it", async () => {
+  // S11-A1 (sweep): drafts exist; the template card's Use template opens 02 Write (drafts.create runs there), Edit brief keeps the server fact.
+  it("draws the template card: Use template opens 02 Write, Edit brief says the server has no brief write", async () => {
     mockFetch((url) => (url.startsWith("/api/v1/research/datasets") ? json(200, CATALOG) : json(200, listPage([session()]))));
     renderAt("/research/quantbt/ai-native/start");
     const button = await screen.findByRole("button", { name: "Use template" });
-    expect(button).toHaveProperty("disabled", true);
-    expect(screen.getByText("Use template · drafts arrive in ANX-04")).toBeTruthy();
+    expect(button).toHaveProperty("disabled", false);
+    expect(button.getAttribute("data-open-focus")).toBe("ai_native_write");
+    expect(screen.getByText(/Edit brief · the brief is sent with the first message/)).toBeTruthy();
+    expect(screen.queryByText(/ANX-04/)).toBeNull();
     await screen.findByText("crypto-binance-1m");
   });
 

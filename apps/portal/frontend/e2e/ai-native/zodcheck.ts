@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import * as AnalysisZ from "../../../../control-api/src/ai-native/analysis/analysis.contract";
 import * as AuthoringZ from "../../../../control-api/src/ai-native/authoring/authoring.contract";
+import * as BranchesZ from "../../../../control-api/src/ai-native/branches/branches.contract"; // S11-A1 (S11-B4 branches + evaluation scope)
 import * as CapsulesZ from "../../../../control-api/src/ai-native/capsules/capsules.contract";
 import * as ContextZ from "../../../../control-api/src/ai-native/context/context.contract";
 import * as DraftsZ from "../../../../control-api/src/ai-native/drafts/drafts.contract";
@@ -30,7 +31,7 @@ interface SafeParser {
   safeParse(value: unknown): { success: boolean; error?: { issues: Array<{ path: Array<string | number>; message: string }> } };
 }
 
-const MODULES: Array<Record<string, unknown>> = [SessionZ, DraftsZ, AuthoringZ, ExperimentsZ, MemoryZ, CapsulesZ, ContextZ, ProviderZ, UsageZ, AnalysisZ];
+const MODULES: Array<Record<string, unknown>> = [SessionZ, DraftsZ, AuthoringZ, ExperimentsZ, MemoryZ, CapsulesZ, ContextZ, ProviderZ, UsageZ, AnalysisZ, BranchesZ]; // S11-A1: + BranchesZ
 
 export function schema(name: string): SafeParser | null {
   for (const module of MODULES) {
@@ -76,7 +77,10 @@ function loadRoutes(): RouteRow[] {
 export const ROUTES = loadRoutes();
 
 export function operationOf(method: string, pathname: string): string | null {
-  return ROUTES.find((row) => row.method === method && row.pattern.test(pathname))?.operationId ?? null;
+  // S11-A1: a literal segment wins over a parameter (`drafts/cold-entry` is not `drafts/{draftId}`), as the server routes it.
+  const params = (template: string) => (template.match(/\{/g) ?? []).length;
+  const rows = ROUTES.filter((row) => row.method === method && row.pattern.test(pathname)).sort((left, right) => params(left.template) - params(right.template));
+  return rows[0]?.operationId ?? null;
 }
 
 const schemaBase = (operationId: string): string => `AiNative${operationId.slice("aiNative".length)}`;

@@ -713,7 +713,9 @@ describe("F-05a #4–#6 · handoff, verbatim ids, hi-fi alignment", () => {
     );
     const link = await screen.findByRole("link", { name: "Next: check the candidate → 03 Refine" });
     expect(link.getAttribute("href")).toBe(refinePath(SID));
-    expect(screen.getByRole("link", { name: "03 Refine" }).getAttribute("href")).toBe(AI_NATIVE_REFINE);
+    // S11-A1 (sweep): with a session every step opens that session (was: the cold entry `AI_NATIVE_REFINE`).
+    expect(screen.getByRole("link", { name: "03 Refine" }).getAttribute("href")).toBe(refinePath(SID));
+    expect(AI_NATIVE_REFINE).toBe("/research/quantbt/ai-native/refine");
     fireEvent.click(link);
     const probe = await screen.findByTestId("refine-probe");
     expect(probe.textContent).toBe(`${refinePath(SID)} ${JSON.stringify({ source_ref: { kind: "WORKSPACE_REVISION", draft_id: DFT, revision_id: DR(2), digest: state2Digest() } })}`);

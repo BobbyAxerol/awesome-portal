@@ -60,6 +60,10 @@ export interface JourneysReport {
   doubles: string[];
   steps: StepResult[];
   summary: Record<"A" | "B" | "C", Record<StepVerdict, number>>;
+  /* S11-E1 (C3 leftover): the context v1 variant (the planner composed); absent on the S11-C3 run. */
+  variant?: "CONTEXT_V1";
+  /** S11-E1: what the v1 planner compiled for the variant's attempts (task kinds of v1 plans, sorted). */
+  context_v1?: { attempts: number; v1_plans: number; task_kinds: string[] };
 }
 
 /** The caller a live cell would supply (same shape as the in-process `cell.call`). */
@@ -88,6 +92,8 @@ interface JourneyContext {
   cellCall: CellCall | null;
   facts: Record<string, string>;
   queue: TranscriptItem[][];
+  /* S11-E1 (C3 leftover): the v1 variant sends its analysis / experiment steps with their user actions (BR-94). */
+  contextV1?: boolean;
 }
 
 let keySeq = 0;
@@ -295,7 +301,7 @@ const JOURNEY_C: StepDefinition[] = [
     ctx.facts.c_binding = await bindFixture(ctx, evidence);
     await pin(ctx, evidence, ctx.facts.c_session, [{ ref_kind: "MARKET", ref: ctx.facts.c_binding }]);
     ctx.queue.push(toolScript("market.find_episodes", { binding_ref: ctx.facts.c_binding, predicate: { feature: "body_ratio", op: ">", value: "0.8" }, horizon_bars: 4, labels_allowed: true }));
-    await send(ctx, evidence, ctx.facts.c_session, "Find full-body candles and what follows.");
+    await send(ctx, evidence, ctx.facts.c_session, "Find full-body candles and what follows.", ctx.contextV1 ? "analysis.request" : undefined); // S11-E1
     const items = await activity(ctx, evidence, ctx.facts.c_session);
     const completed = items.find((item) => item.type === "tool.call.completed");
     check(completed?.payload.outcome === "SUCCEEDED", `tool outcome ${String(completed?.payload.outcome)} ${String(completed?.payload.failure_code ?? "")}`);
@@ -350,7 +356,7 @@ const JOURNEY_C: StepDefinition[] = [
       windows: { is: interval("2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z"), oos: interval("2026-06-08T00:00:00Z", "2026-06-15T00:00:00Z"),
         holdout: interval("2026-06-15T00:00:00Z", "2026-06-17T00:00:00Z") }, random_seed: 7 }));
     const before = await activity(ctx, evidence, ctx.facts.c_session);
-    await send(ctx, evidence, ctx.facts.c_session, "Prepare a probe of this draft.");
+    await send(ctx, evidence, ctx.facts.c_session, "Prepare a probe of this draft.", ctx.contextV1 ? "experiment.request" : undefined); // S11-E1
     const items = await activity(ctx, evidence, ctx.facts.c_session, before.at(-1)?.sequence ?? 0);
     const completed = items.find((item) => item.type === "tool.call.completed");
     check(completed?.payload.outcome === "SUCCEEDED", `tool outcome ${String(completed?.payload.outcome)} ${String(completed?.payload.failure_code ?? "")} ${String(completed?.payload.summary ?? "")}`);
@@ -374,14 +380,16 @@ export interface RunJourneysOptions {
   /** Restrict to some journeys (tests). */
   journeys?: Array<"A" | "B" | "C">;
   out?: string | null;
+  /* S11-E1 (C3 leftover): boot the cell with the context v1 planner (journey C variant). */
+  contextV1?: boolean;
 }
 
 export async function runJourneys(options: RunJourneysOptions): Promise<JourneysReport> {
   const actor = cellActor("c3_journey", "ws_c3_journeys");
   const queue: TranscriptItem[][] = [];
   const bridge = new ScriptedBridge(() => queue.shift() ?? loadBridgeFixture("transcript_plain_text"));
-  const cell = await bootCell({ actors: [actor], bridge, runner: "LOCAL_SUBPROCESS" });
-  const ctx: JourneyContext = { cell, actor, cellCall: options.cellCall ?? null, facts: {}, queue };
+  const cell = await bootCell({ actors: [actor], bridge, runner: "LOCAL_SUBPROCESS", contextV1: options.contextV1 === true /* S11-E1 */ });
+  const ctx: JourneyContext = { cell, actor, cellCall: options.cellCall ?? null, facts: {}, queue, contextV1: options.contextV1 === true };
   const verdictOf = new Map(options.smoke.prerequisites.map((item) => [item.id, item]));
   const steps: StepResult[] = [];
   const results = new Map<string, StepResult>();
@@ -414,6 +422,13 @@ export async function runJourneys(options: RunJourneysOptions): Promise<Journeys
   } finally {
     await cell.close();
   }
+  // S11-E1 (C3 leftover): what the v1 planner compiled (a v1 plan carries its context ledger and instruction pack ref).
+  const contextV1 = options.contextV1 === true ? (() => {
+    const attempts = Object.values(cell.sessionStore.state.attempts);
+    const v1 = attempts.map((row) => row.context_plan as { context_ledger?: unknown; context?: { instruction_pack_ref?: unknown }; task_kind?: unknown } | null)
+      .filter((plan) => plan !== null && plan.context_ledger !== undefined && typeof plan.context?.instruction_pack_ref === "string");
+    return { attempts: attempts.length, v1_plans: v1.length, task_kinds: [...new Set(v1.map((plan) => String(plan!.task_kind)))].sort() };
+  })() : null;
   const summary = Object.fromEntries((["A", "B", "C"] as const).map((journey) => [journey, Object.fromEntries((["PASS", "FAIL", "BLOCKED"] as const)
     .map((verdict) => [verdict, steps.filter((step) => step.journey === journey && step.verdict === verdict).length]))])) as JourneysReport["summary"];
   const report: JourneysReport = {
@@ -423,6 +438,7 @@ export async function runJourneys(options: RunJourneysOptions): Promise<Journeys
     doubles: DOUBLES,
     steps,
     summary,
+    ...(contextV1 ? { variant: "CONTEXT_V1" as const, context_v1: contextV1 } : {}), // S11-E1
   };
   if (options.out) writeFileSync(resolve(options.out), `${JSON.stringify(report, null, 2)}\n`);
   return report;

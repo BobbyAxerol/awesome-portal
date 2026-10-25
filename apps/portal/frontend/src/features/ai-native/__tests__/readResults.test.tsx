@@ -22,7 +22,11 @@ import {
   NO_RUN_REASON,
   PREPARE_REASON,
   RETRY_REVIEW_REASON,
+  COMPARE_BASELINE_REASON, // S11-A1
+  replayTitle, // S11-A1
 } from "../screens/ReadResults";
+import { LIBRARY_DIALOG } from "../shell/LibraryDialog"; // S11-A1
+import { readPlotRows } from "../state/readSurfaces"; // S11-A1
 import { applyActivityItem, EMPTY_PROJECTION } from "../state/conversation";
 import {
   buildLesson,
@@ -69,6 +73,8 @@ import {
   MKT,
   RSV_1,
   writeFixture,
+  barsPage, // S11-A1
+  marketBinding, // S11-A1
 } from "./fixtures";
 
 type Call = { url: string; method: string; body: unknown };
@@ -456,7 +462,8 @@ describe("05 actions", () => {
   it("draws every action of this wave that cannot run, disabled with its reason in text", async () => {
     await openView("historical");
     expect(screen.getByText(`Open in Compare · ${COMPARE_REASON}`)).toBeTruthy();
-    expect(screen.getByText("Run with QuantBT · runs go through 04 Verify")).toBeTruthy();
+    // S11-A1 (sweep): Run with QuantBT opens 04 Verify on this session.
+    expect(screen.getByRole("button", { name: "Run with QuantBT" }).getAttribute("data-open-focus")).toBe("ai_native_verify");
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     const pop = document.querySelector("[data-actions-popover]") as HTMLElement;
     expect(within(pop).getByText(`Test this claim · ${PREPARE_REASON}`)).toBeTruthy();
@@ -525,11 +532,12 @@ describe("05 accessibility", () => {
   });
 
   // S9-F12 (PV13 r1): 01 / 02 exist without a cold entry; truncated inspector values carry a title.
-  it("words session-only steps as opening from a session and titles the bar inspector values", async () => {
+  // S11-A1 (sweep): every step links (01 / 02 / 05 have cold entries); with a session it opens that session (was: `opens from a session`).
+  it("links every step to this session and titles the bar inspector values", async () => {
     await openView("historical");
     const steps = screen.getByRole("navigation", { name: "AI Native focus" });
-    expect(steps.textContent).not.toMatch(/no screen yet/);
-    expect(within(steps).getByTitle("02 Write Indicator · opens from a session")).toBeTruthy();
+    expect(steps.textContent).not.toMatch(/no screen yet|opens from a session/);
+    expect(within(steps).getByTitle("02 Write Indicator · this session").getAttribute("href")).toMatch(/\/ai-native\/write\/ses_/);
     expect(screen.getByTitle("hover a bar · no bars read")).toBeTruthy();
   });
 
@@ -739,3 +747,89 @@ describe("S10-A1 · F5-20 / F13-03: the S2 readout chip, its receipt row and the
     expect(card.textContent).not.toContain("MYSTERY");
   });
 });
+
+// S11-A1
+/* ------------------------------------------------ S11-A1 · 05 sweep, F5-21, F5-22, C4 wiring */
+
+describe("S11-A1 · 05 Read results", () => {
+  it("F5-21: toolbar Replay and card Open replay are one behaviour: execute_replay of the pinned run, the same title words", async () => {
+    await openView("available");
+    const toolbar = document.querySelector('[data-replay="toolbar"]') as HTMLButtonElement;
+    const card = document.querySelector('[data-replay="card"]') as HTMLButtonElement;
+    expect(toolbar.getAttribute("title")).toBe(replayTitle(RUN_A));
+    expect(card.getAttribute("title")).toMatch(/· modelled events · navigation\.resolve · execute_replay · the pinned run$/);
+    fireEvent.click(toolbar);
+    expect((await screen.findByTestId("run-screen")).textContent).toBe(`execute ${RUN_A}`);
+  });
+
+  it("sweep: Analyze this / Find counterexamples open 02 Write, Keep this opens 06 Next, Compare says its precondition; no wave word on any row", async () => {
+    await openView("historical");
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    const pop = document.querySelector("[data-actions-popover]") as HTMLElement;
+    expect(within(pop).getByRole("button", { name: "Analyze this" }).getAttribute("data-open-focus")).toBe("ai_native_write");
+    expect(within(pop).getByRole("button", { name: "Find counterexamples" }).getAttribute("data-open-focus")).toBe("ai_native_write");
+    expect(within(pop).getByRole("button", { name: "Keep this, try another direction" }).getAttribute("data-open-focus")).toBe("ai_native_next");
+    expect(within(pop).getByText(`Compare with baseline · ${COMPARE_BASELINE_REASON}`)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/NOT_AVAILABLE_IN_WAVE|this wave|in this phase/);
+    fireEvent.click(within(pop).getByRole("button", { name: "Keep this, try another direction" }));
+    await waitFor(() => expect(document.querySelector("[data-screen]")?.getAttribute("data-screen")).toBe("06 Next Version"));
+  });
+
+  it("sweep: Indicators opens `Indicators, helpers and alphas` with the session's pins and BR-51 helpers; Esc closes it", async () => {
+    await openView("historical");
+    fireEvent.click(screen.getByRole("button", { name: "Indicators" }));
+    const dialog = screen.getByRole("dialog", { name: LIBRARY_DIALOG });
+    expect(dialog.textContent).toContain(`run · ${RUN_A}`);
+    expect(dialog.querySelector("[data-library-helpers]")?.textContent).toContain("NOT_COMPUTED");
+    expect(within(dialog).getByRole("button", { name: "Open 02 Write" }).getAttribute("data-open-focus")).toBe("ai_native_write");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: LIBRARY_DIALOG })).toBeNull();
+  });
+
+  it("F5-22: a pinned market context draws the chart; Plots lists its layers; Source reads the run's Hub core; Expand shows the same rows", async () => {
+    const fixture = readFixture("available");
+    const withMarket = { ...fixture, snapshot: { ...fixture.snapshot, context: { ...fixture.snapshot.context, pinned_refs: [...fixture.snapshot.context.pinned_refs, { ref_kind: "MARKET" as const, ref: MKT }] } } };
+    serve(withMarket, (url) => {
+      if (url.includes(`/market-context/${MKT}/bars`)) return json(200, barsPage());
+      if (url.includes(`/market-context/${MKT}`)) return json(200, marketBinding());
+      return undefined;
+    });
+    renderAt(READ);
+    await waitFor(() => expect(document.querySelector("[data-read-chart]")).not.toBeNull());
+    expect(document.querySelector("[data-chart-bound]")?.textContent).toMatch(/^BTCUSDT 1h · \d+ bars · fixture$/);
+    fireEvent.click(screen.getByRole("tab", { name: "Plots" }));
+    const plots = document.querySelector('[data-surface="plots"]') as HTMLElement;
+    expect(plots.textContent).toContain("BTCUSDT 1h candles · fixture");
+    expect(plots.textContent).toContain(`${RUN_A} · historical lane`);
+    expect(plots.textContent).toContain("NOT_COMPUTED");
+    fireEvent.click(screen.getByRole("tab", { name: "Source" }));
+    const source = document.querySelector('[data-surface="source"]') as HTMLElement;
+    expect(source.textContent).toContain("BR-11");
+    for (const value of ["0", "-", "N/A"]) expect([...source.querySelectorAll(".an-kv .v")].map((node) => node.textContent)).not.toContain(value);
+    fireEvent.click(screen.getByRole("tab", { name: "QuantBT Results" }));
+    fireEvent.click(document.querySelector("[data-expand-table]") as HTMLButtonElement);
+    const table = screen.getByRole("dialog", { name: "Results table" });
+    expect(table.querySelectorAll("[data-results-table-row]").length).toBe(document.querySelectorAll("[data-results-grid] [data-result-row]").length);
+  });
+
+  it("F5-22: no market pin keeps the typed chart absence and draws no chart", async () => {
+    await openView("historical");
+    expect(document.querySelector("[data-read-chart]")).toBeNull();
+    expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart UNBOUND · no bars read");
+    expect(readPlotRows({ binding: null, bindingRef: null, runId: null, lane: "HISTORICAL", conflict: false }).map((row) => row.absent)).toEqual([true, true, true]);
+  });
+
+  it("C4 BR-34: with a selected lane from the server the lane switch sends `{ lane }`, never a pin edit", async () => {
+    const fixture = readFixture("available");
+    const selected = { ...fixture, snapshot: { ...fixture.snapshot, selected: { ...fixture.snapshot.selected, run_ref: RUN_A, lane: "HISTORICAL" as const, revision: REVISION } } };
+    serve(selected);
+    renderAt(READ);
+    await waitFor(() => expect(document.querySelector("[data-readout-card]")).not.toBeNull());
+    fireEvent.change(screen.getByRole("combobox", { name: "Evidence lane" }), { target: { value: "CURRENT_SOURCE" } });
+    await waitFor(() => expect(calls.some((call) => call.method === "PATCH" && call.url.endsWith("/context"))).toBe(true));
+    const patch = calls.find((call) => call.method === "PATCH" && call.url.endsWith("/context"))!.body as Record<string, unknown>;
+    expect(patch.lane).toBe("CURRENT_SOURCE");
+    expect(patch.pin).toBeUndefined();
+  });
+});
+// end S11-A1
