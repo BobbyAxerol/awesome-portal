@@ -1720,6 +1720,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/ops/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the in-process operations metrics (scope-only)
+         * @description S11-E1 (C3 leftover, BR-108): the process registry of the H:1096 measures, lane IN_PROCESS (this process, never a deployment metric). Values are answered only to the existing Portal ADMIN role (no new permission); anyone else gets access NOT_PERMITTED with metrics null. Typed absence: a measure never observed is NOT_OBSERVED with count null (never 0); a counter whose window is under one second has rate_milli_per_s null (WINDOW_TOO_SHORT). db_write_rate counts committed write statements per AI Native store. When FEATURE_AI_NATIVE is off the route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeOpsMetricsGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6611,6 +6631,74 @@ export interface components {
             code: string | null;
             lane_state: string | null;
         };
+        /** @description S11-E1 (C3 leftover, BR-108): the scope-only read of the in-process operations registry (aiNativeOpsMetricsGetV1). */
+        AiNativeOpsMetricsRead: {
+            /** @constant */
+            schema_version: "ai_native.ops_metrics_read.v1";
+            /** @constant */
+            lane: "IN_PROCESS";
+            /** @constant */
+            scope: "PROCESS";
+            access: components["schemas"]["AiNativeOpsMetricsAccess"];
+            metrics: components["schemas"]["AiNativeOpsMetrics"] | null;
+        };
+        /** @description S11-E1: PERMITTED for the existing Portal ADMIN role; NOT_PERMITTED (PORTAL_ADMIN_REQUIRED) otherwise, with metrics null. */
+        AiNativeOpsMetricsAccess: {
+            /** @enum {string} */
+            state: "PERMITTED" | "NOT_PERMITTED";
+            reason_code: "PORTAL_ADMIN_REQUIRED" | null;
+        };
+        /** @description S11-E1: the registry snapshot (measures, distributions per label set, counters). */
+        AiNativeOpsMetrics: {
+            observations: number;
+            dropped_series: number;
+            measures: components["schemas"]["AiNativeOpsMeasureState"][];
+            series: components["schemas"]["AiNativeOpsSeries"][];
+            counters: components["schemas"]["AiNativeOpsCounter"][];
+        };
+        /** @description S11-E1: one measure's state; count is null unless MEASURED (never 0 for an absent value). */
+        AiNativeOpsMeasureState: {
+            /** @enum {string} */
+            measure: "queue_wait_ms" | "model_latency_ms" | "ttft_ms" | "tool_latency_ms" | "preview_latency_ms" | "sandbox_peak_rss_bytes" | "db_write_rate" | "artifact_io_bytes" | "run_admission_delay_ms" | "review_delay_ms";
+            /** @enum {string} */
+            unit: "ms" | "bytes" | "writes_per_s";
+            /** @enum {string} */
+            state: "MEASURED" | "NOT_OBSERVED" | "NOT_INSTRUMENTED";
+            count: number | null;
+            reason: string | null;
+        };
+        /** @description S11-E1: an integer distribution of one measure and label set (bounded reservoir for p50 / p95; exact count / sum / min / max). */
+        AiNativeOpsSeries: {
+            /** @enum {string} */
+            measure: "queue_wait_ms" | "model_latency_ms" | "ttft_ms" | "tool_latency_ms" | "preview_latency_ms" | "sandbox_peak_rss_bytes" | "db_write_rate" | "artifact_io_bytes" | "run_admission_delay_ms" | "review_delay_ms";
+            /** @enum {string} */
+            unit: "ms" | "bytes" | "writes_per_s";
+            labels: {
+                [key: string]: string;
+            };
+            count: number;
+            sum: number;
+            min: number;
+            max: number;
+            p50: number;
+            p95: number;
+            retained: number;
+        };
+        /** @description S11-E1: committed write statements of one AI Native store; rate_milli_per_s = writes per second x 1000 (integer), null while the window is under one second. */
+        AiNativeOpsCounter: {
+            /** @constant */
+            measure: "db_write_rate";
+            /** @constant */
+            unit: "writes_per_s";
+            labels: {
+                [key: string]: string;
+            };
+            writes: number;
+            window_ms: number;
+            rate_milli_per_s: number | null;
+            /** @enum {string} */
+            rate_state: "MEASURED" | "WINDOW_TOO_SHORT";
+        };
     };
     responses: {
         /** @description Typed AI Native refusal (400 invalid, 401 session expired, 403/404 one neutral message, 409 revision / idempotency / superseded / task busy / turn not retryable conflict, 503 unavailable or capacity). */
@@ -10537,6 +10625,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiNativeUsageTotals"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeOpsMetricsGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the in-process operations metrics (scope-only) */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeOpsMetricsRead"];
                 };
             };
             /** @description If-None-Match matched the current ETag; no body. */

@@ -5970,6 +5970,68 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/ops/metrics": {
+      "get": {
+        "operationId": "aiNativeOpsMetricsGetV1",
+        "summary": "Read the in-process operations metrics (scope-only)",
+        "description": "S11-E1 (C3 leftover, BR-108): the process registry of the H:1096 measures, lane IN_PROCESS (this process, never a deployment metric). Values are answered only to the existing Portal ADMIN role (no new permission); anyone else gets access NOT_PERMITTED with metrics null. Typed absence: a measure never observed is NOT_OBSERVED with count null (never 0); a counter whose window is under one second has rate_milli_per_s null (WINDOW_TOO_SHORT). db_write_rate counts committed write statements per AI Native store. When FEATURE_AI_NATIVE is off the route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the in-process operations metrics (scope-only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeOpsMetricsRead"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -30394,6 +30456,337 @@
             ],
             "minLength": 1,
             "maxLength": 64
+          }
+        }
+      },
+      "AiNativeOpsMetricsRead": {
+        "description": "S11-E1 (C3 leftover, BR-108): the scope-only read of the in-process operations registry (aiNativeOpsMetricsGetV1).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "lane",
+          "scope",
+          "access",
+          "metrics"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.ops_metrics_read.v1"
+          },
+          "lane": {
+            "const": "IN_PROCESS"
+          },
+          "scope": {
+            "const": "PROCESS"
+          },
+          "access": {
+            "$ref": "#/components/schemas/AiNativeOpsMetricsAccess"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeOpsMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeOpsMetricsAccess": {
+        "description": "S11-E1: PERMITTED for the existing Portal ADMIN role; NOT_PERMITTED (PORTAL_ADMIN_REQUIRED) otherwise, with metrics null.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "reason_code"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "PERMITTED",
+              "NOT_PERMITTED"
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "PORTAL_ADMIN_REQUIRED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeOpsMetrics": {
+        "description": "S11-E1: the registry snapshot (measures, distributions per label set, counters).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "observations",
+          "dropped_series",
+          "measures",
+          "series",
+          "counters"
+        ],
+        "properties": {
+          "observations": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "dropped_series": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "measures": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeOpsMeasureState"
+            }
+          },
+          "series": {
+            "type": "array",
+            "maxItems": 1024,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeOpsSeries"
+            }
+          },
+          "counters": {
+            "type": "array",
+            "maxItems": 1024,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeOpsCounter"
+            }
+          }
+        }
+      },
+      "AiNativeOpsMeasureState": {
+        "description": "S11-E1: one measure's state; count is null unless MEASURED (never 0 for an absent value).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "measure",
+          "unit",
+          "state",
+          "count",
+          "reason"
+        ],
+        "properties": {
+          "measure": {
+            "type": "string",
+            "enum": [
+              "queue_wait_ms",
+              "model_latency_ms",
+              "ttft_ms",
+              "tool_latency_ms",
+              "preview_latency_ms",
+              "sandbox_peak_rss_bytes",
+              "db_write_rate",
+              "artifact_io_bytes",
+              "run_admission_delay_ms",
+              "review_delay_ms"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "ms",
+              "bytes",
+              "writes_per_s"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "NOT_OBSERVED",
+              "NOT_INSTRUMENTED"
+            ]
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeOpsSeries": {
+        "description": "S11-E1: an integer distribution of one measure and label set (bounded reservoir for p50 / p95; exact count / sum / min / max).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "measure",
+          "unit",
+          "labels",
+          "count",
+          "sum",
+          "min",
+          "max",
+          "p50",
+          "p95",
+          "retained"
+        ],
+        "properties": {
+          "measure": {
+            "type": "string",
+            "enum": [
+              "queue_wait_ms",
+              "model_latency_ms",
+              "ttft_ms",
+              "tool_latency_ms",
+              "preview_latency_ms",
+              "sandbox_peak_rss_bytes",
+              "db_write_rate",
+              "artifact_io_bytes",
+              "run_admission_delay_ms",
+              "review_delay_ms"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "ms",
+              "bytes",
+              "writes_per_s"
+            ]
+          },
+          "labels": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "p50": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "p95": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "retained": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeOpsCounter": {
+        "description": "S11-E1: committed write statements of one AI Native store; rate_milli_per_s = writes per second x 1000 (integer), null while the window is under one second.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "measure",
+          "unit",
+          "labels",
+          "writes",
+          "window_ms",
+          "rate_milli_per_s",
+          "rate_state"
+        ],
+        "properties": {
+          "measure": {
+            "const": "db_write_rate"
+          },
+          "unit": {
+            "const": "writes_per_s"
+          },
+          "labels": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+            }
+          },
+          "writes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "window_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rate_milli_per_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rate_state": {
+            "type": "string",
+            "enum": [
+              "MEASURED",
+              "WINDOW_TOO_SHORT"
+            ]
           }
         }
       }
