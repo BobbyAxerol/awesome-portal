@@ -248,12 +248,12 @@ Input per wave: the merged package tree copied over the previous head on the ser
 | S11-23 | `fix(ai-native): S11 wave 5 worker, contracts and bridge candidate fixtures` | `c0dee5e7` |
 | S11-24 | `fix(ai-native): S11 wave 5 frontend (server-driven actions, typed counts, check states, expired cards)` | `5c9ac345` |
 | S11-25 | `test(ai-native): S11 wave 5 lanes (control-api, PostgreSQL, worker, frontend, strict browser lane)` | `322f1308` |
-| S11-26 | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` | HANDOFF_HEAD_SHORT |
+| S11-26 | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` | `6b1173e4` |
 | S11-27 | `docs(ai-native): S11 record the wave-5 heads` | this commit (branch head after S11) |
 
 Ran on the server 2026-10-25: waves 1–3 as in `phase-reports/S11_CLOSEOUT.md` §3; wave 4 dry run, then four code commits `6d5b18c1`, `a88ba494`, `2025d9f2`, `cb9577f9` and this docs commit; full-range guard `7818d563...cb9577f9` with the policy included 965 rows, 14 FAIL = the expected policy / immutable-input rows (`S11_CL01_BASELINE.md` §3), every product path PASS, the R2 ledger row `additive_wiring` PASS. Server lanes at `cb9577f9` (Node v20.20.2, test DB): control-api AI Native 1 241 passed / 16 skipped / 1 todo, FE 646 ×2, `vite build` 0, contracts 1 147, snapshot 651, worker OK. Docs head `2de007c4`: full-range guard 1 021 rows, the same 14 FAIL. Pushed to `primus-origin/feat/ai-native/anx-00-01-thanhvuong` (`839e2f02..2de007c4`); the Draft PR into `dev` is opened by thanhvuong (no `gh` CLI on the hosts), never merged by the lead (DX-308). S11-21 `docs(ai-native): S11 record the push and the Draft PR route` (`b621d17e`) was the branch head after wave 4.
 
-Wave 5 (2026-10-25, audit fixes K1 / K2 / K3 / F2, last leftovers K4, docs S11-D3): code head `322f13085b1aa6bb37368382c086c061f2966936`, hand-off docs head `HANDOFF_HEAD` (S11-26; branch head after S11 = the S11-27 SHA record); full-range guard `7818d563...322f1308` 1 064 rows / 14 expected FAIL at the code head `322f1308`; server lanes at the code head: control-api AI Native 1 337 passed / 17 skipped / 1 todo, vitest exit 0, FE 673 passed ×2, contracts 1 147, snapshot 658, ledger 351; strict browser lane 139 / 139 `PASS · fixture`.
+Wave 5 (2026-10-25, audit fixes K1 / K2 / K3 / F2, last leftovers K4, docs S11-D3): code head `322f13085b1aa6bb37368382c086c061f2966936`, hand-off docs head `6b1173e4d9d7b2fbb5b22a23f131f5ac7d874915` (S11-26; branch head after S11 = the S11-27 SHA record); full-range guard `7818d563...322f1308` 1 064 rows / 14 expected FAIL at the code head `322f1308`; at the docs head `6b1173e4` 1 154 rows / the same 14 expected FAIL; server lanes at the code head: control-api AI Native 1 337 passed / 17 skipped / 1 todo, vitest exit 0, FE 673 passed ×2, contracts 1 147, snapshot 658, ledger 351; strict browser lane 139 / 139 `PASS · fixture`.
 
 Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are for reading):
 
@@ -284,7 +284,7 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S11-23 | `c0dee5e7d558263bd60947f66e67eb88492852f3` | `fix(ai-native): S11 wave 5 worker, contracts and bridge candidate fixtures` |
 | S11-24 | `5c9ac3456242e30967f72e399785dd52c3ee3e6a` | `fix(ai-native): S11 wave 5 frontend (server-driven actions, typed counts, check states, expired cards)` |
 | S11-25 | `322f13085b1aa6bb37368382c086c061f2966936` | `test(ai-native): S11 wave 5 lanes (control-api, PostgreSQL, worker, frontend, strict browser lane)` |
-| S11-26 | HANDOFF_HEAD | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` |
+| S11-26 | `6b1173e4d9d7b2fbb5b22a23f131f5ac7d874915` | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` |
 | S11-27 | this commit (the SHA record; branch head after S11) | `docs(ai-native): S11 record the wave-5 heads` |
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

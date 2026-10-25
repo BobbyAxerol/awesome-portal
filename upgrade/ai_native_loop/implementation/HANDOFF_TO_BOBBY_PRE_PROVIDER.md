@@ -20,7 +20,7 @@ Branch / approved base / full HEAD:
                 S11 start 5939a3a5f654b54763207bcfa9b95c3cd8dd161c
                 waves 1-4 code head cb9577f9995f7eb4d91663835aef0eed89ed5911; docs 2de007c4 (S11-20), b621d17e (S11-21)
                 wave 5 code head 322f13085b1aa6bb37368382c086c061f2966936
-                hand-off head HANDOFF_HEAD (the docs commit that carries this file)
+                hand-off head 6b1173e4d9d7b2fbb5b22a23f131f5ac7d874915 (the docs commit that carries this file)
                 full SHAs per commit: COMMIT_PLAN.md "S11" (`ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`); S11 line in START_RECEIPT.md
 Build IDs:      control-api `dist` digest `463c8b99038a1c4f`, frontend `vite build` `dist` digest `bbff704b70e2906b` (sha256 over the sorted file digests, server, at `322f1308`) (control-api dist digest, vite build manifest hash, from the final server lane)
 Merged to dev/main: NO (Draft PR into dev: thanhvuong opens it from the GitHub compare page because no
@@ -63,7 +63,7 @@ Live provider: NOT_RUN (no receipts; bridge lane of the smoke runner NOT_RUN 22,
 Protected diff / policy changes:
                 DX-298 (snapshot.py TRACKED + 6 manifest lines) awaiting Bobby's review;
                 full-range guard 965 rows at cb9577f9 and 1 021 at 2de007c4 (S11-20), 14 FAIL each = the expected
-                policy / immutable-input rows; at the hand-off head 1 064 rows / 14 expected FAIL at the code head `322f1308`;
+                policy / immutable-input rows; 1 064 rows at the code head `322f1308` and 1 154 rows at the hand-off docs head `6b1173e4`, 14 expected FAIL each;
                 every product path PASS; no protected producer edited (proposals only)
 Remaining T-owned defects:
                 the audit T items are closed in wave 5 (§5.3 table), the K4 leftovers F15-63...F15-66
@@ -303,7 +303,7 @@ cd apps/portal/backend/tests/ai_native/analysis_worker && python3 -I -B -m unitt
 | One read model; reload / reconnect / late responses never duplicate or mix users | yes (fencing tests, Q1 CA-18, Q1-D1 fixed, branch pins from the checked turn, K2) |
 | Provider kit sufficient without rewriting domain / RAG / UI | yes (`PROVIDER_INTEGRATION_KIT.md`, live checks and candidate contract) |
 | Provider work, upstream / access blockers and T debt in three groups | yes (§5.1–§5.3; §5.3 lists the audit items) |
-| Full HEAD / build / tests / diff / scope recorded; DX-298 permission stated | code head `322f13085b1aa6bb37368382c086c061f2966936`, hand-off head `HANDOFF_HEAD`, full SHAs in `COMMIT_PLAN.md` (`ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`), build IDs control-api `dist` digest `463c8b99038a1c4f`, frontend `vite build` `dist` digest `bbff704b70e2906b` (sha256 over the sorted file digests, server, at `322f1308`), lanes in `S11_CLOSEOUT.md` §3 and `evidence/lanes/s11-final/`; DX-298 in §9 |
+| Full HEAD / build / tests / diff / scope recorded; DX-298 permission stated | code head `322f13085b1aa6bb37368382c086c061f2966936`, hand-off head `6b1173e4d9d7b2fbb5b22a23f131f5ac7d874915`, full SHAs in `COMMIT_PLAN.md` (`ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`), build IDs control-api `dist` digest `463c8b99038a1c4f`, frontend `vite build` `dist` digest `bbff704b70e2906b` (sha256 over the sorted file digests, server, at `322f1308`), lanes in `S11_CLOSEOUT.md` §3 and `evidence/lanes/s11-final/`; DX-298 in §9 |
 | Not merged into `dev` / `main`; no production / live provider enabled | yes |
 
 ## 11. Wave 5 (audit fixes of `b621d17e`)
