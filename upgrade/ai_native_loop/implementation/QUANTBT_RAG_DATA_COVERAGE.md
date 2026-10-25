@@ -6,8 +6,8 @@ package:           A2 (re-diffed by R2)
 source_commit:     7818d5631e0da37563bca5715fd46d40b66ef1de (SNAP = primus-origin/docs/research-loop-plan)
 previous_build:    d3d99f26 · mapping_version 0.1.0 · 5158 fields
 mapping_version:   0.2.0 (this build) · 0.3.0 with evaluation_cases (S2-D1, §5.5) · current 0.4.0 at 4fd147ee, sha256-16 b433b431840dbc9c, 12651 lines, adds retrieval_coverage (S11-C1, §8)
-manifest:          tmp/ai-native-impl/quantbt_rag_field_manifest.json (sha256-16 88e9f83cbc485944, 12586 lines)
-builder:           tmp/ai-native-impl/tools/build_manifest.py <pristine 7818d563 root> <out> --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.2.0 --expect-files 23
+manifest:          quantbt_rag_field_manifest.json in this directory (mapping 0.4.0, sha256-16 b433b431840dbc9c, 12651 lines; the 0.2.0 build was sha256-16 88e9f83cbc485944, 12586 lines)
+builder:           tools/build_manifest.py <pristine 7818d563 root> <out> --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.2.0 --expect-files 23
 authority:         V11 §12.6 · §12.7 · §12.8 ; PACK:docs/screens/05_read_results.md §6 ; PACK:docs/03_BACKEND_DEPENDENCIES.md §6
 runtime:           nothing was called; §1–§5 are contract-level catalog counts; §6 retrieval and prompt coverage are code measurements; no runtime receipt (NOT_RUN)
 ```

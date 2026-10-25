@@ -122,14 +122,14 @@ Rules enforced by `validate_fixtures.py`:
 
 | `code` | Typical `consumer_action` | `side_effect_state` | Retryable | UX label from the pack | Fixture |
 |---|---|---|---|---|---|
-| `PROVIDER_UNAVAILABLE` | `RETRY_SAME_ATTEMPT` or `NEW_ATTEMPT` | `NONE_DISPATCHED` | yes | `provider unavailable`, PACK:docs/03_BACKEND_DEPENDENCIES.md §5 item 7 | none yet, CI-12 |
+| `PROVIDER_UNAVAILABLE` | `RETRY_SAME_ATTEMPT` or `NEW_ATTEMPT` | `NONE_DISPATCHED` | yes | `provider unavailable`, PACK:docs/03_BACKEND_DEPENDENCIES.md §5 item 7 | candidate `transcript_provider_unavailable.json` (`PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` §4), CI-12 |
 | `QUOTA_EXCEEDED` | `WAIT_USER` | `NONE_DISPATCHED` | no | `quota limited`, same locator | `transcript_quota.json` |
 | `TIMEOUT` | `RECONCILE_RECEIPTS_FIRST` | `TOOL_RESULTS_COMMITTED` or `UNKNOWN` | yes, after reconcile | `provider unavailable` `[SUY RA]` | `transcript_timeout.json` |
 | `MALFORMED_TOOL_CALL` | `NEW_ATTEMPT` | `NONE_DISPATCHED` | yes | none in pack `[SUY RA]` | `transcript_malformed_tool.json` |
 | `CANCELLED` | `NONE` | `NONE_DISPATCHED` or `UNKNOWN` | no | `Stop agent` control, PACK:docs/03_BACKEND_DEPENDENCIES.md §1 AN-BE-09 | `transcript_cancel.json` uses `turn.cancelled` |
-| `CONTEXT_TOO_LARGE` | `SHRINK_CONTEXT` | `NONE_DISPATCHED` | yes, with a new manifest | none in pack `[SUY RA]` | none yet |
-| `CAPABILITY_UNSUPPORTED` | `NONE` | `NONE_DISPATCHED` | no | none in pack `[SUY RA]` | none yet |
-| `AUTH_REVOKED` | `RECONNECT_CONNECTION` | `NONE_DISPATCHED` or `UNKNOWN` | no | HF-V1-20 behaviour | none yet |
+| `CONTEXT_TOO_LARGE` | `SHRINK_CONTEXT` | `NONE_DISPATCHED` | yes, with a new manifest | none in pack `[SUY RA]` | candidate `transcript_context_too_large.json` (`PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` §4) |
+| `CAPABILITY_UNSUPPORTED` | `NONE` | `NONE_DISPATCHED` | no | none in pack `[SUY RA]` | candidate `transcript_capability_unsupported.json` (`PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` §4) |
+| `AUTH_REVOKED` | `RECONNECT_CONNECTION` | `NONE_DISPATCHED` or `UNKNOWN` | no | HF-V1-20 behaviour | candidate `transcript_auth_revoked.json` (`PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` §4); the candidate also allows `TOOL_RESULTS_COMMITTED` (K11-08) |
 
 `auto_fallback` is the constant `false`: quota or auth failures never switch to a paid API or another account without an approved policy. V11 §9.6 last bullet, HF-V1-16.
 
@@ -212,6 +212,7 @@ Changelog:
 | Version | Date | Change |
 |---|---|---|
 | 1.0.0-proposed | 2026-10-19 | First consumer proposal from thanhvuong for Bobby review. 8 schemas, 19 fixtures, validator. Not accepted. |
+| 1.1.0-proposed | 2026-10-25 | Candidate in its own file `PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` (S11-K3): K11-01…K11-11, 5 fixtures, validator rows and rule 7, compatibility report; schemas unchanged. Not accepted (P decides, BR-96 / BR-118). This file stays the 1.0.0 text. |
 
 ## 11. What Bobby delivers before real integration
 
@@ -242,4 +243,6 @@ Plus the V11 §9.8 extension: context delivery acceptance flag, cache capability
 | CI-09 | Repo location of bridge provider code and contract files | paths in §10, all `bobby_owned_provider` |
 | CI-10 | Compatibility window length | two PR cycles or 30 days |
 | CI-11 | Tool names `research.read_evidence` from V11 §9.5 and `ai_native.propose_source_change` `[ĐỀ XUẤT]` | tool catalog is thanhvuong's, bridge treats names as opaque |
-| CI-12 | Fixtures still missing for `PROVIDER_UNAVAILABLE`, `CONTEXT_TOO_LARGE`, `CAPABILITY_UNSUPPORTED`, `AUTH_REVOKED` | add when Bobby confirms the codes |
+| CI-12 | Fixtures still missing for `PROVIDER_UNAVAILABLE`, `CONTEXT_TOO_LARGE`, `CAPABILITY_UNSUPPORTED`, `AUTH_REVOKED` | written by S11-K3 in the canonical bridge dir with validator rows (`PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` §4); Bobby accepts, amends or refuses them with the candidate (BR-96, PB-K3-1) |
+
+Later issues CI-13 (content pull port), CI-13b (pull refusal → bridge error, BR-118), CI-14 (actor-context and connection resolvers, BR-103) and CI-15 (`budget_ref` meaning) are written as clauses K11-01…K11-11 of the candidate `PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` (S11-K3, PROPOSED, not accepted; owner P).

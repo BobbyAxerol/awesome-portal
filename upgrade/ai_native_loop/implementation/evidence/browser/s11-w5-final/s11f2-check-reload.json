@@ -1,0 +1,303 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f2-check-reload@1280",
+      "journey": "s11f2-check-reload",
+      "title": "S11-F2 · 03 Check candidate → FAIL (sample) → reload → FAIL re-read from GET authoring/validations → TTL passes → reload → EXPIRED",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 03: Check candidate → one POST validations on the head bytes → gate 2 FAIL from the answer",
+          "ms": 277,
+          "ok": true
+        },
+        {
+          "step": "C2 reload → no id held → the FAIL is read again from GET authoring/validations (latest), not re-checked",
+          "ms": 119,
+          "ok": true
+        },
+        {
+          "step": "C3 the receipt's TTL passes → reload → the latest read says EXPIRED; Check candidate is offered again; nothing is sent",
+          "ms": 117,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "03 check FAIL",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 FAIL after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 EXPIRED after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-reason · gate receipt expired · check the same bytes again"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "C2 val_l5sxkbjbhdfjdkxpmvuu re-read after the reload (1 latest read(s))"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 71,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "FE_FIXTURE r3Sources(…)": 3,
+        "ENGINE activity": 3,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 5,
+        "ENGINE session list": 3,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previewList (no current preview · the posted one running)": 3,
+        "FE_FIXTURE previews list": 3,
+        "FE_FIXTURE marketBinding()": 3,
+        "FE_FIXTURE pathAFixture(applied).revisions": 6,
+        "SAMPLE drafts/validation-latest.fail re-keyed (EXPIRED derived)": 3,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (partial)": 3,
+        "FE_FIXTURE barsPage()": 3,
+        "SAMPLE drafts/validation-latest.fail#validation re-keyed": 1,
+        "ENGINE event stream": 2
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11f2-check-reload@1440",
+      "journey": "s11f2-check-reload",
+      "title": "S11-F2 · 03 Check candidate → FAIL (sample) → reload → FAIL re-read from GET authoring/validations → TTL passes → reload → EXPIRED",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 03: Check candidate → one POST validations on the head bytes → gate 2 FAIL from the answer",
+          "ms": 292,
+          "ok": true
+        },
+        {
+          "step": "C2 reload → no id held → the FAIL is read again from GET authoring/validations (latest), not re-checked",
+          "ms": 123,
+          "ok": true
+        },
+        {
+          "step": "C3 the receipt's TTL passes → reload → the latest read says EXPIRED; Check candidate is offered again; nothing is sent",
+          "ms": 116,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "03 check FAIL",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 FAIL after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 EXPIRED after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-reason · gate receipt expired · check the same bytes again"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "C2 val_l5sxkbjbhdfjdkxpmvuu re-read after the reload (1 latest read(s))"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 71,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "FE_FIXTURE r3Sources(…)": 3,
+        "ENGINE activity": 3,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 5,
+        "ENGINE session list": 3,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previewList (no current preview · the posted one running)": 3,
+        "FE_FIXTURE previews list": 3,
+        "FE_FIXTURE marketBinding()": 3,
+        "FE_FIXTURE pathAFixture(applied).revisions": 6,
+        "SAMPLE drafts/validation-latest.fail re-keyed (EXPIRED derived)": 3,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (partial)": 3,
+        "FE_FIXTURE barsPage()": 3,
+        "SAMPLE drafts/validation-latest.fail#validation re-keyed": 1,
+        "ENGINE event stream": 2
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11f2-check-reload@1680",
+      "journey": "s11f2-check-reload",
+      "title": "S11-F2 · 03 Check candidate → FAIL (sample) → reload → FAIL re-read from GET authoring/validations → TTL passes → reload → EXPIRED",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 03: Check candidate → one POST validations on the head bytes → gate 2 FAIL from the answer",
+          "ms": 284,
+          "ok": true
+        },
+        {
+          "step": "C2 reload → no id held → the FAIL is read again from GET authoring/validations (latest), not re-checked",
+          "ms": 123,
+          "ok": true
+        },
+        {
+          "step": "C3 the receipt's TTL passes → reload → the latest read says EXPIRED; Check candidate is offered again; nothing is sent",
+          "ms": 117,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "03 check FAIL",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 FAIL after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 EXPIRED after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-reason · gate receipt expired · check the same bytes again"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "C2 val_l5sxkbjbhdfjdkxpmvuu re-read after the reload (1 latest read(s))"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 71,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "FE_FIXTURE r3Sources(…)": 3,
+        "ENGINE activity": 3,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 5,
+        "ENGINE session list": 3,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previewList (no current preview · the posted one running)": 3,
+        "FE_FIXTURE previews list": 3,
+        "FE_FIXTURE marketBinding()": 3,
+        "FE_FIXTURE pathAFixture(applied).revisions": 6,
+        "SAMPLE drafts/validation-latest.fail re-keyed (EXPIRED derived)": 3,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (partial)": 3,
+        "FE_FIXTURE barsPage()": 3,
+        "SAMPLE drafts/validation-latest.fail#validation re-keyed": 1,
+        "ENGINE event stream": 2
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

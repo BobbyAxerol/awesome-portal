@@ -170,3 +170,15 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | frontend `FE/state/{live,profileWrites}.ts`, `FE/**` hunks, `e2e/ai-native/{sc-s10.ts,vs-s10.spec.ts}` | S10-A1 | events, cancel, proposals / core, new fields, F13-01…F13-03 and FE follow-ups | FE 546 passed; strict lane 79 / 79 |
 | `packages/contracts/tooling/snapshot.py`, `SCOPE_MANIFEST.yaml`, R2 ledger | lead (DX-298) | snapshot 516 → 631; `route_count` 329 → 334 | contracts 1 147 |
 | `phase-reports/S10_CLOSEOUT.md`, `INTEGRATION_GAPS.md` BR-113…BR-116 + S10 amendments, `F5…F13_TODO.md` S10 amendments, `F14_TODO.md`, `ANX-00_DECISIONS.md` DX-291…DX-298, `RAG_COVERAGE_REPORT.md`, `COST_AND_RAG_BENCHMARK.md`, `tools/gen_coverage_report.py`, `COMMIT_PLAN.md` "S10", ANX-09 §7 | S10-D1 | S10 documentation | generators `--check` 0 |
+
+## S11 · added 2026-10-25 · addendum V1.1-A1: complete everything except the provider (CL-01…CL-08, waves 1–5)
+
+| File | Author | Content | Check |
+|---|---|---|---|
+| `HANDOFF_TO_BOBBY_PRE_PROVIDER.md` | S11-D1, lead, S11-D3 | single hand-off entry point (A: §12), status per A: §7.4 | — |
+| `phase-reports/S11_CLOSEOUT.md`, `phase-reports/S11_CL01_BASELINE.md`, `phase-reports/S11_REMAP.md` | lead, S11-D1, S11-D3 | per-wave packages, lanes, migrations 159–164, 166, 167, 169, 170, defects, breaches, NOT_RUN rows | server lanes per wave |
+| `phase-reports/S11_ACCEPTANCE_CA.md`, `phase-reports/S11_CA23_REGRESSION_PLAN.md`, `phase-reports/S11_CA23_RESULT.md`, `evidence/lanes/s11-ca23/`, `evidence/lanes/s11-final/`, `evidence/browser/s11-final/` | S11-Q1, lead | CA-01…CA-24 register, CA-23 same-environment regression, lane and browser receipts | `S11_CLOSEOUT.md` §3 |
+| `F15_TODO.md`, `INTEGRATION_GAPS.md` / `F5…F14_TODO.md` S11 amendments, `ANX-00_DECISIONS.md` DX-299…, DX-S11-<pkg>-n | S11 packages, lead | follow-ups, gap amendments, decisions with rollback | `tools/gen_open_items.py --check` |
+| `UPSTREAM_PROPOSALS.md`, `PROVIDER_INTEGRATION_KIT.md`, `PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md`, `tools/validate_bridge_fixtures.py` | S11-C2, C4, A1, K3 | protected-producer proposals, provider kit, bridge contract candidate (PROPOSED) | validator 25 fixtures PASS |
+| `QUANTBT_RAG_DATA_COVERAGE.md`, `quantbt_rag_field_manifest.json`, `RAG_COVERAGE_REPORT.md`, `CONTEXT_AND_CACHE_POLICY.md`, `DEV_CELL_MANIFEST.md`, `JOURNEYS_REPORT.md`, `OPS_METRICS_BR108.md`, `BACKUP_RESTORE_DRILL_BR110.md` | S11-C1, C3, E1, K1, K2 | RAG coverage, context / cache policy, dev cell, journeys, ops metrics, backup drill | `tools/gen_coverage_report.py --check` |
+| `commit_plan_s11w1.py` … `commit_plan_s11w5.py`, `commit_plan_s11w4b.py`, `COMMIT_PLAN.md` "S11" | lead | explicit-path commit plans and the S11 SHA table | run on the server |

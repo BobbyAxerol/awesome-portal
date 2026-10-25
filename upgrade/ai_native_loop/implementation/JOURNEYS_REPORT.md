@@ -1,11 +1,11 @@
 # JOURNEYS_REPORT · journeys A / B / C, one runner, run once in process (S11-C3)
 
 ```text
-status:     RUN 2026-10-25 · lane IN_PROCESS_MEMORY · report schema ai_native.journeys_report.v1
+status:     RUN 2026-10-25 · lane IN_PROCESS_MEMORY (S11-C3; E1 context-v1 variant; S11-K2 journey C rows) and IN_PROCESS_TEST_DB (S11-G1) · report schema ai_native.journeys_report.v1
 authority:  A: §10.2 (journeys) · §10.4 · CA-12 · CA-23 · CA-24 ; DX-305 (test adapter), DX-306 (honest lanes)
 code:       apps/control-api/test/ai-native-journeys/journeys.harness.ts (runner) · cell.ts (in-process cell) · dev-cell-smoke.mjs (prerequisites)
-tests:      apps/control-api/test/ai-native-s11-c3-journeys.spec.ts (2) ; report: AI_NATIVE_JOURNEYS_OUT=<file> (this run: SCR/c3work/journeys-report.json)
-summary:    A PASS 5 / FAIL 0 / BLOCKED 0 · B PASS 1 / FAIL 0 / BLOCKED 7 · C PASS 4 / FAIL 0 / BLOCKED 2
+tests:      apps/control-api/test/ai-native-s11-c3-journeys.spec.ts (2) ; ai-native-s11-e1-journeys.spec.ts (context v1) ; ai-native-s11-g1-journeys.db.spec.ts (2, needs TEST_DATABASE_URL) ; report: AI_NATIVE_JOURNEYS_OUT=<file>
+summary:    A PASS 5 / FAIL 0 / BLOCKED 0 · B PASS 1 / FAIL 0 / BLOCKED 7 · C PASS 8 / FAIL 0 / BLOCKED 2 (after S11-K2; C was 4 / 0 / 2 at S11-C3)
 ```
 
 ## How each step is judged
@@ -41,8 +41,12 @@ summary:    A PASS 5 / FAIL 0 / BLOCKED 0 · B PASS 1 / FAIL 0 / BLOCKED 7 · C 
 | C2 | PASS · test adapter | user question answered through the reply route: CONTEXT_ONLY, never an approval |
 | C3 | PASS | reconnect: activity `after_seq` returns exactly the tail; snapshot ETag 304 |
 | C4 | PASS · test adapter | agent DRAFT plan through `experiments.prepare`: DRAFT only, no approval, no command |
-| C5 | BLOCKED Q_ACCESS | the person approves → canonical run (gates as B4 / B5) |
-| C6 | BLOCKED Q_ACCESS | review → decision (gates as B6 / B7) |
+| C4P | PASS · test adapter | `draft.propose_change` on the pinned draft (Build): a PROPOSAL by the AGENT, draft head unchanged (S11-K2) |
+| C4R | PASS · fixture | `research.search_lexical` "alpha-p19": lexical READ_RECEIPT from the FIXTURE lexical source (S11-K2) |
+| C5F | PASS · fixture | the person compiles a one-node batch plan on the agent's experiment and approves it: one command ADMITTED on the S6 scripted run authority (labelled test double, S11-K2) |
+| C5 | BLOCKED Q_ACCESS | live half: the person approves → canonical run (gates as B4 / B5) |
+| C6F | PASS · fixture | `POST /reviews` (experiment + the C5F run) → REVIEW task → scripted `reviews.submit` with a DEPRIORITIZE decision proposal → review READY, output stored, no new approval or run (readiness double `ReviewReadyFixtureEvidence`, S11-K2) |
+| C6 | BLOCKED Q_ACCESS | live half: review → decision (gates as B6 / B7) |
 
 **B2 blockers, each a smoke row:**
 
@@ -61,5 +65,6 @@ summary:    A PASS 5 / FAIL 0 / BLOCKED 0 · B PASS 1 / FAIL 0 / BLOCKED 7 · C 
 ## Limits (leftovers)
 
 - **Live executors.** B2 and B3 have HTTP executors. B4 and B6–B8 answer FAIL `LIVE_EXECUTOR_NEEDS_CELL_*` if ever reached, so they never pass by accident. Building them needs the cell's real responses (T, after Q-ACCESS).
-- **Journey C and context v1.** C runs with `FEATURE_AI_NATIVE_CONTEXT_V1=false` in the cell, because the context planner is not composed in the in-process cell and ANX-01 sends carry no `action_id`. A context-v1 variant is a T follow-up.
-- **No DB lane.** Memory stores only; the DB-backed variant needs TEST_DATABASE_URL and was not written.
+- **Journey C and context v1.** The S11-C3 run used `FEATURE_AI_NATIVE_CONTEXT_V1=false`; S11-E1 added the context-v1 variant (`ai-native-s11-e1-journeys.spec.ts`, C1–C4 PASS, C5 / C6 BLOCKED, F15-19). S11-K2 sets the five research flags + READOUT + REVIEWS in the journeys cell (as the F9-04 boot does) and adds C4P / C4R / C5F / C6F (DX-S11-K2-9).
+- **DB lane.** S11-G1 runs journeys A / B / C and the context-v1 variant on the PostgreSQL repositories (`ai-native-s11-g1-journeys.db.spec.ts`, lane `IN_PROCESS_TEST_DB`, server test DB 2 / 2 at wave 4, F15-21); S11-K2 extended its SQL facts (proposal author, USER plan, 1 approval / 1 command, review output, context v1 attempts 3 → 6); the wave-5 server run is 1 337 passed / 17 skipped / 1 todo, vitest exit 0.
+- **Live halves.** C5 / C6 keep their ids and smoke gates; they need a granted cell (BR-66, F15-67).

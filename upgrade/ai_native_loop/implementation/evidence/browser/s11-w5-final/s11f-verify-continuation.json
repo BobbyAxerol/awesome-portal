@@ -1,0 +1,279 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f-verify-continuation@1280",
+      "journey": "s11f-verify-continuation",
+      "title": "S11-F1 · 04 batch continuation: STOPPED sends nothing → Continue the rest (one POST, expected seq) → ACTIVE → one route 12 step per node → DONE",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04: continuation STOPPED with its reason; Stop continuing disabled; nothing is sent",
+          "ms": 1161,
+          "ok": true
+        },
+        {
+          "step": "C2 Continue the rest (double click) → one POST continuation START against the seq read",
+          "ms": 33,
+          "ok": true
+        },
+        {
+          "step": "C3 the open page steps each approved node (route 12, continuation id, one key per node) until DONE · NOTHING_REMAINING",
+          "ms": 106,
+          "ok": true
+        },
+        {
+          "step": "C4 after DONE nothing more is sent",
+          "ms": 1503,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "04 continuation stopped",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 continuation done",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "C3 1 node(s) stepped · 1 route 12 POST(s) · starts 1"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 33,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-* (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(s6WaitingOnReady) + SAMPLE continuation/continuation-stop-stopped": 6,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s6WaitingOnReady (SAMPLE batch-agent-waiting + batch-ready) + SAMPLE continuation/* re-keyed": 5,
+        "SAMPLE experiments/batch-ready (plan)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1,
+        "SAMPLE continuation/continuation-start-active re-keyed": 1,
+        "ENGINE event stream": 2,
+        "FE_FIXTURE s6DispatchResult (SAMPLE dispatch/route12-accepted) + continuation, shape of continuation/continuation-step-accepted": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_5jxtwvwjghulm42oifun/continuation 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_5jxtwvwjghulm42oifun/dispatch 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_wj3zfk7s2w72llrf5ytn · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    },
+    {
+      "key": "s11f-verify-continuation@1440",
+      "journey": "s11f-verify-continuation",
+      "title": "S11-F1 · 04 batch continuation: STOPPED sends nothing → Continue the rest (one POST, expected seq) → ACTIVE → one route 12 step per node → DONE",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04: continuation STOPPED with its reason; Stop continuing disabled; nothing is sent",
+          "ms": 1152,
+          "ok": true
+        },
+        {
+          "step": "C2 Continue the rest (double click) → one POST continuation START against the seq read",
+          "ms": 33,
+          "ok": true
+        },
+        {
+          "step": "C3 the open page steps each approved node (route 12, continuation id, one key per node) until DONE · NOTHING_REMAINING",
+          "ms": 105,
+          "ok": true
+        },
+        {
+          "step": "C4 after DONE nothing more is sent",
+          "ms": 1506,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "04 continuation stopped",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 continuation done",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "C3 1 node(s) stepped · 1 route 12 POST(s) · starts 1"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 33,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-* (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(s6WaitingOnReady) + SAMPLE continuation/continuation-stop-stopped": 6,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s6WaitingOnReady (SAMPLE batch-agent-waiting + batch-ready) + SAMPLE continuation/* re-keyed": 5,
+        "SAMPLE experiments/batch-ready (plan)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1,
+        "SAMPLE continuation/continuation-start-active re-keyed": 1,
+        "ENGINE event stream": 2,
+        "FE_FIXTURE s6DispatchResult (SAMPLE dispatch/route12-accepted) + continuation, shape of continuation/continuation-step-accepted": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_5jxtwvwjghulm42oifun/continuation 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_5jxtwvwjghulm42oifun/dispatch 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_wj3zfk7s2w72llrf5ytn · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    },
+    {
+      "key": "s11f-verify-continuation@1680",
+      "journey": "s11f-verify-continuation",
+      "title": "S11-F1 · 04 batch continuation: STOPPED sends nothing → Continue the rest (one POST, expected seq) → ACTIVE → one route 12 step per node → DONE",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04: continuation STOPPED with its reason; Stop continuing disabled; nothing is sent",
+          "ms": 1148,
+          "ok": true
+        },
+        {
+          "step": "C2 Continue the rest (double click) → one POST continuation START against the seq read",
+          "ms": 31,
+          "ok": true
+        },
+        {
+          "step": "C3 the open page steps each approved node (route 12, continuation id, one key per node) until DONE · NOTHING_REMAINING",
+          "ms": 106,
+          "ok": true
+        },
+        {
+          "step": "C4 after DONE nothing more is sent",
+          "ms": 1504,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "04 continuation stopped",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 continuation done",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "C3 1 node(s) stepped · 1 route 12 POST(s) · starts 1"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 33,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-* (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(s6WaitingOnReady) + SAMPLE continuation/continuation-stop-stopped": 6,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s6WaitingOnReady (SAMPLE batch-agent-waiting + batch-ready) + SAMPLE continuation/* re-keyed": 6,
+        "SAMPLE experiments/batch-ready (plan)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1,
+        "SAMPLE continuation/continuation-start-active re-keyed": 1,
+        "ENGINE event stream": 2,
+        "FE_FIXTURE s6DispatchResult (SAMPLE dispatch/route12-accepted) + continuation, shape of continuation/continuation-step-accepted": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_5jxtwvwjghulm42oifun/continuation 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_5jxtwvwjghulm42oifun/dispatch 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_wj3zfk7s2w72llrf5ytn · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    }
+  ]
+}

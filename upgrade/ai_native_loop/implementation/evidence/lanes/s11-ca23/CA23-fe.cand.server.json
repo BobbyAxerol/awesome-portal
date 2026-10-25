@@ -1,0 +1,24 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "CA23-fe",
+  "machine": "linux-x86_64 python-3.10.12",
+  "tree": "cand",
+  "command": "TZ=UTC npx vitest run",
+  "exit_code": 1,
+  "files": 506,
+  "passed": 28174,
+  "failed": 6,
+  "skipped": 1,
+  "failing_files": [
+    "apps/portal/frontend/src/execution/realtimeProducerConsumer.test.tsx",
+    "apps/portal/frontend/src/research/FoldTimeline.test.tsx",
+    "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx",
+    "apps/portal/frontend/src/research/searchQaS06.test.tsx"
+  ],
+  "file_counts": {
+    "passed": 502,
+    "failed": 4,
+    "skipped": 0
+  },
+  "source_format": "vitest-json"
+}

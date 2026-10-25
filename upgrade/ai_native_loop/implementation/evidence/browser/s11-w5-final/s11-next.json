@@ -1,0 +1,360 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11-next@1280",
+      "journey": "s11-next",
+      "title": "S11 · 06 child draft: latest validation NOT_CHECKED → Check candidate (one POST) → PASS row · branched-from line · Branch dialog (no write) · BRANCH_CHANGED re-read · scope CAUSAL",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "N1 06 child card: the check row reads the latest validation (NOT_CHECKED → NOT_RUN · no check on these bytes) and offers Check candidate",
+          "ms": 158,
+          "ok": true
+        },
+        {
+          "step": "N2 Check candidate (double click) → one POST validations on the head bytes → the row from the answer, Check no longer offered",
+          "ms": 118,
+          "ok": true
+        },
+        {
+          "step": "N3 Activity: branched-from line and the CAUSAL scope line from their reads; Branch offered by the branch list",
+          "ms": 68,
+          "ok": true
+        },
+        {
+          "step": "N4 Branch → dialog → Cancel: nothing written",
+          "ms": 66,
+          "ok": true
+        },
+        {
+          "step": "N5 a branch created elsewhere: one BRANCH_CHANGED event → the branch list is read again",
+          "ms": 1114,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "06 check offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 checked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 branch offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 branch re-read",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 34,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 4,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s7aDraft()": 3,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/lineage-child": 1,
+        "BUILT AiNativeValidationLatestSchema (NOT_CHECKED)": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aValidation() (r3Validation PASS on DR(2))": 1,
+        "ENGINE event stream": 2,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "BUILT AiNativeBranchListSchema (S11-B4)": 2,
+        "BUILT AiNativeEvaluationScopeSchema (S11-B4)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11-next@1440",
+      "journey": "s11-next",
+      "title": "S11 · 06 child draft: latest validation NOT_CHECKED → Check candidate (one POST) → PASS row · branched-from line · Branch dialog (no write) · BRANCH_CHANGED re-read · scope CAUSAL",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "N1 06 child card: the check row reads the latest validation (NOT_CHECKED → NOT_RUN · no check on these bytes) and offers Check candidate",
+          "ms": 155,
+          "ok": true
+        },
+        {
+          "step": "N2 Check candidate (double click) → one POST validations on the head bytes → the row from the answer, Check no longer offered",
+          "ms": 119,
+          "ok": true
+        },
+        {
+          "step": "N3 Activity: branched-from line and the CAUSAL scope line from their reads; Branch offered by the branch list",
+          "ms": 68,
+          "ok": true
+        },
+        {
+          "step": "N4 Branch → dialog → Cancel: nothing written",
+          "ms": 68,
+          "ok": true
+        },
+        {
+          "step": "N5 a branch created elsewhere: one BRANCH_CHANGED event → the branch list is read again",
+          "ms": 1114,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "06 check offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 checked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 branch offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 branch re-read",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 34,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 4,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s7aDraft()": 3,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/lineage-child": 1,
+        "BUILT AiNativeValidationLatestSchema (NOT_CHECKED)": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aValidation() (r3Validation PASS on DR(2))": 1,
+        "ENGINE event stream": 2,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "BUILT AiNativeBranchListSchema (S11-B4)": 2,
+        "BUILT AiNativeEvaluationScopeSchema (S11-B4)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11-next@1680",
+      "journey": "s11-next",
+      "title": "S11 · 06 child draft: latest validation NOT_CHECKED → Check candidate (one POST) → PASS row · branched-from line · Branch dialog (no write) · BRANCH_CHANGED re-read · scope CAUSAL",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "N1 06 child card: the check row reads the latest validation (NOT_CHECKED → NOT_RUN · no check on these bytes) and offers Check candidate",
+          "ms": 174,
+          "ok": true
+        },
+        {
+          "step": "N2 Check candidate (double click) → one POST validations on the head bytes → the row from the answer, Check no longer offered",
+          "ms": 119,
+          "ok": true
+        },
+        {
+          "step": "N3 Activity: branched-from line and the CAUSAL scope line from their reads; Branch offered by the branch list",
+          "ms": 68,
+          "ok": true
+        },
+        {
+          "step": "N4 Branch → dialog → Cancel: nothing written",
+          "ms": 64,
+          "ok": true
+        },
+        {
+          "step": "N5 a branch created elsewhere: one BRANCH_CHANGED event → the branch list is read again",
+          "ms": 1111,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "06 check offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 checked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 branch offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 branch re-read",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 34,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 4,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s7aDraft()": 3,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/lineage-child": 1,
+        "BUILT AiNativeValidationLatestSchema (NOT_CHECKED)": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aValidation() (r3Validation PASS on DR(2))": 1,
+        "ENGINE event stream": 2,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "BUILT AiNativeBranchListSchema (S11-B4)": 2,
+        "BUILT AiNativeEvaluationScopeSchema (S11-B4)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

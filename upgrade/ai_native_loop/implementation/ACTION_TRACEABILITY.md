@@ -562,4 +562,3 @@ Wave 1 builds the operations and tools behind the screen 02 Path B rows of §2.2
 | 02 · Details drawer limits | `EnforcementList` | attempt `enforcement` | PV7 r02_agent / r02_recover |
 | 02 · Test this claim / Save lesson | message with ARTIFACT attachment / observation | `POST messages`, `POST observations` | PV7 bodies logged |
 | 02 · cold entry Import source | dock action, disabled with reason | none until BR-49 | DX-110 |
-

@@ -52,4 +52,4 @@ Source: `gen_open_items.py` at 5939a3a5 (79 gaps / 67 follow-ups) re-read agains
 | BR-109 | DECIDED | A: §8 Q-24: Mac browser lane accepted with OS / browser / build / data source recorded |
 | BR-111 | DECIDED → Q-ACCESS | A: §8 Q-18: no server load without a granted envelope; L1 in-process stands |
 | F5-24, F6-16, F6-19 | RECORD | lead closes |
-| F7-16 | lead | R2 ledger `unused_capability` flags of consumed S4 routes |
+| F7-16 | lead → Q-ACCESS (DX-313) | R2 ledger `unused_capability` flags of consumed S4 routes |

@@ -1,6 +1,6 @@
 # BR-85 · research branch object: contract proposal and design note
 
-Status: **PROPOSED** (S10-B2, 2026-10-24). This note adds no route, no table
+Status: **SUPERSEDED by S11-B4** (2026-10-25; the branch object is built: routes under `sessions/{id}/branches`, migration 161, flag `FEATURE_AI_NATIVE_BRANCHES`; deviations from this note in DX-S11-B4-13; BR-85 CLOSED · T_IN_SCOPE). Kept as the S10 design record; no codex or Bobby decision is pending on it (DX-299). Original status: **PROPOSED** (S10-B2, 2026-10-24). This note adds no route, no table
 and no flag. It is the contract to review before Branch is offered. Until
 then Branch stays disabled with its reason. Code base: aa9a9939 plus S10-B2.
 
@@ -82,7 +82,7 @@ the child's choices. Nothing is copied.
 - A branch is not a way to forget: no API removes an inherited row from a
   child's read.
 
-## 4. Proposed contract (codex / Bobby decide)
+## 4. Proposed contract (S10 text; superseded, as built by S11-B4)
 
 ```text
 POST /api/v1/ai-native/sessions/{sessionId}/branches        aiNativeSessionBranchCreateV1

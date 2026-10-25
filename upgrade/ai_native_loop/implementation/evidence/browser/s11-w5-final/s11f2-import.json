@@ -1,0 +1,285 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f2-import@1280",
+      "journey": "s11f2-import",
+      "title": "S11-F2 · 02 cold entry → Import source opens /research/quantbt/alpha-import (no write) · a drafted head names its declared version / parse state",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 02 cold: Import source enabled from the cold-entry read (navigation.resolve · alpha_import)",
+          "ms": 156,
+          "ok": true
+        },
+        {
+          "step": "A2 Import source → the Alpha Import route opens; nothing is written",
+          "ms": 124,
+          "ok": true
+        },
+        {
+          "step": "A3 02 session: Draft a source from this → the created head reads `no ALPHA_CONTRACT · version not declared` (the header's parse state, not a registered version)",
+          "ms": 227,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "02 cold entry",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 declared parse state",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 35,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "CONTRACT research-alpha-import.registry": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 4,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 3,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE drafts/draft.analysis-origin re-keyed (session, analysis, attempt) + FE_FIXTURE revisionHeader(S4_SOURCE_BASE) bytes": 1,
+        "FE_FIXTURE draftRevision(S4_SOURCE_BASE) of the created head": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 2,
+        "BUILT empty preview list (AiNativePreviewListPageSchema)": 1,
+        "SAMPLE drafts/draft.analysis-origin (created, re-keyed)": 2,
+        "ENGINE event stream": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/drafts 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_fsystmalfmcufh6o5jyg/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11f2-import@1440",
+      "journey": "s11f2-import",
+      "title": "S11-F2 · 02 cold entry → Import source opens /research/quantbt/alpha-import (no write) · a drafted head names its declared version / parse state",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 02 cold: Import source enabled from the cold-entry read (navigation.resolve · alpha_import)",
+          "ms": 163,
+          "ok": true
+        },
+        {
+          "step": "A2 Import source → the Alpha Import route opens; nothing is written",
+          "ms": 61,
+          "ok": true
+        },
+        {
+          "step": "A3 02 session: Draft a source from this → the created head reads `no ALPHA_CONTRACT · version not declared` (the header's parse state, not a registered version)",
+          "ms": 241,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "02 cold entry",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 declared parse state",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 35,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "CONTRACT research-alpha-import.registry": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 4,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 3,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE drafts/draft.analysis-origin re-keyed (session, analysis, attempt) + FE_FIXTURE revisionHeader(S4_SOURCE_BASE) bytes": 1,
+        "FE_FIXTURE draftRevision(S4_SOURCE_BASE) of the created head": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 2,
+        "BUILT empty preview list (AiNativePreviewListPageSchema)": 1,
+        "SAMPLE drafts/draft.analysis-origin (created, re-keyed)": 2,
+        "ENGINE event stream": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/drafts 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_nz2stturfkshop64jd4o/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11f2-import@1680",
+      "journey": "s11f2-import",
+      "title": "S11-F2 · 02 cold entry → Import source opens /research/quantbt/alpha-import (no write) · a drafted head names its declared version / parse state",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 02 cold: Import source enabled from the cold-entry read (navigation.resolve · alpha_import)",
+          "ms": 156,
+          "ok": true
+        },
+        {
+          "step": "A2 Import source → the Alpha Import route opens; nothing is written",
+          "ms": 62,
+          "ok": true
+        },
+        {
+          "step": "A3 02 session: Draft a source from this → the created head reads `no ALPHA_CONTRACT · version not declared` (the header's parse state, not a registered version)",
+          "ms": 226,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "02 cold entry",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 declared parse state",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 35,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "CONTRACT research-alpha-import.registry": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 4,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 3,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE drafts/draft.analysis-origin re-keyed (session, analysis, attempt) + FE_FIXTURE revisionHeader(S4_SOURCE_BASE) bytes": 1,
+        "FE_FIXTURE draftRevision(S4_SOURCE_BASE) of the created head": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 2,
+        "BUILT empty preview list (AiNativePreviewListPageSchema)": 1,
+        "SAMPLE drafts/draft.analysis-origin (created, re-keyed)": 2,
+        "ENGINE event stream": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/drafts 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_twpkymr77z4ptkmibzad/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

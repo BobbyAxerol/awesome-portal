@@ -1,0 +1,273 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s10-cancel@1280",
+      "journey": "s10-cancel",
+      "title": "S10 · 02 Cancel analysis → CANCELLED from the answer → ANALYSIS_ATTEMPT event → re-read with If-None-Match",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "K1 02: the queued analysis offers Cancel analysis",
+          "ms": 173,
+          "ok": true
+        },
+        {
+          "step": "K2 Cancel analysis → one POST `{}` → CANCELLED from the server's answer, the note says what happened",
+          "ms": 120,
+          "ok": true
+        },
+        {
+          "step": "K3 the ANALYSIS_ATTEMPT event re-reads the analysis with its ETag (304), nothing optimistic",
+          "ms": 309,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "02 analysis queued (cancel offered)",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis cancelled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 28,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 5,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "SAMPLE live/analysis-cancel QUEUED analysis (re-keyed)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE live/analysis-cancel (outcome CANCELLED) re-keyed": 1,
+        "ENGINE event stream": 1,
+        "SAMPLE live/analysis-cancel CANCELLED analysis (re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/analyses/an_oe7fdc6p5vtj4fbc3acm/attempts/1/cancel 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_rwvfazfwumskv7uax3yq/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s10-cancel@1440",
+      "journey": "s10-cancel",
+      "title": "S10 · 02 Cancel analysis → CANCELLED from the answer → ANALYSIS_ATTEMPT event → re-read with If-None-Match",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "K1 02: the queued analysis offers Cancel analysis",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "K2 Cancel analysis → one POST `{}` → CANCELLED from the server's answer, the note says what happened",
+          "ms": 120,
+          "ok": true
+        },
+        {
+          "step": "K3 the ANALYSIS_ATTEMPT event re-reads the analysis with its ETag (304), nothing optimistic",
+          "ms": 307,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "02 analysis queued (cancel offered)",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis cancelled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 28,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 5,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "SAMPLE live/analysis-cancel QUEUED analysis (re-keyed)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE live/analysis-cancel (outcome CANCELLED) re-keyed": 1,
+        "ENGINE event stream": 1,
+        "SAMPLE live/analysis-cancel CANCELLED analysis (re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/analyses/an_arpalub4cuvkywprs6ss/attempts/1/cancel 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_r7t5vww6idxq4ig3uerl/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s10-cancel@1680",
+      "journey": "s10-cancel",
+      "title": "S10 · 02 Cancel analysis → CANCELLED from the answer → ANALYSIS_ATTEMPT event → re-read with If-None-Match",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "K1 02: the queued analysis offers Cancel analysis",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "K2 Cancel analysis → one POST `{}` → CANCELLED from the server's answer, the note says what happened",
+          "ms": 121,
+          "ok": true
+        },
+        {
+          "step": "K3 the ANALYSIS_ATTEMPT event re-reads the analysis with its ETag (304), nothing optimistic",
+          "ms": 308,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "02 analysis queued (cancel offered)",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis cancelled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 27,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 5,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "SAMPLE live/analysis-cancel QUEUED analysis (re-keyed)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE live/analysis-cancel (outcome CANCELLED) re-keyed": 1,
+        "ENGINE event stream": 1,
+        "SAMPLE live/analysis-cancel CANCELLED analysis (re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/analyses/an_hcrwslxe77lgcvtl4c3u/attempts/1/cancel 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_5fa2k3rshlwpeuzstjyn/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

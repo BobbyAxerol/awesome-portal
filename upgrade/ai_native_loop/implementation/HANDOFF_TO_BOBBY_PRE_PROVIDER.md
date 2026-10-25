@@ -1,14 +1,16 @@
 # Hand-off to Bobby before the provider (addendum V1.1-A1 §12)
 
-status: FINAL · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push · single entry point (A: §12.1); every row points to an existing file. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md`.
+status: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
 
 ## 1. Summary (A: §12.2)
 
 ```text
-Handoff status: MODULES_READY_WITH_EXTERNAL_BLOCKERS (2026-10-25, CL-08)
-                Every thanhvuong-owned item is implemented and tested on fixture / test adapter /
-                test-DB lanes: S11-F1 and S11-G1 landed in wave 4 and the T column of the open-item
-                count is 0 + 0 (§4, §5.3). What remains is Q-ACCESS / PROPOSAL / P work for Bobby.
+Handoff status: MODULES_READY_WITH_EXTERNAL_BLOCKERS (2026-10-25, CL-08 + wave 5)
+                The read-only audits of b621d17e (A addendum, B docs, C code) found open
+                thanhvuong-owned work; wave 5 fixed it: S11-K1 (RAG / context / profile / budget),
+                S11-K2 (gateway / questions / review / journeys / dev cell), S11-K3 (provider
+                boundary, bridge contract candidate, capsules, worker cleanup), S11-F2 (frontend),
+                S11-K4 (last leftovers of K1 / K3 / F2). §5.3 lists every audit T item and how it closed.
                 Not DOMAIN_READY_PROVIDER_PENDING: no real QuantBT integration has run
                 (journey B live steps BLOCKED on BR-66; CA-12 / CA-13 / CA-14 upstream halves
                 are protected-producer proposals).
@@ -16,48 +18,60 @@ Branch / approved base / full HEAD:
                 primus-origin/feat/ai-native/anx-00-01-thanhvuong
                 base 7818d5631e0da37563bca5715fd46d40b66ef1de (BR-00)
                 S11 start 5939a3a5f654b54763207bcfa9b95c3cd8dd161c
-                S11 code head cb9577f9995f7eb4d91663835aef0eed89ed5911 (waves 1-4); this hand-off is in the docs commit after it
-                (full SHAs per commit: COMMIT_PLAN.md "S11")
-Merged to dev/main: NO (Draft PR into dev: body ready in the lead's report; thanhvuong opens it from
-                the GitHub compare page because no `gh` CLI exists on the hosts; never merge, DX-308)
+                waves 1-4 code head cb9577f9995f7eb4d91663835aef0eed89ed5911; docs 2de007c4 (S11-20), b621d17e (S11-21)
+                wave 5 code head 322f13085b1aa6bb37368382c086c061f2966936
+                hand-off head HANDOFF_HEAD (the docs commit that carries this file)
+                full SHAs per commit: COMMIT_PLAN.md "S11" (`ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`); S11 line in START_RECEIPT.md
+Build IDs:      control-api `dist` digest `463c8b99038a1c4f`, frontend `vite build` `dist` digest `bbff704b70e2906b` (sha256 over the sorted file digests, server, at `322f1308`) (control-api dist digest, vite build manifest hash, from the final server lane)
+Merged to dev/main: NO (Draft PR into dev: thanhvuong opens it from the GitHub compare page because no
+                `gh` CLI exists on the hosts; PR URL opened by thanhvuong from https://github.com/PrimusSparkQuant/awesome-primus-portal/compare/dev...feat/ai-native/anx-00-01-thanhvuong (no `gh` CLI on the hosts); never merge, DX-308)
 AI Native FE + domain backend implemented:
                 yes for screens 00-06 and every AI Native domain (§3)
 RAG + instructions + context + cache implemented:
-                yes: coverage registry, reasoning pipeline, 5 skill packs + 1 runtime pack with
-                digests and evals, context ledger, causal admission, compaction, evidence cache
-                (wired, REAL reads only), usage invariants (§3.3); model-quality evals NOT_RUN (P)
+                yes: coverage registry, reasoning pipeline reachable as the read tool research.diagnose
+                (K1), 5 skill packs + 1 runtime pack with digests and evals, context ledger with the
+                alpha / branch block and a recorded budget authority (K1), causal admission,
+                compaction, evidence cache (wired, sealed REAL reads only, TTL 120 s), open hypotheses
+                and rivals on the profile (K1), usage invariants (§3.3); model-quality evals NOT_RUN (P)
 Provider consumer + test adapter implemented:
                 yes: validating boundary, one orchestrator, one egress verdict, revocation between
                 events, capability cache with shared invalidation, content pull port, connection
-                resolver token; test adapter conformance 18 / 18 PASS · test adapter on the memory
-                stores; the same 18 scenarios on the repository stores are a DB spec
-                (ai-native-s11-e1.db.spec.ts) that runs only in the server lane; smoke runner swaps
-                the adapter by configuration only
+                resolver token, question timeout (K2); test adapter conformance 18 / 18 PASS
+                (16 PASS · test adapter, S02 and S13 PASS · fixture) on the memory stores; the same
+                18 scenarios on the repository stores are a DB spec (ai-native-s11-e1.db.spec.ts,
+                server lane only); live checks L1-L4 (K3); bridge contract candidate 1.1.0-proposed
+                (K3, not accepted); smoke runner swaps the adapter by configuration only
 QuantBT real integration executed / blocked cases:
                 executed: none on a real cell.
-                blocked: journey B 1 PASS / 0 FAIL / 7 BLOCKED (Q_ACCESS, BR-66); real Import parse /
-                gates / register (F7-10), real dispatch (F8-09), REAL batch paths (F9-05), REAL Hub
-                and lineage reads (F10-08), real readout (F5-12), worker cancel on a real runner
-                (F14-11); authority lookup / permit / reuse are proposals (BR-14, BR-75, BR-72/73)
+                blocked: journey B 1 PASS / 0 FAIL / 7 BLOCKED (Q_ACCESS, BR-66); journey C live halves
+                C5 / C6; real Import parse / gates / register (F7-10), real dispatch (F8-09), REAL batch
+                paths (F9-05), REAL Hub and lineage reads (F10-08), real readout (F5-12), worker cancel on
+                a real runner (F14-11); authority lookup / permit / reuse are proposals (BR-14, BR-75,
+                BR-72/73)
 Module tests and browser lanes:
-                control-api AI Native server lane 1 241 passed / 16 skipped / 1 todo (wave 4, DB specs included);
-                frontend lane 646 passed x2; contracts 1 147 passed; snapshot 651; ledger 351;
-                journeys A / B / C on the repositories 2 / 2 (ai-native-s11-g1-journeys.db.spec.ts);
+                control-api AI Native server lane 1 337 passed / 17 skipped / 1 todo, vitest exit 0 (wave 4: 1 241 passed / 16 skipped / 1 todo);
+                frontend lane 673 passed ×2 (wave 4: 646 x2); contracts 1 147 passed; snapshot 658
+                (657 before K4); ledger 351; flag-off gated routes 98;
+                journeys in process A 5 / 0 / 0, B 1 / 0 / 7, C 8 / 0 / 2 (K2); on the repositories
+                ai-native-s11-g1-journeys.db.spec.ts in the server lane;
                 CA-23 same-environment sheet: protected diff 0, research specs 1 799 = 1 799;
-                strict browser lane 123 / 123 PASS · fixture (Mac, Q-24);
-                worker stdlib unittest (Mac) analysis 96 / preview 56 / runtime 31 OK;
-                per-lane CA rows in phase-reports/S11_ACCEPTANCE_CA.md (lanes never summed)
-Live provider: NOT_RUN (no receipts; bridge lane of the smoke runner NOT_RUN 18)
+                strict browser lane 139 / 139 `PASS · fixture` PASS · fixture (Mac, Q-24; 123 / 123 at wave 4, 139 / 139 on the F2 tree);
+                worker stdlib unittest (Mac) analysis 98 / preview 56 / runtime 37 OK;
+                per-lane CA rows in phase-reports/S11_ACCEPTANCE_CA.md (register of record, lanes never summed);
+                lane receipts evidence/lanes/s11-final/ and evidence/lanes/s11-ca23/
+Live provider: NOT_RUN (no receipts; bridge lane of the smoke runner NOT_RUN 22, exit 3)
 Protected diff / policy changes:
                 DX-298 (snapshot.py TRACKED + 6 manifest lines) awaiting Bobby's review;
-                full-range guard 965 rows at the code head and 1 021 at the docs head 2de007c4, 14 FAIL = the expected policy / immutable-input rows;
+                full-range guard 965 rows at cb9577f9 and 1 021 at 2de007c4 (S11-20), 14 FAIL each = the expected
+                policy / immutable-input rows; at the hand-off head 1 064 rows / 14 expected FAIL at the code head `322f1308`;
                 every product path PASS; no protected producer edited (proposals only)
 Remaining T-owned defects:
-                none: no known open defect, no open T row (§5.3)
+                the audit T items are closed in wave 5 (§5.3 table), the K4 leftovers F15-63...F15-66
+                too; open T rows: the Draft PR URL and the npx cache entry (§5.3 "Still open")
 Remaining provider-native work for Bobby:
-                §5.1 (11 gaps, 2 follow-ups)
+                §5.1 (11 gaps, 3 follow-ups)
 Remaining protected upstream/access dependencies, if any:
-                §5.2: 43 PROPOSAL gaps + 17 follow-ups; 9 Q-ACCESS gaps + 11 follow-ups
+                §5.2: 43 PROPOSAL gaps + 17 follow-ups; 9 Q-ACCESS gaps + 12 follow-ups
                 (F7-16 ledger flag flip needs a manifest approval, DX-313)
 Run / test / smoke / rollback entry points: §6
 ```
@@ -68,14 +82,14 @@ Nothing above says only the provider remains: real QuantBT integration is blocke
 
 | Component | Where |
 |---|---|
-| Git / build | Refs and the DX-298 diff: `phase-reports/S11_CL01_BASELINE.md` §1–§3. Commits and lanes per wave: `phase-reports/S11_CLOSEOUT.md` (base / HEAD line, §3). Commit plans `commit_plan_s11w1.py` … `commit_plan_s11w4.py` (five commits each), `COMMIT_PLAN.md`. Scope policy `SCOPE_MANIFEST.yaml` + `scope_check.py`. Build: control-api `npm run build`; frontend `npx vite build` (server); build IDs are in the lead's server logs, not in this file. Merged to `dev` / `main`: NO |
-| Functional completion | §3 below; per item `INTEGRATION_GAPS.md` / `F5…F14_TODO.md` "S11 amendments", `F15_TODO.md`; acceptance `phase-reports/S11_ACCEPTANCE_CA.md` (CA-01…CA-24, Q1 draft at ae716bbe, see `S11_CLOSEOUT.md` §3 for what changed since), `ACCEPTANCE_MATRIX.md` (UXB / VS / HF families, S11-Q1 locators merged; the CA family stays in `S11_ACCEPTANCE_CA.md`, DX-309) |
-| Ownership closure | `phase-reports/S11_REMAP.md` (DX-299), `ANX-00_DECISIONS.md` (DX-299…DX-314, DX-S11-<pkg>-n), open items by owner `phase-reports/ANX-09.md` §7 (generated) |
-| Provider integration kit | `PROVIDER_INTEGRATION_KIT.md` (ports, registration point, three config modes, egress policy shape, request / event / error fixtures, callback lifecycle, content pull, capability and usage mapping, smoke runner, NOT_RUN list); contract `PROVIDER_BRIDGE_CONTRACT_V1.md`; fixtures `packages/contracts/ai-native/bridge/` |
-| RAG / instructions / context | `QUANTBT_RAG_DATA_COVERAGE.md` + `quantbt_rag_field_manifest.json` (mapping 0.4.0), `RAG_COVERAGE_REPORT.md` (generator `tools/gen_coverage_report.py`), `CONTEXT_AND_CACHE_POLICY.md` (context ledger, causal admission, compaction, caches, budget, lexical retention runbook §7), evals `packages/contracts/ai-native/evals/` (`diagnostic-retrieval.v1.json`, `pack-evals.v1.json`, `rag-coverage.v1.json`, `packs-manifest.v1.json`), packs `AN/context/packs/**`, `COST_AND_RAG_BENCHMARK.md` (S8) |
-| Runtime / dev | `DEV_CELL_MANIFEST.md` (services, ports, health, flags, settings, identity, smoke verdicts), `apps/control-api/test/ai-native-journeys/dev-cell.manifest.json` + `dev-cell-smoke.mjs`, `JOURNEYS_REPORT.md`, worker runtime and sandbox bounds `WK/README.md` "Worker runtime (S11-B3)" + `WK/ai_native_runtime/config/sandbox.json`, `ACCEPTANCE_AND_RUNBOOK.md` §1–§3 (prerequisites, flags, enable order; S11 state), `RUNTIME_INVENTORY.md`. No secret in the repository: provider credentials, connection handles and the egress policy are configuration Bobby supplies (kit §3) |
-| Evidence | Test commands §6; lane results `phase-reports/S11_CLOSEOUT.md` §3; browser receipts `evidence/browser/` (S9, S10, S11 final run `s11-final/` with its build helper); fixture vs real: every PASS in S11 is `PASS · fixture`, `PASS · test adapter`, a Mac worker run or the server test DB; no canonical QuantBT run, no real provider (§8); benchmark environment `COST_AND_RAG_BENCHMARK.md` |
-| Operations | Flags and rollback order `ACCEPTANCE_AND_RUNBOOK.md` §2, §4 + §7 below; stop / recovery incident cards `ACCEPTANCE_AND_RUNBOOK.md` §6; backup / restore `BACKUP_RESTORE_DRILL_BR110.md` (drill NOT_RUN); metrics `OPS_METRICS_BR108.md` + ADMIN-only `GET /api/v1/quantbt/ai-native/ops/metrics`; retention runbooks (lexical builds `CONTEXT_AND_CACHE_POLICY.md` §7, staging cleanup `WK/README.md`); rollback never deletes canonical runs (down sections retain data) |
+| Git / build | Refs and the DX-298 diff: `phase-reports/S11_CL01_BASELINE.md` §1–§3. Commits and lanes per wave: `phase-reports/S11_CLOSEOUT.md` (base / HEAD line, §3). Commit plans `commit_plan_s11w1.py` … `commit_plan_s11w5.py` in this directory, `COMMIT_PLAN.md` (full SHAs, `ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`). Scope policy `scope/SCOPE_MANIFEST.yaml` + `scope/scope_check.py` (approved hunks `scope/approved_hunks.json`). Build: control-api `npm run build`; frontend `npx vite build` (server); build IDs control-api `dist` digest `463c8b99038a1c4f`, frontend `vite build` `dist` digest `bbff704b70e2906b` (sha256 over the sorted file digests, server, at `322f1308`). Merged to `dev` / `main`: NO |
+| Functional completion | §3 below; per item `INTEGRATION_GAPS.md` / `F5…F14_TODO.md` "S11 amendments" and "S11 wave 5 amendments", `F15_TODO.md` (F15-37…F15-68 for wave 5); acceptance `phase-reports/S11_ACCEPTANCE_CA.md` (CA-01…CA-24, register of record, every row amended after wave 5), `ACCEPTANCE_MATRIX.md` (UXB / VS / HF families, S11-Q1 locators merged; the CA family stays in `S11_ACCEPTANCE_CA.md`, DX-309) |
+| Ownership closure | `phase-reports/S11_REMAP.md` (DX-299), `ANX-00_DECISIONS.md` (DX-299…DX-318, DX-S11-<pkg>-n with a Rollback column), open items by owner `phase-reports/ANX-09.md` §7 (generated, with implementation owner and permission needed per row) |
+| Provider integration kit | `PROVIDER_INTEGRATION_KIT.md` (ports, registration point, three config modes, egress policy shape, request / event / error fixtures, callback lifecycle, content pull, capability and usage mapping, smoke runner with live checks and exit codes, NOT_RUN list); contract `PROVIDER_BRIDGE_CONTRACT_V1.md` (1.0.0-proposed) and the candidate `PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` (S11-K3, not accepted); fixtures `packages/contracts/ai-native/bridge/` (25, validator `tools/validate_bridge_fixtures.py`) |
+| RAG / instructions / context | `QUANTBT_RAG_DATA_COVERAGE.md` + `quantbt_rag_field_manifest.json` (mapping 0.4.0), `RAG_COVERAGE_REPORT.md` (generator `tools/gen_coverage_report.py`, regenerated after K2), `CONTEXT_AND_CACHE_POLICY.md` (context ledger, alpha / branch block, budget authority, causal admission, compaction, caches, `research.diagnose`, lexical retention runbook §7), evals `packages/contracts/ai-native/evals/` (`diagnostic-retrieval.v1.json`, `pack-evals.v1.json`, `rag-coverage.v1.json`, `packs-manifest.v1.json`), packs `AN/context/packs/**`, `COST_AND_RAG_BENCHMARK.md` (S8) |
+| Runtime / dev | `DEV_CELL_MANIFEST.md` (services, ports, health, flags, settings, ADMIN and researcher identities, negative rows, smoke verdicts), `apps/control-api/test/ai-native-journeys/dev-cell.manifest.json` + `dev-cell-smoke.mjs`, `JOURNEYS_REPORT.md`, worker runtime and sandbox bounds `WK/README.md` "Worker runtime (S11-B3)" + `WK/ai_native_runtime/config/sandbox.json`, `ACCEPTANCE_AND_RUNBOOK.md` §1–§3 (prerequisites, flags, settings, enable order; S11 state), `RUNTIME_INVENTORY.md`. No secret in the repository: provider credentials, connection handles and the egress policy are configuration Bobby supplies (kit §3) |
+| Evidence | Test commands §6; lane results `phase-reports/S11_CLOSEOUT.md` §3; server-lane receipts with skip / todo titles and environment `evidence/lanes/s11-final/`, CA-23 receipts `evidence/lanes/s11-ca23/`; browser receipts `evidence/browser/` (S9, S10, S11 wave-4 run `s11-final/` with its build helper); fixture vs real: every PASS in S11 is `PASS · fixture`, `PASS · test adapter`, a Mac worker run or the server test DB; no canonical QuantBT run, no real provider (§8); benchmark environment `COST_AND_RAG_BENCHMARK.md`; per-package as-built notes with lead audits `phase-reports/s11-asbuilt/` |
+| Operations | Flags, settings and rollback order `ACCEPTANCE_AND_RUNBOOK.md` §2, §4 + §7 below; stop / recovery incident cards `ACCEPTANCE_AND_RUNBOOK.md` §6 (question expired, report read refused, smoke exit 3 added); backup / restore `BACKUP_RESTORE_DRILL_BR110.md` (drill NOT_RUN, counts recounted at migration 170); metrics `OPS_METRICS_BR108.md` + ADMIN-only `GET /api/v1/quantbt/ai-native/ops/metrics`; retention runbooks (lexical builds `CONTEXT_AND_CACHE_POLICY.md` §7, staging cleanup `WK/README.md`); rollback never deletes canonical runs (down sections retain data) |
 | Remaining work | §5.1 provider-native, §5.2 protected upstream / access, §5.3 T-owned, each listed apart |
 
 ## 3. What is implemented and tested (module view)
@@ -85,52 +99,54 @@ Labels follow A: §10.1; the per-item receipts are in the S11 amendments. Every 
 ### 3.1 Screens 00–06 (`FE/**`)
 
 - **00 Loop map:** `Discuss a run` opens 05 cold entry; step strip session-aware.
-- **01 Start research:** draft controls open 02; `+ Actions` nine rows with spec reasons; one `Indicators, helpers and alphas` dialog; `Edit brief` saves an append-only brief revision against the revision read (F15-25, F1).
-- **02 Write:** cold-entry `Import source` (BR-49), declared version (BR-59), Path B draft from an analysis (BR-115), send kinds from server affordances (BR-114), evaluation scope banner + retrospective switch with reason (BR-112), queued previews (F7-09), truncation note (F14-01), plot body at 1280 (F7-21), analysis cancel (S10); effort level row from `axes.effort_level` with typed absence (F15-27, F1).
-- **03 Refine:** Inputs provenance and required pins (BR-60, no default invented), latest Check after reload (BR-61), Problems lines from the AI Native parse (F7-18 AI side), one Check module shared with 06.
-- **04 Verify:** person-only plan inputs → READY (BR-71), batch window sets, contract pins, consented continuation START / STOP driven by the open page (BR-76), stranded intent state and manual reconcile (F8-10), run-status projection row (F14-05), recover default node (F9-07); e2e of plan inputs → READY → continuation on the strict lane (F15-24, F1).
+- **01 Start research:** draft controls open 02; `+ Actions` rows each read their server action (S11-F2; before it eight of nine rows were a client table, audit C M2); one `Indicators, helpers and alphas` dialog; `Edit brief` saves an append-only brief revision against the revision read (F15-25, F1).
+- **02 Write:** cold-entry `Import source` (BR-49), declared version (BR-59), Path B draft from an analysis (BR-115), send kinds from server affordances (BR-114), evaluation scope banner + retrospective switch with reason (BR-112), queued previews (F7-09), truncation note (F14-01), plot body at 1280 (F7-21), analysis cancel (S10); effort level row from `axes.effort_level` with typed absence (F15-27, F1); a question card past its TTL reads `Expired · no answer in time` with no reply control (S11-K2); the per-card `Find counterexamples` reads a per-analysis affordance on the analysis read (S11-K4; it enabled locally before).
+- **03 Refine:** Inputs provenance and required pins (BR-60, no default invented), latest Check after reload (BR-61), Problems lines from the AI Native parse (F7-18 AI side), one Check module shared with 06; `Find counterexamples` from the server action `analysis.find_counterexamples` and `Send to full verification` = `navigation.resolve` → `new_run` once a version is registered (S11-F2; both were hard-coded absent, audit A 3.4).
+- **04 Verify:** person-only plan inputs → READY (BR-71), batch window sets, contract pins, consented continuation START / STOP, stranded intent state and manual reconcile (F8-10), run-status projection row (F14-05), recover default node (F9-07); e2e of plan inputs → READY → continuation on the strict lane (F15-24, F1). The continuation is page-driven: each step is sent by the open 04 page of the approving person; closing the page stops stepping and the consent stays ACTIVE (audit A 6.17; a server loop needs BR-64 / BR-75). Counts the server does not publish read "count not published", never "0 runs" (S11-F2, audit A 3.9).
 - **05 Read results:** evidence axis and lane from receipts (BR-34 T half), one Replay (F5-21), chart from the MARKET pin, Indicators / Plots / Source / Expand table (F5-22), Retry review and prepare (F5-27), units shown only when published (F5-18 / F5-19); `Compare with baseline` reads five comparability facts, values NOT_COMPUTED (F15-26, F1).
-- **06 Next version:** branches (BR-85), capsule list / server selection / import with redaction receipt (BR-116, BR-83), Check from 06 (F10-05), usage totals by capability (BR-101); 06 capsule list / import e2e on the strict lane (F15-24, F1).
-- **Cross-cutting:** required no-op sweep (no shipped string blames a wave or a backend), entry resolver `/research/quantbt/ai-native/enter` with return context, provider-absent / incompatible states, Q-23 contrast inside AI Native, flag-off pages (04 hook-order bug fixed).
+- **06 Next version:** branches (BR-85), capsule list / server selection / import with redaction receipt (BR-116, BR-83), Check from 06 (F10-05; the row reads `NOT_READABLE` / reading / `NOT_RUN · no check on these bytes`, S11-F2), usage totals by capability (BR-101); 06 keyed by session so a branch never keeps the parent's cursor (S11-F2); 06 capsule list / import e2e on the strict lane (F15-24, F1).
+- **Cross-cutting:** required no-op sweep; the COUNTS_TITLE that blamed the backend is reworded and a copy sweep found no other wave / backend / codex blame in shipped strings (S11-F2, audit A 3.10: the earlier claim here was wrong); entry resolver `/research/quantbt/ai-native/enter` with return context; provider-absent / incompatible states; Q-23 contrast inside AI Native; focus trap and Esc on the four S11 dialogs (S11-F2, CA-23); flag-off pages (04 hook-order bug fixed).
 
-### 3.2 Domain backend (`AN/**`, migrations 159–164, 166, 167)
+### 3.2 Domain backend (`AN/**`, migrations 159–164, 166, 167, 169, 170)
 
-Drafts / authoring (static contract parse, contract read, latest validation, ANALYSIS origin, cold entry) · gateway (one gate on every attempt path incl. retry reuse and v0, task kinds, flags, membership revocation, replay before flag refusal, config-aware catalog) · worker runtime (file staging transport, durable cancel, run-status projection, preview SSE, sandbox profiles, package check, staging cleanup) · memory (causal cutoff refusal, evaluation scopes, research branches, capsule list / selection / import, usage totals) · experiments (human-only READY, consented continuation, stranded sweep) · readers (evidence axis from receipts, public-shape checks, consumer fixtures with provenance, AI-side fair share) · operations (metrics registry + ADMIN read, committed-write counter, dev-cell manifest / smoke, in-process boots and journeys).
+Drafts / authoring (static contract parse, contract read, latest validation, ANALYSIS origin, cold entry) · gateway (one gate on every attempt path incl. retry reuse and v0, task kinds, flags, membership revocation, replay before flag refusal, config-aware catalog, side-effect reads refused where the REAL report reader is bound, K2) · questions (TTL `AI_NATIVE_INTERACTION_TTL_MS`, sweep on the turn-worker tick and on reply, EXPIRED with its task STOPPED, migration 169, K2) · worker runtime (file staging transport, durable cancel, run-status projection, preview SSE, sandbox profiles, package check, staging cleanup that deletes only acked attempts, K3; analysis worker 0.1.1, K1) · memory (causal cutoff refusal, evaluation scopes, research branches with the checked turn settled, capsule list / selection / import with run checks in a read unit and ownership before egress, usage totals; open hypotheses and rivals on the profile, K1) · experiments (human-only READY, consented continuation, stranded sweep, membership stop, counterexample action, F2) · readers (evidence axis from receipts, public-shape checks, consumer fixtures with provenance, AI-side fair share) · provider (send actions disabled while no egress policy is configured, invalidation key `count:max(id)`, K3) · operations (metrics registry + ADMIN read, committed-write counter, dev-cell manifest / smoke with a researcher identity and negative rows, in-process boots and journeys) · DB guards tightened on branches, scopes and invalidations (migration 170, K3).
 
 ### 3.3 RAG, instructions, context, cache (A: §4)
 
-Coverage measured three ways from code (`AN/context/rag-coverage.ts`, 12 groups, every read operation has a tool or a typed state); reasoning pipeline with comparability axes (`AN/context/reasoning.ts`, cases DR-01…05); 5 skill packs + `builtin_delta_rsi_v1` runtime pack with version, digest, changelog and eval refs, verified at load (`AN/context/packs/**`), prompt-injection negatives; context ledger on every plan (trust, scope, cutoff, inclusion, tokens, exclusions, budget 32 000 reported, never silently truncating), alpha-switch and user isolation, causal admission for 5 item kinds, attachments / notes as refs under the cutoff; compaction inherited by branches; evidence cache on REAL reads (membership re-check, revision invalidation, causal reads live); usage dedupe on `(request, usage_revision)` with a property test, UNKNOWN never 0. Quality with a real model: NOT_RUN (A: §10.3, F15-16).
+Coverage measured three ways from code (`AN/context/rag-coverage.ts`, 12 groups, every read operation has a tool or a typed state; the report detail read is `PROTECTED_PRODUCER`, BR-21); reasoning pipeline with comparability axes (`AN/context/reasoning.ts`, cases DR-01…05) reachable as the read tool `research.diagnose` for ANALYSIS / EXPERIMENT / REVIEW (S11-K1, R1; named with when-to-use guidance by `skill:structured_retrieval:1.1.0`, S11-K4); 5 skill packs + `builtin_delta_rsi_v1` runtime pack with version, digest, changelog and eval refs, verified at load (`AN/context/packs/**`), prompt-injection negatives; context ledger on every plan (trust, scope, cutoff, inclusion, tokens, exclusions, budget 32 000 reported, never silently truncating) with the alpha / branch block `alpha_context:v1` (brief, approved core, accepted decisions, hypotheses, branch, scope; S11-K1, R3) and `budget_ref` `budget:v1:<16 hex>` naming the recorded authority (S11-K1, A 5.3); alpha-switch and user isolation, causal admission for 5 item kinds, attachments / notes as refs under the cutoff; compaction inherited by branches; evidence cache on sealed REAL reads (membership re-check, revision + full-Hub ETag, TTL 120 s, causal reads live; S11-K1 C-L8); open hypotheses and rivals projected from stored assessments (S11-K1, R2); usage dedupe on `(request, usage_revision)` with a property test, UNKNOWN never 0. Quality with a real model: NOT_RUN (A: §10.3, F15-16, F15-68).
 
 ### 3.4 Provider consumer (A: §5)
 
-`PROVIDER_INTEGRATION_KIT.md` §1–§7. Conformance scenarios S01…S15 + O1…O3 through `ProviderTestAdapter` → `ValidatingBridge` → real gateway and services on the memory stores; since S11-E1 the same scenarios also run on the repository stores in `ai-native-s11-e1.db.spec.ts` (server lane only, skipped on the Mac). Smoke runner `node dist/ai-native/provider/conformance/smoke.cli.js`: test adapter lane PASS 18 · FAIL 0 · NOT_RUN 0; bridge lane NOT_RUN 18 until Bobby's module exists.
+`PROVIDER_INTEGRATION_KIT.md` §1–§7. Conformance scenarios S01…S15 + O1…O3 through `ProviderTestAdapter` → `ValidatingBridge` → real gateway and services on the memory stores; S13 now also proves the positive `reviews.submit` branch (S11-K2, `PASS · fixture` readiness double); since S11-E1 the same scenarios also run on the repository stores in `ai-native-s11-e1.db.spec.ts` (server lane only, skipped on the Mac). Smoke runner `node dist/ai-native/provider/conformance/smoke.cli.js`: test adapter lane PASS 18 · FAIL 0 · NOT_RUN 0 (22 with the S11-K3 live checks); bridge lane NOT_RUN 22, exit 3, until Bobby's module exists. Bridge contract candidate `1.1.0-proposed` with changelog, compatibility report, five fixtures and validator rows (S11-K3, PB-K3-1).
 
 ## 4. Ownership closure
 
-- CL-01 re-homed 79 gaps and 67 follow-ups (DX-299). After S11 (`tools/gen_open_items.py --check`): gaps 120 rows, 57 closed, 63 open (P 11, PROPOSAL 43, Q-ACCESS 9, DECISION 0, T 0); follow-ups 30 open (P 2, PROPOSAL 17, Q-ACCESS 11, T 0); S11 closed 19 gaps and 73 follow-ups.
-- Every former B_CONTRACT row is closed by T code (BR-49, BR-59, BR-60, BR-61, BR-112, BR-113, BR-114, BR-115, BR-116); every former DECISION row is closed or re-homed (BR-71, BR-76, BR-83, BR-85, BR-97, BR-101 closed; BR-109 DECIDED by A: §8 Q-24; BR-111 → Q-ACCESS by A: §8 Q-18).
-- Decisions taken without asking (A: §8): `S11_CL01_BASELINE.md` §5; S11 decisions DX-299…DX-314 and 99 package decisions in `ANX-00_DECISIONS.md` (S11 section).
+- CL-01 re-homed 79 gaps and 67 follow-ups (DX-299). After S11 waves 1–5 (`tools/gen_open_items.py --check`): gaps 120 rows, 57 closed, 63 open (P 11, PROPOSAL 43, Q-ACCESS 9, DECISION 0, T 0); follow-ups 32 open (P 3, PROPOSAL 17, Q-ACCESS 12, T 0; S11-K4 closed F15-63…F15-66); S11 closed 19 gaps and 73 follow-ups by CL-08, and wave 5 recorded 30 closed rows (F15-37…F15-66).
+- Every former B_CONTRACT row is closed by T code (BR-49, BR-59, BR-60, BR-61, BR-112, BR-113, BR-114, BR-115, BR-116); every former DECISION row is closed or re-homed (BR-71, BR-76, BR-83, BR-85, BR-97, BR-101 closed; BR-109 DECIDED by A: §8 Q-24; BR-111 → Q-ACCESS by A: §8 Q-18). No AI Native artefact is codex-owned: BR-118 and the bridge candidate are P (Bobby), `BR-85_BRANCH_PROPOSAL.md` is marked SUPERSEDED by S11-B4.
+- Decisions taken without asking (A: §8): `S11_CL01_BASELINE.md` §5; S11 decisions DX-299…DX-318 and 156 package decisions in `ANX-00_DECISIONS.md` (S11 section: A1 12, B1 9, B2 6, B3 7, B4 13, B5 6, C1 9, C2 7, C3 8, C4 7, E1 10, Q1 5, F1 10, G1 8, K1 8, K2 9, K3 8, F2 8, K4 6), each with a Rollback cell.
 
 ## 5. Remaining work, in three separate lists
 
+Every row names its implementation owner and the permission needed (A: §7.1); request facts with the full code head `322f13085b1aa6bb37368382c086c061f2966936`, contract version and affected action / test are in `UPSTREAM_PROPOSALS.md` per block (A: §7.2).
+
 ### 5.1 Provider-native (Bobby, P)
 
-| Id | What Bobby does | Consumer already done |
-|---|---|---|
-| BR-10 | Real adapter module under `AN/bridge/provider/**` exporting `AI_NATIVE_PROVIDER_ADAPTERS`; two additive lines in `AN/ai-native.module.ts` (kit §2) | port, validating boundary, registration point, smoke runner |
-| BR-96 | Credential custody, connection lifecycle, CI-01…CI-15 acceptance | capability service, typed absences |
-| BR-102 | First real provider, dev connection, native fixtures; run the smoke runner bridge lane | 18 scenarios with the test adapter |
-| BR-82, BR-88, BR-98, BR-99 | Real qualification / cost / latency, native usage and cache-token mapping, pricing / quota / billing signals, `budget_ref` enforcement | usage v2 upsert per revision, `fixtures/native_usage_*_shaped.json`, `fixtures/cache_*.json` |
-| BR-95 | The adapter calls the content pull port after `startTurn` (kit §5) | `AiNativeContentPullPort`, `pullContent`, refusal mapping |
-| BR-103 (PB-C2-2) | Optionally bind `{ provide: AI_NATIVE_CONNECTION_RESOLVER, useClass: <resolver> }` in the adapter providers | token, `"default"` fallback, invalid handle → typed absence |
-| BR-117 | A bridge operation `exportCapsule(binding, manifest_ref, classes)` returning a receipt id | gates external → connection → rule → consent, typed refusal `PROVIDER_EXPORT_TRANSPORT_ABSENT` |
-| BR-118 (PB-C2-1) | Add the five-row pull refusal → bridge error table of kit §5 to the bridge contract (CI-13b) | `materializeRefusalToBridgeError`, every row `NONE_DISPATCHED` |
-| Egress policy for a real profile (BR-97 residual) | Set `AI_NATIVE_EGRESS_POLICY` with a rule for the real `REAL_PROVIDER` profile (kit §3) | one verdict on every send path; without a rule nothing leaves |
-| F11-06, F15-16 | Live conformance cohorts, quality and latency; model quality of packs, diagnostic retrieval and compaction | harness, rubric cases and budget-config interface |
+| Id | What Bobby does | Consumer already done | Implementation owner | Permission needed |
+|---|---|---|---|---|
+| BR-10 | Real adapter module under `AN/bridge/provider/**` exporting `AI_NATIVE_PROVIDER_ADAPTERS`; two additive lines in `AN/ai-native.module.ts` (kit §2) | port, validating boundary, registration point, smoke runner with live checks | Bobby | provider-native change |
+| BR-96 (PB-K3-1) | Accept, amend or refuse the candidate `PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md` (its §5 checklist), bump `BRIDGE_CONTRACT_VERSION`; credential custody, connection lifecycle, CI-01…CI-15 acceptance | candidate, fixtures, validator rows, capability service, typed absences | Bobby | provider contract acceptance |
+| BR-102 | First real provider, dev connection, native fixtures; run the smoke runner bridge lane and the live checks | 18 scenarios with the test adapter, L1…L4 live checks | Bobby | provider-native change |
+| BR-82, BR-88, BR-98, BR-99 | Real qualification / cost / latency, native usage and cache-token mapping, pricing / quota / billing signals, what the bridge enforces from `budget_ref` | usage v2 upsert per revision, `fixtures/native_usage_*_shaped.json`, `fixtures/cache_*.json`, `budget:v1:<16 hex>` recorded authority (K1) | Bobby | provider-native change |
+| BR-95 | The adapter calls the content pull port after `startTurn` (kit §5) | `AiNativeContentPullPort`, `pullContent`, refusal mapping | Bobby | provider-native change |
+| BR-103 (PB-C2-2) | Optionally bind `{ provide: AI_NATIVE_CONNECTION_RESOLVER, useClass: <resolver> }` in the adapter providers | token, `"default"` fallback, invalid handle → typed absence | Bobby | none beyond the adapter registration |
+| BR-117 | A bridge operation `exportCapsule(binding, manifest_ref, classes)` returning a receipt id | gates external → connection → rule → consent, typed refusal `PROVIDER_EXPORT_TRANSPORT_ABSENT` | Bobby | provider-native change |
+| BR-118 (PB-C2-1) | Accept the five-row pull refusal → bridge error table, written as clause K11-03 of the candidate with `transcript_pull_refused.json` | `materializeRefusalToBridgeError`, every row `NONE_DISPATCHED` | Bobby | provider contract acceptance |
+| Egress policy for a real profile (BR-97 residual) | Set `AI_NATIVE_EGRESS_POLICY` with a rule for the real `REAL_PROVIDER` profile (kit §3) | one verdict on every send path; without a rule the send actions are not offered and nothing leaves (K3) | Bobby | policy owner decision |
+| F11-06, F15-16, F15-68 | Live conformance cohorts, quality and latency; model quality of packs, diagnostic retrieval, `research.diagnose` and compaction; question expiry on a real provider | harness, rubric cases and budget-config interface | Bobby | provider-native change |
 
 ### 5.2 Protected upstream and access blockers (Bobby, minimal requests)
 
-**PROPOSAL** (AI Native consumer finished and fail-closed; the minimum producer change, with path, reproduction and safe behaviour, is in `UPSTREAM_PROPOSALS.md` unless marked *here*):
+**PROPOSAL** (AI Native consumer finished and fail-closed; the minimum producer change, with path, reproduction, safe behaviour and request facts, is in `UPSTREAM_PROPOSALS.md` unless marked *here*). Implementation owner: the producer owner (Bobby); permission needed: approval to edit the protected producer named in the row.
 
 | Id(s) | Minimum producer change | Where |
 |---|---|---|
@@ -139,7 +155,7 @@ Coverage measured three ways from code (`AN/context/rag-coverage.ts`, 12 groups,
 | BR-72 / BR-73 | authority-confirmed reuse read; workspace lookup by requested-spec digest | §5 |
 | BR-64 / F8-11, BR-65 / F8-12 | actor-scoped setup-options / catalog / progress entries; run-setup composition exported as a service | §5 |
 | BR-67 / F8-13, BR-70 / F8-08, BR-13 | keep the native intent-conflict code; `create(…, { signal })`; admission scope beyond p17 | §5 |
-| BR-20, BR-21, BR-22, BR-23, BR-57 / F7-06, BR-81, BR-87 | scope-only research reads; `readStored`; `WhatIfBasisSchema` export; Run Library revision / ETag; scope-only analysis digest; evidence-ready read or event; Hub read of a stated revision | §1 |
+| BR-20, BR-21, BR-22, BR-23, BR-57 / F7-06, BR-81, BR-87 | scope-only research reads; `readStored` (until then `research.read_report` is refused where the REAL reader is bound, K2); `WhatIfBasisSchema` export; Run Library revision / ETag; scope-only analysis digest; evidence-ready read or event; Hub read of a stated revision | §1 |
 | BR-11, BR-52, BR-50 / F7-01, BR-51 / F7-02, BR-62 / F7-18 | scope-only source text; scope-only parse / gates; stdlib-only loader; bound-helper call; `span` on the analyser gate row | §1, §2 |
 | BR-17 / BR-39 / F6-07 | scope-only bounded dataset bars read | §1 |
 | BR-25 / F5-04, BR-69 / F8-07, BR-77 | publish the 17 NOT_PUBLISHED canonical fixtures | §1 |
@@ -147,18 +163,18 @@ Coverage measured three ways from code (`AN/context/rag-coverage.ts`, 12 groups,
 | BR-34 / F5-30, F5-18 / F5-19 | `lane` / `revision` query on the Evidence route; `target_notional_currency` and a `unit` beside each passport / v2 value | §1 |
 | BR-80 / BR-89 (P6) | scope-only native run status read or status-change event | §3 |
 | BR-36 / F6-01 (P1), BR-47 / F6-09 (P2), BR-54 / F7-05 (P4), BR-37 (P5, optional) | compose service `ai-native-worker`; worker image from the source tree; templates copy in the control-api image; remote-worker ingress only if wanted | §3 |
-| BR-15 (optional), BR-16 (confirm), BR-113 (optional zod export) | no V1 change needed; confirm or close | §1 |
-| BR-09 | one journey descriptor row in `apps/control-api/src/research/foundation.service.ts` (`research.journey_descriptor_registry` row + SHA) linking `/research/quantbt/ai-native/enter?target=ai_native_loop&from=quantbt` (`requires_run false`) | *here* (S11-A1) |
-| BR-18 | one feature entry in `apps/portal/registry/registry.json` + `links.v1.json`, route `/research/quantbt/ai-native`, availability from the AI Native flag | *here* (S11-A1) |
-| BR-86 | one link per protected run screen (`apps/portal/frontend/src/research/` Run Library, Run Progress, Execute Replay, Evidence Hub, Alpha Import, New Run), e.g. Evidence Hub `…/enter?target=ai_native_read&from=evidence_hub&from_ref=<runId>`; 05 then shows `Back to Evidence Hub` | *here* (S11-A1) |
-| BR-19 | confirm or re-home the owner labels (`claude`) of the AI Native rows in `upgrade/upgrade_frontend_plan_hifi/hifi_execution_loop/r2_ledger/capability-inventory.v1.json` (348 rows, 14 added by S11); no code depends on them | *here* (S11-A1) |
-| BR-100 (PB-C2-3) | a platform logout / identity-change signal calls `AiNativeCapabilityService.invalidatePersisted(scope, "IDENTITY_CHANGED")`; today the server-detected actor mismatch and `AUTH_REVOKED` invalidate | *here* (S11-C2) |
+| BR-15 (optional), BR-16 (confirm) | no V1 change needed; confirm or close (BR-113 is closed by T code, S11-C4; an optional producer zod export is only a note in `UPSTREAM_PROPOSALS.md` §1) | §1 |
+| BR-09 | one journey descriptor row in `apps/control-api/src/research/foundation.service.ts` (`research.journey_descriptor_registry` row + SHA) linking `/research/quantbt/ai-native/enter?target=ai_native_loop&from=quantbt` (`requires_run false`) | §6 (S11-A1) |
+| BR-18 | one feature entry in `apps/portal/registry/registry.json` + `links.v1.json`, route `/research/quantbt/ai-native`, availability from the AI Native flag | §6 (S11-A1) |
+| BR-86 | one link per protected run screen (`apps/portal/frontend/src/research/` Run Library, Run Progress, Execute Replay, Evidence Hub, Alpha Import, New Run), e.g. Evidence Hub `…/enter?target=ai_native_read&from=evidence_hub&from_ref=<runId>`; 05 then shows `Back to Evidence Hub` | §6 (S11-A1) |
+| BR-19 | confirm or re-home the owner labels (`claude`) of the AI Native rows in `upgrade/upgrade_frontend_plan_hifi/hifi_execution_loop/r2_ledger/capability-inventory.v1.json` (351 rows, 98 AI Native; 17 added by S11: B1 3, B4 9, B5 1, E1 1, F1 3; 351); no code depends on them | §6 (S11-A1) |
+| BR-100 (PB-C2-3) | a platform logout / identity-change signal calls `AiNativeCapabilityService.invalidatePersisted(scope, "IDENTITY_CHANGED")`; today the server-detected actor mismatch and `AUTH_REVOKED` invalidate | §7 (S11-C2) |
 
-**Q-ACCESS** (a grant, not code):
+**Q-ACCESS** (a grant, not code). Implementation owner: thanhvuong runs the item once granted; permission needed: the grant in the row.
 
 | Id(s) | Minimal grant | Unblocks |
 |---|---|---|
-| BR-66 (F5-12, F7-10, F8-09, F9-05, F10-08, F14-11, F15-18) | a dev cell: the five research flags, a dispatching portal-api / NATS / worker, an ADMIN test identity in the AI Native workspace, an imported alpha binding (p17); the smoke (`DEV_CELL_MANIFEST.md` §5) lists every missing row | journey B, CA-12 / CA-13 / CA-14 real halves, every real QuantBT row, live executors B4 / B6–B8 |
+| BR-66 (F5-12, F7-10, F8-09, F9-05, F10-08, F14-11, F15-18, F15-67) | a dev cell: the five research flags, a dispatching portal-api / NATS / worker, an ADMIN test identity and a non-ADMIN researcher identity in the AI Native workspace, an imported alpha binding (p17); the smoke (`DEV_CELL_MANIFEST.md` §5) lists every missing row | journey B, journey C live halves, CA-12 / CA-13 / CA-14 real halves, researcher negative rows, every real QuantBT row, live executors B4 / B6–B8 |
 | BR-38, BR-46 (F6-10), F15-03 | a container runtime for the worker / preview (profile P3) and replicas or a deployed worker | isolation proof (now NOT_PROVEN), real multi-replica cancel |
 | BR-24, BR-107, BR-119 | owners, window values and permission to run the dry-run-by-default retention / cleanup jobs on a cell; the capsule retention value | retention enforcement (nothing is deleted today) |
 | BR-110 | pg client tools and a disposable database for the drill | backup / restore proof |
@@ -168,24 +184,38 @@ Coverage measured three ways from code (`AN/context/rag-coverage.ts`, 12 groups,
 
 ### 5.3 Remaining T-owned work (thanhvuong, not hidden)
 
-None open. The rows the draft listed here were closed in wave 4 and CL-08 (details in `F15_TODO.md`):
+The audits of `b621d17e` listed T items (A addendum §14, B docs, C code). Each one and how it closed:
 
-| Id | Item | Closed by |
-|---|---|---|
-| F15-24 | e2e on the strict lane: 04 plan inputs → READY → continuation; 06 capsule list / import | S11-F1 walkers `s11f-*`, 123 / 123 PASS · fixture |
-| F15-25 | brief revision write for 01 `Edit brief` | S11-F1, migration 167 |
-| F15-26 | baseline comparability read for 05 `Compare with baseline` | S11-F1 |
-| F15-27 | effort level on the session snapshot | S11-F1 |
-| F15-30, F15-31, F15-32 | Q1 observations OBS-1 / OBS-2 / OBS-3 | decisions DX-S11-F1-6 / 7; OBS-3 implemented (sticky STOP `APPROVER_MEMBERSHIP_ENDED`) |
-| F15-34 | CA-23 same-environment regression sheet on the server | lead, `phase-reports/S11_CA23_RESULT.md` (real-run half stays BR-66 / BR-04) |
-| F15-35 | acceptance fragment | lead: locators merged, CA family kept apart (DX-309) |
-| F15-36 | S11 strict-lane receipts and the macOS build helper | lead: `evidence/browser/s11-final/` |
-| F15-21 | DB-lane variant of the journeys harness | S11-G1, server test DB 2 / 2 |
-| F15-23 | cutoff binding for evidence reads | DECIDED DX-311 (causal evidence reads stay live) |
-| F15-28 | stale `VS_G` journey note | lead (text) |
-| F15-02 | per-attempt budget at the gateway | DECIDED DX-310 (one authority per execution service) |
-| F15-22 | screen for the ops metrics read | DECIDED DX-312 (no hi-fi screen; API-only) |
-| docs | `ACCEPTANCE_MATRIX.md`, `ACCEPTANCE_AND_RUNBOOK.md`, `COMPATIBILITY_MATRIX.md`, `UPSTREAM_PROPOSALS.md` | lead + S11-D2 (S11 state; A1 / C2 blocks appended as §6 / §7) |
+| Audit item | What was wrong | Closed by | Implementation owner | Permission needed |
+|---|---|---|---|---|
+| A 7.3c (T1) | `research.read_report` READ_AUTHORIZED although the REAL reader may repair a WFO report | S11-K2: refused `REPORT_READ_HAS_SIDE_EFFECT` where the REAL reader is bound (F15-37) | thanhvuong | none |
+| A 4.4 / 4.7 (T2, R1) | reasoning pipeline imported by no task path | S11-K1: read tool `research.diagnose` (F15-38) | thanhvuong | none |
+| A 4.5 (T3, R2) | no open hypotheses / rivals on the profile | S11-K1: projection from assessments (F15-39) | thanhvuong | none |
+| A 4.11 (T4, R3) | no alpha / branch context block | S11-K1: `alpha_context:v1` block, ledger `ALPHA_CONTEXT` (F15-40) | thanhvuong | none |
+| A 5.5 (T5) | no question timeout | S11-K2: TTL, sweep, EXPIRED, migration 169 (F15-42) | thanhvuong | none |
+| A 5.2 (T6) | no bridge contract candidate, CI-12 fixtures outside the bridge dir | S11-K3: candidate 1.1.0-proposed, 5 fixtures, validator rows (F15-46); acceptance stays P | thanhvuong (candidate); Bobby (acceptance) | provider contract acceptance |
+| A 5.3 (T7) | constant `budget_ref` | S11-K1: `budget:v1:<16 hex>` (F15-41) | thanhvuong | none |
+| A 5.9 (T8) | S13 refusal-only | S11-K2: positive review branch (F15-43) | thanhvuong | none |
+| CA-22 (T9) | bridge lane S01 / S10 only; benchmark lane could not load a bridge | S11-K3: live checks L1…L4, one loader (F15-47); running them live stays P | thanhvuong | none |
+| A 10.5 (T10) | journey C without proposal / retrieval; C5 / C6 blocked wholesale | S11-K2: C4P, C4R, C5F, C6F (F15-44) | thanhvuong | none |
+| A 3.4 (T11) | 03 `Find counterexamples` / `Send to full verification` hard-coded absent | S11-F2: server action + `navigation.resolve` (F15-48) | thanhvuong | none |
+| A 3.9 (T12) | `?? 0` printed as "0 runs" | S11-F2: "count not published" (F15-49) | thanhvuong | none |
+| A 3.10 (T13) | COUNTS_TITLE blamed the backend | S11-F2: reworded, copy sweep (F15-50) | thanhvuong | none |
+| K1 / K3 / F2 leftovers | worker 0.1.0 label results shown, not refused; no pack named `research.diagnose`; 02 per-card counterexample enabled locally; WK README cleanup step stale | S11-K4 (F15-63…F15-66; DX-S11-K4-1…6) | thanhvuong | none |
+| CA-03 / 04 / 05, CA-23 (T14) | no walkers; focus traps for two dialogs only | S11-F2: three walkers, four dialog cases (F15-51); final lane 139 / 139 `PASS · fixture` | thanhvuong | none |
+| A 7.3f (T15) | ADMIN-only dev-cell identity | S11-K2: researcher identity + negative rows (F15-45); granting it is BR-66 | thanhvuong (manifest); Bobby (grant) | identity grant on a cell |
+| C M1, C M2, C L1…L11 | code review findings | S11-F2 (M1, M2, L4), S11-K2 (L1), S11-K3 (L2, L3, L5, L6, L7, L9, L11), S11-K1 (L8, L10) (F15-48, F15-52…F15-61) | thanhvuong | none |
+| A 1.4, 2.1, 6.17, 7.1, 7.2, 8.2, 10.2, 12.1, 12.9, CA-24; B F-01…F-11, S-01…S-31, R-01…R-09, P-01…P-06 | docs: owner residue, START_RECEIPT S11 line, BR-76 limit, owner / permission columns, request facts, decision log with rollback, lane receipts, full SHAs, this table, stale register | S11-D3 (F15-62); lane receipts `evidence/lanes/s11-final/`, `s11-ca23/` and full SHAs added by the lead (`ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`) | thanhvuong (lead) | none |
+
+Still open (T):
+
+| Id | Item | State | Implementation owner | Permission needed |
+|---|---|---|---|---|
+| A 2.3 | open the Draft PR into `dev` and record its URL | opened by thanhvuong from https://github.com/PrimusSparkQuant/awesome-primus-portal/compare/dev...feat/ai-native/anx-00-01-thanhvuong (no `gh` CLI on the hosts) | thanhvuong | none (never merge, DX-308) |
+| A 1.7 | remove the `tsx@4.23.15` entry S11-C4 fetched into the Mac npx cache, confirm in the PR | open (housekeeping on the Mac) | thanhvuong | none |
+| optional (A 6.3, 4.2, CA-18) | move the Q1-D1 actor filter into the SQL query; diagnostic cases for the three groups with `diagnostics: []`; a long multi-checkpoint test | not done; optional by the audit | thanhvuong | none |
+
+Closed in wave 4 and CL-08 (details in `F15_TODO.md`): F15-24…F15-27, F15-30…F15-32 (S11-F1; OBS-1 / OBS-2 as DX-S11-F1-6 / 7, OBS-3 as sticky STOP `APPROVER_MEMBERSHIP_ENDED`), F15-21 (S11-G1), F15-34 (CA-23 sheet), F15-35 (matrix merge, DX-309), F15-36 (strict-lane receipts), F15-23 / F15-02 / F15-22 (DECIDED DX-311 / 310 / 312), F15-28 (text).
 
 ## 6. Run, test, smoke and rollback entry points
 
@@ -202,16 +232,17 @@ TEST_DATABASE_URL=<fresh test database URL> npx vitest run test/ai-native   # DB
 npx vitest run test/ai-native-flag-off.spec.ts test/ai-native-flag-off.db.spec.ts test/ai-native-upgrade.db.spec.ts   # rollback / flag-off lane
 
 # migrations: the existing runner apps/control-api/src/cli/migrate.ts (ACCEPTANCE_AND_RUNBOOK.md §1 row 2), up only;
-# S11 adds 1723680000159 … 164, 166 and 167 (165 unused, never applied, DX-314); down sections retain data
+# S11 adds 1723680000159 … 164, 166, 167, 169 and 170 (165 and 168 unused, never applied, DX-314); down sections retain data
 
 # provider conformance smoke (after npm run build)
-node dist/ai-native/provider/conformance/smoke.cli.js                       # test adapter lane, expect PASS 18 · FAIL 0 · NOT_RUN 0
+node dist/ai-native/provider/conformance/smoke.cli.js                       # test adapter lane, expect PASS 18 · FAIL 0 · NOT_RUN 0, exit 0
+AI_NATIVE_SMOKE_LIVE_CHECKS=all node dist/ai-native/provider/conformance/smoke.cli.js   # + live checks L1-L4 against the test adapter, expect PASS 22
 node dist/ai-native/provider/conformance/smoke.cli.js --only=S14_USER_REVOKED,O3_PROVIDER_RETRY_NEVER_RERUNS --json
 AI_NATIVE_SMOKE_ADAPTER=bridge AI_NATIVE_SMOKE_BRIDGE_MODULE=<built adapter module> AI_NATIVE_EGRESS_POLICY='<policy JSON>' \
-  node dist/ai-native/provider/conformance/smoke.cli.js                     # Bobby's bridge lane (kit §7)
+  node dist/ai-native/provider/conformance/smoke.cli.js                     # Bobby's bridge lane (kit §7); without a module NOT_RUN 22, exit 3
 
 # dev-cell smoke (offline by default; never starts anything)
-node test/ai-native-journeys/dev-cell-smoke.mjs                             # typed READY / MISSING_* / NOT_REACHABLE, exit 2 while NOT_READY
+node test/ai-native-journeys/dev-cell-smoke.mjs                             # typed READY / MISSING_* / NOT_REACHABLE + negatives, exit 2 while NOT_READY
 node test/ai-native-journeys/dev-cell-smoke.mjs --probe-network             # probes declared hosts only
 npx vitest run test/ai-native-s11-c3-journeys.spec.ts test/ai-native-s11-e1-journeys.spec.ts   # journeys A / B / C in process
 
@@ -222,24 +253,26 @@ npx tsc -b                                                                  # 0 
 npx vitest run src/features/ai-native src/execution/r2Ledger.test.ts src/execution/disabledReason.test.ts src/styles/tokens.test.ts
 npx vite build --outDir <dist dir>                                          # case-sensitive FS; on macOS use evidence/browser/s11-final/build_a1.mjs
 AI_NATIVE_E2E_STRICT=1 AI_NATIVE_E2E_BASE_URL=http://127.0.0.1:4418 AI_NATIVE_E2E_OUT=<out dir> AI_NATIVE_E2E_DIST=<dist dir> \
-  npx playwright test -c e2e/ai-native/playwright.config.ts                 # strict lane, serves the build through page.route, expect 123 / 123
+  npx playwright test -c e2e/ai-native/playwright.config.ts                 # strict lane, serves the build through page.route, expect 139 / 139 `PASS · fixture`
 
 # contracts and worker
 cd packages/contracts && npm test                                           # 1 147 passed
+python3 -I upgrade/ai_native_loop/implementation/tools/validate_bridge_fixtures.py packages/contracts/ai-native/bridge   # from the repo root: PASS, 25 fixtures, 9 / 9 probes
 cd apps/portal/backend/tests/ai_native/analysis_worker && python3 -I -B -m unittest discover -s . -t .   # likewise preview_worker, runtime_worker
 ```
 
-- Enable order and smoke checks: `ACCEPTANCE_AND_RUNBOOK.md` §3; S11: `FEATURE_AI_NATIVE_BRANCHES` needs `FEATURE_AI_NATIVE_CONTEXT_V1` on; `FEATURE_AI_NATIVE_CAPSULE_IMPORT` gates the capsule import routes only.
-- Rollback: flags only, never a down migration (`ACCEPTANCE_AND_RUNBOOK.md` §4). S11 delta: turn `FEATURE_AI_NATIVE_CAPSULE_IMPORT` and `FEATURE_AI_NATIVE_BRANCHES` off first (rows kept, reads gone), then the §4 order; a continuation stays ACTIVE in the database but nothing steps without an open page and route 12 (`FEATURE_AI_NATIVE_BATCH` off stops it). Flag off is byte-identical to 5939a3a5 (flag-off specs).
+- Enable order and smoke checks: `ACCEPTANCE_AND_RUNBOOK.md` §3; S11: `FEATURE_AI_NATIVE_BRANCHES` needs `FEATURE_AI_NATIVE_CONTEXT_V1` on; `FEATURE_AI_NATIVE_CAPSULE_IMPORT` gates the capsule import routes only; `research.diagnose` needs `_CONTEXT_V1` + `_READOUT`; `analysis.find_counterexamples` rides `_ANALYSIS`.
+- Rollback: flags only, never a down migration (`ACCEPTANCE_AND_RUNBOOK.md` §4). S11 delta: turn `FEATURE_AI_NATIVE_CAPSULE_IMPORT` and `FEATURE_AI_NATIVE_BRANCHES` off first (rows kept, reads gone), then the §4 order; question expiry off with `AI_NATIVE_INTERACTION_TTL_MS=0`; a continuation stays ACTIVE in the database but nothing steps without an open page and route 12 (`FEATURE_AI_NATIVE_BATCH` off stops it). Flag off is byte-identical to 5939a3a5 (flag-off specs). Per-decision rollbacks: `ANX-00_DECISIONS.md` S11 Rollback column.
 - Server commands of earlier lanes: `evidence/lanes/SERVER_COMMANDS.md`; CA-23 sheet: `phase-reports/S11_CA23_REGRESSION_PLAN.md`.
 
 ## 7. Operations deltas of S11 (also folded into `ACCEPTANCE_AND_RUNBOOK.md`)
 
-- Flags: `FEATURE_AI_NATIVE_BRANCHES`, `FEATURE_AI_NATIVE_CAPSULE_IMPORT` (default `"false"`); setting `AI_NATIVE_CAPSULE_RETENTION_MS` (0 = NO_POLICY).
-- Worker: `FILE_STAGING` transport is bound when the analysis or preview flag is on, `AI_NATIVE_ARTIFACT_ROOT` is set and the local runner is off; without a fresh worker heartbeat it is unavailable (503 typed). Sandbox limits `WK/ai_native_runtime/config/sandbox.json`.
-- Stop / recovery: analysis cancel works across runners through durable cancel requests; stranded dispatch intents become OUTCOME_UNKNOWN and are reconciled by a person; a continuation stops for good on steer, supersede, expiry, revoke, pause or a node failure.
-- Backup / restore: `BACKUP_RESTORE_DRILL_BR110.md`, drill NOT_RUN; its expected counts (67 tables / 105 triggers, C3's base) predate migrations 164 and 167, which add one table each (static count 69): recount when the drill runs (D2-…, `ACCEPTANCE_AND_RUNBOOK.md`).
-- Retention: lexical builds (migration 163, dry run, owner-only), staging cleanup (`cleanup_staging.py`, dry run), capsules reported only; nothing deletes by itself.
+- Flags: `FEATURE_AI_NATIVE_BRANCHES`, `FEATURE_AI_NATIVE_CAPSULE_IMPORT` (default `"false"`); settings `AI_NATIVE_CAPSULE_RETENTION_MS` (0 = NO_POLICY) and `AI_NATIVE_INTERACTION_TTL_MS` (default 86 400 000, 0 = never; S11-K2).
+- New error codes in wave 5: `AI_NATIVE_INTERACTION_EXPIRED` (409, K2), `AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED` (409, F2); new action `analysis.find_counterexamples`; new tool `research.diagnose`; tool failure `REPORT_READ_HAS_SIDE_EFFECT`; smoke runner exit 3 when nothing ran.
+- Worker: `FILE_STAGING` transport is bound when the analysis or preview flag is on, `AI_NATIVE_ARTIFACT_ROOT` is set and the local runner is off; without a fresh worker heartbeat it is unavailable (503 typed). Sandbox limits `WK/ai_native_runtime/config/sandbox.json`. Analysis worker package 0.1.1 (K1).
+- Stop / recovery: analysis cancel works across runners through durable cancel requests; stranded dispatch intents become OUTCOME_UNKNOWN and are reconciled by a person; a continuation stops for good on steer, supersede, expiry, revoke, pause, a node failure or the approver's membership ending; an expired question stops its task (new message = new task).
+- Backup / restore: `BACKUP_RESTORE_DRILL_BR110.md`, drill NOT_RUN; expected counts recounted statically at migration 170 by S11-D3: 69 tables, 25 functions, 116 triggers (C3's 105 at migration 162 left out 5 single-event triggers; confirm on the drill database).
+- Retention: lexical builds (migration 163, dry run, owner-only), staging cleanup (`cleanup_staging.py`, dry run, deletes only acked attempts since K3), capsules reported only; nothing deletes by itself.
 - Metrics: in-process registry, ADMIN-only read, `db_write_rate` counter; no platform export.
 
 ## 8. Evidence: fixture versus real
@@ -247,28 +280,39 @@ cd apps/portal/backend/tests/ai_native/analysis_worker && python3 -I -B -m unitt
 | Kind | What it proves | Where |
 |---|---|---|
 | `PASS · fixture` | contract / service / UI behaviour on labelled fixtures, memory stores or the scripted run authority (labelled a test double) | control-api specs, FE vitest, strict browser lane |
-| `PASS · test adapter` | scripted model events through the real gateway, services and stores | `ai-native-s11-c2.spec.ts`, `ai-native-s11-e1.db.spec.ts`, smoke runner |
-| server test DB | migrations, constraints, repositories on PostgreSQL | server AI Native lane per wave (`S11_CLOSEOUT.md` §3) |
+| `PASS · test adapter` | scripted model events through the real gateway, services and stores | `ai-native-s11-c2.spec.ts`, `ai-native-s11-e1.db.spec.ts`, `ai-native-s11-k3-live.spec.ts`, smoke runner |
+| server test DB | migrations, constraints, repositories on PostgreSQL | server AI Native lane per wave (`S11_CLOSEOUT.md` §3, receipts `evidence/lanes/s11-final/`) |
 | Mac worker run | the real stdlib Python worker and sandbox on the Mac (memory cap skipped on darwin) | worker unittest, `ai-native-s11-c3-boots.spec.ts` F6-15 |
 | real QuantBT / real provider | nothing yet | NOT_RUN, §5.1 / §5.2 |
 
 ## 9. DX-298 transparency (A: §2.4)
 
-`phase-reports/S11_CL01_BASELINE.md` §2 gives the manifest before / after (one 6-line hunk making `packages/contracts/tooling/snapshot.py` editable for additive `TRACKED` entries of `packages/contracts/ai-native/**`), the basis (thanhvuong's approval of 2026-10-24, the DX-24 TRACKED_LIST hunk already approved since ANX-00) and what reopens if Bobby rejects it (BR-44, F6-08, F7-08, F10-09, F11-05). S11 used the same scope for its new contract files (snapshot 631 → 637 → 646 → 651). §3 gives the full-range guard with the policy included (no directory excluded) and the table of the 14 expected FAIL rows. Bobby has not reviewed DX-298.
+`phase-reports/S11_CL01_BASELINE.md` §2 gives the manifest before / after (one 6-line hunk making `packages/contracts/tooling/snapshot.py` editable for additive `TRACKED` entries of `packages/contracts/ai-native/**`), the basis (thanhvuong's approval of 2026-10-24, the DX-24 TRACKED_LIST hunk already approved since ANX-00) and what reopens if Bobby rejects it (BR-44, F6-08, F7-08, F10-09, F11-05). S11 used the same scope for its new contract files (snapshot 631 → 637 → 646 → 651 → 657 before K4, 658). §3 gives the full-range guard with the policy included (no directory excluded) and the table of the 14 expected FAIL rows. Bobby has not reviewed DX-298; CA-01 stays FAIL until he does.
 
 ## 10. A: §14 checklist, as it stands
 
 | Check | State |
 |---|---|
-| In-scope backend / UI / AI-side work owned by thanhvuong, none waits for codex | yes (DX-299; no B_CONTRACT row open) |
-| RAG, packs, context, memory, causal controls, cache-aware consumer with code, content and tests | yes; model-quality NOT_RUN (P) |
-| Part B requests and follow-ups reconciled, producer dependencies split out | yes (S11 amendments, §5.2) |
-| Flows without a real provider run by tools / manual path | yes in process (journeys A, C; B in process to its first live step); real cell blocked (BR-66) |
+| In-scope backend / UI / AI-side work owned by thanhvuong, none waits for codex | yes (DX-299; no B_CONTRACT row open; codex residue relabelled by S11-D3; bridge candidate written by K3) |
+| RAG, packs, context, memory, causal controls, cache-aware consumer with code, content and tests | yes after wave 5 (R1 `research.diagnose`, R2 hypotheses / rivals, R3 alpha block); model-quality NOT_RUN (P) |
+| Part B requests and follow-ups reconciled, producer dependencies split out | yes (S11 and wave-5 amendments, §5.2) |
+| Flows without a real provider run by tools / manual path | yes in process (journeys A, C 8 / 0 / 2; B in process to its first live step); 03 controls server-driven (F2); real cell blocked (BR-66) |
 | Native QuantBT receipts vs fixture evidence kept apart; partial gate never called core PASS | yes (§8; no native receipt exists) |
-| No-op / required-disabled / empty / recovery states complete | yes (the three F1 controls landed in wave 4) |
-| Sandbox / permission / gateway / idempotency / rollback evidence, no blanket P1 exception | yes for the in-process sandbox and gateway; container isolation NOT_PROVEN (Q-ACCESS) |
-| One read model; reload / reconnect / late responses never duplicate or mix users | yes (fencing tests, Q1 CA-18, Q1-D1 fixed) |
-| Provider kit sufficient without rewriting domain / RAG / UI | yes (`PROVIDER_INTEGRATION_KIT.md`) |
-| Provider work, upstream / access blockers and T debt in three groups | yes (§5.1–§5.3) |
-| Full HEAD / build / tests / diff / scope recorded; DX-298 permission stated | yes: code head cb9577f9995f7eb4d91663835aef0eed89ed5911, per-commit SHAs in `COMMIT_PLAN.md`, lanes in `S11_CLOSEOUT.md` §3; build IDs stay in the lead's server logs; DX-298 in §9 |
+| No-op / required-disabled / empty / recovery states complete | yes after wave 5 (03 no-ops, `?? 0` leaks and the question timeout fixed); the 02 per-card affordance is server-driven since K4 |
+| Sandbox / permission / gateway / idempotency / rollback evidence, no blanket P1 exception | yes for the in-process sandbox and gateway, side-effect reads refused (K2), researcher negatives declared (K2); container isolation NOT_PROVEN (Q-ACCESS) |
+| One read model; reload / reconnect / late responses never duplicate or mix users | yes (fencing tests, Q1 CA-18, Q1-D1 fixed, branch pins from the checked turn, K2) |
+| Provider kit sufficient without rewriting domain / RAG / UI | yes (`PROVIDER_INTEGRATION_KIT.md`, live checks and candidate contract) |
+| Provider work, upstream / access blockers and T debt in three groups | yes (§5.1–§5.3; §5.3 lists the audit items) |
+| Full HEAD / build / tests / diff / scope recorded; DX-298 permission stated | code head `322f13085b1aa6bb37368382c086c061f2966936`, hand-off head `HANDOFF_HEAD`, full SHAs in `COMMIT_PLAN.md` (`ac193076..322f1308` (code) + S11-26 docs + S11-27 record; full SHAs in `COMMIT_PLAN.md`), build IDs control-api `dist` digest `463c8b99038a1c4f`, frontend `vite build` `dist` digest `bbff704b70e2906b` (sha256 over the sorted file digests, server, at `322f1308`), lanes in `S11_CLOSEOUT.md` §3 and `evidence/lanes/s11-final/`; DX-298 in §9 |
 | Not merged into `dev` / `main`; no production / live provider enabled | yes |
+
+## 11. Wave 5 (audit fixes of `b621d17e`)
+
+| Package | What it fixed | Audit references | Main receipts | Migrations / contract |
+|---|---|---|---|---|
+| S11-K1 | `research.diagnose` (reasoning pipeline reachable), open hypotheses and rivals, alpha / branch context block, recorded `budget_ref`, evidence cache sealed reads + TTL 120 s, analysis worker 0.1.1 | A 4.4, 4.5, 4.7, 4.11, 5.3; C L8, L10 | `ai-native-s11-k1.spec.ts` (17), `ai-native-s11-k1.db.spec.ts` (2), worker `test_ai_native_analysis_s11_k1.py` (2) | none; openapi profile fields, sample `profile-open-hypotheses.json` |
+| S11-K2 | side-effect report read refused, question timeout, S13 positive review branch, journey C fixture halves, researcher identity + negatives, branch pins from the checked turn | A 7.3c, 5.5, 5.9, 10.5, 7.3f; C L1 | `ai-native-s11-k2.spec.ts` (9), `-k2-branches` (2), `-k2-devcell` (4), `-k2.db` (5), FE `s11K2Expired.test.tsx` (3) | 169; setting `AI_NATIVE_INTERACTION_TTL_MS`; error `AI_NATIVE_INTERACTION_EXPIRED`; `rag-coverage.v1.json` |
+| S11-K3 | bridge contract candidate 1.1.0-proposed + CI-12 fixtures, live checks L1…L4, smoke exit 3, send not offered without egress policy, invalidation key, capsule run checks and ownership order, cleanup acked-only, DB guards | A 5.2, CA-22; C L2, L3, L5, L6, L7, L9, L11 | `ai-native-s11-k3.spec.ts` (9), `-k3-live` (9), `-k3-bridge` (12), `-k3.db` (4), worker cleanup_k3 (4) | 170; 5 bridge fixtures |
+| S11-F2 | 03 counterexamples and full verification, 01 actions from server, `?? 0` leaks, COUNTS_TITLE, 06 check row and branch cursor, walkers CA-03 / 04 / 05, S11 dialog focus traps, chart re-fit | A 3.4, 3.9, 3.10, CA-03, CA-04, CA-05, CA-10, CA-23; C M1, M2, L4 | `ai-native-s11-f2.spec.ts` (8), FE `s11F2.test.tsx` (16), strict lane 139 / 139 on its tree | none; action `analysis.find_counterexamples`, error `AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED`, 2 reason codes |
+| S11-K4 | worker 0.1.0 label results end FAILED `WORKER_VERSION_UNSUPPORTED`, `skill:structured_retrieval:1.1.0` names `research.diagnose` (1.0.0 kept registered), per-analysis `available_actions` row for `analysis.find_counterexamples` read by the 02 card, WK README cleanup step | K1 / K3 / F2 leftovers (F15-63…F15-66) | `ai-native-s11-k4.spec.ts` (10), `-k4.db` (2), `writeIndicator.test.tsx` S11-K4 (2), worker `test_ai_native_runtime_cleanup_k4.py` (2) | none (171 unused); openapi `AiNativeAnalysis.available_actions`, sample `analysis.counterexample-affordance.json`, packs manifest and pack evals |
+| S11-D3 | IMPL docs: every audit B finding, the addendum document rows, registers, decisions with rollback, this section | A 1.4, 2.1, 6.17, 7.1, 7.2, 8.2, 10.2, 12.1, 12.9, CA-24; B all | `tools/gen_open_items.py --check`, `tools/gen_acceptance_matrix.py --check` | none |

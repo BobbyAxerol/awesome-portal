@@ -2,6 +2,11 @@
 """Validate provider-bridge fixtures against the v1 JSON Schemas (stdlib only).
 
 status: PROPOSED · PENDING_BOBBY_BASELINE. Run: python3 -I validate_fixtures.py [bridge_dir]
+S11-K3 (contract candidate 1.1.0-proposed, PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md):
+the four CI-12 error transcripts (provider_unavailable, context_too_large,
+capability_unsupported, auth_revoked) and the BR-118 candidate pull_refused
+are canonical cases with their own expectations; a new transcript rule says a
+`turn.completed AWAITING_TOOL_RESULTS` names only tool calls of its attempt.
 
 What it checks
   1. Schema: a small JSON Schema 2020-12 subset interpreter (type, const, enum,
@@ -48,7 +53,12 @@ SCHEMA_FOR_VERSION = {
     "ai_native.agent_bridge.interaction_result.v1": "interaction_result.v1.json",
 }
 TRANSCRIPT_CASES = ["plain_text", "read_tool", "read_evidence", "write_proposal", "question_reply", "cancel",
-                    "timeout", "quota", "malformed_tool", "reconnect"]
+                    "timeout", "quota", "malformed_tool", "reconnect",
+                    # S11-K3: CI-12 error transcripts (1.0.0 codes) and the BR-118 candidate clause (1.1.0-proposed).
+                    "provider_unavailable", "context_too_large", "capability_unsupported", "auth_revoked", "pull_refused"]
+# S11-K3 (BR-118, candidate §6.2): the bridge error an adapter ends the turn with after a refused content pull.
+PULL_REFUSAL_ERRORS = {("CONTEXT_TOO_LARGE", "SHRINK_CONTEXT", True), ("CANCELLED", "NONE", False),
+                       ("CAPABILITY_UNSUPPORTED", "WAIT_USER", False), ("CAPABILITY_UNSUPPORTED", "NONE", False)}
 CACHE_CASES = ["NO_CACHE_SUPPORT", "USAGE_NOT_REPORTED", "COLD_WRITE", "PARTIAL_READ", "WARM_READ",
                "CACHE_OPTION_REJECTED"]
 NATIVE_FIELDS = {
@@ -304,6 +314,11 @@ def check_transcript(items: list[Any]) -> tuple[list[str], dict[str, Any]]:
                 usage_latest[key] = receipt
             elif typ in TERMINAL:
                 closed = True
+            elif typ == "turn.completed" and payload["terminal_reason"] == "AWAITING_TOOL_RESULTS":
+                # S11-K3 (candidate rule 7): the pending ids are tool calls this attempt completed.
+                unknown = [tcid for tcid in payload["pending_tool_call_ids"] if tcid not in tool_calls]
+                if unknown:
+                    errors.append(where + ": AWAITING_TOOL_RESULTS names unknown tool calls " + ", ".join(unknown))
             elif typ == "turn.completed" and payload["terminal_reason"] == "END_TURN":
                 closed = True
             continue
@@ -390,6 +405,30 @@ def case_expectations(case: str, info: dict[str, Any]) -> list[str]:
         need(len(info["requests"]) == 2 and any(e.get("_replay") for e in info["events"]), "reconnect needs one resume and one replayed event")
         need(len(trs) == len({t["tool_call_id"] for t in trs}), "tool must not run twice")
         need(end_turn, "reconnect must finish END_TURN")
+    elif case in ("provider_unavailable", "context_too_large", "capability_unsupported", "auth_revoked", "pull_refused"):
+        # S11-K3: CI-12 error transcripts and the BR-118 candidate; every one ends with exactly one typed turn.failed, no fallback.
+        need(last["type"] == "turn.failed" and err.get("auto_fallback") is False, case + " must end with a typed turn.failed, auto_fallback false")
+        committed = bool(trs)
+        if case == "provider_unavailable":
+            need(err.get("code") == "PROVIDER_UNAVAILABLE" and err.get("retryable") is True
+                 and err.get("consumer_action") in ("RETRY_SAME_ATTEMPT", "NEW_ATTEMPT"), "provider unavailable is retryable by a retry or a new attempt")
+            need(err.get("side_effect_state") == ("TOOL_RESULTS_COMMITTED" if committed else "NONE_DISPATCHED"), "provider unavailable reports what was dispatched")
+        elif case == "context_too_large":
+            need(err.get("code") == "CONTEXT_TOO_LARGE" and err.get("retryable") is True and err.get("consumer_action") == "SHRINK_CONTEXT"
+                 and err.get("side_effect_state") == "NONE_DISPATCHED", "context too large: shrink and retry, nothing dispatched")
+            need("tool.call.completed" not in types, "context too large never reaches a tool")
+        elif case == "capability_unsupported":
+            need(err.get("code") == "CAPABILITY_UNSUPPORTED" and err.get("retryable") is False and err.get("consumer_action") == "NONE"
+                 and err.get("side_effect_state") == "NONE_DISPATCHED", "capability unsupported: not retryable, nothing dispatched")
+        elif case == "auth_revoked":
+            need(err.get("code") == "AUTH_REVOKED" and err.get("retryable") is False and err.get("consumer_action") == "RECONNECT_CONNECTION",
+                 "auth revoked asks to reconnect, never retried")
+            need(err.get("side_effect_state") == ("TOOL_RESULTS_COMMITTED" if committed else "NONE_DISPATCHED"),
+                 "auth revoked reports a tool result committed earlier in the attempt (candidate §6.1)")
+        else:
+            need(len(ev) == 1, "a refused pull makes no provider request: the turn.failed is the only event (candidate §6.2)")
+            need((err.get("code"), err.get("consumer_action"), err.get("retryable")) in PULL_REFUSAL_ERRORS and err.get("side_effect_state") == "NONE_DISPATCHED",
+                 "a refused pull ends with one of the candidate §6.2 bridge errors, nothing dispatched")
     elif case in CACHE_CASES:
         need(bool(info["requests"][0].get("context_delivery_plan")), "cache case must send a context_delivery_plan")
         finals = [r for r in info["usage_latest"].values() if r["marker"] == "FINAL"]

@@ -1,6 +1,6 @@
 # COMMIT_PLAN — day N and ANX-01 (branch `feat/ai-native/anx-00-01-thanhvuong` on the server workspace)
 
-Rules: one coherent change per commit; `git add <paths>`; `bash .githooks/pre-commit` by hand; `python3 -I upgrade/ai_native_loop/implementation/scope/scope_check.py --manifest … --diff <(git diff --name-status -M -z <BASE>...HEAD)`; commit with `git -c user.name="Vuong" -c user.email="thanhvuong11052003@gmail.com" commit -F <msg>`; trailer `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`; push at end of day only; never `tmp/`.
+Rules: one coherent change per commit; `git add <paths>`; `bash .githooks/pre-commit` by hand; `python3 -I upgrade/ai_native_loop/implementation/scope/scope_check.py --manifest … --diff <(git diff --name-status -M -z <BASE>...HEAD)`; commit with `git -c user.name="Vuong" -c user.email="<author e-mail>" commit -F <msg>`; trailer `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`; push at end of day only; never `tmp/`.
 
 | # | Commit subject | Paths | Gate |
 |---|---|---|---|
@@ -242,6 +242,49 @@ Input per wave: the merged package tree copied over the previous head on the ser
 | S11-17 | `feat(ai-native): S11 wave 4 contracts (openapi, d.ts, brief and baseline samples, snapshot)` | `a88ba494` |
 | S11-18 | `feat(ai-native): S11 wave 4 frontend (01 Edit brief, 05 Compare with baseline, Context level row)` | `2025d9f2` |
 | S11-19 | `test(ai-native): S11 wave 4 lanes (control-api, PostgreSQL, frontend, strict browser lane)` | `cb9577f9` |
-| S11-20 | `docs(ai-native): S11 close-out (hand-off to Bobby pre-provider, registers, CA-23 result, strict-lane receipts)` | this commit (branch head after S11; the PR names it) |
+| S11-20 | `docs(ai-native): S11 close-out (hand-off to Bobby pre-provider, registers, CA-23 result, strict-lane receipts)` | `2de007c4` |
+| S11-21 | `docs(ai-native): S11 record the push and the Draft PR route` | `b621d17e` (branch head after wave 4; the audits of wave 5 read this tree) |
+| S11-22 | `fix(ai-native): S11 wave 5 control-api audit fixes (read_report, question expiry, diagnose, alpha context, guards)` | `ac193076` |
+| S11-23 | `fix(ai-native): S11 wave 5 worker, contracts and bridge candidate fixtures` | `c0dee5e7` |
+| S11-24 | `fix(ai-native): S11 wave 5 frontend (server-driven actions, typed counts, check states, expired cards)` | `5c9ac345` |
+| S11-25 | `test(ai-native): S11 wave 5 lanes (control-api, PostgreSQL, worker, frontend, strict browser lane)` | `322f1308` |
+| S11-26 | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` | HANDOFF_HEAD_SHORT |
+| S11-27 | `docs(ai-native): S11 record the wave-5 heads` | this commit (branch head after S11) |
 
-Ran on the server 2026-10-25: waves 1–3 as in `phase-reports/S11_CLOSEOUT.md` §3; wave 4 dry run, then four code commits `6d5b18c1`, `a88ba494`, `2025d9f2`, `cb9577f9` and this docs commit; full-range guard `7818d563...cb9577f9` with the policy included 965 rows, 14 FAIL = the expected policy / immutable-input rows (`S11_CL01_BASELINE.md` §3), every product path PASS, the R2 ledger row `additive_wiring` PASS. Server lanes at `cb9577f9` (Node v20.20.2, test DB): control-api AI Native 1 241 passed / 16 skipped / 1 todo, FE 646 ×2, `vite build` 0, contracts 1 147, snapshot 651, worker OK. Docs head `2de007c4`: full-range guard 1 021 rows, the same 14 FAIL. Pushed to `primus-origin/feat/ai-native/anx-00-01-thanhvuong` (`839e2f02..2de007c4`); the Draft PR into `dev` is opened by thanhvuong (no `gh` CLI on the hosts), never merged by the lead (DX-308). S11-21 `docs(ai-native): S11 record the push and the Draft PR route` is the branch head after S11.
+Ran on the server 2026-10-25: waves 1–3 as in `phase-reports/S11_CLOSEOUT.md` §3; wave 4 dry run, then four code commits `6d5b18c1`, `a88ba494`, `2025d9f2`, `cb9577f9` and this docs commit; full-range guard `7818d563...cb9577f9` with the policy included 965 rows, 14 FAIL = the expected policy / immutable-input rows (`S11_CL01_BASELINE.md` §3), every product path PASS, the R2 ledger row `additive_wiring` PASS. Server lanes at `cb9577f9` (Node v20.20.2, test DB): control-api AI Native 1 241 passed / 16 skipped / 1 todo, FE 646 ×2, `vite build` 0, contracts 1 147, snapshot 651, worker OK. Docs head `2de007c4`: full-range guard 1 021 rows, the same 14 FAIL. Pushed to `primus-origin/feat/ai-native/anx-00-01-thanhvuong` (`839e2f02..2de007c4`); the Draft PR into `dev` is opened by thanhvuong (no `gh` CLI on the hosts), never merged by the lead (DX-308). S11-21 `docs(ai-native): S11 record the push and the Draft PR route` (`b621d17e`) was the branch head after wave 4.
+
+Wave 5 (2026-10-25, audit fixes K1 / K2 / K3 / F2, last leftovers K4, docs S11-D3): code head `322f13085b1aa6bb37368382c086c061f2966936`, hand-off docs head `HANDOFF_HEAD` (S11-26; branch head after S11 = the S11-27 SHA record); full-range guard `7818d563...322f1308` 1 064 rows / 14 expected FAIL at the code head `322f1308`; server lanes at the code head: control-api AI Native 1 337 passed / 17 skipped / 1 todo, vitest exit 0, FE 673 passed ×2, contracts 1 147, snapshot 658, ledger 351; strict browser lane 139 / 139 `PASS · fixture`.
+
+Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are for reading):
+
+| # | SHA | Subject |
+|---|---|---|
+| S11-1 | `b3a562a1ce6aa1bce65d6c0034d4c746dcb21e20` | `feat(ai-native): S11 wave 1 control-api (drafts, gateway, worker runtime, branches, capsules, experiments)` |
+| S11-2 | `54a44334dc532b069bdb68e0c2884613a5b01fac` | `feat(ai-native): S11 wave 1 worker packaging, sandbox, file transport and contracts` |
+| S11-3 | `850acd31eb3e9985440fc0e92bcf866ac56d6eb0` | `feat(ai-native): S11 wave 1 frontend (02 / 03 inputs and Path B, 04 plan inputs and continuation, 06 branches and capsules)` |
+| S11-4 | `8fcd628c511bce81b11543feba78869bed4e1b47` | `test(ai-native): S11 wave 1 lanes (control-api, PostgreSQL, worker, frontend)` |
+| S11-5 | `4fd147ee9be620765a613711f5c589aadc777155` | `docs(ai-native): S11 CL-01 baseline, ownership remap and wave 1 commit plan` |
+| S11-6 | `2601281c57faf8b8289d13e6b1db9db0e8812653` | `feat(ai-native): S11 wave 2 control-api (RAG coverage, packs, context ledger, provider boundary, ops metrics, readers, fair share)` |
+| S11-7 | `c1b1899f97d1e0229e0079e0f325cef7946dc670` | `feat(ai-native): S11 wave 2 worker cutoff rule and contracts (evals, consumer fixtures, continuation samples)` |
+| S11-8 | `03d2a0b0cc3c03222fd087e6aa5f6a8d9f6aa4be` | `feat(ai-native): S11 wave 2 frontend (05 evidence view helpers, 04 contract pins state, branch re-reads)` |
+| S11-9 | `18d15e6282462abe5f71d9c46a2a2d81caa55318` | `test(ai-native): S11 wave 2 lanes (control-api, PostgreSQL, journeys, worker, frontend)` |
+| S11-10 | `ae716bbe13c8cee657731790eb1fbd734439419f` | `docs(ai-native): S11 wave 2 RAG coverage, context policy, provider kit, dev cell, journeys, ops, upstream proposals` |
+| S11-11 | `b75dbf3a9a90dae4d250908ab75e769aaeeb8829` | `feat(ai-native): S11 wave 3 control-api (evidence cache, attachments, ops metrics read, write counter, own-pins fix)` |
+| S11-12 | `be04d7a602cc2ee6a568afab603c8227078e63c6` | `feat(ai-native): S11 wave 3 contracts (openapi, d.ts, continuation sample, snapshot)` |
+| S11-13 | `5284ea8eb51a7ad8c180c1ea267ff6551dfef370` | `feat(ai-native): S11 wave 3 frontend (no-op sweep, entry resolver, scope banner, 04 / 05 / 06 surfaces)` |
+| S11-14 | `834c3172510f7ff94c6c009d6b890f7cd9f6ebdf` | `test(ai-native): S11 wave 3 lanes (control-api, PostgreSQL, frontend, strict browser lane)` |
+| S11-15 | `839e2f0283c8bdb7c9812a8618380dddff67deaa` | `docs(ai-native): S11 wave 3 acceptance CA-01..24, CA-23 regression plan, coverage generator` |
+| S11-16 | `6d5b18c13d8cf0ef0fd8a92ba64b1de29ddf7cb8` | `feat(ai-native): S11 wave 4 control-api (brief revisions, baseline comparability, effort level, membership stop)` |
+| S11-17 | `a88ba494304d6d5350c5e343a3f1cde0e5dc5bc7` | `feat(ai-native): S11 wave 4 contracts (openapi, d.ts, brief and baseline samples, snapshot)` |
+| S11-18 | `2025d9f22d9ef6393daccfce20ae04f4ef8929e8` | `feat(ai-native): S11 wave 4 frontend (01 Edit brief, 05 Compare with baseline, Context level row)` |
+| S11-19 | `cb9577f9995f7eb4d91663835aef0eed89ed5911` | `test(ai-native): S11 wave 4 lanes (control-api, PostgreSQL, frontend, strict browser lane)` |
+| S11-20 | `2de007c4df8144f12c8db93ec42f1a84e9e382ea` | `docs(ai-native): S11 close-out (hand-off to Bobby pre-provider, registers, CA-23 result, strict-lane receipts)` |
+| S11-21 | `b621d17eacdaa9578d9db6c693dc1dcac722e4b3` | `docs(ai-native): S11 record the push and the Draft PR route` |
+| S11-22 | `ac1930768b92b3e3f2efc99e99d86f67fc99b41a` | `fix(ai-native): S11 wave 5 control-api audit fixes (read_report, question expiry, diagnose, alpha context, guards)` |
+| S11-23 | `c0dee5e7d558263bd60947f66e67eb88492852f3` | `fix(ai-native): S11 wave 5 worker, contracts and bridge candidate fixtures` |
+| S11-24 | `5c9ac3456242e30967f72e399785dd52c3ee3e6a` | `fix(ai-native): S11 wave 5 frontend (server-driven actions, typed counts, check states, expired cards)` |
+| S11-25 | `322f13085b1aa6bb37368382c086c061f2966936` | `test(ai-native): S11 wave 5 lanes (control-api, PostgreSQL, worker, frontend, strict browser lane)` |
+| S11-26 | HANDOFF_HEAD | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` |
+| S11-27 | this commit (the SHA record; branch head after S11) | `docs(ai-native): S11 record the wave-5 heads` |
+
+The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

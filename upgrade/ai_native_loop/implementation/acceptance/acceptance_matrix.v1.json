@@ -4919,7 +4919,7 @@
    },
    "notes": [
     "A1 walker steps are the lane's own step list, not mapped one to one onto the ACC step count; 0 unhandled requests, zod 0 failures, clean console",
-    "cutoff refusal and retrospective switch have no typed refusal, action or field in the contract (Backend request BR-112 @codex); VS-G stays partial without both",
+    "cutoff refusal and retrospective switch exist since S11-B4 + S11-C1 (BR-112 CLOSED): typed refusal AI_NATIVE_ANALYSIS_CUTOFF_REFUSED and POST sessions/{id}/evaluation-scope/retrospective; VS-G stays partial only for its real steps (BR-66)",
     "S11-Q1: a retrospective switch reaches one session only; a branch of a switched parent carries RETROSPECTIVE (fixture, memory); PostgreSQL variant NOT_RUN on the Mac"
    ]
   },
@@ -6334,7 +6334,7 @@
     },
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-readers-2.spec.ts::REAL report: a 409 NOT_READY is a pending absence, a 404 is READ_NOT_READABLE",
+     "ref": "apps/control-api/test/ai-native-readers-2.spec.ts::REAL report: a 409 NOT_READY is a pending absence, a 404 is NOT_READABLE (reader read directly; the tool refuses a REAL reader)",
      "mapping": "REPORT IMPL:ACCEPTANCE_UPDATE_ANX02.md:22"
     },
     {
@@ -7489,7 +7489,7 @@
     "BR-04"
    ],
    "notes": [
-    "S11-Q1 DEFECT Q1-D1 (open, T): a contract read presents another person's preview pins as the reader's user_selected; never a PASS of this row"
+    "S11-Q1 defect Q1-D1 fixed by the lead in wave 3 (AN/authoring/preview.service.ts latestPins counts the reader's own previews only, F15-29); probe ai-native-s11-q1.spec.ts:305 is a plain it; S11-F2 adds the 03 Inputs walker s11f2-inputs (strict lane, PASS · fixture)"
    ]
   },
   {

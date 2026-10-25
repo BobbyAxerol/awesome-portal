@@ -235,4 +235,3 @@ No item uses `P_CONTRACT_DEPENDENCY` as its primary category: every provider nee
 5. Tools envelope: new id AN-BE-14 or a sub-item of AN-BE-09?
 6. Is non-admin run cancel wanted for AI Native users, given the SNAP cancel is ADMIN-only? See row A.
 7. Will G1 source read and G3 shared admission get BR ids in INTEGRATION_GAPS, or are they already covered upstream?
-

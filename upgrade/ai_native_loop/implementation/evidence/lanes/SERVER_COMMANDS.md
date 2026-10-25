@@ -7,7 +7,7 @@ Scope: the same lanes as the Mac receipts in this folder, on the server checkout
 Variables used below (set by the lead in the shell):
 
 ```bash
-export REPO=/home/thanhvuong/awesome-primus-portal        # server checkout of the S9 tree
+export REPO=<server checkout>        # server checkout of the S9 tree
 export CELL='postgres://<user>:<password>@127.0.0.1:55432' # test cell, a role allowed to CREATE DATABASE / CREATE ROLE
 export RUN_ID=s9q2_$(date -u +%Y%m%d%H%M%S)
 export OUT=$REPO/tmp/s9q2-server                          # raw logs, not committed

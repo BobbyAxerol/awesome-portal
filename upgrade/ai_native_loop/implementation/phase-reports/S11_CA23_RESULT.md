@@ -1,6 +1,6 @@
 # S11 · CA-23 regression result (server, same environment)
 
-status: RUN by the lead on primus-research, 2026-10-25 (`RUN_ID s11ca23_20261025010609`), following `S11_CA23_REGRESSION_PLAN.md` steps 0–6 and 8 with one change: raw output in `~/s11tmp/ca23` (outside the repository). Node v20.20.2, Python 3.10.12, test cell `127.0.0.1:55432` only, three fresh databases created and dropped. Baseline `5939a3a5f654b54763207bcfa9b95c3cd8dd161c` (S11 start), candidate `839e2f0283c8bdb7c9812a8618380dddff67deaa` (wave 3 head; F1 lands after this run).
+status: RUN by the lead on primus-research, 2026-10-25 (`RUN_ID s11ca23_20261025010609`), following `S11_CA23_REGRESSION_PLAN.md` steps 0–6 and 8 with one change: raw output in `<server scratch>/ca23` (outside the repository). Node v20.20.2, Python 3.10.12, test cell `127.0.0.1:55432` only, three fresh databases created and dropped. Baseline `5939a3a5f654b54763207bcfa9b95c3cd8dd161c` (S11 start), candidate `839e2f0283c8bdb7c9812a8618380dddff67deaa` (wave 3 head; F1 lands after this run).
 
 | Step | Check | Result |
 |---|---|---|

@@ -1,11 +1,14 @@
 # BACKUP_RESTORE_DRILL_BR110 · ai_native schema backup / restore drill runbook (S11-C3)
 
 ```text
-status:     PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25)
+status:     PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25) · counts recounted statically by S11-D3 at migration 170
 authority:  IMPL INTEGRATION_GAPS BR-110 ; A: §7.1 vận hành ; S9-D1 runbook
-schema:     ai_native · 67 tables · 21 functions (all schema-qualified ai_native.*) · 50 BEFORE INSERT guard triggers · 55 BEFORE UPDATE OR DELETE append-only triggers
-            (counted from apps/control-api/migrations/*ai-native*.sql, 18 files, up to 1723680000162)
-outside:    53 FKs → public.workspaces, 1 FK → public.portal_users ; 30 GRANT … TO portal_research_runtime ; no CREATE EXTENSION
+schema:     ai_native · 69 tables · 25 functions (all schema-qualified ai_native.*) · 116 triggers = 54 BEFORE INSERT guards + 57 BEFORE UPDATE OR DELETE append-only
+            + 2 BEFORE UPDATE (reservation release, command lease) + 3 BEFORE DELETE (no-delete guards)
+            (static count of CREATE TABLE / FUNCTION / TRIGGER in the up sections of apps/control-api/migrations/*ai-native*.sql, 24 files 145…170, 165 and 168 unused;
+            S11-C3 counted 67 / 21 / 105 at 162 and left out the 5 single-event triggers, which the step 1 query counts; since 162: 163 +1 function, 164 +1 table +1 trigger,
+            167 +1 table +1 function +2 triggers, 169 none, 170 +2 functions +3 triggers)
+outside:    55 FKs → public.workspaces, 1 FK → public.portal_users ; 33 GRANT … TO portal_research_runtime (169 adds a column UPDATE grant) ; no CREATE EXTENSION
 ```
 
 This is a drill: dump the schema, restore it into a **disposable** database, and prove the copy matches. It never restores over a live database. A real disaster restore is a separate, owner-approved procedure.
@@ -24,9 +27,9 @@ This is a drill: dump the schema, restore it into a **disposable** database, and
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT format('SELECT %L AS t, count(*) FROM ai_native.%I', tablename, tablename) FROM pg_tables WHERE schemaname = 'ai_native' ORDER BY 1 \gexec
 COMMIT;
-SELECT count(*) FROM pg_tables WHERE schemaname = 'ai_native';                                   -- expect 67
+SELECT count(*) FROM pg_tables WHERE schemaname = 'ai_native';                                   -- expect 69
 SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
- WHERE n.nspname = 'ai_native' AND NOT t.tgisinternal;                                           -- expect 105
+ WHERE n.nspname = 'ai_native' AND NOT t.tgisinternal;                                           -- expect 116 (static count; confirm on the drill DB)
 SELECT name, run_on FROM pgmigrations WHERE name LIKE '%ai-native%' ORDER BY run_on;             -- node-pg-migrate ledger
 ```
 
@@ -36,17 +39,17 @@ Save the output as `before.txt`. It holds counts only, no row content.
 
 ```bash
 pg_dump "$SRC_DSN" -n ai_native -Fc --no-owner --no-privileges -f ai_native_$(date -u +%Y%m%dT%H%M%SZ).dump
-pg_restore -l ai_native_*.dump | grep -c 'TABLE DATA'                                            # expect 67
+pg_restore -l ai_native_*.dump | grep -c 'TABLE DATA'                                            # expect 69
 sha256sum ai_native_*.dump > ai_native.dump.sha256
 ```
 
-- `-n ai_native` dumps the schema, its 21 functions, triggers, policies and data. It does **not** dump `public.workspaces`, `public.portal_users` or the `pgmigrations` ledger rows.
+- `-n ai_native` dumps the schema, its 25 functions, triggers, policies and data. It does **not** dump `public.workspaces`, `public.portal_users` or the `pgmigrations` ledger rows.
 - Ownership and grants are left out on purpose: the drill target re-grants them in step 4.
 - The dump contains workspace data (messages, drafts, receipts). Treat it as secret: keep it on the operator host, encrypt it at rest, and delete it after the drill.
 
 ## 3. Restore into the disposable target
 
-The 54 cross-schema FKs need their referenced rows. Run the steps in this order:
+The 56 cross-schema FKs need their referenced rows. Run the steps in this order:
 
 ```bash
 # 3a. the referenced public tables (structure + the rows the FKs point at), from the same source
@@ -58,7 +61,7 @@ psql "$DRILL_DSN" -c "DO \$\$ BEGIN CREATE ROLE portal_research_runtime NOLOGIN;
 pg_restore -d "$DRILL_DSN" --no-owner --no-privileges --disable-triggers --exit-on-error ai_native_*.dump
 ```
 
-- **Why `--disable-triggers`:** the 50 BEFORE INSERT guards check cross-row invariants at insert time, and the restore order is not the order the application wrote in.
+- **Why `--disable-triggers`:** the 54 BEFORE INSERT guards check cross-row invariants at insert time, and the restore order is not the order the application wrote in.
 - It needs a superuser. Without one, the restore fails loudly (`--exit-on-error`); it never half-loads.
 - Triggers are re-enabled when the restore finishes.
 

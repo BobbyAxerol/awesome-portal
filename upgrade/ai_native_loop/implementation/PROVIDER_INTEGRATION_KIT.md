@@ -1,6 +1,6 @@
 # Provider integration kit (addendum A: §5.5) · S11-C2
 
-Audience: Bobby (provider owner, lane P). This kit is everything the Portal consumer side already does, so that a real adapter plugs in by registration and configuration only. It adds no vendor, no key, no transport and no network call. Paths are relative to `apps/control-api/src/ai-native/` (`AN/`) unless they start with `apps/` or `packages/`. Line numbers come from the S11-C2 tree (`sb_s11_c2`, base 4fd147ee plus C2).
+Audience: Bobby (provider owner, lane P). This kit is everything the Portal consumer side already does, so that a real adapter plugs in by registration and configuration only. It adds no vendor, no key, no transport and no network call. Paths are relative to `apps/control-api/src/ai-native/` (`AN/`) unless they start with `apps/` or `packages/`. Line numbers come from the S11-C2 tree (`sb_s11_c2`, base 4fd147ee plus C2), re-checked on the wave-5 merged tree (K1 + K2 + K3 + F2 over b621d17e) for the lines that moved (S11-D3); S11-K4 touched none of the files cited here.
 
 Status words follow A: §10.1. `PASS · test adapter` means scripted model events through the real gateway and services. `PASS · fixture` means the evidence comes from the labelled fixture reader. `PASS · live bridge (unscripted checks only)` is the only kind of live PASS the smoke runner can give. Real-provider qualification stays NOT_RUN and belongs to P.
 
@@ -23,7 +23,7 @@ The orchestrator rules are written down once, in `AN/provider/orchestration.ts:3
 - a provider retry never re-runs a side effect
 - Stop = `NONE_MODEL_TURN_ONLY`
 
-A capability document with any other `exchange_loop_mode` is contract-incompatible (`exchangeLoopIncompatibility`, line 52). It is checked in `AN/provider/validating-bridge.ts:129`, projected as a typed absence, and never admitted.
+A capability document with any other `exchange_loop_mode` is contract-incompatible (`exchangeLoopIncompatibility`, line 52). It is checked in `AN/provider/validating-bridge.ts:138`, projected as a typed absence, and never admitted.
 
 ## 2. Registration point
 
@@ -34,7 +34,7 @@ import { AI_NATIVE_PROVIDER_ADAPTERS } from "./bridge/provider/adapter.module";
 ...AI_NATIVE_PROVIDER_ADAPTERS,            // inside AI_NATIVE_PROVIDERS
 ```
 
-The factory is `providerBridge(config, adapter, s7)` at `AN/ai-native.module.ts:555`. With `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true` it wraps your adapter in `ValidatingBridge` with origin `ADAPTER`. Every capability document, event, error and ack is validated at that boundary. A violation closes the attempt typed (`CAPABILITY_UNSUPPORTED`, `TIMEOUT` / `RECONCILE`), and nothing reaches the services unchecked.
+The factory is `providerBridge(config, adapter, s7)` at `AN/ai-native.module.ts:585`. With `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true` it wraps your adapter in `ValidatingBridge` with origin `ADAPTER`. Every capability document, event, error and ack is validated at that boundary. A violation closes the attempt typed (`CAPABILITY_UNSUPPORTED`, `TIMEOUT` / `RECONCILE`), and nothing reaches the services unchecked.
 
 ## 3. Configuration (three modes)
 
@@ -42,7 +42,7 @@ The factory is `providerBridge(config, adapter, s7)` at `AN/ai-native.module.ts:
 |---|---|---|
 | Provider off (default) | `FEATURE_AI_NATIVE_PROVIDER=false` | The S7 path, byte-identical to 5939a3a5 (flag-off spec rows, DX-300). No binding and no invalidation row, even for `AUTH_REVOKED`. |
 | Test | `FEATURE_AI_NATIVE_PROVIDER=true`, `FEATURE_AI_NATIVE_FIXTURE_BRIDGE=true` (or the conformance harness with `ProviderTestAdapter`) | Fixture or test adapter. The built-in egress rule admits the `TEST_ADAPTER` runtime label only. |
-| Live | `FEATURE_AI_NATIVE_PROVIDER=true`, `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true`, `FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false` (the two bridges are mutually exclusive, `config.ts:645`), `AI_NATIVE_EGRESS_POLICY=<policy JSON>`, optional `AI_NATIVE_DEFAULT_MODEL_PROFILE`, `AI_NATIVE_CAPABILITY_TTL_MS` (1 000–3 600 000, default 60 000), `AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS` (default 15 000) | Your adapter behind `ValidatingBridge`. |
+| Live | `FEATURE_AI_NATIVE_PROVIDER=true`, `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true`, `FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false` (the two bridges are mutually exclusive, `config.ts:648`), `AI_NATIVE_EGRESS_POLICY=<policy JSON>`, optional `AI_NATIVE_DEFAULT_MODEL_PROFILE`, `AI_NATIVE_CAPABILITY_TTL_MS` (1 000–3 600 000, default 60 000), `AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS` (default 15 000) | Your adapter behind `ValidatingBridge`. |
 
 Egress policy shape (BR-97). With no rule matching a `REAL_PROVIDER` profile, nothing leaves the workspace:
 
@@ -53,12 +53,16 @@ Egress policy shape (BR-97). With no rule matching a `REAL_PROVIDER` profile, no
 
 There is one verdict for every send path: `egressSendVerdict` (`AN/provider/egress.ts:174`). It runs gate 1, policy not configured; then gate 2, class `DENIED`; then gate 3, consent required. `EgressPolicy.configuredFor` (`egress.ts:110`) is true for `TEST_ADAPTER` and true for `REAL_PROVIDER` only when a rule matches. The paths that apply the verdict:
 
-- Attempt start: `AN/provider/gateway-hooks.ts:126` `prepare`. A real profile without a rule is never admitted: no binding and no `startTurn`.
-- Each tool: `gateway-hooks.ts:211` `checkTool`. Refused as `EGRESS_POLICY_DENIED`, nothing dispatched.
-- Tool results before `submitToolResults`: `gateway-hooks.ts:243` `checkResults`, from `AN/gateway/agent-gateway.ts:1029`. A consent revoked after the tool ran cancels the model turn by `POLICY`; nothing is submitted.
+- Attempt start: `AN/provider/gateway-hooks.ts:127` `prepare`. A real profile without a rule is never admitted: no binding and no `startTurn`.
+- Each tool: `gateway-hooks.ts:216` `checkTool`. Refused as `EGRESS_POLICY_DENIED`, nothing dispatched.
+- Tool results before `submitToolResults`: `gateway-hooks.ts:248` `checkResults`, from `AN/gateway/agent-gateway.ts:1099`. A consent revoked after the tool ran cancels the model turn by `POLICY`; nothing is submitted.
 - Content pull: `AN/provider/materialize/materializer.service.ts` `checkEgress`. The refusal is `EGRESS_POLICY_DENIED` "nothing was returned".
 - Capsule export to a provider: `AN/capsules/capsules.service.ts` `refuseEgress`. It stops at `EGRESS_DENIED` before the class rule.
 - Review: reviews go through the same generic model-turn port, so the same gates apply (scenario S13).
+
+With no rule for a `REAL_PROVIDER` profile, the capability read marks it `EGRESS_NOT_ADMITTED`, the session snapshot does not offer `conversation.send` (or the other send actions): `enabled: false`, `AI_NATIVE_REASON_PROVIDER_NOT_ADMITTED`, detail `no egress policy is configured for <profile>; nothing may leave the workspace` (S11-K3, C-L5). `prepare` re-checks and refuses `EGRESS_POLICY_DENIED` with the not-configured sentence; no binding, no `startTurn`. The snapshot judges from the last capability read of the process (no bridge call in a GET); before any read the send stays offered and `prepare` decides.
+
+Shared invalidation key (S11-K3, C-L6): the key of (workspace, actor) is `<row count>:<greatest invalidation_id>` of `ai_native.provider_cache_invalidations` (append-only, no DELETE grant), so a row stamped by a replica whose clock is behind still changes it. Migration 170 adds a target guard: a named session belongs to the row's workspace and a named attempt to that session.
 
 ## 4. Request, event and error examples (canonical fixtures, do not fork)
 
@@ -72,7 +76,7 @@ Directory: `packages/contracts/ai-native/bridge/` (schemas `*.v1.json`) and `fix
 
 ## 5. Callback lifecycle and content pull / push
 
-1. Capability read. `AiNativeCapabilityService.read(ws, actor)` (`AN/provider/capability.service.ts:149`) calls `getCapabilities` with the resolver's handle or `"default"`. The result is cached per actor with an explicit TTL (`AI_NATIVE_CAPABILITY_TTL_MS`), a bound (`CAPABILITY_CACHE_MAX_ENTRIES` = 1 024, oldest dropped first) and a shared invalidation key: the newest `ai_native.provider_cache_invalidations` row (migration 164). Another instance that sees a newer key reads again before its TTL. If the key cannot be read, the cache is bypassed (fail-safe).
+1. Capability read. `AiNativeCapabilityService.read(ws, actor)` (`AN/provider/capability.service.ts:168`) calls `getCapabilities` with the resolver's handle or `"default"`. The result is cached per actor with an explicit TTL (`AI_NATIVE_CAPABILITY_TTL_MS`), a bound (`CAPABILITY_CACHE_MAX_ENTRIES` = 1 024, oldest dropped first) and a shared invalidation key over `ai_native.provider_cache_invalidations` (migration 164; `<row count>:<greatest invalidation_id>` since S11-K3, §3). Another instance that sees a newer key reads again before its TTL. If the key cannot be read, the cache is bypassed (fail-safe).
 2. Attempt start. `prepare` writes one binding (`provider_attempt_bindings`, `acx_…`) before `startTurn`; the identity and receipt are persisted before dependent work (A: §5.4). A binding whose actor or workspace differs from the session's is an identity change (BR-100): the attempt is cancelled or failed with `PROVIDER_ACTOR_MISMATCH`, and an `IDENTITY_CHANGED` invalidation row is written for both actors.
 3. Stream. Events are validated and persisted in sequence. Duplicates at or below `bridge_last_sequence` are no-ops; a differing repeat closes the attempt `TIMEOUT` / `RECONCILE`. Unknown events become `CAPABILITY_UNSUPPORTED`.
 4. Tools. The gateway runs every tool through one gate: membership, then catalog / mode / task kind / schema, then flags, then egress. A TOOL_RESULT checkpoint is committed before anything is submitted. A retry reuses an earlier attempt's receipt (`dispatched: false`, `reused_checkpoint_id`) and never runs the tool again.
@@ -117,12 +121,40 @@ AI_NATIVE_EGRESS_POLICY='<policy JSON>' \
 node dist/ai-native/provider/conformance/smoke.cli.js
 ```
 
-The bridge module must export either `createSmokeBridge(): AgentBridgePort`, or `AI_NATIVE_PROVIDER_ADAPTERS` binding `AI_NATIVE_PROVIDER_ADAPTER` with a `useValue`, a `useFactory` without `inject`, or a `useClass` with a zero-argument constructor. Anything else is reported, never guessed. The exit code is 0 when no row FAILed.
+The bridge module must export either `createSmokeBridge(): AgentBridgePort`, or `AI_NATIVE_PROVIDER_ADAPTERS` binding `AI_NATIVE_PROVIDER_ADAPTER` with a `useValue`, a `useFactory` without `inject`, or a `useClass` with a zero-argument constructor. Anything else is reported, never guessed. The loader is `loadSmokeBridge` (`smoke.cli.ts`); the benchmark provider lane uses the same loader.
+
+Live-capable, unscripted checks (S11-K3, CA-22). Switch them on by configuration only:
+
+| Setting | Meaning |
+|---|---|
+| `AI_NATIVE_SMOKE_LIVE_CHECKS` | `all`, or a comma list of `capability`, `usage`, `cache`, `auth` (or the ids `L1_CAPABILITY_READ`, `L2_USAGE_RECEIPT`, `L3_CACHE_RECEIPT`, `L4_AUTH_REVOKED`); unknown names are listed and ignored |
+| `AI_NATIVE_SMOKE_REVOKED_CONNECTION_REF` | a connection handle your adapter reports revoked (L4 only; a handle, never a secret) |
+| `AI_NATIVE_SMOKE_LIVE_PROMPT` | the one short prompt L2 / L3 send (default `Reply with one short sentence.`) |
+
+| Check | What it reads from your adapter (no scripted event) |
+|---|---|
+| L1 capability read | a document with no absence; contract compatible (major 1, `STEPWISE_CONTINUATION`); no auto-approved tool; a real profile admitted only with an egress rule naming it; the public projection passes its schema and carries no connection handle |
+| L2 usage receipt shape | one short turn completes; every `usage.updated` receipt passes `usage_receipt.v1`; an unknown count is `null` with basis `UNKNOWN`, never a number; `input_total = ordinary + read + write` when all are known; write = sum of buckets; revisions only grow; the session usage equals the latest revision of each provider request (no double count) |
+| L3 cache receipt shape | each FINAL receipt's `cache_outcome` agrees with its quantities and basis, with the profile's declared `cache.support` / `usage_reporting`, and its `mapping_version` with the profile's |
+| L4 revoked connection | the capability read with the revoked handle is typed; the attempt ends FAILED or CANCELLED; nothing is submitted; a `turn.failed AUTH_REVOKED` asks `RECONNECT_CONNECTION` with no fallback, invalidates every instance's cache and the retry is refused (`AI_NATIVE_TURN_NOT_RETRYABLE`); or the read is a typed absence and no `startTurn` is made |
+
+In the bridge lane the four rows are always listed: NOT_RUN with the reason when not switched on, when no module loads, or (L4) without a revoked handle. In the test adapter lane they run only when switched on, against the test adapter (`PASS · test adapter`, a self-test of the checks).
+
+Exit codes (`SMOKE_EXIT`, C-L7):
+
+| Code | Meaning |
+|---|---|
+| 0 | at least one row PASSed and none FAILed |
+| 1 | a row FAILed |
+| 2 | the runner itself threw |
+| 3 | nothing ran (PASS 0 · FAIL 0, e.g. every row NOT_RUN because no module loads); `--allow-not-run` turns this case into 0 |
 
 Expected outcomes:
-- Test adapter lane (run 2026-10-25 on the C2 tree): `totals: PASS 18 · FAIL 0 · NOT_RUN 0`. That is 17 `PASS · test adapter` and S02 `PASS · fixture`.
-- Bridge lane with no module: `bridge module not loadable …; scenarios NOT_RUN (BR-10)`, `PASS 0 · FAIL 0 · NOT_RUN 18`, exit 0.
-- Bridge lane with your module: S01 and S10 run with unscripted checks (`PASS · live bridge (unscripted checks only)` or FAIL). The other 16 rows are NOT_RUN with the reason "scripted model events need the test adapter (A: §5.3); live qualification is Bobby's (BR-10, BR-102)".
+- Test adapter lane: `totals: PASS 18 · FAIL 0 · NOT_RUN 0` (16 `PASS · test adapter`, S02 and S13 `PASS · fixture`), exit 0. With `AI_NATIVE_SMOKE_LIVE_CHECKS=all`: 22 rows PASS.
+- Bridge lane with no module: `bridge module not loadable …; scenarios NOT_RUN (BR-10)`, `PASS 0 · FAIL 0 · NOT_RUN 22` (18 scenarios + 4 live checks), exit 3 (0 with `--allow-not-run`).
+- Bridge lane with your module: S01 and S10 run with unscripted checks, the live checks you switched on run (`PASS · live bridge (unscripted checks only)` or FAIL); the other 16 scenarios are NOT_RUN with the reason "scripted model events need the test adapter (A: §5.3); live qualification is Bobby's (BR-10, BR-102)".
+
+Benchmark provider lane (`test/ai-native-benchmark.harness.ts` `providerLaneLive`): behind `AI_NATIVE_BENCH_BRIDGE=provider` and `AI_NATIVE_BENCH_BUDGET_APPROVED=1`, a module named by `AI_NATIVE_SMOKE_BRIDGE_MODULE` is loaded the same way and the live checks run (default all; `evidence: LIVE_UNSCRIPTED_CHECKS_ONLY`). No module → the S8 NOT_RUN `ADAPTER_NOT_REGISTERED`; an unloadable module → NOT_RUN `BRIDGE_MODULE_NOT_LOADABLE` with the loader's line.
 
 ## 8. What stays NOT_RUN (owner P unless stated)
 

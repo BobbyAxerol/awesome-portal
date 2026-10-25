@@ -9,7 +9,7 @@ Baseline `BASE=5939a3a5` (S11 start, pushed, pre-S11 code). Candidate `CAND` = t
 ## 0 · Variables and pre-flight (read-only)
 
 ```bash
-export REPO=/home/thanhvuong/awesome-primus-portal          # server checkout at the candidate head
+export REPO=<server checkout>          # server checkout at the candidate head
 export CELL='postgres://<user>:<password>@127.0.0.1:55432'   # test cell, a role allowed to CREATE DATABASE
 export BASE=5939a3a5f654b54763207bcfa9b95c3cd8dd161c
 export CAND=$(git -C "$REPO" rev-parse HEAD)

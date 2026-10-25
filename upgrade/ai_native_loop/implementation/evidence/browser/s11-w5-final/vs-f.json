@@ -1,0 +1,441 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-f@1280",
+      "journey": "vs-f",
+      "title": "VS-F · provider fails after a completed tool → reload keeps card and failure → Retry turn = one POST, no compute → Switch provider only while offered",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01 session, no task: Switch provider offered (admitted profiles only)",
+          "ms": 295,
+          "ok": true
+        },
+        {
+          "step": "F2 Send → while the task RUNS, Switch provider is not offered (server reason TASK_BUSY)",
+          "ms": 1330,
+          "ok": true
+        },
+        {
+          "step": "F3 tool completed (evidence card), then PROVIDER_UNAVAILABLE: one recover card (not also the provider card) with one Retry turn, message kept",
+          "ms": 2170,
+          "ok": true
+        },
+        {
+          "step": "F4 reload: the evidence card, the failure and its single Retry are drawn again from the Activity read",
+          "ms": 128,
+          "ok": true
+        },
+        {
+          "step": "F5 Retry turn (double click) → one POST turns/:id/retry, no new message, no compute; the answer arrives, the card stays",
+          "ms": 2402,
+          "ok": true
+        },
+        {
+          "step": "F6 task done → Switch provider offered again → profile B → confirm (double click = one POST) → recorded, select unchanged until the snapshot says so",
+          "ms": 230,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "01 provider offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 provider failed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 12 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 failure after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 retried",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 switch recorded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "F2 timeline 0:note0:select1:snap1 1:note1:select0:snap2 2:note1:select0:snap2 3:note1:select0:snap2 4:note1:select0:snap2 5:note1:select0:snap2 6:note1:select0:snap2 7:note1:select0:snap2 8:note1:select0:snap2 9:note1:select0:snap2 10:note1:select0:snap2 11:note1:select0:snap2"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 68,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 9,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE provider/capabilities-two-admitted#aiNativeProviderCapabilitiesGetV1": 3,
+        "ENGINE turn receipt": 1,
+        "ENGINE event stream": 7,
+        "ENGINE turn retry receipt": 1,
+        "SAMPLE provider/preference-set#aiNativeSessionProviderSetV1 (session id re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/messages 202",
+        "POST /api/v1/quantbt/ai-native/turns/trn_azm6mn3pacuw6grxfyhu/retry 202",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/provider 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "vs-f@1440",
+      "journey": "vs-f",
+      "title": "VS-F · provider fails after a completed tool → reload keeps card and failure → Retry turn = one POST, no compute → Switch provider only while offered",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01 session, no task: Switch provider offered (admitted profiles only)",
+          "ms": 268,
+          "ok": true
+        },
+        {
+          "step": "F2 Send → while the task RUNS, Switch provider is not offered (server reason TASK_BUSY)",
+          "ms": 1330,
+          "ok": true
+        },
+        {
+          "step": "F3 tool completed (evidence card), then PROVIDER_UNAVAILABLE: one recover card (not also the provider card) with one Retry turn, message kept",
+          "ms": 2168,
+          "ok": true
+        },
+        {
+          "step": "F4 reload: the evidence card, the failure and its single Retry are drawn again from the Activity read",
+          "ms": 126,
+          "ok": true
+        },
+        {
+          "step": "F5 Retry turn (double click) → one POST turns/:id/retry, no new message, no compute; the answer arrives, the card stays",
+          "ms": 2393,
+          "ok": true
+        },
+        {
+          "step": "F6 task done → Switch provider offered again → profile B → confirm (double click = one POST) → recorded, select unchanged until the snapshot says so",
+          "ms": 228,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "01 provider offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 provider failed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 12 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 failure after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 retried",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 switch recorded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "F2 timeline 0:note0:select1:snap1 1:note1:select0:snap2 2:note1:select0:snap2 3:note1:select0:snap2 4:note1:select0:snap2 5:note1:select0:snap2 6:note1:select0:snap2 7:note1:select0:snap2 8:note1:select0:snap2 9:note1:select0:snap2 10:note1:select0:snap2 11:note1:select0:snap2"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 68,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 9,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE provider/capabilities-two-admitted#aiNativeProviderCapabilitiesGetV1": 3,
+        "ENGINE turn receipt": 1,
+        "ENGINE event stream": 7,
+        "ENGINE turn retry receipt": 1,
+        "SAMPLE provider/preference-set#aiNativeSessionProviderSetV1 (session id re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/messages 202",
+        "POST /api/v1/quantbt/ai-native/turns/trn_4d2mi4qlmrsz6bwsbxss/retry 202",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/provider 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "vs-f@1680",
+      "journey": "vs-f",
+      "title": "VS-F · provider fails after a completed tool → reload keeps card and failure → Retry turn = one POST, no compute → Switch provider only while offered",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01 session, no task: Switch provider offered (admitted profiles only)",
+          "ms": 285,
+          "ok": true
+        },
+        {
+          "step": "F2 Send → while the task RUNS, Switch provider is not offered (server reason TASK_BUSY)",
+          "ms": 1331,
+          "ok": true
+        },
+        {
+          "step": "F3 tool completed (evidence card), then PROVIDER_UNAVAILABLE: one recover card (not also the provider card) with one Retry turn, message kept",
+          "ms": 2169,
+          "ok": true
+        },
+        {
+          "step": "F4 reload: the evidence card, the failure and its single Retry are drawn again from the Activity read",
+          "ms": 130,
+          "ok": true
+        },
+        {
+          "step": "F5 Retry turn (double click) → one POST turns/:id/retry, no new message, no compute; the answer arrives, the card stays",
+          "ms": 2392,
+          "ok": true
+        },
+        {
+          "step": "F6 task done → Switch provider offered again → profile B → confirm (double click = one POST) → recorded, select unchanged until the snapshot says so",
+          "ms": 249,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "01 provider offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 provider failed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 12 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 failure after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 retried",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 switch recorded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "F2 timeline 0:note0:select1:snap1 1:note1:select0:snap2 2:note1:select0:snap2 3:note1:select0:snap2 4:note1:select0:snap2 5:note1:select0:snap2 6:note1:select0:snap2 7:note1:select0:snap2 8:note1:select0:snap2 9:note1:select0:snap2 10:note1:select0:snap2 11:note1:select0:snap2"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 68,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 9,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE provider/capabilities-two-admitted#aiNativeProviderCapabilitiesGetV1": 3,
+        "ENGINE turn receipt": 1,
+        "ENGINE event stream": 7,
+        "ENGINE turn retry receipt": 1,
+        "SAMPLE provider/preference-set#aiNativeSessionProviderSetV1 (session id re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/messages 202",
+        "POST /api/v1/quantbt/ai-native/turns/trn_r24i2hgulply6xbkf3js/retry 202",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/provider 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

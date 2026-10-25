@@ -1,0 +1,4 @@
+2026-10-25T07:18:03.118Z s11f2-inputs@1440 a11y PASS · fixture steps=3 zod=75/0 unhandled=0
+2026-10-25T07:27:39.383Z s11f2-inputs@1280 journey PASS · fixture steps=3 zod=75/0 unhandled=0
+2026-10-25T07:27:41.981Z s11f2-inputs@1440 journey PASS · fixture steps=3 zod=75/0 unhandled=0
+2026-10-25T07:27:44.595Z s11f2-inputs@1680 journey PASS · fixture steps=3 zod=75/0 unhandled=0

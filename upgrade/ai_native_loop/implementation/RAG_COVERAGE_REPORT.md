@@ -9,7 +9,7 @@ schema_version:    ai_native.rag_field_manifest.v1
 manifest:          quantbt_rag_field_manifest.json · sha256-16 b433b431840dbc9c · 12651 lines
 manifest_by:       tmp/ai-native-impl/tools/build_manifest.py (python3 -I, stdlib only) at 0.2.0; 0.3.0 adds evaluation_cases (S2-D1, DX-73, 2026-10-22), re-emitted with --keep-evaluation-cases
 generator:         tools/gen_coverage_report.py (python3 -I, stdlib only, deterministic)
-registry:          rag-coverage.v1.json · sha256-16 5aab796771ca9404 · field_set_digest sha256:caed3d691dafc27dd166f3e4f6737f0380f56b3e27d529a5d295426f0bca2001 (S11-E1, F5-07: tool map, typed states and group tools from code)
+registry:          rag-coverage.v1.json · sha256-16 7c288d54230b9cc7 · field_set_digest sha256:caed3d691dafc27dd166f3e4f6737f0380f56b3e27d529a5d295426f0bca2001 (S11-E1, F5-07: tool map, typed states and group tools from code)
 authority:         V11 §12.6 · §12.7 · §12.8 · §12.12 · §17.6 ; S2_COMMON.md DX-69…DX-76 ; QUANTBT_RAG_DATA_COVERAGE.md §3 §4 §5
 runtime:           NOT_RUN · no tool was called and no runtime receipt exists; every count is a catalog count
 ```
@@ -67,7 +67,7 @@ metric_vocabulary 19
 | execution_replay_native | `research.read_replay` | 1378 | 2 | 1376 | 0 | 0 | 2 | 1376 (99.7%) |
 | series_episodes | `research.read_series` | 271 | 2 | 263 | 0 | 0 | 8 | 263 (96.3%) |
 | compare_lineage | `research.read_compare`, `research.read_lineage` | 1159 | 0 | 1159 | 0 | 0 | 0 | 1159 (100.0%) |
-| reports_artifacts_metadata | `research.read_report`, `research.read_release_candidate` | 1851 | 0 | 1517 | 314 | 7 | 13 | 1583 (85.5%) |
+| reports_artifacts_metadata | `research.read_release_candidate` | 1851 | 0 | 1517 | 314 | 7 | 13 | 1583 (85.5%) |
 
 Groups without any field reachable by a tool: none (a group whose operations are all typed PROTECTED_PRODUCER or COMMAND_NOT_A_READ reads 0 here; section 3.1 names each state). Groups without a tool in the registry: none. `research.search_lexical` reads a derived per-workspace index (DX-71), not an upstream operation.
 
@@ -140,7 +140,7 @@ Groups without any field reachable by a tool: none (a group whose operations are
 | `researchReleaseCandidatePublicationGetV1` | 95 | reports_artifacts_metadata | PROTECTED_PRODUCER (release-candidate-publication.service takes a Portal user) |
 | `researchReleaseCandidatePublishV1` | 95 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
 | `researchReplayDetailGetV1` | 303 | execution_replay_native | `research.read_replay` |
-| `researchReportDetailGetV1` | 1350 | reports_artifacts_metadata | `research.read_report` |
+| `researchReportDetailGetV1` | 1350 | reports_artifacts_metadata | `research.read_report` · PROTECTED_PRODUCER (BR-21: ResearchReportService.read may repair a missing WFO report (a write); research.read_report answers REPORT_READ_HAS_SIDE_EFFECT until a side-effect-free readStored exists) |
 | `researchReportExportCreateV1` | 18 | reports_artifacts_metadata | COMMAND_NOT_A_READ (S2 never list) |
 | `researchReportExportDownloadGetV1` | 6 | reports_artifacts_metadata | PROTECTED_PRODUCER (binary export of a user command; no reader) |
 | `researchReportExportStatusGetV1` | 18 | reports_artifacts_metadata | PROTECTED_PRODUCER (follows researchReportExportCreateV1, a user command readers never call) |
@@ -321,7 +321,7 @@ Owner T thanhvuong, Q Bobby QuantBT/platform, P Bobby provider bridge (no P row:
 | execution_replay_native | `research.read_replay` | NOT_RUN | NOT_RUN | NOT_RUN | 1376/1380 |
 | series_episodes | `research.read_series` | NOT_RUN | NOT_RUN | NOT_RUN | 263/273 |
 | compare_lineage | `research.read_compare`, `research.read_lineage` | NOT_RUN | NOT_RUN | NOT_RUN | 1159/1159 |
-| reports_artifacts_metadata | `research.read_report`, `research.read_release_candidate` | NOT_RUN | NOT_RUN | NOT_RUN | 1583/1851 |
+| reports_artifacts_metadata | `research.read_release_candidate` | NOT_RUN | NOT_RUN | NOT_RUN | 233/1851 |
 
 A cell leaves `NOT_RUN` only with a Start Receipt and a real runtime `READ_RECEIPT` (V11 §3.1, DX-70); fixture receipts (`source_kind: FIXTURE`) never fill it.
 
@@ -469,31 +469,31 @@ A cell leaves `NOT_RUN` only with a Start Receipt and a real runtime `READ_RECEI
 | `run_library_progress.progress.ProgressStreamEvent.read.native_execution.funding.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'null', 'string']; field_type set to the highest-priority branch |
 | `run_library_progress.progress.ProgressStreamEvent.read.native_execution.funding.total` | anyOf/oneOf with distinct non-null types ['decimal_string', 'null', 'string']; field_type set to the highest-priority branch |
 | `run_library_progress.progress.researchProgressStreamV1.200.event-stream.body` | opaque response body (csv/sse text/untyped object); typed per SSE event schema or export kind elsewhere, body itself not field-typed |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.causality_claim.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.chronological_claim.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.execution_contract.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.holdout.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.oos_used_for_selection.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.runtime_authority.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
-| `evidence_claims.current-source.Evidence|LaneNotApplicable.claim.validation_claim.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.causality_claim.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.chronological_claim.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.execution_contract.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.holdout.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.oos_used_for_selection.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.runtime_authority.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
+| `evidence_claims.current-source.Evidence\|LaneNotApplicable.claim.validation_claim.value` | anyOf/oneOf with distinct non-null types ['boolean', 'string']; field_type set to the highest-priority branch |
 | `evidence_claims.evidence.EvidenceHub.core.native_execution.fees.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'null', 'string']; field_type set to the highest-priority branch |
 | `evidence_claims.evidence.EvidenceHub.core.native_execution.fees.total` | anyOf/oneOf with distinct non-null types ['decimal_string', 'null', 'string']; field_type set to the highest-priority branch |
 | `evidence_claims.evidence.EvidenceHub.core.native_execution.funding.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'null', 'string']; field_type set to the highest-priority branch |
 | `evidence_claims.evidence.EvidenceHub.core.native_execution.funding.total` | anyOf/oneOf with distinct non-null types ['decimal_string', 'null', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.availability.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.fold_plan.folds` | anyOf/oneOf with distinct non-null types ['array', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.embargo_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.inner_folds.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.inner_min_folds.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.label_horizon_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.oos_used_for_selection.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.purge_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.warmup_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.guards.warmup_policy.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
-| `split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.lane.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.availability.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.fold_plan.folds` | anyOf/oneOf with distinct non-null types ['array', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.embargo_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.inner_folds.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.inner_min_folds.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.label_horizon_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.oos_used_for_selection.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.purge_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.warmup_bars.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.guards.warmup_policy.value` | anyOf/oneOf with distinct non-null types ['boolean', 'integer', 'string']; field_type set to the highest-priority branch |
+| `split_folds.current-source.Split\|LaneNotApplicable\|SplitTerminalAbsence.lane.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'string']; field_type set to the highest-priority branch |
 | `split_folds.split.SplitDetail.windows.warmup.bars` | anyOf/oneOf with distinct non-null types ['enum', 'integer']; field_type set to the highest-priority branch |
 | `split_folds.split.SplitDetail.windows.warmup.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'string']; field_type set to the highest-priority branch |
-| `search_trials.current-source.Search|LaneNotApplicable.sampler_evidence.execution_trace.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'null', 'string']; field_type set to the highest-priority branch |
+| `search_trials.current-source.Search\|LaneNotApplicable.sampler_evidence.execution_trace.reason_code` | anyOf/oneOf with distinct non-null types ['enum', 'null', 'string']; field_type set to the highest-priority branch |
 | `search_trials.search.SearchDetail.imported_alpha.parameters[*].value` | anyOf/oneOf with distinct non-null types ['boolean', 'number', 'string']; field_type set to the highest-priority branch |
 | `freeze_selection.freeze.FreezeDetail.imported_alpha.parameters[*].value` | anyOf/oneOf with distinct non-null types ['boolean', 'number', 'string']; field_type set to the highest-priority branch |
 | `execution_replay_native.child-audit-companion.Page.counts.returned` | anyOf/oneOf with distinct non-null types ['enum', 'integer']; field_type set to the highest-priority branch |
