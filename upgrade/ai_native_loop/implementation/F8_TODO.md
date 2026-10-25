@@ -29,3 +29,16 @@ Status corrections for rows closed or re-routed by S10; the rows above are not r
 - amend F8-05 · **CLOSED · S6 (pinned in S10-B1)** · experiment `ordinal` already published; same pin test; FE `Experiment #n`, `null` → `ordinal not published` (S10-A1)
 - amend F8-06 · **CLOSED · S10-A1** · `EXPERIMENT_PLAN` cards folded once per tool call and drawn on 04; tests `verifyProbe.test.tsx`, `s10Followups.test.tsx`
 - amend F8-14 · **CLOSED · S10-B1 (BR-68)** · experiment and command subjects on `snapshot.invalidated`; test `ai-native-s10-b1.spec.ts` "BR-68"; residual F14-05
+
+## S11 amendments (append-only, 2026-10-25, S11 closeout CL-08)
+
+Status corrections for rows S11 closed, re-homed (DX-299, `phase-reports/S11_REMAP.md`) or kept open; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Owner class in the status: `T`, `Q · PROPOSAL` (consumer done, protected producer change in `UPSTREAM_PROPOSALS.md`), `Q · Q-ACCESS` (Bobby grants a privilege, service, host, install or policy value), `P` (provider-native). Commits: wave 1 `b3a562a1..4fd147ee`, wave 2 `2601281c..ae716bbe`, wave 3 `b75dbf3a..839e2f02`. Receipts: `phase-reports/S11_CLOSEOUT.md`.
+
+- amend F8-01 · **CLOSED · S11-B5 (BR-71)** · person-typed windows, pins and seed reach READY_TO_APPROVE through compile alone; 04 plan-inputs form; tests `apps/control-api/test/ai-native-s11-b5.spec.ts` "S11-B5 · BR-71 person-typed probe windows…", `s11B5.test.tsx` "plan inputs"; e2e `PENDING F1` (F15-24); waves 1 and 3
+- amend F8-07 · **OPEN · Q · PROPOSAL (BR-69)** · fixtures listed NOT_PUBLISHED in the S11-C4 index; publication is the producer's (`UPSTREAM_PROPOSALS.md` §1)
+- amend F8-08 · **OPEN · Q · PROPOSAL (BR-70)** · `create(…, { signal })` proposed (`UPSTREAM_PROPOSALS.md` §5); S11-B5 timeout row pins the safe behaviour
+- amend F8-09 · **NOT_RUN · Q · Q-ACCESS (BR-66)** · real dispatch needs a cell with an ADMIN identity and the five research flags; S11-C3 journey B: 1 / 0 / 7, live steps BLOCKED `Q_ACCESS`
+- amend F8-10 · **CLOSED IN SCOPE · S11-B5 (BR-63 AI side)** · bounded stranded sweep, one OUTCOME_UNKNOWN `STRANDED_REPLAY_WINDOW_CLOSED` row under the command lock, reconcile UNKNOWN `LOOKUP_UNAVAILABLE_BR14`, retry never creates (DX-S11-B5-4); tests `ai-native-s11-b5.spec.ts` "S11-B5 · F8-10 stranded intents…" (6), `s11B5.test.tsx` "F8-10"; producer lookup stays BR-14 / BR-63 (Q · PROPOSAL); wave 1
+- amend F8-11 · **OPEN · Q · PROPOSAL (BR-64)** · actor-scoped service entries proposed (`UPSTREAM_PROPOSALS.md` §5)
+- amend F8-12 · **OPEN · Q · PROPOSAL (BR-65)** · run-setup composition as a service proposed (`UPSTREAM_PROPOSALS.md` §5)
+- amend F8-13 · **OPEN · Q · PROPOSAL (BR-67)** · keep the native intent-conflict code (`UPSTREAM_PROPOSALS.md` §5)

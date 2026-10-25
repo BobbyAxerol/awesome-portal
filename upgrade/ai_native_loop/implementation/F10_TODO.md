@@ -25,3 +25,11 @@ Status corrections for rows closed or re-routed by S10; the rows above are not r
 - amend F10-06 · **OPEN · B (BR-116, codex)** · no capsule selection read exists (`AN/capsules/capsules.controller.ts:48`, `:57`); S10-A1 recorded it, nothing drawn
 - amend F10-07 · **CLOSED · S10-A1** · 06 parity preview: baseline layer SOLID, every other TARGET_PREVIEW layer DASHED; test `nextVersion.test.tsx`
 - amend F10-09 · **CLOSED · lead (DX-298, BR-44)** · contracts snapshot TRACKED covers every `packages/contracts/ai-native/**` file (516 → 631)
+
+## S11 amendments (append-only, 2026-10-25, S11 closeout CL-08)
+
+Status corrections for rows S11 closed, re-homed (DX-299, `phase-reports/S11_REMAP.md`) or kept open; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Owner class in the status: `T`, `Q · PROPOSAL` (consumer done, protected producer change in `UPSTREAM_PROPOSALS.md`), `Q · Q-ACCESS` (Bobby grants a privilege, service, host, install or policy value), `P` (provider-native). Commits: wave 1 `b3a562a1..4fd147ee`, wave 2 `2601281c..ae716bbe`, wave 3 `b75dbf3a..839e2f02`. Receipts: `phase-reports/S11_CLOSEOUT.md`.
+
+- amend F10-05 · **CLOSED · S11-A1** · 06 child card `check` row: B1 latest validation read, `Check candidate` from the snapshot's `authoring.validate` with the same request and intent key as 03 (`CheckCandidate.tsx`, DX-S11-A1-7); tests `nextVersion.test.tsx` "S11-A1 · F10-05" ×3, lane `s11-next` N1 / N2; wave 3
+- amend F10-06 · **CLOSED · S11-B4 (BR-116)** · server capsule list (keyset pages) and selection (bound 32 / 9 / 4); 06 picker from the server; tests `apps/control-api/test/ai-native-s11-b4.spec.ts` "S11-B4 · BR-116 / F10-06 capsule list and server selection", `s11B4.test.tsx`; 06 capsule e2e `PENDING F1` (F15-24); waves 1 and 3
+- amend F10-08 · **NOT_RUN · Q · Q-ACCESS (BR-66) + P (BR-10, BR-82)** · real Hub reads and lineage need a cell; review on a real provider and native cache receipts need the real bridge

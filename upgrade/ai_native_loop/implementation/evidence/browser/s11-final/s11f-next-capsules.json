@@ -1,0 +1,261 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f-next-capsules@1280",
+      "journey": "s11f-next-capsules",
+      "title": "S11-F1 · 06 Details: capsule history (retention) → not-JSON blocked → import the published manifest (one POST) → receipt as untrusted reference data",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "K1 06 → Details: the capsules section lists the session's capsule with refs, redactions and retention",
+          "ms": 278,
+          "ok": true
+        },
+        {
+          "step": "K2 a text that is not JSON: blocked in the dialog, nothing sent",
+          "ms": 33,
+          "ok": true
+        },
+        {
+          "step": "K3 the published manifest → one POST imports (session, manifest verbatim) → the receipt line from the answer",
+          "ms": 137,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 capsule list",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 capsule imported",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 23,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 1,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/lineage-child": 1,
+        "BUILT AiNativeCapsuleSelectionSchema from SAMPLE memory/capsule-manifest-redacted refs": 1,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "BUILT AiNativeCapsuleListSchema from SAMPLE memory/capsule-manifest-redacted + capsule-export-receipt": 1,
+        "BUILT AiNativeCapsuleImportReceiptSchema (refs and redactions of SAMPLE memory/capsule-manifest-redacted)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/capsules/imports 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11f-next-capsules@1440",
+      "journey": "s11f-next-capsules",
+      "title": "S11-F1 · 06 Details: capsule history (retention) → not-JSON blocked → import the published manifest (one POST) → receipt as untrusted reference data",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "K1 06 → Details: the capsules section lists the session's capsule with refs, redactions and retention",
+          "ms": 284,
+          "ok": true
+        },
+        {
+          "step": "K2 a text that is not JSON: blocked in the dialog, nothing sent",
+          "ms": 34,
+          "ok": true
+        },
+        {
+          "step": "K3 the published manifest → one POST imports (session, manifest verbatim) → the receipt line from the answer",
+          "ms": 136,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 capsule list",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 capsule imported",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 23,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 1,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/lineage-child": 1,
+        "BUILT AiNativeCapsuleSelectionSchema from SAMPLE memory/capsule-manifest-redacted refs": 1,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "BUILT AiNativeCapsuleListSchema from SAMPLE memory/capsule-manifest-redacted + capsule-export-receipt": 1,
+        "BUILT AiNativeCapsuleImportReceiptSchema (refs and redactions of SAMPLE memory/capsule-manifest-redacted)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/capsules/imports 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11f-next-capsules@1680",
+      "journey": "s11f-next-capsules",
+      "title": "S11-F1 · 06 Details: capsule history (retention) → not-JSON blocked → import the published manifest (one POST) → receipt as untrusted reference data",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "K1 06 → Details: the capsules section lists the session's capsule with refs, redactions and retention",
+          "ms": 225,
+          "ok": true
+        },
+        {
+          "step": "K2 a text that is not JSON: blocked in the dialog, nothing sent",
+          "ms": 34,
+          "ok": true
+        },
+        {
+          "step": "K3 the published manifest → one POST imports (session, manifest verbatim) → the receipt line from the answer",
+          "ms": 137,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 capsule list",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 capsule imported",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 23,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 1,
+        "ENGINE session list": 1,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/lineage-child": 1,
+        "BUILT AiNativeCapsuleSelectionSchema from SAMPLE memory/capsule-manifest-redacted refs": 1,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "BUILT AiNativeCapsuleListSchema from SAMPLE memory/capsule-manifest-redacted + capsule-export-receipt": 1,
+        "BUILT AiNativeCapsuleImportReceiptSchema (refs and redactions of SAMPLE memory/capsule-manifest-redacted)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/capsules/imports 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

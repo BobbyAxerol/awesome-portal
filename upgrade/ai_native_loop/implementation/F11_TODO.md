@@ -25,3 +25,11 @@ Status corrections for rows closed or re-routed by S10; the rows above are not r
 - amend F11-02 · **CLOSED · S10-A1** · exhaustive FE maps of invalidation reasons and attention kinds (`state/live.ts`); test `s10Live.test.tsx`
 - amend F11-03 · **CLOSED · S10-A1** · one consent card state per shell, shared by inline and Expand; test `provider.test.tsx`
 - amend F11-05 · **CLOSED · lead (DX-298, BR-44)** · contracts snapshot TRACKED covers every `packages/contracts/ai-native/**` file (516 → 631)
+
+## S11 amendments (append-only, 2026-10-25, S11 closeout CL-08)
+
+Status corrections for rows S11 closed, re-homed (DX-299, `phase-reports/S11_REMAP.md`) or kept open; the rows above are not rewritten (DX-289). Format: `- amend <id> · **<status>** · <evidence>`; `tools/gen_open_items.py` reads these lines. Owner class in the status: `T`, `Q · PROPOSAL` (consumer done, protected producer change in `UPSTREAM_PROPOSALS.md`), `Q · Q-ACCESS` (Bobby grants a privilege, service, host, install or policy value), `P` (provider-native). Commits: wave 1 `b3a562a1..4fd147ee`, wave 2 `2601281c..ae716bbe`, wave 3 `b75dbf3a..839e2f02`. Receipts: `phase-reports/S11_CLOSEOUT.md`.
+
+- amend F11-04 · **CLOSED · S11-C2** · `AUTH_REVOKED` fails the task, the retry is refused (S7 rule), every cache is invalidated (migration 164 row), a reconnect on a REVOKED connection is refused typed with no `startTurn`; test `apps/control-api/test/ai-native-s11-c2.spec.ts` "S11-C2 · revocation at the gateway between events (F11-04, BR-104 consumer, A: §7.3)"; the live bridge check belongs to BR-102 (P); wave 2
+- amend F11-06 · **NOT_RUN · P (BR-10, BR-98, BR-102)** · harness ready: smoke runner test adapter lane PASS 18 · FAIL 0 · NOT_RUN 0, bridge lane without a module NOT_RUN 18 (`PROVIDER_INTEGRATION_KIT.md` §7); live conformance, cohorts, quality and latency need the real provider
+- amend F11-07 · **CLOSED · S11-C2** · capability cache with explicit TTL, a bound of 1 024 entries and a shared invalidation key (newest `ai_native.provider_cache_invalidations` row, migration 164; unreadable key → bypass, DX-S11-C2-5); tests `ai-native-s11-c2.spec.ts` "S11-C2 · capability cache TTL, bound and shared invalidation key…" (two instances), `ai-native-s11-c2.db.spec.ts`; wave 2

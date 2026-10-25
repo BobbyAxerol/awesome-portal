@@ -1,0 +1,312 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11-read@1280",
+      "journey": "s11-read",
+      "title": "S11 · 05 read: market chart from the MARKET pin · one Replay behaviour · Expand table · Indicators picker · Source / Plots rows",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "R1 05: the chart is drawn from the MARKET pin, the bound chip names the snapshot, the plot fits",
+          "ms": 166,
+          "ok": true
+        },
+        {
+          "step": "R2 F5-21: every Replay control names the same behaviour (execute replay of the pinned run)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "R3 Expand → the results table in a dialog, Esc returns focus",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "R4 Indicators → the picker lists what the session pins; helpers carry their typed reason",
+          "ms": 29,
+          "ok": true
+        },
+        {
+          "step": "R5 Source and Plots name their rows from the reads (typed reason when absent)",
+          "ms": 63,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "05 market chart",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 picker closed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 source rows",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 11,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern) + MARKET pin (FE_FIXTURE marketBinding)": 1,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE barsPage()": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11-read@1440",
+      "journey": "s11-read",
+      "title": "S11 · 05 read: market chart from the MARKET pin · one Replay behaviour · Expand table · Indicators picker · Source / Plots rows",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "R1 05: the chart is drawn from the MARKET pin, the bound chip names the snapshot, the plot fits",
+          "ms": 167,
+          "ok": true
+        },
+        {
+          "step": "R2 F5-21: every Replay control names the same behaviour (execute replay of the pinned run)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "R3 Expand → the results table in a dialog, Esc returns focus",
+          "ms": 40,
+          "ok": true
+        },
+        {
+          "step": "R4 Indicators → the picker lists what the session pins; helpers carry their typed reason",
+          "ms": 60,
+          "ok": true
+        },
+        {
+          "step": "R5 Source and Plots name their rows from the reads (typed reason when absent)",
+          "ms": 66,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "05 market chart",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 picker closed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 source rows",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 11,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern) + MARKET pin (FE_FIXTURE marketBinding)": 1,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE barsPage()": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11-read@1680",
+      "journey": "s11-read",
+      "title": "S11 · 05 read: market chart from the MARKET pin · one Replay behaviour · Expand table · Indicators picker · Source / Plots rows",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "R1 05: the chart is drawn from the MARKET pin, the bound chip names the snapshot, the plot fits",
+          "ms": 168,
+          "ok": true
+        },
+        {
+          "step": "R2 F5-21: every Replay control names the same behaviour (execute replay of the pinned run)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "R3 Expand → the results table in a dialog, Esc returns focus",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "R4 Indicators → the picker lists what the session pins; helpers carry their typed reason",
+          "ms": 31,
+          "ok": true
+        },
+        {
+          "step": "R5 Source and Plots name their rows from the reads (typed reason when absent)",
+          "ms": 65,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "05 market chart",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 picker closed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 source rows",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 11,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "ENGINE exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern) + MARKET pin (FE_FIXTURE marketBinding)": 1,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE barsPage()": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

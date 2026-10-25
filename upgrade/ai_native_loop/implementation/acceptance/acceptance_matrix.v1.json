@@ -2062,6 +2062,11 @@
      "kind": "test",
      "ref": "apps/control-api/test/ai-native-experiments-faults.spec.ts::F10 re-approval: a new revision while the old command is OUTCOME_UNKNOWN → new command + new client_intent_id; old key and state kept; a rerun is never an independent sample (UXB-T049, T050)",
      "mapping": "TITLE"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-14 after a steer and a re-approval the old continuation id steps nothing on the new plan; only a new START continues, under the new approval",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
     }
    ],
    "fixture_result": {
@@ -2082,7 +2087,10 @@
    ],
    "acc_ref": "ACC:72",
    "hifi_status": "MOCKED",
-   "evidence_needed": "fixture (C05)"
+   "evidence_needed": "fixture (C05)",
+   "notes": [
+    "S11-Q1: continuation bound to its approval across re-approval (fixture)"
+   ]
   },
   {
    "id": "UXB-T050",
@@ -3155,6 +3163,16 @@
      "kind": "test",
      "ref": "apps/control-api/test/ai-native-memory.spec.ts::shows a child alpha the parent's exposure units as inherited, never as its own (HF-V1-24, T076)",
      "mapping": "TITLE"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-09 a parent's later switch never reaches an existing CAUSAL child, and the child's own switch never reaches the parent (exposure rows untouched)",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
+    },
+    {
+     "kind": "test_candidate",
+     "ref": "apps/control-api/test/ai-native-s11-q1.db.spec.ts::CA-09 a parent's later switch never reaches the CAUSAL child that existed before it (rows on PostgreSQL)",
+     "mapping": "[SUY RA] DB variant, skips without TEST_DATABASE_URL"
     }
    ],
    "fixture_result": {
@@ -3175,7 +3193,10 @@
    ],
    "acc_ref": "ACC:99",
    "hifi_status": "MOCKED",
-   "evidence_needed": "exposure ledger test"
+   "evidence_needed": "exposure ledger test",
+   "notes": [
+    "S11-Q1: branch scope isolation (fixture); result value of this row unchanged"
+   ]
   },
   {
    "id": "UXB-T077",
@@ -3572,7 +3593,7 @@
    "locators": [
     {
      "kind": "test_todo",
-     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 NOT_RUN (BR-74, BR-12): shared governor admission, heavy-slot occupancy, queue position, memory reservation and manual + AI contention",
+     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 shared part NOT_RUN (BR-74, BR-12): Research scheduler admission of QuantBT runs, heavy-slot occupancy, run queue position, memory reservation and manual + AI contention",
      "mapping": "TITLE"
     },
     {
@@ -3620,7 +3641,7 @@
    "locators": [
     {
      "kind": "test_todo",
-     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 NOT_RUN (BR-74, BR-12): shared governor admission, heavy-slot occupancy, queue position, memory reservation and manual + AI contention",
+     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 shared part NOT_RUN (BR-74, BR-12): Research scheduler admission of QuantBT runs, heavy-slot occupancy, run queue position, memory reservation and manual + AI contention",
      "mapping": "TITLE"
     },
     {
@@ -3669,7 +3690,7 @@
    "locators": [
     {
      "kind": "test_todo",
-     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 NOT_RUN (BR-74, BR-12): shared governor admission, heavy-slot occupancy, queue position, memory reservation and manual + AI contention",
+     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 shared part NOT_RUN (BR-74, BR-12): Research scheduler admission of QuantBT runs, heavy-slot occupancy, run queue position, memory reservation and manual + AI contention",
      "mapping": "TITLE"
     },
     {
@@ -3808,7 +3829,7 @@
    "locators": [
     {
      "kind": "test_todo",
-     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 NOT_RUN (BR-74, BR-12): shared governor admission, heavy-slot occupancy, queue position, memory reservation and manual + AI contention",
+     "ref": "apps/control-api/test/ai-native-batch-faults.spec.ts::UXB-T088…T092 shared part NOT_RUN (BR-74, BR-12): Research scheduler admission of QuantBT runs, heavy-slot occupancy, run queue position, memory reservation and manual + AI contention",
      "mapping": "TITLE"
     },
     {
@@ -4140,7 +4161,7 @@
     },
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-flag-off.spec.ts::answers the typed 404 on exactly the gated routes for each of the 21 boots, before the session lookup and without a database touch, and never changes the route table",
+     "ref": "apps/control-api/test/ai-native-flag-off.spec.ts::answers the typed 404 on exactly the gated routes for each of the 23 boots, before the session lookup and without a database touch, and never changes the route table",
      "mapping": "REPORT PR:ANX-09.md:74"
     },
     {
@@ -4856,6 +4877,16 @@
      "kind": "impl",
      "ref": "IMPL:evidence/browser/s9-final/vs-g.json",
      "mapping": "REPORT"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-09 a parent's later switch never reaches an existing CAUSAL child, and the child's own switch never reaches the parent (exposure rows untouched)",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-09 a branch taken after the parent switched carries RETROSPECTIVE even from a turn before the switch (the conservative rule DX-S11-B4-8)",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
     }
    ],
    "fixture_result": {
@@ -4888,7 +4919,8 @@
    },
    "notes": [
     "A1 walker steps are the lane's own step list, not mapped one to one onto the ACC step count; 0 unhandled requests, zod 0 failures, clean console",
-    "cutoff refusal and retrospective switch have no typed refusal, action or field in the contract (Backend request BR-112 @codex); VS-G stays partial without both"
+    "cutoff refusal and retrospective switch have no typed refusal, action or field in the contract (Backend request BR-112 @codex); VS-G stays partial without both",
+    "S11-Q1: a retrospective switch reaches one session only; a branch of a switched parent carries RETROSPECTIVE (fixture, memory); PostgreSQL variant NOT_RUN on the Mac"
    ]
   },
   {
@@ -5479,6 +5511,11 @@
      "kind": "test",
      "ref": "apps/control-api/test/ai-native-experiments-faults.spec.ts::F8 approval expires between approve and dispatch → no upstream call, EXPIRED; expiry after ADMITTED → the run is still read and linked (UXB-T046, HF-V1-13)",
      "mapping": "TITLE"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-14 after a steer and a re-approval the old continuation id steps nothing on the new plan; only a new START continues, under the new approval",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
     }
    ],
    "fixture_result": {
@@ -5496,6 +5533,9 @@
    "blocking_br": [
     "BR-66",
     "BR-04"
+   ],
+   "notes": [
+    "S11-Q1: after steer + re-approval the old continuation id steps nothing; a new START names the new approval (fixture)"
    ]
   },
   {
@@ -5548,6 +5588,21 @@
      "kind": "impl",
      "ref": "IMPL:evidence/load/IN_PROCESS_FIXTURE_MEMORY-mac-MIX-n20.json",
      "mapping": "REPORT"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-18 a workspace member who does not own the session cannot switch its scope or list its branches; an outsider and a wrong workspace get the same neutral 404; nothing is written",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-19 activity in workspace A never changes the actor or ADMIN totals of workspace B; an unmeasured workspace stays UNKNOWN, never 0",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-07 a peer reads the workspace draft but never the cited analysis; neither the peer, another workspace nor the author in another workspace can cite it; nothing is created",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
     }
    ],
    "fixture_result": {
@@ -5567,7 +5622,8 @@
     "BR-04"
    ],
    "notes": [
-    "L1 INV-09 workspace B never reads workspace A under load: PASS · fixture in 24 / 24 in-process runs (Mac, IN_PROCESS_FIXTURE_MEMORY)"
+    "L1 INV-09 workspace B never reads workspace A under load: PASS · fixture in 24 / 24 in-process runs (Mac, IN_PROCESS_FIXTURE_MEMORY)",
+    "S11-Q1: scope / branch writes owner-only, usage totals never cross workspaces, analysis origin is not a grant (fixture); DEFECT Q1-D1 is a cross-user case on pins provenance, see HF-V11-30"
    ]
   },
   {
@@ -5592,6 +5648,11 @@
      "kind": "test",
      "ref": "apps/control-api/test/ai-native-provider.spec.ts::membership removed mid-task: the next continuation is cancelled POLICY and nothing is submitted (HF-V1-15)",
      "mapping": "TITLE"
+    },
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-13 a person who lost workspace membership after START cannot step, STOP or START again; nothing is created and no continuation row is written",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md"
     }
    ],
    "fixture_result": {
@@ -5610,6 +5671,9 @@
     "BR-10",
     "BR-96",
     "BR-102"
+   ],
+   "notes": [
+    "S11-Q1: a lost membership refuses continuation step / STOP / START, nothing created (fixture)"
    ]
   },
   {
@@ -5872,12 +5936,12 @@
     },
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-flag-off.spec.ts::lists the 20 flags in config.ts order, every one defaulting to false",
+     "ref": "apps/control-api/test/ai-native-flag-off.spec.ts::lists the 22 flags in config.ts order, every one defaulting to false",
      "mapping": "REPORT PR:ANX-09.md:74"
     },
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-flag-off.spec.ts::answers the typed 404 on exactly the gated routes for each of the 21 boots, before the session lookup and without a database touch, and never changes the route table",
+     "ref": "apps/control-api/test/ai-native-flag-off.spec.ts::answers the typed 404 on exactly the gated routes for each of the 23 boots, before the session lookup and without a database touch, and never changes the route table",
      "mapping": "REPORT PR:ANX-09.md:74"
     },
     {
@@ -6089,7 +6153,7 @@
    "locators": [
     {
      "kind": "test",
-     "ref": "apps/control-api/test/ai-native-rag-eval.spec.ts::is mapping 0.3.0 with at least 3 cases per V11 group and 36 overall, unique ids and S2 reader names",
+     "ref": "apps/control-api/test/ai-native-rag-eval.spec.ts::is mapping 0.4.0 with at least 3 cases per V11 group and 36 overall, unique ids and S2 reader names",
      "mapping": "REPORT IMPL:ACCEPTANCE_UPDATE_ANX02.md:19"
     },
     {
@@ -7402,7 +7466,13 @@
    "evidence_kind": [
     "none"
    ],
-   "locators": [],
+   "locators": [
+    {
+     "kind": "test",
+     "ref": "apps/control-api/test/ai-native-s11-q1.spec.ts::CA-04 Q1-D1: the author's user_selected pins are the author's own preview, not a peer's later preview of the same bytes",
+     "mapping": "REPORT S11-Q1 S11_ACCEPTANCE_CA.md · defect Q1-D1 fixed by the lead in wave 3 (`AN/authoring/preview.service.ts` latestPins), probe flipped from it.fails to it"
+    }
+   ],
    "fixture_result": {
     "value": "NOT_RUN",
     "owner": "T"
@@ -7417,6 +7487,9 @@
    "blocking_br": [
     "BR-66",
     "BR-04"
+   ],
+   "notes": [
+    "S11-Q1 DEFECT Q1-D1 (open, T): a contract read presents another person's preview pins as the reader's user_selected; never a PASS of this row"
    ]
   },
   {

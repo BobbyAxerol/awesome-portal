@@ -1,0 +1,294 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11-verify@1280",
+      "journey": "s11-verify",
+      "title": "S11 · 04 batch recover: default node selected from the read (no selection POST) → explicit pick stores one selection",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "V1 04 recover: the reconcile settles (UNKNOWN, FOUND)",
+          "ms": 7306,
+          "ok": true
+        },
+        {
+          "step": "V2 F9-07: a default node is selected from the read and no selection is written",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "V3 an explicit pick (a.w1) stores one selection (BR-78)",
+          "ms": 36,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 default selection",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 a.w1 picked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "V2 default selection · selected · pl_orne7aerimb46i2vtaok · a w1 · rrun_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 36,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 8,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 6,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 5,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 1,
+        "SAMPLE live/view-selection.stored re-keyed": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/view-contexts/view-e985a000-0cf5-4f68-843f-881fd59eacc8/selection 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11-verify@1440",
+      "journey": "s11-verify",
+      "title": "S11 · 04 batch recover: default node selected from the read (no selection POST) → explicit pick stores one selection",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "V1 04 recover: the reconcile settles (UNKNOWN, FOUND)",
+          "ms": 7313,
+          "ok": true
+        },
+        {
+          "step": "V2 F9-07: a default node is selected from the read and no selection is written",
+          "ms": 6,
+          "ok": true
+        },
+        {
+          "step": "V3 an explicit pick (a.w1) stores one selection (BR-78)",
+          "ms": 36,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 default selection",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 a.w1 picked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "V2 default selection · selected · pl_orne7aerimb46i2vtaok · a w1 · rrun_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 36,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 8,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 6,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 5,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 1,
+        "SAMPLE live/view-selection.stored re-keyed": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/view-contexts/view-cebe3005-9c34-4418-b53f-00e4981ae527/selection 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11-verify@1680",
+      "journey": "s11-verify",
+      "title": "S11 · 04 batch recover: default node selected from the read (no selection POST) → explicit pick stores one selection",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "V1 04 recover: the reconcile settles (UNKNOWN, FOUND)",
+          "ms": 7305,
+          "ok": true
+        },
+        {
+          "step": "V2 F9-07: a default node is selected from the read and no selection is written",
+          "ms": 4,
+          "ok": true
+        },
+        {
+          "step": "V3 an explicit pick (a.w1) stores one selection (BR-78)",
+          "ms": 36,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 default selection",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 a.w1 picked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "V2 default selection · selected · pl_orne7aerimb46i2vtaok · a w1 · rrun_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 36,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 8,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 7,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 5,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 1,
+        "SAMPLE live/view-selection.stored re-keyed": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/view-contexts/view-1bcd0897-d57e-4a89-bccc-70911d64f178/selection 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}
