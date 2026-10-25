@@ -1,0 +1,102 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "brief-two-revisions",
+  "runtime": "FIXTURE",
+  "label": "01 two revisions (keep unchanged cleared in the second); a save against revision 1 is 409 with revision 2 current.",
+  "responses": {
+    "aiNativeSessionBriefGetV1": {
+      "schema_version": "ai_native.session_brief.v1",
+      "session_id": "ses_j2aw2fzuobgk6th2a7jq",
+      "seq": 2,
+      "head": {
+        "brief_revision_id": "sbr_3zinp5kovaioddxyolxc",
+        "seq": 2,
+        "fields": {
+          "question": "Does the gate react before the move?",
+          "data": "BTCUSDT 1h · 2024-02",
+          "keep_unchanged": null,
+          "scope": "E1 candle counts and the fixed window"
+        },
+        "author_user_id": "usr_s11f1_a",
+        "created_at_utc_ms": 1791000000012
+      },
+      "history": [
+        {
+          "brief_revision_id": "sbr_3zinp5kovaioddxyolxc",
+          "seq": 2,
+          "fields": {
+            "question": "Does the gate react before the move?",
+            "data": "BTCUSDT 1h · 2024-02",
+            "keep_unchanged": null,
+            "scope": "E1 candle counts and the fixed window"
+          },
+          "author_user_id": "usr_s11f1_a",
+          "created_at_utc_ms": 1791000000012
+        },
+        {
+          "brief_revision_id": "sbr_nsvosyvuzosl5t6cidye",
+          "seq": 1,
+          "fields": {
+            "question": "Does the gate react before the move?",
+            "data": "BTCUSDT 1h · 2024-02",
+            "keep_unchanged": "entry rule and stop",
+            "scope": "E1 candle counts only"
+          },
+          "author_user_id": "usr_s11f1_a",
+          "created_at_utc_ms": 1791000000009
+        }
+      ],
+      "complete": true,
+      "available_actions": [
+        {
+          "action_id": "brief.save",
+          "target_ref": "ses_j2aw2fzuobgk6th2a7jq",
+          "context_revision": 1,
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [
+            "expected_seq",
+            "fields",
+            "idempotency_key"
+          ],
+          "approval_requirement": "NONE",
+          "effect_class": "PROPOSE_CHANGE",
+          "cost_summary": "a new brief revision · no turn edited · no QuantBT run",
+          "navigation_target": null
+        }
+      ],
+      "etag": "\"an-brief-716ca4aa69390db5c75246b3e9619956\"",
+      "as_of_utc_ms": 1791000000015
+    },
+    "aiNativeSessionBriefSaveV1": {
+      "schema_version": "ai_native.session_brief_save.v1",
+      "revision": {
+        "brief_revision_id": "sbr_3zinp5kovaioddxyolxc",
+        "seq": 2,
+        "fields": {
+          "question": "Does the gate react before the move?",
+          "data": "BTCUSDT 1h · 2024-02",
+          "keep_unchanged": null,
+          "scope": "E1 candle counts and the fixed window"
+        },
+        "author_user_id": "usr_s11f1_a",
+        "created_at_utc_ms": 1791000000012
+      },
+      "replayed": false
+    }
+  },
+  "error": {
+    "operation_id": "aiNativeSessionBriefSaveV1",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "AI_NATIVE_BRIEF_REVISION_CONFLICT",
+        "message": "The brief changed since it was read; read it again. Nothing was written."
+      },
+      "request_id": "req_s11f1_sample",
+      "details": {
+        "current_brief_seq": 2
+      }
+    }
+  }
+}

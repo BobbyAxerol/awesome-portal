@@ -6032,6 +6032,210 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/brief": {
+      "get": {
+        "operationId": "aiNativeSessionBriefGetV1",
+        "summary": "Read the research brief of a session",
+        "description": "S11-F1 (01 Edit brief): the head revision (seq 0 = no brief yet), history newest first (at most 20) and the brief.save affordance (owner of an ACTIVE session). 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED while FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the research brief of a session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBrief"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/brief/revisions": {
+      "post": {
+        "operationId": "aiNativeSessionBriefSaveV1",
+        "summary": "Save a research brief revision",
+        "description": "S11-F1 (01 Edit brief, 01-A08): a Portal action of the session owner: appends a gapless revision replacing the four fields against expected_seq (409 AI_NATIVE_BRIEF_REVISION_CONFLICT with details.current_brief_seq; nothing written); 409 AI_NATIVE_BRIEF_NOT_WRITABLE on an archived session; never edits a past revision or a turn. 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED while FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeBriefSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBriefSaveResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Brief revision created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBriefSaveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/baseline-comparability": {
+      "get": {
+        "operationId": "aiNativeBaselineComparabilityGetV1",
+        "summary": "Read the baseline comparability of a session scope",
+        "description": "S11-F1 (05 Compare with baseline): five facts per candidate / baseline pair (lane, revision, window, data, cost model) from the plan's compiled comparison and the persisted evidence reads; selection per DX-184 like the readout; never a metric (values NOT_COMPUTED). 404 AI_NATIVE_READOUT_NOT_ENABLED while FEATURE_AI_NATIVE_READOUT is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionId"
+          },
+          {
+            "$ref": "#/components/parameters/SnapshotExperimentIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/SnapshotNodeIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/ReadoutRunIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the baseline comparability of a session scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBaselineComparability"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7381,6 +7585,7 @@
           "research.cancel_run",
           "experiments.start_continuation",
           "experiments.stop_continuation",
+          "brief.save",
           "experiments.prepare",
           "experiments.approve",
           "commands.reconcile",
@@ -7746,6 +7951,10 @@
           },
           "evidence_detail": {
             "$ref": "#/components/schemas/AiNativeEvidenceDetail"
+          },
+          "effort_level": {
+            "$ref": "#/components/schemas/AiNativeEffortLevel",
+            "description": "S11-F1: the effort level of the latest task from stored facts only; absent while FEATURE_AI_NATIVE_CONTEXT_V1 is off."
           }
         }
       },
@@ -9434,7 +9643,9 @@
           "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED",
           "AI_NATIVE_CAPSULE_IMPORT_INVALID",
           "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH",
-          "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED"
+          "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED",
+          "AI_NATIVE_BRIEF_REVISION_CONFLICT",
+          "AI_NATIVE_BRIEF_NOT_WRITABLE"
         ]
       },
       "AiNativeError": {
@@ -25787,6 +25998,12 @@
               "egress_class": {
                 "description": "S11-B4 (BR-83): the egress class the refusal checked.",
                 "const": "WORKSPACE_REFERENCE"
+              },
+              "current_brief_seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "description": "S11-F1 (01 Edit brief): the brief revision an AI_NATIVE_BRIEF_REVISION_CONFLICT found (0 = none yet)."
               }
             }
           }
@@ -30787,6 +31004,705 @@
               "MEASURED",
               "WINDOW_TOO_SHORT"
             ]
+          }
+        }
+      },
+      "AiNativeEffortLevel": {
+        "description": "S11-F1 (hi-fi Context level; guide \u00a72.3): the effort level of the session's latest task from stored facts only: CHAT / REVIEW E0, ANALYSIS E1, AUTHORING E2 (task_kinds enforcement bounds them), an EXPERIMENT task the head plan kind of the selected experiment (probe E3, batch E4); E5 is never derived. No task or no stored plan is a typed absence, never a guess. A level names its label and source; PLAN_KIND names its plan revision.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "level",
+          "label",
+          "source",
+          "task_id",
+          "task_kind",
+          "plan_revision_id",
+          "absence"
+        ],
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "E0",
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "read-back",
+                  "exploratory analysis",
+                  "semantics check",
+                  "QuantBT probe",
+                  "mini batch"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "TASK_KIND",
+                  "PLAN_KIND"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_revision_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanRevisionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "absence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NO_TASK",
+                  "PLAN_NOT_STORED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBriefRevisionId": {
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^sbr_[a-z2-7]{20}$"
+      },
+      "AiNativeBriefFields": {
+        "description": "S11-F1 (01 Edit brief): the four fields of the hi-fi brief card; null = not set; a set field is never blank; a save replaces all four.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question",
+          "data",
+          "keep_unchanged",
+          "scope"
+        ],
+        "properties": {
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keep_unchanged": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBriefRevision": {
+        "description": "S11-F1: one append-only session brief revision (gapless seq per session).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "brief_revision_id",
+          "seq",
+          "fields",
+          "author_user_id",
+          "created_at_utc_ms"
+        ],
+        "properties": {
+          "brief_revision_id": {
+            "$ref": "#/components/schemas/AiNativeBriefRevisionId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "fields": {
+            "$ref": "#/components/schemas/AiNativeBriefFields"
+          },
+          "author_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "created_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBrief": {
+        "description": "S11-F1 (A: \u00a73.1, spec 01 \u00a72 Save brief): the session research brief: the head revision (seq 0 and null = no brief yet), history newest first (at most 20) and the brief.save affordance. Never turn text, a source byte or a metric.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "seq",
+          "head",
+          "history",
+          "complete",
+          "available_actions",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.session_brief.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "head": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBriefRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBriefRevision"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "available_actions": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/ActionAffordance"
+            }
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBriefSaveRequest": {
+        "description": "S11-F1: a full replacement of the four brief fields against the revision read (expected_seq, 0 = none yet).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_seq",
+          "fields",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "fields": {
+            "$ref": "#/components/schemas/AiNativeBriefFields"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeBriefSaveResult": {
+        "description": "S11-F1: the revision a save appended (replayed=true for an identical earlier request).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "revision",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.session_brief_save.v1"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/AiNativeBriefRevision"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeBaselineFact": {
+        "description": "S11-F1: one comparability fact of a pair: SAME / DIFFERENT / INTENDED (the declared variable) / UNKNOWN; PLAN_COMPARABILITY facts come from the compiler's field-by-field comparison of the published requested specs (values stay in its digests), EVIDENCE_READ (the lane) from the persisted reads.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fact",
+          "state",
+          "source",
+          "axes",
+          "candidate",
+          "baseline"
+        ],
+        "properties": {
+          "fact": {
+            "type": "string",
+            "enum": [
+              "LANE",
+              "REVISION",
+              "WINDOW",
+              "DATA",
+              "COST_MODEL"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SAME",
+              "DIFFERENT",
+              "INTENDED",
+              "UNKNOWN"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PLAN_COMPARABILITY",
+              "EVIDENCE_READ"
+            ]
+          },
+          "axes": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBaselineEvidence": {
+        "description": "S11-F1: the newest persisted evidence read of a run (an EVIDENCE card reads the historical lane; a Hub READ_RECEIPT names its lane or none), verbatim.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "revision",
+          "readiness",
+          "availability_state",
+          "lane",
+          "read_at_utc_ms"
+        ],
+        "properties": {
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "PARTIAL",
+              "NOT_READY",
+              "NOT_READABLE",
+              "UNAVAILABLE"
+            ]
+          },
+          "availability_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "AVAILABLE",
+                  "NOT_PUBLISHED",
+                  "PENDING_SOURCE_CALLBACK",
+                  "LEGACY_METADATA_ONLY",
+                  "NOT_APPLICABLE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lane": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadLane"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeBaselineSide": {
+        "description": "S11-F1: one side of a pair: the node key (probe for the probe; null for a probe's baseline run), the run it uses (null while none is linked) and its newest evidence read.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_key",
+          "run_id",
+          "evidence"
+        ],
+        "properties": {
+          "node_key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeNodeKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBaselineEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBaselinePair": {
+        "description": "S11-F1: a candidate against its baseline: NOT_COMPARABLE when a fact differs or any uncontrolled difference exists (CONFOUNDED included), INSUFFICIENT_BINDING with what is missing, COMPARABLE only when every fact matched and both runs were read at a published revision. No metric, delta or ranking.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "window_key",
+          "candidate",
+          "baseline",
+          "plan_comparability_status",
+          "facts",
+          "differing",
+          "missing",
+          "intended_differences",
+          "uncontrolled_differences",
+          "interpretation_limits"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPARABLE",
+              "NOT_COMPARABLE",
+              "INSUFFICIENT_BINDING"
+            ]
+          },
+          "window_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/AiNativeBaselineSide"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/AiNativeBaselineSide"
+          },
+          "plan_comparability_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeComparabilityStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBaselineFact"
+            }
+          },
+          "differing": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "enum": [
+                "LANE",
+                "REVISION",
+                "WINDOW",
+                "DATA",
+                "COST_MODEL"
+              ]
+            }
+          },
+          "missing": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "intended_differences": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "uncontrolled_differences": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "interpretation_limits": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          }
+        }
+      },
+      "AiNativeBaselineComparability": {
+        "description": "S11-F1 (05 Compare with baseline; guide \u00a712.4): the comparability of the selected scope's candidate and its declared baseline, derived on every read from the plan's compiled comparison and the persisted evidence reads (no upstream call). NO_BASELINE exactly when there is no pair (absence NO_EXPERIMENT or BASELINE_NOT_DECLARED). values is always NOT_COMPUTED: no financial number is computed or compared.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "session_id",
+          "scope",
+          "status",
+          "absence",
+          "pairs",
+          "values",
+          "complete",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.baseline_comparability.v1"
+          },
+          "session_id": {
+            "$ref": "#/components/schemas/SessionId"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AiNativeReadoutScope"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPARABLE",
+              "NOT_COMPARABLE",
+              "INSUFFICIENT_BINDING",
+              "NO_BASELINE"
+            ]
+          },
+          "absence": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NO_EXPERIMENT",
+                  "BASELINE_NOT_DECLARED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pairs": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeBaselinePair"
+            }
+          },
+          "values": {
+            "const": "NOT_COMPUTED"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         }
       }

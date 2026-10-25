@@ -510,6 +510,9 @@ TRACKED = (
     # AI Native (ANX-01): session contract, bridge schemas and replay fixtures
     "openapi/ai-native-session.openapi.json",
     "generated/ai-native-session.d.ts",
+    "ai-native/baseline/samples/baseline-batch-pairs.json",
+    "ai-native/baseline/samples/baseline-no-baseline.json",
+    "ai-native/baseline/samples/baseline-probe-not-comparable.json",
     "ai-native/bridge/capabilities.v1.json",
     "ai-native/bridge/context_delivery_plan.v1.json",
     "ai-native/bridge/error.v1.json",
@@ -555,6 +558,8 @@ TRACKED = (
     "ai-native/bridge/README.md",
     "ai-native/bridge/evidence/research_evidence_hub.fixture.json",
     "ai-native/bridge/fixtures/transcript_read_evidence.json",
+    "ai-native/briefs/samples/brief-empty.json",
+    "ai-native/briefs/samples/brief-two-revisions.json",
     "ai-native/drafts/samples/draft-cold-entry.json",
     "ai-native/drafts/samples/draft-revision-contract.no-contract.json",
     "ai-native/drafts/samples/draft-revision-contract.template.json",

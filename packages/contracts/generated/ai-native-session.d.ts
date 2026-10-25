@@ -1740,6 +1740,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the research brief of a session
+         * @description S11-F1 (01 Edit brief): the head revision (seq 0 = no brief yet), history newest first (at most 20) and the brief.save affordance (owner of an ACTIVE session). 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED while FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeSessionBriefGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/brief/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a research brief revision
+         * @description S11-F1 (01 Edit brief, 01-A08): a Portal action of the session owner: appends a gapless revision replacing the four fields against expected_seq (409 AI_NATIVE_BRIEF_REVISION_CONFLICT with details.current_brief_seq; nothing written); 409 AI_NATIVE_BRIEF_NOT_WRITABLE on an archived session; never edits a past revision or a turn. 404 AI_NATIVE_CONTEXT_V1_NOT_ENABLED while FEATURE_AI_NATIVE_CONTEXT_V1 is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeSessionBriefSaveV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/sessions/{sessionId}/baseline-comparability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the baseline comparability of a session scope
+         * @description S11-F1 (05 Compare with baseline): five facts per candidate / baseline pair (lane, revision, window, data, cost model) from the plan's compiled comparison and the persisted evidence reads; selection per DX-184 like the readout; never a metric (values NOT_COMPUTED). 404 AI_NATIVE_READOUT_NOT_ENABLED while FEATURE_AI_NATIVE_READOUT is off. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeBaselineComparabilityGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1909,7 +1969,7 @@ export interface components {
          * @description ANX-01 allowlisted actions (API_AND_TOOL §4); later phases append. `turns.retry` (DX-52, effect CHAT) names in `target_ref` the agent turn a Retry asks a new attempt of; offered only after a FAILED or CANCELLED last attempt. S4-B1 appends the eight authoring Portal actions of a person (none is a model tool). S5-B1 appends experiments.prepare, experiments.approve, commands.reconcile and commands.retry_dispatch. S11-B2 (BR-114) inserts analysis.request, authoring.request and experiment.request after profile_core.approve: the non-CHAT send actions as affordances (effect CHAT, published with context v1 only); the browser passes one as the send action_id only while it is enabled. S11-B4 appends then branches.create, evaluation_scope.switch_retrospective and capsules.import (Portal actions of a person, never model tools) after profile_core.approve.
          * @enum {unknown}
          */
-        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "records.accept" | "profile_core.approve" | "analysis.request" | "authoring.request" | "experiment.request" | "branches.create" | "evaluation_scope.switch_retrospective" | "capsules.import" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.start_continuation" | "experiments.stop_continuation" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
+        ActionId: "conversation.send" | "context.update" | "tasks.control" | "interactions.reply" | "navigation.resolve" | "turns.retry" | "drafts.create" | "drafts.save_revision" | "proposal.apply" | "proposal.reject" | "draft.restore" | "preview.request" | "authoring.validate" | "alpha.register_draft" | "reviews.request" | "observations.create" | "decisions.create" | "decisions.accept" | "decisions.reject" | "records.retract" | "capsules.prepare_export" | "provider.select" | "provider.consent" | "provider.consent_revoke" | "records.accept" | "profile_core.approve" | "analysis.request" | "authoring.request" | "experiment.request" | "branches.create" | "evaluation_scope.switch_retrospective" | "capsules.import" | "experiments.steer" | "experiments.review_remaining" | "experiments.dispatch_remaining" | "experiments.pause_dispatch" | "experiments.resume_dispatch" | "approvals.revoke" | "research.cancel_run" | "experiments.start_continuation" | "experiments.stop_continuation" | "brief.save" | "experiments.prepare" | "experiments.approve" | "commands.reconcile" | "commands.retry_dispatch";
         NavigationTarget: {
             target_key: string;
             ref: components["schemas"]["Ref"] | null;
@@ -1964,6 +2024,8 @@ export interface components {
             experiment?: components["schemas"]["AiNativeExperimentAxis"];
             provider?: components["schemas"]["AiNativeProviderAxis"];
             evidence_detail?: components["schemas"]["AiNativeEvidenceDetail"];
+            /** @description S11-F1: the effort level of the latest task from stored facts only; absent while FEATURE_AI_NATIVE_CONTEXT_V1 is off. */
+            effort_level?: components["schemas"]["AiNativeEffortLevel"];
         };
         /** @description S8-B1 (DX-241): EGRESS_CONSENT = the next attempt needs the user's egress consent for the bound profile (ref = model profile). */
         PendingAttention: {
@@ -2302,7 +2364,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -5666,6 +5728,8 @@ export interface components {
                  * @constant
                  */
                 egress_class?: "WORKSPACE_REFERENCE";
+                /** @description S11-F1 (01 Edit brief): the brief revision an AI_NATIVE_BRIEF_REVISION_CONFLICT found (0 = none yet). */
+                current_brief_seq?: number;
             };
         };
         /**
@@ -6698,6 +6762,117 @@ export interface components {
             rate_milli_per_s: number | null;
             /** @enum {string} */
             rate_state: "MEASURED" | "WINDOW_TOO_SHORT";
+        };
+        /** @description S11-F1 (hi-fi Context level; guide §2.3): the effort level of the session's latest task from stored facts only: CHAT / REVIEW E0, ANALYSIS E1, AUTHORING E2 (task_kinds enforcement bounds them), an EXPERIMENT task the head plan kind of the selected experiment (probe E3, batch E4); E5 is never derived. No task or no stored plan is a typed absence, never a guess. A level names its label and source; PLAN_KIND names its plan revision. */
+        AiNativeEffortLevel: {
+            level: ("E0" | "E1" | "E2" | "E3" | "E4") | null;
+            label: ("read-back" | "exploratory analysis" | "semantics check" | "QuantBT probe" | "mini batch") | null;
+            source: ("TASK_KIND" | "PLAN_KIND") | null;
+            task_id: components["schemas"]["TaskId"] | null;
+            task_kind: components["schemas"]["TaskKind"] | null;
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"] | null;
+            absence: ("NO_TASK" | "PLAN_NOT_STORED") | null;
+        };
+        AiNativeBriefRevisionId: string;
+        /** @description S11-F1 (01 Edit brief): the four fields of the hi-fi brief card; null = not set; a set field is never blank; a save replaces all four. */
+        AiNativeBriefFields: {
+            question: string | null;
+            data: string | null;
+            keep_unchanged: string | null;
+            scope: string | null;
+        };
+        /** @description S11-F1: one append-only session brief revision (gapless seq per session). */
+        AiNativeBriefRevision: {
+            brief_revision_id: components["schemas"]["AiNativeBriefRevisionId"];
+            seq: number;
+            fields: components["schemas"]["AiNativeBriefFields"];
+            author_user_id: string;
+            created_at_utc_ms: number;
+        };
+        /** @description S11-F1 (A: §3.1, spec 01 §2 Save brief): the session research brief: the head revision (seq 0 and null = no brief yet), history newest first (at most 20) and the brief.save affordance. Never turn text, a source byte or a metric. */
+        AiNativeBrief: {
+            /** @constant */
+            schema_version: "ai_native.session_brief.v1";
+            session_id: components["schemas"]["SessionId"];
+            seq: number;
+            head: components["schemas"]["AiNativeBriefRevision"] | null;
+            history: components["schemas"]["AiNativeBriefRevision"][];
+            complete: boolean;
+            available_actions: components["schemas"]["ActionAffordance"][];
+            etag: string;
+            as_of_utc_ms: number;
+        };
+        /** @description S11-F1: a full replacement of the four brief fields against the revision read (expected_seq, 0 = none yet). */
+        AiNativeBriefSaveRequest: {
+            expected_seq: number;
+            fields: components["schemas"]["AiNativeBriefFields"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S11-F1: the revision a save appended (replayed=true for an identical earlier request). */
+        AiNativeBriefSaveResult: {
+            /** @constant */
+            schema_version: "ai_native.session_brief_save.v1";
+            revision: components["schemas"]["AiNativeBriefRevision"];
+            replayed: boolean;
+        };
+        /** @description S11-F1: one comparability fact of a pair: SAME / DIFFERENT / INTENDED (the declared variable) / UNKNOWN; PLAN_COMPARABILITY facts come from the compiler's field-by-field comparison of the published requested specs (values stay in its digests), EVIDENCE_READ (the lane) from the persisted reads. */
+        AiNativeBaselineFact: {
+            /** @enum {string} */
+            fact: "LANE" | "REVISION" | "WINDOW" | "DATA" | "COST_MODEL";
+            /** @enum {string} */
+            state: "SAME" | "DIFFERENT" | "INTENDED" | "UNKNOWN";
+            /** @enum {string} */
+            source: "PLAN_COMPARABILITY" | "EVIDENCE_READ";
+            axes: string[];
+            candidate: string | null;
+            baseline: string | null;
+        };
+        /** @description S11-F1: the newest persisted evidence read of a run (an EVIDENCE card reads the historical lane; a Hub READ_RECEIPT names its lane or none), verbatim. */
+        AiNativeBaselineEvidence: {
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            revision: string | null;
+            /** @enum {string} */
+            readiness: "COMPLETE" | "PARTIAL" | "NOT_READY" | "NOT_READABLE" | "UNAVAILABLE";
+            availability_state: ("AVAILABLE" | "NOT_PUBLISHED" | "PENDING_SOURCE_CALLBACK" | "LEGACY_METADATA_ONLY" | "NOT_APPLICABLE") | null;
+            lane: components["schemas"]["ReadLane"] | null;
+            read_at_utc_ms: number;
+        };
+        /** @description S11-F1: one side of a pair: the node key (probe for the probe; null for a probe's baseline run), the run it uses (null while none is linked) and its newest evidence read. */
+        AiNativeBaselineSide: {
+            node_key: components["schemas"]["AiNativeNodeKey"] | null;
+            run_id: components["schemas"]["AiNativeQuantbtRunId"] | null;
+            evidence: components["schemas"]["AiNativeBaselineEvidence"] | null;
+        };
+        /** @description S11-F1: a candidate against its baseline: NOT_COMPARABLE when a fact differs or any uncontrolled difference exists (CONFOUNDED included), INSUFFICIENT_BINDING with what is missing, COMPARABLE only when every fact matched and both runs were read at a published revision. No metric, delta or ranking. */
+        AiNativeBaselinePair: {
+            /** @enum {string} */
+            status: "COMPARABLE" | "NOT_COMPARABLE" | "INSUFFICIENT_BINDING";
+            window_key: string | null;
+            candidate: components["schemas"]["AiNativeBaselineSide"];
+            baseline: components["schemas"]["AiNativeBaselineSide"];
+            plan_comparability_status: components["schemas"]["AiNativeComparabilityStatus"] | null;
+            facts: components["schemas"]["AiNativeBaselineFact"][];
+            differing: ("LANE" | "REVISION" | "WINDOW" | "DATA" | "COST_MODEL")[];
+            missing: string[];
+            intended_differences: string[];
+            uncontrolled_differences: string[];
+            interpretation_limits: string[];
+        };
+        /** @description S11-F1 (05 Compare with baseline; guide §12.4): the comparability of the selected scope's candidate and its declared baseline, derived on every read from the plan's compiled comparison and the persisted evidence reads (no upstream call). NO_BASELINE exactly when there is no pair (absence NO_EXPERIMENT or BASELINE_NOT_DECLARED). values is always NOT_COMPUTED: no financial number is computed or compared. */
+        AiNativeBaselineComparability: {
+            /** @constant */
+            schema_version: "ai_native.baseline_comparability.v1";
+            session_id: components["schemas"]["SessionId"];
+            scope: components["schemas"]["AiNativeReadoutScope"];
+            /** @enum {string} */
+            status: "COMPARABLE" | "NOT_COMPARABLE" | "INSUFFICIENT_BINDING" | "NO_BASELINE";
+            absence: ("NO_EXPERIMENT" | "BASELINE_NOT_DECLARED") | null;
+            pairs: components["schemas"]["AiNativeBaselinePair"][];
+            /** @constant */
+            values: "NOT_COMPUTED";
+            complete: boolean;
+            etag: string;
+            as_of_utc_ms: number;
         };
     };
     responses: {
@@ -10679,6 +10854,137 @@ export interface operations {
             403: components["responses"]["AiNativeError"];
             404: components["responses"]["AiNativeError"];
             503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeSessionBriefGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the research brief of a session */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeBrief"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeSessionBriefSaveV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeBriefSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an identical earlier request (replayed=true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeBriefSaveResult"];
+                };
+            };
+            /** @description Brief revision created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeBriefSaveResult"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeBaselineComparabilityGetV1: {
+        parameters: {
+            query?: {
+                /** @description S6-B1 (DX-184): explicit selected experiment; checked server-side (membership + session ownership); an unreadable selection falls back without disclosing existence. */
+                experiment_id?: components["parameters"]["SnapshotExperimentIdQuery"];
+                /** @description S6-B1 (DX-184): explicit selected node of the selected experiment's head revision; unreadable falls back. */
+                node_id?: components["parameters"]["SnapshotNodeIdQuery"];
+                /** @description S7-B1 (DX-200): an explicit run of this session (pinned or linked); unreadable falls back without disclosure. */
+                run_id?: components["parameters"]["ReadoutRunIdQuery"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the baseline comparability of a session scope */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeBaselineComparability"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
         };
     };
 }
