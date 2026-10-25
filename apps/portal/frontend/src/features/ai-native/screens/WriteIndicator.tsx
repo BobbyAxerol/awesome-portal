@@ -118,6 +118,7 @@ import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMess
 import { usePathA } from "./WritePathA"; // S4-A1
 import { liveChanges } from "../state/drafts"; // S4-A1 F-05a
 import { coldEntryOf, useColdEntry } from "../state/drafts"; // S11-B1
+import { EvaluationScopeBanner } from "../shell/ScopeBanner"; // S11-A1 (B4 BR-112)
 // S5-A1 · `Quick QuantBT probe` (experiments.prepare → 04 Verify)
 import { NOT_MODIFIED } from "../api/aiNativeClient";
 import { authoringApi } from "../api/authoringClient";
@@ -646,6 +647,8 @@ export function WriteIndicator() {
 
   const centre = (
     <>
+      {/* S11-A1 (B4 BR-112): the session's evaluation scope; the switch is the user's explicit, versioned action. */}
+      <EvaluationScopeBanner actor={actor} workspaceKey={workspaceKey} sessionId={sessionId} announce={setLiveText} />
       <div className="an-chart-status mono" data-chart-status>
         {binding ? (
           <>

@@ -45,7 +45,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom"; // S11-A1: useNavigate (Branch → 06)
 
 import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeRefusalState, reconcileRefusalLine, toAiNativeRefusal } from "../api/aiNativeRefusal";
@@ -71,10 +71,11 @@ import type {
   // end S6-A1
   /* S11-B5 */ AiNativeBatchContinuation,
   AiNativeProbeSpec,
+  AiNativeBatchSpec, // S11-A1
 } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import { buildScene, withCursor } from "../chart/scene";
-import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, refinePath, type VerifyEntryState } from "../routes";
+import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, refinePath, resolveNavigationTarget, type VerifyEntryState } from "../routes"; // S11-A1: resolveNavigationTarget
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
@@ -86,6 +87,9 @@ import { reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
 import { isTransit, useAuthoringSources, useIntentKeys } from "../state/drafts";
+import { contractOf, useRevisionContract } from "../state/drafts"; // S11-A1 (C4 B5-F15-02)
+import { recoverDefaultNode } from "../state/verifySelection"; // S11-A1 (F9-07)
+import { batchSpecOfWindowSets, windowSetInputsOf, windowSetIssues, type WindowBounds } from "../state/verifyBatchInputs"; // S11-A1 (C4 B5-F15-01)
 import {
   approvalAnnouncement,
   approvalOfPlan,
@@ -368,6 +372,7 @@ export function VerifyProbe() {
   const client = useQueryClient();
   const location = useLocation();
   const keys = useIntentKeys();
+  const navigate = useNavigate(); // S11-A1
   const { snapshot: workspaceSnapshot, sessionId, actor, workspaceKey, viewContextId } = workspace;
   const { projection } = conversation;
   /* S6-A1 (DX-184, Q-07): an explicit node selection reads the snapshot with `experiment_id` / `node_id`; every panel reads that one snapshot. */
@@ -416,6 +421,16 @@ export function VerifyProbe() {
   const pickedNode = selectionPending && selection?.nodeId && headNodes.some((node) => node.node_id === selection.nodeId) ? selection.nodeId : null;
   const selectedNodeId = batch ? pickedNode ?? (snapNode && headNodes.some((node) => node.node_id === snapNode) ? snapNode : defaultNode) : null;
   const selectedNode = headNodes.find((node) => node.node_id === selectedNodeId) ?? null;
+  // S11-A1 (F9-07): with the server's default selection, the recover default (spec 04 §3 A3) is read once per head through the selection read; never stored (no BR-78 POST).
+  const recoverNode = batch && detail !== null && snapshot?.selected.selection_source !== "EXPLICIT" ? recoverDefaultNode(headNodes, detail.attention) : null;
+  const recoverApplied = useRef<string | null>(null);
+  useEffect(() => {
+    if (recoverNode === null || detail === null || selection !== null || headId === null) return;
+    if (recoverApplied.current === headId || recoverNode === selectedNodeId) return;
+    recoverApplied.current = headId;
+    setSelection({ experimentId: detail.experiment.experiment_id, nodeId: recoverNode });
+  }, [recoverNode, detail, selection, headId, selectedNodeId]);
+  // end S11-A1
   const receiptCommand = receipt && (!batch || receipt.command.node_id === selectedNodeId) ? receipt.command : null;
   const dispatchedCommand = batch && selectedNodeId ? dispatched[selectedNodeId]?.command ?? null : null;
   const detailCommand = batch ? selectedNode?.command ?? null : commandOfPlan(detail, plan);
@@ -496,7 +511,7 @@ export function VerifyProbe() {
   }, [detail, keys, plan, refetchDetail, refetchSelection, selectionOn, sessionId, workspace]);
 
   /* S11-B5 (BR-71): `spec` = the person's plan inputs (one intent per exact body); absent: the plan as it is (S5). */
-  const compile = useCallback(async (spec: AiNativeProbeSpec | null = null) => {
+  const compile = useCallback(async (spec: AiNativeProbeSpec | AiNativeBatchSpec | null = null /* S11-A1: + a batch spec (window sets) */) => {
     if (plan === null || detail === null) return;
     const intent = spec ? `compile:${plan.plan_revision_id}:${JSON.stringify(spec)}` : `compile:${plan.plan_revision_id}`;
     if (inFlight.current.has(intent)) return;
@@ -962,9 +977,7 @@ export function VerifyProbe() {
     [actor, binding, client, keys, sessionId, workspace, workspaceKey],
   );
 
-  if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
-    return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
-  }
+  /* S11-A1: the session refusal returns after the last hook (below); an early return here changed the hook count when the refusal landed (React error 300, flag off). */
 
   /* ------------------------------------------------------- derived facts */
   const readRefusals = [listQuery.error, detailQuery.error, planQuery.error].filter((item) => item !== null && item !== undefined).map((item) => toAiNativeRefusal(item));
@@ -1165,14 +1178,30 @@ export function VerifyProbe() {
   /* S11-B5 (BR-71): the person's plan inputs for an INCOMPLETE or DRAFT single probe; `Check plan` compiles them (experiments.prepare, no model). */
   const inputsOpen = !batch && plan !== null && detail !== null && (plan.compilation_status === "INCOMPLETE" || plan.compilation_status === "DRAFT") && "source" in plan.spec;
   const [inputsDraft, setInputsDraft] = useState<{ planId: string; value: PlanInputs } | null>(null);
-  const formInputs: PlanInputs | null = inputsOpen && plan ? (inputsDraft?.planId === plan.plan_revision_id ? inputsDraft.value : planInputsOf(plan)) : null;
+  // S11-A1 (C4 B5-F15-02): a WORKSPACE_REVISION source reads its B1 contract; `planInputsOf` keeps it only when it names these bytes and parsed.
+  const inputsSource = inputsOpen && plan ? ((plan.spec as { source?: { kind?: string; draft_id?: string; revision_id?: string } }).source ?? null) : null;
+  const inputsRevision = inputsSource?.kind === "WORKSPACE_REVISION" && inputsSource.draft_id && inputsSource.revision_id ? inputsSource : null;
+  const inputsContract = contractOf(useRevisionContract(actor, workspaceKey, inputsRevision?.draft_id ?? null, inputsRevision?.revision_id ?? null).data?.body ?? null);
+  const formInputs: PlanInputs | null = inputsOpen && plan ? (inputsDraft?.planId === plan.plan_revision_id ? inputsDraft.value : planInputsOf(plan, inputsContract)) : null;
+  // end S11-A1
   const setInputs = (patch: Partial<PlanInputs>) => {
     if (plan !== null && formInputs !== null) setInputsDraft({ planId: plan.plan_revision_id, value: { ...formInputs, ...patch } });
   };
   const inputIssues = formInputs ? planInputIssues(formInputs) : [];
+  // S11-A1 (C4 B5-F15-01): an INCOMPLETE / DRAFT batch shows its window sets' bounds; `Check plan` compiles the plan's spec with only those replaced.
+  const batchInputsOpen = batch && plan !== null && detail !== null && (plan.compilation_status === "INCOMPLETE" || plan.compilation_status === "DRAFT") && "window_sets" in plan.spec;
+  const [setsDraft, setSetsDraft] = useState<{ planId: string; value: Record<string, WindowBounds> } | null>(null);
+  const formSets: Record<string, WindowBounds> | null = batchInputsOpen && plan ? (setsDraft?.planId === plan.plan_revision_id ? setsDraft.value : windowSetInputsOf(plan.spec as AiNativeBatchSpec)) : null;
+  const setIssues = formSets ? windowSetIssues(formSets) : [];
+  // end S11-A1
   const prepareAffordance = detail ? affordanceFor(actions, "experiments.prepare", detail.experiment.experiment_id) : null;
   const inputsState = actionState(prepareAffordance, "experiments.prepare not offered in this session", compiling ? REASON_COMPILING : planInputsReason(inputIssues));
+  const setsState = actionState(prepareAffordance, "experiments.prepare not offered in this session", compiling ? REASON_COMPILING : planInputsReason(setIssues)); // S11-A1
   // end S11-B5
+  // S11-A1: every hook above runs on every render; the session refusal returns only now.
+  if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
+    return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
+  }
 
   /* ---------------------------------------------------------------- header */
   const onCta = () => {
@@ -1708,6 +1737,42 @@ export function VerifyProbe() {
     </fieldset>
   ) : null;
   // end S11-B5
+  // S11-A1 (C4 B5-F15-01): the window sets of a batch plan, four contiguous bounds each; nothing suggested.
+  const windowSetsForm = formSets && plan ? (
+    <fieldset className="an-lesson-as" data-window-sets>
+      <legend className="an-lbl">window sets · your bounds · no model</legend>
+      {Object.entries(formSets).map(([key, bounds]) => (
+        <div key={key} data-window-set={key}>
+          <div className="an-lbl mono">window set {key}</div>
+          {WINDOW_BOUND_LABELS.map((label, index) => (
+            <label key={label} className="an-lesson-field">
+              <span className="an-lbl">
+                {key} · {label}
+              </span>
+              <input
+                className="mono"
+                value={bounds[index]}
+                placeholder="YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ"
+                onChange={(event) => {
+                  const next = [...bounds] as WindowBounds;
+                  next[index] = event.target.value;
+                  setSetsDraft({ planId: plan.plan_revision_id, value: { ...formSets, [key]: next } });
+                }}
+                data-window-bound={`${key}.${index}`}
+              />
+            </label>
+          ))}
+        </div>
+      ))}
+      <ActionRow
+        className="an-verify-actions"
+        label="Window sets"
+        trail={[{ name: CTA_CHECK_PLAN, label: CTA_CHECK_PLAN, actionId: "experiments.prepare", state: setsState, variant: "quiet", does: `${PLAN_INPUTS_TITLE} · every window set checked once`,
+          onClick: () => void compile(batchSpecOfWindowSets(plan.spec as AiNativeBatchSpec, formSets)) }]}
+      />
+    </fieldset>
+  ) : null;
+  // end S11-A1
   const experimentCard = plan && detail ? (
     <Card
       kind={batch ? "Experiment plan" : "Experiment"}
@@ -1767,6 +1832,7 @@ export function VerifyProbe() {
         <Kv key={`refused-${row.reason_code}-${row.field_path.join(".")}`} k="refused" v={`${row.reason_code} · ${row.field_path.join(".")}`} width={72} />
       ))}
       {planInputsForm /* S11-B5 (BR-71) */}
+      {windowSetsForm /* S11-A1 (C4 B5-F15-01) */}
       {registrationMissing && sessionId ? (
         <div className="an-verify-actions">
           <Link to={refinePath(sessionId)} className="an-btn quiet" title="03 Refine · Review registration · the plan needs a registered version">
@@ -1914,6 +1980,18 @@ export function VerifyProbe() {
   const batchControls = batch && (pauseAffordance !== null || resumeAffordance !== null);
   const pausePending = batchPending["experiments.pause_dispatch"] === true;
   const resumePending = batchPending["experiments.resume_dispatch"] === true;
+  // S11-A1 (sweep): Branch opens 06 Next on this session, where `branches.create` starts a branch from a settled turn (BR-85); a running batch is never retargeted.
+  const nextTarget = resolveNavigationTarget("ai_native_next", sessionId);
+  const branchControl: RowControl = {
+    name: "Branch",
+    label: "Branch",
+    state: sessionId === null || nextTarget === null ? { enabled: false, reason: "no session · a branch starts from a session's settled turn", detail: null } : { enabled: true, reason: null, detail: null },
+    variant: "quiet",
+    actionId: "navigation.resolve",
+    does: "opens 06 Next · branches.create from a settled turn there · this plan and its runs are never retargeted",
+    onClick: () => (nextTarget ? navigate(nextTarget) : undefined),
+  };
+  // end S11-A1
   const controls: RowControl[] = batchControls
     ? [
         { name: "Stop agent", label: "Stop agent", state: stopState, variant: "quiet", actionId: "tasks.control", does: STOP_DOES, onClick: () => void conversation.control("STOP") },
@@ -1936,14 +2014,14 @@ export function VerifyProbe() {
           does: "experiments.resume_dispatch · re-checks approval, run budget and unresolved commands · never dispatches, never approves",
           onClick: () => controlDispatch("RESUME_DISPATCH"),
         },
-        { name: "Branch", label: "Branch", state: { enabled: false, reason: "branching NOT_ENABLED", detail: null }, variant: "quiet" }, // [SUY RA]
+        branchControl, // S11-A1 (sweep): branches exist (BR-85) and start from 06 Next
       ]
     : [
     { name: "Stop agent", label: "Stop agent", state: stopState, variant: "quiet", actionId: "tasks.control", does: STOP_DOES, onClick: () => void conversation.control("STOP") },
     { name: "Pause", label: "Pause", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
-    { name: "Steer", label: "Steer", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
+    { name: "Steer", label: "Steer", state: { enabled: false, reason: "single probe · nothing to steer", detail: null }, variant: "quiet" }, // S11-A1 (sweep): its own words
     { name: "Resume", label: "Resume", state: { enabled: false, reason: "agent idle · nothing to resume", detail: null }, variant: "quiet" },
-    { name: "Branch", label: "Branch", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
+    branchControl, // S11-A1 (sweep)
   ];
   const localRows: { key: string; at: number | null; label: string; tone: string; detail: string }[] = [];
   if (approval) localRows.push({ key: `apv-${approval.approval_id}`, at: approval.issued_at_utc_ms, label: "approved", tone: "teal", detail: `${experimentLabel(detail?.ordinal, plan)} · ${INTENT_LABEL}${fx}` }); // S10-A1 (F8-05)

@@ -153,6 +153,10 @@ export const aiNativeKeys = {
   /** S8-6: the actor's own usage in one workspace (read while Details is open). */
   actorUsage: (actor: ActorId, workspace: WorkspaceKey, workspaceId: string) =>
     [...root(actor, workspace), "provider", "actor-usage", workspaceId] as const,
+  // S11-A1 (B4 BR-101): usage totals of one workspace for the scope asked (the server says which scope it applied).
+  usageTotals: (actor: ActorId, workspace: WorkspaceKey, workspaceId: string, scope: "ACTOR" | "WORKSPACE") =>
+    [...root(actor, workspace), "provider", "usage-totals", workspaceId, scope] as const,
+  // end S11-A1
   // end S8-A1
 } as const;
 

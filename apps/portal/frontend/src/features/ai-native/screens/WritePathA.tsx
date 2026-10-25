@@ -100,6 +100,7 @@ import { COLD_TITLES, CONSOLE_HEAD, CONSOLE_PARSE, CONSOLE_PREVIEW, DRAFT_FROM_A
 import { DiffView } from "./DiffView";
 import { SourceEditor, type SourceSaveOutcome } from "./SourceEditor";
 import { Kv, ToolbarAbsent } from "./StartResearch";
+import { OpenFocusButton } from "../shell/LibraryDialog"; // S11-A1 (sweep)
 
 /** The one template of V1 (`packages/contracts/ai-native/templates/index.json`, spec 02 cold entry `sma-regime-example 1.0.0`). */
 export const TEMPLATE_ID = "sma-regime-example@1.0.0";
@@ -769,7 +770,8 @@ export function usePathA(ctx: PathAContext): PathA {
   const reviewEnabled = proposal !== null && base !== null;
   const dockTools = (
     <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
-      <ToolbarAbsent label="Check" reason="Check runs on 03 · Refine" />
+      {/* S11-A1 (sweep): Check and Run open the focus where they run (03 Refine, 04 Verify) on this session. */}
+      <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} does="opens 03 Refine · Check candidate runs there on the exact head bytes" />
       <DockTool
         label="Update chart"
         enabled={view.update.enabled}
@@ -785,7 +787,7 @@ export function usePathA(ctx: PathAContext): PathA {
         title={reviewEnabled ? REVIEW_DIFF_TITLE : draftId === null ? "no source · no changes" : "no proposal · no changes"}
         onClick={() => setShowDiff((open) => !open)}
       />
-      <ToolbarAbsent label="Run with QuantBT" reason="runs go through 04 Verify" />
+      <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does="opens 04 Verify · runs go through an approved plan there" />
     </div>
   );
 

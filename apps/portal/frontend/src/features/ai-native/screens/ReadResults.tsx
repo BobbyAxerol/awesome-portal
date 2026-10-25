@@ -50,7 +50,7 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"; // S11-A1: useMemo
 import { Link, useNavigate } from "react-router-dom";
 
 import { iso } from "../../../research/utcMinute";
@@ -81,13 +81,13 @@ import {
   c06Text,
   currentLaneRead,
   dockStatusText,
-  evidenceView,
+  evidenceViewFor, // S11-A1 (C4 BR-34): the server's derived axis when it read this run and lane
   exposureSummary,
   exposureFactsText, // S10-A1
   hubLaneRead,
   LANE_WORD,
   LANES,
-  lanePatch,
+  laneContextPatch, // S11-A1 (C4 BR-34): `{ lane }` when the server names a selected lane
   LESSON_NO_ALPHA,
   LESSON_NO_RECEIPT,
   mergeReadiness,
@@ -159,6 +159,13 @@ import type { ProfileRecord, RecordActions } from "./ProfileRecords";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
 import { EvidenceCard, EvidenceSourceNotice, evidenceSourceLabel, timestampText } from "./EvidenceCard";
 import { ProfileRecords } from "./ProfileRecords";
+// S11-A1 (sweep, F5-22): picker dialog, focus buttons, the 05 chart, Source / Plots from data
+import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
+import { svgChartAdapter } from "../chart/SvgChartRenderer";
+import { buildScene, withCursor } from "../chart/scene";
+import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
+import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from "../state/readSurfaces";
+// end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
 import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 
@@ -171,8 +178,18 @@ export const COMPARE_REASON = "one run bound · Compare needs two";
 export const SAVE_LESSON_TITLE = "records the observation with its evidence ref · no judgement · POST /observations";
 export const NEXT_LINE = "Next: open evidence → 06 Next";
 export const CANCEL_RUN_NOTE = "cancel run · NOT_AVAILABLE · Run Progress only";
-/** DX-86: rows of later waves (Analyze this, Find counterexamples, …) keep this word. */
+/** DX-86 (retired by S11-A1): kept exported for older imports; no 05 row shows it any more. */
 export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";
+/* S11-A1 (sweep): what the former wave rows do now. Analyze / counterexamples run on 02 Write (`analysis.execute`,
+   `market.find_episodes` from a finished episode analysis); a new direction is a branch or a child draft on 06 Next. */
+export const ANALYZE_ON_WRITE = "opens 02 Write on this session · analysis.execute runs there · no alpha needed";
+export const COUNTER_ON_WRITE = "opens 02 Write on this session · market.find_episodes runs from a finished episode analysis there";
+export const KEEP_ON_NEXT = "opens 06 Next on this session · branches.create from a settled turn or a child draft · nothing executed";
+export const COMPARE_BASELINE_REASON = "no baseline run pinned · a comparison needs two runs of the same binding";
+/** S11-A1 (F5-21 / VD-F05-3, decided): toolbar `Replay` and card `Open replay` are one behaviour: `navigation.resolve` → `execute_replay` with the run the context pins; never Run Progress. */
+export function replayTitle(runText: string): string {
+  return `replay ${runText} · modelled events · navigation.resolve · execute_replay · the pinned run`;
+}
 /* S11-B5 (F5-27): `Retry review` (`reviews.request`, S7) and `experiments.prepare` (S5) are wired; with the readout flag off the
    server publishes no `reviews.request` row, so the reason is that fact, never a wave. */
 export const RETRY_REVIEW_REASON = "NOT_ENABLED · reviews.request is not offered in this session (readout off) · nothing rerun";
@@ -185,8 +202,9 @@ const DOCK_TOOLS: readonly { label: string; reason: string }[] = [
   { label: "Check", reason: "sealed evidence · nothing to check" },
   { label: "Update chart", reason: "sealed evidence · chart changes start in 06 Next" },
   { label: "Review changes", reason: "sealed evidence is read-only · no pending change" },
-  { label: "Run with QuantBT", reason: "runs go through 04 Verify" },
 ];
+/** S11-A1 (sweep): `Run with QuantBT` opens 04 Verify on this session (was a disabled row). */
+export const RUN_ON_VERIFY = "opens 04 Verify · runs go through an approved plan there · nothing runs from 05";
 
 const DOCK_TABS = [
   { id: "results" as const, label: "QuantBT Results" },
@@ -247,10 +265,23 @@ export function ReadResults() {
   const hubRead = hubLaneRead(reads.hub, runId);
   const currentRead = currentLaneRead(reads.currentSource, runId);
   const laneRead = lane === "HISTORICAL" ? hubRead : currentRead;
-  const historical = mergeReadiness(evidenceView(projection, runId, "HISTORICAL"), hubRead);
-  const currentSource = mergeReadiness(evidenceView(projection, runId, "CURRENT_SOURCE"), currentRead);
+  const historical = mergeReadiness(evidenceViewFor(projection, snapshot, runId, "HISTORICAL"), hubRead); // S11-A1
+  const currentSource = mergeReadiness(evidenceViewFor(projection, snapshot, runId, "CURRENT_SOURCE"), currentRead); // S11-A1
   const view = lane === "HISTORICAL" ? historical : currentSource;
   const runStatus = reads.hub.state === "ready" ? reads.hub.value.lifecycle?.durable_status ?? null : null;
+  // S11-A1 (F5-22): the session's market context drawn like 04 (candles only, never a result); Source / Plots read from data.
+  const bindingRef = pinnedMarketOf(pins);
+  const bindingQuery = useMarketBinding(actor, workspaceKey, bindingRef);
+  const binding = bindingQuery.data?.body ?? null;
+  const barsQuery = useBarsPage(actor, workspaceKey, binding, null);
+  const barsPage = barsQuery.data?.body ?? null;
+  const [chartCursor, setChartCursor] = useState<number | null>(null);
+  const chartScene = useMemo(
+    () => withCursor(buildScene({ market: barsPage && binding ? { page: barsPage, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null, previews: [], binding: null, max_display_rows: 600 }), chartCursor),
+    [barsPage, binding, chartCursor],
+  );
+  const [tableOpen, setTableOpen] = useState(false);
+  // end S11-A1
   const windowFacts = windowText(reads.window, runId);
   const conflict = view.readiness === "UNAVAILABLE_IN_LANE";
   /* S8 lead (DX-S8-A1-4): a turn stopped for egress consent also leaves PROVIDER_FAILED; the consent card speaks for it, so 05 does not say provider unavailable. */
@@ -355,15 +386,16 @@ export function ReadResults() {
   const switchLane = useCallback(
     async (next: ReadLane) => {
       if (sessionId === null || snapshot === null) return;
-      const patch = lanePatch(snapshot.context.pinned_refs, next);
+      const patch = laneContextPatch(snapshot, next); // S11-A1 (C4 BR-34)
       if (patch === null) return;
       setLanePending(true);
       try {
         const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
           action_id: "context.update",
           sessionId,
-          ...(patch.pin.length > 0 ? { pin: patch.pin } : {}),
-          ...(patch.unpin.length > 0 ? { unpin: patch.unpin } : {}),
+          ...("lane" in patch
+            ? { lane: patch.lane }
+            : { ...(patch.pin.length > 0 ? { pin: patch.pin } : {}), ...(patch.unpin.length > 0 ? { unpin: patch.unpin } : {}) }),
         });
         if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
         if (outcome.kind === "ok") {
@@ -615,7 +647,11 @@ export function ReadResults() {
   const layers = (
     <>
       <LayerGroup name="Market">
-        <LayerRow none name="none" meta="dataset · no bars read" />
+        {binding ? (
+          <LayerRow name={`${binding.symbol} ${binding.timeframe} candles`} meta={`market-context · ${binding.source_kind.toLowerCase()}`} /* S11-A1 (F5-22) */ />
+        ) : (
+          <LayerRow none name="none" meta={bindingRef ? "market context · not read yet" : "dataset · no bars read"} />
+        )}
       </LayerGroup>
       <LayerGroup name="Study">
         <LayerRow none name="none" meta="source" />
@@ -665,10 +701,10 @@ export function ReadResults() {
         {runId ?? "no run selected"}
       </span>
       <span className="an-sep" />
-      <ToolbarAbsent label="Indicators" reason="indicators, helpers and alphas · opens the Library · not in this wave" />
+      <LibraryButton label="Indicators" pins={pins} sessionId={sessionId} /* S11-A1 (sweep, F5-22 picker) */ />
       <span className="an-sep" />
       {runId ? (
-        <button type="button" className="an-btn quiet" title={`replay ${runId} · navigation.resolve · Execute Replay`} onClick={openReplay}>
+        <button type="button" className="an-btn quiet" title={replayTitle(runId) /* S11-A1 (F5-21) */} onClick={openReplay} data-replay="toolbar">
           Replay
         </button>
       ) : (
@@ -681,9 +717,16 @@ export function ReadResults() {
   const centre = (
     <>
       <div className="an-chart-status mono" data-chart-status>
-        <span className="an-chip grey" title="candles are read through market-context, which this wave does not call">
-          chart UNBOUND · no bars read
-        </span>
+        {/* S11-A1 (F5-22): the session's market context is drawn when one is pinned; otherwise the typed absence names why. */}
+        {binding && barsPage ? (
+          <span className="an-chip teal" title={`market-context · snapshot ${binding.snapshot.ref} · candles only, never a result`} data-chart-bound>
+            {binding.symbol} {binding.timeframe} · {barsPage.bars.length} bars · {binding.source_kind.toLowerCase()}
+          </span>
+        ) : (
+          <span className="an-chip grey" title={bindingRef ? "market-context read pending or refused" : "no market context pinned in this session · pin data on 01 or 02"}>
+            {bindingRef ? (barsQuery.error || bindingQuery.error ? "chart · market context not readable" : "chart · reading bars…") : "chart UNBOUND · no bars read"}
+          </span>
+        )}
         {conflict ? (
           <span className="an-chip red" title="QuantBT layer · lanes are never combined">
             QuantBT hidden · 409
@@ -694,6 +737,11 @@ export function ReadResults() {
           </span>
         ) : null}
       </div>
+      {binding && barsPage ? (
+        <div className="an-chart" data-read-chart /* S11-A1 (F5-22) */>
+          {svgChartAdapter.render(chartScene, { onCursor: (index: number | null) => setChartCursor(index), onBrush: () => undefined, onLegendAction: () => undefined })}
+        </div>
+      ) : null}
       <div className="an-data-card-wrap">
         {sessionId === null ? <SessionPicker sessions={sessions} /> : null}
         {sessionId === null || snapshot !== null ? (
@@ -731,8 +779,13 @@ export function ReadResults() {
           {DOCK_TOOLS.map((tool) => (
             <ToolbarAbsent key={tool.label} label={tool.label} reason={tool.reason} />
           ))}
+          <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={RUN_ON_VERIFY} /* S11-A1 */ />
           <span style={{ flex: 1 }} />
           <ToolbarAbsent label="Open in Compare" reason={COMPARE_REASON} />
+          {/* S11-A1 (F5-22): the results table in a dialog, same rows, nothing recomputed. */}
+          <button type="button" className="an-btn quiet" aria-haspopup="dialog" title="the results table, expanded · same rows and refs" onClick={() => setTableOpen(true)} data-expand-table>
+            Expand
+          </button>
         </div>
         <div className="an-results-head mono" data-results-head>
           <span data-run-line>{runId ?? "no run selected"}</span>
@@ -782,8 +835,9 @@ export function ReadResults() {
         </div>
       </div>
     ),
-    source: <Kv k="source" v="no source pinned · nothing to show" absent width={120} />,
-    plots: <Kv k="plots" v="none · nothing bound" absent width={120} />,
+    // S11-A1 (F5-22): Source from the run's Hub read; Plots are the layers this chart draws.
+    source: <SurfaceRows rows={runId === null ? null : hubSourceRows(reads.hub.state === "ready" ? reads.hub.value : null)} empty={runId === null ? "no run selected · nothing to show" : reads.hub.state === "refused" ? `Evidence Hub · ${reads.hub.refusal.message}` : "Evidence Hub · reading…"} note={SOURCE_TEXT_ABSENT} data="source" />,
+    plots: <SurfaceRows rows={readPlotRows({ binding, bindingRef, runId, lane, conflict })} empty="" note="layers drawn on this chart · lanes are never combined" data="plots" />,
     console: (
       <div data-console>
         <div className="mono an-note">published log only · source has no IO</div>
@@ -922,7 +976,7 @@ export function ReadResults() {
               </button>
             )}
             {runId !== null ? (
-              <button type="button" className="an-btn quiet" title={`replay ${runLabel(runId, readout.source_kind)} · modelled events · navigation.resolve`} onClick={openReplay}>
+              <button type="button" className="an-btn quiet" title={replayTitle(runLabel(runId, readout.source_kind)) /* S11-A1 (F5-21) */} onClick={openReplay} data-replay="card">
                 Open replay
               </button>
             ) : null}
@@ -1106,7 +1160,7 @@ export function ReadResults() {
                   {CTA_LABEL}
                 </button>
               )}
-              <button type="button" className="an-btn quiet" title={`replay ${runId} · modelled events · navigation.resolve`} onClick={openReplay}>
+              <button type="button" className="an-btn quiet" title={replayTitle(runId) /* S11-A1 (F5-21) */} onClick={openReplay} data-replay="card">
                 Open replay
               </button>
               {alphaId === null ? (
@@ -1405,6 +1459,7 @@ export function ReadResults() {
   ];
   const actions = (
     <ActionsList
+      sessionId={sessionId} /* S11-A1 */
       readable={readable}
       onVerify={() => void navigateTo("new_run", null)}
       onLesson={(memory ? lessonGate === null : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
@@ -1499,9 +1554,48 @@ export function ReadResults() {
             />
           </Drawer>
           ) : null}
+          {/* S11-A1 (F5-22): Expand of the results table: the same rows, refs and titles, in a dialog. */}
+          {tableOpen ? (
+            <Drawer label="Results table" title={`Results · ${runId ?? "no run selected"} · ${LANE_WORD[lane]}`} onClose={() => setTableOpen(false)}>
+              <table className="an-results-table mono" data-results-table>
+                <thead>
+                  <tr>
+                    <th scope="col">field</th>
+                    <th scope="col">value</th>
+                    <th scope="col">ref</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.key} data-results-table-row={row.key}>
+                      <th scope="row">{row.label}</th>
+                      <td className={row.absent ? "an-absent" : undefined} title={row.title}>
+                        {row.value}
+                      </td>
+                      <td>{row.ref ?? "no ref"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Drawer>
+          ) : null}
         </>
       }
     />
+  );
+}
+
+/** S11-A1 (F5-22): one dock tab of data-backed rows (05 Source, Plots); `null` rows → the typed reason. */
+function SurfaceRows({ rows, empty, note, data }: { rows: readonly SurfaceRow[] | null; empty: string; note: string; data: string }) {
+  return (
+    <div data-surface={data}>
+      <div className="mono an-note">{note}</div>
+      {rows === null ? (
+        <div className="mono an-absent">{empty}</div>
+      ) : (
+        rows.map((row) => <Kv key={row.key} k={row.key} v={row.value} absent={row.absent} title={row.title} width={120} />)
+      )}
+    </div>
   );
 }
 
@@ -1974,12 +2068,14 @@ function LessonForm({
 
 /** The Actions popover of the composer (spec 05 §8.4): every row labelled, disabled rows say why in text. */
 function ActionsList({
+  sessionId, // S11-A1
   readable,
   onVerify,
   onLesson,
   lessonReason,
   prepare,
 }: {
+  sessionId: string | null;
   readable: boolean;
   onVerify: () => void;
   onLesson: (() => void) | null;
@@ -2001,11 +2097,11 @@ function ActionsList({
   return (
     <>
       {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest, prepare.testEnabled ?? prepare.enabled /* S11-B5 */) : absent("Test this claim", "experiments.prepare", PREPARE_REASON)}
-      {absent("Analyze this", "analysis.execute", NOT_IN_WAVE)}
+      <OpenFocusButton key="Analyze this" label="Analyze this" target="ai_native_write" sessionRef={sessionId} does={ANALYZE_ON_WRITE} /* S11-A1 */ />
       {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
-      {absent("Find counterexamples", "market.find_episodes", NOT_IN_WAVE)}
-      {absent("Compare with baseline", "comparability read", NOT_IN_WAVE)}
-      {absent("Keep this, try another direction", "tasks.control", NOT_IN_WAVE)}
+      <OpenFocusButton key="Find counterexamples" label="Find counterexamples" target="ai_native_write" sessionRef={sessionId} does={COUNTER_ON_WRITE} /* S11-A1 */ />
+      {absent("Compare with baseline", "experiments.prepare", COMPARE_BASELINE_REASON) /* S11-A1 */}
+      <OpenFocusButton key="Keep this, try another direction" label="Keep this, try another direction" target="ai_native_next" sessionRef={sessionId} does={KEEP_ON_NEXT} /* S11-A1 */ />
       {prepare?.runBatch ? (
         <button type="button" className="an-btn quiet" disabled={prepare.runBatch.pending} aria-busy={prepare.runBatch.pending || undefined} title={prepare.runBatch.pending ? LOCAL_DISABLED_REASON.pending : RUN_BATCH_TITLE} onClick={prepare.runBatch.onRun} data-run-batch>
           Run this batch

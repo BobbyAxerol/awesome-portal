@@ -85,6 +85,7 @@ import type {
   // end S7-A2
   // S8-A1
   AiNativeActorUsageSummary,
+  AiNativeUsageTotals, // S11-A1
   AiNativeEgressConsent,
   AiNativeEgressConsentPage,
   AiNativeEgressConsentRequest,
@@ -508,6 +509,11 @@ export const providerApi = {
   /** S8-6 `aiNativeActorUsageGetV1` — the actor's own sessions in one workspace within the server's window. */
   actorUsage: (workspaceId: string, options: { fromUtcMs?: number | null; etag?: string | null; signal?: AbortSignal } = {}) =>
     read<AiNativeActorUsageSummary>(`${AI_NATIVE_API}/usage/actor${query({ workspace_id: workspaceId, from_utc_ms: options.fromUtcMs })}`, options.etag, options.signal),
+  // S11-A1 (B4 BR-101)
+  /** `aiNativeUsageTotalsGetV1` — totals by an existing capability: WORKSPACE answered only to a Portal ADMIN, else own totals + `WORKSPACE_TOTALS_NOT_PERMITTED`. */
+  usageTotals: (workspaceId: string, options: { scope: "ACTOR" | "WORKSPACE"; fromUtcMs?: number | null; etag?: string | null; signal?: AbortSignal }) =>
+    read<AiNativeUsageTotals>(`${AI_NATIVE_API}/usage/totals${query({ workspace_id: workspaceId, from_utc_ms: options.fromUtcMs, scope: options.scope })}`, options.etag, options.signal),
+  // end S11-A1
 } as const;
 // end S8-A1
 

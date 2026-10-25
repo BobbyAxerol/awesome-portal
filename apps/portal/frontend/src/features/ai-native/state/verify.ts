@@ -423,6 +423,15 @@ export function runStatus(read: AiNativeCommandRead | null): string | null {
   return nativeField(read.observation.progress.native, ["status"]);
 }
 
+// S11-A1 (B3 F14-05): the stored run-status projection of a command read, labelled PROJECTION: never the run's own word (the live progress is).
+export const PROJECTION_NOTE = "PROJECTION · last status a command read observed · never the run authority";
+export function projectionText(read: AiNativeCommandRead | null): string | null {
+  const projection = read?.observation.projection ?? null;
+  if (projection === null) return null;
+  return `${projection.native_status}${projection.terminal ? " · terminal" : ""} · observed ${utcTime(projection.observed_at_utc_ms)} · seq ${projection.seq}`;
+}
+// end S11-A1
+
 // S10-A1 (F8-03): the preflight resource facts of the latest attempt that carried a token, verbatim (expiry, estimate), typed absences otherwise.
 export function preflightFactsText(attempts: readonly AiNativeDispatchAttempt[]): string | null {
   const sorted = [...attempts].sort((left, right) => left.ordinal - right.ordinal).reverse();
@@ -461,7 +470,7 @@ export function stageChips(input: {
       label: "parse NOT_RUN",
       tone: "grey",
       endpoint: "POST /research/alphas/import/parse",
-      detail: "parse · NOT_RUN on 04 · checked on 03 · no S4 receipt carried here",
+      detail: "parse · NOT_RUN on 04 · checked on 03 · no Check receipt carried here",
     },
     {
       key: "gates",
@@ -618,6 +627,7 @@ export function resultRows(input: {
         { k: "run_id", v: command?.run_id ?? "run id not published", note: status ?? "status NOT_PUBLISHED", absent: false, tone: "accent", labelled: true, title: `${command?.run_id ?? ""} · from the run authority receipt` },
         preflight,
         { k: "evidence", v: evidence.v, note: evidence.note, absent: evidence.absent },
+        ...(projectionText(read) !== null ? [{ k: "projection", v: projectionText(read) as string, note: PROJECTION_NOTE, absent: false, title: PROJECTION_NOTE }] : []), // S11-A1 (B3 F14-05)
         ...(view === "mismatch" ? [{ k: "link", v: "RUN_LINK_MISMATCH", note: "the run's requested spec differs from the plan · no automatic action", absent: false, tone: "red" as const }] : []),
         cancel,
       ];

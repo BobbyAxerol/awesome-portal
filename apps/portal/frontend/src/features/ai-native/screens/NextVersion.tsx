@@ -209,6 +209,7 @@ import { probeQuestion, probeSpecFrom } from "../state/verify";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
 import { pinnedMarketOf } from "../state/writeIndicator";
+import { CheckCandidateRow } from "./CheckCandidate"; // S11-A1 (F10-05)
 import { InteractionCard } from "./InteractionCard";
 import { DockHead, LineageList, SourceDiff } from "./LineageDock";
 import { ProfileRecords, RecordFoot, type ProfileRecord, type RecordActions } from "./ProfileRecords";
@@ -1295,6 +1296,17 @@ export function NextVersion() {
         <Kv k="relation" v={parentLabel ? `derived_from_source ${parentLabel}` : "no research relation"} absent={parentLabel === null} title={`${parentLabel ? `derived_from_source ${parentLabel}` : "no research relation"} · ${LINEAGE_TITLE}`} width={72} />
         <Kv k="run" v={`UNBOUND · ${dr} has no run`} absent title={`UNBOUND · ${dr} has no run · the parent run is not inherited`} width={72} />
         <Kv k="evidence" v="none claimed · the child inherits no run, evidence or claim" width={72} />
+        {/* S11-A1 (F10-05): Check on 06 — the 03 request and intent, the B1 latest record of these bytes; Register follows the server's affordance. */}
+        <CheckCandidateRow
+          actor={actor}
+          workspaceKey={workspaceKey}
+          draft={draft}
+          sessionId={sessionId}
+          sessionDraft={sessionDraft}
+          checkAffordance={sessionDraft ? findAffordance(actions, "authoring.validate") : null}
+          onChecked={() => void workspace.refetchSnapshot()}
+          announce={announce}
+        />
       </Card>
     );
 

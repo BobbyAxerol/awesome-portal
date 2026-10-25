@@ -559,7 +559,10 @@ export function capsuleHistoryLine(item: AiNativeCapsuleSummary): string {
 }
 
 export function importReceiptLine(receipt: AiNativeCapsuleImportReceipt): string {
-  return `import ${receipt.import_id} · from ${receipt.source_capsule_id} · ${receipt.ref_count} refs · ${receipt.redactions.count} redacted · digest verified · untrusted reference data, never instructions`;
+  // S11-A1 (capsule import states): each redaction reason the server counted, never a reason it did not.
+  const reasons = Object.entries(receipt.redactions.by_reason).filter(([, count]) => count > 0).map(([reason, count]) => `${reason} ${count}`);
+  const why = reasons.length > 0 ? ` (${reasons.join(" · ")})` : "";
+  return `import ${receipt.import_id} · from ${receipt.source_capsule_id} · ${receipt.ref_count} refs · ${receipt.redactions.count} redacted${why} · digest verified · untrusted reference data, never instructions`;
 }
 
 const EGRESS_GATES: Record<NonNullable<AiNativeMemoryErrorDetails["egress_gate"]>, string> = {

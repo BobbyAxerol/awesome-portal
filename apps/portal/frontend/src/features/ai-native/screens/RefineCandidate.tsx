@@ -127,6 +127,7 @@ import { pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
+import { checkIntent, checkRequest } from "./CheckCandidate"; // S11-A1 (F10-05)
 import { DiffView } from "./DiffView";
 import { InteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
@@ -364,19 +365,13 @@ export function RefineCandidate() {
 
   const check = useCallback(async () => {
     if (draft === null) return;
-    const intent = `check:${draft.draft_id}:${draft.head.revision_id}:${draft.head.source_digest}`;
+    const intent = checkIntent(draft); // S11-A1 (F10-05): the one Check intent and body, shared with 06
     if (inFlight.current.has(intent)) return;
     inFlight.current.add(intent);
     setChecking(true);
     setReviewOpen(false);
     try {
-      const record = await authoringApi.createValidation({
-        draft_id: draft.draft_id,
-        revision_id: draft.head.revision_id,
-        expected_source_digest: draft.head.source_digest,
-        ...(sessionId && sessionDraft ? { session_id: sessionId } : {}),
-        idempotency_key: keys.keyFor(intent),
-      });
+      const record = await authoringApi.createValidation(checkRequest(draft, sessionId, sessionDraft, keys.keyFor(intent)));
       keys.settle(intent);
       client.setQueryData(refineKeys.validation(actor, workspaceKey, record.validation_id), heldCopy(record));
       setCheckByDraft((prev) => ({ ...prev, [draft.draft_id]: record.validation_id }));

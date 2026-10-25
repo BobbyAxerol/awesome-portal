@@ -17,6 +17,7 @@
  *   /research/quantbt/ai-native/verify/:sessionId       04 bound to one session (S5-A1)
  *   /research/quantbt/ai-native/next                    06 Next version, cold entry (S7-A1)
  *   /research/quantbt/ai-native/next/:sessionId         06 bound to one session (S7-A1)
+ *   /research/quantbt/ai-native/enter?target=…          entry resolver: allowlisted screen + return context (S11-A1)
  *
  * The stores live above the routes, so the first Send — which creates the
  * session and moves `/start` to `/s/:id` — keeps its conversation state.
@@ -47,6 +48,7 @@ import { VerifyProbe } from "./screens/VerifyProbe";
 import { nextPath } from "./routes";
 import { NextVersion } from "./screens/NextVersion";
 // end S7-A1
+import { EntryResolver } from "./screens/EntryResolver"; // S11-A1 (BR-09 / BR-86 AI side)
 import { LoopMap } from "./screens/LoopMap";
 import { ReadResults } from "./screens/ReadResults";
 import { StartResearch } from "./screens/StartResearch";
@@ -112,6 +114,8 @@ export function AiNativeModule() {
             {/* S7-A1 · 06 Next version, cold entry and bound to a session */}
             <Route path="next" element={<NextVersion />} />
             <Route path="next/:sessionId" element={<NextVersion />} />
+            {/* S11-A1 · entry resolver: allowlisted target + return context, then replace */}
+            <Route path="enter" element={<EntryResolver />} />
             <Route path="*" element={<Navigate to={AI_NATIVE_ROOT} replace />} />
           </Routes>
         </ConversationProvider>

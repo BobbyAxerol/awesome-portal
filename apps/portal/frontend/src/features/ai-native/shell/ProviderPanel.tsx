@@ -38,6 +38,7 @@ import { aiNativeKeys } from "../api/queryKeys";
 import type {
   ActionAffordance,
   AiNativeActorUsageSummary,
+  AiNativeUsageTotals, // S11-A1
   AiNativeEgressConsent,
   AiNativeEgressConsentPage,
   AiNativeProviderCapabilities,
@@ -510,6 +511,12 @@ export function ProviderPanel({
           )}
         </DrawerSection>
       ) : null}
+      {/* S11-A1 (B4 BR-101): totals by an existing capability, same usage v2 condition as the actor read. */}
+      {usageBody !== null && usageBody.cost !== undefined ? (
+        <DrawerSection title="usage totals by capability">
+          <UsageTotalsBlock workspaceId={snapshot.workspace_id} />
+        </DrawerSection>
+      ) : null}
     </div>
   );
 }
@@ -877,3 +884,48 @@ function ConsentCard({
     </div>
   );
 }
+
+// S11-A1 (B4 BR-101)
+/** The words of a totals read: the scope the server applied, why it differs from the one asked, and completeness. */
+export function usageTotalsHead(totals: AiNativeUsageTotals): { value: string; absent: boolean } {
+  const reason = totals.scope_reason === "WORKSPACE_TOTALS_NOT_PERMITTED" ? " · workspace totals are not permitted for your role · your own sessions shown" : "";
+  const window = `${totals.workspace_id} · ${totals.scope_applied} · sessions ${totals.sessions} · actors ${totals.actors} · ${totals.availability}`;
+  return { value: `${window}${reason}${totals.complete ? "" : " · incomplete · beyond 200 sessions"}`, absent: totals.scope_reason !== null || !totals.complete };
+}
+
+/** Usage totals for the scope the reader picks (ACTOR / WORKSPACE); the server decides what it answers. */
+function UsageTotalsBlock({ workspaceId }: { workspaceId: string }) {
+  const { actor, workspaceKey } = useWorkspace();
+  const [scope, setScope] = useState<"ACTOR" | "WORKSPACE">("ACTOR");
+  const totals = useRevalidated<AiNativeUsageTotals>(aiNativeKeys.usageTotals(actor, workspaceKey, workspaceId, scope), true, (etag, signal) =>
+    providerApi.usageTotals(workspaceId, { scope, etag, signal }),
+  );
+  const body = totals.data?.body ?? null;
+  return (
+    <div data-usage-totals={scope}>
+      <span className="an-seg" role="group" aria-label="Totals scope">
+        <button type="button" className="an-btn quiet" aria-pressed={scope === "ACTOR"} onClick={() => setScope("ACTOR")}>
+          your sessions
+        </button>
+        <button type="button" className="an-btn quiet" aria-pressed={scope === "WORKSPACE"} title="answered only to the existing Portal ADMIN role · otherwise your own totals with the reason" onClick={() => setScope("WORKSPACE")}>
+          workspace
+        </button>
+      </span>
+      {totals.error ? (
+        <StateNotice title="Usage totals" state={aiNativeRefusalState(toAiNativeRefusal(totals.error))} />
+      ) : body === null ? (
+        <span className="mono an-note">{PROVIDER_TEXT.readingUsage}</span>
+      ) : (
+        <>
+          <Row k="scope" v={usageTotalsHead(body).value} absent={usageTotalsHead(body).absent} width={96} />
+          <Row k="counters" v={countersLine(body.counters, body.availability)} width={96} />
+          <Row k="cost" v={costLine(body.cost).value} absent={costLine(body.cost).absent} width={96} />
+          {metricsRows(body.metrics).map((row) => (
+            <Row key={row.k} k={row.k} v={row.v} absent={row.absent} width={96} />
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+// end S11-A1

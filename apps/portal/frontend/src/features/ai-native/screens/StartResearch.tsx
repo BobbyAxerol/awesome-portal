@@ -40,7 +40,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom"; // S11-A1: useNavigate
 
 import { catalogFailureState, readDatasetCatalog } from "../../../research/datasetClient";
 import { researchState } from "../../../research/state";
@@ -60,6 +60,7 @@ import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F1
 import { providerOwnsFailure } from "../state/provider";
 // end S8-A-F1
 import { AI_NATIVE_CAPABILITY } from "../routes";
+import { resolveNavigationTarget } from "../routes"; // S11-A1
 import {
   contextRows,
   countersLine,
@@ -81,16 +82,36 @@ import { ChooseDataCard } from "./ChooseDataCard";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
 import { EvidenceCard, EvidenceSourceNotice } from "./EvidenceCard";
 import { InteractionCard } from "./InteractionCard";
+// S11-A1 (sweep)
+import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
+import { BRIEF_NOT_WRITABLE } from "../state/axes";
+import { ACTION_TITLES } from "../state/writeIndicator";
+// end S11-A1
 
-/** The typed reason every ANX-04 draft action carries on 01. */
-export const DRAFTS_REASON = "drafts arrive in ANX-04";
+/* S11-A1 (sweep): drafts exist (02 Write cold entry, `drafts.create` under its server affordance); 01's draft controls open 02 there.
+   `DRAFTS_REASON` stays exported for older imports only; no control on 01 shows it. */
+export const DRAFTS_REASON = "drafts are created on 02 Write · drafts.create";
+/** What each 01 draft control does (it opens 02 Write; the create itself is 02's server-gated action). */
+export const OPEN_WRITE_DOES = "opens 02 Write · Blank study, Start from template, Pick a source and Import source are drafts.create there · nothing is created here";
 /** Range bar presets; a pick pins a RANGE ref through `context.update` (DX-32). No bar is read. */
 const RANGES = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"] as const;
 /** DX-40: the presets' inline reason until a DATASET ref is bound. */
 export const RANGE_REASON = "no bars read · pin a dataset first";
 const NO_EXPERIMENT = "no experiment on this branch yet";
-/** DX-45: the composer's `+` (Actions) has no entry in ANX-01. */
-const ACTIONS_REASON = "shortcuts arrive with drafts (ANX-04)";
+/** DX-45: the composer's `+` without an Actions list (screens that pass none). S11-A1: 01 passes its nine rows. */
+const ACTIONS_REASON = "no shortcuts on this view";
+/** S11-A1 (sweep, spec 01 §8.4): the visible reasons of the 01 Actions rows. */
+export const START_ACTION_REASONS = {
+  test: "no claim yet · ask first",
+  analyze: "no data bound · pick data in the card",
+  probe: "needs a registered version",
+  counter: "no analysis yet · Analyze this runs on 02 Write",
+  compare: "no run to compare · run UNBOUND",
+  keep: "nothing to keep yet",
+  batch: "no plan · approval lives on 04",
+  verify: "needs a registered version",
+  lesson: "nothing to save · draft only",
+} as const;
 /** DX-52: `Retry turn` when the snapshot offers no `turns.retry` (yet). */
 export const RETRY_ABSENT = "the session has not offered a retry for this turn yet";
 
@@ -108,6 +129,7 @@ export function StartResearch() {
   const { snapshot, sessionId, selection } = workspace;
   const { projection } = conversation;
   const rangeReasonId = useId();
+  const navigate = useNavigate(); // S11-A1
   const [runPinPending, setRunPinPending] = useState(false);
   // S10-A1 (F13-01, DX-296): one always-mounted polite region on 01, fed by new Activity rows and provider receipts.
   const [liveText, setLiveText] = useState("");
@@ -258,10 +280,11 @@ export function StartResearch() {
         </span>
       )}
       <span className="an-sep" />
-      <ToolbarAbsent label="Indicators" reason="indicators, helpers and alphas · not in ANX-01" />
-      <ToolbarAbsent label="Alphas" reason="alpha context picker · arrives with drafts (ANX-04)" />
+      {/* S11-A1 (sweep, F5-22 picker): one `Indicators, helpers and alphas` dialog for both buttons. */}
+      <LibraryButton label="Indicators" pins={snapshot?.context.pinned_refs ?? []} sessionId={sessionId} />
+      <LibraryButton label="Alphas" pins={snapshot?.context.pinned_refs ?? []} sessionId={sessionId} />
       <span style={{ flex: 1 }} />
-      <ToolbarAbsent label="Focus" reason="focus mode: chart only · no chart in ANX-01" />
+      <ToolbarAbsent label="Focus" reason="focus mode: chart only · 01 draws no chart · candles are drawn on 02 Write" />
     </>
   );
   /* B5: the card stays — the pick is drawn inside it and its pickers stay usable. */
@@ -278,7 +301,7 @@ export function StartResearch() {
       {/* N2: the typed chart chip sits on its own strip under the toolbar, so the toolbar keeps Indicators · Alphas · Focus. */}
       {selection ? (
         <div className="an-chart-status mono" data-chart-status>
-          <span className="an-chip grey" title="candles are read through market-context, which ANX-01 does not call">
+          <span className="an-chip grey" title="01 reads no bars · candles are read through market-context on 02 Write and 04 Verify" /* S11-A1 */>
             chart UNBOUND · no bars read
           </span>
         </div>
@@ -331,14 +354,40 @@ export function StartResearch() {
     </>
   );
 
+  // S11-A1 (sweep, spec 01 §8.4): the nine Actions rows; `Analyze this` opens 02 Write once data is picked, the others say their precondition.
+  const startRow = (label: string, does: string, reason: string | null, onClick?: () => void) =>
+    reason ? (
+      <AbsentAction key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
+    ) : (
+      <button key={label} type="button" className="an-btn quiet" title={does} onClick={onClick}>
+        {label}
+      </button>
+    );
+  const writeTarget = resolveNavigationTarget("ai_native_write", sessionId);
+  const startActions = (
+    <>
+      {startRow("Test this claim", `${ACTION_TITLES.test} · experiments.prepare`, START_ACTION_REASONS.test)}
+      {startRow("Analyze this", `opens 02 Write with this data · ${ACTION_TITLES.analyze}`, selection === null ? START_ACTION_REASONS.analyze : null, () => (writeTarget ? navigate(writeTarget) : undefined))}
+      {startRow("Quick QuantBT probe", `${ACTION_TITLES.probe} · experiments.prepare`, START_ACTION_REASONS.probe)}
+      {startRow("Find counterexamples", `${ACTION_TITLES.counter} · market.find_episodes`, START_ACTION_REASONS.counter)}
+      {startRow("Compare with baseline", `${ACTION_TITLES.compare} · experiments.prepare`, START_ACTION_REASONS.compare)}
+      {startRow("Keep this, try another direction", `${ACTION_TITLES.keep} · context.update`, START_ACTION_REASONS.keep)}
+      {startRow("Run this batch", `${ACTION_TITLES.batch} · experiments.approve`, START_ACTION_REASONS.batch)}
+      {startRow("Send to full verification", `${ACTION_TITLES.verify} · navigation.resolve`, START_ACTION_REASONS.verify)}
+      {startRow("Save lesson", "saves a sourced observation · AI text is not a fact · observation write", START_ACTION_REASONS.lesson)}
+    </>
+  );
+  // end S11-A1
+
   const dock = {
     source: (
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 260 }}>
           <span className="an-lbl">Start a draft</span>
-          <AbsentAction label="Start from template · SMA regime" reason={DRAFTS_REASON} variant="accent" does="creates a workspace draft from the SMA regime template · provenance kept" />
-          <AbsentAction label="Blank file" reason={DRAFTS_REASON} does="creates an empty workspace draft · no template" />
-          <AbsentAction label="Open existing alpha" reason={DRAFTS_REASON} does="opens the alpha context picker · registered versions and workspace drafts" />
+          {/* S11-A1 (sweep): each opens 02 Write, where the create is its server-gated `drafts.create`. */}
+          <OpenFocusButton label="Start from template · SMA regime" target="ai_native_write" sessionRef={sessionId} variant="accent" does={`${OPEN_WRITE_DOES} · template sma-regime-example 1.0.0`} />
+          <OpenFocusButton label="Blank file" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · blank`} />
+          <OpenFocusButton label="Open existing alpha" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · Pick a source lists registered versions and workspace drafts`} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <span className="an-lbl">Source</span>
@@ -419,7 +468,7 @@ export function StartResearch() {
         <div className="txt">
           Ask anything: no alpha, data or run is needed to start. Pick data only when you want candles analysed; start a draft when you want to write.
         </div>
-        {projection.turns.length === 0 ? <BriefCard dataLabel={dataLabel} /> : null}
+        {projection.turns.length === 0 ? <BriefCard dataLabel={dataLabel} sessionId={sessionId} /> : null}
       </div>
 
       {/* B1: user messages, agent segments, question cards and the recover card in sequence order. */}
@@ -687,7 +736,7 @@ export function StartResearch() {
       conversation={conversationPanel}
       activityPanel={activityPanel}
       contextPanel={contextPanel}
-      composer={<Composer controlAffordance={controlAffordance} />}
+      composer={<Composer controlAffordance={controlAffordance} actions={startActions} /* S11-A1 */ />}
       footerLeft={
         snapshot
           ? `snapshot ${snapshot.snapshot_revision} · cursor ${snapshot.event_cursor} · as_of ${iso(snapshot.observed_at_utc_ms)}`
@@ -745,7 +794,7 @@ export function useActivityAnnouncement(
 
 /* ---------------------------------------------------------------- parts */
 
-function BriefCard({ dataLabel }: { dataLabel: string | null }) {
+function BriefCard({ dataLabel, sessionId }: { dataLabel: string | null; sessionId: string | null }) {
   return (
     <div className="an-acard" data-brief-card>
       <div className="ah">
@@ -760,9 +809,10 @@ function BriefCard({ dataLabel }: { dataLabel: string | null }) {
         <Kv k="scope" v="not set" absent width={104} />
       </div>
       <div className="af">
-        <AbsentAction label="Use template" reason={DRAFTS_REASON} variant="accent" does="creates a workspace draft from the SMA regime template · provenance kept" />
-        <AbsentAction label="Edit brief" reason="brief revisions have no write operation yet" variant="quiet" does="edit the four fields · saving writes a brief revision" />
-        <AbsentAction label="Start blank" reason={DRAFTS_REASON} variant="quiet" does="creates an empty workspace draft · no template" />
+        {/* S11-A1 (sweep): Use template / Start blank open 02 Write; Edit brief keeps the server fact (no brief write route · E1 field request). */}
+        <OpenFocusButton label="Use template" target="ai_native_write" sessionRef={sessionId} variant="accent" does={`${OPEN_WRITE_DOES} · template sma-regime-example 1.0.0`} />
+        <AbsentAction label="Edit brief" reason={BRIEF_NOT_WRITABLE} variant="quiet" does="edit the four fields · saving writes a brief revision" />
+        <OpenFocusButton label="Start blank" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · blank`} />
       </div>
     </div>
   );

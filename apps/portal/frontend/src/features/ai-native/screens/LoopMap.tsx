@@ -32,9 +32,8 @@ import { aiNativeApi, NOT_MODIFIED } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { Session } from "../api/types";
-import { AbsentAction } from "../shell/ActionButton";
 import { StateNotice } from "../shell/StateNotice";
-import { AI_NATIVE_START, sessionPath } from "../routes";
+import { AI_NATIVE_READ, AI_NATIVE_START, sessionPath } from "../routes"; // S11-A1: AI_NATIVE_READ
 import { countsLine, nextStep, taskChip } from "../state/axes";
 import { useSessionList } from "../state/WorkspaceStore";
 
@@ -114,10 +113,14 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
         <div className="an-card an-entry">
           <span className="an-entry-title">Discuss a run</span>
           <span className="an-entry-text">
-            Pick a run from the Run Library; the chat opens on 05 bound to that run. The latest run is never picked for you.
+            Open 05 Read: pick a session, then a run in its Choose run card; the chat reads that run. The latest run is never picked for you.
           </span>
           <span className="an-entry-foot">
-            <AbsentAction label="Discuss a run" reason="05 Read opens from a session · a run picker entry is not in this release" variant="accent" />
+            {/* S11-A1 (sweep): 05 has a cold entry with the session picker and the Choose run card (`ai_native_read`). */}
+            <Link to={AI_NATIVE_READ} className="an-btn accent" title="navigation.resolve · ai_native_read · cold entry · pick a session, then a run · nothing is pinned for you" data-discuss-run>
+              Discuss a run
+            </Link>
+            <span className="mono an-note">opens 05 · session picker first</span>
           </span>
         </div>
         <div className="an-card an-entry">

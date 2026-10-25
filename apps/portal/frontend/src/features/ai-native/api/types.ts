@@ -469,3 +469,7 @@ export type AiNativeDraftColdEntry = S["AiNativeDraftColdEntry"];
 /** BR-61: the latest Check candidate record of one revision, bound to its digest. */
 export type AiNativeValidationLatest = S["AiNativeValidationLatest"];
 // end S11-B1
+// S11-A1
+/** B4 BR-101: usage totals by an existing capability (WORKSPACE only for a Portal ADMIN; else own totals with a typed reason). */
+export type AiNativeUsageTotals = S["AiNativeUsageTotals"];
+// end S11-A1

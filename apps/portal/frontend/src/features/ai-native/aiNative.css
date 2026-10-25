@@ -128,7 +128,8 @@
 .an-chip.gold {
   border-color: var(--accent-2);
   color: var(--accent-2);
-  background: var(--paper);
+  /* S11-A1 (Q-23, VD-V50-P3-1): gold text on `--paper` is 4.47:1; on `--paper-raised` it is 4.71:1 (≥ 4.5). Scoped to AI Native, no theme edit. */
+  background: var(--paper-raised);
 }
 .an-chip.gold.dash {
   border-style: dashed;
@@ -706,6 +707,26 @@ a.an-btn:hover {
   display: flex;
   flex-direction: column;
   background: var(--paper-raised);
+  /* S11-A1 (F7-21): on a short viewport (1280 × 800) the 300 px dock left the 02 / 03 plot body 60–66 px; the dock
+     takes only the height left after 640 px for the chart and its rows (160 px at 800, 260 at 900, 300 from 940). */
+  max-height: clamp(160px, calc(100vh - 640px), 300px);
+}
+/* S11-A1 (F7-21): the 02 scope banner stays one line; the full sentence is in the note's title. */
+.an-chart-status[data-scope-banner] {
+  flex-wrap: nowrap;
+}
+.an-chart-status[data-scope-banner] > .an-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* S11-A1 (F5-22): the 05 market chart sits above the result cards; it keeps its own height so the plot body fits
+   its pane instead of scrolling (a scrolling plot has no focusable content, axe scrollable-region-focusable). */
+.an-chart[data-read-chart] {
+  flex: none;
+  height: clamp(240px, 36vh, 380px);
 }
 .an-dock-body {
   flex: 1;
@@ -1006,6 +1027,7 @@ a.an-btn:hover {
 }
 .an-kv .v[data-state="STALE"] {
   color: var(--accent-2);
+  background: var(--paper-raised); /* S11-A1 (Q-23): 4.71:1, the same pair as the gold chip */
   font-style: normal;
 }
 .an-kv .v[data-state="DENIED"] {

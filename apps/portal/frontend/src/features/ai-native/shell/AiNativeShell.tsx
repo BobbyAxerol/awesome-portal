@@ -18,11 +18,15 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom"; // S11-A1: useLocation (return context)
 
 import type { ChipTone } from "../state/axes";
 import { useViewState, type AgentTab, type DockTab, type LeftTab } from "../state/ViewStateStore";
 import { AI_NATIVE_ROOT, resolveNavigationTarget } from "../routes";
+// S11-A1 (sweep, BR-09 / BR-86 AI side): session-aware step links and the entry resolver's return link
+import { returnContextOf, returnLinkOf } from "../state/returnContext";
+import { useWorkspace } from "../state/WorkspaceStore";
+// end S11-A1
 // S8-A1
 import { ProviderAnnounce, ProviderConversation } from "./ProviderPanel";
 // end S8-A1
@@ -60,16 +64,27 @@ export interface StepLink {
 
 /** Spec 01 §8.4 step strip. Navigation only, no required order. */
 export const STEPS: readonly StepLink[] = [
-  { n: "01", label: "Start", title: "01 Start Research", to: null },
-  { n: "02", label: "Write", title: "02 Write Indicator", to: null },
+  // S11-A1 (sweep): 01 / 02 / 05 have cold entries (`start`, `write`, `read-results`); with a session every step opens that session (`stepPath`).
+  { n: "01", label: "Start", title: "01 Start Research", to: resolveNavigationTarget("ai_native_start", null) },
+  { n: "02", label: "Write", title: "02 Write Indicator", to: resolveNavigationTarget("ai_native_write", null) },
   // S4-A1 F-05a: 03 exists in S4 (target key `ai_native_refine`, cold entry; 02's Next line carries the revision).
   { n: "03", label: "Refine", title: "03 Refine Candidate", to: resolveNavigationTarget("ai_native_refine", null) },
   // S5-A1: 04 exists in S5 (target key `ai_native_verify`, cold entry; 03 `Prepare experiment` carries the experiment).
   { n: "04", label: "Verify", title: "04 Verify with QuantBT", to: resolveNavigationTarget("ai_native_verify", null) },
-  { n: "05", label: "Read", title: "05 Read Results", to: null },
+  { n: "05", label: "Read", title: "05 Read Results", to: resolveNavigationTarget("ai_native_read", null) },
   // S7-A1: 06 exists in S7 (target key `ai_native_next`, cold entry; 05 `Next:` / `Review decision` carry the session and the decision in focus).
   { n: "06", label: "Next", title: "06 Next Version", to: resolveNavigationTarget("ai_native_next", null) },
 ];
+
+// S11-A1 (sweep): the target key of each step; with a session the step opens it bound to that session, else its cold entry.
+const STEP_TARGETS: Record<string, string> = {
+  "01": "ai_native_session", "02": "ai_native_write", "03": "ai_native_refine", "04": "ai_native_verify", "05": "ai_native_read", "06": "ai_native_next",
+};
+export function stepPath(step: StepLink, sessionId: string | null): string | null {
+  if (sessionId === null) return step.to;
+  return resolveNavigationTarget(STEP_TARGETS[step.n] ?? "", sessionId) ?? step.to;
+}
+// end S11-A1
 
 export interface AiNativeShellProps {
   screenTitle: string;
@@ -253,6 +268,10 @@ function ExpandDialog({
 
 export function AiNativeShell(props: AiNativeShellProps) {
   const { view, update } = useViewState();
+  // S11-A1: the session the steps open, and the return context the entry resolver handed over (history state only).
+  const { sessionId } = useWorkspace();
+  const back = returnLinkOf(returnContextOf(useLocation().state));
+  // end S11-A1
   const expandOpener = useRef<HTMLButtonElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -303,6 +322,12 @@ export function AiNativeShell(props: AiNativeShellProps) {
               /
             </span>
             <span className="an-header-title">{props.screenTitle}</span>
+            {/* S11-A1 (BR-09 / BR-86 AI side): `Back to …` only for an allowlisted origin the entry resolver accepted. */}
+            {back ? (
+              <Link to={back.path} className="an-btn quiet" style={{ fontSize: 11 }} title={back.title} data-return-link>
+                {back.label}
+              </Link>
+            ) : null}
           </span>
           <nav className="an-steps" aria-label="AI Native focus">
             {STEPS.map((step) =>
@@ -310,8 +335,8 @@ export function AiNativeShell(props: AiNativeShellProps) {
                 <span key={step.n} className="an-step" aria-current="page" title={step.title}>
                   {step.n} {step.label}
                 </span>
-              ) : step.to ? (
-                <Link key={step.n} className="an-step" to={step.to} title={step.title}>
+              ) : stepPath(step, sessionId) ? (
+                <Link key={step.n} className="an-step" to={stepPath(step, sessionId) as string} title={sessionId ? `${step.title} · this session` : step.title} /* S11-A1 */>
                   {step.n} {step.label}
                 </Link>
               ) : (

@@ -735,8 +735,10 @@ export function mergeActivity(events: readonly ActivityRow[], analyses: readonly
 /** The Context `compute` row from the snapshot's compute axis, verbatim; absent when the snapshot carries none. */
 export function computeText(axis: AiNativeComputeAxis | undefined): { text: string; absent: boolean } {
   if (!axis) return { text: "not reported · analysis flag off or no snapshot", absent: true };
+  /* S11-A1 (B3 F7-09): `queued_previews` names how many of `queued` are previews (preview flag on); absent → the S10 words, never a 0. */
+  const previews = typeof axis.queued_previews === "number" ? ` (${axis.queued_previews} of them previews)` : "";
   return {
-    text: `${axis.profile} · ${axis.active} active · ${axis.queued} queued · ${axis.budget.analyses_remaining} analyses left · cpu_ms ${axis.budget.cpu_ms_remaining} left`,
+    text: `${axis.profile} · ${axis.active} active · ${axis.queued} queued${previews} · ${axis.budget.analyses_remaining} analyses left · cpu_ms ${axis.budget.cpu_ms_remaining} left`,
     absent: false,
   };
 }
