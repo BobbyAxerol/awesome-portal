@@ -29,6 +29,8 @@ import type { AiNativeContextRef, AiNativeDecisionState } from "../session.contr
 import type { AiNativeProfileRef } from "../session.contract"; // S10-B2
 import { exposureFromDb } from "../session.repository";
 import type { AuditRow, ExposureBoundary, ExposureRow } from "../session.store";
+// S11-E1 (C3 leftover): the db_write_rate counter.
+import { countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
 
 /** DI token of the profile persistence port: PostgreSQL in the app, an in-memory fake in tests. */
 export const AI_NATIVE_PROFILE_STORE = Symbol("AI_NATIVE_PROFILE_STORE");
@@ -377,8 +379,10 @@ export class AiNativeProfileRepository implements AiNativeProfileStore {
       await client.query("SELECT set_config('statement_timeout', $1, true)", [`${AI_NATIVE_PROFILE_DB_BUDGET.statementTimeoutMs}ms`]);
       await client.query("SELECT set_config('lock_timeout', $1, true)", [`${AI_NATIVE_PROFILE_DB_BUDGET.lockTimeoutMs}ms`]);
       await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${AI_NATIVE_PROFILE_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
-      const result = await work(this.tx(client));
+      const counted = countWriteStatements(client); // S11-E1 (C3 leftover): committed write statements of this unit (db_write_rate)
+      const result = await work(this.tx(counted.client));
       await client.query("COMMIT");
+      recordCommittedWrites("profile", counted.writes());
       began = false;
       return result;
     } catch (error) {

@@ -15,6 +15,8 @@ import type { Pool, PoolClient } from "pg";
 import { acquireResearchPoolClient, type BoundedResearchReadAdmission } from "../../research/bounded-read";
 import { RESEARCH_DB_RUNTIME_ROLE } from "../../research/contracts";
 import { AiNativeError } from "../ai-native.error";
+// S11-E1 (C3 leftover): the db_write_rate counter of the composite units.
+import { type AiNativeDbStore, countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
 
 export interface AiNativeUnitBudget {
   acquireTimeoutMs: number;
@@ -42,6 +44,8 @@ export async function runAiNativeUnit<U, T>(
   build: (client: PoolClient) => U,
   work: (unit: U) => Promise<T>,
   uniqueViolation: () => AiNativeError = concurrentIdentity,
+  /* S11-E1 (C3 leftover): the store its committed write statements are counted under; absent → not counted. */
+  store?: AiNativeDbStore,
 ): Promise<T> {
   const release = await admission.acquire();
   let client: PoolClient | undefined;
@@ -58,8 +62,10 @@ export async function runAiNativeUnit<U, T>(
     await client.query("SELECT set_config('statement_timeout', $1, true)", [`${budget.statementTimeoutMs}ms`]);
     await client.query("SELECT set_config('lock_timeout', $1, true)", [`${budget.lockTimeoutMs}ms`]);
     await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${budget.idleTransactionTimeoutMs}ms`]);
-    const result = await work(build(client));
+    const counted = countWriteStatements(client); // S11-E1 (C3 leftover)
+    const result = await work(build(counted.client));
     await client.query("COMMIT");
+    if (store) recordCommittedWrites(store, counted.writes());
     began = false;
     return result;
   } catch (error) {

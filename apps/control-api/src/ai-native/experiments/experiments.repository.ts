@@ -53,6 +53,8 @@ import {
   type ReuseVerificationRow,
   type RunCancelRow,
 } from "./experiments.store";
+// S11-E1 (C3 leftover): the db_write_rate counter.
+import { countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
 
 export const AI_NATIVE_EXPERIMENTS_DB_BUDGET = Object.freeze({
   maximumConcurrent: 2,
@@ -387,8 +389,10 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
       await client.query("SELECT set_config('statement_timeout', $1, true)", [`${AI_NATIVE_EXPERIMENTS_DB_BUDGET.statementTimeoutMs}ms`]);
       await client.query("SELECT set_config('lock_timeout', $1, true)", [`${AI_NATIVE_EXPERIMENTS_DB_BUDGET.lockTimeoutMs}ms`]);
       await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${AI_NATIVE_EXPERIMENTS_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
-      const result = await work(this.tx(client));
+      const counted = countWriteStatements(client); // S11-E1 (C3 leftover): committed write statements of this unit (db_write_rate)
+      const result = await work(this.tx(counted.client));
       await client.query("COMMIT");
+      recordCommittedWrites("experiments", counted.writes());
       began = false;
       return result;
     } catch (error) {

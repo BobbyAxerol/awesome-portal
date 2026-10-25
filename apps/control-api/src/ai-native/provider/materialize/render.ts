@@ -153,8 +153,10 @@ function compactionContent(block: ContextDeliveryBlockV1, sources: RenderSources
 function currentTaskContent(sources: RenderSources): string {
   // S10-B1 (BR-78): the UI selection the planner recorded with the plan (ids only); absent → the S8 content byte for byte.
   const selection = (sources.contextPlan as { ui_selection?: unknown } | null)?.ui_selection;
+  // S11-E1 (C1 leftover, A: §4.4): the admitted context items the planner recorded with the plan (attachments, ids only); absent → as before.
+  const items = (sources.contextPlan as { context_items?: unknown } | null)?.context_items;
   return canonicalJson({ turns: sources.retained.map((turn) => ({ role: turn.role, text: turn.text })), message: sources.currentMessage,
-    ...(selection ? { ui_selection: selection } : {}) });
+    ...(selection ? { ui_selection: selection } : {}), ...(Array.isArray(items) && items.length > 0 ? { context_items: items } : {}) });
 }
 
 /**

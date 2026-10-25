@@ -99,6 +99,8 @@ import { checkToolFlags, type ToolSubsetFlags } from "./policy";
 import { ToolFailure } from "./tools";
 // S11-C3 (BR-108): in-process operations metrics (TTFT, model latency, tool latency).
 import { AI_NATIVE_OPS_METRICS, opsMonotonicMs } from "../metrics/ops-metrics";
+// S11-E1 (C1 leftover): the evaluation scope an attempt's plan recorded, handed to the tool context (evidence cache facts).
+import { evaluationScopeOfPlan } from "../context/evidence-cache-reader";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -601,6 +603,7 @@ export class AgentGateway {
         turnId: ctx.agentTurn.turn_id,
         attemptId: ctx.attempt.attempt_id,
         toolCallId,
+        evaluationScope: evaluationScopeOfPlan(ctx.attempt.context_plan), // S11-E1 (C1 leftover): the scope the plan recorded, for the evidence cache
       });
       summary = output.summary;
       card = output.card ?? null;

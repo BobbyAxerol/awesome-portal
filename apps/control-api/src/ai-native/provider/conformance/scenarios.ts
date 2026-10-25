@@ -14,7 +14,7 @@
 
 import type { AgentBridgePort } from "../../bridge/contract";
 import type { AiNativeEvent } from "../../session.contract";
-import { conformanceHarness, CONFORMANCE_WORKSPACE, type ConformanceHarness } from "./harness";
+import { conformanceHarness, type conformanceHarnessWith, type ConformanceHarnessOptions, CONFORMANCE_WORKSPACE } from "./harness";
 import { ProviderTestAdapter, scriptUsage, type ProviderTestAdapterOptions, type Script, type ScriptContext, type ScriptItem } from "./test-adapter";
 
 export type ScenarioStatus = "PASS" | "FAIL" | "NOT_RUN";
@@ -60,6 +60,14 @@ export class Checks {
     this.ok(name, same, same ? null : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   }
 }
+
+/**
+ * S11-E1 (C2 leftover): what a scenario uses of a harness, whatever its backend; every persisted fact is read through
+ * `view()` (memory state, or SQL on the repository backend), never through a memory store's internals.
+ */
+export type ScenarioHarness = Pick<ReturnType<typeof conformanceHarnessWith>, "createSession" | "send" | "activity" | "reply" | "revokeMembership" | "draft" | "view"
+  | "key" | "actor" | "messages" | "sessions" | "worker" | "tools" | "actorContexts" | "materializer">;
+type ConformanceHarness = ScenarioHarness;
 
 export interface ScenarioEnv {
   lane: SmokeLane;
@@ -137,18 +145,18 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session = await h.createSession();
       const sent = await h.send(session.session_id, "Say hello in one sentence.");
       await drained(h);
-      const attempt = h.store.state.attempts[sent.attempt.attempt_id];
+      const attempt = (await h.view()).attempts[sent.attempt.attempt_id];
       const events = await h.activity(session.session_id);
       if (env.lane === "BRIDGE") {
         c.ok("the attempt ended typed (COMPLETED, FAILED or CANCELLED), never stuck", ["COMPLETED", "FAILED", "CANCELLED"].includes(attempt.status), attempt.status);
         c.ok("a turn.started or a typed turn.failed was persisted", eventsOf(events, "turn.started").length > 0 || eventsOf(events, "turn.failed").length > 0);
         return;
       }
-      c.eq("the agent turn holds the streamed text", h.store.state.turns[sent.attempt.turn_id]?.text, "Streaming in three parts.");
+      c.eq("the agent turn holds the streamed text", (await h.view()).turns[sent.attempt.turn_id]?.text, "Streaming in three parts.");
       c.ok("text.delta events were persisted (batched)", eventsOf(events, "text.delta").length >= 1);
-      c.eq("attempt and task completed", [attempt.status, h.store.state.tasks[sent.task.task_id]?.state], ["COMPLETED", "COMPLETED"]);
+      c.eq("attempt and task completed", [attempt.status, (await h.view()).tasks[sent.task.task_id]?.state], ["COMPLETED", "COMPLETED"]);
       c.eq("turn.started names the test adapter runtime", payloadOf(eventsOf(events, "turn.started")[0]).runtime_label, "TEST_ADAPTER");
-      c.eq("one provider binding for the attempt", h.providerStore.state.bindings.map((row) => row.attempt_id), [sent.attempt.attempt_id]);
+      c.eq("one provider binding for the attempt", (await h.view()).bindings.map((row) => row.attempt_id), [sent.attempt.attempt_id]);
     },
   },
   {
@@ -172,13 +180,13 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const completed = payloadOf(eventsOf(events, "tool.call.completed")[0]);
       c.eq("the read succeeded through the gateway", completed.outcome, "SUCCEEDED");
       c.ok("its evidence card rides on the persisted event (fixture reader, labelled)", typeof completed.card === "object" && completed.card !== null, completed);
-      const request = h.store.state.checkpoints.find((row) => row.kind === "TOOL_REQUEST" && row.attempt_id === sent.attempt.attempt_id);
+      const request = (await h.view()).checkpoints.find((row) => row.kind === "TOOL_REQUEST" && row.attempt_id === sent.attempt.attempt_id);
       c.ok("a TOOL_REQUEST checkpoint was written before the read", request !== undefined);
       const submitted = adapter.submittedTools[0]?.[0] as { operation_receipt_ref?: string; output?: { content_trust?: string } } | undefined;
       c.eq("the submitted result names its receipt", submitted?.operation_receipt_ref, request?.checkpoint_id);
       c.eq("the tool output is untrusted data for the model", submitted?.output?.content_trust, "UNTRUSTED_TOOL_OUTPUT");
-      c.ok("the delivered card is ledgered as an exposure", (h.store.state.exposures ?? []).some((row) => row.session_id === session.session_id));
-      c.eq("the attempt completed", h.store.state.attempts[sent.attempt.attempt_id]?.status, "COMPLETED");
+      c.ok("the delivered card is ledgered as an exposure", (await h.view()).exposures.some((row) => row.session_id === session.session_id));
+      c.eq("the attempt completed", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "COMPLETED");
     },
   },
   {
@@ -201,15 +209,15 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session = await h.createSession();
       const sent = await h.send(session.session_id, "Is the gate late?");
       await drained(h);
-      c.eq("the task waits for the user's answer", h.store.state.tasks[sent.task.task_id]?.state, "WAITING_INPUT");
-      const waiting = Object.values(h.store.state.interactions).find((row) => row.status === "AWAITING_USER");
+      c.eq("the task waits for the user's answer", (await h.view()).tasks[sent.task.task_id]?.state, "WAITING_INPUT");
+      const waiting = (await h.view()).interactions.find((row) => row.status === "AWAITING_USER");
       c.ok("the question is persisted as a CLARIFICATION card", waiting?.kind === "CLARIFICATION", waiting);
       await h.reply(0);
       await drained(h);
       const submitted = adapter.submittedInteractions[0];
       c.eq("the answer reached the model as CONTEXT_ONLY on revision 1", [submitted?.effect, submitted?.expected_revision], ["CONTEXT_ONLY", 1]);
-      c.eq("the same attempt continued and completed", [h.store.state.attempts[sent.attempt.attempt_id]?.status, h.store.state.tasks[sent.task.task_id]?.state], ["COMPLETED", "COMPLETED"]);
-      c.eq("no approval, plan or command came from the answer", [h.experimentsStore.state.approvals.length, h.experimentsStore.state.commands.length], [0, 0]);
+      c.eq("the same attempt continued and completed", [(await h.view()).attempts[sent.attempt.attempt_id]?.status, (await h.view()).tasks[sent.task.task_id]?.state], ["COMPLETED", "COMPLETED"]);
+      c.eq("no approval, plan or command came from the answer", [(await h.view()).approvals.length, (await h.view()).commands.length], [0, 0]);
     },
   },
   {
@@ -228,13 +236,13 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const draft = await h.draft();
       args = proposalArgs(draft.draftId, draft.revisionId);
       const session = await h.createSession("BUILD", [{ ref_kind: "DRAFT", ref: draft.draftId }]);
-      const revisionsBefore = h.drafts.state.revisions.length;
+      const revisionsBefore = (await h.view()).draftRevisions.length;
       await h.send(session.session_id, "Propose a change to the draft.", "BUILD");
       await drained(h);
       const completed = payloadOf(eventsOf(await h.activity(session.session_id), "tool.call.completed")[0]);
       c.eq("the proposal tool succeeded through the gateway", completed.outcome, "SUCCEEDED");
-      c.eq("one proposal is stored", h.drafts.state.proposals.length, 1);
-      c.eq("the draft was not changed (no new revision: a proposal is never applied by the model)", h.drafts.state.revisions.length, revisionsBefore);
+      c.eq("one proposal is stored", (await h.view()).proposals.length, 1);
+      c.eq("the draft was not changed (no new revision: a proposal is never applied by the model)", (await h.view()).draftRevisions.length, revisionsBefore);
     },
   },
   {
@@ -264,9 +272,9 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const completed = eventsOf(await h.activity(session.session_id), "tool.call.completed").map(payloadOf);
       c.eq("the prepare tool wrote a DRAFT plan", [completed[0]?.name, completed[0]?.outcome], ["experiments.prepare", "SUCCEEDED"]);
-      c.eq("one experiment with one plan revision exists", [h.experimentsStore.state.experiments.length, h.experimentsStore.state.revisions.length], [1, 1]);
+      c.eq("one experiment with one plan revision exists", [(await h.view()).experiments.length, (await h.view()).planRevisions.length], [1, 1]);
       c.eq("approve is never a model tool (refused before anything ran)", [completed[1]?.outcome, completed[1]?.failure_code], ["DENIED", "TOOL_NOT_IN_CATALOG"]);
-      c.eq("no approval and no command exist: the plan waits for the user", [h.experimentsStore.state.approvals.length, h.experimentsStore.state.commands.length], [0, 0]);
+      c.eq("no approval and no command exist: the plan waits for the user", [(await h.view()).approvals.length, (await h.view()).commands.length], [0, 0]);
     },
   },
   {
@@ -289,9 +297,9 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const completed = payloadOf(eventsOf(await h.activity(session.session_id), "tool.call.completed")[0]);
       c.eq("refused typed in Ask mode", [completed.outcome, completed.failure_code], ["DENIED", "BUILD_MODE_REQUIRED"]);
-      c.ok("no TOOL_REQUEST checkpoint: nothing was dispatched", !h.store.state.checkpoints.some((row) => row.kind === "TOOL_REQUEST"));
-      c.eq("no proposal was written", h.drafts.state.proposals.length, 0);
-      c.eq("the refusal reached the model and the turn completed", [adapter.submittedTools[0]?.[0]?.outcome, h.store.state.attempts[sent.attempt.attempt_id]?.status], ["DENIED", "COMPLETED"]);
+      c.ok("no TOOL_REQUEST checkpoint: nothing was dispatched", !(await h.view()).checkpoints.some((row) => row.kind === "TOOL_REQUEST"));
+      c.eq("no proposal was written", (await h.view()).proposals.length, 0);
+      c.eq("the refusal reached the model and the turn completed", [adapter.submittedTools[0]?.[0]?.outcome, (await h.view()).attempts[sent.attempt.attempt_id]?.status], ["DENIED", "COMPLETED"]);
     },
   },
   {
@@ -311,13 +319,13 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const completed = payloadOf(eventsOf(await h.activity(first.session_id), "tool.call.completed")[0]);
       c.eq("invalid arguments are refused typed, never dispatched", [completed.outcome, completed.failure_code], ["FAILED", "TOOL_ARGUMENTS_INVALID"]);
-      c.eq("the turn continued to its end", h.store.state.attempts[sentA.attempt.attempt_id]?.status, "COMPLETED");
+      c.eq("the turn continued to its end", (await h.view()).attempts[sentA.attempt.attempt_id]?.status, "COMPLETED");
       const second = await h.createSession();
       const sentB = await h.send(second.session_id, "Go on.");
       await drained(h);
       const failed = payloadOf(eventsOf(await h.activity(second.session_id), "turn.failed")[0]);
       c.eq("an event outside the contract closes the attempt typed (boundary)", failed.code, "CAPABILITY_UNSUPPORTED");
-      c.eq("the attempt failed, nothing after it was read", h.store.state.attempts[sentB.attempt.attempt_id]?.status, "FAILED");
+      c.eq("the attempt failed, nothing after it was read", (await h.view()).attempts[sentB.attempt.attempt_id]?.status, "FAILED");
     },
   },
   {
@@ -338,15 +346,15 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session = await h.createSession("BUILD", [{ ref_kind: "DRAFT", ref: draft.draftId }]);
       const sent = await h.send(session.session_id, "Propose once.", "BUILD");
       await drained(h);
-      c.eq("the side-effect tool ran once for one tool call id", h.drafts.state.proposals.length, 1);
-      c.eq("one TOOL_RESULT receipt for the call", h.store.state.checkpoints.filter((row) => row.kind === "TOOL_RESULT" && row.attempt_id === sent.attempt.attempt_id).length, 1);
-      c.eq("the attempt completed", h.store.state.attempts[sent.attempt.attempt_id]?.status, "COMPLETED");
+      c.eq("the side-effect tool ran once for one tool call id", (await h.view()).proposals.length, 1);
+      c.eq("one TOOL_RESULT receipt for the call", (await h.view()).checkpoints.filter((row) => row.kind === "TOOL_RESULT" && row.attempt_id === sent.attempt.attempt_id).length, 1);
+      c.eq("the attempt completed", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "COMPLETED");
       const other = await h.createSession();
       const sentB = await h.send(other.session_id, "Say one.");
       await drained(h);
       const failed = payloadOf(eventsOf(await h.activity(other.session_id), "turn.failed")[0]);
       c.eq("a repeated sequence that differs, without a resume, is a typed reconcile stop", [failed.code, failed.consumer_action], ["TIMEOUT", "RECONCILE_RECEIPTS_FIRST"]);
-      c.eq("that attempt failed", h.store.state.attempts[sentB.attempt.attempt_id]?.status, "FAILED");
+      c.eq("that attempt failed", (await h.view()).attempts[sentB.attempt.attempt_id]?.status, "FAILED");
     },
   },
   {
@@ -367,15 +375,15 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const sentA = await h.send(sessionA.session_id, "Propose (cut before).", "BUILD");
       await drained(h);
       c.eq("cut before the tool: resumed once, the tool ran once, completed",
-        [adapter.calls.filter((call) => call === "resumeTurn").length, h.drafts.state.proposals.length, h.store.state.attempts[sentA.attempt.attempt_id]?.status], [1, 1, "COMPLETED"]);
-      c.eq("the replayed text was not applied twice", h.store.state.turns[sentA.attempt.turn_id]?.text, "Before the tool.After.");
+        [adapter.calls.filter((call) => call === "resumeTurn").length, (await h.view()).proposals.length, (await h.view()).attempts[sentA.attempt.attempt_id]?.status], [1, 1, "COMPLETED"]);
+      c.eq("the replayed text was not applied twice", (await h.view()).turns[sentA.attempt.turn_id]?.text, "Before the tool.After.");
       const draftB = await h.draft();
       args = proposalArgs(draftB.draftId, draftB.revisionId);
       const sessionB = await h.createSession("BUILD", [{ ref_kind: "DRAFT", ref: draftB.draftId }]);
       const sentB = await h.send(sessionB.session_id, "Propose (cut after).", "BUILD");
       await drained(h);
       c.eq("cut after the tool: the replayed tool event did not run it again",
-        [h.drafts.state.proposals.length, h.store.state.attempts[sentB.attempt.attempt_id]?.status], [2, "COMPLETED"]);
+        [(await h.view()).proposals.length, (await h.view()).attempts[sentB.attempt.attempt_id]?.status], [2, "COMPLETED"]);
       c.eq("two resumes in total, one per cut", adapter.calls.filter((call) => call === "resumeTurn").length, 2);
     },
   },
@@ -406,10 +414,10 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const events = await h.activity(session.session_id);
       const cancelled = payloadOf(eventsOf(events, "turn.cancelled")[0]);
       c.eq("turn.cancelled names the model turn only", [cancelled.requested_by, cancelled.quantbt_effect], ["USER", "NONE_MODEL_TURN_ONLY"]);
-      c.eq("the task stopped by the user", [h.store.state.tasks[sent.task.task_id]?.state, h.store.state.tasks[sent.task.task_id]?.state_reason], ["STOPPED", "USER_STOP"]);
-      const checkpoint = h.store.state.checkpoints.find((row) => row.kind === "STOP");
+      c.eq("the task stopped by the user", [(await h.view()).tasks[sent.task.task_id]?.state, (await h.view()).tasks[sent.task.task_id]?.state_reason], ["STOPPED", "USER_STOP"]);
+      const checkpoint = (await h.view()).checkpoints.find((row) => row.kind === "STOP");
       c.eq("the STOP checkpoint says MODEL_ATTEMPT_ONLY", (checkpoint?.payload as { effect?: string } | undefined)?.effect, "MODEL_ATTEMPT_ONLY");
-      c.eq("no experiment command exists or moved", h.experimentsStore.state.commands.length, 0);
+      c.eq("no experiment command exists or moved", (await h.view()).commands.length, 0);
     },
   },
   {
@@ -426,13 +434,13 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const failed = payloadOf(eventsOf(await h.activity(session.session_id), "turn.failed")[0]);
       c.eq("typed PROVIDER_UNAVAILABLE, nothing dispatched, retryable", [failed.code, failed.side_effect_state, failed.retryable], ["PROVIDER_UNAVAILABLE", "NONE_DISPATCHED", true]);
-      c.eq("the task waits for a retry", h.store.state.tasks[sent.task.task_id]?.state, "WAITING_INPUT");
+      c.eq("the task waits for a retry", (await h.view()).tasks[sent.task.task_id]?.state, "WAITING_INPUT");
       const offered = (await h.sessions.snapshot(h.actor, session.session_id, null)).body.available_actions.find((action) => action.action_id === "turns.retry");
       c.ok("the snapshot offers Retry", offered?.enabled === true, offered);
       adapter.setUnavailable(false);
       const retried = await h.messages.retry(h.actor, sent.attempt.turn_id, { idempotency_key: h.key("retry") });
       await drained(h);
-      c.eq("the retry is a new attempt that completed; no fallback to another provider", [retried.attempt.ordinal, h.store.state.attempts[retried.attempt.attempt_id]?.status], [2, "COMPLETED"]);
+      c.eq("the retry is a new attempt that completed; no fallback to another provider", [retried.attempt.ordinal, (await h.view()).attempts[retried.attempt.attempt_id]?.status], [2, "COMPLETED"]);
     },
   },
   {
@@ -452,8 +460,8 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const summary = (await h.sessions.usage(h.actor, session.session_id)).body;
       c.eq("cumulative snapshots are upserted, the final one counts (300, not 600)", summary.counters.ordinary_input_tokens, 300);
-      c.eq("the replayed receipt after the resume was not counted again", h.store.state.usage.filter((row) => row.attempt_id === sent.attempt.attempt_id).length, 3);
-      const partial = h.store.state.usage.find((row) => row.usage_revision === 1 && row.attempt_id === sent.attempt.attempt_id);
+      c.eq("the replayed receipt after the resume was not counted again", (await h.view()).usage.filter((row) => row.attempt_id === sent.attempt.attempt_id).length, 3);
+      const partial = (await h.view()).usage.find((row) => row.usage_revision === 1 && row.attempt_id === sent.attempt.attempt_id);
       c.eq("a partial receipt keeps its unknown counters null, never 0", [partial?.availability, partial?.cache_read_input_tokens], ["PARTIAL", null]);
       c.eq("the final summary is REPORTED", summary.availability, "REPORTED");
     },
@@ -478,7 +486,7 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
         await h.send(session.session_id, `message ${index} `.padEnd(4_000, "x"));
         await drained(h);
       }
-      const compaction = h.store.state.checkpoints.find((row) => row.kind === "COMPACTION");
+      const compaction = (await h.view()).checkpoints.find((row) => row.kind === "COMPACTION");
       c.ok("the consumer compacted the history deterministically (no provider summarization call)", compaction !== undefined);
       const last = adapter.pulls.at(-1);
       const blocks = last && last.ok ? last.content.blocks.map((block) => block.ref) : [];
@@ -500,21 +508,21 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const adapter = env.adapter((context) => context.attemptIndex === 0
         ? [started(), text("Reading"), { marker: "revoke" }, tool("tc_revoked_01", "research.read_session_context", {}), text("never persisted"), awaitTools(["tc_revoked_01"])]
         : [started(), bridgeError("AUTH_REVOKED", "RECONNECT_CONNECTION", false)], {
-        onMarker: (name) => {
-          if (name === "revoke") h?.revokeMembership();
+        onMarker: async (name) => {
+          if (name === "revoke") await h?.revokeMembership(); // S11-E1: a repository backend revokes in the database
         },
       }) as ProviderTestAdapter;
       h = env.harness(adapter);
       const session = await h.createSession();
       const sent = await h.send(session.session_id, "Read the context.");
       await drained(h);
-      const completed = h.store.state.events.filter((row) => row.type === "tool.call.completed").map((row) => row.payload);
+      const completed = (await h.view()).events.filter((row) => row.type === "tool.call.completed").map((row) => row.payload);
       c.eq("the tool after the revocation is refused, never dispatched", [completed[0]?.outcome, completed[0]?.failure_code], ["DENIED", "MEMBERSHIP_REVOKED"]);
       c.eq("the model turn was cancelled at once by policy; nothing submitted",
-        [h.store.state.attempts[sent.attempt.attempt_id]?.terminal_reason, h.store.state.tasks[sent.task.task_id]?.state_reason, adapter.submittedTools.length],
+        [(await h.view()).attempts[sent.attempt.attempt_id]?.terminal_reason, (await h.view()).tasks[sent.task.task_id]?.state_reason, adapter.submittedTools.length],
         ["CANCELLED_BY_POLICY", "MEMBERSHIP_REVOKED", 0]);
-      c.ok("no text after the revocation was persisted", !(h.store.state.turns[sent.attempt.turn_id]?.text ?? "").includes("never persisted"));
-      c.ok("the capability caches of every instance were invalidated (shared row)", h.providerStore.state.invalidations.some((row) => row.reason === "MEMBERSHIP_REVOKED"));
+      c.ok("no text after the revocation was persisted", !((await h.view()).turns[sent.attempt.turn_id]?.text ?? "").includes("never persisted"));
+      c.ok("the capability caches of every instance were invalidated (shared row)", (await h.view()).invalidations.some((row) => row.reason === "MEMBERSHIP_REVOKED"));
       const reconnect = await h.messages.retry(h.actor, sent.attempt.turn_id, { idempotency_key: h.key("retry") }).then(() => null, (error: { code?: string; status?: number }) => error);
       c.eq("a reconnect / retry by the revoked actor is refused typed (neutral 404)", [reconnect?.status, reconnect?.code], [404, "AI_NATIVE_TURN_NOT_FOUND"]);
 
@@ -522,10 +530,10 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session2 = await h2.createSession();
       const sent2 = await h2.send(session2.session_id, "Hello");
       await drained(h2);
-      c.eq("AUTH_REVOKED is not retryable (S7 rules): the task failed", h2.store.state.tasks[sent2.task.task_id]?.state, "FAILED");
+      c.eq("AUTH_REVOKED is not retryable (S7 rules): the task failed", (await h2.view()).tasks[sent2.task.task_id]?.state, "FAILED");
       const retry = await h2.messages.retry(h2.actor, sent2.attempt.turn_id, { idempotency_key: h2.key("retry") }).then(() => null, (error: { code?: string }) => error);
       c.eq("retry after AUTH_REVOKED is refused typed", retry?.code, "AI_NATIVE_TURN_NOT_RETRYABLE");
-      c.ok("AUTH_REVOKED invalidated the capability caches of every instance", h2.providerStore.state.invalidations.some((row) => row.reason === "AUTH_REVOKED"));
+      c.ok("AUTH_REVOKED invalidated the capability caches of every instance", (await h2.view()).invalidations.some((row) => row.reason === "AUTH_REVOKED"));
     },
   },
   {
@@ -546,11 +554,11 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session = await h.createSession();
       const sent = await h.send(session.session_id, "Finish.");
       await drained(h);
-      c.eq("events after the terminal event are ignored", h.store.state.turns[sent.attempt.turn_id]?.text, "Done.");
-      c.ok("a late tool call never ran", !h.store.state.checkpoints.some((row) => row.tool_call_id === "tc_late_01"));
+      c.eq("events after the terminal event are ignored", (await h.view()).turns[sent.attempt.turn_id]?.text, "Done.");
+      c.ok("a late tool call never ran", !(await h.view()).checkpoints.some((row) => row.tool_call_id === "tc_late_01"));
       const second = await h.send(session.session_id, "Ask me.");
       await drained(h);
-      const waiting = Object.values(h.store.state.interactions).find((row) => row.status === "AWAITING_USER");
+      const waiting = (await h.view()).interactions.find((row) => row.status === "AWAITING_USER");
       await h.messages.control(h.actor, second.task.task_id, { control: "STOP", idempotency_key: h.key("stop") });
       const late = waiting ? await h.messages.reply(h.actor, waiting.interaction_id, { revision: waiting.revision, answers: [{ question_id: "q", option_ids: ["a"], free_text: null }],
         skipped: false, idempotency_key: h.key("reply") }).then(() => null, (error: { code?: string }) => error) : null;
@@ -575,7 +583,7 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const failed = payloadOf(eventsOf(await h.activity(session.session_id), "turn.failed")[0]);
       c.eq("refused as contract-incompatible before any turn", failed.code, "PROVIDER_CONTRACT_INCOMPATIBLE");
       c.eq("zero turn calls reached the bridge", adapter.turnCalls(), []);
-      c.eq("the attempt failed typed", h.store.state.attempts[sent.attempt.attempt_id]?.status, "FAILED");
+      c.eq("the attempt failed typed", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "FAILED");
     },
   },
   {
@@ -593,14 +601,15 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
           const resolved = await h!.actorContexts.resolve(request.actor_context_ref);
           seen.binding = resolved?.kind === "ATTEMPT" && resolved.attempt_id === request.attempt_id && resolved.live;
         },
-        onSubmitTools: (results) => {
-          seen.receipt = results.every((result) => h!.store.state.checkpoints.some((row) => row.kind === "TOOL_RESULT" && row.tool_call_id === result.tool_call_id));
+        onSubmitTools: async (results) => {
+          const checkpoints = (await h!.view()).checkpoints; // S11-E1: read through the backend
+          seen.receipt = results.every((result) => checkpoints.some((row) => row.kind === "TOOL_RESULT" && row.tool_call_id === result.tool_call_id));
         },
       });
       h = env.harness(adapter);
       const execute = h.tools.execute.bind(h.tools);
       h.tools.execute = async (name, toolArgs, context) => {
-        seen.request = h!.store.state.checkpoints.some((row) => row.kind === "TOOL_REQUEST" && row.tool_call_id === context.toolCallId);
+        seen.request = (await h!.view()).checkpoints.some((row) => row.kind === "TOOL_REQUEST" && row.tool_call_id === context.toolCallId);
         return execute(name, toolArgs, context);
       };
       const draft = await h.draft();
@@ -629,12 +638,12 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session = await h.createSession("BUILD", [{ ref_kind: "DRAFT", ref: draft.draftId }]);
       const sent = await h.send(session.session_id, "Propose once.", "BUILD");
       await drained(h);
-      c.eq("first attempt failed after the committed tool", h.store.state.attempts[sent.attempt.attempt_id]?.status, "FAILED");
+      c.eq("first attempt failed after the committed tool", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "FAILED");
       const retried = await h.messages.retry(h.actor, sent.attempt.turn_id, { idempotency_key: h.key("retry") });
       await drained(h);
-      const reused = h.store.state.checkpoints.find((row) => row.kind === "TOOL_RESULT" && row.attempt_id === retried.attempt.attempt_id);
+      const reused = (await h.view()).checkpoints.find((row) => row.kind === "TOOL_RESULT" && row.attempt_id === retried.attempt.attempt_id);
       c.eq("the retry reused the receipt, nothing dispatched", (reused?.payload as { dispatched?: boolean } | undefined)?.dispatched, false);
-      c.eq("the side effect happened exactly once", h.drafts.state.proposals.length, 1);
+      c.eq("the side effect happened exactly once", (await h.view()).proposals.length, 1);
     },
   },
 ];
@@ -649,6 +658,8 @@ export interface SmokeOptions {
   policy?: string;
   /** Scenario ids to run (default: all). */
   only?: readonly string[];
+  /** S11-E1 (C2 leftover): the harness factory (default: the memory wiring); the server lane passes the repository backend. */
+  harness?: (options: ConformanceHarnessOptions) => ScenarioHarness;
 }
 
 const NOT_RUN_SCRIPTED = "scripted model events need the test adapter (A: §5.3); live qualification is Bobby's (BR-10, BR-102)";
@@ -673,7 +684,7 @@ export async function runProviderSmoke(options: SmokeOptions = {}): Promise<Smok
       lane,
       checks,
       adapter: (script, adapterOptions) => (lane === "BRIDGE" ? (options.bridge as () => AgentBridgePort)() : new ProviderTestAdapter(script, adapterOptions)),
-      harness: (adapter, harnessOptions = {}) => conformanceHarness({
+      harness: (adapter, harnessOptions = {}) => (options.harness ?? conformanceHarness)({
         adapter,
         policy: harnessOptions.policy ?? (lane === "BRIDGE" ? options.policy : undefined),
         config: { ...(harnessOptions.contextV1 ? { FEATURE_AI_NATIVE_CONTEXT_V1: "true", AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS: 8 } : {}), ...harnessOptions.config },

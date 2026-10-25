@@ -234,6 +234,11 @@ import { AiNativeCapsuleImportEnabledGuard, AiNativeCapsuleImportsController } f
 import { AI_NATIVE_EVALUATION_SCOPE } from "./context/cutoff";
 // S11-C3 (BR-108): the in-process operations metrics registry (the services observe into the same process instance).
 import { AI_NATIVE_OPS_METRICS, AiNativeOpsMetrics } from "./metrics/ops-metrics";
+// S11-E1 (C1, C3 leftovers): the evidence cache binding and the scope-only metrics read.
+import { evidenceReaderFor } from "./context/evidence-cache-reader";
+import { AiNativeOpsMetricsController } from "./metrics/ops-metrics.controller";
+import { AiNativeOpsMetricsReadService } from "./metrics/ops-metrics.read";
+import { WorkspacesRepository } from "../repos/workspaces";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -261,7 +266,9 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S10-B1 controllers (the view-context selection behind the context v1 flag).
   AiNativeViewSelectionController,
   // S11-B4 controllers (branches behind the branches + context v1 flags, the evaluation scope behind context v1, capsule import behind its flag).
-  AiNativeBranchesController, AiNativeEvaluationScopeController, AiNativeCapsuleImportsController];
+  AiNativeBranchesController, AiNativeEvaluationScopeController, AiNativeCapsuleImportsController,
+  // S11-E1 controllers (the scope-only ops metrics read behind the module gate; values for the existing ADMIN role only).
+  AiNativeOpsMetricsController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -290,9 +297,10 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   ResearchEvidenceReader,
   {
     provide: AI_NATIVE_EVIDENCE_READER,
-    useFactory: (config: ControlApiConfig, research: ResearchEvidenceReader): AiNativeEvidenceReader =>
-      config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true" ? new FixtureEvidenceReader() : research,
-    inject: [CONTROL_API_CONFIG, ResearchEvidenceReader],
+    // S11-E1 (C1 leftover): FEATURE_AI_NATIVE_CONTEXT_V1 on → the REAL reader behind the evidence cache; off → the S10 binding exactly.
+    useFactory: (config: ControlApiConfig, research: ResearchEvidenceReader, workspaces: WorkspacesRepository): AiNativeEvidenceReader =>
+      evidenceReaderFor(config, research, workspaces),
+    inject: [CONTROL_API_CONFIG, ResearchEvidenceReader, WorkspacesRepository],
   },
   // S2-B1 readers (V11 §12 groups 1-6): REAL class registered, token bound to REAL or FIXTURE by the flag.
   ...fixtureOrReal(AI_NATIVE_ALPHA_READER, ResearchAlphaReader, () => new FixtureAlphaReader()),
@@ -546,6 +554,7 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeCapsuleImportEnabledGuard,
   // S11-C3 (BR-108): the process registry as an injectable value (a later read route or platform exporter reads `snapshot()`).
   { provide: AiNativeOpsMetrics, useValue: AI_NATIVE_OPS_METRICS },
+  AiNativeOpsMetricsReadService, // S11-E1 (C3 leftover)
 ];
 
 /**

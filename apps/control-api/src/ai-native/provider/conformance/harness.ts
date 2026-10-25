@@ -16,6 +16,15 @@
  * The server lane runs the same scenarios through the PostgreSQL repositories
  * (`ai-native-s11-c2.db.spec.ts`); this wiring is the Mac lane and the smoke
  * runner's.
+ *
+ * S11-E1 (C2 leftover): the wiring is one function over a backend
+ * (`conformanceHarnessWith`): the stores the services take, the identity of
+ * the harness, membership seeding / revocation, and `view()`, the persisted
+ * state the scenarios check (attempts, turns, tasks, checkpoints,
+ * interactions, exposures, events, usage, bindings, invalidations, drafts,
+ * proposals, experiments, plans, approvals, commands). The memory backend is
+ * the default and keeps this lane byte for byte; the repository backend of
+ * `ai-native-s11-e1.db.spec.ts` runs the whole scenario list on PostgreSQL.
  */
 
 import type { AgentBridgePort } from "../../bridge/contract";
@@ -81,18 +90,98 @@ export interface ConformanceHarnessOptions {
 
 export type ConformanceHarness = ReturnType<typeof conformanceHarness>;
 
+/** S11-E1 (C2 leftover): the persisted state a scenario checks, read through the backend (memory state or SQL). */
+export interface ConformanceStateView {
+  attempts: Record<string, { status: string; terminal_reason: string | null }>;
+  turns: Record<string, { text: string | null }>;
+  tasks: Record<string, { state: string; state_reason: string | null }>;
+  checkpoints: Array<{ checkpoint_id: string; kind: string; attempt_id: string | null; tool_call_id: string | null; payload: unknown }>;
+  interactions: Array<{ interaction_id: string; status: string; kind: string; revision: number; card: unknown }>;
+  exposures: Array<{ session_id: string | null }>;
+  events: Array<{ type: string; payload: Record<string, unknown> }>;
+  usage: Array<{ attempt_id: string; usage_revision: number; availability: string; cache_read_input_tokens: number | null }>;
+  bindings: Array<{ attempt_id: string }>;
+  invalidations: Array<{ reason: string }>;
+  draftRevisions: unknown[];
+  proposals: unknown[];
+  experiments: unknown[];
+  planRevisions: unknown[];
+  approvals: unknown[];
+  commands: unknown[];
+}
+
+/** S11-E1: the stores the services of the provider path take (memory or repositories). */
+export interface ConformanceStores {
+  store: ConstructorParameters<typeof AiNativeSessionService>[0];
+  drafts: ConstructorParameters<typeof AiNativeDraftsService>[0];
+  experimentsStore: ConstructorParameters<typeof AiNativeExperimentsService>[0];
+  providerStore: ConstructorParameters<typeof AiNativeActorContextService>[0] & ConstructorParameters<typeof AiNativeProviderService>[1];
+  contextStore: ConstructorParameters<typeof AiNativeContextPlanner>[0] & ConstructorParameters<typeof AiNativeContextMaterializerService>[1];
+}
+
+/** S11-E1: one harness's storage: its stores, its identity and the glue the scenarios need (seeding, revocation, the state view). */
+export interface ConformanceBackend<S extends ConformanceStores = ConformanceStores> {
+  stores: S;
+  workspaceId: string;
+  actor: { actorUserId: string };
+  /** Membership of the actor (idempotent); awaited before the first write. */
+  ready(): Promise<void>;
+  /** Memory glue: the per-domain session facts the memory stores keep (the repositories read ai_native.sessions). */
+  sessionCreated(facts: { session_id: string; workspace_id: string; owner_user_id: string }, refs: AiNativeContextRef[]): void;
+  /** A world action: an administrator removes the actor from the workspace. */
+  revokeMembership(): Promise<void> | void;
+  view(): Promise<ConformanceStateView>;
+}
+
+/** The memory backend of the Mac lane and the smoke runner (the S11-C2 wiring). */
+export function memoryConformanceBackend() {
+  const store = new AiNativeMemoryStore();
+  const drafts = new AiNativeDraftsMemoryStore();
+  const experimentsStore = new AiNativeExperimentsMemoryStore();
+  const profiles = new AiNativeProfileMemoryStore();
+  for (const member of [store, drafts, experimentsStore, profiles]) member.addMember(CONFORMANCE_WORKSPACE, CONFORMANCE_ACTOR.actorUserId);
+  const providerStore = new AiNativeProviderMemoryStore(store);
+  const contextStore = new AiNativeContextMemoryStore(store, profiles, experimentsStore);
+  const stores = { store, drafts, experimentsStore, profiles, providerStore, contextStore };
+  const backend: ConformanceBackend<typeof stores> = {
+    stores,
+    workspaceId: CONFORMANCE_WORKSPACE,
+    actor: CONFORMANCE_ACTOR,
+    ready: async () => undefined,
+    sessionCreated: (facts, refs) => {
+      drafts.addSession(facts);
+      experimentsStore.addSession(facts);
+      profiles.addSession({ ...facts, pinned_refs: refs });
+    },
+    revokeMembership: () => {
+      for (const member of [store, drafts, experimentsStore, profiles]) member.removeMember(CONFORMANCE_WORKSPACE, CONFORMANCE_ACTOR.actorUserId);
+    },
+    view: async () => ({
+      attempts: store.state.attempts, turns: store.state.turns, tasks: store.state.tasks, checkpoints: store.state.checkpoints,
+      interactions: Object.values(store.state.interactions), exposures: store.state.exposures ?? [], events: store.state.events, usage: store.state.usage,
+      bindings: providerStore.state.bindings, invalidations: providerStore.state.invalidations,
+      draftRevisions: drafts.state.revisions, proposals: drafts.state.proposals,
+      experiments: experimentsStore.state.experiments, planRevisions: experimentsStore.state.revisions, approvals: experimentsStore.state.approvals,
+      commands: experimentsStore.state.commands,
+    }) as ConformanceStateView,
+  };
+  return backend;
+}
+
 const NOT_WIRED = (): never => {
   throw Object.assign(new Error("research reads are not wired in the conformance lane"), { name: "ResearchConformanceNotWired" });
 };
 
 /** The services wired as the module binds them for the provider path (memory stores, no Nest, no network). */
 export function conformanceHarness(options: ConformanceHarnessOptions) {
-  const store = new AiNativeMemoryStore();
-  const drafts = new AiNativeDraftsMemoryStore();
-  const experimentsStore = new AiNativeExperimentsMemoryStore();
-  const profiles = new AiNativeProfileMemoryStore();
-  for (const member of [store, drafts, experimentsStore, profiles]) member.addMember(CONFORMANCE_WORKSPACE, CONFORMANCE_ACTOR.actorUserId);
-  const clock = new ConformanceClock();
+  return conformanceHarnessWith(memoryConformanceBackend(), options);
+}
+
+/** S11-E1 (C2 leftover): the same wiring over any backend (memory, or the PostgreSQL repositories of the server lane). */
+export function conformanceHarnessWith<S extends ConformanceStores>(backend: ConformanceBackend<S>, options: ConformanceHarnessOptions & { clock?: AiNativeClock }) {
+  const { stores } = backend;
+  const { store, drafts, experimentsStore, providerStore, contextStore } = stores;
+  const clock = options.clock ?? new ConformanceClock();
   const fanout = new AiNativeEventsFanout();
   const providerOn = options.provider !== false;
   const config = {
@@ -119,7 +208,6 @@ export function conformanceHarness(options: ConformanceHarnessOptions) {
   } as unknown as ControlApiConfig;
   // The adapter slot: behind the validating boundary when the provider flag is on; the raw port (the S7 binding) when off.
   const bridge = providerOn ? providerBridge(config, options.adapter, new UnavailableBridge()) : (options.adapter ?? new UnavailableBridge());
-  const providerStore = new AiNativeProviderMemoryStore(store);
   const actorContexts = new AiNativeActorContextService(providerStore);
   const capabilities = new AiNativeCapabilityService(bridge, actorContexts, clock, config, providerStore);
   const providerGateway = new AiNativeProviderGateway(capabilities, providerStore, clock);
@@ -140,7 +228,6 @@ export function conformanceHarness(options: ConformanceHarnessOptions) {
   const worker = new AiNativeTurnWorker(store, gateway, clock, { FEATURE_AI_NATIVE: "false" });
   const axis = new AiNativeProviderAxisService(providerStore, capabilities);
   const sessions = new AiNativeSessionService(store, fanout, clock, undefined, null, null, null, null, null, null, providerOn ? axis : null);
-  const contextStore = new AiNativeContextMemoryStore(store, profiles, experimentsStore);
   const planner = options.contextV1 ? new AiNativeContextPlanner(contextStore, config) : null;
   const messages = new AiNativeMessageService(store, fanout, clock, gateway, worker, config, null, planner);
   const provider = new AiNativeProviderService(store, providerStore, capabilities, fanout, clock);
@@ -148,15 +235,14 @@ export function conformanceHarness(options: ConformanceHarnessOptions) {
 
   let n = 0;
   const key = (prefix: string) => `${prefix}-${String(++n).padStart(8, "0")}`;
-  const actor = CONFORMANCE_ACTOR;
+  const actor = backend.actor;
+  const workspace = backend.workspaceId;
 
   const createSession = async (mode: AiNativeSessionMode = "ASK", refs: AiNativeContextRef[] = []) => {
-    const created = (await sessions.create(actor, { workspace_id: CONFORMANCE_WORKSPACE, mode, ...(refs.length > 0 ? { initial_context: { refs } } : {}),
-      idempotency_key: key("create") }, CONFORMANCE_WORKSPACE)).session;
-    const facts = { session_id: created.session_id, workspace_id: CONFORMANCE_WORKSPACE, owner_user_id: actor.actorUserId };
-    drafts.addSession(facts);
-    experimentsStore.addSession(facts);
-    profiles.addSession({ ...facts, pinned_refs: refs });
+    await backend.ready();
+    const created = (await sessions.create(actor, { workspace_id: workspace, mode, ...(refs.length > 0 ? { initial_context: { refs } } : {}),
+      idempotency_key: key("create") }, workspace)).session;
+    backend.sessionCreated({ session_id: created.session_id, workspace_id: workspace, owner_user_id: actor.actorUserId }, refs);
     return created;
   };
   const send = async (sessionId: string, text: string, mode: AiNativeSessionMode = "ASK") => {
@@ -165,7 +251,7 @@ export function conformanceHarness(options: ConformanceHarnessOptions) {
   };
   const activity = async (sessionId: string): Promise<AiNativeEvent[]> => (await sessions.activity(actor, sessionId, { after_seq: 0, limit: 200 })).body.items;
   const reply = async (optionIndex = 0) => {
-    const waiting = Object.values(store.state.interactions).find((row) => row.status === "AWAITING_USER");
+    const waiting = (await backend.view()).interactions.find((row) => row.status === "AWAITING_USER");
     if (!waiting) return null;
     const question = (waiting.card as { questions: Array<{ id: string; options: Array<{ id: string }> }> }).questions[0];
     return messages.reply(actor, waiting.interaction_id, {
@@ -174,20 +260,21 @@ export function conformanceHarness(options: ConformanceHarnessOptions) {
     });
   };
   /** A world action: an administrator removes the actor from the workspace (every store's membership). */
-  const revokeMembership = () => {
-    for (const member of [store, drafts, experimentsStore, profiles]) member.removeMember(CONFORMANCE_WORKSPACE, actor.actorUserId);
-  };
+  const revokeMembership = () => backend.revokeMembership();
+  /** S11-E1: the persisted state the scenarios check. */
+  const view = () => backend.view();
   /** A blank workspace draft with one revision of `text` (the drafts service, actor scope). */
   const draft = async (text = "line_1 = 1\nline_2 = 2\n") => {
-    const created = (await draftsService.create({ actorUserId: actor.actorUserId, workspaceId: CONFORMANCE_WORKSPACE }, { origin: { kind: "BLANK" }, idempotency_key: key("draft") })).draft;
-    const saved = await draftsService.saveRevision({ actorUserId: actor.actorUserId, workspaceId: CONFORMANCE_WORKSPACE }, created.draft_id,
+    await backend.ready();
+    const created = (await draftsService.create({ actorUserId: actor.actorUserId, workspaceId: workspace }, { origin: { kind: "BLANK" }, idempotency_key: key("draft") })).draft;
+    const saved = await draftsService.saveRevision({ actorUserId: actor.actorUserId, workspaceId: workspace }, created.draft_id,
       { expected_head_revision_id: created.head.revision_id, source_text: text, idempotency_key: key("rev") });
     return { draftId: created.draft_id, revisionId: saved.receipt.revision.revision_id };
   };
 
   return {
-    store, drafts, experimentsStore, profiles, clock, fanout, config, bridge, providerStore, actorContexts, capabilities, providerGateway, draftsService, proposals,
-    experiments, tools, gateway, worker, axis, sessions, messages, provider, contextStore, planner, materializer, key, actor,
-    createSession, send, activity, reply, revokeMembership, draft,
+    ...stores, clock, fanout, config, bridge, actorContexts, capabilities, providerGateway, draftsService, proposals,
+    experiments, tools, gateway, worker, axis, sessions, messages, provider, planner, materializer, key, actor, workspace,
+    createSession, send, activity, reply, revokeMembership, draft, view,
   };
 }

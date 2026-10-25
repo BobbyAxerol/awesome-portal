@@ -33,6 +33,8 @@ import type { AiNativeTx } from "../session.store";
 import type { AiNativeReviewEvidenceRead, AiNativeReviewOutput, AiNativeReviewScope } from "./memory.contract";
 import { contextStatements } from "../context/context.repository"; // S10-B2 (F10-04)
 import type { AiNativeMemoryStore, AiNativeMemoryTx, AiNativeMemoryUnit, ReviewAttemptRow, ReviewOutputRow } from "./memory.store";
+// S11-E1 (C3 leftover): the db_write_rate counter.
+import { countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
 
 export const AI_NATIVE_MEMORY_DB_BUDGET = Object.freeze({
   maximumConcurrent: 2,
@@ -164,8 +166,10 @@ export class AiNativeMemoryRepository implements AiNativeMemoryStore {
       await client.query("SELECT set_config('statement_timeout', $1, true)", [`${AI_NATIVE_MEMORY_DB_BUDGET.statementTimeoutMs}ms`]);
       await client.query("SELECT set_config('lock_timeout', $1, true)", [`${AI_NATIVE_MEMORY_DB_BUDGET.lockTimeoutMs}ms`]);
       await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${AI_NATIVE_MEMORY_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
-      const result = await work(this.unit(client));
+      const counted = countWriteStatements(client); // S11-E1 (C3 leftover): committed write statements of this unit (db_write_rate)
+      const result = await work(this.unit(counted.client));
       await client.query("COMMIT");
+      recordCommittedWrites("memory", counted.writes());
       began = false;
       return result;
     } catch (error) {

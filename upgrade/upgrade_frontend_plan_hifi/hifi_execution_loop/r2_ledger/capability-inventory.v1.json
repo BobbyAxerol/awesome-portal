@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 347,
+ "route_count": 348,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -3224,6 +3224,16 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S11-B4 (AI Native, FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_USAGE_V2 off by default): usage totals by existing capability (actor always; workspace only for the existing ADMIN role; no new permission) (BR-101). Consumed by the usage drawer.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/ops/metrics",
+   "controller": "ai-native/metrics/ops-metrics.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": true,
+   "evidence": "S11-E1 (AI Native, FEATURE_AI_NATIVE off by default): scope-only in-process operations metrics read (BR-108); values for the existing Portal ADMIN role only, NOT_PERMITTED otherwise; no screen consumes it yet.",
    "owner": "claude",
    "test_owner": "claude"
   }

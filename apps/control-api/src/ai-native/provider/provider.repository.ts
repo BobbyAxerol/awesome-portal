@@ -259,11 +259,11 @@ export class AiNativeProviderRepository implements AiNativeProviderStore {
         throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
       }
       return work(unit);
-    });
+    }, undefined, "provider"); // S11-E1 (C3 leftover): db_write_rate store
   }
 
   withSystem<T>(work: (unit: AiNativeProviderUnit) => Promise<T>): Promise<T> {
-    return runAiNativeUnit(this.pool, this.admission, AI_NATIVE_PROVIDER_DB_BUDGET, "write", (client) => this.unit(client), work);
+    return runAiNativeUnit(this.pool, this.admission, AI_NATIVE_PROVIDER_DB_BUDGET, "write", (client) => this.unit(client), work, undefined, "provider"); // S11-E1 (C3 leftover): db_write_rate store
   }
 
   private unit(client: PoolClient): AiNativeProviderUnit {

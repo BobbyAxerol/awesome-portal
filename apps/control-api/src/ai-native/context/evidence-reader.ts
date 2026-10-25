@@ -38,6 +38,8 @@ import { ResearchEvidenceError } from "../../research/evidence.error";
 import { ResearchEvidenceService } from "../../research/evidence.service";
 import { WorkspacesRepository } from "../../repos/workspaces";
 import type { AiNativeEvidenceSourceKind } from "../session.contract";
+// S11-E1 (C1 leftover): the cache facts a tool read carries (`evidence-cache-reader.ts`).
+import type { EvidenceCacheFacts } from "./evidence-cache-reader";
 
 export const AI_NATIVE_EVIDENCE_READER = Symbol("AI_NATIVE_EVIDENCE_READER");
 
@@ -46,6 +48,8 @@ export interface AiNativeEvidenceReadInput {
   workspaceId: string;
   runId: string;
   signal?: AbortSignal;
+  /* S11-E1 (C1 leftover): present on the tool path only; absent → a live read (every reader ignores it, the cache decorator reads it). */
+  cache?: EvidenceCacheFacts;
 }
 
 export interface AiNativeEvidenceRead {

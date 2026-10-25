@@ -473,12 +473,15 @@ export class AiNativePreviewService {
   /**
    * S11-B1 (BR-60, port `AI_NATIVE_DRAFT_PREVIEW_AXIS.latestPins`): the pins of
    * the newest TARGET preview of these exact bytes per origin (USER = user
-   * selected, AGENT = suggested); null when previews are off here.
+   * selected, AGENT = suggested); null when previews are off here. Only the
+   * reader's own previews count: a peer's preview of a workspace draft is never
+   * presented as the reader's selection (S11-Q1 defect Q1-D1, lead fix).
    */
   async latestPins(scope: PreviewActor, draft: { draft_id: string; source_digest: string }): Promise<DraftPreviewPins | null> {
     if (!this.enabled()) return null;
     return this.store.withActor(scope, "read", async (tx) => {
-      const rows = (await tx.listPreviews(draft.draft_id, "TARGET", null, SCOPE_WINDOW)).filter((row) => row.source_digest === draft.source_digest);
+      const rows = (await tx.listPreviews(draft.draft_id, "TARGET", null, SCOPE_WINDOW))
+        .filter((row) => row.source_digest === draft.source_digest && row.actor_user_id === scope.actorUserId);
       const newest = (origin: "USER" | "AGENT") => {
         const row = rows.find((item) => item.origin === origin);
         return row ? { preview_id: row.preview_id, pins: { ...row.spec.pins } } : null;

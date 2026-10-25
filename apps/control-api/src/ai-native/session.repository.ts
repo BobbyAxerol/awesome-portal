@@ -38,6 +38,8 @@ import { CONTROL_API_CONFIG as USAGE_V2_CONFIG } from "../tokens";
 import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, type UsageSessionReceiptRow, type UsageSessionRef } from "./session.store";
 // S11-B4 (BR-85, BR-112; migration 161)
 import type { BranchRow, EvaluationScopeRow } from "./session.store";
+// S11-E1 (C3 leftover): the db_write_rate counter.
+import { countWriteStatements, recordCommittedWrites } from "./metrics/db-writes";
 
 /** AI Native share of the pool (the global pool stays capped at ten). */
 export const AI_NATIVE_DB_BUDGET = Object.freeze({
@@ -178,8 +180,10 @@ export class AiNativeSessionRepository implements AiNativeStore {
       await client.query("SELECT set_config('statement_timeout', $1, true)", [`${AI_NATIVE_DB_BUDGET.statementTimeoutMs}ms`]);
       await client.query("SELECT set_config('lock_timeout', $1, true)", [`${AI_NATIVE_DB_BUDGET.lockTimeoutMs}ms`]);
       await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [`${AI_NATIVE_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
-      const result = await work(this.tx(client));
+      const counted = countWriteStatements(client); // S11-E1 (C3 leftover): committed write statements of this unit (db_write_rate)
+      const result = await work(this.tx(counted.client));
       await client.query("COMMIT");
+      recordCommittedWrites("session", counted.writes());
       began = false;
       return result;
     } catch (error) {

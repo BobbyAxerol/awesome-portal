@@ -51,6 +51,8 @@ import { audit, ownedSession, priorReceipt, requestDigest, storeReceipt } from "
 // S7-B2 (DX-214…DX-218): the shared turn opener and the context v1 planner.
 import { openAgentTurn } from "./commands";
 import { AI_NATIVE_CONTEXT_PLANNER, type AiNativeContextPlanner } from "./context/context-planner";
+// S11-E1 (C1 leftover): the attachments a stored plan delivered (retry).
+import { attachmentsOfPlan } from "./context/context-items";
 import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
@@ -169,6 +171,7 @@ export class AiNativeMessageService {
       const prepared = unit && this.planner ? await this.planner.prepare(unit, {
         session, context, taskKind /* S10-C1 (BR-94) */, mode: request.mode, currentMessage: request.text, currentTaskId: null,
         previousAttempt: previousTask ? await tx.latestAttemptOfTask(previousTask.task_id) : null,
+        attachments: request.attachments, // S11-E1 (C1 leftover): the send's attachments reach the v1 context item path
       }) : null;
       const opened = await openAgentTurn(tx, {
         sessionId,
@@ -265,6 +268,7 @@ export class AiNativeMessageService {
       const prepared = unit && this.planner && retryContext ? await this.planner.prepare(unit, {
         session, context: retryContext, taskKind: task.kind, mode: task.binding.mode, currentMessage: userTurn.text ?? "", currentTaskId: task.task_id,
         previousAttempt: last,
+        attachments: attachmentsOfPlan(last.context_plan), // S11-E1 (C1 leftover): the same message keeps its attachments
       }) : null;
       const attemptId = newAiNativeId("att");
       const attempt: AttemptRow = {

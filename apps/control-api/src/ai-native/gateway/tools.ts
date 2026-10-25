@@ -35,6 +35,8 @@ import { AI_NATIVE_CONTEXT_COMPONENT_KEYS, AiNativeEvidenceCardSchema } from "..
 import type { ReadEvidenceArguments, ReadEvidenceSection, ReadSessionContextArguments } from "./policy";
 import { assertToolPinned, toolRegistryEntry, ToolPinRefusal, type ToolReaderResolver } from "./tool-registry";
 import { hubClaims, hubMetricCells, hubOosPerformance } from "../context/readers/evidence";
+// S11-E1 (C1 leftover): the session scope facts of a cache-capable evidence read.
+import { CAUSAL_TASK_KINDS, type EvaluationScopeMode } from "../context/cutoff";
 
 export const MAXIMUM_INLINE_TOOL_OUTPUT_CHARS = 8_192;
 
@@ -73,6 +75,8 @@ export interface ToolExecutionContext {
   turnId?: string;
   attemptId?: string;
   toolCallId?: string;
+  /* S11-E1 (C1 leftover): the evaluation scope the attempt's plan recorded (S11-B4); absent → CAUSAL, causal by the task kind. */
+  evaluationScope?: { mode: EvaluationScopeMode; causal: boolean } | null;
 }
 
 export interface ToolExecutionOutput {
@@ -169,6 +173,13 @@ export class AiNativeToolExecutor {
         workspaceId: context.workspaceId,
         runId: args.run_id,
         signal: context.signal,
+        // S11-E1 (C1 leftover): the facts the evidence cache keys and checks (no cutoff is carried by an evidence read: a causal read stays live).
+        ...(context.sessionId ? { cache: {
+          sessionId: context.sessionId,
+          scopeMode: context.evaluationScope?.mode ?? "CAUSAL",
+          causal: context.evaluationScope ? context.evaluationScope.causal : context.taskKind !== undefined && context.taskKind !== null && CAUSAL_TASK_KINDS.has(context.taskKind),
+          cutoffUtcMs: null,
+        } } : {}),
       });
     } catch (error) {
       if (error instanceof AiNativeEvidenceReadError) {

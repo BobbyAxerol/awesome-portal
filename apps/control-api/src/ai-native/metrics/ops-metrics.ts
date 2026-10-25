@@ -15,9 +15,13 @@
  *
  * Honesty rules: every number is labelled lane IN_PROCESS (this process,
  * whatever runtime it serves; never a deployment SLA); a measure never
- * observed reads NOT_OBSERVED with no value (never 0); the DB write rate is
- * NOT_INSTRUMENTED (it needs a counter in every repository, F15 follow-up); a
- * negative, non-finite or unknown observation is refused, never recorded.
+ * observed reads NOT_OBSERVED with no value (never 0); a negative,
+ * non-finite or unknown observation is refused, never recorded.
+ * S11-E1 (C3 leftover): the DB write rate is a COUNTER, not a distribution:
+ * every AI Native repository records its committed write statements per
+ * store (`metrics/db-writes.ts`), and the snapshot's `counters` give the
+ * count, the window since the store's first counted write (process monotonic
+ * clock) and the rate, typed WINDOW_TOO_SHORT (rate null) under one second.
  * Observation points live in the services (`// S11-C3` hunks) and only run
  * when their AI Native flag already let the code run, so flag off records
  * nothing.
@@ -37,7 +41,9 @@ export const AI_NATIVE_OPS_MEASURES = {
   tool_latency_ms: { unit: "ms", instrumented: true, source: "gateway: tool executor call, per tool and outcome" },
   preview_latency_ms: { unit: "ms", instrumented: true, source: "analysis ingest: preview attempt first QUEUED row → terminal row" },
   sandbox_peak_rss_bytes: { unit: "bytes", instrumented: true, source: "analysis ingest: the worker's usage.rss_peak_bytes of a terminal result (runtime ANALYSIS or PREVIEW)" },
-  db_write_rate: { unit: "writes_per_s", instrumented: false, source: "NOT_INSTRUMENTED: needs a counter in every AI Native repository (F15 follow-up)" },
+  // S11-E1 (C3 leftover): a counter (`countWrites`), never a distribution value.
+  db_write_rate: { unit: "writes_per_s", instrumented: true, counter: true,
+    source: "repositories: committed write statements (INSERT / UPDATE / DELETE / MERGE) per AI Native store; rate = writes / seconds since the store's first counted write" },
   artifact_io_bytes: { unit: "bytes", instrumented: true, source: "analysis ingest: bytes of READY artifact manifests finalized by one terminal result" },
   run_admission_delay_ms: { unit: "ms", instrumented: true, source: "dispatcher: D3 attempt sent → the ADMITTED row written, per run authority runtime" },
   review_delay_ms: { unit: "ms", instrumented: true, source: "review attempt created → its finding output committed" },
@@ -63,6 +69,19 @@ export type AiNativeOpsMeasureState =
   | { measure: AiNativeOpsMeasure; unit: string; state: "MEASURED" | "NOT_OBSERVED"; count: number }
   | { measure: AiNativeOpsMeasure; unit: string; state: "NOT_INSTRUMENTED"; count: null; reason: string };
 
+/** S11-E1: one counter series (the DB write rate per store). */
+export interface AiNativeOpsCounter {
+  measure: "db_write_rate";
+  unit: "writes_per_s";
+  labels: Record<string, string>;
+  writes: number;
+  /** Process monotonic ms from the store's first counted write to the snapshot. */
+  window_ms: number;
+  /** writes per second × 1 000, rounded (an integer, no float field); null while the window is under one second (never 0 for a short window). */
+  rate_milli_per_s: number | null;
+  rate_state: "MEASURED" | "WINDOW_TOO_SHORT";
+}
+
 export interface AiNativeOpsSnapshot {
   schema_version: typeof AI_NATIVE_OPS_METRICS_SCHEMA;
   lane: "IN_PROCESS";
@@ -70,6 +89,8 @@ export interface AiNativeOpsSnapshot {
   dropped_series: number;
   measures: AiNativeOpsMeasureState[];
   series: AiNativeOpsSeries[];
+  /* S11-E1: the counters (additive). */
+  counters: AiNativeOpsCounter[];
 }
 
 interface SeriesState {
@@ -85,6 +106,8 @@ interface SeriesState {
 
 export interface AiNativeOpsMetricsOptions {
   logger?: { log(message: string): void };
+  /** S11-E1: the monotonic clock of the counter windows (default `opsMonotonicMs`). */
+  monotonic?: () => number;
   flushEvery?: number;
   maxSamples?: number;
   maxSeries?: number;
@@ -106,18 +129,22 @@ export class AiNativeOpsMetrics {
   private observations = 0;
   private sinceFlush = 0;
   private droppedSeries = 0;
+  /* S11-E1: counter series by store label (bounded by maxSeries). */
+  private readonly counters = new Map<string, { labels: Record<string, string>; writes: number; firstMs: number }>();
+  private readonly monotonic: () => number;
 
   constructor(options: AiNativeOpsMetricsOptions = {}) {
     this.logger = options.logger ?? new Logger("AiNativeOpsMetrics");
     this.flushEvery = Math.max(1, options.flushEvery ?? 256);
     this.maxSamples = Math.max(1, options.maxSamples ?? 512);
     this.maxSeries = Math.max(1, options.maxSeries ?? 128);
+    this.monotonic = options.monotonic ?? opsMonotonicMs;
   }
 
   /** Record one value; false (nothing recorded) for an unknown or NOT_INSTRUMENTED measure, a bad value or a bad label. */
   observe(measure: AiNativeOpsMeasure, value: number, labels: AiNativeOpsLabels = {}): boolean {
-    const definition = (AI_NATIVE_OPS_MEASURES as Record<string, { instrumented: boolean } | undefined>)[measure];
-    if (!definition || !definition.instrumented) return false;
+    const definition = (AI_NATIVE_OPS_MEASURES as Record<string, { instrumented: boolean; counter?: boolean } | undefined>)[measure];
+    if (!definition || !definition.instrumented || definition.counter) return false; // S11-E1: a counter is never a distribution value
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return false;
     const entries = Object.entries(labels).sort(([left], [right]) => left.localeCompare(right));
     if (entries.some(([name, label]) => !LABEL_VALUE.test(name) || typeof label !== "string" || !LABEL_VALUE.test(label))) return false;
@@ -145,6 +172,22 @@ export class AiNativeOpsMetrics {
     return true;
   }
 
+  /** S11-E1: `writes` committed write statements of `store` (a positive integer and a label value; false = nothing recorded). */
+  countWrites(store: string, writes: number): boolean {
+    if (!LABEL_VALUE.test(store) || !Number.isInteger(writes) || writes <= 0) return false;
+    let state = this.counters.get(store);
+    if (!state) {
+      if (this.counters.size >= this.maxSeries) {
+        this.droppedSeries += 1;
+        return false;
+      }
+      state = { labels: { store }, writes: 0, firstMs: this.monotonic() };
+      this.counters.set(store, state);
+    }
+    state.writes += writes;
+    return true;
+  }
+
   snapshot(): AiNativeOpsSnapshot {
     const series = [...this.series.values()]
       .map((state): AiNativeOpsSeries => {
@@ -158,22 +201,34 @@ export class AiNativeOpsMetrics {
     const measures = (Object.keys(AI_NATIVE_OPS_MEASURES) as AiNativeOpsMeasure[]).map((measure): AiNativeOpsMeasureState => {
       const definition = AI_NATIVE_OPS_MEASURES[measure];
       if (!definition.instrumented) return { measure, unit: definition.unit, state: "NOT_INSTRUMENTED", count: null, reason: definition.source };
-      const count = series.filter((row) => row.measure === measure).reduce((sum, row) => sum + row.count, 0);
+      const count = "counter" in definition
+        ? [...this.counters.values()].reduce((sum, row) => sum + row.writes, 0) // S11-E1
+        : series.filter((row) => row.measure === measure).reduce((sum, row) => sum + row.count, 0);
       return { measure, unit: definition.unit, state: count > 0 ? "MEASURED" : "NOT_OBSERVED", count };
     });
-    return { schema_version: AI_NATIVE_OPS_METRICS_SCHEMA, lane: "IN_PROCESS", observations: this.observations, dropped_series: this.droppedSeries, measures, series };
+    const at = this.counters.size > 0 ? this.monotonic() : 0;
+    const counters = [...this.counters.values()]
+      .map((state): AiNativeOpsCounter => {
+        const window = Math.max(0, Math.round(at - state.firstMs));
+        const measured = window >= 1_000;
+        return { measure: "db_write_rate", unit: "writes_per_s", labels: { ...state.labels }, writes: state.writes, window_ms: window,
+          rate_milli_per_s: measured ? Math.round((state.writes * 1_000_000) / window) : null, rate_state: measured ? "MEASURED" : "WINDOW_TOO_SHORT" };
+      })
+      .sort((left, right) => JSON.stringify(left.labels).localeCompare(JSON.stringify(right.labels)));
+    return { schema_version: AI_NATIVE_OPS_METRICS_SCHEMA, lane: "IN_PROCESS", observations: this.observations, dropped_series: this.droppedSeries, measures, series, counters };
   }
 
   /** Log the snapshot as one JSON line (nothing when nothing was observed); returns it. */
   flush(): AiNativeOpsSnapshot {
     const snapshot = this.snapshot();
     this.sinceFlush = 0;
-    if (snapshot.observations > 0) this.logger.log(JSON.stringify(snapshot));
+    if (snapshot.observations > 0 || snapshot.counters.length > 0) this.logger.log(JSON.stringify(snapshot)); // S11-E1: counters too
     return snapshot;
   }
 
   reset(): void {
     this.series.clear();
+    this.counters.clear(); // S11-E1
     this.observations = 0;
     this.sinceFlush = 0;
     this.droppedSeries = 0;

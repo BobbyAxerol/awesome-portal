@@ -57,6 +57,8 @@ import { AI_NATIVE_CUTOFF_RULE, CAUSAL_TASK_KINDS } from "./cutoff";
 // S11-C1 (A: §4.3-§4.5, F15-02, F15-03)
 import { AI_NATIVE_CONTEXT_BUDGET_TOKENS, alphaSwitched, contextLedger } from "./context-ledger";
 import { composePacks } from "./packs/loader";
+// S11-E1 (C1 leftover, A: §4.4): the context item path (the send's attachments through the causal admission rule).
+import { admitContextItems, attachmentItems } from "./context-items";
 
 /** S11-C1 (F15-03): pages of the parent's COMPACTION checkpoints scanned for the one a branch recorded. */
 const INHERITED_COMPACTION_PAGE = 50;
@@ -137,6 +139,8 @@ export interface PlannerInput {
   currentTaskId: string | null;
   /** The session's previous attempt (send: the latest attempt; retry: the task's last attempt). */
   previousAttempt: AttemptRow | null;
+  /* S11-E1 (C1 leftover): the attachments of the send (a retry passes the ones its plan delivered); ids only. */
+  attachments?: readonly AiNativeContextRef[];
 }
 
 export type CompactionState = "NONE" | "WRITTEN" | "CARRIED" | "BLOCKED";
@@ -318,6 +322,10 @@ export class AiNativeContextPlanner {
       ? { ref_kind: "UI_SELECTION" as const, view_context_id: selected.view_context_id, experiment_id: selected.experiment_id, node_id: selected.node_id, seq: selected.seq }
       : null;
 
+    // S11-E1 (C1 leftover, A: §4.4): the task's context items, admitted by the one causal rule, labelled UNTRUSTED_DATA, ids only in V1.
+    const contextItems = admitContextItems(attachmentItems(input.attachments, context.pinned_refs),
+      { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs: null });
+
     const instruction = packs.instruction;
     const manifest: AiNativeContextManifest = {
       ...context.manifest,
@@ -341,6 +349,7 @@ export class AiNativeContextPlanner {
       ...(block ? { compaction: block } : {}),
       cachePolicy: { ref: policy.ref, reuse_intent: policy.reuse_intent },
       ...(uiSelection ? { uiSelection } : {}), // S10-B1 (BR-78)
+      ...(contextItems.delivered.length > 0 ? { contextItems: contextItems.delivered } : {}), // S11-E1 (C1 leftover)
     });
     const previousPlan = (previous?.context_plan as { plan?: ContextDeliveryPlanV1 } | null)?.plan ?? null;
     const attemptContext: AiNativeAttemptContext = AiNativeAttemptContextSchema.parse({
@@ -381,6 +390,7 @@ export class AiNativeContextPlanner {
         .filter((turn) => turn.task_id === input.currentTaskId).length,
       uiSelection: uiSelection !== null,
       budgetTokens: AI_NATIVE_CONTEXT_BUDGET_TOKENS,
+      contextItems, // S11-E1 (C1 leftover)
     });
     return {
       precompiled: {
@@ -397,6 +407,8 @@ export class AiNativeContextPlanner {
           exposure_source_kind: this.sourceKind(), // S10-B2 (BR-30): read back by the exposure hook of this attempt's tool rows
           ...(evaluationScope ? { evaluation_scope: evaluationScope } : {}), // S11-B4 (BR-112): recorded context facts, not a rendered block
           context_ledger: ledger, // S11-C1 (A: §4.4)
+          // S11-E1 (C1 leftover): recorded so the materializer re-renders the current task block to the same digest and a retry keeps them.
+          ...(contextItems.delivered.length > 0 ? { context_items: contextItems.delivered } : {}),
         },
       },
       tools,

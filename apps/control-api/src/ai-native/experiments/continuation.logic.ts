@@ -72,16 +72,17 @@ export function nextContinuationNode(views: readonly AiNativeNodeView[], approve
 /** BR-76: the derived continuation of an experiment's head (pure; rules in the file header). */
 export function continuationOf(facts: ContinuationFacts): AiNativeBatchContinuation {
   const latest = facts.rows[0] ?? null;
+  // S11-E1 (B5 / C4 leftover): the continuation is named by its START row; a STOP row is an event of it, not a new identity.
+  const startRow = latest === null ? null : latest.action === "START" ? latest : facts.rows.find((row) => row.action === "START" && row.approval_id === latest.approval_id) ?? null;
   const base = {
-    continuation_id: latest?.continuation_id ?? null,
+    continuation_id: startRow?.continuation_id ?? latest?.continuation_id ?? null,
     experiment_id: facts.experimentId,
     approval_id: latest?.approval_id ?? null,
     plan_revision_id: latest?.plan_revision_id ?? null,
     seq: latest?.seq ?? 0,
   };
   if (latest === null) return { ...base, state: "NONE", reason_code: null, next_node_id: null, started_at_utc_ms: null, stopped_at_utc_ms: null };
-  const start = latest.action === "START" ? latest : facts.rows.find((row) => row.action === "START" && row.approval_id === latest.approval_id) ?? null;
-  const startedAt = start?.at_utc_ms ?? null;
+  const startedAt = startRow?.at_utc_ms ?? null;
   const stopped = (reason: string, at: number | null = facts.nowUtcMs) =>
     ({ ...base, state: "STOPPED" as const, reason_code: reason, next_node_id: null, started_at_utc_ms: startedAt, stopped_at_utc_ms: at });
   if (latest.action === "STOP") return stopped(latest.reason_code ?? CONTINUATION_USER_STOPPED, latest.at_utc_ms);

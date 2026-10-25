@@ -207,7 +207,7 @@ export class AiNativeCapsulesRepository implements AiNativeCapsulesStore {
         throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
       }
       return work(unit);
-    });
+    }, undefined, "capsules"); // S11-E1 (C3 leftover): db_write_rate store
   }
 
   private unit(client: PoolClient): AiNativeCapsulesUnit {

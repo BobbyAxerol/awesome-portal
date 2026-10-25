@@ -24,6 +24,8 @@ import type { ContextBlockKind, ContextDeliveryBlockV1, ContextDeliveryPlanV1 } 
 import { CONTEXT_BLOCK_ORDER } from "../bridge/contract";
 import type { AiNativeContextManifest, AiNativeContextRef, AiNativeEffectClass, AiNativeSessionMode } from "../session.contract";
 import { canonicalJson, sha256Digest } from "./canonical";
+// S11-E1 (C1 leftover): the context items a task's current block carries.
+import type { DeliveredContextItem } from "./context-items";
 
 export const PROMPT_LAYOUT_VERSION = "ai_native.prompt_layout.v0";
 /** S7-B2 (DX-214): the layout of a plan compiled while `FEATURE_AI_NATIVE_CONTEXT_V1` is on. */
@@ -75,6 +77,8 @@ export interface ContextCompileInput {
   cachePolicy?: { ref: string; reuse_intent: ContextDeliveryPlanV1["reuse_intent"] };
   /* S10-B1 (BR-78, DX-S10-B1-6): the session's newest persisted UI selection as ids only, current task data; absent → the S9 block byte for byte. */
   uiSelection?: { ref_kind: "UI_SELECTION"; view_context_id: string; experiment_id: string; node_id: string | null; seq: number };
+  /* S11-E1 (C1 leftover, A: §4.4): the admitted context items of the task (attachments, ids only in V1), current task data; absent / empty → the block as before. */
+  contextItems?: readonly DeliveredContextItem[];
 }
 
 export interface CompiledContext {
@@ -118,7 +122,8 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
   const referenceData = { manifest: input.manifest, pinned_refs: input.pinnedRefs, mode: input.mode };
   const referenceJson = canonicalJson(referenceData);
   const taskData = { turns: retained.map((turn) => ({ role: turn.role, text: turn.text })), message: input.currentMessage,
-    ...(input.uiSelection ? { ui_selection: input.uiSelection } : {}) }; // S10-B1 (BR-78)
+    ...(input.uiSelection ? { ui_selection: input.uiSelection } : {}), // S10-B1 (BR-78)
+    ...(input.contextItems && input.contextItems.length > 0 ? { context_items: input.contextItems } : {}) }; // S11-E1 (C1 leftover)
   const taskJson = canonicalJson(taskData);
 
   const blocks: ContextDeliveryBlockV1[] = [

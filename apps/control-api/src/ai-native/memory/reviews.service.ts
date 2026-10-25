@@ -29,6 +29,9 @@ import { audit, openAgentTurn, ownedSession, priorReceipt, requestDigest, storeR
 import { AiNativeEventsFanout } from "../events.fanout";
 import { approvalWithRevocation, batchViewOf, readBatchNodeFacts } from "../experiments/batch.read";
 import { toolsForMode } from "../gateway/policy";
+// S11-E1 (B2 leftover): the ANX-01 review fallback catalog follows the deployment config like the chat catalog (F6-06).
+import { toolsForConfig, type ToolDefinition } from "../gateway/policy";
+import type { AiNativeSessionMode } from "../session.contract";
 import { AiNativeTurnWorker } from "../gateway/turn-worker";
 import { newAiNativeId } from "../ids";
 import { toPublicEvent } from "../projection";
@@ -134,7 +137,7 @@ export class AiNativeReviewsService {
         context,
         clientMessageId: `rvw.${reviewId}`,
         text,
-        tools: prepared?.tools ?? toolsForMode(session.mode, "REVIEW").map((tool) => ({ name: tool.name, effect_class: tool.effect_class, arguments_schema_ref: tool.arguments_schema_ref })),
+        tools: prepared?.tools ?? reviewFallbackTools(session.mode, this.config).map((tool) => ({ name: tool.name, effect_class: tool.effect_class, arguments_schema_ref: tool.arguments_schema_ref })),
         fixture: null,
         now,
         ...(prepared ? { precompiled: prepared.precompiled } : {}),
@@ -256,4 +259,13 @@ export class AiNativeReviewsService {
     if (runIds.some((id) => !pinned.has(id) && !linked.has(id))) throw scopeInvalid("A named run is not pinned or linked in this session.");
     return { experiment_id: null, plan_revision_id: null, node_id: null, run_ids: [...new Set(runIds)], lane: "HISTORICAL" };
   }
+}
+
+/**
+ * S11-E1 (B2 leftover, F6-06 / BR-41): the catalog an ANX-01 review turn offers — `toolsForConfig` of the deployment
+ * (no analysis tools while FEATURE_AI_NATIVE_ANALYSIS is "false"); no config (unit wirings) keeps `toolsForMode` byte for byte.
+ * The materializer accepts both lists (`anx01ToolCandidates`).
+ */
+export function reviewFallbackTools(mode: AiNativeSessionMode, config: Readonly<Record<string, unknown>> | null): ToolDefinition[] {
+  return config ? toolsForConfig(mode, config, "REVIEW") : toolsForMode(mode, "REVIEW");
 }

@@ -109,7 +109,7 @@ export class AiNativeContextRepository implements AiNativeContextStore {
         throw new AiNativeError("AI_NATIVE_NOT_READABLE", "AI Native resource was not found.", 404);
       }
       return work(unit);
-    });
+    }, undefined, "context"); // S11-E1 (C3 leftover): db_write_rate store
   }
 
   private unit(client: PoolClient): AiNativeContextUnit {

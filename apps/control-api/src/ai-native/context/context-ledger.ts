@@ -31,6 +31,8 @@ import type { TaskKind } from "../session.store";
 import { AI_NATIVE_CUTOFF_RULE, type EvaluationScopeMode } from "./cutoff";
 import type { ComposedPackSet } from "./packs/loader";
 import type { AiNativeRuntimeRoute } from "./packs/skills";
+// S11-E1 (C1 leftover): the delivered context items (type only; context-items imports the admission rule from here).
+import type { DeliveredContextItem } from "./context-items";
 
 export const CONTEXT_LEDGER_SCHEMA_VERSION = "ai_native.context_ledger.v1";
 /** The estimate budget of one compiled plan (chars / 4); over it the ledger says so (the compiler already bounds turns). */
@@ -92,6 +94,8 @@ export interface ContextLedgerInput {
   retryTurnCount: number;
   uiSelection: boolean;
   budgetTokens?: number;
+  /* S11-E1 (C1 leftover, A: §4.4): the task's context items after the causal admission rule (delivered in the current task block, refused as exclusions). */
+  contextItems?: { delivered: readonly DeliveredContextItem[]; exclusions: readonly ContextLedgerExclusion[] };
 }
 
 /** The version a pack ref ends with (`core-policy:0.2.0`, `skill:<name>:1.0.0`). */
@@ -118,8 +122,12 @@ function entryOf(block: ContextDeliveryPlanV1["blocks"][number], input: ContextL
       return block.ref.startsWith("compaction:")
         ? { ...base, trust: "UNTRUSTED_DATA", cutoff: "IDS_ONLY", inclusion: "COMPACTION", depends_on: { checkpoint_id: block.ref.slice("compaction:".length) } }
         : { ...base, trust: "UNTRUSTED_DATA", cutoff: "IDS_ONLY", inclusion: "PINNED_MANIFEST", depends_on: { context_revision: input.contextRevision } };
-    default:
-      return { ...base, trust: "CURRENT_TASK", cutoff: input.uiSelection ? "IDS_ONLY" : "NOT_TIME_INDEXED", inclusion: "CURRENT_TASK", depends_on: { context_revision: input.contextRevision } };
+    default: {
+      // S11-E1 (C1 leftover): a delivered content item (not an ids-only attachment) puts the block under the scope rule.
+      const items = input.contextItems?.delivered ?? [];
+      const cutoff = items.some((item) => item.kind !== "ATTACHMENT") ? "SCOPE_RULE" : input.uiSelection || items.length > 0 ? "IDS_ONLY" : "NOT_TIME_INDEXED";
+      return { ...base, trust: "CURRENT_TASK", cutoff, inclusion: "CURRENT_TASK", depends_on: { context_revision: input.contextRevision } };
+    }
   }
 }
 
@@ -135,6 +143,7 @@ export function contextLedger(input: ContextLedgerInput): ContextLedger {
   for (const key of input.deniedComponents) exclusions.push({ source: "COMPONENT", ref: key, reason: "DENIED", count: 1 });
   if (input.taskKind === "AUTHORING" && input.route === null) exclusions.push({ source: "RUNTIME_PACK", ref: null, reason: "NO_ADMITTED_RUNTIME_ROUTE", count: 1 });
   if (input.compaction.alpha_switched) exclusions.push({ source: "COMPACTION", ref: input.compaction.checkpoint_id, reason: "ALPHA_SWITCHED_PRIVATE_STATE", count: 1 });
+  for (const exclusion of input.contextItems?.exclusions ?? []) exclusions.push({ ...exclusion }); // S11-E1 (C1 leftover): refused context items
   const total = entries.reduce((sum, entry) => sum + entry.token_estimate, 0);
   const limit = input.budgetTokens ?? AI_NATIVE_CONTEXT_BUDGET_TOKENS;
   return {
