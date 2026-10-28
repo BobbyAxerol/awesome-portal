@@ -54,6 +54,8 @@ import {
   keepPolling,
   nativeField,
   NEXT,
+  planRefused, // S12-P7 (DX-335)
+  refusedReason, // S12-P7 (DX-335)
   readOptions,
   resultRows,
   runLabel,
@@ -307,6 +309,7 @@ export function batchView(input: {
   const { plan, approval, detail } = input;
   if (plan === null) return "cold";
   if (plan.compilation_status === "DRAFT") return "draft";
+  if (planRefused(plan)) return "refused"; // S12-P7 (DX-335): a compiled plan with refusals is refused, not incomplete
   if (plan.compilation_status === "INCOMPLETE") return "incomplete";
   if (approval === null) return "review";
   // S11-F2 (A 3.9): an unpublished count is not 0; an expired approval with an unknown remainder still asks a review (the server gates the action).
@@ -381,6 +384,8 @@ export function batchCtaModel(input: {
     }
     case "incomplete":
       return { label: CTA_APPROVE_BATCH, action: "APPROVE", actionId: "experiments.approve", title: APPROVE_BATCH_TITLE, enabled: false, reason: input.incompleteReason };
+    case "refused": // S12-P7 (DX-335)
+      return { label: CTA_APPROVE_BATCH, action: "APPROVE", actionId: "experiments.approve", title: APPROVE_BATCH_TITLE, enabled: false, reason: plan ? refusedReason(plan) : "refused · nothing will run" };
     case "review": {
       const reason = input.approving ? "approving · one request per click" : input.approveBlocked;
       return { label: CTA_APPROVE_BATCH, action: "APPROVE", actionId: "experiments.approve", title: APPROVE_BATCH_TITLE, enabled: reason === null, reason };

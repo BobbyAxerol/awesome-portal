@@ -15,6 +15,11 @@
  * reader presses Resolve again (spec 02 §9 "data gap / short history → other
  * range with consent").
  *
+ * S12-P7 (DX-335, walk-through #1): a refused resolve is said for the source
+ * the reader chose — that source, the server's code verbatim, its own words
+ * and the request id. The "choose a VENUE or FIXTURE context" sentence is the
+ * answer to a DATASET choice only; a FIXTURE or VENUE refusal never reads it.
+ *
  * What the card never does: invent a range, fill a gap, read bars, or keep a
  * binding anywhere but the server and the session's pins.
  */
@@ -34,6 +39,29 @@ const SOURCES = [
   { id: "VENUE:BINANCE", label: "venue · BINANCE" },
   { id: "VENUE:OKX", label: "venue · OKX" },
 ] as const;
+
+// S12-P7 (DX-335)
+/** The words of a source choice (`fixture · synthetic bars`, `venue · BINANCE`, `dataset · <id>`). */
+export function sourceChoiceText(source: string): string {
+  if (source.startsWith("DATASET:")) return `dataset · ${source.slice("DATASET:".length)}`;
+  return SOURCES.find((option) => option.id === source)?.label ?? source;
+}
+
+/**
+ * The refusal of one resolve, for the source it was asked for: `head` follows
+ * `not resolved · `, `detail` carries what the server sent (code when the head
+ * does not already name it, its sentence, the request id). Range and transport
+ * refusals keep their fixed sentence; a DATASET refusal keeps the
+ * VENUE-or-FIXTURE sentence; any other code reads `<source> · <CODE>`.
+ */
+export function resolveRefusalText(refusal: AiNativeRefusal, source: string): { head: string; detail: string | null } {
+  const dataset = source.startsWith("DATASET:");
+  const fixed = refusal.code === null || refusal.code === "MARKET_RANGE_UNAVAILABLE" || (dataset && refusal.code === "MARKET_BINDING_NOT_RESOLVABLE");
+  const head = fixed ? refusal.message : `${sourceChoiceText(source)} · ${refusal.code}`;
+  const parts = [fixed ? refusal.code : null, refusal.detail, refusal.requestId ? `request_id ${refusal.requestId}` : null].filter((part): part is string => Boolean(part));
+  return { head, detail: parts.length > 0 ? parts.join(" · ") : null };
+}
+// end S12-P7
 
 /** The fixture snapshot's slots in the hi-fi (`fixture-600 · seed 20261008`, 1h from 2024-02-01T00:00Z): the first suggestion only. */
 const SUGGESTED = { start: "2024-02-01T00:00Z", end: "2024-02-26T00:00Z" };
@@ -56,7 +84,8 @@ export function MarketResolver({
   const [start, setStart] = useState(current ? utcText(current.range.start_inclusive_utc_ms) : SUGGESTED.start);
   const [end, setEnd] = useState(current ? utcText(current.range.end_exclusive_utc_ms) : SUGGESTED.end);
   const [blocked, setBlocked] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<AiNativeRefusal | null>(null);
+  /* S12-P7 (DX-335): the refusal keeps the source it was asked for; changing the source drops it. */
+  const [refusal, setRefusal] = useState<{ refusal: AiNativeRefusal; source: string } | null>(null);
   const [available, setAvailable] = useState<AiNativeUtcRange | null>(null);
   const [pending, setPending] = useState(false);
   /* One key per filled form: a resend after a dropped answer replays the same binding. */
@@ -100,12 +129,14 @@ export function MarketResolver({
     try {
       onResolved(await analysisApi.resolve(body));
     } catch (error) {
-      setRefusal(toAiNativeRefusal(error));
+      setRefusal({ refusal: toAiNativeRefusal(error), source });
       setAvailable(analysisDetails(error)?.available_range ?? null);
     } finally {
       setPending(false);
     }
   };
+
+  const refusalText = refusal ? resolveRefusalText(refusal.refusal, refusal.source) : null; // S12-P7 (DX-335)
 
   return (
     <form
@@ -124,7 +155,16 @@ export function MarketResolver({
       <div className="an-resolver-grid">
         <label className="an-lesson-field">
           <span className="an-lbl">source</span>
-          <select className="mono" value={source} onChange={(event) => edit(setSource)(event.target.value)}>
+          <select
+            className="mono"
+            value={source}
+            onChange={(event) => {
+              edit(setSource)(event.target.value);
+              /* S12-P7 (DX-335): another source is another question; the old refusal and range do not speak for it. */
+              setRefusal(null);
+              setAvailable(null);
+            }}
+          >
             {SOURCES.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
@@ -172,9 +212,11 @@ export function MarketResolver({
           {blocked}
         </div>
       ) : null}
-      {refusal ? (
-        <div className="an-reason mono" role="alert" data-resolver-refusal={refusal.code ?? ""}>
-          not resolved · {refusal.message}
+      {refusal && refusalText ? (
+        <div className="an-reason mono" role="alert" data-resolver-refusal={refusal.refusal.code ?? ""}>
+          {/* S12-P7 (DX-335): the chosen source, the code verbatim, then the server's words and request id. */}
+          <span>not resolved · {refusalText.head}</span>
+          {refusalText.detail ? <span className="an-note" data-resolver-refusal-detail>{` · ${refusalText.detail}`}</span> : null}
         </div>
       ) : null}
       {available ? (

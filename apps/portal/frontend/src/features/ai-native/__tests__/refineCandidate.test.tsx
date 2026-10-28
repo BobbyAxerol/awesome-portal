@@ -944,3 +944,50 @@ describe("S11-F2 · 03 Actions from the server's affordances (A 3.4 / CA-10)", (
   });
 });
 // end S11-F2
+
+// S12-P7 (DX-335): #7 unsaved 02 edits are named on 03; #10 the source picker tells drafts apart.
+describe("03 clear-flow (S12-P7, DX-335)", () => {
+  const BUFFER = `ai-native:source-buffer:@no-principal:${DFT}`;
+
+  it("an unsaved 02 buffer of the session's draft is named above Check candidate: it is not part of this check", async () => {
+    const head = pathAFixture("applied").draft.head;
+    window.sessionStorage.setItem(
+      BUFFER,
+      JSON.stringify({ base: { revision_id: head.revision_id, source_text: S4_SOURCE_CANDIDATE, source_digest: head.source_digest }, text: EDITED }),
+    );
+    await openRefine(baseServer());
+    const notice = await found("[data-unsaved-buffer-notice]");
+    expect(notice.textContent).toContain("unsaved edits on 02 are not part of this check · save them first");
+    expect(notice.textContent).toContain(head.revision_id);
+    expect(posts("/authoring/validations")).toHaveLength(0);
+  });
+
+  it("no buffer: no notice", async () => {
+    await openRefine(baseServer());
+    expect(document.querySelector("[data-unsaved-buffer-notice]")).toBeNull();
+  });
+
+  it("the picker row of an unnamed registered draft leads with words (alpha or unnamed draft, declared version, head time); ids stay, mono, secondary", async () => {
+    const state = baseServer();
+    state.draft = {
+      ...state.draft,
+      alpha_id: null,
+      head: { ...state.draft.head, version_label: "1.1.0", contract_parse: { state: "PARSED", reason_code: null } },
+      registration: { state: "DRAFT", alpha_version_id: R3_ALPHA_VERSION, registration_id: null },
+    };
+    serve(state);
+    renderAt("/research/quantbt/ai-native/refine");
+    const row = await found(`[data-pick-draft='${DFT}']`);
+    const head = row.querySelector("[data-pick-head]") as HTMLElement;
+    expect(head.textContent).toContain("unnamed draft");
+    expect(head.textContent).toContain("declared 1.1.0");
+    expect(head.textContent).toContain(new Date(state.draft.head.created_at_utc_ms).toISOString());
+    expect(head.textContent).not.toContain(DFT);
+    const ids = row.querySelector("[data-pick-ids]") as HTMLElement;
+    expect(ids.className).toContain("mono");
+    expect(ids.textContent).toContain(DFT);
+    expect(ids.textContent).toContain(state.draft.head.revision_id);
+    expect(ids.textContent).toContain(R3_ALPHA_VERSION);
+  });
+});
+// end S12-P7

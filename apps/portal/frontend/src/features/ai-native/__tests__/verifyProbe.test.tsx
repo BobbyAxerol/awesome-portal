@@ -263,7 +263,9 @@ describe("04 selectors", () => {
     const plan = s5ReadyPlan();
     expect(verifyView({ plan: null, approval: null, command: null })).toBe("cold");
     expect(verifyView({ plan: { ...plan, compilation_status: "DRAFT" }, approval: null, command: null })).toBe("draft");
-    expect(verifyView({ plan: s5IncompletePlan(), approval: null, command: null })).toBe("incomplete");
+    // S12-P7 (DX-335, walk-through #12): the incomplete sample carries a refusal → refused; missing inputs only → incomplete.
+    expect(verifyView({ plan: s5IncompletePlan(), approval: null, command: null })).toBe("refused");
+    expect(verifyView({ plan: { ...s5IncompletePlan(), refusals: [] }, approval: null, command: null })).toBe("incomplete");
     expect(verifyView({ plan, approval: null, command: null })).toBe("review");
     const approval = s5Command("ready").approval;
     expect(verifyView({ plan, approval, command: { state: "READY" } })).toBe("intent");
@@ -469,19 +471,27 @@ describe("04 Verify with QuantBT", () => {
     expect((document.querySelector("[data-stop-agent]") as HTMLElement).title).toBe("stops the agent reply — does not cancel the run");
   });
 
-  it("incomplete lists missing inputs and refusals verbatim; approve stays closed", async () => {
+  // S12-P7 (DX-335, walk-through #12): a compiled plan that carries refusals reads refused (code verbatim), never "resolve the missing inputs" or "awaiting approval".
+  it("incomplete with refusals lists missing inputs and refusals verbatim and reads refused; approve stays closed", async () => {
     const state = reviewServer();
     const plan = s5IncompletePlan();
     state.plans = { [plan.plan_revision_id]: plan };
     state.detail = { ...state.detail, experiment: { ...state.detail.experiment, head_plan_revision_id: plan.plan_revision_id } };
     state.snapshot = s5Snapshot({ plan, approve: { enabled: false, reason_code: "AI_NATIVE_REASON_PLAN_INCOMPLETE" } });
-    await openVerify(state, () => expect(ctaReason()).toBe(REASON_INCOMPLETE));
+    const refused = "refused · RESEARCH_RUN_CREATE_FORBIDDEN · your role cannot create research runs here · nothing will run";
+    await openVerify(state, () => expect(ctaReason()).toBe(refused));
     expect(cta().disabled).toBe(true);
     const card = document.querySelector("[data-verify-card='experiment']") as HTMLElement;
     expect(card.textContent).toContain("RESEARCH_RUN_CREATE_FORBIDDEN · alpha_binding");
     expect(card.textContent).toContain("parameter_space_overrides.entry_z · IMPORTED_PARAMETER_PIN_REQUIRED");
     expect(rowOf(card, "will run")).toBe("nothing yet · INCOMPLETE");
-    expect(chipText()).toBe("plan incomplete");
+    expect(chipText()).toBe("plan refused");
+    expect(ctaReason()).not.toBe(REASON_INCOMPLETE);
+    const next = document.querySelector("[data-next-line]")?.textContent ?? "";
+    expect(next).toContain("RESEARCH_RUN_CREATE_FORBIDDEN");
+    expect(next).not.toMatch(/missing inputs|approve/);
+    expect(document.body.textContent).not.toContain("awaiting your approval");
+    expect(document.body.textContent).not.toContain("nothing runs until you approve");
   });
 
   it("an agent DRAFT plan needs Check plan (compiled on your session) before Approve & run (D-7)", async () => {

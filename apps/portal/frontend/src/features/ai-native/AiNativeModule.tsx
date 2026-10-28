@@ -65,7 +65,7 @@ import { useSessionList, WorkspaceProvider } from "./state/WorkspaceStore";
 import "./aiNative.css";
 
 // S12-P4A (A2 §6.3, QE-T084): a session that ends (401 → auth expired, or logout) leaves no AI Native data in this tab.
-/** Every AI Native entry this tab keeps in sessionStorage (composer drafts, view contexts) — for one actor, or for all. */
+/** Every AI Native entry this tab keeps in sessionStorage (composer drafts, view contexts, S12-P7 unsaved source buffers) — for one actor, or for all. */
 export function clearAiNativeStorage(actor?: string): void {
   try {
     const prefix = actor === undefined ? "ai-native:" : null;

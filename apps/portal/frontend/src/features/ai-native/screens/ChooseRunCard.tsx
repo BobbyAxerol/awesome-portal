@@ -9,7 +9,10 @@
  * `context.update` (the same rule as the range presets).
  *
  * Values are the run library's own: run id in mono, the status it publishes,
- * the creation time as an exact ISO string. Loading, empty, denied,
+ * the creation time as an exact ISO string. S12-P7 (DX-335, walk-through
+ * #16): each row leads with what tells two runs apart — the bound alpha and
+ * version, the instrument, the protocol — and keeps the run id visible,
+ * mono, secondary; an unpublished field says so in words. Loading, empty, denied,
  * unavailable and stale are drawn exactly as the Choose data card draws them.
  *
  * What the card never does: start, cancel or open a run, read its evidence,
@@ -48,6 +51,15 @@ export function runPinPatch(pins: readonly ContextRef[], runId: string): { pin: 
   if (already && unpin.length === 0) return null;
   return { pin: already ? [] : [{ ref_kind: "RUN", ref: runId }], unpin };
 }
+
+// S12-P7 (DX-335)
+/** `SMA regime · av 1.1.0 · BTCUSDT 1h · three_window_decay`, each part as the run library publishes it, or its typed absence. */
+export function runPickHead(item: Pick<RunLibraryItem, "binding" | "instrument" | "mode">): string {
+  const alpha = item.binding ? `${item.binding.alpha_name || item.binding.alpha_id} · av ${item.binding.av}` : "alpha not published";
+  const instrument = item.instrument?.display ?? "instrument not published";
+  return [alpha, instrument, item.mode?.protocol ?? null].filter((part): part is string => part !== null).join(" · ");
+}
+// end S12-P7
 
 const STATUS_TONE: Partial<Record<RunLibraryItem["status"], ChipTone>> = {
   COMPLETED: "green",
@@ -178,12 +190,16 @@ function RunRow({
     <div className={`an-dataset ${pinned ? "on" : ""}`.trim()} role="listitem" data-run-row={item.run_id}>
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, overflowWrap: "anywhere" }}>
-            {item.run_id}
+          <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, overflowWrap: "anywhere" }} data-run-head>
+            {runPickHead(item)}
           </span>
           {item.display_label ? <span className="mono an-note">{item.display_label}</span> : null}
         </div>
         <span className="mono an-note">created {new Date(item.created_at_utc_ms).toISOString()}</span>
+        {/* S12-P7 (DX-335): the identity stays visible, secondary. */}
+        <span className="mono an-note" style={{ overflowWrap: "anywhere" }} data-run-id>
+          {item.run_id}
+        </span>
       </div>
       <span style={{ flex: "none", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
         <span className={`an-chip ${tone}`} title={`run status · ${item.status_basis.kind} · as the run library publishes it`}>

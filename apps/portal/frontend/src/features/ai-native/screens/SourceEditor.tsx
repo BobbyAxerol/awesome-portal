@@ -5,10 +5,14 @@
  * (S4-A2).
  *
  * A `<textarea name="Source">` with a mono line gutter, no editor library.
- * The buffer lives in this component only; it is never written to browser
- * storage and never sent anywhere but through `onSave`, which the screen
- * binds to `drafts.save_revision` with `expected_head_revision_id` = the
- * revision this buffer was opened from (CAS, DX-113).
+ * The buffer lives in this component and is never sent anywhere but through
+ * `onSave`, which the screen binds to `drafts.save_revision` with
+ * `expected_head_revision_id` = the revision this buffer was opened from
+ * (CAS, DX-113). S12-P7 (DX-335, walk-through #7): with `bufferKey`, a dirty
+ * buffer and its base revision are also kept for this tab
+ * (`state/sourceBuffer`), so a step change never drops unsaved edits; the
+ * editor restores them as `unsaved · local buffer`, and a Save or Reload
+ * that makes the buffer equal its revision removes the copy.
  *
  * A 409 `DRAFT_HEAD_CONFLICT` answer keeps the buffer, prints the current
  * head the server named, and offers `Reload <dr>`; reloading is the user's
@@ -18,10 +22,12 @@
  *
  * What this file never does: save on its own, retry a save, merge two
  * buffers, compute a digest it then claims, or hold any authority in
- * browser storage.
+ * browser storage (the tab copy is the reader's typing, never a revision).
  */
 
 import { useEffect, useId, useRef, useState } from "react";
+
+import { readSourceBuffer, writeSourceBuffer } from "../state/sourceBuffer"; // S12-P7 (DX-335)
 
 /** The revision whose exact bytes the editor opens (the head, or a registered version read-only). */
 export interface SourceEditorRevision {
@@ -66,6 +72,8 @@ export interface SourceEditorProps {
   label?: string;
   /** Visible rows of the textarea. */
   rows?: number;
+  /** S12-P7 (DX-335): keep a dirty buffer of this draft for this tab (EDIT mode only); the caller remounts the editor per draft. */
+  bufferKey?: { actor: string; draftId: string } | null;
 }
 
 /** First 8 hex characters of a `sha256:` digest, for a mono chip (`sha256:03bd2225…`). */
@@ -96,14 +104,17 @@ export function SourceEditor({
   branchBlockedReason = null,
   label = "Source",
   rows = 14,
+  bufferKey = null,
 }: SourceEditorProps) {
   /* A caller that has not read the revision yet may pass undefined: the same as null. */
   const revision = revisionProp ?? null;
   const statusId = useId();
   const gutter = useRef<HTMLPreElement | null>(null);
+  /* S12-P7 (DX-335): unsaved edits this tab kept for the draft come back with the revision they were opened on. */
+  const [kept] = useState(() => (bufferKey && mode === "EDIT" ? readSourceBuffer(bufferKey.actor, bufferKey.draftId) : null));
   /** The revision the buffer was opened from: the CAS base of the next save. */
-  const [base, setBase] = useState<SourceEditorRevision | null>(revision);
-  const [buffer, setBuffer] = useState<string>(revision?.source_text ?? "");
+  const [base, setBase] = useState<SourceEditorRevision | null>(kept?.base ?? revision);
+  const [buffer, setBuffer] = useState<string>(kept?.text ?? revision?.source_text ?? "");
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [refusal, setRefusal] = useState<{ code: string | null; message: string } | null>(null);
@@ -112,6 +123,14 @@ export function SourceEditor({
 
   const dirty = base !== null && buffer !== base.source_text;
   const readOnly = mode === "READ_ONLY";
+
+  // S12-P7 (DX-335): the tab copy follows the buffer; equal to its base (saved, reloaded, undone) it is removed.
+  const bufferActor = bufferKey?.actor ?? null;
+  const bufferDraft = bufferKey?.draftId ?? null;
+  useEffect(() => {
+    if (bufferActor === null || bufferDraft === null || readOnly || base === null) return;
+    writeSourceBuffer(bufferActor, bufferDraft, base, buffer);
+  }, [bufferActor, bufferDraft, readOnly, base, buffer]);
 
   // A new revision from the read model replaces a clean buffer; a dirty
   // buffer is kept until the user reloads (never overwritten silently).

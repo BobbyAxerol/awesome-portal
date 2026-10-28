@@ -76,6 +76,8 @@ import {
   useRevision,
   useRevisionContract, // S11-B1
   versionOf,
+  draftPickHead, // S12-P7 (DX-335)
+  draftPickIds, // S12-P7 (DX-335)
 } from "../state/drafts";
 import {
   ACTIVATION_TEXT,
@@ -141,6 +143,7 @@ import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
 import { checkIntent, checkRequest } from "./CheckCandidate"; // S11-A1 (F10-05)
+import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
 import { DiffView } from "./DiffView";
 import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
@@ -897,8 +900,10 @@ export function RefineCandidate() {
           {sourcesQuery.data ? null : sourcesQuery.error ? null : <span className="mono an-note">reading the sources…</span>}
           {(sourcesQuery.data?.body.drafts.entries ?? []).map((item) => (
             <div key={item.draft_id} className="an-refine-pick-row" data-pick-draft={item.draft_id}>
-              <span className="mono">
-                {item.alpha_id ?? item.draft_id} · {item.head.revision_id} · {item.registration.state === "DRAFT" ? `DRAFT · ${item.registration.alpha_version_id ?? "version not named"}` : "workspace draft"}
+              {/* S12-P7 (DX-335, walk-through #10): words first, ids secondary. */}
+              <span className="an-pick-text">
+                <span className="mono" data-pick-head>{draftPickHead(item)}</span>
+                <span className="mono an-note" data-pick-ids>{draftPickIds(item)}</span>
               </span>
               <button type="button" className="an-btn quiet" title={`opens ${item.head.revision_id} here · nothing runs`} onClick={() => {
                 setPickedDraftId(item.draft_id);
@@ -986,6 +991,8 @@ export function RefineCandidate() {
           </span>
         ) : null}
       </div>
+      {/* S12-P7 (DX-335, walk-through #7): Check candidate reads the saved head; an unsaved 02 buffer of this draft is said, never checked. */}
+      <UnsavedBufferNotice actor={actor} draftId={draft !== null && !registered ? draft.draft_id : null} headRevisionId={headId} reads="Check candidate" sessionId={sessionId} />
       {chartBody}
     </>
   );
@@ -1068,8 +1075,10 @@ export function RefineCandidate() {
             <span className="mono an-note">reading the parent revision…</span>
           )}
           <SourceEditor
+            key={draft.draft_id /* S12-P7 (DX-335) */}
             revision={head ? { revision_id: head.revision_id, source_text: head.source_text, source_digest: head.source_digest } : null}
             mode={editorMode}
+            bufferKey={{ actor, draftId: draft.draft_id } /* S12-P7 (DX-335): the same tab buffer 02 keeps */}
             onSave={registered ? undefined : saveSource}
             onReloadHead={() => void refetchDraft()}
             onBranch={registered ? () => void branch() : undefined}

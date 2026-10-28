@@ -256,6 +256,7 @@ import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
+import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
 import { pageDriver, RUNNER_BACKEND_COPY, RUNNER_FALLBACK_COPY, runnerChips, runnerLastStepLine, useRunnerStatus } from "../state/verifyRunner"; // S12-P4B (QF-04-14)
 
 type VerifyAction =
@@ -540,7 +541,7 @@ export function VerifyProbe() {
   const bView: BatchView = batch ? batchView({ plan, approval, detail, selected: nodeV }) : s5View;
   const view: VerifyView = !batch
     ? s5View
-    : bView === "draft" || bView === "incomplete" || bView === "review" || bView === "cold"
+    : bView === "draft" || bView === "incomplete" || bView === "refused" /* S12-P7 (DX-335) */ || bView === "review" || bView === "cold"
       ? bView
       : COMMAND_VIEWS.has(nodeV)
         ? (nodeV as VerifyView)
@@ -1540,6 +1541,8 @@ export function VerifyProbe() {
         {binding ? fixtureBars ? <span className="an-chip grey" data-fixture-badge>FIXTURE BARS · synthetic</span> : <span className="an-chip">{binding.source_kind}</span> : <span className="an-chip grey">data UNBOUND</span>}
         {runtime === "FIXTURE" ? <span className="an-chip grey" data-runtime-fixture>FIXTURE</span> : null}
       </div>
+      {/* S12-P7 (DX-335, walk-through #7): 04 compiles saved bytes only; an unsaved 02 buffer of the session's draft is said, never run. */}
+      <UnsavedBufferNotice actor={actor} draftId={snapshot?.axes.draft?.draft_id ?? null} headRevisionId={snapshot?.axes.draft?.head_revision_id ?? null} reads="Check plan" sessionId={sessionId} />
       {chartBody}
     </>
   );
@@ -1740,7 +1743,7 @@ export function VerifyProbe() {
   };
   const batchActions = batch ? (
     <>
-      {bView === "review" || bView === "incomplete" ? (
+      {bView === "review" || bView === "incomplete" || bView === "refused" /* S12-P7 (DX-335): the disabled CTA keeps its refused reason */ ? (
         <span className="an-action" data-action-id="experiments.approve">
           <button type="button" className="an-btn primary" disabled={!cta.enabled} title={cta.title} onClick={() => void approve()} aria-describedby={cta.reason ? "an-batch-approve-reason" : undefined}>
             {cta.label}
@@ -2166,7 +2169,7 @@ export function VerifyProbe() {
       {refusalLine}
       {planHeadBlock /* S12-P4A (QF-04-19) */}
       <div className="an-line" data-next-line>
-        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : nextLine(view, plan)}
+        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "refused" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : nextLine(view, plan)}
       </div>
     </>
   );

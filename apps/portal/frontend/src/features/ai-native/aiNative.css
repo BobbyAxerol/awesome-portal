@@ -1854,6 +1854,14 @@ a.an-btn:hover {
   background: var(--paper);
   padding: 4px 8px;
 }
+/* S12-P7 (DX-335): a picker row's words over its ids (mono, secondary). */
+.an-pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .an-refine-pick-links {
   display: flex;
   flex-wrap: wrap;

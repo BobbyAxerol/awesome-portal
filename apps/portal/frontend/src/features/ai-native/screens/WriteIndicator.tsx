@@ -84,6 +84,7 @@ import {
   COLD_TITLES,
   computeText,
   EMPTY_FORM,
+  formulaHelp, // S12-P7 (DX-335)
   FEATURE_OPTIONS,
   FIXTURE_BADGE,
   identityText,
@@ -1435,7 +1436,7 @@ function AnalyzeThis({
             <>
               <label className="an-lesson-field">
                 <span className="an-lbl">formula</span>
-                <input className="mono" value={form.expression} placeholder="(high - low) / open" onChange={(event) => set("expression", event.target.value)} />
+                <input className="mono" value={form.expression} placeholder={formulaHelp(binding).placeholder /* S12-P7 (DX-335) */} onChange={(event) => set("expression", event.target.value)} />
               </label>
               <label className="an-lesson-field">
                 <span className="an-lbl">output name</span>
@@ -1444,6 +1445,13 @@ function AnalyzeThis({
             </>
           ) : null}
         </div>
+        {form.kind === "FORMULA" ? (
+          /* S12-P7 (DX-335, walk-through #3): the names this formula may use — the declared inputs and the contract's function list. */
+          <div className="mono an-note" data-formula-help>
+            <div>{formulaHelp(binding).inputs}</div>
+            <div>{formulaHelp(binding).functions}</div>
+          </div>
+        ) : null}
         <label className="an-check">
           <input type="checkbox" checked={form.labels} onChange={(event) => set("labels", event.target.checked)} />
           <span className="mono">read forward labels · a wish the server narrows for causal tasks and past the cutoff</span>

@@ -88,7 +88,8 @@ import type { DiscussRunState } from "./LoopMap"; // S12-P4A (QF-00-03)
 import { FORMULA_DOES, FormulaAnalyzeForm } from "./FormulaAnalyze"; // S12-P4A (QF-01-09)
 // S11-A1 (sweep)
 import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
-import { ACTION_TITLES } from "../state/writeIndicator";
+import { ACTION_TITLES, marketPinView, pinnedMarketOf } from "../state/writeIndicator"; // S12-P7 (DX-335): marketPinView, pinnedMarketOf
+import { useMarketBinding } from "../state/useAnalysis"; // S12-P7 (DX-335)
 // end S11-A1
 // S11-F1 (01 Edit brief, Context brief / level rows)
 import { briefContextRow, levelContextRow, useSessionBrief } from "../state/brief";
@@ -203,6 +204,10 @@ export function StartResearch() {
   useActivityAnnouncement(projection.activity, sessionId, conversation.activityState.state, setLiveText);
   // end S10-A1
   const briefRead = useSessionBrief(workspace.actor, workspace.workspaceKey, sessionId); // S11-F1
+  // S12-P7 (DX-335, walk-through #19): the pinned MARKET ref is read once; the header, the source bar and Layers all say this one state.
+  const marketRef = pinnedMarketOf(snapshot?.context.pinned_refs);
+  const marketQuery = useMarketBinding(workspace.actor, workspace.workspaceKey, marketRef);
+  const market = marketPinView(marketRef, marketQuery.data?.body ?? null, marketQuery.error ? toAiNativeRefusal(marketQuery.error) : null);
 
   const catalogQuery = useQuery({
     queryKey: aiNativeKeys.capability(workspace.actor, workspace.workspaceKey, "datasets"),
@@ -359,10 +364,24 @@ export function StartResearch() {
   }
 
   const axes = snapshot ? snapshotAxisChips(snapshot.axes).filter((chip) => START_RESEARCH_AXES.includes(chip.axis)) : [];
-  const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
+  // S12-P7 (DX-335, walk-through #18): an existing session whose snapshot or history is still being read is loading — typed, never the empty / new-alpha copy.
+  const snapshotLoading = sessionId !== null && snapshot === null && workspace.snapshotState.state === "loading";
+  const historyLoading = sessionId !== null && conversation.activityState.state === "loading";
+  const activity =
+    snapshotLoading || historyLoading
+      ? { label: "loading session", tone: "grey" as const, title: "reading the session snapshot and history · nothing is shown as empty until they answer" }
+      : headerActivity(projection.activity, snapshot?.axes.task ?? null);
   const dataLabel = selectionLabel(selection);
-  const identityHead = "new alpha · no draft · no version";
-  const identityRest = `· source UNBOUND · ${dataLabel ?? "data not selected"} · inputs none declared`;
+  /* S12-P7 (DX-335, walk-through #19): the local pick speaks first (it is what the next pin sends); otherwise the pinned MARKET state. */
+  const dataText = dataLabel ?? (market.state !== "NONE" ? market.text : null);
+  const identityHead = snapshotLoading ? "loading · session identity not read yet" : "new alpha · no draft · no version";
+  const identityRest = snapshotLoading ? "· reading the session snapshot" : `· source UNBOUND · ${dataText ?? "data not selected"} · inputs none declared`;
+  const headerSelected = snapshotLoading
+    ? "selected · loading the session snapshot"
+    : selection === null && market.state !== "NONE"
+      ? `selected · ${market.text} · data only`
+      : selectedWork(selection, snapshot?.context.manifest ?? null);
+  // end S12-P7
   const selectedTask = snapshot?.selected.task_id ?? null;
   const controlAffordance = snapshot
     ? findAffordance(snapshot.available_actions, "tasks.control", selectedTask) ?? findAffordance(snapshot.available_actions, "tasks.control")
@@ -372,11 +391,16 @@ export function StartResearch() {
   const layers = (
     <>
       <LayerGroup name="Market">
-        {selection ? (
-          <LayerRow name={`${selection.symbol ?? selection.datasetId}${selection.clock ? ` ${selection.clock}` : ""} candles`} meta="dataset · no bars read" />
-        ) : (
-          <LayerRow none name="none" meta="dataset" />
-        )}
+        <div data-market-layer>
+          {selection ? (
+            <LayerRow name={`${selection.symbol ?? selection.datasetId}${selection.clock ? ` ${selection.clock}` : ""} candles`} meta="dataset · no bars read" />
+          ) : market.state !== "NONE" ? (
+            /* S12-P7 (DX-335): the same pinned-MARKET words as the header and the source bar. */
+            <LayerRow none={market.state !== "RESOLVED"} name={market.text} meta={market.state === "RESOLVED" ? "market · no bars read on 01" : "market"} />
+          ) : (
+            <LayerRow none name="none" meta="dataset" />
+          )}
+        </div>
       </LayerGroup>
       <LayerGroup name="Study">
         <LayerRow none name="none" meta="source" />
@@ -698,18 +722,28 @@ export function StartResearch() {
         </div>
       ) : null}
 
-      <div className="an-msg">
-        <div className="who">
-          <span className="agent">agent</span>
+      {snapshotLoading || historyLoading ? (
+        /* S12-P7 (DX-335, walk-through #18): the history of an existing session is being read — loading, not an empty welcome. */
+        <div className="an-msg" data-history-loading>
+          <div className="who">
+            <span className="an-chip grey">loading</span>
+          </div>
+          <div className="txt an-absent">reading the session history · nothing is shown as empty until it answers</div>
         </div>
-        <div className="txt">
-          Ask anything: no alpha, data or run is needed to start. Pick data only when you want candles analysed; start a draft when you want to write.
+      ) : (
+        <div className="an-msg">
+          <div className="who">
+            <span className="agent">agent</span>
+          </div>
+          <div className="txt">
+            Ask anything: no alpha, data or run is needed to start. Pick data only when you want candles analysed; start a draft when you want to write.
+          </div>
+          {/* S11-F1: the card reads the server's brief; after the first turn it stays while the brief is readable (Edit brief writes a revision on the session). */}
+          {projection.turns.length === 0 || briefRead.brief !== null ? (
+            <BriefCard dataLabel={dataLabel} sessionId={sessionId} read={briefRead} announce={setLiveText} Row={Kv} />
+          ) : null}
         </div>
-        {/* S11-F1: the card reads the server's brief; after the first turn it stays while the brief is readable (Edit brief writes a revision on the session). */}
-        {projection.turns.length === 0 || briefRead.brief !== null ? (
-          <BriefCard dataLabel={dataLabel} sessionId={sessionId} read={briefRead} announce={setLiveText} Row={Kv} />
-        ) : null}
-      </div>
+      )}
 
       {/* B1: user messages, agent segments, question cards and the recover card in sequence order. */}
       {entries.map((entry) => {
@@ -875,7 +909,7 @@ export function StartResearch() {
             </span>
           </div>
         ))}
-        {projection.activity.length === 0 ? (
+        {projection.activity.length === 0 && !historyLoading /* S12-P7 (DX-335): loading is said by the Activity notice above, never as waiting */ ? (
           <div className="an-activity-row">
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span className="an-chip gold">waiting for input</span>
@@ -988,7 +1022,7 @@ export function StartResearch() {
       screenTitle="Start research"
       currentStep="01"
       activity={activity}
-      selectedWork={selectedWork(selection, snapshot?.context.manifest ?? null)}
+      selectedWork={headerSelected /* S12-P7 (DX-335) */}
       identityHead={identityHead}
       identityRest={identityRest}
       routeChip={

@@ -240,6 +240,27 @@ export function barsKindText(binding: AiNativeMarketBinding): string {
   return binding.source_kind === "FIXTURE" ? "fixture bars" : binding.source_kind === "VENUE" ? "venue bars" : "dataset metadata only";
 }
 
+// S12-P7 (DX-335, walk-through #19)
+/**
+ * One reading of the session's pinned MARKET ref for every place that says
+ * what data the next turn reads (01 header, source bar, Layers): none pinned,
+ * pinned but not resolved yet (the binding read has not answered), resolved
+ * (the binding read answered for that ref), or refused (the read answered a
+ * refusal; its code is kept). Never resolved from the pin alone.
+ */
+export type MarketPinView =
+  | { state: "NONE" }
+  | { state: "PINNED" | "REFUSED"; ref: string; text: string }
+  | { state: "RESOLVED"; ref: string; binding: AiNativeMarketBinding; text: string };
+
+export function marketPinView(ref: string | null, binding: AiNativeMarketBinding | null, refusal: { code: string | null; message: string } | null): MarketPinView {
+  if (ref === null) return { state: "NONE" };
+  if (binding !== null && binding.binding_ref === ref) return { state: "RESOLVED", ref, binding, text: `${binding.symbol} ${binding.timeframe} · ${barsKindText(binding)} · MARKET ${ref}` };
+  if (refusal !== null) return { state: "REFUSED", ref, text: `MARKET ${ref} · pinned · not resolved · ${refusal.code ?? refusal.message}` };
+  return { state: "PINNED", ref, text: `MARKET ${ref} · pinned · not resolved yet` };
+}
+// end S12-P7
+
 /** The composed identity line (spec 02 §8.4: `source UNBOUND · crypto-binance-1m · BTCUSDT 1h · fixture bars · no source needed for analysis`). */
 export function identityText(binding: AiNativeMarketBinding | null): string {
   if (binding === null) return "· data UNBOUND · no market context · chat works without one";
@@ -762,6 +783,34 @@ export const FEATURE_OPTIONS: readonly AiNativeCandleFeature[] = [
   "rolling_volume_mean",
 ];
 export const OP_OPTIONS: readonly AiNativePredicateOp[] = [">=", ">", "<=", "<", "=="];
+
+// S12-P7 (DX-335, walk-through #3)
+/**
+ * formula.v1's callable names, as the published contract states them
+ * (`packages/contracts/ai-native/analysis/job.schema.json`, FORMULA
+ * parameters; control-api `AI_NATIVE_FORMULA_FUNCTIONS`). A copy, pinned to
+ * the contract by a test: a new function is a contract change.
+ */
+export const FORMULA_FUNCTIONS = ["abs", "min", "max", "mean", "std", "sum", "log", "exp", "sqrt", "pct_change", "rolling_mean", "rolling_std", "shift"] as const;
+/** The bar columns a formula may name once the analysis names a binding (the bars page columns). */
+export const FORMULA_BAR_COLUMNS = ["open", "high", "low", "close", "volume"] as const;
+
+/**
+ * The formula field's placeholder and help for the inputs this form declares.
+ * The form sends no series or scalars (`buildSpec`: `series: {}`, `scalars:
+ * {}`), so without a readable binding only numbers and functions are valid;
+ * a FIXTURE or VENUE binding adds its bar columns. The placeholder is always
+ * an expression the server's static check accepts for those inputs.
+ */
+export function formulaHelp(binding: AiNativeMarketBinding | null): { placeholder: string; inputs: string; functions: string } {
+  const bars = binding !== null && binding.source_kind !== "DATASET";
+  return {
+    placeholder: bars ? "(high - low) / open" : "sqrt(2) * abs(-1.5)",
+    inputs: bars ? `declared inputs · bar columns of ${binding.binding_ref} · ${FORMULA_BAR_COLUMNS.join(" ")}` : "declared inputs · none · numbers and functions only",
+    functions: `functions · ${FORMULA_FUNCTIONS.join(" ")}`,
+  };
+}
+// end S12-P7
 
 /** The default per-job budget: the `analysis_v1` profile (S3_COMMON §19.2 defaults: 30 s CPU, 60 s wall, 512 MiB, 16 MiB out). */
 export const DEFAULT_BUDGET = { cpu_ms: 30000, wall_ms: 60000, memory_bytes: 536870912, output_bytes: 16777216 } as const;

@@ -103,8 +103,7 @@ import {
   type EvidenceView,
   type ResultRow,
 } from "../state/readResults";
-import { useRunEvidence, type ReadSlot } from "../state/useRunEvidence";
-import type { WalkForwardWindow } from "../../../research/retainedLane";
+import { useRunEvidence, type ReadSlot, type RunWindow /* S12-P7 (DX-335): was WalkForwardWindow */ } from "../state/useRunEvidence";
 import { useSessionList, useWorkspace } from "../state/WorkspaceStore";
 // S7-A2
 import { experimentsApi } from "../api/experimentsClient";
@@ -1929,12 +1928,17 @@ function dataText(slot: ReadSlot<EvidenceHub>): { text: string; absent: boolean 
   };
 }
 
-/** The window chip and band from the admitted requested spec (`walkForwardOf`), field by field, or a typed absence. */
-function windowText(slot: ReadSlot<WalkForwardWindow>, runId: string | null): { chip: string; band: string; known: boolean } {
+/** The window chip and band from the admitted requested spec (`walkForwardOf`, else the fixed windows), field by field, or a typed absence. */
+function windowText(slot: ReadSlot<RunWindow>, runId: string | null): { chip: string; band: string; known: boolean } {
   if (runId === null) return { chip: "UNBOUND", band: "UNBOUND", known: false };
   if (slot.state === "loading" || slot.state === "idle") return { chip: "reading the requested spec", band: "reading the requested spec", known: false };
   if (slot.state === "refused") return { chip: "requested spec not readable", band: "requested spec not readable", known: false };
-  const { windowMode, protocol, start, endExclusive } = slot.value;
+  const { windowMode, protocol, start, endExclusive, fixed } = slot.value;
+  // S12-P7 (DX-335, walk-through #28): no walk_forward block but IS / OOS / holdout published (`three_window_decay`): those windows, verbatim.
+  if ((start === null || endExclusive === null) && fixed !== null) {
+    const windows = `IS ${fixed.is.start} → ${fixed.is.endExclusive} · OOS ${fixed.oos.start} → ${fixed.oos.endExclusive} · holdout ${fixed.holdout.start} → ${fixed.holdout.endExclusive}`;
+    return { chip: `${protocol ?? "fixed windows"} · ${windows} · end exclusive`, band: `${windows} · end exclusive · declared`, known: true };
+  }
   if (start === null || endExclusive === null) return { chip: "not published in the requested spec", band: "not published in the requested spec", known: false };
   const kind = windowMode ?? protocol ?? "declared";
   return { chip: `${kind} · ${start} → ${endExclusive} exclusive`, band: `${start} → ${endExclusive} exclusive · declared`, known: true };

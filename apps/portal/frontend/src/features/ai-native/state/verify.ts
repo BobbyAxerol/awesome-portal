@@ -76,6 +76,35 @@ export const UNSUPPORTED_COMMAND = "unknown state · not supported by this clien
 export const REASON_UNSUPPORTED = "the command is in a state this client does not know · read Details · nothing is sent from here";
 // end S9-F12
 export const REASON_INCOMPLETE = "PLAN_INCOMPLETE · resolve the missing inputs";
+// S12-P7 (DX-335, walk-through #12)
+/**
+ * A compiled plan that carries refusals is refused, not incomplete: no input
+ * the reader adds and no approval makes it run. The words name each refusal
+ * code verbatim with a plain sentence where this client knows the code; an
+ * unknown code reads the neutral sentence (never classified by its suffix).
+ */
+const PLAN_REFUSAL_WORDS: Record<string, string> = {
+  RESEARCH_RUN_CREATE_FORBIDDEN: "your role cannot create research runs here",
+};
+const PLAN_REFUSAL_NEUTRAL = "the run authority refused this plan";
+
+/** True when the compiled plan carries refusals (a DRAFT is not compiled yet). */
+export function planRefused(plan: Pick<AiNativePlanRevision, "compilation_status" | "refusals"> | null): boolean {
+  /* A partial read model without the array (older callers, unit fixtures) carries no refusal. */
+  return plan !== null && plan.compilation_status !== "DRAFT" && Array.isArray(plan.refusals) && plan.refusals.length > 0;
+}
+
+/** `RESEARCH_RUN_CREATE_FORBIDDEN · your role cannot create research runs here` for each distinct refusal code, joined. */
+export function planRefusalText(plan: Pick<AiNativePlanRevision, "refusals">): string {
+  const codes = [...new Set(plan.refusals.map((row) => row.reason_code))];
+  return codes.map((code) => `${code} · ${PLAN_REFUSAL_WORDS[code] ?? PLAN_REFUSAL_NEUTRAL}`).join(" · ");
+}
+
+/** The header CTA reason of a refused plan. */
+export function refusedReason(plan: Pick<AiNativePlanRevision, "refusals">): string {
+  return `refused · ${planRefusalText(plan)} · nothing will run`;
+}
+// end S12-P7
 export const REASON_COMPILING = "checking the plan · one compile per click";
 export const REASON_APPROVING = "approving · one request per click";
 export const REASON_NO_SESSION = "no session yet · approvals are counted per session · send a message first";
@@ -121,6 +150,7 @@ export const RESULTS_STATUS = {
   intent: "approved · not a run yet",
   running: "published fields only",
   quota: "no run created",
+  refused: "refused · nothing will run", // S12-P7 (DX-335)
 } as const;
 
 export const NEXT = {
@@ -128,6 +158,7 @@ export const NEXT = {
   draft: "Next: Check plan, then approve → 05 Read",
   registration: "Next: Review registration → 03 Refine",
   incomplete: "Next: resolve the missing inputs, then prepare the experiment again",
+  refused: "Next: nothing will run · the plan is refused · read the refusal on the Experiment card", // S12-P7 (DX-335): nextLine names the codes
   review: "Next: approve → 05 Read",
   intent: "Next: wait for admission → 05 Read",
   running: "Next: wait for evidence → 05 Read",
@@ -174,7 +205,8 @@ export function runLabel(runId: string, runtime: string | null | undefined): str
 /* ------------------------------------------------------------- the view */
 
 export type VerifyView = "cold" | "draft" | "incomplete" | "review" | "intent" | "running" | "quota" | "unknown" | "rejected" | "expired" | "mismatch"
-  | "unsupported"; // S9-F12 (F12-A1-6): a command state this client does not know
+  | "unsupported" // S9-F12 (F12-A1-6): a command state this client does not know
+  | "refused"; // S12-P7 (DX-335): a compiled plan with refusals — nothing will run, nothing to approve
 
 /** Command state → view (exhaustive; an approval that expired before dispatch overrides READY / WAITING_RESOURCE). */
 const COMMAND_VIEW: Record<AiNativeCommandState, VerifyView> = {
@@ -239,6 +271,7 @@ export function verifyView(input: {
     return commandView(command.state);
   }
   if (approval !== null) return approval.effective === "VALID" ? "intent" : "expired";
+  if (planRefused(plan)) return "refused"; // S12-P7 (DX-335)
   switch (plan.compilation_status) {
     case "DRAFT":
       return "draft";
@@ -302,6 +335,7 @@ const CHIP: Record<VerifyView, { label: string; tone: ChipTone; title: string }>
   cold: { label: "waiting for input", tone: "gold", title: "last Activity row · no experiment yet" },
   draft: { label: "composing proposal", tone: "teal", title: "last Activity row · an agent DRAFT plan · Check plan compiles it" },
   incomplete: { label: "plan incomplete", tone: "gold", title: "last Activity row · the compiled plan lists missing inputs" },
+  refused: { label: "plan refused", tone: "red", title: "last Activity row · the compiled plan carries refusals · nothing will run" }, // S12-P7 (DX-335)
   review: { label: "awaiting approval", tone: "gold", title: "last Activity row · Approve & run · nothing dispatched before approval" },
   intent: { label: "approved", tone: "teal", title: "last Activity row · 202 · dispatch intent · not a run" },
   running: { label: "running QuantBT", tone: "teal", title: "last Activity row · the run authority admitted the run" },
@@ -372,6 +406,8 @@ export function ctaModel(input: {
     }
     case "incomplete":
       return approve(false, REASON_INCOMPLETE);
+    case "refused": // S12-P7 (DX-335)
+      return approve(false, input.plan ? refusedReason(input.plan) : "refused · nothing will run");
     case "review": {
       const reason = input.approving ? REASON_APPROVING : input.approveBlocked;
       return approve(reason === null, reason);
@@ -396,6 +432,7 @@ export function ctaModel(input: {
 }
 
 export function nextLine(view: VerifyView, plan: AiNativePlanRevision | null): string {
+  if (view === "refused" && plan) return `Next: nothing will run · refused · ${planRefusalText(plan)}`; // S12-P7 (DX-335)
   if (view === "incomplete" && plan && plan.missing.some((row) => row.field_path.join(".") === "source.registration")) return NEXT.registration;
   return NEXT[view];
 }
@@ -586,6 +623,9 @@ export function stageChips(input: {
       /* S5-A1 F2 #1: nothing was sent, so nothing was blocked by the run authority. */
       chips.push(run("run · not sent", "grey", `run · not attempted — ${command?.reason_code ?? APPROVAL_EXPIRED_CODE} · nothing was sent`));
       break;
+    case "refused": // S12-P7 (DX-335)
+      chips.push(run("run · refused", "red", `run · ${plan.refusals.map((row) => row.reason_code).join(" · ")} · nothing will run`));
+      break;
     default:
       chips.push(run("run", "gold", "run · awaiting your approval"));
   }
@@ -693,6 +733,11 @@ export function resultRows(input: {
         preflight,
         { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
       ];
+    case "refused": // S12-P7 (DX-335)
+      return [
+        { k: "plan", v: "refused", note: "nothing will run · read the refusal on the Experiment card", absent: false, tone: "red" },
+        { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
+      ];
     default:
       return [
         { k: "preflight", v: "NOT_CREATED", note: "JIT at dispatch, after approval", absent: true, title: "no preflight before approval · the dispatcher takes it at dispatch" },
@@ -707,6 +752,7 @@ export function resultsStatus(view: VerifyView): string {
   if (view === "intent") return RESULTS_STATUS.intent;
   if (view === "running") return RESULTS_STATUS.running;
   if (view === "quota" || view === "rejected" || view === "expired") return RESULTS_STATUS.quota;
+  if (view === "refused") return RESULTS_STATUS.refused; // S12-P7 (DX-335)
   return RESULTS_STATUS.review;
 }
 

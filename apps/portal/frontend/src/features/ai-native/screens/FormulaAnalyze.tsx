@@ -21,10 +21,13 @@ import { analysisApi } from "../api/analysisClient";
 import { toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { AiNativeAnalysis } from "../api/types";
 import { OpenFocusButton } from "../shell/LibraryDialog";
-import { buildSpec, EMPTY_FORM } from "../state/writeIndicator";
+import { buildSpec, EMPTY_FORM, formulaHelp } from "../state/writeIndicator";
 
 export const FORMULA_NO_SESSION = "send a first message · an analysis belongs to a session";
 export const FORMULA_DOES = "POST analyses · FORMULA · no alpha and no market data needed · one job per click · read the result on 02 Write";
+
+/* S12-P7 (DX-335, walk-through #3): 01 names no binding, so the placeholder and help are those of a formula without inputs. */
+const HELP = formulaHelp(null);
 
 export function FormulaAnalyzeForm({ sessionId, draft, onClose, announce }: { sessionId: string | null; draft: string; onClose: () => void; announce?: (line: string) => void }) {
   const [question, setQuestion] = useState(draft.trim());
@@ -89,12 +92,15 @@ export function FormulaAnalyzeForm({ sessionId, draft, onClose, announce }: { se
       </label>
       <label className="mono an-note">
         formula
-        <input type="text" className="mono" value={expression} placeholder="mean(series_a) - 1" onChange={(event) => edit(setExpression)(event.target.value)} />
+        <input type="text" className="mono" value={expression} placeholder={HELP.placeholder} onChange={(event) => edit(setExpression)(event.target.value)} />
       </label>
       <label className="mono an-note">
         output name
         <input type="text" className="mono" value={outputName} onChange={(event) => edit(setOutputName)(event.target.value)} />
       </label>
+      <span className="mono an-note" data-formula-help>
+        {HELP.inputs} · {HELP.functions}
+      </span>
       <button type="submit" className="an-btn primary" disabled={pending} aria-busy={pending || undefined} title={FORMULA_DOES}>
         Run formula
       </button>

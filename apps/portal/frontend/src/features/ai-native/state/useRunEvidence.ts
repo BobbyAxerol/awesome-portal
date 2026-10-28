@@ -12,7 +12,11 @@
  *    lane; a `409` is a `ResearchLaneConflictError` carrying `lane_state`,
  *    kept as data, never thrown at the screen;
  *  - the admitted requested spec (`progressApi.requestedSpec`, the read
- *    `useRunIdentity` makes), read field by field with `walkForwardOf`.
+ *    `useRunIdentity` makes), read field by field with `walkForwardOf`;
+ *    S12-P7 (DX-335, walk-through #28): an AI Native run's protocol
+ *    `three_window_decay` publishes `requested_spec.windows.{is,oos,holdout}`
+ *    instead of `walk_forward`, read here by `fixedWindowsOf` (the Research
+ *    helper stays as it is).
  *
  * Why not the hooks themselves: `useEvidence` needs a run id at mount and
  * keeps its copy in component state, and `useRunIdentity` caches in a module
@@ -50,10 +54,39 @@ export type ReadSlot<T> =
   | { state: "refused"; refusal: ResearchRefusal }
   | { state: "ready"; value: T };
 
+// S12-P7 (DX-335, walk-through #28)
+/** One fixed window of the requested spec, its strings verbatim (`end_exclusive` is exclusive). */
+export interface FixedWindow {
+  start: string;
+  endExclusive: string;
+}
+
+/** The walk-forward fields plus the fixed IS / OOS / holdout windows, when the requested spec publishes all three. */
+export interface RunWindow extends WalkForwardWindow {
+  fixed: { is: FixedWindow; oos: FixedWindow; holdout: FixedWindow } | null;
+}
+
+/** `requested_spec.windows.{is,oos,holdout}.{start,end_exclusive}` as published, or null when any part is missing. */
+export function fixedWindowsOf(requested: RunRequestedSpec | null): RunWindow["fixed"] {
+  const spec = (requested?.requested_spec ?? null) as Record<string, unknown> | null;
+  const windows = (spec?.windows ?? null) as Record<string, unknown> | null;
+  const one = (key: string): FixedWindow | null => {
+    const value = (windows?.[key] ?? null) as Record<string, unknown> | null;
+    const start = value?.start;
+    const end = value?.end_exclusive;
+    return typeof start === "string" && start.length > 0 && typeof end === "string" && end.length > 0 ? { start, endExclusive: end } : null;
+  };
+  const is = one("is");
+  const oos = one("oos");
+  const holdout = one("holdout");
+  return is && oos && holdout ? { is, oos, holdout } : null;
+}
+// end S12-P7
+
 export interface RunEvidenceReads {
   hub: ReadSlot<EvidenceHub>;
   currentSource: ReadSlot<CurrentSourceRead>;
-  window: ReadSlot<WalkForwardWindow>;
+  window: ReadSlot<RunWindow>; // S12-P7 (DX-335): walk-forward fields plus the fixed windows
 }
 
 function slot<T>(enabled: boolean, query: { data?: T; error: unknown; isPending: boolean }): ReadSlot<T> {
@@ -117,9 +150,9 @@ export function useRunEvidence(input: {
     enabled: runId !== null,
     retry: false,
     refetchOnWindowFocus: false,
-    queryFn: async ({ signal }): Promise<WalkForwardWindow> => {
+    queryFn: async ({ signal }): Promise<RunWindow> => {
       const requested: RunRequestedSpec = await progressApi.requestedSpec(runId as string, workspaceId, signal);
-      return walkForwardOf(requested);
+      return { ...walkForwardOf(requested), fixed: fixedWindowsOf(requested) }; // S12-P7 (DX-335)
     },
   });
 

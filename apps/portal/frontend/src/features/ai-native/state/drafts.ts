@@ -812,6 +812,24 @@ export function declaredVersionText(head: Pick<AiNativeDraftRevisionHeader, "ver
   return "version not declared";
 }
 
+// S12-P7 (DX-335, walk-through #10)
+/**
+ * The words of one workspace-draft picker row, so two rows can be told
+ * apart: the alpha (or `unnamed draft`), the declared version, when the head
+ * was written (exact UTC) and whether its bytes are registered. Ids are kept
+ * apart (`draftPickIds`), mono and secondary.
+ */
+export function draftPickHead(draft: Pick<AiNativeDraft, "alpha_id" | "head" | "registration">): string {
+  const registered = draft.registration.state === "DRAFT" ? "registered DRAFT · read-only" : "workspace draft";
+  return `${draft.alpha_id ?? "unnamed draft"} · ${declaredVersionText(draft.head)} · head ${new Date(draft.head.created_at_utc_ms).toISOString()} · ${registered}`;
+}
+
+/** `dft_… · dr_… · av_…` of one picker row (the registered version only when the registration names it). */
+export function draftPickIds(draft: Pick<AiNativeDraft, "draft_id" | "head" | "registration">): string {
+  return [draft.draft_id, draft.head.revision_id, draft.registration.alpha_version_id].filter((part): part is string => typeof part === "string").join(" · ");
+}
+// end S12-P7
+
 /** One declaration as published (`int_range 5–20 step 1`, `fixed 1000`, `categorical a | b`); a decimal is its string. */
 export function declarationText(declaration: AiNativeDraftParameterDeclaration): string {
   const scalar = (value: unknown): string =>

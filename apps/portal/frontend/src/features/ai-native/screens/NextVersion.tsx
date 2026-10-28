@@ -91,7 +91,7 @@ import { ProviderContext } from "../shell/ProviderPanel";
 import { headerActivity, reasonText, type ActivityRow, type ChipTone } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
-import { digestHead, draftKeys, isTransit, lockedByRegistration, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
+import { digestHead, draftKeys, draftPickHead, draftPickIds /* S12-P7 (DX-335) */, isTransit, lockedByRegistration, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
 import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
 import {
   acceptedRows,
@@ -206,6 +206,7 @@ import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
 import { pinnedMarketOf } from "../state/writeIndicator";
 import { CheckCandidateRow } from "./CheckCandidate"; // S11-A1 (F10-05)
+import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
 import { SessionInteractionCard } from "./InteractionCard";
 import { DockHead, LineageList, SourceDiff } from "./LineageDock";
 import { ProfileRecords, RecordFoot, type ProfileRecord, type RecordActions } from "./ProfileRecords";
@@ -1146,8 +1147,10 @@ export function NextVersion() {
           )}
           {(sourcesBody?.drafts.entries ?? []).map((item) => (
             <div key={item.draft_id} className="an-refine-pick-row" data-pick-draft={item.draft_id}>
-              <span className="mono">
-                {item.alpha_id ?? item.draft_id} · {item.head.revision_id} · {item.registration.state === "DRAFT" ? `DRAFT · ${item.registration.alpha_version_id ?? "version not named"}` : "workspace draft"}
+              {/* S12-P7 (DX-335, walk-through #10): words first, ids secondary. */}
+              <span className="an-pick-text">
+                <span className="mono" data-pick-head>{draftPickHead(item)}</span>
+                <span className="mono an-note" data-pick-ids>{draftPickIds(item)}</span>
               </span>
               <button
                 type="button"
@@ -1195,6 +1198,8 @@ export function NextVersion() {
         {binding ? fixture ? <span className="an-chip grey">FIXTURE BARS · synthetic</span> : <span className="an-chip">{binding.source_kind}</span> : <span className="an-chip grey">data UNBOUND</span>}
         {chartPreview ? <span className="an-chip teal" title={`${chartPreview.preview_id} · ${chartPreview.status} · ${PREVIEW_LABEL}`}>{chartPreview.preview_id} · {parity ? "parent solid · child dashed" : chartPreview.status}</span> : null}
       </div>
+      {/* S12-P7 (DX-335, walk-through #7): 06 reads the saved head; an unsaved 02 buffer of this draft is said, never read. */}
+      <UnsavedBufferNotice actor={actor} draftId={draft !== null ? draft.draft_id : null} headRevisionId={dr} reads="Check candidate" sessionId={sessionId} />
       {chartBody}
     </>
   );

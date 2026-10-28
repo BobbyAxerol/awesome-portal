@@ -57,6 +57,8 @@ import {
   consoleRows,
   contractOf, // S11-B1
   declaredVersionText, // S11-B1
+  draftPickHead, // S12-P7 (DX-335)
+  draftPickIds, // S12-P7 (DX-335)
   fetchRevisionContract, // S11-B1
   previewPinsPlan, // S11-B1
   useRevisionContract, // S11-B1
@@ -619,7 +621,9 @@ export function usePathA(ctx: PathAContext): PathA {
                 title={`pins ${entry.draft_id} as the source of this conversation · nothing is written to the draft`}
                 onClick={() => void pickDraft(entry)}
               >
-                {`${entry.alpha_id ?? "unnamed draft"} · ${entry.head.revision_id} · ${WORKSPACE_WORD} · ${entry.registration.state === "DRAFT" ? "registered bytes · read-only" : "editable"}`}
+                {/* S12-P7 (DX-335, walk-through #10): words first, ids secondary. */}
+                <span data-pick-head>{`${draftPickHead(entry)} · ${entry.registration.state === "DRAFT" ? "opens read-only" : "editable"}`}</span>
+                <span className="an-note" data-pick-ids>{` · ${draftPickIds(entry)}`}</span>
               </button>
             ))}
           </div>
@@ -694,8 +698,10 @@ export function usePathA(ctx: PathAContext): PathA {
           <span className="mono an-note">reading the head revision…</span>
         ) : (
           <SourceEditor
+            key={draftId /* S12-P7 (DX-335): one editor per draft, so a kept buffer never moves to another draft */}
             revision={editorRevision}
             mode={registered ? "READ_ONLY" : "EDIT"}
+            bufferKey={{ actor, draftId } /* S12-P7 (DX-335): unsaved edits survive a step change */}
             onSave={save}
             onReloadHead={() => void refetchDraft()}
             onBranch={headId ? () => void createDraft({ kind: "PARENT_REVISION", parent_revision_id: headId }, "Branch to edit") : undefined}
@@ -952,7 +958,6 @@ export function usePathA(ctx: PathAContext): PathA {
   };
 }
 
-const WORKSPACE_WORD = "workspace draft";
 type AuthoringCard = AiNativeProposalCard | AiNativePreviewReceiptCard;
 const TARGET_PANE_WORD = "signal_notional — target preview";
 
