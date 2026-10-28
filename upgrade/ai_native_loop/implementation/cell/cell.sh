@@ -10,6 +10,7 @@
 #   cell.sh seed                 labelled identity seed (researcher joins the admin workspace)
 #   (identities: python3 -I identities.py setup | check — between activate and seed)
 #   cell.sh adapter fixture|test  provider slot: fixture bridge, or the S12 P3 test adapter (then `up` again)
+#   cell.sh index                publish the research dataset index the New Run setup reads (BTC/ETH 1h/4h)
 #   cell.sh status | down | teardown | compose <args>
 #
 # Guarantees:
@@ -229,6 +230,17 @@ cmd_adapter() {
   echo "cell: provider slot $slot (fixture bridge $bridge); run cell.sh up to apply"
 }
 
+cmd_index() {
+  # The New Run setup offers a profile only for a symbol/timeframe whose bars
+  # are indexed (SYMBOL_TIMEFRAME_COVERAGE_NOT_PUBLISHED otherwise). The index
+  # is the operator step of portal-api's own builder, run inside the cell's
+  # portal-api container; it writes only the cell's artifact volume.
+  local start="${INDEX_START:-2024-01-01T00:00:00Z}" end="${INDEX_END:-2026-08-14T00:00:00Z}"
+  compose exec -T portal-api python -m portal_api.services.enrich_dataset_catalog \
+    --symbol BTCUSDT --symbol ETHUSDT --timeframe 1h --timeframe 4h \
+    --start "$start" --end-exclusive "$end" --partition-span --apply
+}
+
 cmd_down() { compose down; }
 
 cmd_teardown() {
@@ -248,9 +260,10 @@ case "${1:-}" in
   activate) cmd_activate ;;
   seed) cmd_seed ;;
   adapter) shift; cmd_adapter "$@" ;;
+  index) cmd_index ;;
   status) cmd_status ;;
   down) cmd_down ;;
   teardown) cmd_teardown ;;
   compose) shift; compose "$@" ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
+  *) sed -n '2,21p' "$0"; exit 2 ;;
 esac

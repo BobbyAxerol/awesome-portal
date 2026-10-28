@@ -11,7 +11,7 @@ A real cell for the A2 real lanes: the branch's own images (control-api, portal-
 
 | File | Role |
 |---|---|
-| `cell.sh` | lifecycle: `init`, `export <commit>`, `snapshot`, `build`, `up`, `activate`, `seed`, `adapter fixture\|test`, `status`, `down`, `teardown`, `compose …` |
+| `cell.sh` | lifecycle: `init`, `export <commit>`, `snapshot`, `build`, `up`, `activate`, `seed`, `adapter fixture\|test`, `index`, `status`, `down`, `teardown`, `compose …` |
 | `compose.ai-native-cell.yaml` | last overlay on `compose.yaml` + `deploy/compose.research-progress.yaml` + `deploy/research-preview/compose.research-preview.yaml` (all used read-only) |
 | `control-api-python.Containerfile` | control-api image of the same build + `python3`, the AI Native worker package and the contract files the module resolves at runtime |
 | `bootstrap-users.cell.yaml` | `cell-admin` (ADMIN, owner), `cell-researcher`, `cell-outsider`, `cell-revoked` (USER) |
@@ -30,6 +30,7 @@ bash $CELL/cell.sh up                   # waits for /api/control/readyz and /api
 bash $CELL/cell.sh activate             # one-time credentials -> ~/.config/ai-native-cell (600), nothing printed
 python3 -I $CELL/identities.py setup    # passwords -> identities.json (600); provisions personal workspaces
 bash $CELL/cell.sh seed
+bash $CELL/cell.sh index                # research dataset index (BTC/ETH 1h/4h) the New Run setup needs
 python3 -I $CELL/identities.py check
 ```
 
