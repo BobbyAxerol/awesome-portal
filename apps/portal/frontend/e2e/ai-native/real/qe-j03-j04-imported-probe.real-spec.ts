@@ -288,7 +288,17 @@ test("QE-J04: the DRAFT → 04 manual fixed probe → one real run → evidence 
     expect(memoryRows.join(" ")).not.toMatch(/=\s*(0|-|N\/A)\s*$/);
     expect(await memoryCard.textContent()).not.toContain("FIXTURE");
     readoutLine = `memory readout REAL: ${memoryRows.slice(0, 6).join(" | ")}`;
-    /* The memory readout carries native values only after a persisted evidence read (DX-200); the person's way to the values is the card's Evidence Hub hand-off. */
+    /* The native C06 cells of the pinned run live in the 05 "QuantBT Results" dock (the Hub read), next to the memory readout. */
+    await page.getByRole("tab", { name: "QuantBT Results" }).click();
+    const cells = page.locator("[data-results-grid] [data-result-row]");
+    await expect(cells.first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("[data-results-grid] [data-result-row] .v:not(.absent)").first()).toBeVisible({ timeout: 60_000 });
+    const cellRows = await cells.evaluateAll((nodes) => nodes.map((n) => ({ key: n.getAttribute("data-result-row") ?? "", value: (n.querySelector(".v")?.textContent ?? "").trim(), absent: n.querySelector(".v")?.classList.contains("absent") ?? true })));
+    const present = cellRows.filter((row) => !row.absent);
+    expect(present.length).toBeGreaterThan(0);
+    for (const row of present) expect(row.value).not.toMatch(/^(0|-|N\/A)$/);
+    readoutLine += `; Results dock C06 cells present: ${present.map((row) => `${row.key}=${row.value}`).join(" | ")}; absent typed: ${cellRows.filter((row) => row.absent).map((row) => `${row.key}=${row.value}`).join(" | ") || "none"}`;
+    /* The memory readout carries native values only after a persisted evidence read (DX-200); the Evidence Hub hand-off shows the full read. */
     const readoutDoc = await (await context.request.get(`/api/v1/quantbt/ai-native/sessions/${sessionId}/readout`)).json();
     const evidenceCheck = (readoutDoc.diagnosis as { check: string; status: string; basis: string[] }[]).find((row) => row.check === "EVIDENCE");
     readoutLine += `; server readout sourced ${readoutDoc.sourced.length} values, EVIDENCE ${evidenceCheck?.status} (${evidenceCheck?.basis.join(", ")})`;

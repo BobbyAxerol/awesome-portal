@@ -28,10 +28,10 @@ Every row below ran in a real browser (Playwright, headless Chromium) against th
 | `QE-T004-outsider-session` | QE-T004 | BROWSER_DOMAIN_REAL | USER (non-member) | PASS | none | `194b519dc558b446` |
 | `QE-J01-manual-delta-ai-native-ON` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1bb7dc20b128c4f0c1247925f1b1948c` | `f59e1592a18d860d` |
 | `QE-J01-manual-delta-ai-native-OFF` | QE-J01 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1a952d120bc1b96ed6e5c5f6d2e72ef0` | `1c698ce7b1d66ad0` |
-| `QE-J03-imported-draft` | QE-J03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none (registration only) | `d0572970d7835451` |
-| `QE-J04-fixed-probe` | QE-J04 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_a20990591dd79547f6509e4d17c76c52` | `ffa0750777bd5027` |
+| `QE-J03-imported-draft` | QE-J03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none (registration only) | `78bedcffc54d1161` |
+| `QE-J04-fixed-probe` | QE-J04 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_aa1cba0e16748188aefd5e99a454dfd0` | `71face7283b01474` |
 
-The J03 / J04 receipt was written by the spec as committed in the P6 follow-up (the 05 Pin run step); the application images are those of the tested commit above.
+The J03 / J04 receipts were written by the spec as committed in the P6 follow-ups (05 Pin run, Results dock); the application images are those of the tested commit above.
 
 ## What each journey proved
 
@@ -55,9 +55,10 @@ The J03 / J04 receipt was written by the spec as committed in the P6 follow-up (
 - Check plan → `READY_TO_APPROVE`. Approve & run → `202`, with dispatch inside the request.
 - The research authority admitted one canonical run (`p17.imported-signal-notional.v1`, binding = the J03 version), with no FIXTURE label. A reload mid-run kept the same run.
 - 04 states: RUNNING → evidence PENDING_RUN_EVIDENCE → COMPLETED → evidence PARTIAL.
-- 05: the person pinned the run; the memory readout read REAL.
-  - It holds no native value yet: `sourced` 0, EVIDENCE `NOT_EVALUATED · EVIDENCE_NOT_READ`, by DX-200 (see finding F4).
-  - "Open in Evidence Hub" led to the run's 6 native tiles, each equal to the `GET /evidence` string.
+- 05: the person pinned the run.
+  - The QuantBT Results dock shows the run's native C06 cells: `max_drawdown_fraction` PRESENT · 0, `TRADE_COUNT` PRESENT · 1, protocol, revision. Absences are typed with reason codes (`sharpe` NOT_APPLICABLE · `P13_OOS_RETURN_ZERO_VARIANCE`).
+  - The memory readout card reads REAL and counts persisted reads only: `sourced` 0, EVIDENCE `NOT_EVALUATED · EVIDENCE_NOT_READ` (DX-200).
+  - "Open in Evidence Hub" led to 6 native tiles, each equal to the `GET /evidence` string.
 - 06: Create next draft made a child `derived_from_source` the version. The live region says no run and no evidence carried.
 
 ## Findings
@@ -67,7 +68,7 @@ The J03 / J04 receipt was written by the spec as committed in the P6 follow-up (
 | F1 | A Blank / template draft has no alpha id and the 03 review never sent one: every such Register DRAFT was refused `422 REGISTRATION_ALPHA_ID_INVALID` | AI Native FE defect | fixed (DX-330), failing-first unit test |
 | F2 | The re-read after a draft write could join the first in-flight snapshot read of a fresh session, leaving Save disabled on "no draft yet" | AI Native FE defect | fixed (DX-330), failing-first unit test |
 | F3 | New Run offered no profile in a fresh cell (`SYMBOL_TIMEFRAME_COVERAGE_NOT_PUBLISHED`): the research dataset index is an operator step | cell configuration | `cell.sh index` (DX-328) |
-| F4 | With `FEATURE_AI_NATIVE_READOUT` the 05 card is the memory readout, which shows no native C06 cells until a persisted evidence read; native values are one click away (Evidence Hub). A2 §9.7 asks for a readout with native values on the page | AI Native product gap (QF-05-02) | open, P7 |
+| F4 | With `FEATURE_AI_NATIVE_READOUT` the 05 memory readout card counts persisted reads only (no native value until a read is recorded); checked: the native C06 cells of the pinned run are on the same page in the QuantBT Results dock | design (DX-200), not a gap | closed: QF-05-02 PASS |
 | F5 | Research admits at most 8 unregistered import sources per actor (TTL 600 s; `503 RESEARCH_ADMISSION_SATURATED`); back-to-back J03 reruns hit it | research limit (correct behaviour) | reruns spaced; recorded |
 
 ## Not yet covered by this register
