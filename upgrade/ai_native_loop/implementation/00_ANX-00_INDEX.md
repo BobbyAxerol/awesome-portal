@@ -197,4 +197,6 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `AGENT_ACTION_QUALIFICATION.md` | the P3 test adapter's scenarios against the 14 A2 §12.2 groups (CODE / CONTRACT lane only) |
 | `cell/` | the self-hosted dev cell (DX-319, DX-328): `cell.sh`, compose overlay, control-api + python Containerfile, identities, seed, Delta probe, runbook |
 | `apps/portal/frontend/e2e/ai-native/real/` | the real browser lane (`*.real-spec.ts`, `playwright.real.config.ts`): no `route.fulfill`, receipts bound to the cell identity |
+| `phase-reports/S12_P5_P6.md` | the cell (QE-1) and the thin slice QE-J01 / J03 / J04 (QE-2), defects fixed (DX-330), open items |
+| `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16) and findings F1–F5 |
 
