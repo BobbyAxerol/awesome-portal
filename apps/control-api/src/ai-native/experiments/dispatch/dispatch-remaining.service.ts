@@ -109,7 +109,9 @@ export class AiNativeDispatchRemainingService {
     this.pacing = pacing ?? new UnavailablePacing();
   }
 
-  async dispatchRemaining(user: PortalUser, actor: DispatchActor, experimentId: string, request: AiNativeDispatchRemainingRequest, requestId: string)
+  async dispatchRemaining(user: PortalUser, actor: DispatchActor, experimentId: string, request: AiNativeDispatchRemainingRequest, requestId: string,
+    /* S12-P2A (QF-04-14): the background runner's lease fence, run in the claim transaction under the experiment lock before eligibility; it throws to refuse. */
+    fence?: (tx: AiNativeExperimentsTx, nowUtcMs: number) => Promise<void>)
     : Promise<{ result: AiNativeDispatchRemainingResult; replayed: boolean }> {
     const missing = this.dispatcher.missingDependencyFlags();
     if (missing.length > 0) throw new DispatchDependencyRequired(missing);
@@ -134,6 +136,7 @@ export class AiNativeDispatchRemainingService {
         const prior = await this.prior(tx, actor, key, digest);
         if (prior) return { prior };
         const now = this.clock.now();
+        if (fence) await fence(tx, now); // S12-P2A (QF-04-14): a runner whose lease moved on writes nothing
         const eligible = await this.eligible(tx, actor, experimentId, body.plan_revision_id, now, body.continuation_id /* S11-B5 */);
         await this.recheckPacing(tx, actor, verdict);
         const lease = { lease_owner: `dispatch:${requestId}`.slice(0, 200), lease_expires_at_utc_ms: now + this.dispatcher.leaseMs() };

@@ -438,6 +438,25 @@ export interface AiNativeExperimentsTx {
   insertContinuation(row: BatchContinuationRow): Promise<void>;
   /** Newest first (seq descending). */
   continuationsOfExperiment(experimentId: string, limit: number): Promise<BatchContinuationRow[]>;
+
+  // S12-P2A (QF-04-14, migration 171): the batch continuation runner's fence and the Loop Map's experiment counts.
+  /**
+   * True while `runnerId` holds the experiment's runner lease under `token` and the lease has not expired at `nowUtcMs`. The repository
+   * reads the row FOR UPDATE, so a takeover waits for this unit. Optional (absent = no runner lease is ever held).
+   */
+  runnerLeaseHolds?(experimentId: string, runnerId: string, token: number, nowUtcMs: number): Promise<boolean>;
+  /** The actor's own experiment counts for the Loop Map (QF-00-07); optional (absent = the part is not readable here). */
+  loopExperimentCounts?(workspaceId: string, actorUserId: string, nowUtcMs: number): Promise<LoopExperimentCounts>;
+}
+
+/** S12-P2A (QF-00-07): the actor's experiment counts of the Loop Map summary (definitions in `loop/loop-summary.service.ts`). */
+export interface LoopExperimentCounts {
+  experiment_nodes: number;
+  experiment_nodes_unobserved: number;
+  plans_ready: number;
+  failed: number;
+  expired: number;
+  needs_action: number;
 }
 
 /**

@@ -23,6 +23,10 @@ import type { AiNativeRuntimeRoute } from "./skills";
 // S11-C1 (A: §4.3): every selection is composed from a verified registry; the built-in route is keyed by its public ids.
 import { P04_DELTA_ALPHA_ID, P04_DELTA_ALPHA_VERSION_ID } from "../../../research/p04-delta.binding";
 import { AI_NATIVE_PACK_REGISTRY_CHECK } from "./loader";
+// S12-P2B (A2 §13.3): resolve a runtime pack by the execution profile of a binding (the recipe table is the authority).
+import { P04_DELTA_ADAPTER_ID } from "../../../research/p04-delta.binding";
+import { executionRecipe } from "../../../research/execution-recipes";
+import { IMPORTED_ALPHA_ADAPTER_ID } from "../../../research/imported-alpha.profile";
 
 export interface PackSelectionInput {
   contextV1: boolean;
@@ -73,4 +77,41 @@ export function runtimeRouteOf(pinnedRefs: readonly AiNativeContextRef[]): AiNat
   if (pinnedRefs.some((ref) => ref.ref_kind === "DRAFT")) return "IMPORTED_SIGNAL_NOTIONAL_V1";
   const builtin = pinnedRefs.some((ref) => (ref.ref_kind === "ALPHA" && ref.ref === P04_DELTA_ALPHA_ID) || (ref.ref_kind === "ALPHA_VERSION" && ref.ref === P04_DELTA_ALPHA_VERSION_ID));
   return builtin ? "BUILTIN_DELTA_RSI_V1" : null;
+}
+
+/** S12-P2B (A2 §13.3): the adapter of each admitted runtime route (one route per adapter; every other adapter has no runtime pack). */
+export const RUNTIME_ROUTE_OF_ADAPTER: Readonly<Record<string, AiNativeRuntimeRoute>> = Object.freeze({
+  [IMPORTED_ALPHA_ADAPTER_ID]: "IMPORTED_SIGNAL_NOTIONAL_V1",
+  [P04_DELTA_ADAPTER_ID]: "BUILTIN_DELTA_RSI_V1",
+});
+
+export interface RuntimeProfileResolution {
+  profile_id: string;
+  adapter_id: string | null;
+  route: AiNativeRuntimeRoute | null;
+  /** RESOLVED = a route; PROFILE_NOT_REGISTERED = no such recipe; NO_RUNTIME_PACK_FOR_ADAPTER = a registered adapter without its own pack (never another route's). */
+  reason: "RESOLVED" | "PROFILE_NOT_REGISTERED" | "NO_RUNTIME_PACK_FOR_ADAPTER";
+}
+
+/**
+ * S12-P2B (A2 §13.3, QE-T065 / QE-T066): the runtime route of an execution profile, read from the recipe table
+ * (`executionRecipe(profileId).descriptor.adapter_id`). The imported p17 profiles (fixed and search) resolve to the
+ * imported route, the P04 Delta RSI profiles to the built-in route; any other adapter (for example the FULL-03 Delta
+ * binding, whose declared contract differs from P04's) resolves to no route: no pack is borrowed across routes.
+ */
+export function runtimeRouteOfProfile(profileId: string): RuntimeProfileResolution {
+  let adapterId: string | null = null;
+  try {
+    const descriptor = executionRecipe(profileId).descriptor as { adapter_id?: unknown };
+    adapterId = typeof descriptor.adapter_id === "string" ? descriptor.adapter_id : null;
+  } catch {
+    return { profile_id: profileId, adapter_id: null, route: null, reason: "PROFILE_NOT_REGISTERED" };
+  }
+  const route = adapterId !== null ? RUNTIME_ROUTE_OF_ADAPTER[adapterId] ?? null : null;
+  return { profile_id: profileId, adapter_id: adapterId, route, reason: route ? "RESOLVED" : "NO_RUNTIME_PACK_FOR_ADAPTER" };
+}
+
+/** S12-P2B (A2 §13.3): the runtime pack a task of `taskKind` gets for an execution profile (context v1), or null. */
+export function runtimePackForProfile(taskKind: TaskKind, profileId: string): InstructionPack | null {
+  return selectPacks({ contextV1: true, taskKind, route: runtimeRouteOfProfile(profileId).route, hasOutcomeUnknownCommand: false }).runtime;
 }

@@ -462,6 +462,20 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
             actor_user_id: String(row.actor_user_id), reason_code: String(row.reason_code), requested_at_utc_ms: num(row.requested_at_utc_ms),
           }));
       },
+      // S12-P2A (QF-00-07): own analysis jobs whose latest attempt's latest state is QUEUED / RUNNING, split by backing a preview.
+      loopJobCounts: async (workspaceId, actorUserId) => {
+        const row = (await many(
+          `WITH latest AS (
+             SELECT DISTINCT ON (s.analysis_id) s.analysis_id, s.status
+               FROM ${T.attempts} s JOIN ${T.analyses} a ON a.analysis_id = s.analysis_id
+              WHERE a.workspace_id = $1 AND a.actor_user_id = $2
+              ORDER BY s.analysis_id, s.ordinal DESC, s.seq DESC
+           )
+           SELECT count(*) FILTER (WHERE p.preview_id IS NULL) AS analyses, count(*) FILTER (WHERE p.preview_id IS NOT NULL) AS previews
+             FROM latest l LEFT JOIN ai_native.previews p ON p.analysis_id = l.analysis_id
+            WHERE l.status IN ('QUEUED', 'RUNNING')`, [workspaceId, actorUserId]))[0];
+        return { analyses: Number(row?.analyses ?? 0), previews: Number(row?.previews ?? 0) };
+      },
       findCommandReceipt: async (workspaceId, key) => {
         const [row] = await many(`SELECT * FROM ai_native.command_receipts WHERE workspace_id = $1 AND idempotency_key = $2`, [workspaceId, key]);
         if (!row) return null;

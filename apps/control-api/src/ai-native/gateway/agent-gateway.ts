@@ -205,6 +205,11 @@ export class AgentGateway {
     };
     this.live.set(attemptId, run);
     try {
+      // S12-P2A (QF-SH-06): a paused task schedules nothing; a not-yet-started step (or an answered card's continuation) is held here.
+      const fresh = row.kind === "TURN_START" ? ctx.attempt.status === "PENDING" : ctx.attempt.status === "AWAITING_INTERACTION";
+      if (ctx.task.state === "PAUSED" && fresh
+        && await this.holdIfPaused(ctx, row.kind === "TURN_START" ? "TURN_START" : "TURN_CONTINUE_INTERACTION",
+          row.kind === "TURN_START" ? null : String(row.payload.interaction_id ?? ""), [])) return;
       if (row.kind === "TURN_START") await this.start(ctx, run);
       else await this.continueInteraction(ctx, run, String(row.payload.interaction_id ?? ""));
     } finally {
@@ -257,6 +262,84 @@ export class AgentGateway {
     }
     const ctx = await this.load(attemptId);
     if (ctx) await this.bridge.cancelModelTurn(this.handleOf(ctx), "POLICY").catch(() => null);
+  }
+
+  /**
+   * S12-P2A (QF-SH-13): the person cancelled a question card; its attempt was already cancelled (USER) in the cancel unit. Release
+   * the provider's turn best effort; no state is written here and nothing is retried.
+   */
+  async releaseCancelled(attemptId: string): Promise<void> {
+    const run = this.live.get(attemptId);
+    if (run) {
+      run.abort.abort();
+      if (run.handle) await this.bridge.cancelModelTurn(run.handle, "USER").catch(() => null);
+      return;
+    }
+    const ctx = await this.load(attemptId);
+    if (ctx) await this.bridge.cancelModelTurn(this.handleOf(ctx), "USER").catch(() => null);
+  }
+
+  /**
+   * S12-P2A (QF-SH-06): the safe point of a PAUSE. Under the session lock: when the task is PAUSED, record a CONTROL checkpoint
+   * `HELD` (what to schedule again on RESUME and which tool results wait to go back to the model) and answer true — the caller
+   * then sends nothing and ends this live run. A RESUME (same lock) re-queues the held step; nothing already done runs again.
+   */
+  private async holdIfPaused(ctx: AttemptContext, resume: "TURN_START" | "TURN_CONTINUE_INTERACTION", interactionId: string | null,
+    held: ReadonlyArray<{ tool_call_id: string; name: string | null }>): Promise<boolean> {
+    return this.store.withSystem(async (tx) => {
+      await tx.lockSession(ctx.session.session_id);
+      const task = await tx.getTask(ctx.task.task_id);
+      if (!task || task.state !== "PAUSED") return false;
+      const now = this.clock.now(); // read only when holding (a step clock of a test keeps its timeline otherwise)
+      await tx.insertCheckpoint({
+        checkpoint_id: newAiNativeId("chk"), task_id: ctx.task.task_id, turn_id: ctx.agentTurn.turn_id, attempt_id: ctx.attempt.attempt_id, kind: "CONTROL",
+        tool_call_id: null, payload: { control: "PAUSE", phase: "HELD", resume, interaction_id: interactionId, held_tool_results: held }, created_at: now,
+      });
+      return true;
+    });
+  }
+
+  /**
+   * S12-P2A (QF-SH-08): a RESUME re-queued a step held at AWAITING_TOOL_RESULTS. The held results are read back from their
+   * TOOL_RESULT checkpoints (never re-run), the same gates as a fresh submission apply (membership / provider prepare, results
+   * egress), then they go to the model and the stream is driven as before.
+   */
+  private async resumeHeld(ctx: AttemptContext, run: LiveRun, held: ReadonlyArray<{ tool_call_id: string; name: string | null }>): Promise<void> {
+    const results: ToolResult[] = [];
+    for (const entry of held) {
+      const checkpoint = await this.store.withSystem((tx) => tx.findCheckpoint(ctx.attempt.attempt_id, "TOOL_RESULT", entry.tool_call_id));
+      if (!checkpoint) {
+        await this.fail(ctx, { ...failure("TIMEOUT", "A held tool result could not be read back; read receipts before any retry."),
+          consumer_action: "RECONCILE_RECEIPTS_FIRST", side_effect_state: "TOOL_RESULTS_COMMITTED" });
+        return;
+      }
+      results.push(checkpoint.payload.result as ToolResult);
+      if (entry.name) this.noteResultTool(run, entry.tool_call_id, entry.name);
+    }
+    const selected = this.provider?.enabled() ? await this.prepareProvider(ctx, run, "CONTINUE") : await this.selectProfile(ctx);
+    if (!selected) return;
+    run.request = this.request(ctx, selected.capabilities, selected.profile, run.provider?.binding.binding_id);
+    run.runtimeLabel = selected.profile.runtime_label;
+    run.handle = this.handleOf(ctx);
+    if (!(await this.resultsMayLeave(ctx, run, results))) return;
+    let ack: unknown;
+    try {
+      ack = await this.bridge.submitToolResults(run.handle, results);
+    } catch {
+      ack = null;
+    }
+    if (ack === null || isBridgeError(ack)) {
+      await this.fail(ctx, ack
+        ? fromBridgeError(ack as BridgeErrorV1)
+        : { ...failure("PROVIDER_UNAVAILABLE", "The AI provider did not accept the tool results."), side_effect_state: "TOOL_RESULTS_COMMITTED", consumer_action: "RECONCILE_RECEIPTS_FIRST" });
+      return;
+    }
+    const resumed = await this.commit(ctx, [], async (tx) => {
+      await tx.updateAttempt(ctx.attempt.attempt_id, { status: "STREAMING" });
+      return [];
+    });
+    if (!resumed || run.abort.signal.aborted) return;
+    await this.drive(ctx, run);
   }
 
   /**
@@ -317,6 +400,17 @@ export class AgentGateway {
   /** A claimed TURN_START whose attempt already streamed (process restart): resume once from the persisted cursor. */
   private async recover(ctx: AttemptContext, run: LiveRun): Promise<void> {
     if (ctx.attempt.status === "AWAITING_INTERACTION") return;
+    // S12-P2A (QF-SH-08): a step held at its safe point by a PAUSE and re-queued by a RESUME submits its stored results.
+    if (ctx.attempt.status === "AWAITING_TOOL_RESULTS") {
+      const control = await this.store.withSystem((tx) => (tx.latestControlCheckpoint ? tx.latestControlCheckpoint(ctx.task.task_id) : Promise.resolve(null)));
+      if (control?.attempt_id === ctx.attempt.attempt_id && control.payload.control === "RESUME" && control.payload.rescheduled === true
+        && Array.isArray(control.payload.held_tool_results)) {
+        await this.resumeHeld(ctx, run, (control.payload.held_tool_results as Array<{ tool_call_id?: unknown; name?: unknown }>)
+          .filter((entry) => typeof entry.tool_call_id === "string")
+          .map((entry) => ({ tool_call_id: String(entry.tool_call_id), name: typeof entry.name === "string" ? entry.name : null })));
+        return;
+      }
+    }
     const selected = this.provider?.enabled() ? await this.prepareProvider(ctx, run, "RECOVER") /* S8-B1 */ : await this.selectProfile(ctx);
     if (!selected) return;
     run.request = this.request(ctx, selected.capabilities, selected.profile, run.provider?.binding.binding_id /* S8-B1 (DX-237) */);
@@ -410,6 +504,9 @@ export class AgentGateway {
         return;
       }
       if (outcome.kind !== "AWAITING_TOOL_RESULTS") return;
+      // S12-P2A (QF-SH-06): the safe point of a PAUSE: the results are already stored; nothing goes back to the model until RESUME.
+      if (await this.holdIfPaused(ctx, "TURN_START", null,
+        outcome.results.map((result) => ({ tool_call_id: result.tool_call_id, name: run.resultTools?.get(result.tool_call_id) ?? null })))) return;
       // S8-B1 (DX-239 c): membership and consents are re-checked before tool results leave; a loss cancels the model turn (POLICY).
       if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
       if (!this.provider?.enabled() && !(await this.memberOrCancel(ctx, run))) return; // S11-B2 (A: §7.3)

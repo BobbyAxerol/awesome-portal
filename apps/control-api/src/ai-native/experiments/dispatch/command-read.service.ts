@@ -114,10 +114,19 @@ async function storedPreflights(admission: AiNativeRunAdmission, scope: ReturnTy
 }
 
 export function toReconcile(row: ReconcileRow): AiNativeReconcileReceipt {
+  // S12-P2B (BR-14 consumer half): unproven candidates of a stranded intent, when the reconcile scanned (never a link).
+  const candidates = candidateRunIdsOf(row.upstream_refs);
   return {
     reconcile_id: row.reconcile_id, command_id: row.command_id, method: row.method, answer: row.answer, created_on_reconcile: row.created_on_reconcile,
     attempt_id: row.attempt_id, run_id: row.run_id, reason_code: row.reason_code, at_utc_ms: row.at_utc_ms,
+    ...(candidates !== null ? { candidate_run_ids: candidates } : {}),
   };
+}
+
+/** S12-P2B: the stored candidate list (`upstream_refs.candidates`) when a scan ran, filtered to well-formed run ids; null otherwise. */
+export function candidateRunIdsOf(refs: Record<string, unknown> | null): string[] | null {
+  if (!refs || refs.candidate_scan !== "SCANNED" || !Array.isArray(refs.candidates)) return null;
+  return refs.candidates.filter((value): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value)).slice(0, 8);
 }
 
 function reasonOf(result: UpstreamResult<unknown>, fallback: string): string {

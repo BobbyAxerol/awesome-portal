@@ -49,6 +49,7 @@ import {
   type AiNativeEvent,
   AiNativeActivityListV1RequestSchema,
   AiNativeInteractionIdSchema,
+  AiNativeInteractionCancelV1RequestSchema, // S12-P2A
   AiNativeInteractionReplyV1RequestSchema,
   AiNativeLastEventIdSchema,
   AiNativeMessageSendV1RequestSchema,
@@ -64,7 +65,7 @@ import {
   AiNativeTurnRetryV1RequestSchema,
   AiNativeUsageGetV1RequestSchema,
 } from "./session.contract";
-import { AiNativeSessionService } from "./session.service";
+import { AiNativeSessionService, boundWorkspaceId } from "./session.service";
 // S7-B2 (DX-219): attempt context facts on the usage read.
 import { AiNativeContextService } from "./context/context.service";
 
@@ -106,7 +107,8 @@ export class AiNativeSessionController {
   async list(@Req() request: AiNativeHttpRequest, @Res() reply: FastifyReply, @Query() rawQuery: unknown) {
     const query = AiNativeSessionListV1RequestSchema.safeParse(rawQuery ?? {});
     if (!query.success) this.invalid("AI_NATIVE_SESSION_INVALID");
-    const workspaceId = query.data.workspace_id ?? request.portalWorkspaceId;
+    // S12-P2B (DX-P2B-06): a named workspace must be the Portal session's (neutral 404 otherwise).
+    const workspaceId = boundWorkspaceId(query.data.workspace_id, request.portalWorkspaceId);
     const page = await this.sessions.list(this.actor(request), workspaceId, query.data);
     return sendRevalidatable(reply, request, page);
   }
@@ -182,6 +184,17 @@ export class AiNativeSessionController {
     const parsed = AiNativeInteractionReplyV1RequestSchema.safeParse(body);
     if (!parsed.success) this.invalid("AI_NATIVE_INTERACTION_INVALID");
     return this.messages.reply(this.actor(request), rawInteractionId, parsed.data);
+  }
+
+  /** S12-P2A (QF-SH-13) `aiNativeInteractionCancelV1`: close a waiting card with no answer and no default action; the task stops. */
+  @Post("interactions/:interactionId/cancel")
+  @HttpCode(200)
+  async cancelInteraction(@Req() request: AiNativeHttpRequest, @Param("interactionId") rawInteractionId: string, @Body() body: unknown) {
+    this.assertMutationSecurity(request);
+    if (!AiNativeInteractionIdSchema.safeParse(rawInteractionId).success) this.invalid("AI_NATIVE_INTERACTION_INVALID");
+    const parsed = AiNativeInteractionCancelV1RequestSchema.safeParse(body);
+    if (!parsed.success) this.invalid("AI_NATIVE_INTERACTION_INVALID");
+    return this.messages.cancelInteraction(this.actor(request), rawInteractionId, parsed.data);
   }
 
   @Get("sessions/:sessionId/usage")

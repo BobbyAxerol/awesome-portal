@@ -9,6 +9,7 @@
  * same neutral 404 (F-04).
  */
 
+import { markSteerNotesOf, pendingSteerGuidance } from "./steer-notes"; // S12-P2A (QF-SH-07)
 import { AiNativeError } from "./ai-native.error";
 import { sha256Digest } from "./context/canonical";
 import { newAiNativeId } from "./ids";
@@ -63,7 +64,9 @@ export type AiNativeOperationId =
   | "aiNativeEvaluationScopeSwitchV1"
   | "aiNativeCapsuleImportCreateV1"
   // S11-F1 (01 Edit brief): save a session brief revision.
-  | "aiNativeSessionBriefSaveV1";
+  | "aiNativeSessionBriefSaveV1"
+  // S12-P2A (QF-SH-13): cancel an AWAITING_USER question card.
+  | "aiNativeInteractionCancelV1";
 
 export function requestDigest(operationId: AiNativeOperationId, target: string, body: unknown): string {
   return sha256Digest({ operation_id: operationId, target, body });
@@ -181,6 +184,8 @@ export async function openAgentTurn(tx: AiNativeTx, input: OpenAgentTurnInput): 
   };
   const recent = (await tx.recentTurns(input.sessionId, OPEN_TURN_RETAINED_TURNS_READ))
     .filter((turn): turn is TurnRow & { text: string } => typeof turn.text === "string" && turn.text.length > 0);
+  // S12-P2A (QF-SH-07): the session's pending STEER notes ride in the current task block of this attempt (a v1 plan carries its own).
+  const steerNotes = input.precompiled ? [] : await pendingSteerGuidance(tx, input.sessionId);
   const compiled = input.precompiled?.compiled ?? compileContext({
     contextManifestRef: context.context_manifest_ref,
     contextRevision: context.context_revision,
@@ -191,6 +196,7 @@ export async function openAgentTurn(tx: AiNativeTx, input: OpenAgentTurnInput): 
     tools: input.tools,
     recentTurns: recent.map((turn) => ({ turn_id: turn.turn_id, role: turn.role, text: turn.text })),
     currentMessage: input.text,
+    ...(steerNotes.length > 0 ? { steerNotes } : {}), // S12-P2A (QF-SH-07)
   });
   const attemptId = newAiNativeId("att");
   const attempt: AttemptRow = {
@@ -206,12 +212,14 @@ export async function openAgentTurn(tx: AiNativeTx, input: OpenAgentTurnInput): 
     ended_at: null,
     prefix_fingerprint: compiled.prefix_fingerprint,
     context_plan: { plan: compiled.plan, token_estimates: compiled.token_estimates, retained_turn_ids: compiled.retained_turn_ids, fixture: input.fixture,
-      /* S7-B2 */ ...(input.precompiled?.extra ?? {}) },
+      /* S7-B2 */ ...(input.precompiled?.extra ?? {}),
+      /* S12-P2A (QF-SH-07) */ ...(steerNotes.length > 0 ? { steer_notes: steerNotes } : {}) },
   };
   await tx.insertTask(task);
   await tx.insertTurn(userTurn);
   await tx.insertTurn(agentTurn);
   await tx.insertAttempt(attempt);
+  await markSteerNotesOf(tx, attempt, now); // S12-P2A (QF-SH-07): delivered to this attempt, once
   await tx.insertOutbox({
     outbox_id: newAiNativeId("obx"), session_id: input.sessionId, kind: "TURN_START", payload: { attempt_id: attemptId }, created_at: now, claimed_at: null, acked_at: null,
   });

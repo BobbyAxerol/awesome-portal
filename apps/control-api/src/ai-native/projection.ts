@@ -136,6 +136,7 @@ export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
       created_at_utc_ms: row.created_at,
       ...(card.approval ? { approval: card.approval } : {}),
       ...expiryOf(row), // S11-K2 (A: 5.5)
+      ...cancellationOf(row), // S12-P2A (QF-SH-13)
     };
   }
   return {
@@ -154,6 +155,7 @@ export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
     answered_at_utc_ms: row.answered_at,
     created_at_utc_ms: row.created_at,
     ...expiryOf(row), // S11-K2 (A: 5.5)
+    ...cancellationOf(row), // S12-P2A (QF-SH-13)
   };
 }
 
@@ -161,6 +163,12 @@ export function toPublicInteraction(row: InteractionRow): AiNativeInteraction {
 function expiryOf(row: InteractionRow): Pick<AiNativeInteraction, "expiry"> {
   if (row.status !== "EXPIRED") return {};
   return { expiry: { reason_code: "INTERACTION_TTL_ELAPSED", expired_at_utc_ms: row.expired_at ?? row.created_at } };
+}
+
+/** S12-P2A (QF-SH-13): when a CANCELLED card was cancelled (absent on every other status). */
+function cancellationOf(row: InteractionRow): Pick<AiNativeInteraction, "cancellation"> {
+  if (row.status !== "CANCELLED") return {};
+  return { cancellation: { cancelled_at_utc_ms: row.cancelled_at ?? row.created_at } };
 }
 
 export function toPublicEvent(row: EventRow): AiNativeEvent {

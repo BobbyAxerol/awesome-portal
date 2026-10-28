@@ -40,7 +40,11 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   /* S11-C2 (F11-07, BR-100): provider capability cache invalidation row (migration 164). */
   | "pci"
   // S11-F1 (01 Edit brief): session brief revision (migration 167).
-  | "sbr";
+  | "sbr"
+  // S12-P2A (migration 171): batch runner instance, STEER note.
+  | "bri" | "stn"
+  // S12-P2B (A2 §13.7): user preference revision (migration 180).
+  | "upr";
 
 export function newAiNativeId(prefix: AiNativeIdPrefix): string {
   const bytes = randomBytes(13); // 104 bits, the first 100 are used

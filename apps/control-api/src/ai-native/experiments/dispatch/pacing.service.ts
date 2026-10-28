@@ -45,7 +45,7 @@ import { effectiveCommandState, latestStateOf } from "../experiments.logic";
 import type { AiNativeDispatchPacing, AiNativePacingVerdict } from "../experiments.ports";
 import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "../experiments.store";
 import { raceDeadline, scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
-import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "./run-admission.port";
+import { AI_NATIVE_RUN_ADMISSION, RUN_LIBRARY_IDS_MAX, type AiNativeRunAdmission } from "./run-admission.port";
 import { AiNativeRunStatusProjector } from "./run-status.projection"; // S11-B3 (BR-80)
 
 export type PacingConfig = Partial<Pick<ControlApiConfig, "AI_NATIVE_BATCH_MAX_ACTIVE" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>;
@@ -84,6 +84,12 @@ export async function boundedPacingVerdict(pacing: AiNativeDispatchPacing, user:
   }
 }
 
+/** S12-P2B (BR-80): the statuses one Run Library `ids` poll answered (durable lifecycle rows only) and when it was read. */
+interface LibraryPoll {
+  statuses: Map<string, string>;
+  observedAt: number | null;
+}
+
 @Injectable()
 export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
   constructor(
@@ -109,6 +115,9 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
     const scope = scopeOf(actor);
     // S11-B3 (BR-80): stored terminal projections of the actor's commands (one bounded read; an unreadable store reads everything live).
     const stored = this.projector ? await this.projector.latestOf(actor.workspaceId, facts.commands.map((row) => row.command_id)) : new Map<string, never>();
+    // S12-P2B (BR-80 consumer): one scope-only Run Library `ids` poll for the ADMITTED commands still to read (no PortalUser);
+    // a run it does not answer for (or a legacy recorded status) falls back to the per-run progress read below.
+    const library = await this.libraryStatuses(facts, stored, deadline, signal, scope);
     const observations = await Promise.all(facts.commands.map(async (command): Promise<{ run: AiNativePacingActiveRun; active: boolean; unreadable: boolean } | null> => {
       const latest = latestStateOf(command.command_id, facts.states);
       if (!latest) return null;
@@ -129,6 +138,11 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
       if (runId === null || command.runtime !== this.admission.runtime || signal.aborted) {
         return { run: { ...base, native_status: null, observed_at_utc_ms: null }, active: true, unreadable: true };
       }
+      const polled = library.statuses.get(runId);
+      if (polled) {
+        // RECOVERY_REQUIRED / RUNNING / QUEUED / DRAFT occupy the slot; only COMPLETED / FAILED / CANCELLED release it.
+        return { run: { ...base, native_status: polled, observed_at_utc_ms: library.observedAt }, active: !PACING_TERMINAL_NATIVE.has(polled), unreadable: false };
+      }
       const read = await raceDeadline(settledCall(() => this.admission.progress(user, scope, runId)), deadline - this.clock.now(), signal);
       const observedAt = this.clock.now();
       if (!read.done || read.result.kind !== "OK") return { run: { ...base, native_status: null, observed_at_utc_ms: null }, active: true, unreadable: true };
@@ -148,5 +162,30 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
       observed_command_ids: facts.commands.map((row) => row.command_id),
       observed_at_utc_ms: this.clock.now(),
     };
+  }
+
+  /**
+   * S12-P2B (BR-80 consumer): the run ids of ADMITTED commands of this runtime without a stored terminal projection, read
+   * in one scope-only Run Library `ids` poll (≤ 50), raced against the verdict deadline and the signal. Any refusal,
+   * failure, timeout or absent binding answers an empty map (every command is then read live, the S6 path).
+   */
+  private async libraryStatuses(facts: { commands: Array<{ command_id: string; runtime: string }>; states: Array<{ command_id: string; run_id: string | null }> },
+    stored: Map<string, { terminal: boolean; run_id: string }>, deadline: number, signal: AbortSignal, scope: ReturnType<typeof scopeOf>): Promise<LibraryPoll> {
+    const empty: LibraryPoll = { statuses: new Map(), observedAt: null };
+    if (!this.admission.runStatuses || signal.aborted) return empty;
+    const runIds = [...new Set(facts.commands.flatMap((command) => {
+      if (command.runtime !== this.admission.runtime) return [];
+      const runId = facts.states.find((row) => row.command_id === command.command_id && row.run_id !== null)?.run_id ?? null;
+      const projected = stored.get(command.command_id);
+      return runId !== null && !(projected?.terminal && projected.run_id === runId) ? [runId] : [];
+    }))].slice(0, RUN_LIBRARY_IDS_MAX);
+    if (runIds.length === 0) return empty;
+    const read = await raceDeadline(settledCall(() => this.admission.runStatuses!(scope, runIds)), deadline - this.clock.now(), signal);
+    if (!read.done || read.result.kind !== "OK") return empty;
+    const statuses = new Map<string, string>();
+    for (const fact of read.result.body) {
+      if (fact.status_basis === "DURABLE_LIFECYCLE" && runIds.includes(fact.run_id)) statuses.set(fact.run_id, fact.status);
+    }
+    return { statuses, observedAt: this.clock.now() };
   }
 }

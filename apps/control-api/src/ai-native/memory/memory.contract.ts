@@ -393,6 +393,9 @@ export const AiNativeMemoryErrorSchema = z.object({
     egress_class: z.literal("WORKSPACE_REFERENCE").optional(),
     // S11-F1 (01 Edit brief): the brief revision an AI_NATIVE_BRIEF_REVISION_CONFLICT found (0 = none yet).
     current_brief_seq: z.number().int().nonnegative().max(2_147_483_647).optional(),
+    // S12-P2B (DX-P2B-05): the preferences revision an AI_NATIVE_PREFERENCES_REVISION_CONFLICT found (0 = none yet); today's limit of an out-of-limit field.
+    current_preferences_seq: z.number().int().nonnegative().max(2_147_483_647).optional(),
+    limit: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
   }).strict().optional(),
 }).strict();
 

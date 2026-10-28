@@ -31,7 +31,7 @@
  * `src/research/**`.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { PortalUser } from "../../../domain";
 import type { ResearchScope } from "../../../research/contracts";
@@ -52,6 +52,22 @@ import {
   type PreflightBody,
   type UpstreamResult,
 } from "./run-admission.port";
+// S12-P2B (BR-80, BR-89, BR-14, BR-72): the scope-only Run Library reads and Hub core facts.
+import { ResearchRunLibraryQuerySchema, type ResearchRunLibraryResponse } from "../../../research/run-library.contract";
+import { ResearchRunLibraryService } from "../../../research/run-library.service";
+import { RUN_LIBRARY_IDS_MAX, type HubCoreFacts, type RunLibraryStatusFact } from "./run-admission.port";
+
+/** S12-P2B: a Run Library page's rows as status facts (verbatim; rows other than LOGICAL_RUN keep their own status). */
+export function runLibraryFacts(page: ResearchRunLibraryResponse): RunLibraryStatusFact[] {
+  return page.items.map((item) => ({
+    run_id: item.run_id,
+    status: item.status,
+    status_basis: item.status_basis.kind,
+    alpha_id: item.binding?.alpha_id ?? null,
+    alpha_version_id: item.binding?.alpha_version_id ?? null,
+    created_at_utc_ms: item.created_at_utc_ms,
+  }));
+}
 
 function preflightRefusal(error: unknown): UpstreamResult<never> {
   try {
@@ -74,7 +90,52 @@ export class RealRunAdmission implements AiNativeRunAdmission {
     @Inject(ResearchProgressService) private readonly progressService: Pick<ResearchProgressService, "read" | "requestedSpec">
       /* S6-B2 (DX-180) */ & Partial<Pick<ResearchProgressService, "cancel">>,
     @Inject(ResearchEvidenceService) private readonly evidence: Pick<ResearchEvidenceService, "hub">,
+    /* S12-P2B (BR-80, BR-89, BR-14): the scope-only Run Library reads; absent → `runStatuses` / `runsOfAlpha` answer ABSENT. */
+    @Optional() @Inject(ResearchRunLibraryService) private readonly library: Pick<ResearchRunLibraryService, "list"> | null = null,
   ) {}
+
+  /** S12-P2B (BR-80, BR-89): the Run Library `ids` poll exactly as the route parses it (≤ 50 ids, exclusive with filters), scope-only. */
+  async runStatuses(scope: ResearchScope, runIds: readonly string[]): Promise<UpstreamResult<RunLibraryStatusFact[]>> {
+    if (!this.library) return { kind: "ABSENT", reason_code: "RUN_LIBRARY_NOT_BOUND" };
+    const ids = [...new Set(runIds)];
+    if (ids.length === 0) return { kind: "OK", status: 200, body: [] };
+    if (ids.length > RUN_LIBRARY_IDS_MAX) return { kind: "ABSENT", reason_code: "RUN_LIBRARY_IDS_OVER_LIMIT" };
+    const query = ResearchRunLibraryQuerySchema.safeParse({ ids, limit: RUN_LIBRARY_IDS_MAX });
+    if (!query.success) return { kind: "REFUSED", status: 400, code: "RESEARCH_RUN_LIBRARY_INVALID", message: "Invalid Research run library query.", details: null };
+    try {
+      return { kind: "OK", status: 200, body: runLibraryFacts(await this.library.list(scope, query.data)) };
+    } catch (error) {
+      return upstreamRefusal(error);
+    }
+  }
+
+  /** S12-P2B (BR-14 consumer half): the newest Run Library page of one alpha (route parse, scope-only); candidates only, never a link. */
+  async runsOfAlpha(scope: ResearchScope, alphaId: string, limit: number): Promise<UpstreamResult<RunLibraryStatusFact[]>> {
+    if (!this.library) return { kind: "ABSENT", reason_code: "RUN_LIBRARY_NOT_BOUND" };
+    const query = ResearchRunLibraryQuerySchema.safeParse({ alpha: [alphaId], limit: Math.max(1, Math.min(limit, RUN_LIBRARY_IDS_MAX)) });
+    if (!query.success) return { kind: "REFUSED", status: 400, code: "RESEARCH_RUN_LIBRARY_INVALID", message: "Invalid Research run library query.", details: null };
+    try {
+      return { kind: "OK", status: 200, body: runLibraryFacts(await this.library.list(scope, query.data)) };
+    } catch (error) {
+      return upstreamRefusal(error);
+    }
+  }
+
+  /** S12-P2B (BR-72): Hub core digests, engine version and readiness, verbatim (no user, no methodology claims). */
+  async hubCore(scope: ResearchScope, runId: string): Promise<UpstreamResult<HubCoreFacts>> {
+    try {
+      const hub = await this.evidence.hub(scope, runId);
+      const core = hub.core;
+      return { kind: "OK", status: 200, body: {
+        run_id: hub.run_id, revision: hub.revision, readiness: hub.readiness, availability_state: hub.availability.state,
+        requested_spec_digest: core.requested_spec_digest, effective_spec_digest: core.effective_spec_digest, dataset_binding_digest: core.dataset_binding_digest,
+        manifest_digest: core.manifest_digest, source_transform_digest: core.source_transform_digest, engine_version: core.engine_version,
+        source_adapter_id: core.source_adapter_id,
+      } };
+    } catch (error) {
+      return upstreamRefusal(error);
+    }
+  }
 
   async preflight(user: PortalUser, scope: ResearchScope, requestedSpec: ResearchRequestedSpec, requestId: string): Promise<UpstreamResult<PreflightBody>> {
     const parsed = ResearchRequestedSpecSchema.safeParse(requestedSpec);

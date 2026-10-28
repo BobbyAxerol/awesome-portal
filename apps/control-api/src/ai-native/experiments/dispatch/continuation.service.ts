@@ -57,6 +57,7 @@ import {
 import { ContinuationNotApplicable, controlNotApplicable, gateError, nothingToDispatch } from "./dispatch.errors";
 import type { DispatchActor } from "./dispatcher.service";
 import { dispatchGateRefusal, readGateFacts } from "./gates";
+import { AiNativeBatchRunnerService } from "./batch-runner.service"; // S12-P2A
 
 const OPERATION: Extract<AiNativeOperationId, "aiNativeExperimentContinuationV1"> = "aiNativeExperimentContinuationV1";
 
@@ -67,6 +68,8 @@ export class AiNativeBatchContinuationService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: Partial<Pick<ControlApiConfig, "AI_NATIVE_BATCH_RUN_BUDGET">>,
     @Optional() @Inject(AiNativeExperimentsService) private readonly experiments: Pick<AiNativeExperimentsService, "invalidate" | "missingDependencyFlags"> | null = null,
+    /* S12-P2A (QF-04-14): the durable runner, kicked after a START commits (absent → the page-driven S11-B5 path only). */
+    @Optional() @Inject(AiNativeBatchRunnerService) private readonly runner: Pick<AiNativeBatchRunnerService, "kick"> | null = null,
   ) {}
 
   private budgetLimit(): number {
@@ -140,6 +143,7 @@ export class AiNativeBatchContinuationService {
       outcome = { replayed: true, sessionId: null };
     }
     if (outcome.sessionId) await this.experiments?.invalidate(actor, outcome.sessionId);
+    if (!outcome.replayed && body.action === "START") this.runner?.kick(); // S12-P2A: the runner steps without waiting for its next tick
     return { receipt: await this.receipt(actor, experimentId, outcome.replayed), replayed: outcome.replayed };
   }
 

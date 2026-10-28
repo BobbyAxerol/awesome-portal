@@ -155,6 +155,7 @@ import { AiNativeCommandDispatchController, AiNativeCommandsController } from ".
 import { AiNativeDispatcherService } from "./experiments/dispatch/dispatcher.service";
 import { FixtureRunAdmission } from "./experiments/dispatch/fixture-run-admission";
 import { RealRunAdmission } from "./experiments/dispatch/real-run-admission";
+import { AI_NATIVE_RUN_SETUP_PRODUCER, ResearchRouteRunSetupProducer } from "./experiments/run-setup.producer"; // S12-P2B (BR-64, BR-65)
 import { AiNativeCommandsService } from "./experiments/dispatch/reconcile.service";
 import { AI_NATIVE_RUN_ADMISSION, AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunAdmission } from "./experiments/dispatch/run-admission.port";
 // S6-B1 (ANX-06): batch routes 10–11, the batch flag guard and the default pacing port.
@@ -211,6 +212,8 @@ import {
   AI_NATIVE_PROVIDER_STORE,
 } from "./provider/provider.tokens";
 import { ValidatingBridge } from "./provider/validating-bridge";
+// S12 P3 (A2 §12.1, §12.5): the configured provider test adapter and the adapter-slot selection.
+import { AI_NATIVE_PROVIDER_TEST_ADAPTER, AI_NATIVE_PROVIDER_TEST_ADAPTER_PROVIDERS, providerAdapterFor } from "./provider-test-adapter";
 import { AI_NATIVE_MATERIALIZER_PROVIDERS } from "./provider/materialize"; // S8-B2 (DX-244): AI_NATIVE_CONTEXT_MATERIALIZER
 // S8-D1 (ANX-08): usage facts, pricing snapshot port, usage v2 read model, S8-6.
 import { AI_NATIVE_PRICING_SNAPSHOT_PROVIDER } from "./usage/pricing";
@@ -243,9 +246,21 @@ import { WorkspacesRepository } from "../repos/workspaces";
 // S11-F1 (01 Edit brief, 05 Compare with baseline, Context level): the brief routes, the baseline comparability read, the effort plan reader.
 import { AiNativeBriefController } from "./briefs/briefs.controller";
 import { AiNativeBriefsService } from "./briefs/briefs.service";
+// S12-P2B (A2 §13.7): server-side user preferences (per user, never a grant).
+import { AiNativePreferencesController } from "./preferences/preferences.controller";
+import { AiNativePreferencesService } from "./preferences/preferences.service";
+import { AI_NATIVE_PREFERENCES_STORE, AiNativePreferencesRepository } from "./preferences/preferences.store";
 import { AiNativeBaselineComparabilityController } from "./memory/baseline.controller";
 import { AiNativeBaselineComparabilityService } from "./memory/baseline.service";
 import { AI_NATIVE_EFFORT_PLAN, AiNativeEffortPlanReader } from "./context/effort-level";
+// S12-P2A (QF-04-14, QF-00-07): the durable batch continuation runner (store, actor resolver, service, status read) and the Loop Map summary.
+import { AiNativeBatchRunnerService } from "./experiments/dispatch/batch-runner.service";
+import { AI_NATIVE_RUNNER_ACTOR_RESOLVER, PortalUserRunnerActorResolver } from "./experiments/dispatch/runner-actor";
+import { AiNativeBatchRunnerController } from "./experiments/dispatch/runner.controller";
+import { AiNativeBatchRunnerRepository } from "./experiments/dispatch/runner.repository";
+import { AI_NATIVE_BATCH_RUNNER_STORE } from "./experiments/dispatch/runner.store";
+import { AiNativeLoopSummaryController } from "./loop/loop-summary.controller";
+import { AiNativeLoopSummaryService } from "./loop/loop-summary.service";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -277,7 +292,11 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S11-E1 controllers (the scope-only ops metrics read behind the module gate; values for the existing ADMIN role only).
   AiNativeOpsMetricsController,
   // S11-F1 controllers (the session brief behind context v1; the baseline comparability read behind the readout flag).
-  AiNativeBriefController, AiNativeBaselineComparabilityController];
+  AiNativeBriefController, AiNativeBaselineComparabilityController,
+  // S12-P2A controllers (the runner status behind the route 12 flags; the Loop Map summary behind the module gate).
+  AiNativeBatchRunnerController, AiNativeLoopSummaryController,
+  // S12-P2B controllers (the actor's own preferences behind the module gate).
+  AiNativePreferencesController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -287,13 +306,15 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_STORE, useExisting: AiNativeSessionRepository },
   {
     provide: AI_NATIVE_BRIDGE,
-    useFactory: (config: ControlApiConfig, /* S8-B1 (DX-234) */ adapter: AgentBridgePort | null = null): AgentBridgePort =>
-      providerBridge(config, adapter, // S8-B1 (DX-235): flag off → the S7 binding object itself
+    useFactory: (config: ControlApiConfig, /* S8-B1 (DX-234) */ adapter: AgentBridgePort | null = null,
+      /* S12 P3 (A2 §12.5) */ testAdapter: AgentBridgePort | null = null): AgentBridgePort =>
+      providerBridge(config, providerAdapterFor(config, adapter, testAdapter), // S8-B1 (DX-235): flag off → the S7 binding object itself
         config.FEATURE_AI_NATIVE === "true" && config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true"
           ? new FixtureBridge()
           : new UnavailableBridge()),
-    inject: [CONTROL_API_CONFIG, { token: AI_NATIVE_PROVIDER_ADAPTER, optional: true }],
+    inject: [CONTROL_API_CONFIG, { token: AI_NATIVE_PROVIDER_ADAPTER, optional: true }, { token: AI_NATIVE_PROVIDER_TEST_ADAPTER, optional: true } /* S12 P3 */],
   },
+  ...AI_NATIVE_PROVIDER_TEST_ADAPTER_PROVIDERS, // S12 P3 (A2 §12.1): the scripted test adapter, bound only in AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER.
   /* F2-07: ANX-01 resolves no pin against Research; a real resolver replaces this binding.
      S9-F12 (BR-29, F5-29, Q-10): FEATURE_AI_NATIVE_READOUT on → the reader-backed ReaderRefAccess (scope-only readers, no PortalUser);
      off → AdmitAllRefAccess, the S8 binding byte for byte (DX-271). */
@@ -458,6 +479,9 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
      stays unavailable until BR-14, the synchronous dispatcher re-binding AI_NATIVE_DISPATCHER (this later provider of
      the token wins over B1's NotStartedDispatcher), the command read and the reconcile / retry-dispatch service. */
   RealRunAdmission,
+  // S12-P2B (BR-64, BR-65): the Research setup route's own handler, called in process by the compile service (no copy).
+  ResearchRouteRunSetupProducer,
+  { provide: AI_NATIVE_RUN_SETUP_PRODUCER, useExisting: ResearchRouteRunSetupProducer },
   {
     provide: AI_NATIVE_RUN_ADMISSION,
     useFactory: (config: ControlApiConfig, real: RealRunAdmission): AiNativeRunAdmission =>
@@ -569,9 +593,22 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeOpsMetricsReadService, // S11-E1 (C3 leftover)
   // S11-F1: the session brief service, the baseline comparability read and the effort plan reader the snapshot takes optionally.
   AiNativeBriefsService,
+  // S12-P2B: user preferences (the PostgreSQL store over migration 180).
+  AiNativePreferencesRepository,
+  { provide: AI_NATIVE_PREFERENCES_STORE, useExisting: AiNativePreferencesRepository },
+  AiNativePreferencesService,
   AiNativeBaselineComparabilityService,
   AiNativeEffortPlanReader,
   { provide: AI_NATIVE_EFFORT_PLAN, useExisting: AiNativeEffortPlanReader },
+  /* S12-P2A (QF-04-14): the durable batch continuation runner. Its store (migration 171), the read-only resolver of the START's person
+     (`UsersRepository.findById`, never a fabricated user) and the service (starts its tick only when deployed; else NOT_DEPLOYED). */
+  AiNativeBatchRunnerRepository,
+  { provide: AI_NATIVE_BATCH_RUNNER_STORE, useExisting: AiNativeBatchRunnerRepository },
+  PortalUserRunnerActorResolver,
+  { provide: AI_NATIVE_RUNNER_ACTOR_RESOLVER, useExisting: PortalUserRunnerActorResolver },
+  AiNativeBatchRunnerService,
+  // S12-P2A (QF-00-07): the Loop Map summary.
+  AiNativeLoopSummaryService,
 ];
 
 /**

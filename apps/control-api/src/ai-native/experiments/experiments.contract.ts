@@ -241,6 +241,20 @@ export const AiNativeReuseVerificationSchema = z.object({
     alpha_version_id: z.string().min(1).max(191).nullable(),
     status: z.string().min(1).max(40).nullable(),
     readiness: z.string().min(1).max(40).nullable(),
+    /**
+     * S12-P2B (BR-72): present when the check read the authority scope-only (Run Library status + Hub core): the Hub's
+     * requested-spec digest, revision, engine version and data digests verbatim. The dataset snapshot of the reused run is
+     * never re-resolved against a fresh preflight (no manifest is created for a reuse): `snapshot` says so.
+     */
+    authority: z.object({
+      basis: z.literal("RUN_LIBRARY_STATUS_AND_HUB_CORE"),
+      hub_requested_spec_digest: z.string().min(1).max(160).nullable(),
+      hub_revision: z.string().min(1).max(200).nullable(),
+      engine_version: z.string().min(1).max(40).nullable(),
+      dataset_binding_digest: z.string().min(1).max(160).nullable(),
+      manifest_digest: z.string().min(1).max(160).nullable(),
+      snapshot: z.literal("NOT_RE_RESOLVED"),
+    }).strict().optional(),
   }).strict(),
   checked_at_utc_ms: UtcMsSchema,
 }).strict();
@@ -583,6 +597,12 @@ export const AiNativeReconcileReceiptSchema = z.object({
   run_id: AiNativeQuantbtRunIdSchema.nullable(),
   reason_code: z.string().min(1).max(160).nullable(),
   at_utc_ms: UtcMsSchema,
+  /**
+   * S12-P2B (BR-14 consumer half): runs the reconcile found that match the node's requested spec and AlphaVersion,
+   * created after the first send (Run Library page + requested spec, scope-only). Unproven: the answer stays UNKNOWN and
+   * none is linked; present only when such a scan ran (an empty list = scanned, nothing matched).
+   */
+  candidate_run_ids: z.array(AiNativeQuantbtRunIdSchema).max(8).optional(),
 }).strict();
 
 /** DX-150: evidence readiness of the linked run, derived from the native fields (shown verbatim beside it). */
@@ -1139,3 +1159,53 @@ export type AiNativeBatchContinuationState = z.infer<typeof AiNativeBatchContinu
 export type AiNativeBatchContinuation = z.infer<typeof AiNativeBatchContinuationSchema>;
 export type AiNativeBatchContinuationRequest = z.infer<typeof AiNativeBatchContinuationRequestSchema>;
 export type AiNativeBatchContinuationReceipt = z.infer<typeof AiNativeBatchContinuationReceiptSchema>;
+
+// ------------------------------------------------------------------ S12-P2A (QF-04-14, QE-T036, A2 §9.6)
+
+/*
+ * The durable batch continuation runner's projection: consent, execution and
+ * runner presence are three separate axes (A2 §9.6). Consent ACTIVE never
+ * claims the backend is running; only `runner_presence` says whether a runner
+ * process is heartbeating. Mapping rules: `runner.logic.ts` header.
+ */
+export const AiNativeBatchConsentStateSchema = z.enum(["NONE", "ACTIVE", "STOPPED", "EXPIRED", "REVOKED"]);
+export const AiNativeBatchExecutionStateSchema = z.enum(["IDLE", "STEPPING", "WAITING_RESOURCE", "WAITING_APPROVAL", "DONE", "FAILED"]);
+export const AiNativeBatchRunnerPresenceStateSchema = z.enum(["PRESENT", "ABSENT", "NOT_DEPLOYED"]);
+export const AiNativeBatchRunnerDriverSchema = z.enum(["BACKEND_RUNNER", "PAGE_FALLBACK", "NONE"]);
+export const AiNativeBatchRunnerStepOutcomeSchema = z.enum(["STEPPED", "REPLAYED", "DEFERRED", "HELD", "STOPPED", "DONE", "REFUSED", "ACTOR_INELIGIBLE", "LEASE_LOST"]);
+export const AiNativeBatchRunnerPresenceSchema = z.object({
+  state: AiNativeBatchRunnerPresenceStateSchema,
+  /** The newest heartbeat of a live runner (PRESENT, or ABSENT when stale); null when NOT_DEPLOYED or never seen. */
+  heartbeat_at_utc_ms: UtcMsSchema.nullable(),
+  /** NOT_DEPLOYED: RUNNER_FLAGS_OFF / RUNNER_DEPENDENCY_REQUIRED / RUNNER_ACTOR_RESOLVER_ABSENT; ABSENT: RUNNER_HEARTBEAT_STALE / RUNNER_NEVER_SEEN; null when PRESENT. */
+  reason_code: z.string().min(1).max(160).nullable(),
+}).strict();
+export const AiNativeBatchRunnerLastStepSchema = z.object({
+  at_utc_ms: UtcMsSchema,
+  outcome: AiNativeBatchRunnerStepOutcomeSchema,
+  reason_code: z.string().min(1).max(160).nullable(),
+  node_id: AiNativePlanNodeIdSchema.nullable(),
+}).strict();
+export const AiNativeBatchRunnerStatusSchema = z.object({
+  schema_version: z.literal("ai_native.batch_runner_status.v1"),
+  experiment_id: AiNativeExperimentIdSchema,
+  /** The S11-B5 continuation of the head, unchanged; null when the head is absent or not a batch. */
+  continuation: AiNativeBatchContinuationSchema.nullable(),
+  consent_state: AiNativeBatchConsentStateSchema,
+  consent_reason_code: z.string().min(1).max(160).nullable(),
+  execution_state: AiNativeBatchExecutionStateSchema,
+  execution_reason_code: z.string().min(1).max(160).nullable(),
+  runner_presence: AiNativeBatchRunnerPresenceSchema,
+  /** BACKEND_RUNNER: the runner steps (page must not); PAGE_FALLBACK: only a page that holds the session can step (not durable); NONE: nothing to step. */
+  driver: AiNativeBatchRunnerDriverSchema,
+  /** The runner's last attempt on this continuation, or null. */
+  last_step: AiNativeBatchRunnerLastStepSchema.nullable(),
+  as_of_utc_ms: UtcMsSchema,
+}).strict();
+export const AiNativeExperimentContinuationRunnerGetV1RequestSchema = z.object({}).strict();
+export const AiNativeExperimentContinuationRunnerGetV1ResponseSchema = AiNativeBatchRunnerStatusSchema;
+export type AiNativeBatchConsentState = z.infer<typeof AiNativeBatchConsentStateSchema>;
+export type AiNativeBatchExecutionState = z.infer<typeof AiNativeBatchExecutionStateSchema>;
+export type AiNativeBatchRunnerPresence = z.infer<typeof AiNativeBatchRunnerPresenceSchema>;
+export type AiNativeBatchRunnerStatus = z.infer<typeof AiNativeBatchRunnerStatusSchema>;
+// end S12-P2A

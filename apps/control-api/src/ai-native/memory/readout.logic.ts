@@ -386,3 +386,67 @@ export function reviewScopeKey(scope: { experiment_id: string | null; node_id: s
   if (scope.experiment_id) return `experiment:${scope.experiment_id}${scope.node_id ? `/node:${scope.node_id}` : ""}`;
   return `runs:${[...scope.run_ids].sort().join(",")}`;
 }
+
+// ------------------------------------------------------------- S12-P2B (BR-89, BR-81)
+
+/** S12-P2B: live facts of the scope's runs, read after the readout unit from the run authority (scope-only, never a PortalUser). */
+export interface NativeRunFacts {
+  /** Run Library status per run (durable lifecycle rows only); a run missing here was not readable. */
+  statuses: ReadonlyMap<string, string>;
+  /** Hub availability per run (`availability.state`, `readiness`); a run missing here was not readable. */
+  evidence: ReadonlyMap<string, { state: string; readiness: string }>;
+}
+
+const NATIVE_ISSUE_OF: Readonly<Record<string, string>> = Object.freeze({
+  FAILED: "NATIVE_RUN_FAILED",
+  CANCELLED: "NATIVE_RUN_CANCELLED",
+  RECOVERY_REQUIRED: "NATIVE_RUN_RECOVERY_REQUIRED",
+});
+
+/**
+ * S12-P2B (BR-89, BR-81): the EXECUTION and EVIDENCE rows with what the run authority says now. The stored-fact rows
+ * stay the base; only these refinements are possible:
+ * - EXECUTION `NOT_EVALUATED · NODES_ADMITTED`: the admitted new runs' Run Library status → ISSUE for a FAILED /
+ *   CANCELLED / RECOVERY_REQUIRED run (even when another run is unreadable), OK only when every admitted run reads
+ *   COMPLETED, NOT_EVALUATED `NATIVE_RUNS_IN_PROGRESS` otherwise; an unreadable run without a known failure leaves the row
+ *   as it was (`NATIVE_STATUS_NOT_READ`). Reused runs are not execution of this plan and are not read.
+ * - EVIDENCE `NOT_EVALUATED · EVIDENCE_NOT_READ` or `ISSUE · EVIDENCE_PENDING`: when the Hub reports every scoped run
+ *   AVAILABLE and COMPLETE, the basis gains `EVIDENCE_READY_AT_AUTHORITY` (evidence ready → read and review); the status
+ *   is unchanged, because the readout's evidence rule counts persisted reads only.
+ * Every other row is returned as it was. Nothing here is stored.
+ */
+export function withNativeRunFacts(readout: AiNativeReadout, facts: NativeRunFacts): AiNativeReadout {
+  const nodes = "nodes" in readout.ran ? readout.ran.nodes : [];
+  const diagnosis = readout.diagnosis.map((row): AiNativeDiagnosisRow => {
+    if (row.check === "EXECUTION" && row.status === "NOT_EVALUATED" && row.basis.includes("NODES_ADMITTED")) {
+      const admitted = nodes.filter((node) => row.refs.includes(node.node_key) && node.run_id !== null && node.link_kind === "NEW");
+      if (admitted.length === 0) return row;
+      const issues = new Map<string, string[]>();
+      let unreadable = false;
+      let completed = 0;
+      for (const node of admitted) {
+        const status = facts.statuses.get(node.run_id as string);
+        if (status === undefined) { unreadable = true; continue; }
+        const issue = NATIVE_ISSUE_OF[status];
+        if (issue) issues.set(issue, [...(issues.get(issue) ?? []), node.node_key]);
+        else if (status === "COMPLETED") completed += 1;
+      }
+      if (issues.size > 0) {
+        return { check: "EXECUTION", status: "ISSUE", basis: [...issues.keys(), "RUN_LIBRARY_STATUS"].slice(0, 4), refs: [...issues.values()].flat().slice(0, 8) };
+      }
+      if (unreadable) return row;
+      return completed === admitted.length
+        ? { check: "EXECUTION", status: "OK", basis: ["NATIVE_RUNS_COMPLETED", "RUN_LIBRARY_STATUS"], refs: admitted.map((node) => node.node_key).slice(0, 8) }
+        : { check: "EXECUTION", status: "NOT_EVALUATED", basis: ["NATIVE_RUNS_IN_PROGRESS", "RUN_LIBRARY_STATUS"], refs: admitted.map((node) => node.node_key).slice(0, 8) };
+    }
+    if (row.check === "EVIDENCE" && (row.basis.includes("EVIDENCE_NOT_READ") || row.basis.includes("EVIDENCE_PENDING")) && readout.scope.run_ids.length > 0) {
+      const ready = readout.scope.run_ids.every((runId) => {
+        const live = facts.evidence.get(runId);
+        return live !== undefined && live.state === "AVAILABLE" && live.readiness === "COMPLETE";
+      });
+      return ready && !row.basis.includes("EVIDENCE_READY_AT_AUTHORITY") ? { ...row, basis: [...row.basis, "EVIDENCE_READY_AT_AUTHORITY"].slice(0, 4) } : row;
+    }
+    return row;
+  });
+  return { ...readout, diagnosis };
+}

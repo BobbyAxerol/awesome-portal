@@ -39,6 +39,7 @@ import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, 
 // S11-B4 (BR-85, BR-112; migration 161)
 import type { BranchRow, EvaluationScopeRow } from "./session.store";
 import type { BriefRevisionRow } from "./session.store"; // S11-F1 (migration 167)
+import type { SteerNoteRow } from "./session.store"; // S12-P2A (migration 171)
 // S11-E1 (C3 leftover): the db_write_rate counter.
 import { countWriteStatements, recordCommittedWrites } from "./metrics/db-writes";
 
@@ -528,8 +529,57 @@ export class AiNativeSessionRepository implements AiNativeStore {
         const result = await client.query(`SELECT * FROM ${BRIEFS_TABLE} WHERE session_id = $1 ORDER BY seq DESC LIMIT $2`, [sessionId, limit]);
         return result.rows.map((row: Record<string, unknown>) => briefFromDb(row));
       },
+
+      // S12-P2A (QF-SH-06..08, QF-00-07; migration 171)
+      latestControlCheckpoint: (taskId) =>
+        one(`SELECT * FROM ${T.checkpoints} WHERE task_id = $1 AND kind = 'CONTROL' ORDER BY created_at DESC, checkpoint_id DESC LIMIT 1`, [taskId]),
+      insertSteerNote: async (row) => {
+        await client.query(
+          `INSERT INTO ${STEER_NOTES_TABLE} (steer_id, session_id, task_id, note, note_digest, actor_user_id, created_at_utc_ms, delivered_attempt_id, delivered_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, NULL)`,
+          [row.steer_id, row.session_id, row.task_id, row.note, row.note_digest, row.actor_user_id, row.created_at_utc_ms]);
+      },
+      pendingSteerNotes: async (sessionId, limit) =>
+        (await client.query(`SELECT * FROM ${STEER_NOTES_TABLE} WHERE session_id = $1 AND delivered_attempt_id IS NULL
+                              ORDER BY created_at_utc_ms, steer_id LIMIT $2`, [sessionId, limit])).rows.map((row: Record<string, unknown>) => steerFromDb(row)),
+      markSteerNotesDelivered: async (steerIds, attemptId, atUtcMs) => {
+        if (steerIds.length === 0) return;
+        await client.query(`UPDATE ${STEER_NOTES_TABLE} SET delivered_attempt_id = $2, delivered_at_utc_ms = $3 WHERE steer_id = ANY($1::text[]) AND delivered_attempt_id IS NULL`,
+          [[...steerIds], attemptId, atUtcMs]);
+      },
+      loopSessionCounts: async (workspaceId, actorUserId) => {
+        const row = await one<Record<string, unknown>>(
+          `WITH own AS (SELECT session_id, status FROM ${T.sessions} WHERE workspace_id = $1 AND owner_user_id = $2),
+                latest AS (SELECT DISTINCT ON (t.session_id) t.session_id, t.state, t.state_reason
+                             FROM ${T.tasks} t JOIN own o ON o.session_id = t.session_id AND o.status = 'ACTIVE'
+                            ORDER BY t.session_id, t.created_at DESC, t.task_id DESC)
+           SELECT (SELECT count(*) FROM own) AS sessions_total,
+                  (SELECT count(*) FROM own WHERE status = 'ACTIVE') AS sessions_active,
+                  (SELECT count(*) FROM ${T.interactions} i JOIN own o ON o.session_id = i.session_id
+                    WHERE i.status = 'AWAITING_USER' AND i.kind = 'APPROVAL') AS analysis_approvals,
+                  (SELECT count(*) FROM ${T.interactions} i JOIN own o ON o.session_id = i.session_id
+                    WHERE i.status = 'AWAITING_USER' AND i.kind <> 'APPROVAL') AS needs_action,
+                  (SELECT count(*) FROM latest WHERE state = 'FAILED') AS failed,
+                  (SELECT count(*) FROM latest WHERE state = 'STOPPED' AND state_reason = 'INTERACTION_EXPIRED') AS expired`,
+          [workspaceId, actorUserId]);
+        const n = (key: string) => Number(row?.[key] ?? 0);
+        return { sessions_total: n("sessions_total"), sessions_active: n("sessions_active"), analysis_approvals: n("analysis_approvals"),
+          needs_action: n("needs_action"), failed: n("failed"), expired: n("expired") };
+      },
     };
   }
+}
+
+/** S12-P2A: migration 171 STEER notes (code constant, never a caller value). */
+const STEER_NOTES_TABLE = "ai_native.task_steer_notes";
+
+function steerFromDb(row: Record<string, unknown>): SteerNoteRow {
+  return {
+    steer_id: String(row.steer_id), session_id: String(row.session_id), task_id: String(row.task_id), note: String(row.note), note_digest: String(row.note_digest),
+    actor_user_id: String(row.actor_user_id), created_at_utc_ms: Number(row.created_at_utc_ms),
+    delivered_attempt_id: row.delivered_attempt_id === null || row.delivered_attempt_id === undefined ? null : String(row.delivered_attempt_id),
+    delivered_at_utc_ms: row.delivered_at_utc_ms === null || row.delivered_at_utc_ms === undefined ? null : Number(row.delivered_at_utc_ms),
+  };
 }
 
 /** S11-B4: migration 161 tables (code constants, never a caller value). */

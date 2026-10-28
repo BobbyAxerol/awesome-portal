@@ -373,6 +373,10 @@ const EnvSchema = z.object({
   // S11-K2 (A: 5.5): a question card (clarification, suggestion, analysis approval) left AWAITING_USER this long expires: status EXPIRED, its
   // task STOPPED (INTERACTION_EXPIRED), no answer recorded, nothing granted. Swept on the turn worker tick and re-checked on reply. 0 = no expiry.
   AI_NATIVE_INTERACTION_TTL_MS: z.coerce.number().int().min(0).max(2_678_400_000).default(86_400_000),
+  // S12 P3 (A2 §12.1, §12.5): what fills the provider adapter slot behind the validating boundary while FEATURE_AI_NATIVE_PROVIDER_ADAPTER is on.
+  // NATIVE (default) = the native adapter module's registration (none → typed PROVIDER_ADAPTER_NOT_REGISTERED); TEST_ADAPTER = the scripted
+  // test adapter (inference replaced, no egress; boot-refused without the adapter flag, in paper / live and with an egress policy set).
+  AI_NATIVE_PROVIDER_ADAPTER_MODE: z.enum(["NATIVE", "TEST_ADAPTER"]).default("NATIVE"),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -650,6 +654,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   }
   if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true" && config.FEATURE_AI_NATIVE_PROVIDER !== "true") {
     throw new Error("FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true requires FEATURE_AI_NATIVE_PROVIDER=true");
+  }
+  // S12 P3 (A2 §12.1, QE-T076): the test adapter mode rides the adapter slot, never in a paper / live deployment, never with an egress policy.
+  if (config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER") {
+    if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER !== "true") {
+      throw new Error("AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER requires FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true");
+    }
+    if (config.PORTAL_ENV === "paper" || config.PORTAL_ENV === "live") {
+      throw new Error(`AI_NATIVE_TEST_ADAPTER_NOT_ALLOWED: AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER is refused in PORTAL_ENV=${config.PORTAL_ENV}`);
+    }
+    if (config.AI_NATIVE_EGRESS_POLICY !== "") {
+      throw new Error("AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY_SET: AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER needs AI_NATIVE_EGRESS_POLICY empty (no egress)");
+    }
   }
   if (config.EXECUTION_DATABASE_URL) {
     const core = new URL(config.DATABASE_URL), domain = new URL(config.EXECUTION_DATABASE_URL);

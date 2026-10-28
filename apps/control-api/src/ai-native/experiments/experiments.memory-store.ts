@@ -48,9 +48,11 @@ import {
   type RunCancelRow,
   type ViewSelectionRow,
   type BatchContinuationRow, // S11-B5
+  type LoopExperimentCounts, // S12-P2A
 } from "./experiments.store";
+import type { RunnerInstanceRow, RunnerLeaseRow } from "./dispatch/runner.store"; // S12-P2A
 
-interface ExperimentsMemoryState {
+export interface ExperimentsMemoryState {
   members: string[];
   sessions: Record<string, ExperimentSessionFacts>;
   experiments: ExperimentRow[];
@@ -76,6 +78,11 @@ interface ExperimentsMemoryState {
   selections?: ViewSelectionRow[];
   // S11-B5 (BR-76, migration 162): batch continuation rows (append-only).
   continuations?: BatchContinuationRow[];
+  // S12-P2A (QF-04-14, migration 171): batch runner instances and per-experiment leases (`runner.memory-store.ts` writes them).
+  runnerInstances?: RunnerInstanceRow[];
+  runnerLeases?: RunnerLeaseRow[];
+  // S12-P2A (QF-00-07): run status observations a test records (command id → terminal?), the repository's `run_status_observations`.
+  runObservations?: Record<string, boolean>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -110,6 +117,26 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
 
   addSession(facts: ExperimentSessionFacts): void {
     this.state.sessions[facts.session_id] = { ...facts };
+  }
+
+  /**
+   * S12-P2A: run `work` on the state inside the same unit queue as `withActor` (rolled back on a throw), for the runner memory store;
+   * never reachable from a route.
+   */
+  exclusive<T>(work: (state: ExperimentsMemoryState) => T | Promise<T>): Promise<T> {
+    const unit = async () => {
+      const saved = clone(this.state);
+      try {
+        return await work(this.state);
+      } catch (error) {
+        if (!this.concurrent) this.state = saved;
+        throw error;
+      }
+    };
+    if (this.concurrent) return unit();
+    const run = this.queue.then(unit);
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   withActor<T>(scope: { actorUserId: string; workspaceId: string }, _mode: "read" | "write", work: (tx: AiNativeExperimentsTx) => Promise<T>): Promise<T> {
@@ -412,6 +439,53 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
       },
       continuationsOfExperiment: async (experimentId, limit) =>
         clone((s().continuations ?? []).filter((row) => row.experiment_id === experimentId).sort((left, right) => right.seq - left.seq).slice(0, limit)),
+
+      // ------------------------------------------------------------ S12-P2A (migration 171)
+      runnerLeaseHolds: async (experimentId, runnerId, token, nowUtcMs) =>
+        (s().runnerLeases ?? []).some((row) => row.experiment_id === experimentId && row.runner_id === runnerId && row.fencing_token === token
+          && row.lease_expires_at_utc_ms > nowUtcMs),
+      loopExperimentCounts: async (workspaceId, actorUserId, nowUtcMs) => loopCountsOf(s(), workspaceId, actorUserId, nowUtcMs, latestState),
     };
   }
+}
+
+/**
+ * S12-P2A (QF-00-07): the actor's experiment counts over the memory state, the same definitions as the repository's SQL
+ * (`loop/loop-summary.service.ts` header): own approvals / experiments only, head revisions for failed / expired / plans ready.
+ */
+function loopCountsOf(state: ExperimentsMemoryState, workspaceId: string, actorUserId: string, nowUtcMs: number,
+  latestState: (commandId: string) => CommandStateRow | null): LoopExperimentCounts {
+  const counts: LoopExperimentCounts = { experiment_nodes: 0, experiment_nodes_unobserved: 0, plans_ready: 0, failed: 0, expired: 0, needs_action: 0 };
+  const heads = new Map<string, PlanRevisionRow>();
+  for (const revision of state.revisions) {
+    if (revision.workspace_id !== workspaceId) continue;
+    const head = heads.get(revision.experiment_id);
+    if (!head || revision.seq > head.seq) heads.set(revision.experiment_id, revision);
+  }
+  const headIds = new Set([...heads.values()].map((row) => row.plan_revision_id));
+  const own = state.approvals.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId);
+  const ownIds = new Set(own.map((row) => row.approval_id));
+  const observed = state.runObservations ?? {};
+  for (const command of state.commands) {
+    if (!ownIds.has(command.approval_id)) continue;
+    const latest = latestState(command.command_id);
+    const approval = own.find((row) => row.approval_id === command.approval_id)!;
+    if (latest?.state === "DISPATCHING") counts.experiment_nodes += 1;
+    if (latest?.state === "ADMITTED" && observed[command.command_id] !== true) {
+      counts.experiment_nodes += 1;
+      if (!(command.command_id in observed)) counts.experiment_nodes_unobserved += 1;
+    }
+    if (latest?.state === "OUTCOME_UNKNOWN") counts.needs_action += 1;
+    if ((latest?.state === "FAILED_BEFORE_ADMISSION" || latest?.state === "RUN_LINK_MISMATCH") && headIds.has(approval.plan_revision_id)) counts.failed += 1;
+  }
+  for (const head of heads.values()) {
+    const experiment = state.experiments.find((row) => row.experiment_id === head.experiment_id);
+    if (!experiment || experiment.owner_user_id !== actorUserId) continue;
+    const approval = state.approvals.find((row) => row.plan_revision_id === head.plan_revision_id) ?? null;
+    if (head.compilation_status === "READY_TO_APPROVE" && approval === null) counts.plans_ready += 1;
+    if (approval && approval.actor_user_id === actorUserId && approval.expires_at_utc_ms <= nowUtcMs
+      && !state.revocations.some((row) => row.approval_id === approval.approval_id)
+      && approval.node_ids.some((nodeId) => !state.commands.some((command) => command.node_id === nodeId))) counts.expired += 1;
+  }
+  return counts;
 }

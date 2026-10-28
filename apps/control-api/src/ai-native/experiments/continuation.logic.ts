@@ -7,10 +7,12 @@
  * dispatches: the browser page that holds the user session asks route 12 for
  * each next node (`continuation_id` in the body), and route 12 re-checks this
  * derivation under the experiment lock (DX-304) before it mints or leases a
- * command. The continuation never holds a Portal user, never runs while no
- * page drives it (Q-02: no background executor), never re-dispatches an
- * OUTCOME_UNKNOWN node and never goes around the canonical client intent of
- * a node (each node keeps its own `ainl.<cmd>` key).
+ * command. The continuation never holds a Portal user, never re-dispatches
+ * an OUTCOME_UNKNOWN node and never goes around the canonical client intent
+ * of a node (each node keeps its own `ainl.<cmd>` key). S12-P2A (QF-04-14):
+ * a durable backend runner (`dispatch/batch-runner.service.ts`) now sends the
+ * same route-12 step with the same key while no page is open; the page path
+ * stays the labelled fallback (S11-B5 said: no background executor, Q-02).
  *
  * Order of the rules (the first that applies wins):
  * 1. no row → NONE; the newest row a STOP → STOPPED with its reason;

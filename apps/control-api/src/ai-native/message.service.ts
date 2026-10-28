@@ -68,6 +68,8 @@ import type {
   AiNativeEvent,
   AiNativeInteraction,
   AiNativeInteractionAnswer,
+  AiNativeInteractionCancelRequest, // S12-P2A
+  AiNativeInteractionCancelResult, // S12-P2A
   AiNativeInteractionReplyRequest,
   AiNativeInteractionReplyResult,
   AiNativeMessageSendRequest,
@@ -78,6 +80,8 @@ import type {
 } from "./session.contract";
 import type { AiNativeActor } from "./session.service";
 import type { AiNativeStore, AiNativeTx, AttemptRow, EventDraft, TaskRow } from "./session.store";
+import { markSteerNotesOf } from "./steer-notes"; // S12-P2A (QF-SH-07)
+import { sha256Digest } from "./context/canonical"; // S12-P2A
 
 const BUSY_STATES = new Set(["RUNNING", "WAITING_APPROVAL", "WAITING_RESOURCE", "PAUSED"]);
 const TERMINAL_TASK_STATES = new Set(["STOPPED", "COMPLETED", "FAILED"]);
@@ -86,6 +90,8 @@ const RETRYABLE_ATTEMPT_STATUSES = new Set(["FAILED", "CANCELLED"]);
 /** Task states a retry is accepted from, the same set the affordance offers `turns.retry` in (DX-52, DX-54). */
 const RETRYABLE_TASK_STATES = new Set(["WAITING_INPUT", "STOPPED"]);
 const MAXIMUM_ATTEMPT_ORDINAL = 1_000;
+/** S12-P2A (QF-SH-07): task states a STEER note is accepted in (a note for the next model attempt; no side effect). */
+const STEERABLE_TASK_STATES = new Set(["RUNNING", "PAUSED", "WAITING_INPUT"]);
 
 const NOT_AVAILABLE_IN_ANX01: Record<Exclude<AiNativeTaskControlRequest["control"], "STOP">, string> = {
   PAUSE: "PAUSE_NO_DISPATCH_IN_SCOPE",
@@ -299,6 +305,7 @@ export class AiNativeMessageService {
         } : {}),
       };
       await tx.insertAttempt(attempt);
+      if (prepared) await markSteerNotesOf(tx, attempt, now); // S12-P2A (QF-SH-07): a recompiled retry carries the pending STEER notes
       if (unit && prepared && this.planner) {
         await this.planner.commit(unit, prepared, { session, taskId: task.task_id, turnId: agentTurn.turn_id, attemptId, now });
       }
@@ -349,15 +356,24 @@ export class AiNativeMessageService {
       const prior = await priorReceipt(tx, session.workspace_id, request.idempotency_key, operationId, digest);
       if (prior) {
         return { result: { ...(prior as AiNativeTaskControlResult), replayed: true }, events: [] as AiNativeEvent[], stopAttempt: null as string | null, sessionId: session.session_id,
-          /* S10-B1 */ stopped: null as { workspaceId: string } | null };
+          /* S10-B1 */ stopped: null as { workspaceId: string } | null, rescheduled: false };
       }
       const task = (await tx.getTask(taskId)) as TaskRow;
       const now = this.clock.now();
       let applied = false;
       let reason: string | null = null;
       let stopAttempt: string | null = null;
+      let rescheduled = false; // S12-P2A: a RESUME re-queued the held step
       const drafts: EventDraft[] = [];
-      if (request.control !== "STOP") {
+      // S12-P2A (QF-SH-06..08): PAUSE / RESUME / STEER applied (rules in `taskControlOf`); a store without the 171 methods keeps the S11 refusals.
+      const applies = request.control === "PAUSE" || request.control === "RESUME" || request.control === "STEER";
+      if (applies && tx.latestControlCheckpoint && tx.insertSteerNote) {
+        const outcome = await this.applyTaskControl(tx, session.session_id, task, request, actor.actorUserId, now);
+        applied = outcome.applied;
+        reason = outcome.reason;
+        drafts.push(...outcome.drafts);
+        rescheduled = outcome.rescheduled;
+      } else if (request.control !== "STOP") {
         reason = NOT_AVAILABLE_IN_ANX01[request.control];
         // S11-C2 (B4-F15-04): with research branches on, BRANCH points at the one branch write path; nothing is applied here.
         if (request.control === "BRANCH" && this.config.FEATURE_AI_NATIVE_BRANCHES === "true" && this.config.FEATURE_AI_NATIVE_CONTEXT_V1 === "true") {
@@ -401,9 +417,10 @@ export class AiNativeMessageService {
       await audit(tx, { workspace_id: session.workspace_id, actor_user_id: actor.actorUserId, operation_id: operationId,
         effect_class: "TASK_CONTROL", target_ref: taskId, outcome: applied ? "APPLIED" : "NOT_APPLIED", reason_code: reason, at: now });
       return { result, events: appended.map(toPublicEvent), stopAttempt, sessionId: session.session_id,
-        /* S10-B1 */ stopped: applied ? { workspaceId: session.workspace_id } : null };
+        /* S10-B1 */ stopped: applied && request.control === "STOP" ? { workspaceId: session.workspace_id } : null, rescheduled };
     });
     this.fanout.publish(outcome.sessionId, outcome.events);
+    if ("rescheduled" in outcome && outcome.rescheduled) this.worker.kick(); // S12-P2A (QF-SH-08)
     // The model attempt only. A QuantBT run is never touched by Stop (DX-05).
     if (outcome.stopAttempt) await this.gateway.stop(outcome.stopAttempt);
     // S10-B1 (BR-43, DX-294): the task's live analyses (never a QuantBT run); best effort, the STOP answer is unchanged.
@@ -546,6 +563,148 @@ export class AiNativeMessageService {
     return outcome.result as AiNativeInteractionReplyResult; // S11-K2: null only on the expired path, which threw above
   }
 
+  /**
+   * S12-P2A (QF-SH-06..08, A2 §12.2 Control) · PAUSE / RESUME / STEER inside the control unit (the session row is locked):
+   * - PAUSE from RUNNING: the task → PAUSED (`USER_PAUSE`) with a CONTROL checkpoint `REQUESTED`. The model step in flight finishes;
+   *   the gateway holds at its next safe point (before tool results go back to the model, or before an attempt starts) with a
+   *   CONTROL checkpoint `HELD`. A step that completes still completes the task (nothing was left to hold).
+   * - RESUME from PAUSED: the task → RUNNING (`USER_RESUME`); when the newest CONTROL checkpoint is the HELD one of the latest,
+   *   still open attempt, its step is queued again (same attempt, same tool receipts; nothing re-runs); otherwise the live step
+   *   simply continues at its safe point. A CONTROL checkpoint `APPLIED` records it.
+   * - STEER (RUNNING, PAUSED, WAITING_INPUT; a note required): the note is stored for the next attempt of the session
+   *   (`steer-notes.ts`); no state change, no event, no side effect.
+   * A refusal is `applied: false` with its reason (`TASK_ALREADY_TERMINAL`, `TASK_NOT_RUNNING`, `TASK_NOT_PAUSED`,
+   * `STEER_NOTE_REQUIRED`, `TASK_NOT_STEERABLE`); nothing is written but the receipt and the audit row.
+   */
+  private async applyTaskControl(tx: AiNativeTx, sessionId: string, task: TaskRow, request: AiNativeTaskControlRequest, actorUserId: string, now: number)
+    : Promise<{ applied: boolean; reason: string | null; drafts: EventDraft[]; rescheduled: boolean }> {
+    const refused = (reason: string) => ({ applied: false, reason, drafts: [] as EventDraft[], rescheduled: false });
+    if (TERMINAL_TASK_STATES.has(task.state)) return refused("TASK_ALREADY_TERMINAL");
+    const agentTurn = await tx.agentTurnOfTask(task.task_id);
+    const attempt = await tx.latestAttemptOfTask(task.task_id);
+    const envelope = { task_id: task.task_id, turn_id: agentTurn?.turn_id ?? null, attempt_id: attempt?.attempt_id ?? null };
+    const record = async (payload: Record<string, unknown>) => {
+      if (!agentTurn) return;
+      await tx.insertCheckpoint({ checkpoint_id: newAiNativeId("chk"), task_id: task.task_id, turn_id: agentTurn.turn_id, attempt_id: attempt?.attempt_id ?? null,
+        kind: "CONTROL", tool_call_id: null, payload, created_at: now });
+    };
+    const moved = (from: string, to: string, reason: string): EventDraft =>
+      ({ ...envelope, type: "task.state_changed", payload: { task_id: task.task_id, from, to, reason_code: reason } });
+    if (request.control === "PAUSE") {
+      if (task.state !== "RUNNING") return refused("TASK_NOT_RUNNING");
+      await tx.updateTask(task.task_id, { state: "PAUSED", state_reason: "USER_PAUSE", updated_at: now });
+      await record({ control: "PAUSE", phase: "REQUESTED", effect: "NEXT_STEP_HELD", note_present: request.note !== undefined });
+      return { applied: true, reason: null, drafts: [moved("RUNNING", "PAUSED", "USER_PAUSE")], rescheduled: false };
+    }
+    if (request.control === "RESUME") {
+      if (task.state !== "PAUSED") return refused("TASK_NOT_PAUSED");
+      const latest = await tx.latestControlCheckpoint!(task.task_id);
+      const open = attempt !== null && !["COMPLETED", "FAILED", "CANCELLED"].includes(attempt.status);
+      const held = latest !== null && latest.payload.phase === "HELD" && open && latest.attempt_id === attempt!.attempt_id ? latest : null;
+      await tx.updateTask(task.task_id, { state: "RUNNING", state_reason: "USER_RESUME", updated_at: now });
+      if (held) {
+        const continueInteraction = held.payload.resume === "TURN_CONTINUE_INTERACTION" && typeof held.payload.interaction_id === "string";
+        await tx.insertOutbox({ outbox_id: newAiNativeId("obx"), session_id: sessionId, kind: continueInteraction ? "TURN_CONTINUE_INTERACTION" : "TURN_START",
+          payload: continueInteraction ? { attempt_id: attempt!.attempt_id, interaction_id: held.payload.interaction_id } : { attempt_id: attempt!.attempt_id },
+          created_at: now, claimed_at: null, acked_at: null });
+      }
+      await record({ control: "RESUME", phase: "APPLIED", rescheduled: held !== null, held_checkpoint_id: held?.checkpoint_id ?? null,
+        held_tool_results: Array.isArray(held?.payload.held_tool_results) ? held!.payload.held_tool_results : [] });
+      return { applied: true, reason: null, drafts: [moved("PAUSED", "RUNNING", "USER_RESUME")], rescheduled: held !== null };
+    }
+    // STEER
+    if (request.note === undefined) return refused("STEER_NOTE_REQUIRED");
+    if (!STEERABLE_TASK_STATES.has(task.state)) return refused("TASK_NOT_STEERABLE");
+    await tx.insertSteerNote!({ steer_id: newAiNativeId("stn"), session_id: sessionId, task_id: task.task_id, note: request.note, note_digest: sha256Digest(request.note),
+      actor_user_id: actorUserId, created_at_utc_ms: now, delivered_attempt_id: null, delivered_at_utc_ms: null });
+    return { applied: true, reason: null, drafts: [], rescheduled: false };
+  }
+
+  /**
+   * S12-P2A (QF-SH-13, A2 §12.2 Question cancel, §12.3) · the person cancels an AWAITING_USER card at the revision they read.
+   * One unit, the reply's lock order (session row, then the card): replay → the stored receipt; an EXPIRED card, or one past its
+   * TTL (expired in this unit first, like a reply) → 409 AI_NATIVE_INTERACTION_EXPIRED; not awaiting / another revision / the task
+   * no longer WAITING_INPUT → 409 AI_NATIVE_INTERACTION_SUPERSEDED. Then: the card CANCELLED (`cancelled_at`, `cancelled_by`; no
+   * answer), an INTERACTION checkpoint `CANCELLED` effect NONE, the held model attempt and its turn cancelled (USER), the other
+   * open cards of the task SUPERSEDED, the task STOPPED `INTERACTION_CANCELLED`; events `interaction.answered` CANCELLED,
+   * `turn.cancelled`, `task.state_changed`. After the commit the provider turn is released best effort.
+   * What it never does: record an answer, run a default action, grant an analysis (an approval card grants nothing), or touch a run.
+   */
+  async cancelInteraction(actor: AiNativeActor, interactionId: string, request: AiNativeInteractionCancelRequest): Promise<AiNativeInteractionCancelResult> {
+    const operationId = "aiNativeInteractionCancelV1" as const;
+    const digest = requestDigest(operationId, interactionId, { ...request, idempotency_key: undefined });
+    const outcome = await this.store.withActor({ actorUserId: actor.actorUserId }, "write", async (tx) => {
+      const found = await tx.getInteraction(interactionId);
+      if (!found) throw AiNativeError.notFound("AI_NATIVE_INTERACTION_NOT_FOUND");
+      const session = await ownedSession(tx, actor.actorUserId, found.session_id, true).catch((error: unknown) => {
+        throw error instanceof AiNativeError && error.status === 404 ? AiNativeError.notFound("AI_NATIVE_INTERACTION_NOT_FOUND") : error;
+      });
+      const prior = await priorReceipt(tx, session.workspace_id, request.idempotency_key, operationId, digest);
+      if (prior) return { result: { ...(prior as AiNativeInteractionCancelResult), replayed: true }, events: [] as AiNativeEvent[], release: null as string | null,
+        sessionId: session.session_id, expired: null as string | null, workspaceId: session.workspace_id };
+      const interaction = await tx.lockInteraction(interactionId);
+      const task = interaction ? await tx.getTask(interaction.task_id) : null;
+      if (!interaction || !task) throw AiNativeError.notFound("AI_NATIVE_INTERACTION_NOT_FOUND");
+      if (interaction.status === "EXPIRED") throw interactionExpiredError();
+      const now = this.clock.now();
+      const ttlMs = interactionTtlMs(this.config as unknown as Readonly<Record<string, unknown>>);
+      if (interaction.status === "AWAITING_USER" && interactionExpired(interaction, now, ttlMs)) {
+        const expiredNow = await expireInteraction(tx, interaction, now, ttlMs);
+        const appended = await tx.appendEvents(session.session_id, expiredNow.drafts, now);
+        return { result: null, events: appended.map(toPublicEvent), release: null, sessionId: session.session_id, expired: expiredNow.releaseAttemptId ?? "",
+          workspaceId: session.workspace_id };
+      }
+      if (interaction.status !== "AWAITING_USER" || request.revision !== interaction.revision || task.state !== "WAITING_INPUT") {
+        throw new AiNativeError("AI_NATIVE_INTERACTION_SUPERSEDED", "This question was already answered or replaced; open the current one.", 409);
+      }
+      await tx.updateInteraction(interactionId, { status: "CANCELLED", cancelled_at: now, cancelled_by: actor.actorUserId });
+      await tx.insertCheckpoint({
+        checkpoint_id: newAiNativeId("chk"), task_id: task.task_id, turn_id: interaction.turn_id, attempt_id: interaction.attempt_id, kind: "INTERACTION",
+        tool_call_id: null, payload: { interaction_id: interactionId, revision: interaction.revision, phase: "CANCELLED", effect: "NONE" }, created_at: now,
+      });
+      const envelope = { task_id: task.task_id, turn_id: interaction.turn_id, attempt_id: interaction.attempt_id };
+      const drafts: EventDraft[] = [{ ...envelope, type: "interaction.answered",
+        payload: { interaction_id: interactionId, revision: interaction.revision, status: "CANCELLED", answered_at_utc_ms: now } }];
+      let release: string | null = null;
+      const attempt = interaction.kind === "APPROVAL" ? null : await tx.getAttempt(interaction.attempt_id);
+      if (attempt && attempt.status === "AWAITING_INTERACTION") {
+        await tx.updateAttempt(attempt.attempt_id, { status: "CANCELLED", terminal_reason: "CANCELLED_BY_USER", ended_at: now });
+        await tx.updateTurn(attempt.turn_id, { status: "CANCELLED", completed_at: now });
+        drafts.push({ ...envelope, type: "turn.cancelled", payload: { requested_by: "USER", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" } });
+        release = attempt.attempt_id;
+      }
+      for (const row of await tx.awaitingInteractions(session.session_id)) {
+        if (row.task_id === task.task_id && row.interaction_id !== interactionId) await tx.updateInteraction(row.interaction_id, { status: "SUPERSEDED" });
+      }
+      await tx.updateTask(task.task_id, { state: "STOPPED", state_reason: INTERACTION_CANCELLED_REASON, stopped_at: now, updated_at: now });
+      drafts.push({ ...envelope, type: "task.state_changed", payload: { task_id: task.task_id, from: "WAITING_INPUT", to: "STOPPED", reason_code: INTERACTION_CANCELLED_REASON } });
+      const appended = await tx.appendEvents(session.session_id, drafts, now);
+      const result: AiNativeInteractionCancelResult = {
+        schema_version: "ai_native.interaction_cancel.v1",
+        interaction: toPublicInteraction((await tx.getInteraction(interactionId))!),
+        task: toPublicTask((await tx.getTask(task.task_id))!),
+        replayed: false,
+      };
+      await storeReceipt(tx, { workspaceId: session.workspace_id, idempotencyKey: request.idempotency_key, operationId,
+        actorUserId: actor.actorUserId, digest, response: result, at: now });
+      await audit(tx, { workspace_id: session.workspace_id, actor_user_id: actor.actorUserId, operation_id: operationId,
+        effect_class: "TASK_CONTROL", target_ref: interactionId, outcome: "APPLIED", reason_code: INTERACTION_CANCELLED_REASON, at: now });
+      return { result, events: appended.map(toPublicEvent), release, sessionId: session.session_id, expired: null, workspaceId: session.workspace_id };
+    });
+    this.fanout.publish(outcome.sessionId, outcome.events);
+    if (outcome.expired !== null) {
+      if (outcome.expired !== "") await Promise.resolve((this.gateway as Partial<Pick<AgentGateway, "releaseExpired">>).releaseExpired?.(outcome.expired)).catch(() => undefined);
+      throw interactionExpiredError();
+    }
+    if (outcome.release) await Promise.resolve((this.gateway as Partial<Pick<AgentGateway, "releaseCancelled">>).releaseCancelled?.(outcome.release)).catch(() => undefined);
+    // S10-B1 (BR-43): the stopped task's live analyses end like a Stop (best effort; never a QuantBT run).
+    if (outcome.result && !outcome.result.replayed && this.taskStop) {
+      await this.taskStop.onTaskStopped({ actorUserId: actor.actorUserId, workspaceId: outcome.workspaceId, sessionId: outcome.sessionId,
+        taskId: outcome.result.task.task_id }).catch(() => undefined);
+    }
+    return outcome.result as AiNativeInteractionCancelResult;
+  }
+
   private async supersedeWaitingTask(tx: AiNativeTx, task: TaskRow, now: number): Promise<EventDraft[]> {
     for (const row of await tx.awaitingInteractions(task.session_id)) {
       if (row.task_id === task.task_id) await tx.updateInteraction(row.interaction_id, { status: "SUPERSEDED" });
@@ -581,6 +740,9 @@ export function validateAnswers(card: AiNativeInteraction, answers: readonly AiN
     if (question.required && !answers.some((answer) => answer.question_id === question.id)) invalid("A required question has no answer.");
   }
 }
+
+/** S12-P2A (QF-SH-13): the task `state_reason` and `task.state_changed` reason of a cancelled question card. */
+export const INTERACTION_CANCELLED_REASON = "INTERACTION_CANCELLED";
 
 /** S11-K2 (A: 5.5): the reply refusal of an expired question card. */
 function interactionExpiredError(): AiNativeError {

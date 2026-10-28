@@ -45,6 +45,7 @@ import {
   type ToolCheckpointFact,
 } from "./compaction";
 import { type CompiledContext, compileContext, type CompileToolEntry, PROMPT_LAYOUT_VERSION_V1, selectRetainedTurns } from "./compiler";
+import { pendingSteerGuidance } from "../steer-notes"; // S12-P2A (QF-SH-07)
 import { AI_NATIVE_CONTEXT_READ_LIMITS, AI_NATIVE_CONTEXT_STORE, type AiNativeContextStore, type AiNativeContextUnit } from "./context.store";
 import { normalizePins } from "./manifest";
 import { runtimeRouteOf, selectPacks } from "./packs/select";
@@ -338,6 +339,8 @@ export class AiNativeContextPlanner {
       causal: { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs: null },
       profileEnabled: this.config.FEATURE_AI_NATIVE_READOUT === "true",
     });
+    // S12-P2A (QF-SH-07): the person's STEER notes not yet delivered, as user guidance in the current task block.
+    const steerNotes = await pendingSteerGuidance(unit.session, session.session_id);
     // S11-K1 (audit 5.3, DX-310): the ref naming the budget authorities of this deployment (no second budget).
     const budget = budgetAuthorityOf(this.config, AI_NATIVE_CONTEXT_BUDGET_TOKENS);
 
@@ -366,6 +369,7 @@ export class AiNativeContextPlanner {
       ...(uiSelection ? { uiSelection } : {}), // S10-B1 (BR-78)
       ...(contextItems.delivered.length > 0 ? { contextItems: contextItems.delivered } : {}), // S11-E1 (C1 leftover)
       ...(alphaContext ? { alphaContext: alphaContext.block } : {}), // S11-K1 (R3)
+      ...(steerNotes.length > 0 ? { steerNotes } : {}), // S12-P2A (QF-SH-07)
     });
     const previousPlan = (previous?.context_plan as { plan?: ContextDeliveryPlanV1 } | null)?.plan ?? null;
     const attemptContext: AiNativeAttemptContext = AiNativeAttemptContextSchema.parse({
@@ -430,6 +434,8 @@ export class AiNativeContextPlanner {
           // S11-K1 (R3): recorded so the materializer re-renders the alpha context block to the same digest.
           ...(alphaContext ? { alpha_context: alphaContext.payload } : {}),
           budget_authority: budget, // S11-K1 (audit 5.3): the document the request's budget_ref names (resolveBudgetRef)
+          // S12-P2A (QF-SH-07): recorded so the materializer re-renders the current task block to the same digest; marked delivered on insert.
+          ...(steerNotes.length > 0 ? { steer_notes: steerNotes } : {}),
         },
       },
       tools,

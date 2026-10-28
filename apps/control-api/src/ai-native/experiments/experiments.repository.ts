@@ -55,6 +55,7 @@ import {
 } from "./experiments.store";
 // S11-E1 (C3 leftover): the db_write_rate counter.
 import { countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
+import { RunnerLeaseLost } from "./runner.logic";
 
 export const AI_NATIVE_EXPERIMENTS_DB_BUDGET = Object.freeze({
   maximumConcurrent: 2,
@@ -397,7 +398,8 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
       return result;
     } catch (error) {
       if (began && client) await client.query("ROLLBACK").catch(() => undefined);
-      if (error instanceof AiNativeError) throw error;
+      // The runner fence (S12-P2A) rolls the unit back and must reach the runner as LEASE_LOST, not as a storage outage.
+      if (error instanceof AiNativeError || error instanceof RunnerLeaseLost) throw error;
       const code = pgCode(error);
       // 23505: a unique key (seq, approval per revision, node command, intent, run link, receipt key) or the parent guard.
       const typed = code === "23505"
@@ -811,6 +813,46 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
           action: row.action === "STOP" ? "STOP" as const : "START" as const, reason_code: text(row.reason_code), actor_user_id: String(row.actor_user_id),
           at_utc_ms: Number(row.at_utc_ms),
         })),
+
+      // ------------------------------------------------------------ S12-P2A (migration 171)
+      // The runner's fence: the lease row FOR UPDATE, so a takeover (INSERT … ON CONFLICT DO UPDATE) waits for this unit.
+      runnerLeaseHolds: async (experimentId, runnerId, token, nowUtcMs) =>
+        (await one(`SELECT 1 AS held FROM ai_native.batch_runner_leases
+                     WHERE experiment_id = $1 AND runner_id = $2 AND fencing_token = $3 AND lease_expires_at_utc_ms > $4 FOR UPDATE`,
+          [experimentId, runnerId, token, nowUtcMs])) !== null,
+      // QF-00-07: the actor's own experiment counts (definitions in loop/loop-summary.service.ts; the memory store mirrors them).
+      loopExperimentCounts: async (workspaceId, actorUserId, nowUtcMs) => {
+        const row = await one(
+          `WITH own_commands AS (
+             SELECT c.command_id, a.plan_revision_id,
+                    (SELECT s.state FROM ${T.states} s WHERE s.command_id = c.command_id ORDER BY s.seq DESC LIMIT 1) AS state,
+                    (SELECT o.terminal FROM ai_native.run_status_observations o WHERE o.command_id = c.command_id ORDER BY o.seq DESC LIMIT 1) AS terminal
+               FROM ${T.commands} c JOIN ${T.approvals} a ON a.approval_id = c.approval_id
+              WHERE a.workspace_id = $1 AND a.actor_user_id = $2
+           ), heads AS (
+             SELECT DISTINCT ON (r.experiment_id) r.experiment_id, r.plan_revision_id, r.compilation_status
+               FROM ${T.revisions} r WHERE r.workspace_id = $1 ORDER BY r.experiment_id, r.seq DESC
+           )
+           SELECT
+             (SELECT count(*) FROM own_commands WHERE state = 'DISPATCHING' OR (state = 'ADMITTED' AND terminal IS DISTINCT FROM true)) AS experiment_nodes,
+             (SELECT count(*) FROM own_commands WHERE state = 'ADMITTED' AND terminal IS NULL) AS experiment_nodes_unobserved,
+             (SELECT count(*) FROM own_commands WHERE state = 'OUTCOME_UNKNOWN') AS needs_action,
+             (SELECT count(*) FROM own_commands oc JOIN heads h ON h.plan_revision_id = oc.plan_revision_id
+               WHERE oc.state IN ('FAILED_BEFORE_ADMISSION', 'RUN_LINK_MISMATCH')) AS failed,
+             (SELECT count(*) FROM heads h JOIN ${T.experiments} e ON e.experiment_id = h.experiment_id
+               WHERE e.owner_user_id = $2 AND h.compilation_status = 'READY_TO_APPROVE'
+                 AND NOT EXISTS (SELECT 1 FROM ${T.approvals} a WHERE a.plan_revision_id = h.plan_revision_id)) AS plans_ready,
+             (SELECT count(*) FROM heads h JOIN ${T.experiments} e ON e.experiment_id = h.experiment_id
+                JOIN ${T.approvals} a ON a.plan_revision_id = h.plan_revision_id
+               WHERE e.owner_user_id = $2 AND a.actor_user_id = $2 AND a.expires_at_utc_ms <= $3
+                 AND NOT EXISTS (SELECT 1 FROM ${T.revocations} v WHERE v.approval_id = a.approval_id)
+                 AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(a.node_ids) n(node_id)
+                              WHERE NOT EXISTS (SELECT 1 FROM ${T.commands} c WHERE c.node_id = n.node_id))) AS expired`,
+          [workspaceId, actorUserId, nowUtcMs]);
+        const n = (key: string) => Number(row?.[key] ?? 0);
+        return { experiment_nodes: n("experiment_nodes"), experiment_nodes_unobserved: n("experiment_nodes_unobserved"), plans_ready: n("plans_ready"),
+          failed: n("failed"), expired: n("expired"), needs_action: n("needs_action") };
+      },
     };
   }
 }

@@ -82,6 +82,7 @@ import {
   type PlanNodeRow,
 } from "../experiments.store";
 import { linkMatches } from "./classify";
+import { toReconcile } from "./command-read.service"; // S12-P2B (BR-14 consumer half)
 import { approvalExpired, CommandSeqConflict, commandNotRetryable, reconcileNotApplicable, RetryNotYet } from "./dispatch.errors";
 import { AiNativeDispatcherService, leaseLive, scopeOf, settledCall, type DispatchActor, type SettledCreate } from "./dispatcher.service";
 // S6-B2: shared synchronous dispatch, own gates and pacing.
@@ -90,6 +91,29 @@ import { gateError, pacingDeferred, pacingReceiptRow } from "./dispatch.errors";
 import { dispatchGateRefusal, readGateFacts, type DispatchGateFacts } from "./gates";
 import { boundedPacingVerdict, type PacingConfig } from "./pacing.service";
 import { AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunCommandLookup } from "./run-admission.port";
+
+/** S12-P2B (BR-14 consumer half): candidate scan bounds (one page, the newest few checked, a clock skew margin). */
+export const RECONCILE_CANDIDATE_PAGE = 50;
+export const RECONCILE_CANDIDATES_MAX = 8;
+export const RECONCILE_CANDIDATE_SKEW_MS = 60_000;
+
+/**
+ * S12-P2B (BR-14 consumer half, DX-P2B-02): a replay answer that says nothing about the original intent.
+ * `RESEARCH_RUN_PREFLIGHT_STALE` on a replay = freshness refused before the bind (the 600 s TTL passed) →
+ * `PREFLIGHT_STALE_AFTER_TTL`; the 409 `RESEARCH_RUN_CREATE_INVALID` that collapses `RESEARCH_IDEMPOTENCY_PAYLOAD_CONFLICT`
+ * (BR-67) → `INTENT_CONFLICT_COLLAPSED`. Both stay OUTCOME_UNKNOWN; neither is retried with a new intent.
+ */
+export function replayAmbiguityOf(settled: Pick<SettledCreate, "classification" | "reason_code">): "PREFLIGHT_STALE_AFTER_TTL" | "INTENT_CONFLICT_COLLAPSED" | null {
+  if (settled.classification.outcome !== "OUTCOME_UNKNOWN") return null;
+  if (settled.reason_code === "RESEARCH_RUN_PREFLIGHT_STALE") return "PREFLIGHT_STALE_AFTER_TTL";
+  if (settled.reason_code === "RESEARCH_RUN_CREATE_INVALID" && settled.classification.phase === "MAY_FOLLOW_INSERT") return "INTENT_CONFLICT_COLLAPSED";
+  return null;
+}
+
+/** The store actor of a research scope. */
+function scopeActor(scope: { workspaceId: string; actorUserId: string }): DispatchActor {
+  return { workspaceId: scope.workspaceId, actorUserId: scope.actorUserId };
+}
 
 /** The keyed writes of routes 8 and 9, members of `AiNativeOperationId` (`commands.ts`, appended by S5-D1). */
 export type AiNativeCommandsOperationId = Extract<AiNativeOperationId, "aiNativeCommandReconcileV1" | "aiNativeCommandRetryDispatchV1">;
@@ -218,6 +242,13 @@ export class AiNativeCommandsService {
     const skip = await this.replaySkipReason(owned, claim.attempts, claim.gate);
     if (skip.reason !== null) {
       refs.replay_skipped = skip.reason;
+      // S12-P2B (BR-14 consumer half): after the preflight TTL (or with nothing replayable) list unproven candidates from the
+      // reads that exist (Run Library page of the node's alpha + scope-only requested spec); never linked, never re-created.
+      const candidates = await this.unprovenCandidates(scope, owned, claim.attempts);
+      if (candidates !== null) {
+        refs.candidate_scan = candidates.state;
+        refs.candidates = candidates.run_ids;
+      }
       const id = await this.finishChain(actor, commandId, token, {
         method: "NONE", answer: "UNKNOWN", created_on_reconcile: false, attempt_id: null, run_id: null, reason_code: "LOOKUP_UNAVAILABLE_BR14", upstream_refs: refs,
       }, key, operationId, digest, owned.latest.state === "DISPATCHING" ? { state: "OUTCOME_UNKNOWN", run_id: null } : null);
@@ -261,6 +292,12 @@ export class AiNativeCommandsService {
   private replayDraft(settled: SettledCreate, attempt: DispatchAttemptRow, refs: Record<string, unknown>): ReceiptDraft {
     const base = { method: "SAME_INTENT_REPLAY" as const, attempt_id: attempt.attempt_id, upstream_refs: refs };
     if (settled.link_conflict) return { ...base, answer: "UNKNOWN", created_on_reconcile: false, run_id: null, reason_code: "RUN_ALREADY_LINKED" };
+    // S12-P2B (BR-14 consumer half): a replay refused STALE (the TTL passed before the bind) or answered the collapsed
+    // conflict proves nothing about the original intent: UNKNOWN with a typed reason, never PROCESSING, never a new intent.
+    const ambiguity = replayAmbiguityOf(settled);
+    if (ambiguity !== null) {
+      return { ...base, answer: "UNKNOWN", created_on_reconcile: false, run_id: null, reason_code: ambiguity, upstream_refs: { ...refs, native_code: settled.reason_code } };
+    }
     switch (settled.classification.outcome) {
       case "ADMITTED":
         return { ...base, answer: "FOUND", created_on_reconcile: settled.replayed === false, run_id: settled.run_id, reason_code: settled.reason_code };
@@ -269,6 +306,35 @@ export class AiNativeCommandsService {
       default:
         return { ...base, answer: "PROCESSING", created_on_reconcile: false, run_id: null, reason_code: settled.reason_code };
     }
+  }
+
+  /**
+   * S12-P2B (BR-14 consumer half, DX-P2B-02): candidates for a stranded intent from the reads that exist. One Run Library
+   * page of the node's alpha (scope-only, newest first, ≤ 50) narrowed to runs of the node's AlphaVersion created no
+   * earlier than the first sent attempt (less a 60 s skew) and not linked to a command of this experiment; each of the
+   * newest 8 is checked with the scope-only requested spec (`linkMatches`). The answer stays UNKNOWN: a matching run may
+   * be another person's identical run, so a candidate is never linked and the user opens it from the Run Library.
+   * Null when no scan was possible (no binding, no alpha, nothing sent).
+   */
+  private async unprovenCandidates(scope: ReturnType<typeof scopeOf>, owned: OwnedCommand, attempts: readonly DispatchAttemptRow[])
+    : Promise<{ state: "SCANNED" | "NOT_READABLE"; run_ids: string[] } | null> {
+    const admission = this.dispatcher.admission;
+    const binding = owned.node.requested_spec.alpha_binding as { alpha_id?: unknown; alpha_version_id?: unknown } | undefined;
+    const sentAt = attempts.filter((row) => row.sent_at_utc_ms !== null).map((row) => row.sent_at_utc_ms as number).sort((a, b) => a - b)[0];
+    if (!admission.runsOfAlpha || owned.command.runtime !== admission.runtime || typeof binding?.alpha_id !== "string" || sentAt === undefined) return null;
+    const page = await settledCall(() => admission.runsOfAlpha!(scope, binding.alpha_id as string, RECONCILE_CANDIDATE_PAGE));
+    if (page.kind !== "OK") return { state: "NOT_READABLE", run_ids: [] };
+    const linked = new Set((await this.store.withActor(scopeActor(scope), "read", (tx) => tx.linkedRunsOfExperiment(owned.approval.experiment_id))).map((row) => row.run_id));
+    const recent = page.body
+      .filter((row) => row.created_at_utc_ms >= sentAt - RECONCILE_CANDIDATE_SKEW_MS && !linked.has(row.run_id)
+        && (row.alpha_version_id === null || row.alpha_version_id === binding.alpha_version_id))
+      .sort((a, b) => b.created_at_utc_ms - a.created_at_utc_ms)
+      .slice(0, RECONCILE_CANDIDATES_MAX);
+    const checked = await Promise.all(recent.map(async (row) => {
+      const spec = await settledCall(() => admission.requestedSpec(scope, row.run_id));
+      return spec.kind === "OK" && linkMatches(spec.body, owned.node) ? row.run_id : null;
+    }));
+    return { state: "SCANNED", run_ids: checked.filter((runId): runId is string => runId !== null) };
   }
 
   /** Why a same-intent replay is not allowed now (DX-149 step 3), or the stored preflight token to replay with. */
@@ -333,10 +399,7 @@ export class AiNativeCommandsService {
     if (!row) throw AiNativeError.unavailable("The reconcile receipt could not be read; read the command again.");
     return AiNativeCommandReconcileResultSchema.parse({
       schema_version: "ai_native.command_reconcile.v1",
-      reconcile: {
-        reconcile_id: row.reconcile_id, command_id: row.command_id, method: row.method, answer: row.answer, created_on_reconcile: row.created_on_reconcile,
-        attempt_id: row.attempt_id, run_id: row.run_id, reason_code: row.reason_code, at_utc_ms: row.at_utc_ms,
-      },
+      reconcile: toReconcile(row), // S12-P2B: carries `candidate_run_ids` when the reconcile scanned
       command: toCommandSummary({ command: read.command, states: read.states, reconciles: read.reconciles, nowUtcMs: now }),
       replayed,
     });

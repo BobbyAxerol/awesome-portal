@@ -11,11 +11,15 @@
  * name; a model never edits one (a change is a new version and digest).
  */
 
-import { IMPORTED_ALPHA_ADAPTER_CONTRACT } from "../../../research/imported-alpha.profile";
+import { IMPORTED_ALPHA_ADAPTER_CONTRACT, IMPORTED_ALPHA_PROFILE_ID } from "../../../research/imported-alpha.profile";
+import { executionRecipe } from "../../../research/execution-recipes"; // S12-P2B (A2 §13.3): the p17 recipe budgets
 import type { TaskKind } from "../../session.store";
 // S11-C1 (A: §4.3): the built-in route's public binding facts (data only; no kernel code or path).
 import { P04_DELTA_ADAPTER_ID, P04_DELTA_ALPHA_VERSION_ID, P04_DELTA_DECLARED_CONTRACT, P04_DELTA_FIXED_PARAMETERS } from "../../../research/p04-delta.binding";
 import { AI_NATIVE_CUTOFF_RULE } from "../cutoff";
+// S12-P2B (QE-T052): the diagnose argument schema and intents the REVIEW guidance is generated from.
+import { RESEARCH_DIAGNOSE_MAX_RUNS, ResearchDiagnoseArgumentsSchema } from "../../gateway/diagnose.args";
+import { DIAGNOSTIC_INTENTS } from "../reasoning";
 
 /**
  * The runtime route a session works on (DX-214 route condition). S11-C1 (A: §4.3): one pack per admitted route, each
@@ -42,6 +46,23 @@ export interface SkillPackSource {
 }
 
 const FIRST = [{ version: "1.0.0", note: "S7-B2: first version (G:1183-1190 job, tools and output in English)." }] as const;
+
+/**
+ * S12-P2B (QE-T052): the argument guidance of `research.diagnose`, built from its published zod schema (field names,
+ * the intent vocabulary and the run bound), so a skill can never describe a field the tool does not take.
+ */
+export const DIAGNOSE_ARGUMENT_GUIDANCE = [
+  "alpha_id (the pinned alpha, required)",
+  `intent (required, one of ${DIAGNOSTIC_INTENTS.join(", ")})`,
+  `run_ids (the scoped runs, at most ${RESEARCH_DIAGNOSE_MAX_RUNS})`,
+  "baseline_run_id (the baseline run of a comparison)",
+  "experiment_id (the pinned experiment)",
+  "hypothesis_id (one stored hypothesis to check)",
+].join("; ");
+const DIAGNOSE_GUIDED_FIELDS = ["alpha_id", "intent", "run_ids", "baseline_run_id", "experiment_id", "hypothesis_id"] as const;
+if (Object.keys(ResearchDiagnoseArgumentsSchema.shape).sort().join(",") !== [...DIAGNOSE_GUIDED_FIELDS].sort().join(",")) {
+  throw new Error("AI Native research.diagnose guidance does not match its argument schema.");
+}
 
 export const SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
   {
@@ -139,18 +160,23 @@ export const SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
   },
   {
     name: "readout_reviewer",
-    version: "1.0.0",
+    version: "1.1.0", // S12-P2B (QE-T052): names research.diagnose for REVIEW, where the gateway offers it; 1.0.0 stays registered, retired (READOUT_REVIEWER_V100_RETIRED)
     applies_to: { task_kinds: ["REVIEW"], route: null, condition: "ALWAYS" },
-    source_basis: ["G:1189", "G:1777-1791"],
-    required_tools: ["readouts.read", "profiles.read", "research.read_evidence", "reviews.submit"],
-    output_expectations: ["observation, assessment and decision proposals that answer the original question with refs", "what to keep, the limits and the next test"],
-    forbidden_claims: ["a decision upgrades a claim", "a finding value that the Hub did not return at the cited revision"],
+    source_basis: ["G:1189", "G:1777-1791", /* S12-P2B */ "gateway/diagnose.args.ts", "context/diagnose.ts"],
+    required_tools: ["readouts.read", "profiles.read", "research.read_evidence", "reviews.submit", /* S12-P2B */ "research.diagnose"],
+    output_expectations: ["observation, assessment and decision proposals that answer the original question with refs", "what to keep, the limits and the next test",
+      /* S12-P2B */ "for a why question, the research.diagnose verdict of each hypothesis with its coverage and exclusions, before a proposal relies on it"],
+    forbidden_claims: ["a decision upgrades a claim", "a finding value that the Hub did not return at the cited revision",
+      /* S12-P2B */ "a research.diagnose verdict is a recorded decision"],
     body: [
       "Skill: readout reviewer.",
       "Answer the original question of the experiment from canonical outcomes and current refs, then propose the next step.",
       "Findings are proposals with refs; the user records, accepts or retracts them.",
+      // S12-P2B (QE-T052): guidance generated from the published argument schema, so it never names a field the tool does not take.
+      `Use research.diagnose when the review asks why a stored hypothesis or a run held up or not. Its arguments: ${DIAGNOSE_ARGUMENT_GUIDANCE}.`,
+      "It records nothing and runs nothing: cite its coverage and the items it excluded, and read the sources it names before a proposal relies on a verdict.",
     ],
-    changelog: FIRST,
+    changelog: [...FIRST, { version: "1.1.0", note: "S12-P2B (QE-T052): names research.diagnose with argument guidance generated from its schema." }],
   },
   {
     name: "recovery_assistant",
@@ -173,7 +199,9 @@ export const SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
 export const RUNTIME_PACK_SOURCE: SkillPackSource = Object.freeze<SkillPackSource>({
   name: "imported_signal_notional_v1",
   version: "1.0.0",
-  applies_to: { task_kinds: ["AUTHORING"], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "ALWAYS" },
+  // S12-P2B (A2 §13.3): retired by 1.1.0 (contract-derived grammar, context, output and timing); kept registered and never selected,
+  // so a plan recorded with 1.0.0 still resolves by ref + digest (the S11-K4 precedent). Content and digest unchanged.
+  applies_to: { task_kinds: [], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "NOT_AUTO_SELECTED" },
   source_basis: ["H:930-945", "HF-V11-13", "research/imported-alpha.profile.ts"],
   required_tools: ["draft.read", "draft.propose_change", "authoring.read_validation", "preview.request"],
   output_expectations: ["source that keeps the declared contracts of the route", "a plot binding on the entrypoint's signal notional only"],
@@ -332,4 +360,80 @@ export const STRUCTURED_RETRIEVAL_V100_RETIRED: SkillPackSource = Object.freeze<
     "A read that is not complete says so; follow its continuation or state the part you covered. Never present one page as everything.",
   ],
   changelog: S11_C1_FIRST,
+});
+
+// ------------------------------------------------------------------ S12-P2B (A2 §13.3, QE-T065 / QE-T066)
+
+const P17_RECIPE = executionRecipe(IMPORTED_ALPHA_PROFILE_ID);
+const P17_DESCRIPTOR = P17_RECIPE.descriptor as unknown as {
+  profile_id: string; execution_route: string; protocol: string; parameter_mode: string; engine_release_id: string;
+  source_contract: string; context_contract: string; output_contract: string;
+  child_limits: { max_source_bytes: number; max_signal_points: number };
+};
+const P17_MAX_WARMUP_BARS = (P17_RECIPE.budgets as { max_warmup_bars: number }).max_warmup_bars;
+// The pack states only what the installed profile publishes; a drifted profile fails the module, never one turn.
+if (P17_DESCRIPTOR.profile_id !== IMPORTED_ALPHA_PROFILE_ID || P17_DESCRIPTOR.execution_route !== IMPORTED_ALPHA_ADAPTER_CONTRACT.execution_route
+  || P17_DESCRIPTOR.output_contract !== IMPORTED_ALPHA_ADAPTER_CONTRACT.output_contract || P17_DESCRIPTOR.context_contract !== IMPORTED_ALPHA_ADAPTER_CONTRACT.context_contract
+  || P17_DESCRIPTOR.source_contract !== IMPORTED_ALPHA_ADAPTER_CONTRACT.source_contract || !Number.isSafeInteger(P17_MAX_WARMUP_BARS)) {
+  throw new Error("AI Native imported runtime pack: the p17 execution profile does not match the adapter contract.");
+}
+
+/**
+ * S12-P2B (A2 §13.3, QE-T065 / QE-T066): the imported signal-notional route's pack, rebuilt from the real p17 contract
+ * (adapter binding + execution profile `IMPORTED_ALPHA_PROFILE` + recipe budgets, read-only imports; grammar, context and
+ * output as the restricted loader enforces them, `portal_api/workers/research_child.py` `_load_imported_entrypoint` and
+ * `_run_p17_imported_signal_notional`). Selected for AUTHORING on the imported route only; it never names a built-in id,
+ * and the built-in pack never names an imported contract. The restricted-Python policy is stated for the alpha source
+ * only, never for the engine; the per-bar history is past-only (never a future bar), which matches the causal cutoff.
+ */
+export const IMPORTED_RUNTIME_PACK_SOURCE_V110: SkillPackSource = Object.freeze<SkillPackSource>({
+  name: "imported_signal_notional_v1",
+  version: "1.1.0",
+  applies_to: { task_kinds: ["AUTHORING"], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "ALWAYS" },
+  source_basis: ["H:930-945", "HF-V11-13", "research/imported-alpha.profile.ts", "research/execution-recipes.ts (p17 budgets)",
+    "portal_api/workers/research_child.py (restricted loader, per-bar context, output check)", "A2 §13.3"],
+  required_tools: ["draft.read", "draft.propose_change", "authoring.read_validation", "preview.request"],
+  output_expectations: ["source that keeps the declared contracts of the route", "a plot binding on the entrypoint's signal notional only",
+    "every grammar, context, output or timing statement traced to the contracts named in this pack, or said to be not stated"],
+  forbidden_claims: ["another runtime, route or engine release is available", "an import gate result before the gate ran",
+    "the restricted-source policy applies to the engine", "the entrypoint can read a bar after the current one", "the built-in Delta RSI contract applies to this route"],
+  body: [
+    "Runtime pack: imported signal notional v1.",
+    `Profile ${P17_DESCRIPTOR.profile_id}; adapter ${IMPORTED_ALPHA_ADAPTER_CONTRACT.adapter_id}; execution route ${P17_DESCRIPTOR.execution_route};`
+      + ` engine release ${P17_DESCRIPTOR.engine_release_id}; protocol ${P17_DESCRIPTOR.protocol}; parameter mode ${P17_DESCRIPTOR.parameter_mode}.`,
+    `Grammar (source contract ${P17_DESCRIPTOR.source_contract}): one literal ALPHA_CONTRACT dict and an entrypoint function taking exactly one argument,`
+      + " either alone (single-function form) or with a few plain functions and stateless helper classes of static methods (definition form);"
+      + ` the contract names schema_version ${P17_DESCRIPTOR.source_contract}, the entrypoint, warmup_bars (an integer from 0 to ${P17_MAX_WARMUP_BARS})`
+      + ` and required_columns (a non-empty subset of open, high, low, close, volume); at most ${P17_DESCRIPTOR.child_limits.max_source_bytes} bytes of UTF-8 source.`,
+    `Security policy ${IMPORTED_ALPHA_ADAPTER_CONTRACT.security_policy} applies to this source only: calls limited to the numeric safe builtins`
+      + " (and named helpers in the definition form), no imports, no dunder names, no file, eval or exec; it does not describe the engine.",
+    `Context (${P17_DESCRIPTOR.context_contract}): per bar, timestamp_utc_ms, bar_index, history of the required columns from warmup_bars back`
+      + " up to and including the current bar, the declared parameters and random_seed. History never holds a later bar.",
+    `Output (${P17_DESCRIPTOR.output_contract}): exactly schema_version and signal_notional, a finite number; the first warmup_bars bars are 0.`
+      + ` At most ${P17_DESCRIPTOR.child_limits.max_signal_points} bars per run.`,
+    "Timing: the entrypoint is called once per bar after that bar closed; the engine sizes, fills and accounts for the notional.",
+    "Use only what these contracts state; when a field, unit or timing is not stated here, say it is not stated.",
+  ],
+  changelog: [...FIRST,
+    { version: "1.1.0", note: "S12-P2B: grammar, context, output, timing and limits from the p17 contract and execution profile (A2 §13.3)." }],
+});
+
+/**
+ * S12-P2B: `skill:readout_reviewer:1.0.0` exactly as S7-B2 published it (same text, same digest), kept registered and never
+ * selected, so a plan recorded before the 1.1.0 bump still resolves by ref + digest (the S11-K4 precedent).
+ */
+export const READOUT_REVIEWER_V100_RETIRED: SkillPackSource = Object.freeze<SkillPackSource>({
+  name: "readout_reviewer",
+  version: "1.0.0",
+  applies_to: { task_kinds: [], route: null, condition: "NOT_AUTO_SELECTED" },
+  source_basis: ["G:1189", "G:1777-1791"],
+  required_tools: ["readouts.read", "profiles.read", "research.read_evidence", "reviews.submit"],
+  output_expectations: ["observation, assessment and decision proposals that answer the original question with refs", "what to keep, the limits and the next test"],
+  forbidden_claims: ["a decision upgrades a claim", "a finding value that the Hub did not return at the cited revision"],
+  body: [
+    "Skill: readout reviewer.",
+    "Answer the original question of the experiment from canonical outcomes and current refs, then propose the next step.",
+    "Findings are proposals with refs; the user records, accepts or retracts them.",
+  ],
+  changelog: FIRST,
 });

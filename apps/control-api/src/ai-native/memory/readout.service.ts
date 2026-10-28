@@ -40,6 +40,10 @@ import {
   reviewScopeKey,
   scopeReview,
 } from "./readout.logic";
+// S12-P2B (BR-89, BR-81): live run status (Run Library `ids`) and evidence availability (Hub), scope-only, after the unit.
+import { type NativeRunFacts, withNativeRunFacts } from "./readout.logic";
+import { raceDeadline, settledCall } from "../experiments/dispatch/dispatcher.service";
+import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "../experiments/dispatch/run-admission.port";
 
 export interface AiNativeReadoutQuery {
   experimentId?: string;
@@ -62,7 +66,10 @@ export class AiNativeReadoutService {
     @Inject(AI_NATIVE_MEMORY_STORE) private readonly store: AiNativeMemoryStore,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Optional() @Inject(CONTROL_API_CONFIG)
-    private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_READOUT" | "AI_NATIVE_REVIEW_MAX_ATTEMPTS_PER_SCOPE"> | null = null,
+    private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_READOUT" | "AI_NATIVE_REVIEW_MAX_ATTEMPTS_PER_SCOPE">
+      & Partial<Pick<ControlApiConfig, "AI_NATIVE_REVIEW_EVIDENCE_TIMEOUT_MS">> | null = null,
+    /* S12-P2B (BR-89, BR-81): the run authority port; absent → the stored-fact readout (EXECUTION stays NATIVE_STATUS_NOT_READ). */
+    @Optional() @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: Pick<AiNativeRunAdmission, "runtime" | "evidenceAvailability" | "runStatuses"> | null = null,
   ) {}
 
   enabled(): boolean {
@@ -77,8 +84,46 @@ export class AiNativeReadoutService {
   async read(actor: { actorUserId: string }, workspaceId: string, sessionId: string, query: AiNativeReadoutQuery = {}): Promise<{ body: AiNativeReadout; etag: string }> {
     if (!this.enabled()) throw readoutNotEnabled();
     const now = this.clock.now();
-    const body = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", (unit) => this.readIn(unit, actor.actorUserId, workspaceId, sessionId, query, now));
+    const stored = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read", (unit) => this.readIn(unit, actor.actorUserId, workspaceId, sessionId, query, now));
+    // S12-P2B (BR-89, BR-81): outside the unit (no transaction across an upstream read), the live facts of the scope's runs.
+    const facts = await this.nativeFacts(actor.actorUserId, workspaceId, stored);
+    if (!facts) return { body: stored, etag: stored.etag };
+    const refined = withNativeRunFacts(stored, facts);
+    const { as_of_utc_ms: _asOf, etag: _etag, ...stable } = refined;
+    const body = { ...refined, etag: memoryEtag("readout", [actor.actorUserId, stable]) };
     return { body, etag: body.etag };
+  }
+
+  /**
+   * S12-P2B (BR-89, BR-81): one scope-only Run Library `ids` poll for the scope's runs and one Hub availability read per
+   * run (at most 9), raced against `AI_NATIVE_REVIEW_EVIDENCE_TIMEOUT_MS`. Null when no port is bound, the readout has
+   * no run, or its runtime is not this deployment's; a refused, failed or late read leaves that run unread.
+   */
+  private async nativeFacts(actorUserId: string, workspaceId: string, readout: AiNativeReadout): Promise<NativeRunFacts | null> {
+    const admission = this.admission;
+    if (!admission || readout.scope.run_ids.length === 0) return null;
+    if (readout.source_kind !== null && readout.source_kind !== admission.runtime) return null;
+    const scope = { workspaceId, actorUserId };
+    const runIds = [...readout.scope.run_ids];
+    const timeoutMs = this.config?.AI_NATIVE_REVIEW_EVIDENCE_TIMEOUT_MS ?? 5_000;
+    const controller = new AbortController();
+    try {
+      const [statusRead, ...evidenceReads] = await Promise.all([
+        admission.runStatuses ? raceDeadline(settledCall(() => admission.runStatuses!(scope, runIds)), timeoutMs, controller.signal) : Promise.resolve({ done: false as const }),
+        ...runIds.map((runId) => raceDeadline(settledCall(() => admission.evidenceAvailability(scope, runId)), timeoutMs, controller.signal)),
+      ]);
+      const statuses = new Map<string, string>();
+      if (statusRead.done && statusRead.result.kind === "OK") {
+        for (const fact of statusRead.result.body) if (fact.status_basis === "DURABLE_LIFECYCLE" && runIds.includes(fact.run_id)) statuses.set(fact.run_id, fact.status);
+      }
+      const evidence = new Map<string, { state: string; readiness: string }>();
+      evidenceReads.forEach((read, index) => {
+        if (read.done && read.result.kind === "OK") evidence.set(runIds[index]!, { state: read.result.body.availability.state, readiness: read.result.body.readiness });
+      });
+      return { statuses, evidence };
+    } finally {
+      controller.abort();
+    }
   }
 
   /** The readout inside a caller's unit (the `readouts.read` tool and the snapshot axis reuse it). */

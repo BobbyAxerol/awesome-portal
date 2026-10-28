@@ -66,6 +66,38 @@ export interface EvidenceAvailabilityBody {
   as_of_utc_ms: number;
 }
 
+/**
+ * S12-P2B (BR-80, BR-89, BR-14 consumer half): one Run Library row's status facts, verbatim
+ * (`RS/run-library.contract.ts` item `status`, `status_basis.kind`, `binding.alpha_*`, `created_at_utc_ms`).
+ * A status of a LEGACY_RECORDED_STATUS row is never live (callers treat it as unreadable).
+ */
+export interface RunLibraryStatusFact {
+  run_id: string;
+  status: string;
+  status_basis: "DURABLE_LIFECYCLE" | "LEGACY_RECORDED_STATUS";
+  alpha_id: string | null;
+  alpha_version_id: string | null;
+  created_at_utc_ms: number;
+}
+
+/** S12-P2B (BR-72): the Hub core facts an exact reuse compares, verbatim (`RS/evidence.contract.ts` core, scope-only read). */
+export interface HubCoreFacts {
+  run_id: string;
+  revision: string | null;
+  readiness: string;
+  availability_state: string;
+  requested_spec_digest: string | null;
+  effective_spec_digest: string | null;
+  dataset_binding_digest: string | null;
+  manifest_digest: string | null;
+  source_transform_digest: string | null;
+  engine_version: string | null;
+  source_adapter_id: string | null;
+}
+
+/** S12-P2B: the Run Library `ids` poll bound of one read (`RS/run-library.contract.ts:45-46`). */
+export const RUN_LIBRARY_IDS_MAX = 50;
+
 export interface AiNativeRunAdmission {
   readonly runtime: AiNativeExperimentRuntime;
   /** False when the binding has no canonical run-create answer (FIXTURE): the dispatcher stops before an attempt is recorded. */
@@ -88,6 +120,19 @@ export interface AiNativeRunAdmission {
    * cancel is not available, never an invented body.
    */
   cancel?(user: PortalUser, scope: ResearchScope, input: { runId: string; reason: string; requestId: string }): Promise<UpstreamResult<Record<string, unknown>>>;
+  /**
+   * S12-P2B (BR-80, BR-89): scope-only status of up to `RUN_LIBRARY_IDS_MAX` runs through the Run Library `ids` poll
+   * (`ResearchRunLibraryService.list(scope, { ids })`), no PortalUser. Optional: absent (FIXTURE, S5 stubs) → callers
+   * fall back to the per-run `progress(user, …)` read; a run missing from the answer is unreadable, never absent.
+   */
+  runStatuses?(scope: ResearchScope, runIds: readonly string[]): Promise<UpstreamResult<RunLibraryStatusFact[]>>;
+  /**
+   * S12-P2B (BR-14 consumer half): one scope-only Run Library page of one alpha, newest first (≤ `RUN_LIBRARY_IDS_MAX`).
+   * Used only to list unproven candidates after the preflight TTL; a candidate is never linked.
+   */
+  runsOfAlpha?(scope: ResearchScope, alphaId: string, limit: number): Promise<UpstreamResult<RunLibraryStatusFact[]>>;
+  /** S12-P2B (BR-72): scope-only Hub core facts of a run (`ResearchEvidenceService.hub(scope, run)` without a user). */
+  hubCore?(scope: ResearchScope, runId: string): Promise<UpstreamResult<HubCoreFacts>>;
 }
 
 /** What a lookup by `(workspace_id, client_intent_id)` can answer. A NOT_FOUND is never proof of absence here (UXB-T045). */

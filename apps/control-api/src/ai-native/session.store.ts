@@ -143,7 +143,7 @@ export interface EventDraft {
   payload: Record<string, unknown>;
 }
 
-export type InteractionStatus = "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED" | /* S11-K2 (A: 5.5) */ "EXPIRED";
+export type InteractionStatus = "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED" | /* S11-K2 (A: 5.5) */ "EXPIRED" | /* S12-P2A (QF-SH-13) */ "CANCELLED";
 
 export interface InteractionRow {
   interaction_id: string;
@@ -165,9 +165,12 @@ export interface InteractionRow {
   /* S11-K2 (A: 5.5, migration 169): set exactly on an EXPIRED card; absent (memory) or null (database) otherwise. */
   expired_at?: number | null;
   expiry_reason?: string | null;
+  /* S12-P2A (QF-SH-13, migration 171): set exactly on a CANCELLED card; absent (memory) or null (database) otherwise. */
+  cancelled_at?: number | null;
+  cancelled_by?: string | null;
 }
 
-export type CheckpointKind = "TOOL_REQUEST" | "TOOL_RESULT" | "INTERACTION" | "STOP" | "COMPACTION";
+export type CheckpointKind = "TOOL_REQUEST" | "TOOL_RESULT" | "INTERACTION" | "STOP" | "COMPACTION" | /* S12-P2A (migration 171) */ "CONTROL";
 
 export interface CheckpointRow {
   checkpoint_id: string;
@@ -306,7 +309,8 @@ export interface AiNativeTx {
   insertInteraction(row: InteractionRow): Promise<void>;
   getInteraction(interactionId: string): Promise<InteractionRow | null>;
   lockInteraction(interactionId: string): Promise<InteractionRow | null>;
-  updateInteraction(interactionId: string, patch: Partial<Pick<InteractionRow, "status" | "answer" | "answered_by" | "answered_at" | /* S11-K2 */ "expired_at" | "expiry_reason">>): Promise<void>;
+  updateInteraction(interactionId: string, patch: Partial<Pick<InteractionRow, "status" | "answer" | "answered_by" | "answered_at" | /* S11-K2 */ "expired_at" | "expiry_reason"
+    | /* S12-P2A */ "cancelled_at" | "cancelled_by">>): Promise<void>;
   awaitingInteractions(sessionId: string): Promise<InteractionRow[]>;
   /** S11-K2 (A: 5.5): AWAITING_USER cards created at or before `createdAtOrBefore`, oldest first, at most `limit` (any session; the expiry sweep). */
   expirableInteractions?(createdAtOrBefore: number, limit: number): Promise<InteractionRow[]>;
@@ -373,6 +377,41 @@ export interface AiNativeTx {
   insertBriefRevision?(row: BriefRevisionRow): Promise<void>;
   /** Brief revisions of a session, newest first (seq DESC). */
   briefRevisions?(sessionId: string, limit: number): Promise<BriefRevisionRow[]>;
+
+  // S12-P2A (QF-SH-06..08, QF-00-07; migration 171): task control records, STEER notes and the Loop Map's session counts. Optional:
+  // a store without them answers PAUSE / RESUME / STEER `applied: false` with a reason and leaves the Loop Map session part absent.
+  /** The newest CONTROL checkpoint of a task (a PAUSE request, a step HELD at a safe point, a RESUME, a STEER record), or null. */
+  latestControlCheckpoint?(taskId: string): Promise<CheckpointRow | null>;
+  insertSteerNote?(row: SteerNoteRow): Promise<void>;
+  /** Notes of the session not yet delivered to an attempt, oldest first, at most `limit`. */
+  pendingSteerNotes?(sessionId: string, limit: number): Promise<SteerNoteRow[]>;
+  /** Record that these notes went to `attemptId` (once; a delivered note is never delivered again). */
+  markSteerNotesDelivered?(steerIds: readonly string[], attemptId: string, atUtcMs: number): Promise<void>;
+  /** The actor's own session / task / interaction counts in a workspace for the Loop Map summary. */
+  loopSessionCounts?(workspaceId: string, actorUserId: string): Promise<LoopSessionCounts>;
+}
+
+/** S12-P2A (QF-SH-07, migration 171): a person's STEER note of a task; no side effect of its own. */
+export interface SteerNoteRow {
+  steer_id: string;
+  session_id: string;
+  task_id: string;
+  note: string;
+  note_digest: string;
+  actor_user_id: string;
+  created_at_utc_ms: number;
+  delivered_attempt_id: string | null;
+  delivered_at_utc_ms: number | null;
+}
+
+/** S12-P2A (QF-00-07): the session part of the Loop Map summary (definitions in `loop/loop-summary.service.ts`). */
+export interface LoopSessionCounts {
+  sessions_total: number;
+  sessions_active: number;
+  analysis_approvals: number;
+  failed: number;
+  expired: number;
+  needs_action: number;
 }
 
 /**

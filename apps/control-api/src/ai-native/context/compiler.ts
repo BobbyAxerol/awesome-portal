@@ -81,6 +81,16 @@ export interface ContextCompileInput {
   contextItems?: readonly DeliveredContextItem[];
   /* S11-K1 (A: §4.3, R3): the versioned alpha / branch context block (`alpha_context:v1:<digest16>`), pinned reference data after the manifest; absent → the plan as before. */
   alphaContext?: CompileSkillEntry;
+  /* S12-P2A (QF-SH-07): the person's pending STEER notes, current task data as user guidance; absent / empty → the block as before. */
+  steerNotes?: readonly DeliveredSteerNote[];
+}
+
+/** S12-P2A (QF-SH-07): one STEER note as the current task block carries it (the person's own words, guidance only, no side effect). */
+export interface DeliveredSteerNote {
+  steer_id: string;
+  task_id: string;
+  note: string;
+  trust: "USER_GUIDANCE";
 }
 
 export interface CompiledContext {
@@ -125,7 +135,8 @@ export function compileContext(input: ContextCompileInput): CompiledContext {
   const referenceJson = canonicalJson(referenceData);
   const taskData = { turns: retained.map((turn) => ({ role: turn.role, text: turn.text })), message: input.currentMessage,
     ...(input.uiSelection ? { ui_selection: input.uiSelection } : {}), // S10-B1 (BR-78)
-    ...(input.contextItems && input.contextItems.length > 0 ? { context_items: input.contextItems } : {}) }; // S11-E1 (C1 leftover)
+    ...(input.contextItems && input.contextItems.length > 0 ? { context_items: input.contextItems } : {}), // S11-E1 (C1 leftover)
+    ...(input.steerNotes && input.steerNotes.length > 0 ? { steer_notes: input.steerNotes } : {}) }; // S12-P2A (QF-SH-07)
   const taskJson = canonicalJson(taskData);
 
   const blocks: ContextDeliveryBlockV1[] = [

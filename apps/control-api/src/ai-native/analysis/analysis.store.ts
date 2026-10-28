@@ -226,6 +226,11 @@ export interface AiNativeAnalysisTx {
   /** `ai_native.command_receipts` (the rerun key, API_AND_TOOL §1 rule). */
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<CommandReceiptRow | null>;
   insertCommandReceipt(row: CommandReceiptRow): Promise<void>;
+  /**
+   * S12-P2A (QF-00-07): the actor's own analysis jobs whose latest attempt is QUEUED / RUNNING, split into jobs that back a preview
+   * (`ai_native.previews.analysis_id`) and the rest. Optional (absent = the Loop Map part is not readable here).
+   */
+  loopJobCounts?(workspaceId: string, actorUserId: string): Promise<{ analyses: number; previews: number }>;
 }
 
 /** One stored receipt of a keyed write (the same table as the session writes). */
@@ -280,6 +285,8 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
     cancelRequests: [], // S11-B3
   };
   private queue: Promise<unknown> = Promise.resolve();
+  /** S12-P2A (QF-00-07) test hook: analysis ids that back a preview (the repository joins `ai_native.previews`). */
+  readonly previewAnalysisIds = new Set<string>();
 
   addMember(workspaceId: string, userId: string): void {
     this.state.members.add(`${workspaceId}\u0000${userId}`);
@@ -476,6 +483,20 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
         return true;
       },
       cancelRequestsOf: async (attemptIds) => clone(s.cancelRequests.filter((item) => attemptIds.includes(item.attempt_id))),
+      // S12-P2A (QF-00-07): the latest attempt (highest ordinal) of each own analysis, its latest state (highest seq).
+      loopJobCounts: async (workspaceId, actorUserId) => {
+        const counts = { analyses: 0, previews: 0 };
+        for (const analysis of s.analyses) {
+          if (analysis.workspace_id !== workspaceId || analysis.actor_user_id !== actorUserId) continue;
+          const rows = s.states.filter((row) => row.analysis_id === analysis.analysis_id);
+          const ordinal = Math.max(0, ...rows.map((row) => row.ordinal));
+          const latest = rows.filter((row) => row.ordinal === ordinal).sort((left, right) => right.seq - left.seq)[0];
+          if (latest?.status !== "QUEUED" && latest?.status !== "RUNNING") continue;
+          if (this.previewAnalysisIds.has(analysis.analysis_id)) counts.previews += 1;
+          else counts.analyses += 1;
+        }
+        return counts;
+      },
     };
   }
 }

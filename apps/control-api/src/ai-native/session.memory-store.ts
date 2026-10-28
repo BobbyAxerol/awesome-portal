@@ -38,6 +38,7 @@ import { USAGE_V2_READ_LIMITS, type UsageAttemptRow, type UsageReceiptFactsRow, 
 // S11-B4 (BR-85, BR-112; migration 161)
 import type { BranchRow, EvaluationScopeRow } from "./session.store";
 import type { BriefRevisionRow } from "./session.store"; // S11-F1 (migration 167)
+import type { LoopSessionCounts, SteerNoteRow } from "./session.store"; // S12-P2A (migration 171)
 import { AiNativeError } from "./ai-native.error";
 import { newAiNativeId } from "./ids";
 import { invalidationFor } from "./invalidation";
@@ -65,6 +66,8 @@ interface MemoryState {
   evaluation_scopes?: EvaluationScopeRow[];
   /** S11-F1 session brief revisions (append-only, migration 167). */
   brief_revisions?: BriefRevisionRow[];
+  /** S12-P2A STEER notes (migration 171: only the two delivery columns move, once). */
+  steer_notes?: SteerNoteRow[];
 }
 
 function emptyState(): MemoryState {
@@ -429,6 +432,40 @@ export class AiNativeMemoryStore implements AiNativeStore {
       },
       briefRevisions: async (sessionId, limit) =>
         clone((s().brief_revisions ?? []).filter((row) => row.session_id === sessionId).sort((left, right) => right.seq - left.seq).slice(0, limit)),
+
+      // S12-P2A (QF-SH-06..08, QF-00-07; migration 171)
+      latestControlCheckpoint: async (taskId) =>
+        clone(s().checkpoints.filter((item) => item.task_id === taskId && item.kind === "CONTROL").at(-1) ?? null),
+      insertSteerNote: async (row) => {
+        const notes = (s().steer_notes ??= []);
+        if (notes.some((item) => item.steer_id === row.steer_id)) throw new Error("duplicate steer note");
+        if (s().tasks[row.task_id]?.session_id !== row.session_id || row.note.length < 1 || row.note.length > 2_000) throw new Error("steer note outside its checks");
+        notes.push(clone(row));
+      },
+      pendingSteerNotes: async (sessionId, limit) =>
+        clone((s().steer_notes ?? []).filter((row) => row.session_id === sessionId && row.delivered_attempt_id === null).slice(0, limit)),
+      markSteerNotesDelivered: async (steerIds, attemptId, atUtcMs) => {
+        for (const row of s().steer_notes ?? []) {
+          if (!steerIds.includes(row.steer_id) || row.delivered_attempt_id !== null) continue; // delivered once; a later mark leaves it as it is
+          row.delivered_attempt_id = attemptId;
+          row.delivered_at_utc_ms = atUtcMs;
+        }
+      },
+      loopSessionCounts: async (workspaceId, actorUserId): Promise<LoopSessionCounts> => {
+        const own = Object.values(s().sessions).filter((row) => row.workspace_id === workspaceId && row.owner_user_id === actorUserId);
+        const ownIds = new Set(own.map((row) => row.session_id));
+        const awaiting = Object.values(s().interactions).filter((row) => ownIds.has(row.session_id) && row.status === "AWAITING_USER");
+        const latest = own.filter((row) => row.status === "ACTIVE").map((row) =>
+          byNewest(Object.values(s().tasks).filter((task) => task.session_id === row.session_id), (task) => task.task_id)[0] ?? null);
+        return {
+          sessions_total: own.length,
+          sessions_active: own.filter((row) => row.status === "ACTIVE").length,
+          analysis_approvals: awaiting.filter((row) => row.kind === "APPROVAL").length,
+          needs_action: awaiting.filter((row) => row.kind !== "APPROVAL").length,
+          failed: latest.filter((task) => task?.state === "FAILED").length,
+          expired: latest.filter((task) => task?.state === "STOPPED" && task.state_reason === "INTERACTION_EXPIRED").length,
+        };
+      },
     };
   }
 }

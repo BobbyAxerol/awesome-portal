@@ -101,6 +101,21 @@ export function etagOf(kind: string, facts: unknown): string {
   return `"an-${kind}-${sha256Digest(facts).slice(7, 39)}"`;
 }
 
+/**
+ * S12-P2B (DX-P2B-06, P1-C D5): the one workspace binding of every AI Native
+ * resource is the Portal session's workspace (`request.portalWorkspaceId`,
+ * the actor's current human workspace that SessionGuard resolved). Drafts,
+ * analysis, capsules, profile rows and every session-addressed route already
+ * use it; a session create or list naming another workspace is refused with
+ * the neutral 404 (`AI_NATIVE_SESSION_NOT_FOUND`) instead of creating a
+ * session no other AI Native route could serve. Membership of the bound
+ * workspace is still checked by the store unit (`withActor`).
+ */
+export function boundWorkspaceId(requested: string | undefined, sessionWorkspaceId: string): string {
+  if (requested !== undefined && requested !== sessionWorkspaceId) throw AiNativeError.notFound();
+  return sessionWorkspaceId;
+}
+
 @Injectable()
 export class AiNativeSessionService {
   constructor(
@@ -150,10 +165,14 @@ export class AiNativeSessionService {
   /**
    * `workspace_id` absent → the Portal session's workspace (DX-28), the same
    * default every research read uses; membership is checked either way.
+   * S12-P2B (DX-P2B-06, P1-C D5): a named `workspace_id` must be the Portal
+   * session's workspace (`boundWorkspaceId`), so a session lives where its
+   * drafts, analysis, capsules and profile rows live; any other is the
+   * neutral 404, nothing written.
    */
   async create(actor: AiNativeActor, request: AiNativeSessionCreateRequest, sessionWorkspaceId: string): Promise<AiNativeSessionCreateResult> {
     const operationId = "aiNativeSessionCreateV1" as const;
-    const workspaceId = request.workspace_id ?? sessionWorkspaceId;
+    const workspaceId = boundWorkspaceId(request.workspace_id, sessionWorkspaceId);
     const digest = requestDigest(operationId, workspaceId, { ...request, workspace_id: workspaceId, idempotency_key: undefined });
     return this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "write", async (tx) => {
       const prior = await priorReceipt(tx, workspaceId, request.idempotency_key, operationId, digest);

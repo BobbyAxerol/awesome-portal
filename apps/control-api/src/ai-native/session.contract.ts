@@ -550,6 +550,10 @@ export const AI_NATIVE_ERROR_CODES = [
   "AI_NATIVE_INTERACTION_EXPIRED",
   // S11-F2 (A 3.4): a counterexample scan the session's `analysis.find_counterexamples` affordance would not offer (re-checked at execution).
   "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED",
+  // S12-P2B (A2 §13.7, DX-P2B-05): user preferences: an invalid request, a moved revision (CAS), a budget default above today's limit.
+  "AI_NATIVE_PREFERENCES_INVALID",
+  "AI_NATIVE_PREFERENCES_REVISION_CONFLICT",
+  "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -1491,7 +1495,8 @@ export const AiNativeInteractionSchema = z.object({
   context_revision: RevisionSchema,
   /* S3-B1 (DX-97): `approval` is opened by the server only, never by the bridge, when an analysis exceeds the session allowance. */
   kind: z.enum(["clarification", "suggestion", "approval"]),
-  status: z.enum(["AWAITING_USER", "ANSWERED", "SKIPPED", "SUPERSEDED", /* S11-K2 (A: 5.5): no answer within AI_NATIVE_INTERACTION_TTL_MS */ "EXPIRED"]),
+  status: z.enum(["AWAITING_USER", "ANSWERED", "SKIPPED", "SUPERSEDED", /* S11-K2 (A: 5.5): no answer within AI_NATIVE_INTERACTION_TTL_MS */ "EXPIRED",
+    /* S12-P2A (QF-SH-13): the person cancelled the card; no answer recorded, no default action, nothing granted */ "CANCELLED"]),
   title: z.string().min(1).max(200),
   questions: z.array(AiNativeInteractionQuestionSchema).min(1).max(5),
   /* S3-B1: an `approval` answered `approve` grants exactly the one analysis it describes (GRANT_ONE_ANALYSIS); nothing else ever grants compute. */
@@ -1503,6 +1508,8 @@ export const AiNativeInteractionSchema = z.object({
   approval: AiNativeInteractionApprovalSchema.optional(),
   /** S11-K2 (A: 5.5): present exactly on an EXPIRED card: why and when it expired (no answer recorded, nothing granted). */
   expiry: AiNativeInteractionExpirySchema.optional(),
+  /** S12-P2A (QF-SH-13): present exactly on a CANCELLED card: when the person cancelled it (no answer recorded, nothing granted). */
+  cancellation: z.object({ cancelled_at_utc_ms: UtcMsSchema }).strict().optional(),
 }).strict().superRefine((value, context) => {
   const approval = value.kind === "approval";
   if (approval !== (value.effect === "GRANT_ONE_ANALYSIS") || approval !== (value.approval !== undefined)) {
@@ -1511,6 +1518,10 @@ export const AiNativeInteractionSchema = z.object({
   // S11-K2 (A: 5.5)
   if ((value.status === "EXPIRED") !== (value.expiry !== undefined)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["expiry"], message: "expiry is present exactly on an EXPIRED card" });
+  }
+  // S12-P2A (QF-SH-13)
+  if ((value.status === "CANCELLED") !== (value.cancellation !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["cancellation"], message: "cancellation is present exactly on a CANCELLED card" });
   }
 });
 
@@ -1735,7 +1746,7 @@ export const AiNativeInteractionAnsweredPayloadSchema = z.object({
   interaction_id: AiNativeInteractionIdSchema,
   revision: PositiveRevisionSchema,
   /* S11-K2 (A: 5.5): EXPIRED = the card closed with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted). */
-  status: z.enum(["ANSWERED", "SKIPPED", "EXPIRED"]),
+  status: z.enum(["ANSWERED", "SKIPPED", "EXPIRED", /* S12-P2A (QF-SH-13): the person cancelled the card (answered_at_utc_ms = the cancel time) */ "CANCELLED"]),
   answered_at_utc_ms: UtcMsSchema,
 }).strict();
 
@@ -3478,3 +3489,55 @@ export type AiNativeInvalidationSubject = z.infer<typeof AiNativeInvalidationSub
 export type AiNativeAnalysisCancelResult = z.infer<typeof AiNativeAnalysisCancelResultSchema>;
 export type AiNativeViewSelectionRequest = z.infer<typeof AiNativeViewSelectionRequestSchema>;
 export type AiNativeViewSelection = z.infer<typeof AiNativeViewSelectionSchema>;
+
+// ------------------------------------------- S12-P2A · interaction cancel (QF-SH-13) and Loop Map summary (QF-00-07)
+
+/**
+ * `POST interactions/{interactionId}/cancel` (`aiNativeInteractionCancelV1`):
+ * the person closes an AWAITING_USER card at the revision they read. No
+ * answer is recorded, no default action runs and nothing is granted; the held
+ * model attempt is cancelled (USER) and the task stops
+ * (`INTERACTION_CANCELLED`). A stale or answered card → 409
+ * AI_NATIVE_INTERACTION_SUPERSEDED; an expired one → 409
+ * AI_NATIVE_INTERACTION_EXPIRED. Offered exactly when `interactions.reply`
+ * is offered for the same card.
+ */
+export const AiNativeInteractionCancelRequestSchema = z.object({
+  revision: PositiveRevisionSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+export const AiNativeInteractionCancelResultSchema = z.object({
+  schema_version: z.literal("ai_native.interaction_cancel.v1"),
+  interaction: AiNativeInteractionSchema,
+  task: AiNativeTaskSchema,
+  replayed: z.boolean(),
+}).strict();
+export const AiNativeInteractionCancelV1RequestSchema = AiNativeInteractionCancelRequestSchema;
+export const AiNativeInteractionCancelV1ResponseSchema = AiNativeInteractionCancelResultSchema;
+
+/**
+ * `GET loop/summary` (`aiNativeLoopSummaryGetV1`): the Loop Map's counts of
+ * the reader's own rows in a workspace (never a workspace total). A part
+ * whose feature is off is null and named in `absent` (never 0). Definitions:
+ * `loop/loop-summary.service.ts`.
+ */
+const NullableCountSchema = CountSchema.nullable();
+export const AiNativeLoopSummaryPartSchema = z.enum(["jobs.analyses", "jobs.previews", "jobs.experiment_nodes", "approvals.plans_ready", "attention.experiments"]);
+export const AiNativeLoopSummarySchema = z.object({
+  schema_version: z.literal("ai_native.loop_summary.v1"),
+  workspace_id: AiNativeWorkspaceIdSchema,
+  scope: z.literal("ACTOR"),
+  sessions: z.object({ total: CountSchema, active: CountSchema }).strict(),
+  jobs: z.object({ analyses: NullableCountSchema, previews: NullableCountSchema, experiment_nodes: NullableCountSchema, experiment_nodes_unobserved: NullableCountSchema }).strict(),
+  approvals: z.object({ analysis_approvals: CountSchema, plans_ready: NullableCountSchema }).strict(),
+  attention: z.object({ failed: CountSchema, expired: CountSchema, needs_action: CountSchema }).strict(),
+  absent: z.array(z.object({ part: AiNativeLoopSummaryPartSchema, reason_code: z.literal("FLAG_OFF") }).strict()).max(5),
+  as_of_utc_ms: UtcMsSchema,
+}).strict();
+export const AiNativeLoopSummaryGetV1RequestSchema = z.object({ workspace_id: AiNativeWorkspaceIdSchema.optional() }).strict();
+export const AiNativeLoopSummaryGetV1ResponseSchema = AiNativeLoopSummarySchema;
+export type AiNativeInteractionCancelRequest = z.infer<typeof AiNativeInteractionCancelRequestSchema>;
+export type AiNativeInteractionCancelResult = z.infer<typeof AiNativeInteractionCancelResultSchema>;
+export type AiNativeLoopSummary = z.infer<typeof AiNativeLoopSummarySchema>;
+export type AiNativeLoopSummaryPart = z.infer<typeof AiNativeLoopSummaryPartSchema>;
+// end S12-P2A

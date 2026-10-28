@@ -162,8 +162,11 @@ function currentTaskContent(sources: RenderSources): string {
   const selection = (sources.contextPlan as { ui_selection?: unknown } | null)?.ui_selection;
   // S11-E1 (C1 leftover, A: §4.4): the admitted context items the planner recorded with the plan (attachments, ids only); absent → as before.
   const items = (sources.contextPlan as { context_items?: unknown } | null)?.context_items;
+  // S12-P2A (QF-SH-07): the STEER notes the plan recorded (the person's guidance); absent → as before.
+  const steer = (sources.contextPlan as { steer_notes?: unknown } | null)?.steer_notes;
   return canonicalJson({ turns: sources.retained.map((turn) => ({ role: turn.role, text: turn.text })), message: sources.currentMessage,
-    ...(selection ? { ui_selection: selection } : {}), ...(Array.isArray(items) && items.length > 0 ? { context_items: items } : {}) });
+    ...(selection ? { ui_selection: selection } : {}), ...(Array.isArray(items) && items.length > 0 ? { context_items: items } : {}),
+    ...(Array.isArray(steer) && steer.length > 0 ? { steer_notes: steer } : {}) });
 }
 
 /**

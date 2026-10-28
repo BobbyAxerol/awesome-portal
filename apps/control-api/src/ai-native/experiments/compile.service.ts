@@ -44,9 +44,10 @@ import type { AiNativeSourceRef } from "../drafts/drafts.contract";
 import { AI_NATIVE_DRAFT_REGISTRATION_LOOKUP, type AiNativeDraftRegistrationLookup } from "../drafts/drafts.ports";
 import type { CompileBaseline, CompileFacts, CompileSource } from "./compiler";
 import { nodeProbeSpec, sourceKey } from "./batch-compiler";
-import type { AiNativeBatchSpec, AiNativeProbeSpec, AiNativeReuseOutcome } from "./experiments.contract";
+import type { AiNativeBatchSpec, AiNativeProbeSpec, AiNativeReuseOutcome, AiNativeReuseVerification } from "./experiments.contract";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "./dispatch/run-admission.port";
 import { PlanSetupUnavailable } from "./experiments.errors";
+import { AI_NATIVE_RUN_SETUP_PRODUCER, type AiNativeRunSetupProducer } from "./run-setup.producer"; // S12-P2B (BR-64, BR-65)
 
 export interface CompileActor {
   actorUserId: string;
@@ -81,7 +82,10 @@ export class AiNativeExperimentCompileService {
     @Optional() @Inject(AI_NATIVE_DRAFT_REGISTRATION_LOOKUP) private readonly registrations: AiNativeDraftRegistrationLookup | null = null,
     @Optional() @Inject(AiNativeDraftsService) private readonly drafts: Pick<AiNativeDraftsService, "readForTool"> | null = null,
     /* S6-B1 (DX-170): the S5 run admission port for declared reuse checks (requestedSpec + progress); absent → NOT_READABLE. */
-    @Optional() @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: Pick<AiNativeRunAdmission, "requestedSpec" | "progress"> | null = null,
+    @Optional() @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: Pick<AiNativeRunAdmission, "requestedSpec" | "progress">
+      /* S12-P2B (BR-72) */ & Partial<Pick<AiNativeRunAdmission, "runStatuses" | "hubCore">> | null = null,
+    /* S12-P2B (BR-64, BR-65): the Research route's own setup handler; absent (unit hosts) → the S5 mirror below. */
+    @Optional() @Inject(AI_NATIVE_RUN_SETUP_PRODUCER) private readonly setupProducer: AiNativeRunSetupProducer | null = null,
   ) {}
 
   /**
@@ -174,9 +178,10 @@ export class AiNativeExperimentCompileService {
     context: { alpha_id: string; alpha_version_id: string; dataset_id: string; symbol: string; timeframe: string })
     : Promise<{ setup: RunSetupOptions; configDigest: string | null }> {
     let atlas: Awaited<ReturnType<ResearchFoundationService["atlas"]>>;
-    let catalog: Awaited<ReturnType<ResearchDatasetIndexClient["catalog"]>>;
+    let catalog: Awaited<ReturnType<ResearchDatasetIndexClient["catalog"]>> | null;
     try {
-      [atlas, catalog] = await Promise.all([this.foundation.atlas(user, {}), this.datasets.catalog(user)]);
+      // S12-P2B: with the producer bound the route reads its own catalog; only the atlas (config digest) is read here.
+      [atlas, catalog] = await Promise.all([this.foundation.atlas(user, {}), this.setupProducer ? Promise.resolve(null) : this.datasets.catalog(user)]);
     } catch (error) {
       const native = nativeFailure(error);
       throw new PlanSetupUnavailable("Run setup facts are unavailable right now; nothing was compiled.", native?.code ?? null, native?.status ?? null);
@@ -184,9 +189,19 @@ export class AiNativeExperimentCompileService {
     if (atlas.selected_release_kind !== "CURRENT") {
       throw new PlanSetupUnavailable("Current release facts are unavailable; nothing was compiled.", "RESEARCH_PREFLIGHT_UNAVAILABLE", 503);
     }
+    if (this.setupProducer) {
+      // S12-P2B (BR-64, BR-65, DX-P2B-03): the real producer (the route's own handler, same parse, membership and composition);
+      // the atlas read above only supplies the release config digest the plan records.
+      try {
+        return { setup: await this.setupProducer.setupOptions(user, scope, context), configDigest: atlas.atlas.current_release.config_digest ?? null };
+      } catch (error) {
+        const native = nativeFailure(error);
+        throw new PlanSetupUnavailable("Run setup facts are unavailable right now; nothing was compiled.", native?.code ?? "RESEARCH_PREFLIGHT_UNAVAILABLE", native?.status ?? 503);
+      }
+    }
     const guards = atlas.atlas.current_release.walk_forward_options?.temporal_guards;
     try {
-      const setup = runSetupOptions(user, this.config, version, { ...context, workspace_id: scope.workspaceId }, atlas.portal_admission, catalog,
+      const setup = runSetupOptions(user, this.config, version, { ...context, workspace_id: scope.workspaceId }, atlas.portal_admission, catalog as NonNullable<typeof catalog>,
         guards ? { label_horizon_bars: guards.release_default, purge_bars: guards.release_default, embargo_bars: guards.release_default } : null, atlas.atlas);
       return { setup, configDigest: atlas.atlas.current_release.config_digest ?? null };
     } catch {
@@ -221,6 +236,8 @@ export class AiNativeExperimentCompileService {
     const scope = { workspaceId: actor.workspaceId, actorUserId: actor.actorUserId };
     const fixture = this.config.FEATURE_AI_NATIVE_FIXTURE_RUNS === "true";
     const out: ReuseVerificationResult[] = [];
+    // S12-P2B (BR-72): with the scope-only authority reads bound, one Run Library `ids` poll for every candidate run.
+    const authority = !fixture && this.admission?.runStatuses && this.admission.hubCore ? await this.authorityStatuses(scope, items.map((item) => item.run_id)) : null;
     for (const item of items) {
       const empty = { requested_spec_digest: null, alpha_version_id: null, status: null, readiness: null };
       if (fixture) {
@@ -236,6 +253,10 @@ export class AiNativeExperimentCompileService {
         out.push({ ...item, outcome: "NOT_READABLE", native: empty });
         continue;
       }
+      if (authority) {
+        out.push(await this.authorityReuse(scope, item, spec.body, authority));
+        continue;
+      }
       const progress = await this.admission.progress(user, scope, item.run_id).catch(() => ({ kind: "FAILED" as const }));
       const native = {
         requested_spec_digest: typeof spec.body.requested_spec_digest === "string" ? spec.body.requested_spec_digest.slice(0, 160) : null,
@@ -249,6 +270,50 @@ export class AiNativeExperimentCompileService {
       out.push({ ...item, outcome, native });
     }
     return out;
+  }
+
+  /** S12-P2B (BR-72): the durable Run Library statuses of the candidate runs (empty map when the poll is not answered). */
+  private async authorityStatuses(scope: { workspaceId: string; actorUserId: string }, runIds: readonly string[]): Promise<Map<string, string>> {
+    const read = await this.admission!.runStatuses!(scope, [...new Set(runIds)].slice(0, 50)).catch(() => ({ kind: "FAILED" as const }));
+    const out = new Map<string, string>();
+    if (read.kind === "OK") for (const fact of read.body) if (fact.status_basis === "DURABLE_LIFECYCLE") out.set(fact.run_id, fact.status);
+    return out;
+  }
+
+  /**
+   * S12-P2B (BR-72, DX-P2B-07): an exact reuse confirmed by the authority, scope-only and without a PortalUser:
+   * VERIFIED iff the run's requested spec (digest + AlphaVersion) is the node's, its Run Library status is COMPLETED,
+   * and the Hub core publishes the same requested-spec digest with readiness COMPLETE and availability AVAILABLE.
+   * A Hub that publishes another digest is NOT_EXACT, one that is not complete NOT_COMPLETED, an unread one
+   * NOT_READABLE. The reused run's dataset snapshot is not re-resolved (no preflight, no manifest): `snapshot`
+   * says NOT_RE_RESOLVED and the readout's REUSE row keeps `REUSE_SNAPSHOT_NOT_RE_RESOLVED`.
+   */
+  private async authorityReuse(scope: { workspaceId: string; actorUserId: string }, item: { node_key: string; run_id: string; requested_spec_digest: string; alpha_version_id: string },
+    spec: { requested_spec_digest: unknown; alpha_version_id?: unknown }, statuses: Map<string, string>): Promise<ReuseVerificationResult> {
+    const hub = await this.admission!.hubCore!(scope, item.run_id).catch(() => ({ kind: "FAILED" as const }));
+    const core = hub.kind === "OK" ? hub.body : null;
+    const native: ReuseVerificationResult["native"] = {
+      requested_spec_digest: typeof spec.requested_spec_digest === "string" ? spec.requested_spec_digest.slice(0, 160) : null,
+      alpha_version_id: typeof spec.alpha_version_id === "string" ? spec.alpha_version_id.slice(0, 191) : null,
+      status: statuses.get(item.run_id)?.slice(0, 40) ?? null,
+      readiness: core?.readiness.slice(0, 40) ?? null,
+      authority: {
+        basis: "RUN_LIBRARY_STATUS_AND_HUB_CORE",
+        hub_requested_spec_digest: core?.requested_spec_digest?.slice(0, 160) ?? null,
+        hub_revision: core?.revision?.slice(0, 200) ?? null,
+        engine_version: core?.engine_version?.slice(0, 40) ?? null,
+        dataset_binding_digest: core?.dataset_binding_digest?.slice(0, 160) ?? null,
+        manifest_digest: core?.manifest_digest?.slice(0, 160) ?? null,
+        snapshot: "NOT_RE_RESOLVED",
+      },
+    };
+    const exact = native.requested_spec_digest !== null && upstreamHex(native.requested_spec_digest) === upstreamHex(item.requested_spec_digest)
+      && native.alpha_version_id === item.alpha_version_id;
+    const hubDigest = core?.requested_spec_digest ?? null;
+    const outcome: AiNativeReuseOutcome = !exact || (hubDigest !== null && upstreamHex(hubDigest) !== upstreamHex(item.requested_spec_digest)) ? "NOT_EXACT"
+      : native.status === null || core === null || hubDigest === null ? "NOT_READABLE"
+        : native.status === "COMPLETED" && core.readiness === "COMPLETE" && core.availability_state === "AVAILABLE" ? "VERIFIED" : "NOT_COMPLETED";
+    return { ...item, outcome, native };
   }
 
   /** DX-144: a baseline run's requested spec (scope-only); any failure is NOT_READABLE with its native code, never absence proof (UXB-T045). */
@@ -270,7 +335,8 @@ export interface ReuseVerificationResult {
   requested_spec_digest: string;
   alpha_version_id: string;
   outcome: AiNativeReuseOutcome;
-  native: { requested_spec_digest: string | null; alpha_version_id: string | null; status: string | null; readiness: string | null };
+  native: { requested_spec_digest: string | null; alpha_version_id: string | null; status: string | null; readiness: string | null;
+    /* S12-P2B (BR-72) */ authority?: NonNullable<AiNativeReuseVerification["native"]["authority"]> };
 }
 
 /**
