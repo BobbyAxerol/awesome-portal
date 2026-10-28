@@ -317,6 +317,32 @@
         "estimate": true
       },
       "applies_to": {
+        "task_kinds": [],
+        "route": null,
+        "condition": "NOT_AUTO_SELECTED"
+      },
+      "required_tools": [
+        "readouts.read",
+        "profiles.read",
+        "research.read_evidence",
+        "reviews.submit"
+      ],
+      "eval_refs": [
+        "test/ai-native-s12-p2b-packs.spec.ts › retired readout_reviewer 1.0.0 resolves"
+      ]
+    },
+    {
+      "ref": "skill:readout_reviewer:1.1.0",
+      "kind": "SKILL",
+      "version": "1.1.0",
+      "owner": "T",
+      "digest": "sha256:62f8447855e30b1f4dd92fa7b3c2cd9413d5dffe8b8fbdf6288bbdf5a450bb5b",
+      "token_estimate": {
+        "tokens": 352,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
         "task_kinds": [
           "REVIEW"
         ],
@@ -327,10 +353,12 @@
         "readouts.read",
         "profiles.read",
         "research.read_evidence",
-        "reviews.submit"
+        "reviews.submit",
+        "research.diagnose"
       ],
       "eval_refs": [
-        "test/ai-native-context.spec.ts › DX-214 selection"
+        "test/ai-native-context.spec.ts › DX-214 selection",
+        "test/ai-native-s12-p2b-packs.spec.ts › QE-T052 diagnose guidance matches the schema"
       ]
     },
     {
@@ -464,11 +492,9 @@
         "estimate": true
       },
       "applies_to": {
-        "task_kinds": [
-          "AUTHORING"
-        ],
+        "task_kinds": [],
         "route": "IMPORTED_SIGNAL_NOTIONAL_V1",
-        "condition": "ALWAYS"
+        "condition": "NOT_AUTO_SELECTED"
       },
       "required_tools": [
         "draft.read",
@@ -477,7 +503,8 @@
         "preview.request"
       ],
       "eval_refs": [
-        "test/ai-native-context.spec.ts › HF-V11-13"
+        "test/ai-native-context.spec.ts › HF-V11-13",
+        "test/ai-native-s12-p2b-packs.spec.ts › retired imported 1.0.0 resolves"
       ]
     },
     {
@@ -505,6 +532,35 @@
       ],
       "eval_refs": [
         "test/ai-native-s11-c1.spec.ts › A: §4.3 runtime packs per route"
+      ]
+    },
+    {
+      "ref": "runtime:imported_signal_notional_v1:1.1.0",
+      "kind": "RUNTIME",
+      "version": "1.1.0",
+      "owner": "T",
+      "digest": "sha256:44457f17a21114738865b304e05c5661f9d0c88138a2ebcb3a2fe980c15725f5",
+      "token_estimate": {
+        "tokens": 578,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
+        "task_kinds": [
+          "AUTHORING"
+        ],
+        "route": "IMPORTED_SIGNAL_NOTIONAL_V1",
+        "condition": "ALWAYS"
+      },
+      "required_tools": [
+        "draft.read",
+        "draft.propose_change",
+        "authoring.read_validation",
+        "preview.request"
+      ],
+      "eval_refs": [
+        "test/ai-native-s12-p2b-packs.spec.ts › QE-T065 runtime pack per profile",
+        "test/ai-native-s12-p2b-packs.spec.ts › QE-T066 route isolation"
       ]
     }
   ]

@@ -439,7 +439,7 @@
       "post": {
         "operationId": "aiNativeTaskControlV1",
         "summary": "Stop, pause, resume, branch or steer a task",
-        "description": "Task control (01_IA \u00a718.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "description": "Task control (01_IA \u00a718.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S12-P2A (QF-SH-06..08): PAUSE (from RUNNING) moves the task to PAUSED and holds the next step at its safe point (before tool results go back to the model, or before an attempt starts); RESUME (from PAUSED) moves it back to RUNNING and re-queues a held step (same attempt, same tool receipts, nothing re-runs); STEER (RUNNING, PAUSED, WAITING_INPUT; note required) stores the note for the next model attempt of the session (current task data, USER_GUIDANCE, no side effect). Refusals answer applied=false with TASK_NOT_RUNNING, TASK_NOT_PAUSED, STEER_NOTE_REQUIRED, TASK_NOT_STEERABLE or TASK_ALREADY_TERMINAL. BRANCH stays routed to branches.create.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TaskId"
@@ -6236,6 +6236,318 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/interactions/{interactionId}/cancel": {
+      "post": {
+        "operationId": "aiNativeInteractionCancelV1",
+        "summary": "Cancel a question card",
+        "description": "S12-P2A (QF-SH-13, A2 \u00a712.2): the person closes an AWAITING_USER card at the revision they read. No answer is recorded, no default action runs and nothing is granted (an approval card grants no analysis); the held model attempt is cancelled (turn.cancelled requested_by USER), the other open cards of the task are SUPERSEDED and the task stops (INTERACTION_CANCELLED). Offered exactly when interactions.reply is offered for the same card. 409 AI_NATIVE_INTERACTION_SUPERSEDED (answered, replaced, another revision), 409 AI_NATIVE_INTERACTION_EXPIRED (expired, or past its TTL: expired in the same unit). Idempotent replay with the same key. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InteractionId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancel receipt (also a replay)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractionCancelResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/loop/summary": {
+      "get": {
+        "operationId": "aiNativeLoopSummaryGetV1",
+        "summary": "Loop Map counts of the reader's own jobs, approvals and attention items",
+        "description": "S12-P2A (QF-00-07): actor-scoped counts (sessions total and active, running analysis / preview jobs and experiment nodes, approvals awaiting the reader, failed / expired / needs-action items). workspace_id absent: the Portal session's workspace; membership is checked (neutral 404). A part whose flag is off is null with its reason in `absent`. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reader's Loop Map counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeLoopSummary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/continuation/runner": {
+      "get": {
+        "operationId": "aiNativeExperimentContinuationRunnerGetV1",
+        "summary": "Read the batch continuation runner status",
+        "description": "S12-P2A (QF-04-14): consent / execution / runner presence of the experiment's consented continuation and the driver the page follows. The durable runner steps a consented batch in the background (closing the page does not stop it) under a per-experiment lease with a fencing token re-read inside route 12's claim; each step re-checks the continuation, the approval, pacing, the run budget and the START person (re-read from the Portal user store, never fabricated). NOT_DEPLOYED (flags off, dependency flags off, no actor resolver) keeps the page-driven fallback. Members read it like the experiment. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED; when FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED; when FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Runner status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeBatchRunnerStatus"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/preferences": {
+      "get": {
+        "operationId": "aiNativeUserPreferencesGetV1",
+        "summary": "Read the actor's own preferences",
+        "description": "S12-P2B (A2 \u00a713.7): the head revision of the reading actor (seq 0 = never saved, every value null), the model profile state from the last capability read (no bridge call) and the budget defaults bounded by today's limits. Preferences are keyed by the authenticated user (never a workspace, a session or a path parameter), answered private, no-store, and never grant a permission. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the actor's own preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeUserPreferences"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body (folds the user id in); send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body (folds the user id in); send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/preferences/revisions": {
+      "post": {
+        "operationId": "aiNativeUserPreferencesSaveV1",
+        "summary": "Save a preferences revision",
+        "description": "S12-P2B (A2 \u00a713.7): a Portal action of the actor on their own preferences: appends a gapless revision replacing the values against expected_seq (409 AI_NATIVE_PREFERENCES_REVISION_CONFLICT with details.current_preferences_seq; nothing written); 422 AI_NATIVE_PREFERENCE_OUT_OF_LIMIT with details.field_path and details.limit for a budget default above today's limit; 409 PROVIDER_PROFILE_NOT_ADMITTED for a model profile the actor is not admitted to now (or the provider is off); 409 AI_NATIVE_IDEMPOTENCY_CONFLICT for a reused key with another body. Preferences are keyed by the authenticated user (never a workspace, a session or a path parameter), answered private, no-store, and never grant a permission. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeUserPreferencesSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replay of an identical earlier request (replayed=true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeUserPreferencesSaveResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Preferences revision created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeUserPreferencesSaveResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeMemoryError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9055,7 +9367,7 @@
       },
       "Interaction": {
         "type": "object",
-        "description": "Handoff \u00a710.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. S11-K2 (A: 5.5): a card left AWAITING_USER for AI_NATIVE_INTERACTION_TTL_MS becomes EXPIRED with `expiry` (present exactly on EXPIRED); no answer is recorded and nothing is granted.",
+        "description": "Handoff \u00a710.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. S11-K2 (A: 5.5): a card left AWAITING_USER for AI_NATIVE_INTERACTION_TTL_MS becomes EXPIRED with `expiry` (present exactly on EXPIRED); no answer is recorded and nothing is granted. S12-P2A (QF-SH-13): a card the person cancels becomes CANCELLED with `cancellation` (present exactly on CANCELLED); no answer is recorded, no default action runs and nothing is granted.",
         "additionalProperties": false,
         "required": [
           "schema_version",
@@ -9107,7 +9419,8 @@
               "ANSWERED",
               "SKIPPED",
               "SUPERSEDED",
-              "EXPIRED"
+              "EXPIRED",
+              "CANCELLED"
             ]
           },
           "title": {
@@ -9164,6 +9477,19 @@
           },
           "expiry": {
             "$ref": "#/components/schemas/InteractionExpiry"
+          },
+          "cancellation": {
+            "description": "S12-P2A (QF-SH-13): present exactly on a CANCELLED card: when the person cancelled it (no answer recorded, no default action, nothing granted).",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cancelled_at_utc_ms"
+            ],
+            "properties": {
+              "cancelled_at_utc_ms": {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              }
+            }
           }
         }
       },
@@ -9671,7 +9997,10 @@
           "AI_NATIVE_BRIEF_REVISION_CONFLICT",
           "AI_NATIVE_BRIEF_NOT_WRITABLE",
           "AI_NATIVE_INTERACTION_EXPIRED",
-          "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED"
+          "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED",
+          "AI_NATIVE_PREFERENCES_INVALID",
+          "AI_NATIVE_PREFERENCES_REVISION_CONFLICT",
+          "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT"
         ]
       },
       "AiNativeError": {
@@ -10052,14 +10381,15 @@
             "enum": [
               "ANSWERED",
               "SKIPPED",
-              "EXPIRED"
+              "EXPIRED",
+              "CANCELLED"
             ]
           },
           "answered_at_utc_ms": {
             "$ref": "#/components/schemas/UtcMilliseconds"
           }
         },
-        "description": "S11-K2 (A: 5.5): status EXPIRED closes a card with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted)."
+        "description": "S11-K2 (A: 5.5): status EXPIRED closes a card with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted). S12-P2A (QF-SH-13): status CANCELLED closes a card the person cancelled (answered_at_utc_ms is then the cancel time; nothing recorded or granted)."
       },
       "UsageUpdatedPayload": {
         "type": "object",
@@ -20737,6 +21067,14 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "candidate_run_ids": {
+            "description": "S12-P2B (BR-14 consumer half): runs the reconcile found that match the node's requested spec and AlphaVersion, created after the first send (Run Library page + requested spec, scope-only). Unproven: the answer stays UNKNOWN and none is linked; present only when such a scan ran (an empty list = scanned, nothing matched).",
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+            }
           }
         }
       },
@@ -21809,6 +22147,88 @@
                     "type": "null"
                   }
                 ]
+              },
+              "authority": {
+                "description": "S12-P2B (BR-72): present when the check read the authority scope-only (Run Library status + Hub core): the Hub's requested-spec digest, revision, engine version and data digests verbatim. The reused run's dataset snapshot is never re-resolved against a fresh preflight (no manifest is created for a reuse).",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "basis",
+                  "hub_requested_spec_digest",
+                  "hub_revision",
+                  "engine_version",
+                  "dataset_binding_digest",
+                  "manifest_digest",
+                  "snapshot"
+                ],
+                "properties": {
+                  "basis": {
+                    "const": "RUN_LIBRARY_STATUS_AND_HUB_CORE"
+                  },
+                  "hub_requested_spec_digest": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hub_revision": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dataset_binding_digest": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "manifest_digest": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "snapshot": {
+                    "const": "NOT_RE_RESOLVED"
+                  }
+                }
               }
             }
           },
@@ -26060,6 +26480,18 @@
                 "minimum": 0,
                 "maximum": 2147483647,
                 "description": "S11-F1 (01 Edit brief): the brief revision an AI_NATIVE_BRIEF_REVISION_CONFLICT found (0 = none yet)."
+              },
+              "current_preferences_seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "description": "S12-P2B: the preferences revision an AI_NATIVE_PREFERENCES_REVISION_CONFLICT found (0 = none yet)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "S12-P2B: today's limit of the field an AI_NATIVE_PREFERENCE_OUT_OF_LIMIT refusal names (field_path)."
               }
             }
           }
@@ -31920,6 +32352,962 @@
                 }
               }
             }
+          }
+        }
+      },
+      "InteractionCancelRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "idempotency_key"
+        ],
+        "description": "S12-P2A (QF-SH-13): cancel the card at the revision the reader saw.",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "InteractionCancelResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "interaction",
+          "task",
+          "replayed"
+        ],
+        "description": "S12-P2A (QF-SH-13): the CANCELLED card and its STOPPED task (INTERACTION_CANCELLED).",
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.interaction_cancel.v1"
+          },
+          "interaction": {
+            "$ref": "#/components/schemas/Interaction"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeLoopSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "S12-P2A (QF-00-07, A2 \u00a79.2): the Loop Map's counts of the reader's own rows in one workspace (never a workspace total). A part whose feature flag is off is null and named in `absent` (never 0). Definitions in loop/loop-summary.service.ts.",
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "scope",
+          "sessions",
+          "jobs",
+          "approvals",
+          "attention",
+          "absent",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.loop_summary.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "scope": {
+            "const": "ACTOR"
+          },
+          "sessions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "total",
+              "active"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "active": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "jobs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analyses",
+              "previews",
+              "experiment_nodes",
+              "experiment_nodes_unobserved"
+            ],
+            "properties": {
+              "analyses": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "previews": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "experiment_nodes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "experiment_nodes_unobserved": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "approvals": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analysis_approvals",
+              "plans_ready"
+            ],
+            "properties": {
+              "analysis_approvals": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "plans_ready": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "attention": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "failed",
+              "expired",
+              "needs_action"
+            ],
+            "properties": {
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "needs_action": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "absent": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "part",
+                "reason_code"
+              ],
+              "properties": {
+                "part": {
+                  "$ref": "#/components/schemas/AiNativeLoopSummaryPart"
+                },
+                "reason_code": {
+                  "const": "FLAG_OFF"
+                }
+              }
+            }
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "AiNativeLoopSummaryPart": {
+        "enum": [
+          "jobs.analyses",
+          "jobs.previews",
+          "jobs.experiment_nodes",
+          "approvals.plans_ready",
+          "attention.experiments"
+        ]
+      },
+      "AiNativeBatchConsentState": {
+        "enum": [
+          "NONE",
+          "ACTIVE",
+          "STOPPED",
+          "EXPIRED",
+          "REVOKED"
+        ]
+      },
+      "AiNativeBatchExecutionState": {
+        "enum": [
+          "IDLE",
+          "STEPPING",
+          "WAITING_RESOURCE",
+          "WAITING_APPROVAL",
+          "DONE",
+          "FAILED"
+        ]
+      },
+      "AiNativeBatchRunnerPresenceState": {
+        "enum": [
+          "PRESENT",
+          "ABSENT",
+          "NOT_DEPLOYED"
+        ]
+      },
+      "AiNativeBatchRunnerDriver": {
+        "enum": [
+          "BACKEND_RUNNER",
+          "PAGE_FALLBACK",
+          "NONE"
+        ]
+      },
+      "AiNativeBatchRunnerStepOutcome": {
+        "enum": [
+          "STEPPED",
+          "REPLAYED",
+          "DEFERRED",
+          "HELD",
+          "STOPPED",
+          "DONE",
+          "REFUSED",
+          "ACTOR_INELIGIBLE",
+          "LEASE_LOST"
+        ]
+      },
+      "AiNativeBatchRunnerPresence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "heartbeat_at_utc_ms",
+          "reason_code"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/AiNativeBatchRunnerPresenceState"
+          },
+          "heartbeat_at_utc_ms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcMilliseconds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBatchRunnerLastStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at_utc_ms",
+          "outcome",
+          "reason_code",
+          "node_id"
+        ],
+        "properties": {
+          "at_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AiNativeBatchRunnerStepOutcome"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativePlanNodeId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeBatchRunnerStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "S12-P2A (QF-04-14, QE-T036, A2 \u00a79.6): the consented continuation on three axes. consent_state is the person's consent, execution_state what the continuation is doing, runner_presence whether a backend runner process heartbeats (consent ACTIVE never claims a backend is running). driver tells the page who steps: BACKEND_RUNNER (the page must not), PAGE_FALLBACK (only a page that holds the session can step; not durable), NONE.",
+        "required": [
+          "schema_version",
+          "experiment_id",
+          "continuation",
+          "consent_state",
+          "consent_reason_code",
+          "execution_state",
+          "execution_reason_code",
+          "runner_presence",
+          "driver",
+          "last_step",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.batch_runner_status.v1"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "continuation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchContinuation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consent_state": {
+            "$ref": "#/components/schemas/AiNativeBatchConsentState"
+          },
+          "consent_reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "execution_state": {
+            "$ref": "#/components/schemas/AiNativeBatchExecutionState"
+          },
+          "execution_reason_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runner_presence": {
+            "$ref": "#/components/schemas/AiNativeBatchRunnerPresence"
+          },
+          "driver": {
+            "$ref": "#/components/schemas/AiNativeBatchRunnerDriver"
+          },
+          "last_step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeBatchRunnerLastStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "as_of_utc_ms": {
+            "$ref": "#/components/schemas/UtcMilliseconds"
+          }
+        }
+      },
+      "AiNativeUserPreferenceValues": {
+        "description": "S12-P2B (A2 \u00a713.7): the actor's preference values; null = not set; a save replaces every group. Display and defaults only: never a grant, a role or a limit above the deployment's.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "layout",
+          "chart_view",
+          "model_profile_ref",
+          "budget_defaults",
+          "display"
+        ],
+        "properties": {
+          "layout": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "context_panel",
+              "details_drawer",
+              "landing"
+            ],
+            "properties": {
+              "context_panel": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "OPEN",
+                      "COLLAPSED"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "details_drawer": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "OPEN",
+                      "CLOSED"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "landing": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "LOOP_MAP",
+                      "LAST_SESSION"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "chart_view": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "default_range",
+              "price_scale",
+              "volume_pane"
+            ],
+            "properties": {
+              "default_range": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "1D",
+                      "1W",
+                      "1M",
+                      "3M",
+                      "1Y",
+                      "ALL"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "price_scale": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "LINEAR",
+                      "LOG"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "volume_pane": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "SHOWN",
+                      "HIDDEN"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "model_profile_ref": {
+            "description": "A default the browser may pre-fill into the session provider preference; never applied server-side by itself.",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_defaults": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analysis_cpu_ms",
+              "analysis_wall_ms",
+              "analysis_max_bars",
+              "batch_max_nodes"
+            ],
+            "properties": {
+              "analysis_cpu_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "analysis_wall_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "analysis_max_bars": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8192
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "batch_max_nodes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "display": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "theme",
+              "density",
+              "time_zone",
+              "language"
+            ],
+            "properties": {
+              "theme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "SYSTEM",
+                      "LIGHT",
+                      "DARK"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "density": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "COMFORTABLE",
+                      "COMPACT"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "time_zone": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "UTC",
+                      "LOCAL"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "language": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "en"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "AiNativeUserPreferences": {
+        "description": "S12-P2B (A2 \u00a713.7): the reading actor's own preferences (seq 0 = never saved), what they mean today (model profile against the actor's last capability read, budget defaults bounded by today's limits) and that they grant nothing.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "user_id",
+          "seq",
+          "values",
+          "model_profile",
+          "budget_limits",
+          "budget_effective",
+          "budget_clamped",
+          "grants",
+          "updated_at_utc_ms",
+          "etag",
+          "as_of_utc_ms"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.user_preferences.v1"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "values": {
+            "$ref": "#/components/schemas/AiNativeUserPreferenceValues"
+          },
+          "model_profile": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "state",
+              "reason"
+            ],
+            "properties": {
+              "ref": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "NOT_SET",
+                  "ADMITTED",
+                  "NOT_ADMITTED",
+                  "UNKNOWN"
+                ]
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "PROVIDER_NOT_ENABLED",
+                      "CAPABILITIES_NOT_READ",
+                      "NOT_IN_ADMITTED_PROFILES"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "budget_limits": {
+            "description": "Today's limit of each budget default.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analysis_cpu_ms",
+              "analysis_wall_ms",
+              "analysis_max_bars",
+              "batch_max_nodes"
+            ],
+            "properties": {
+              "analysis_cpu_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "analysis_wall_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "analysis_max_bars": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "batch_max_nodes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "budget_effective": {
+            "description": "min(saved, today's limit); null = not set.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analysis_cpu_ms",
+              "analysis_wall_ms",
+              "analysis_max_bars",
+              "batch_max_nodes"
+            ],
+            "properties": {
+              "analysis_cpu_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "analysis_wall_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "analysis_max_bars": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "batch_max_nodes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "budget_clamped": {
+            "description": "Saved budget defaults above today's limit (a limit was lowered after the save).",
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "enum": [
+                "analysis_cpu_ms",
+                "analysis_wall_ms",
+                "analysis_max_bars",
+                "batch_max_nodes"
+              ]
+            }
+          },
+          "grants": {
+            "const": "NONE"
+          },
+          "updated_at_utc_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "as_of_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeUserPreferencesSaveRequest": {
+        "description": "S12-P2B: a full replacement of the preference values against the revision read (expected_seq, 0 = never saved).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_seq",
+          "values",
+          "idempotency_key"
+        ],
+        "properties": {
+          "expected_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "values": {
+            "$ref": "#/components/schemas/AiNativeUserPreferenceValues"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeUserPreferencesSaveResult": {
+        "description": "S12-P2B: the stored revision projected as of now; replayed = an identical earlier save.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "preferences",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.user_preferences_save.v1"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/AiNativeUserPreferences"
+          },
+          "replayed": {
+            "type": "boolean"
           }
         }
       }

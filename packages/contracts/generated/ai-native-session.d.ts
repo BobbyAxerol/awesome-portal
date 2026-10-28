@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * Stop, pause, resume, branch or steer a task
-         * @description Task control (01_IA §18.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         * @description Task control (01_IA §18.3). STOP cancels the model attempt only; it never cancels a QuantBT run. A control that is not available is answered with applied=false and a reason_code, not a fake acknowledgement. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. S12-P2A (QF-SH-06..08): PAUSE (from RUNNING) moves the task to PAUSED and holds the next step at its safe point (before tool results go back to the model, or before an attempt starts); RESUME (from PAUSED) moves it back to RUNNING and re-queues a held step (same attempt, same tool receipts, nothing re-runs); STEER (RUNNING, PAUSED, WAITING_INPUT; note required) stores the note for the next model attempt of the session (current task data, USER_GUIDANCE, no side effect). Refusals answer applied=false with TASK_NOT_RUNNING, TASK_NOT_PAUSED, STEER_NOTE_REQUIRED, TASK_NOT_STEERABLE or TASK_ALREADY_TERMINAL. BRANCH stays routed to branches.create.
          */
         post: operations["aiNativeTaskControlV1"];
         delete?: never;
@@ -1800,6 +1800,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/interactions/{interactionId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a question card
+         * @description S12-P2A (QF-SH-13, A2 §12.2): the person closes an AWAITING_USER card at the revision they read. No answer is recorded, no default action runs and nothing is granted (an approval card grants no analysis); the held model attempt is cancelled (turn.cancelled requested_by USER), the other open cards of the task are SUPERSEDED and the task stops (INTERACTION_CANCELLED). Offered exactly when interactions.reply is offered for the same card. 409 AI_NATIVE_INTERACTION_SUPERSEDED (answered, replaced, another revision), 409 AI_NATIVE_INTERACTION_EXPIRED (expired, or past its TTL: expired in the same unit). Idempotent replay with the same key. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        post: operations["aiNativeInteractionCancelV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/loop/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Loop Map counts of the reader's own jobs, approvals and attention items
+         * @description S12-P2A (QF-00-07): actor-scoped counts (sessions total and active, running analysis / preview jobs and experiment nodes, approvals awaiting the reader, failed / expired / needs-action items). workspace_id absent: the Portal session's workspace; membership is checked (neutral 404). A part whose flag is off is null with its reason in `absent`. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED.
+         */
+        get: operations["aiNativeLoopSummaryGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/continuation/runner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the batch continuation runner status
+         * @description S12-P2A (QF-04-14): consent / execution / runner presence of the experiment's consented continuation and the driver the page follows. The durable runner steps a consented batch in the background (closing the page does not stop it) under a per-experiment lease with a fencing token re-read inside route 12's claim; each step re-checks the continuation, the approval, pacing, the run budget and the START person (re-read from the Portal user store, never fabricated). NOT_DEPLOYED (flags off, dependency flags off, no actor resolver) keeps the page-driven fallback. Members read it like the experiment. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED; when FEATURE_AI_NATIVE_DISPATCH is off, 404 AI_NATIVE_DISPATCH_NOT_ENABLED; when FEATURE_AI_NATIVE_BATCH is off, 404 AI_NATIVE_BATCH_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeExperimentContinuationRunnerGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the actor's own preferences
+         * @description S12-P2B (A2 §13.7): the head revision of the reading actor (seq 0 = never saved, every value null), the model profile state from the last capability read (no bridge call) and the budget defaults bounded by today's limits. Preferences are keyed by the authenticated user (never a workspace, a session or a path parameter), answered private, no-store, and never grant a permission. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        get: operations["aiNativeUserPreferencesGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quantbt/ai-native/preferences/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a preferences revision
+         * @description S12-P2B (A2 §13.7): a Portal action of the actor on their own preferences: appends a gapless revision replacing the values against expected_seq (409 AI_NATIVE_PREFERENCES_REVISION_CONFLICT with details.current_preferences_seq; nothing written); 422 AI_NATIVE_PREFERENCE_OUT_OF_LIMIT with details.field_path and details.limit for a budget default above today's limit; 409 PROVIDER_PROFILE_NOT_ADMITTED for a model profile the actor is not admitted to now (or the provider is off); 409 AI_NATIVE_IDEMPOTENCY_CONFLICT for a reused key with another body. Preferences are keyed by the authenticated user (never a workspace, a session or a path parameter), answered private, no-store, and never grant a permission. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeUserPreferencesSaveV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2264,7 +2364,7 @@ export interface components {
             option_ids: components["schemas"]["Ref"][];
             free_text: string | null;
         };
-        /** @description Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. S11-K2 (A: 5.5): a card left AWAITING_USER for AI_NATIVE_INTERACTION_TTL_MS becomes EXPIRED with `expiry` (present exactly on EXPIRED); no answer is recorded and nothing is granted. */
+        /** @description Handoff §10.2 `ai_native.user_interaction.v1` as the Portal persists it (the bridge only ever emits status AWAITING_USER). An answer never grants compute or approval. S3-B1: kind approval (server-authored, never from the bridge) carries the analysis estimate and allowance. S11-K2 (A: 5.5): a card left AWAITING_USER for AI_NATIVE_INTERACTION_TTL_MS becomes EXPIRED with `expiry` (present exactly on EXPIRED); no answer is recorded and nothing is granted. S12-P2A (QF-SH-13): a card the person cancels becomes CANCELLED with `cancellation` (present exactly on CANCELLED); no answer is recorded, no default action runs and nothing is granted. */
         Interaction: {
             /** @constant */
             schema_version: "ai_native.user_interaction.v1";
@@ -2276,7 +2376,7 @@ export interface components {
             /** @enum {unknown} */
             kind: "clarification" | "suggestion" | "approval";
             /** @enum {unknown} */
-            status: "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED" | "EXPIRED";
+            status: "AWAITING_USER" | "ANSWERED" | "SKIPPED" | "SUPERSEDED" | "EXPIRED" | "CANCELLED";
             title: string;
             questions: components["schemas"]["InteractionQuestion"][];
             /**
@@ -2290,6 +2390,10 @@ export interface components {
             created_at_utc_ms: components["schemas"]["UtcMilliseconds"];
             approval?: components["schemas"]["AiNativeInteractionApproval"];
             expiry?: components["schemas"]["InteractionExpiry"];
+            /** @description S12-P2A (QF-SH-13): present exactly on a CANCELLED card: when the person cancelled it (no answer recorded, no default action, nothing granted). */
+            cancellation?: {
+                cancelled_at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            };
         };
         /** @description S11-K2 (A: 5.5): why and when an AWAITING_USER card expired (unanswered for AI_NATIVE_INTERACTION_TTL_MS). The task stops (INTERACTION_EXPIRED), no answer is recorded and nothing is granted. */
         InteractionExpiry: {
@@ -2371,7 +2475,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE" | "AI_NATIVE_INTERACTION_EXPIRED" | "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE" | "AI_NATIVE_INTERACTION_EXPIRED" | "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED" | "AI_NATIVE_PREFERENCES_INVALID" | "AI_NATIVE_PREFERENCES_REVISION_CONFLICT" | "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -2450,12 +2554,12 @@ export interface components {
         InteractionRequestedPayload: {
             interaction: components["schemas"]["Interaction"];
         };
-        /** @description S11-K2 (A: 5.5): status EXPIRED closes a card with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted). */
+        /** @description S11-K2 (A: 5.5): status EXPIRED closes a card with no answer (answered_at_utc_ms is then the expiry time; nothing recorded or granted). S12-P2A (QF-SH-13): status CANCELLED closes a card the person cancelled (answered_at_utc_ms is then the cancel time; nothing recorded or granted). */
         InteractionAnsweredPayload: {
             interaction_id: components["schemas"]["InteractionId"];
             revision: number;
             /** @enum {unknown} */
-            status: "ANSWERED" | "SKIPPED" | "EXPIRED";
+            status: "ANSWERED" | "SKIPPED" | "EXPIRED" | "CANCELLED";
             answered_at_utc_ms: components["schemas"]["UtcMilliseconds"];
         };
         /** @description The attempt's counters after the upsert (cumulative snapshots replace, never add). */
@@ -4643,6 +4747,8 @@ export interface components {
             run_id: components["schemas"]["AiNativeQuantbtRunId"] | null;
             reason_code: string | null;
             at_utc_ms: number;
+            /** @description S12-P2B (BR-14 consumer half): runs the reconcile found that match the node's requested spec and AlphaVersion, created after the first send (Run Library page + requested spec, scope-only). Unproven: the answer stays UNKNOWN and none is linked; present only when such a scan ran (an empty list = scanned, nothing matched). */
+            candidate_run_ids?: components["schemas"]["AiNativeQuantbtRunId"][];
         };
         /** @enum {string} */
         AiNativeCommandEvidenceState: "UNBOUND" | "PENDING" | "AVAILABLE" | "PARTIAL" | "UNAVAILABLE_IN_LANE" | "NOT_READABLE";
@@ -4864,6 +4970,18 @@ export interface components {
                 alpha_version_id: string | null;
                 status: string | null;
                 readiness: string | null;
+                /** @description S12-P2B (BR-72): present when the check read the authority scope-only (Run Library status + Hub core): the Hub's requested-spec digest, revision, engine version and data digests verbatim. The reused run's dataset snapshot is never re-resolved against a fresh preflight (no manifest is created for a reuse). */
+                authority?: {
+                    /** @constant */
+                    basis: "RUN_LIBRARY_STATUS_AND_HUB_CORE";
+                    hub_requested_spec_digest: string | null;
+                    hub_revision: string | null;
+                    engine_version: string | null;
+                    dataset_binding_digest: string | null;
+                    manifest_digest: string | null;
+                    /** @constant */
+                    snapshot: "NOT_RE_RESOLVED";
+                };
             };
             checked_at_utc_ms: number;
         };
@@ -5744,6 +5862,10 @@ export interface components {
                 egress_class?: "WORKSPACE_REFERENCE";
                 /** @description S11-F1 (01 Edit brief): the brief revision an AI_NATIVE_BRIEF_REVISION_CONFLICT found (0 = none yet). */
                 current_brief_seq?: number;
+                /** @description S12-P2B: the preferences revision an AI_NATIVE_PREFERENCES_REVISION_CONFLICT found (0 = none yet). */
+                current_preferences_seq?: number;
+                /** @description S12-P2B: today's limit of the field an AI_NATIVE_PREFERENCE_OUT_OF_LIMIT refusal names (field_path). */
+                limit?: number;
             };
         };
         /**
@@ -6922,6 +7044,165 @@ export interface components {
             sources: {
                 assessment_ids: components["schemas"]["AssessmentId"][];
             };
+        };
+        /** @description S12-P2A (QF-SH-13): cancel the card at the revision the reader saw. */
+        InteractionCancelRequest: {
+            revision: number;
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S12-P2A (QF-SH-13): the CANCELLED card and its STOPPED task (INTERACTION_CANCELLED). */
+        InteractionCancelResult: {
+            /** @constant */
+            schema_version: "ai_native.interaction_cancel.v1";
+            interaction: components["schemas"]["Interaction"];
+            task: components["schemas"]["Task"];
+            replayed: boolean;
+        };
+        /** @description S12-P2A (QF-00-07, A2 §9.2): the Loop Map's counts of the reader's own rows in one workspace (never a workspace total). A part whose feature flag is off is null and named in `absent` (never 0). Definitions in loop/loop-summary.service.ts. */
+        AiNativeLoopSummary: {
+            /** @constant */
+            schema_version: "ai_native.loop_summary.v1";
+            workspace_id: components["schemas"]["WorkspaceId"];
+            /** @constant */
+            scope: "ACTOR";
+            sessions: {
+                total: number;
+                active: number;
+            };
+            jobs: {
+                analyses: number | null;
+                previews: number | null;
+                experiment_nodes: number | null;
+                experiment_nodes_unobserved: number | null;
+            };
+            approvals: {
+                analysis_approvals: number;
+                plans_ready: number | null;
+            };
+            attention: {
+                failed: number;
+                expired: number;
+                needs_action: number;
+            };
+            absent: {
+                part: components["schemas"]["AiNativeLoopSummaryPart"];
+                /** @constant */
+                reason_code: "FLAG_OFF";
+            }[];
+            as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
+        };
+        /** @enum {unknown} */
+        AiNativeLoopSummaryPart: "jobs.analyses" | "jobs.previews" | "jobs.experiment_nodes" | "approvals.plans_ready" | "attention.experiments";
+        /** @enum {unknown} */
+        AiNativeBatchConsentState: "NONE" | "ACTIVE" | "STOPPED" | "EXPIRED" | "REVOKED";
+        /** @enum {unknown} */
+        AiNativeBatchExecutionState: "IDLE" | "STEPPING" | "WAITING_RESOURCE" | "WAITING_APPROVAL" | "DONE" | "FAILED";
+        /** @enum {unknown} */
+        AiNativeBatchRunnerPresenceState: "PRESENT" | "ABSENT" | "NOT_DEPLOYED";
+        /** @enum {unknown} */
+        AiNativeBatchRunnerDriver: "BACKEND_RUNNER" | "PAGE_FALLBACK" | "NONE";
+        /** @enum {unknown} */
+        AiNativeBatchRunnerStepOutcome: "STEPPED" | "REPLAYED" | "DEFERRED" | "HELD" | "STOPPED" | "DONE" | "REFUSED" | "ACTOR_INELIGIBLE" | "LEASE_LOST";
+        AiNativeBatchRunnerPresence: {
+            state: components["schemas"]["AiNativeBatchRunnerPresenceState"];
+            heartbeat_at_utc_ms: components["schemas"]["UtcMilliseconds"] | null;
+            reason_code: string | null;
+        };
+        AiNativeBatchRunnerLastStep: {
+            at_utc_ms: components["schemas"]["UtcMilliseconds"];
+            outcome: components["schemas"]["AiNativeBatchRunnerStepOutcome"];
+            reason_code: string | null;
+            node_id: components["schemas"]["AiNativePlanNodeId"] | null;
+        };
+        /** @description S12-P2A (QF-04-14, QE-T036, A2 §9.6): the consented continuation on three axes. consent_state is the person's consent, execution_state what the continuation is doing, runner_presence whether a backend runner process heartbeats (consent ACTIVE never claims a backend is running). driver tells the page who steps: BACKEND_RUNNER (the page must not), PAGE_FALLBACK (only a page that holds the session can step; not durable), NONE. */
+        AiNativeBatchRunnerStatus: {
+            /** @constant */
+            schema_version: "ai_native.batch_runner_status.v1";
+            experiment_id: components["schemas"]["AiNativeExperimentId"];
+            continuation: components["schemas"]["AiNativeBatchContinuation"] | null;
+            consent_state: components["schemas"]["AiNativeBatchConsentState"];
+            consent_reason_code: string | null;
+            execution_state: components["schemas"]["AiNativeBatchExecutionState"];
+            execution_reason_code: string | null;
+            runner_presence: components["schemas"]["AiNativeBatchRunnerPresence"];
+            driver: components["schemas"]["AiNativeBatchRunnerDriver"];
+            last_step: components["schemas"]["AiNativeBatchRunnerLastStep"] | null;
+            as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
+        };
+        /** @description S12-P2B (A2 §13.7): the actor's preference values; null = not set; a save replaces every group. Display and defaults only: never a grant, a role or a limit above the deployment's. */
+        AiNativeUserPreferenceValues: {
+            layout: {
+                context_panel: ("OPEN" | "COLLAPSED") | null;
+                details_drawer: ("OPEN" | "CLOSED") | null;
+                landing: ("LOOP_MAP" | "LAST_SESSION") | null;
+            };
+            chart_view: {
+                default_range: ("1D" | "1W" | "1M" | "3M" | "1Y" | "ALL") | null;
+                price_scale: ("LINEAR" | "LOG") | null;
+                volume_pane: ("SHOWN" | "HIDDEN") | null;
+            };
+            /** @description A default the browser may pre-fill into the session provider preference; never applied server-side by itself. */
+            model_profile_ref: string | null;
+            budget_defaults: {
+                analysis_cpu_ms: number | null;
+                analysis_wall_ms: number | null;
+                analysis_max_bars: number | null;
+                batch_max_nodes: number | null;
+            };
+            display: {
+                theme: ("SYSTEM" | "LIGHT" | "DARK") | null;
+                density: ("COMFORTABLE" | "COMPACT") | null;
+                time_zone: ("UTC" | "LOCAL") | null;
+                language: "en" | null;
+            };
+        };
+        /** @description S12-P2B (A2 §13.7): the reading actor's own preferences (seq 0 = never saved), what they mean today (model profile against the actor's last capability read, budget defaults bounded by today's limits) and that they grant nothing. */
+        AiNativeUserPreferences: {
+            /** @constant */
+            schema_version: "ai_native.user_preferences.v1";
+            user_id: string;
+            seq: number;
+            values: components["schemas"]["AiNativeUserPreferenceValues"];
+            model_profile: {
+                ref: string | null;
+                /** @enum {string} */
+                state: "NOT_SET" | "ADMITTED" | "NOT_ADMITTED" | "UNKNOWN";
+                reason: ("PROVIDER_NOT_ENABLED" | "CAPABILITIES_NOT_READ" | "NOT_IN_ADMITTED_PROFILES") | null;
+            };
+            /** @description Today's limit of each budget default. */
+            budget_limits: {
+                analysis_cpu_ms: number;
+                analysis_wall_ms: number;
+                analysis_max_bars: number;
+                batch_max_nodes: number;
+            };
+            /** @description min(saved, today's limit); null = not set. */
+            budget_effective: {
+                analysis_cpu_ms: number | null;
+                analysis_wall_ms: number | null;
+                analysis_max_bars: number | null;
+                batch_max_nodes: number | null;
+            };
+            /** @description Saved budget defaults above today's limit (a limit was lowered after the save). */
+            budget_clamped: ("analysis_cpu_ms" | "analysis_wall_ms" | "analysis_max_bars" | "batch_max_nodes")[];
+            /** @constant */
+            grants: "NONE";
+            updated_at_utc_ms: number | null;
+            etag: string;
+            as_of_utc_ms: number;
+        };
+        /** @description S12-P2B: a full replacement of the preference values against the revision read (expected_seq, 0 = never saved). */
+        AiNativeUserPreferencesSaveRequest: {
+            expected_seq: number;
+            values: components["schemas"]["AiNativeUserPreferenceValues"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description S12-P2B: the stored revision projected as of now; replayed = an identical earlier save. */
+        AiNativeUserPreferencesSaveResult: {
+            /** @constant */
+            schema_version: "ai_native.user_preferences_save.v1";
+            preferences: components["schemas"]["AiNativeUserPreferences"];
+            replayed: boolean;
         };
     };
     responses: {
@@ -11033,6 +11314,203 @@ export interface operations {
             401: components["responses"]["AiNativeMemoryError"];
             403: components["responses"]["AiNativeMemoryError"];
             404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeInteractionCancelV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                interactionId: components["parameters"]["InteractionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancel receipt (also a replay) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractionCancelResult"];
+                };
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            409: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeLoopSummaryGetV1: {
+        parameters: {
+            query?: {
+                /** @description Defaults to the session's current workspace; membership is checked on every call. */
+                workspace_id?: components["parameters"]["WorkspaceIdQuery"];
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader's Loop Map counts */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeLoopSummary"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeExperimentContinuationRunnerGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                experimentId: components["parameters"]["ExperimentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runner status */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeBatchRunnerStatus"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
+        };
+    };
+    aiNativeUserPreferencesGetV1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the actor's own preferences */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body (folds the user id in); send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeUserPreferences"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body (folds the user id in); send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            503: components["responses"]["AiNativeMemoryError"];
+        };
+    };
+    aiNativeUserPreferencesSaveV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeUserPreferencesSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an identical earlier request (replayed=true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeUserPreferencesSaveResult"];
+                };
+            };
+            /** @description Preferences revision created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeUserPreferencesSaveResult"];
+                };
+            };
+            400: components["responses"]["AiNativeMemoryError"];
+            401: components["responses"]["AiNativeMemoryError"];
+            403: components["responses"]["AiNativeMemoryError"];
+            404: components["responses"]["AiNativeMemoryError"];
+            409: components["responses"]["AiNativeMemoryError"];
+            422: components["responses"]["AiNativeMemoryError"];
             503: components["responses"]["AiNativeMemoryError"];
         };
     };
