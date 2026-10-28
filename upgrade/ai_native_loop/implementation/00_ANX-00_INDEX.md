@@ -191,5 +191,10 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `REAL_E2E_BASELINE_RECEIPT.md` | full branch / base / head / build / upstream / cell / scope at the start of the qualification |
 | `QUANTBT_E2E_READINESS.md` | QR-CODE / QR-CONTRACT for the 14 A2 §4.2 groups and the current blocker register (A2 §5.1 categories, requests R1–R7) |
 | `FEATURE_ACTIVATION_MATRIX.md` | flags, dependencies, effective capability, actors, proposed cell values |
-| `FEATURE_ACTION_TEST_MATRIX.json`, `FEATURE_ACTION_TEST_MATRIX_NOTES.md` | 234 capability rows (A2 §7.2) and the MISSING / NO_OP / UNMAPPED lists, QE-T001…T108 mapping |
+| `FEATURE_ACTION_TEST_MATRIX.json`, `FEATURE_ACTION_TEST_MATRIX_NOTES.md` | 234 capability rows (A2 §7.2; 236 after S12 P2B added QF-GW-41 and QF-BE-12) and the MISSING / NO_OP / UNMAPPED lists, QE-T001…T108 mapping |
+| `phase-reports/S12_P2_P4.md` | P2A / P2B / P3 / P4A / P4B merge, the post-merge integration fixes, lanes, open items (QE-3 code half) |
+| `phase-reports/s12-asbuilt/` | as-built notes S12_P2A / P2B / P3 / P4A / P4B and the P2A / P2B contract deltas |
+| `AGENT_ACTION_QUALIFICATION.md` | the P3 test adapter's scenarios against the 14 A2 §12.2 groups (CODE / CONTRACT lane only) |
+| `cell/` | the self-hosted dev cell (DX-319, DX-328): `cell.sh`, compose overlay, control-api + python Containerfile, identities, seed, Delta probe, runbook |
+| `apps/portal/frontend/e2e/ai-native/real/` | the real browser lane (`*.real-spec.ts`, `playwright.real.config.ts`): no `route.fulfill`, receipts bound to the cell identity |
 

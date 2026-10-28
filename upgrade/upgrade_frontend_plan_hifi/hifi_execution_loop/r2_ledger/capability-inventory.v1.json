@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
  "generated_at": "2026-10-18",
- "route_count": 351,
+ "route_count": 356,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -3264,6 +3264,56 @@
    "consumer": "FRONTEND",
    "unused_capability": false,
    "evidence": "S11-F1 (FEATURE_AI_NATIVE_READOUT): 05 Compare with baseline reads five comparability facts per pair; values NOT_COMPUTED.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/loop/summary",
+   "controller": "ai-native/loop/loop-summary.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S12-P2A (AI Native, FEATURE_AI_NATIVE): QF-00-07 Loop Map counts of the reader's own sessions, cards and experiments in SQL; typed UNKNOWN, never 0 from null. Consumed by the 00 Loop Map Your work card (S12-P4B, ETag revalidated).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/interactions/:interactionId/cancel",
+   "controller": "ai-native/session.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S12-P2A (AI Native, FEATURE_AI_NATIVE): QF-SH-13 the person cancels an open question card; one CANCELLED row (cancelled_at, cancelled_by), origin + CSRF, idempotent. Consumed by Cancel question on the question and approval cards (S12-P4B).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/experiments/:experimentId/continuation/runner",
+   "controller": "ai-native/experiments/dispatch/runner.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S12-P2A (AI Native, FEATURE_AI_NATIVE_EXPERIMENTS + DISPATCH + BATCH, as route 12): QF-04-14 three-axis runner status (consent, presence, execution) of one experiment for a workspace reader; no secrets, no lease token. Consumed by 04 Verify (runner chips; the driver gates the page continuation, S12-P4B).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "GET /api/v1/quantbt/ai-native/preferences",
+   "controller": "ai-native/preferences/preferences.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S12-P2B (AI Native, FEATURE_AI_NATIVE): the person's own preference head and revision history (append-only, migration 180). Consumed by the AI Native Settings dialog and the applied chart view / landing / context panel (S12-P4B).",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
+   "route": "POST /api/v1/quantbt/ai-native/preferences/revisions",
+   "controller": "ai-native/preferences/preferences.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "FRONTEND",
+   "unused_capability": false,
+   "evidence": "S12-P2B (AI Native, FEATURE_AI_NATIVE): saves one append-only preference revision against the revision read (CAS), origin + CSRF, idempotency key; the target guard refuses another person's row. Consumed by Save preferences in the AI Native Settings dialog (S12-P4B).",
    "owner": "claude",
    "test_owner": "claude"
   }
