@@ -1,0 +1,50 @@
+# AI Native dev cell (S12 P5, gate QE-1)
+
+```text
+status:    first bring-up 2026-10-28 on primus-research (rootless Docker 29.7.2, compose v5.4.0) · DX-319, DX-328
+authority: A2 §6.1–§6.4, §11.2 · decision of thanhvuong 2026-10-28 (self-hosted, no wait on BR-66)
+```
+
+A real cell for the A2 real lanes: the branch's own images (control-api, portal-api / quant-worker-py, portal-web), its own PostgreSQL and NATS, the real QuantBT engine pinned by `constraints/portal.txt`, a bit-exact snapshot of the canonical historical market data, four test identities and every AI Native core flag. Only model inference is replaced: the provider slot is the fixture bridge or the S12 P3 scripted test adapter (`cell.sh adapter fixture|test`, DX-325), never a native provider, so no AI lane PASS comes from this cell. Fixture runs and fixture evidence are forced off by the overlay.
+
+## Files
+
+| File | Role |
+|---|---|
+| `cell.sh` | lifecycle: `init`, `export <commit>`, `snapshot`, `build`, `up`, `activate`, `seed`, `adapter fixture\|test`, `status`, `down`, `teardown`, `compose …` |
+| `compose.ai-native-cell.yaml` | last overlay on `compose.yaml` + `deploy/compose.research-progress.yaml` + `deploy/research-preview/compose.research-preview.yaml` (all used read-only) |
+| `control-api-python.Containerfile` | control-api image of the same build + `python3`, the AI Native worker package and the contract files the module resolves at runtime |
+| `bootstrap-users.cell.yaml` | `cell-admin` (ADMIN, owner), `cell-researcher`, `cell-outsider`, `cell-revoked` (USER) |
+| `identities.py` | one-time credential → random password (owner-only store), personal workspace provisioning, `check` |
+| `seed-identities.sql` | labelled identity seed: `cell-researcher` becomes MEMBER of `cell-admin`'s workspace; nothing else |
+
+## Bring-up (on primus-research, as thanhvuong)
+
+```bash
+CELL=~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell
+bash $CELL/cell.sh init                 # ~/.config/ai-native-cell/cell.env (600), port 18490
+bash $CELL/cell.sh export <full-sha>    # git archive of the commit under test + approved reader wheel (sha-checked)
+bash $CELL/cell.sh snapshot             # bit-exact manifest + crypto / vn datasets, readable by the containers
+bash $CELL/cell.sh build
+bash $CELL/cell.sh up                   # waits for /api/control/readyz and /api/ready; records image ids
+bash $CELL/cell.sh activate             # one-time credentials -> ~/.config/ai-native-cell (600), nothing printed
+python3 -I $CELL/identities.py setup    # passwords -> identities.json (600); provisions personal workspaces
+bash $CELL/cell.sh seed
+python3 -I $CELL/identities.py check
+```
+
+Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://localhost:18490` (the `__Host-` Secure cookies work on localhost). In `AUTH_MODE=dev` every request of an identity carries `x-dev-access-email: <username>@azdag.com` (the only form `verifyAccessIdentity` accepts); the Playwright real lanes set it per browser context.
+
+## Limits of this cell (kept, not hidden)
+
+| Limit | Why | Effect on claims |
+|---|---|---|
+| CPU quotas not enforced | the rootless daemon is delegated only the `memory` and `pids` cgroup controllers | memory / pids limits hold; CPU limits NOT_ENFORCED |
+| No AppArmor on `quant-worker-py` | rootless Docker cannot attach a host AppArmor profile; the reviewed seccomp policy stays | research child confinement NOT_PROVEN here; only trusted test sources run |
+| Market data is a snapshot | canonical storage is readable only via the host group ACL, which rootless containers never carry | snapshot path + manifest digest in `REAL_E2E_BASELINE_RECEIPT.md`; reader still verifies the manifest |
+| MinIO not started | no code path uses object storage; the pinned quay.io digest no longer resolves anonymously | none |
+| Analysis / preview run in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`) | the config's dev / test-cell runner; the file transport worker has no deployed service | worker isolation stays NOT_PROVEN until the negative sandbox tests (QE-T077/T078) |
+
+## Teardown
+
+`bash $CELL/cell.sh teardown` removes only the `ai-native-cell` containers and volumes. The snapshot directory and `~/.config/ai-native-cell` are removed by hand.
