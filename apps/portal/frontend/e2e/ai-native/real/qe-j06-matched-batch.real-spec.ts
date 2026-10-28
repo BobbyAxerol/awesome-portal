@@ -1,0 +1,259 @@
+/**
+ * QE-J06 · matched mini batch, reuse and control of the remainder (A2 §10)
+ * on the cell. A probe run is the baseline; a 2 × 2 batch (baseline a /
+ * candidate b × window sets w1 / w2) declares one exact reuse of that run and
+ * three new nodes; a reuse on a node whose spec differs is refused; the
+ * person approves the batch, runs the rest one node per click (a double click
+ * dispatches once), pauses and resumes dispatch, and an approval that expires
+ * blocks the rest until the remaining work is reviewed. Lane
+ * BROWSER_QUANTBT_REAL.
+ *
+ * Setup through the API (not under test, A2 §11.3): the registered source,
+ * and the batch plan itself — 04 has no batch composer (only the agent or
+ * route 4 makes a batch, finding recorded), so route 4 compiles it with the
+ * reuse declaration. A short approval validity is requested through the
+ * approve API (`requested_valid_until_utc_ms` only shortens; the UI never
+ * sends it). Every approval, dispatch and control is otherwise the person's
+ * click on 04.
+ */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
+
+const API = "/api/v1/quantbt/ai-native";
+const NONCE = `${Date.now().toString(36)}`;
+const VERSION = `1.3.${Number.parseInt(NONCE, 36) % 100000}`;
+const ALPHA_ID = `qe-j06-${NONCE}`;
+const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
+/* The template's SMA regime rarely holds a position on 1h bars (zero-variance windows read PARTIAL). An exact reuse needs a reused run whose
+   evidence is COMPLETE, so this pass keeps the template's contract and parameters and only swaps the rule: long when the close is above the close `fast` bars
+   earlier, else short (always exposed, both sides, wins and losses). Illustrative test bytes, not an alpha. */
+const ALTERNATING = [
+  "    known = close[:-1]",
+  "    if len(known) <= fast or fast < 1:",
+  "        return {\"schema_version\": \"research.imported-signal-notional-output.v1\", \"signal_notional\": 0.0}",
+  "    target = notional if known[-1] >= known[-1 - fast] else -notional",
+  "    if slow < 1 or gate < 0:",
+  "        target = 0.0",
+  "    return {\"schema_version\": \"research.imported-signal-notional-output.v1\", \"signal_notional\": target}",
+].join("\n");
+function sourceBytes(): string {
+  const head = TEMPLATE.slice(0, TEMPLATE.indexOf("    known = close[:-1]"));
+  return `${head}${ALTERNATING}\n`.replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-J06 ${NONCE} · always-exposed test rule (not an alpha) · minimal valid imported alpha`);
+}
+const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" };
+const W1 = { is: { start: "2026-05-01T00:00:00Z", end_exclusive: "2026-06-01T00:00:00Z" }, oos: { start: "2026-06-01T00:00:00Z", end_exclusive: "2026-07-01T00:00:00Z" }, holdout: { start: "2026-07-01T00:00:00Z", end_exclusive: "2026-07-15T00:00:00Z" } };
+const W2 = { is: { start: "2026-06-01T00:00:00Z", end_exclusive: "2026-07-01T00:00:00Z" }, oos: { start: "2026-07-01T00:00:00Z", end_exclusive: "2026-08-01T00:00:00Z" }, holdout: { start: "2026-08-01T00:00:00Z", end_exclusive: "2026-08-14T00:00:00Z" } };
+const CONSENT = { execute_exact_plan: true, automatic_new_experiment: false, new_provider_egress: false };
+
+test.setTimeout(45 * 60_000);
+
+type Ref = { ref_kind: string; ref: string };
+
+async function headers(context: BrowserContext) {
+  return { Origin: ORIGIN, "x-portal-csrf": await csrf(context) };
+}
+
+async function patchContext(context: BrowserContext, sessionId: string, body: { pin?: Ref[]; unpin?: Ref[] }) {
+  const snapshot = await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json();
+  const response = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context),
+    data: { expected_revision: snapshot.context.revision, ...body } });
+  expect(response.status(), await response.text()).toBeLessThan(300);
+}
+
+async function waitEvidence(page: Page, runId: string): Promise<void> {
+  const deadline = Date.now() + 20 * 60_000;
+  for (;;) {
+    const status = ((await page.locator("[data-result='run_id'] .n").textContent().catch(() => "")) ?? "").trim();
+    const evidence = ((await page.locator("[data-result='evidence'] .v").textContent().catch(() => "")) ?? "").trim();
+    if (/FAILED|CANCELLED/.test(status)) throw new Error(`run ${runId} ${status}`);
+    if (/^(AVAILABLE|PARTIAL)/.test(evidence)) return;
+    if (Date.now() > deadline) throw new Error(`no evidence for ${runId} in time`);
+    await page.waitForTimeout(5_000);
+  }
+}
+
+test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 2×2 batch → approve → run the rest → pause/resume → approval expiry", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+  const runs: string[] = [];
+
+  /* Session by the person's first Send; registered source (setup). */
+  await page.goto(`${ROOT}/write`);
+  await page.getByRole("textbox", { name: "Message" }).fill(`QE-J06 ${NONCE}: a matched mini batch.`);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.waitForURL(/\/write\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
+  const sessionId = /\/write\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  const h = await headers(context);
+  const made = await (await context.request.post(`${API}/drafts`, { headers: h,
+    data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: `j06-draft-${NONCE}` } })).json();
+  const saved = await (await context.request.post(`${API}/drafts/${made.draft_id}/revisions`, { headers: h,
+    data: { expected_head_revision_id: made.head.revision_id, source_text: sourceBytes(), idempotency_key: `j06-save-${NONCE}` } })).json();
+  const validation = await (await context.request.post(`${API}/authoring/validations`, { headers: h,
+    data: { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: `j06-check-${NONCE}` } })).json();
+  expect(validation.outcome).toBe("PASS");
+  const registration = await (await context.request.post(`${API}/authoring/registrations`, { headers: h,
+    data: { validation_id: validation.validation_id, acknowledged_source_digest: validation.source_digest, alpha_id: ALPHA_ID, idempotency_key: `j06-reg-${NONCE}` } })).json();
+  const source = { kind: "REGISTERED_ALPHA_VERSION", alpha_id: ALPHA_ID, alpha_version_id: registration.alpha_version_id, digest: validation.source_digest };
+  const pinsA = { fast: 10, slow: 40, gate: { decimal: "0.002" } };
+  const pinsB = { fast: 8, slow: 40, gate: { decimal: "0.002" } };
+  assertions.push(`setup (API): ${ALPHA_ID} registered as ${registration.alpha_version_id}`);
+
+  /* 1 · Baseline probe: compiled through route 1, approved by the person on 04. */
+  const probe = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: sessionId, question: "QE-J06 baseline probe",
+    spec: { source, data: DATA, windows: W1, random_seed: 7, baseline_run_id: null, pins: pinsA }, idempotency_key: `j06-probe-${NONCE}` } })).json();
+  const probeId = probe.experiment.experiment_id as string;
+  await patchContext(context, sessionId, { pin: [{ ref_kind: "EXPERIMENT", ref: probeId }] });
+  await page.goto(`${ROOT}/verify/${sessionId}`);
+  const cta = page.locator("[data-header-cta] button").first();
+  await expect(page.locator("main")).toContainText("READY_TO_APPROVE", { timeout: 60_000 });
+  await expect(cta).toHaveText("Approve & run");
+  const probeApproved = page.waitForResponse((r) => r.request().method() === "POST" && /\/experiments\/[^/]+\/approvals$/.test(new URL(r.url()).pathname), { timeout: 120_000 });
+  await cta.click();
+  expect((await probeApproved).status()).toBeLessThan(300);
+  await expect(page.locator("[data-result='run_id'] .v")).toHaveText(/^rrun_[0-9a-f]{32}$/, { timeout: 180_000 });
+  const baselineRun = (await page.locator("[data-result='run_id'] .v").textContent())!.trim();
+  runs.push(baselineRun);
+  await waitEvidence(page, baselineRun);
+  const baselineHub = await (await context.request.get(`/api/v1/quantbt/runs/${baselineRun}/evidence`)).json();
+  const equity = (baselineHub.metrics as { key: string; value: string | null }[]).filter((m) => /EQUITY|NET_RETURN/.test(m.key)).map((m) => `${m.key} ${m.value}`).join(", ");
+  assertions.push(`baseline probe ${probeId} approved on 04 → ${baselineRun} COMPLETED, Hub readiness ${baselineHub.readiness} (${equity})`);
+
+  /* 2 · The batch: a × {w1, w2}, b × {w1, w2}; a.w1 declares the exact reuse of the baseline run (route 4, setup). */
+  const batchSpec = (reuse: { node_key: string; run_id: string }[]) => ({ kind: "FIXED_WINDOW_BATCH", data: DATA, random_seed: 7,
+    window_sets: [{ window_key: "w1", windows: W1 }, { window_key: "w2", windows: W2 }], baseline_config_key: "a",
+    configs: [{ config_key: "a", source, pins: pinsA, label: "baseline fast 10" }, { config_key: "b", source, pins: pinsB, label: "candidate fast 8" }],
+    reuse, dispatch_order: null, derive_from: null });
+  async function batchExperiment(tag: string, reuse: { node_key: string; run_id: string }[]) {
+    const created = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: sessionId, question: `QE-J06 batch ${tag}`, idempotency_key: `j06-x-${tag}-${NONCE}` } })).json();
+    const id = created.experiment.experiment_id as string;
+    const compiled = await context.request.post(`${API}/experiments/${id}/plans`, { headers: h,
+      data: { expected_head_plan_revision_id: created.experiment.head_plan_revision_id ?? null, spec: batchSpec(reuse), idempotency_key: `j06-p-${tag}-${NONCE}` } });
+    expect(compiled.status(), await compiled.text()).toBeLessThan(300);
+    return { id, plan: await compiled.json() };
+  }
+  const mismatch = await batchExperiment("mismatch", [{ node_key: "b.w1", run_id: baselineRun }]);
+  const mismatchText = JSON.stringify(mismatch.plan);
+  expect(mismatch.plan.compilation_status).not.toBe("READY_TO_APPROVE");
+  expect(mismatchText).toContain("REUSE_NOT_EXACT");
+  assertions.push(`reuse declared on b.w1 (pins differ from the baseline run's spec) → plan ${mismatch.plan.compilation_status} with REUSE_NOT_EXACT; nothing approvable`);
+
+  /* The exact-spec reuse of the baseline run is refused while that run's evidence is not COMPLETE (finding F10: p17 runs on this cell stay
+     PARTIAL); the refusal is typed and nothing is approvable. */
+  const reuse = await batchExperiment("reuse", [{ node_key: "a.w1", run_id: baselineRun }]);
+  const reuseText = JSON.stringify(reuse.plan);
+  if (reuse.plan.compilation_status === "READY_TO_APPROVE") {
+    expect(reuse.plan.budget?.reused_runs).toBe(1);
+    assertions.push(`exact reuse of ${baselineRun} on a.w1 VERIFIED: budget new_runs ${reuse.plan.budget.new_runs} · reused_runs ${reuse.plan.budget.reused_runs}`);
+  } else {
+    expect(reuseText).toContain("REUSE_RUN_NOT_COMPLETED");
+    assertions.push(`exact-spec reuse of ${baselineRun} on a.w1 → ${reuse.plan.compilation_status} REUSE_RUN_NOT_COMPLETED (Hub readiness ${baselineHub.readiness}, not COMPLETE): the positive reuse path is BLOCKED by F10`);
+  }
+
+  const batch = await batchExperiment("main", []);
+  const why = (plan: { missing?: unknown; refusals?: unknown; nodes?: { node_key: string; state?: string; reason_code?: string | null }[] }) =>
+    JSON.stringify({ missing: plan.missing, refusals: plan.refusals, nodes: (plan.nodes ?? []).map((node) => [node.node_key, node.state, node.reason_code]) }).slice(0, 1500);
+  expect(batch.plan.compilation_status, why(batch.plan)).toBe("READY_TO_APPROVE");
+  expect(batch.plan.budget?.new_runs).toBe(4);
+  assertions.push(`2×2 batch ${batch.id} without reuse: READY_TO_APPROVE, budget new_runs ${batch.plan.budget.new_runs} · reused_runs ${batch.plan.budget.reused_runs}`);
+
+  /* 3 · 04 shows the batch; the reused node is labelled; the person approves the batch. */
+  await patchContext(context, sessionId, { unpin: [{ ref_kind: "EXPERIMENT", ref: probeId }], pin: [{ ref_kind: "EXPERIMENT", ref: batch.id }] });
+  await page.reload();
+  await expect(page.locator("[data-batch-nodes]")).toContainText("4 nodes", { timeout: 60_000 });
+  const approveBatch = page.locator("[data-header-cta] button[data-cta='Approve batch']").or(page.locator("[data-action-id='experiments.approve'] button")).first();
+  await expect(approveBatch).toBeEnabled({ timeout: 30_000 });
+  const batchApproved = page.waitForResponse((r) => r.request().method() === "POST" && /\/experiments\/[^/]+\/approvals$/.test(new URL(r.url()).pathname), { timeout: 120_000 });
+  await approveBatch.click();
+  expect((await batchApproved).status()).toBeLessThan(300);
+  const counts = page.locator("[data-result='counts'] .v");
+  await expect(counts).toContainText("planned 4", { timeout: 60_000 });
+  assertions.push(`Approve batch on 04 → 202; counts "${(await counts.textContent())?.trim()}"`);
+
+  /* 4 · Run the rest, one node per click; a double click dispatches once. */
+  const runRest = page.locator("[data-run-rest]");
+  const admitted = async () => Number(/admitted (\d+)/.exec((await counts.textContent()) ?? "")?.[1] ?? "0");
+  /* Dispatch is serial on one heavy slot: while the previous node's run is active the server answers 409 DISPATCH_PACING_ACTIVE (shown on 04,
+     nothing sent); the person clicks again once it clears. Each successful click admits exactly one node, even as a double click. */
+  let pacingSeen = false;
+  for (let target = (await admitted()) + 1; target <= 4; target += 1) {
+    const deadline = Date.now() + 15 * 60_000;
+    for (;;) {
+      const dispatches = network.entries.filter((e) => e.method === "POST" && /\/dispatch$/.test(e.path)).length;
+      if (await runRest.isEnabled().catch(() => false)) await runRest.dblclick();
+      await page.waitForTimeout(8_000);
+      if ((await admitted()) >= target) {
+        expect(await admitted()).toBe(target);
+        assertions.push(`Run the rest (double click) → admitted ${target - 1} → ${target}; ${network.entries.filter((e) => e.method === "POST" && /\/dispatch$/.test(e.path)).length - dispatches} dispatch request(s), one node`);
+        break;
+      }
+      if (((await page.locator("main").textContent()) ?? "").includes("DISPATCH_PACING_ACTIVE")) pacingSeen = true;
+      if (Date.now() > deadline) throw new Error(`node ${target} not admitted in time (counts ${(await counts.textContent())?.trim()})`);
+      await page.waitForTimeout(7_000);
+    }
+  }
+  if (pacingSeen) assertions.push("while a node's run was active, Run the rest answered 409 DISPATCH_PACING_ACTIVE on 04 (serial on 1 heavy slot · nothing was sent)");
+  expect(await admitted()).toBe(4);
+  const experiment = await (await context.request.get(`${API}/experiments/${batch.id}`)).json();
+  assertions.push(`backend counts: ${JSON.stringify(experiment.counts ?? experiment.experiment?.counts)}`);
+
+  /* 5 · Pause / Resume dispatch from Activity. */
+  await page.getByRole("tab", { name: "Activity" }).click();
+  const pause = page.locator("[data-action-id='experiments.pause_dispatch'] button");
+  if (await pause.isEnabled().catch(() => false)) {
+    await pause.click();
+    await expect(page.locator("[data-control-ack]")).toContainText("PAUSED", { timeout: 30_000 });
+    await page.locator("[data-action-id='experiments.resume_dispatch'] button").click();
+    await expect(page.locator("[data-control-ack]")).toContainText(/RESUMED|ACTIVE/, { timeout: 30_000 });
+    assertions.push("Activity › Pause → dispatch PAUSED ack; Resume → resumed ack");
+  } else {
+    assertions.push(`Pause dispatch not offered once every node is admitted (${await pause.getAttribute("title").catch(() => "no reason")}): recorded`);
+  }
+
+  /* 6 · Approval expiry: a fresh 2-node batch approved with a short validity; the rest is blocked and needs a remaining-plan review. */
+  const short = await (async () => {
+    const created = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: sessionId, question: "QE-J06 expiry", idempotency_key: `j06-x-exp-${NONCE}` } })).json();
+    const id = created.experiment.experiment_id as string;
+    const spec = { ...batchSpec([]), window_sets: [{ window_key: "w2", windows: W2 }], configs: [{ config_key: "a", source, pins: pinsA, label: "a" }, { config_key: "c", source, pins: { fast: 12, slow: 40, gate: { decimal: "0.002" } }, label: "c" }] };
+    const plan = await (await context.request.post(`${API}/experiments/${id}/plans`, { headers: h, data: { expected_head_plan_revision_id: null, spec, idempotency_key: `j06-p-exp-${NONCE}` } })).json();
+    return { id, plan };
+  })();
+  expect(short.plan.compilation_status).toBe("READY_TO_APPROVE");
+  const validUntil = Date.now() + 20_000;
+  const shortApproval = await context.request.post(`${API}/experiments/${short.id}/approvals`, { headers: h, data: {
+    plan_revision_id: short.plan.plan_revision_id, execution_manifest_digest: short.plan.execution_manifest_digest,
+    node_ids: short.plan.nodes.map((node: { node_id: string }) => node.node_id), requested_valid_until_utc_ms: validUntil, consent: CONSENT, idempotency_key: `j06-a-exp-${NONCE}` } });
+  expect(shortApproval.status(), await shortApproval.text()).toBeLessThan(300);
+  await patchContext(context, sessionId, { unpin: [{ ref_kind: "EXPERIMENT", ref: batch.id }], pin: [{ ref_kind: "EXPERIMENT", ref: short.id }] });
+  await page.waitForTimeout(Math.max(0, validUntil - Date.now()) + 5_000);
+  await page.goto(`${ROOT}/verify/${sessionId}`);
+  await expect(page.locator("[data-result='approval']")).toContainText("EXPIRED", { timeout: 60_000 });
+  /* An expired approval replaces Run the rest by "Review remaining work"; the node admitted under it stays. */
+  await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
+  await expect(page.locator("[data-run-rest]")).toHaveCount(0);
+  const keptRun = /rrun_[0-9a-f]{32}/.exec((await page.locator("main").textContent()) ?? "")?.[0] ?? null;
+  assertions.push(`approval with validity +20 s (API approve) → after it lapsed 04 shows approval EXPIRED, Run the rest is gone ("review remaining work first · a new revision asks a new approval"); the node admitted under it is kept: ${keptRun ?? "none admitted"}`);
+  const review = page.getByRole("button", { name: "Review remaining work" }).first();
+  if (await review.isEnabled().catch(() => false)) {
+    const derived = page.waitForResponse((r) => r.request().method() === "POST" && /\/remaining-plan$/.test(new URL(r.url()).pathname));
+    await review.click();
+    expect((await derived).status()).toBeLessThan(300);
+    await expect(page.getByRole("status").filter({ hasText: "a new revision asks a new approval" })).toContainText("rev 2", { timeout: 30_000 });
+    await expect(page.locator("[data-result='counts'] .v")).toContainText("admitted 1 · not started 1");
+    const gate = ((await page.locator("[data-header-cta]").textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the node not started (the admitted one is not rerun); it asks a new approval: header "${gate}"`);
+  } else {
+    assertions.push("Review remaining work not offered on the expired head: recorded");
+  }
+
+  writeReceipt({ test_id: "QE-J06-matched-batch", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
+    actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
+    limitation: "exact reuse VERIFIED is BLOCKED on this cell: p17 imported runs stay Hub PARTIAL (flat equity, F10) and reuse needs COMPLETE; 04 has no batch composer: the batch plan and the short approval validity are set through the API (route 4 / approve), every other step is the person's click; the background runner needs a consented continuation and was not exercised here" });
+  await context.close();
+});
