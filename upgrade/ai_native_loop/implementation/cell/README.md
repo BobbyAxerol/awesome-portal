@@ -44,6 +44,7 @@ Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://l
 | No AppArmor on `quant-worker-py` | rootless Docker cannot attach a host AppArmor profile; the reviewed seccomp policy stays | research child confinement NOT_PROVEN here; only trusted test sources run |
 | Market data is a snapshot | canonical storage is readable only via the host group ACL, which rootless containers never carry | snapshot path + manifest digest in `REAL_E2E_BASELINE_RECEIPT.md`; reader still verifies the manifest |
 | MinIO not started | no code path uses object storage; the pinned quay.io digest no longer resolves anonymously | none |
+| Artifact volume owned by `node` (DX-331) | the image creates `/var/lib/ai-native` as `node`; a named volume takes that owner only when first created | a cell created before DX-331: `cell.sh compose stop control-api`, `cell.sh compose rm -f control-api`, `docker volume rm ai-native-cell_ai-native-artifacts`, `cell.sh up` (the volume is empty until an analysis succeeds) |
 | Analysis / preview run in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`) | the config's dev / test-cell runner; the file transport worker has no deployed service | worker isolation stays NOT_PROVEN until the negative sandbox tests (QE-T077/T078) |
 
 ## Teardown

@@ -57,6 +57,8 @@ import { AiNativeMarketContextService } from "./market-context.service";
 
 export const AI_NATIVE_ANALYSIS_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_ANALYSIS_SWEEP_MS = 5_000;
+/** S12-P7 (DX-331): what a reader sees when a job could not be handed to a worker. */
+const DISPATCH_FAILED_DETAIL = "The job could not be handed to a worker; nothing was run. Run it again as a new attempt.";
 
 export type DispatchConfig = Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_ANALYSIS"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_PREVIEW">>
   /* S11-B4 (F6-13): context v1 carries the cutoff rule into the job's label bound. */
@@ -169,6 +171,7 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
       }
       const acquired = await this.governor.tryAcquire(tx, analysis, row.attempt_id, now);
       if (!acquired.acquired && acquired.reason === "FAIR_SHARE") return { kind: "DEFER" as const }; // S11-C4 (BR-12): kept claimed, given back after the pass
+      if (!acquired.acquired && acquired.reason === "RELEASED") return { kind: "END" as const }; // S12-P7 (DX-331)
       if (!acquired.acquired) {
         await tx.unclaimOutbox(row.outbox_id);
         return { kind: "WAIT" as const };
@@ -178,6 +181,10 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     if (admitted.kind === "SKIP") return "SKIPPED";
     if (admitted.kind === "WAIT") return "NO_CAPACITY";
     if (admitted.kind === "DEFER") return "DEFERRED"; // S11-C4 (BR-12)
+    if (admitted.kind === "END") {
+      await this.ingest.failByControl(row.attempt_id, "FAILED", "DISPATCH_FAILED", DISPATCH_FAILED_DETAIL, "DISPATCH_FAILED"); // S12-P7 (DX-331)
+      return "FAILED";
+    }
     let job: AiNativeAnalysisJob | AiNativePreviewJob;
     // S4-B2 (DX-119): an internal ALPHA_PREVIEW analysis gets the preview job document on its own subject.
     const preview = isPreviewAnalysis(admitted.analysis);
@@ -203,8 +210,8 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     try {
       await this.transport.publish(preview ? AI_NATIVE_PREVIEW_SUBJECT : AI_NATIVE_ANALYSIS_SUBJECT, job);
     } catch {
-      // No ack: the claim expires and a later flush retries; the slot is given back now.
-      await this.store.withSystem((tx) => this.governor.release(tx, row.attempt_id, "DISPATCH_FAILED", this.clock.now()));
+      // S12-P7 (DX-331): the slot cannot be taken again for this attempt, so it ends now (slot given back, row acked); a rerun is a new attempt.
+      await this.ingest.failByControl(row.attempt_id, "FAILED", "DISPATCH_FAILED", DISPATCH_FAILED_DETAIL, "DISPATCH_FAILED");
       return "FAILED";
     }
     await this.store.withSystem(async (tx) => {

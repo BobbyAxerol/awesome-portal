@@ -77,7 +77,7 @@ export interface AllowanceUsage {
 export type AcquireOutcome =
   | { acquired: true; reservation: ReservationRow }
   /* S11-C4 (BR-12): CAPACITY = every slot is held; FAIR_SHARE = a slot is free but another person's attempt is ahead in the fair order. */
-  | { acquired: false; queuePosition: number; reason?: "CAPACITY" | "FAIR_SHARE" };
+  | { acquired: false; queuePosition: number; reason?: "CAPACITY" | "FAIR_SHARE" | /* S12-P7 (DX-331) */ "RELEASED" };
 
 // S11-C4 (BR-12, BR-74 AI side, F9-06): fair share among AI Native jobs.
 /** Backpressure bound (attempts one person may have waiting, dispatched ones not counted) and the reservations read for the tie-break. */
@@ -143,6 +143,8 @@ export class AiNativeAnalysisGovernor {
     await tx.lockGovernor();
     const existing = await tx.reservationOf(attemptId);
     if (existing?.state === "ACTIVE") return { acquired: true, reservation: existing };
+    // S12-P7 (DX-331): a reservation is released once and is never inserted again for the attempt; the caller ends the attempt.
+    if (existing) return { acquired: false, queuePosition: 1, reason: "RELEASED" };
     const active = await tx.activeReservations();
     // S11-C4 (BR-12): the position and the admission follow the fair order.
     const order = fairOrder(await tx.queuedAttempts(10_000), await this.activeOwners(tx, active), await this.lastServed(tx));

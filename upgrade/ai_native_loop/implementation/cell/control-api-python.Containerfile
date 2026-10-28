@@ -10,6 +10,10 @@ ARG CONTROL_API_IMAGE
 FROM ${CONTROL_API_IMAGE}
 USER root
 RUN apk add --no-cache python3
+# S12-P7 (DX-331): the artifact volume is seeded from this directory on first
+# mount, so it must already belong to the runtime user (else every publish of
+# the local runner fails EACCES and the attempt ends DISPATCH_FAILED).
+RUN mkdir -p /var/lib/ai-native && chown node:node /var/lib/ai-native
 COPY --chown=root:root packages/contracts /packages/contracts
 COPY --chown=root:root apps/portal/backend/src/portal_api/ai_native /apps/portal/backend/src/portal_api/ai_native
 USER node

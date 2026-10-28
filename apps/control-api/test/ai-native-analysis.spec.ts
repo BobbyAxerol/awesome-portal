@@ -654,6 +654,38 @@ describe("S3-B1 · governor and dispatch (DX-95, DX-96)", () => {
     expect(view.attempts[0]).toMatchObject({ status: "FAILED", terminal_reason: "INPUT_BARS_UNAVAILABLE" });
     expect(h.store.state.reservations[0]).toMatchObject({ state: "RELEASED", release_reason: "DISPATCH_FAILED" });
   });
+
+  // S12-P7 (DX-331): a reservation is released once and never re-inserted (unique attempt_id), so a retry after a failed publish could never acquire.
+  it("ends a job that cannot be handed to a worker FAILED (DISPATCH_FAILED) instead of leaving it QUEUED", async () => {
+    const transport = new RecordingTransport();
+    const h = harness({ transport });
+    const sessionId = await session(h);
+    const created = (await h.service.create(h.actor, { session_id: sessionId, spec: FORMULA_SPEC, idempotency_key: "create-publish-01" }, { origin: "USER", taskId: null, taskKind: null })).analysis;
+    (transport as unknown as { publish: () => Promise<never> }).publish = async () => { throw new Error("EACCES: staging directory"); };
+    await h.outbox.flush();
+    const view = await h.service.get(h.actor, created.analysis_id);
+    expect(view.attempts[0]).toMatchObject({ status: "FAILED", terminal_reason: "DISPATCH_FAILED" });
+    expect(h.store.state.reservations).toHaveLength(1);
+    expect(h.store.state.reservations[0]).toMatchObject({ state: "RELEASED", release_reason: "DISPATCH_FAILED" });
+    expect(h.store.state.outbox[0]!.acked_at_utc_ms).not.toBeNull();
+  });
+
+  it("ends a QUEUED attempt whose reservation was already released FAILED on the next claim, without a second reservation", async () => {
+    const transport = new RecordingTransport();
+    const h = harness({ transport });
+    const sessionId = await session(h);
+    const created = (await h.service.create(h.actor, { session_id: sessionId, spec: FORMULA_SPEC, idempotency_key: "create-publish-02" }, { origin: "USER", taskId: null, taskKind: null })).analysis;
+    await h.outbox.flush();
+    const attemptId = created.attempts[0]!.attempt_id;
+    // The state a pre-DX-331 replica left behind: slot given back, claim kept, attempt still QUEUED.
+    await h.store.withSystem((tx) => tx.releaseReservation(attemptId, "DISPATCH_FAILED", 1));
+    for (const row of h.store.state.outbox) { row.acked_at_utc_ms = null; row.claimed_at_utc_ms = null; row.claim_owner = null; }
+    await h.outbox.flush();
+    const view = await h.service.get(h.actor, created.analysis_id);
+    expect(view.attempts[0]).toMatchObject({ status: "FAILED", terminal_reason: "DISPATCH_FAILED" });
+    expect(h.store.state.reservations).toHaveLength(1);
+    expect(h.store.state.outbox[0]!.acked_at_utc_ms).not.toBeNull();
+  });
 });
 
 // ------------------------------------------------------------ ingest / rerun
