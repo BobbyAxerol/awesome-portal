@@ -171,7 +171,9 @@ describe.skipIf(!baseUrl)("AI Native S11-K2 · question card timeout on disposab
       { column_name: "expiry_reason", data_type: "text", is_nullable: "YES" }]);
     const constraints = (await database.query<{ conname: string }>(`SELECT c.conname::text AS conname FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
       JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = 'ai_native' AND t.relname = 'interactions' AND c.contype = 'c'`)).rows.map((row) => row.conname);
-    expect(constraints).toEqual(expect.arrayContaining(["interactions_status_v2_check", "interactions_expiry_shape_check", "interactions_expiry_reason_check"]));
+    // S12-P2A (171): interactions_status_v2_check gave way to interactions_status_v3_check (every v2 value plus CANCELLED).
+    expect(constraints).toEqual(expect.arrayContaining(["interactions_status_v3_check", "interactions_expiry_shape_check", "interactions_expiry_reason_check"]));
+    expect(constraints).not.toContain("interactions_status_v2_check");
     expect(constraints).not.toContain("interactions_status_check");
     const index = await database.query<{ indexdef: string }>("SELECT indexdef FROM pg_indexes WHERE schemaname = 'ai_native' AND indexname = 'ai_native_interactions_expirable_idx'");
     expect(index.rows[0]?.indexdef).toMatch(/WHERE \(status = 'AWAITING_USER'::text\)/);
@@ -186,7 +188,7 @@ describe.skipIf(!baseUrl)("AI Native S11-K2 · question card timeout on disposab
     expect(await attempt("UPDATE ai_native.interactions SET status = 'EXPIRED', expired_at = now() WHERE interaction_id = $1")).toEqual(["23514", "interactions_expiry_shape_check"]);
     expect(await attempt("UPDATE ai_native.interactions SET status = 'EXPIRED', expired_at = now(), expiry_reason = 'bad reason' WHERE interaction_id = $1"))
       .toEqual(["23514", "interactions_expiry_reason_check"]);
-    expect(await attempt("UPDATE ai_native.interactions SET status = 'TIMED_OUT' WHERE interaction_id = $1")).toEqual(["23514", "interactions_status_v2_check"]);
+    expect(await attempt("UPDATE ai_native.interactions SET status = 'TIMED_OUT' WHERE interaction_id = $1")).toEqual(["23514", "interactions_status_v3_check"]); // S12-P2A (171)
     expect(await interactionRow(card.interaction_id)).toEqual({ status: "AWAITING_USER", expired_at: null, expiry_reason: null });
   });
 

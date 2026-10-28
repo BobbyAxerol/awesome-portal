@@ -392,6 +392,26 @@ describe("S11-K1 · R1 research.diagnose through the real gateway (test adapter)
     expect((await unpinned.activity(sessionId)).find((event) => event.type === "tool.call.completed")?.payload)
       .toMatchObject({ outcome: "DENIED", failure_code: "TOOL_REF_NOT_PINNED" });
   });
+
+  // S12-P2B (QE-T052): the other two task kinds the gateway offers the tool to reach it through the same real path, with guidance selected.
+  it("QE-T052 an EXPERIMENT task's model call reaches research.diagnose through the gateway with the guiding skill in its plan; a REVIEW plan offers it with readout_reviewer 1.1.0", async () => {
+    const bridge = toolBridge("research.diagnose", { alpha_id: ALPHA, intent: "COST_VS_SIGNAL", run_ids: [RUN_A] });
+    const h = harness({ bridge });
+    await seedHypotheses(h);
+    const spy = vi.spyOn(h.tools, "execute");
+    const sessionId = await h.session([{ ref_kind: "ALPHA", ref: ALPHA }, { ref_kind: "RUN", ref: RUN_A }]);
+    const sent = await h.send(sessionId, "is it the cost or the signal?", "experiment.request");
+    expect(sent.task.kind).toBe("EXPERIMENT");
+    const plan = h.contextPlan(sent.attempt.attempt_id);
+    expect((plan.tool_subset as { names: string[] }).names).toContain("research.diagnose");
+    expect(plan.plan.blocks.map((block) => block.ref)).toContain("skill:structured_retrieval:1.1.0");
+    await h.worker.drain();
+    expect(spy).toHaveBeenCalledWith("research.diagnose", expect.anything(), expect.objectContaining({ taskKind: "EXPERIMENT" }));
+    expect((await h.activity(sessionId)).find((event) => event.type === "tool.call.completed")?.payload).toMatchObject({ name: "research.diagnose", outcome: "SUCCEEDED" });
+    const review = await h.prepare(sessionId, "REVIEW");
+    expect(review.tools.map((tool) => tool.name)).toContain("research.diagnose");
+    expect(review.precompiled.compiled.plan.blocks.map((block) => block.ref)).toContain("skill:readout_reviewer:1.1.0");
+  });
 });
 
 // ================================================================ R2 · open hypotheses and rivals

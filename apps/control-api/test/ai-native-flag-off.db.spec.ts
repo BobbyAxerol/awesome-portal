@@ -110,10 +110,10 @@ function matrix(): Array<{ label: string; flags: Flags }> {
 
 /** Gated route counts per boot, proven route by route in the memory spec (`ai-native-flag-off.spec.ts`). */
 const GATED_COUNTS: Record<string, number> = {
-  "ALL_ON": 0, "FEATURE_AI_NATIVE=false": 98 /* S10; S11 B1 3 + B4 9 + B5 1; S11-E1 ops metrics 1; S11-F1 brief 2 + baseline 1 */, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
+  "ALL_ON": 0, "FEATURE_AI_NATIVE=false": 103 /* S10; S11 B1 3 + B4 9 + B5 1; S11-E1 ops metrics 1; S11-F1 brief 2 + baseline 1; S12-P2A runner status, Loop Map summary, interaction cancel 3; S12-P2B preferences 2 */, "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
   "FEATURE_AI_NATIVE_ANALYSIS=false": 11 /* S10-B1 cancel */, "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false": 0, "FEATURE_AI_NATIVE_DRAFTS=false": 22 /* S11-B1 */,
-  "FEATURE_AI_NATIVE_PREVIEW=false": 3, "FEATURE_AI_NATIVE_AUTHORING=false": 6 /* S11-B1 */, "FEATURE_AI_NATIVE_EXPERIMENTS=false": 16 /* S11-B5 */, "FEATURE_AI_NATIVE_DISPATCH=false": 4 /* S11-B5 */,
-  "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0, "FEATURE_AI_NATIVE_BATCH=false": 6 /* S11-B5 */, "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1, "FEATURE_AI_NATIVE_READOUT=false": 16 /* S10-B2; S11-B4 capsules; S11-F1 baseline */,
+  "FEATURE_AI_NATIVE_PREVIEW=false": 3, "FEATURE_AI_NATIVE_AUTHORING=false": 6 /* S11-B1 */, "FEATURE_AI_NATIVE_EXPERIMENTS=false": 17 /* S11-B5; S12-P2A runner status */, "FEATURE_AI_NATIVE_DISPATCH=false": 5 /* S11-B5; S12-P2A runner status */,
+  "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0, "FEATURE_AI_NATIVE_BATCH=false": 7 /* S11-B5; S12-P2A runner status */, "FEATURE_AI_NATIVE_RUN_CANCEL=false": 1, "FEATURE_AI_NATIVE_READOUT=false": 16 /* S10-B2; S11-B4 capsules; S11-F1 baseline */,
   "FEATURE_AI_NATIVE_REVIEWS=false": 2, "FEATURE_AI_NATIVE_CONTEXT_V1=false": 7 /* S10-B1 selection; S11-B4 branches, scope; S11-F1 brief */, "FEATURE_AI_NATIVE_CAPSULES=false": 6 /* S11-B4 */, "FEATURE_AI_NATIVE_PROVIDER=false": 5,
   [ADAPTER_ROW]: 0, "FEATURE_AI_NATIVE_USAGE_V2=false": 2 /* S11-B4 totals */,
   "FEATURE_AI_NATIVE_BRANCHES=false": 2, "FEATURE_AI_NATIVE_CAPSULE_IMPORT=false": 2, // S11-B4
@@ -464,7 +464,7 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · flag-off and rollback on disposabl
 
   it("gates exactly the expected routes per boot with and without the session, and no read under any flag set deletes, changes or adds a row", async () => {
     const all = routes();
-    expect(all).toHaveLength(98); // S11-F1 + 3 (brief read / save, baseline comparability); S11-E1 + 1 (ops metrics read); S10-B1 + 2 (cancel, selection), S10-B2 + 3 (accept, core entries, core approve); S11 B1 + 3, B4 + 9, B5 + 1
+    expect(all).toHaveLength(103); // S12-P2A + 3 (runner status, Loop Map summary, interaction cancel); S12-P2B + 2 (preferences read / save); S11-F1 + 3 (brief read / save, baseline comparability); S11-E1 + 1 (ops metrics read); S10-B1 + 2 (cancel, selection), S10-B2 + 3 (accept, core entries, core approve); S11 B1 + 3, B4 + 9, B5 + 1
     const lost: string[] = [];
     const added: string[] = [];
     const gatedCounts: Record<string, number> = {};

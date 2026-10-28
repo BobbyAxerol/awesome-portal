@@ -190,7 +190,9 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
     ].concat([ // S11-C1 (A: §4.3, F15-02): five skills sorted into the skill block, one runtime pack appended
       "skill:candle_analyst:1.0.0", "skill:decision_recorder:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:evaluation_scope_retrospective:1.0.0",
       "skill:structured_retrieval:1.1.0" /* S11-K4: 1.0.0 → 1.1.0 */, "runtime:builtin_delta_rsi_v1:1.0.0",
-    ]).concat(["skill:structured_retrieval:1.0.0"] /* S11-K4: retired, still registered */).sort((left, right) => rank(left) - rank(right) || (rank(left) === 1 ? (left < right ? -1 : 1) : 0)));
+    ]).concat(["skill:structured_retrieval:1.0.0"] /* S11-K4: retired, still registered */)
+      .concat(["runtime:imported_signal_notional_v1:1.1.0"] /* S12-P2B: contract-derived imported pack (1.0.0 retired, still registered) */)
+      .concat(["skill:readout_reviewer:1.1.0"] /* S12-P2B (QE-T052): names research.diagnose (1.0.0 retired, still registered) */).sort((left, right) => rank(left) - rank(right) || (rank(left) === 1 ? (left < right ? -1 : 1) : 0)));
     for (const pack of PACK_REGISTRY) {
       expect(pack.owner).toBe("T");
       expect(pack.digest).toBe(sha256Digest(pack.content));
@@ -202,8 +204,8 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
       for (const tool of pack.required_tools) expect(AI_NATIVE_TOOL_CATALOG.some((entry) => entry.name === tool), `${pack.ref} ${tool}`).toBe(true);
     }
     expect(PACK_REGISTRY.find((pack) => pack.ref === "core-policy:0.1.0")?.digest).toBe(CORE_POLICY_PACK_DIGEST);
-    expect(SKILL_PACKS).toHaveLength(8 + 5 + 1); // S11-C1; S11-K4: + the retired structured_retrieval 1.0.0
-    expect(RUNTIME_PACKS).toHaveLength(1 + 1); // S11-C1
+    expect(SKILL_PACKS).toHaveLength(8 + 5 + 1 + 1); // S11-C1; S11-K4: + the retired structured_retrieval 1.0.0; S12-P2B: + the retired readout_reviewer 1.0.0
+    expect(RUNTIME_PACKS).toHaveLength(1 + 1 + 1); // S11-C1; S12-P2B: + imported 1.1.0 (1.0.0 retired, still registered)
     const path = resolve(EVALS, "packs-manifest.v1.json");
     const generated = `${JSON.stringify(packsManifest(), null, 2)}\n`;
     if (process.env.S7_WRITE_PACKS_MANIFEST === "1") writeFileSync(path, generated);
@@ -243,7 +245,7 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
 
   it("HF-V11-13: AUTHORING on the imported-v1 route loads the runtime pack; AUTHORING elsewhere and other kinds on the route do not", async () => {
     expect(selectPacks({ contextV1: true, taskKind: "AUTHORING", route: "IMPORTED_SIGNAL_NOTIONAL_V1", hasOutcomeUnknownCommand: false }).runtime?.ref)
-      .toBe("runtime:imported_signal_notional_v1:1.0.0");
+      .toBe("runtime:imported_signal_notional_v1:1.1.0"); // S12-P2B: 1.0.0 retired
     expect(selectPacks({ contextV1: true, taskKind: "AUTHORING", route: null, hasOutcomeUnknownCommand: false }).runtime).toBeNull();
     expect(selectPacks({ contextV1: true, taskKind: "EXPERIMENT", route: "IMPORTED_SIGNAL_NOTIONAL_V1", hasOutcomeUnknownCommand: false }).runtime).toBeNull();
     const h = harness();
@@ -256,7 +258,9 @@ describe("AI Native S7-B2 · instruction packs and selection (DX-214)", () => {
     });
     const blocks = prepared.precompiled.compiled.plan.blocks;
     const runtime = blocks.find((block) => block.ref.startsWith("runtime:"));
-    expect(runtime).toMatchObject({ kind: "TRUSTED_RUNTIME_REFERENCE", stability: "VERSIONED", digest: RUNTIME_PACKS[0].digest });
+    // S12-P2B: the selected imported pack is 1.1.0 (1.0.0 retired, still RUNTIME_PACKS[0] for resolution).
+    expect(runtime).toMatchObject({ kind: "TRUSTED_RUNTIME_REFERENCE", stability: "VERSIONED",
+      digest: RUNTIME_PACKS.find((pack) => pack.ref === "runtime:imported_signal_notional_v1:1.1.0")!.digest });
     expect(blocks.indexOf(runtime!)).toBe(blocks.findIndex((block) => block.ref.startsWith("tool_catalog:")) + 1);
     // S11-C1 (F15-02): the planner passes the session's scope (CAUSAL by default), so the causal scope pack joins AUTHORING.
     expect(prepared.context.skill_refs).toEqual(["skill:causal_reviewer:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:runtime_author:1.0.0"]);

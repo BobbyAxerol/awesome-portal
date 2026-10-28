@@ -31,6 +31,8 @@ import * as opsMetricsContract from "../src/ai-native/metrics/ops-metrics.contra
 // S11-F1: the session brief and baseline comparability zod.
 import * as briefsContract from "../src/ai-native/briefs/briefs.contract";
 import * as baselineContract from "../src/ai-native/memory/baseline.contract";
+// S12-P2B: user preferences.
+import * as preferencesContract from "../src/ai-native/preferences/preferences.contract";
 import {
   BRIDGE_EVENT_TYPES,
   BRIDGE_SCHEMA_VERSIONS,
@@ -632,6 +634,13 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeSessionBriefGetV1",
       "aiNativeSessionBriefSaveV1",
       "aiNativeBaselineComparabilityGetV1",
+      // S12-P2A: the batch continuation runner status, the Loop Map summary, the interaction cancel.
+      "aiNativeExperimentContinuationRunnerGetV1",
+      "aiNativeLoopSummaryGetV1",
+      "aiNativeInteractionCancelV1",
+      // S12-P2B (A2 §13.7): the actor's own preferences read / keyed save.
+      "aiNativeUserPreferencesGetV1",
+      "aiNativeUserPreferencesSaveV1",
     ].sort());
   });
 
@@ -639,7 +648,7 @@ describe("AI Native session contract · OpenAPI agreement", () => {
     const exports = { ...contract, ...draftsContract, ...authoringContract, ...experimentsContract,
       /* S7-B1 */ ...memoryContract, ...capsulesContract, ...contextContract,
       /* S8-B1 */ ...providerContract, ...usageV2Contract, /* S11-B4 */ ...branchesContract, /* S11-E1 */ ...opsMetricsContract,
-      /* S11-F1 */ ...briefsContract, ...baselineContract } as unknown as Record<string, unknown>;
+      /* S11-F1 */ ...briefsContract, ...baselineContract, /* S12-P2B */ ...preferencesContract } as unknown as Record<string, unknown>;
     for (const operationId of operations) {
       const name = operationId[0].toUpperCase() + operationId.slice(1);
       expect(exports[`${name}RequestSchema`], `${name}RequestSchema`).toBeInstanceOf(z.ZodType);

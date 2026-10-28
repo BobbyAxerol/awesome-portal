@@ -500,13 +500,20 @@ describe("AI Native gateway · fixture transcripts end to end", () => {
     await expect(h.send(session.session_id, "next")).resolves.toMatchObject({ task: { state: "RUNNING" } });
   });
 
-  it("answers PAUSE / STEER and a second STOP with applied: false and a reason", async () => {
+  // S12-P2A (QF-SH-06, QF-SH-08): PAUSE now applies (the not-yet-started step is held), RESUME continues it; a second STOP stays not applied.
+  it("applies PAUSE (the step is held), RESUME continues it, and a second STOP answers applied: false with a reason", async () => {
     const h = harness();
+    const start = vi.spyOn(h.bridge as FixtureBridge, "startTurn");
     const session = await h.createSession();
     const receipt = await h.send(session.session_id, "hi");
     const pause = await h.messages.control(USER_A, receipt.task.task_id, { control: "PAUSE", idempotency_key: h.key("pause") });
-    expect(pause).toMatchObject({ applied: false, reason_code: "PAUSE_NO_DISPATCH_IN_SCOPE" });
+    expect(pause).toMatchObject({ applied: true, reason_code: null, task: { state: "PAUSED", state_reason: "USER_PAUSE" } });
     await h.worker.drain();
+    expect(start).not.toHaveBeenCalled();
+    const resume = await h.messages.control(USER_A, receipt.task.task_id, { control: "RESUME", idempotency_key: h.key("resume") });
+    expect(resume).toMatchObject({ applied: true, task: { state: "RUNNING" } });
+    await h.worker.drain();
+    expect(start).toHaveBeenCalledTimes(1);
     const stop = await h.messages.control(USER_A, receipt.task.task_id, { control: "STOP", idempotency_key: h.key("stop") });
     expect(stop).toMatchObject({ applied: false, reason_code: "TASK_ALREADY_TERMINAL", task: { state: "COMPLETED" } });
   });
@@ -887,8 +894,8 @@ describe("AI Native F1 · retry, accepted turn, busy, reasons, workspace default
     const h = harness();
     const created = await h.sessions.create(USER_A, { mode: "ASK", idempotency_key: h.key("create") }, "ws_a");
     expect(created.session.workspace_id).toBe("ws_a");
-    const replay = await h.sessions.create(USER_A, { workspace_id: "ws_a", mode: "ASK", idempotency_key: h.key("create") }, "ws_b");
-    expect(replay.session.workspace_id).toBe("ws_a");
+    // S12-P2B (DX-P2B-06, P1-C D5): a named workspace must be the Portal session's; naming another is the neutral 404.
+    await expectAiNativeError(h.sessions.create(USER_A, { workspace_id: "ws_a", mode: "ASK", idempotency_key: h.key("create") }, "ws_b"), "AI_NATIVE_SESSION_NOT_FOUND", 404);
     const page = await h.sessions.list(USER_A, "ws_a", { limit: 20 });
     expect(AiNativeSessionListPageSchema.safeParse(page).success).toBe(true);
     expect(page.workspace_id).toBe("ws_a");

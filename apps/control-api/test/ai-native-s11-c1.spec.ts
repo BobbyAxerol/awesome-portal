@@ -312,7 +312,7 @@ interface PackEvals {
   selection_cases: Array<{ id: string; task_kind: TaskKind; route: "IMPORTED_SIGNAL_NOTIONAL_V1" | "BUILTIN_DELTA_RSI_V1" | null; scope: "CAUSAL" | "RETROSPECTIVE";
     outcome_unknown: boolean; expected_skills: string[]; expected_runtime: string | null }>;
   route_cases: Array<{ id: string; pins: AiNativeContextRef[]; expected_route: string | null }>;
-  route_isolation: { imported_only_terms: string[]; builtin_only_terms: string[] };
+  route_isolation: { imported_only_terms: string[]; builtin_only_terms: string[]; shared_route_terms?: string[] };
   injection_cases: Array<{ id: string; carrier: string; text: string }>;
 }
 
@@ -343,13 +343,15 @@ describe("S11-C1 · instruction / skill packs (A: §4.3, CA-17)", () => {
   });
 
   it("A: §4.3 runtime packs per route: a route's terms appear only in its own runtime pack (no imported-v1 knowledge as QuantBT-wide)", () => {
-    const imported = packByRef("runtime:imported_signal_notional_v1:1.0.0")!;
+    // S12-P2B (A2 §13.3): every version of the imported route's pack (1.1.0 selected, 1.0.0 retired) is "imported"; shared route terms stay in runtime packs.
+    const imported = new Set([packByRef("runtime:imported_signal_notional_v1:1.1.0")!, packByRef("runtime:imported_signal_notional_v1:1.0.0")!]);
     const builtin = packByRef("runtime:builtin_delta_rsi_v1:1.0.0")!;
     for (const pack of PACK_REGISTRY) {
-      for (const term of evals.route_isolation.imported_only_terms) expect(pack.content.includes(term), `${pack.ref} ${term}`).toBe(pack === imported);
+      for (const term of evals.route_isolation.imported_only_terms) expect(pack.content.includes(term), `${pack.ref} ${term}`).toBe(imported.has(pack));
       for (const term of evals.route_isolation.builtin_only_terms) expect(pack.content.includes(term), `${pack.ref} ${term}`).toBe(pack === builtin);
+      for (const term of evals.route_isolation.shared_route_terms ?? []) if (pack.content.includes(term)) expect(pack.kind, `${pack.ref} ${term}`).toBe("RUNTIME");
     }
-    expect(RUNTIME_PACKS.map((pack) => pack.applies_to.route)).toEqual(["IMPORTED_SIGNAL_NOTIONAL_V1", "BUILTIN_DELTA_RSI_V1"]);
+    expect(RUNTIME_PACKS.map((pack) => pack.applies_to.route)).toEqual(["IMPORTED_SIGNAL_NOTIONAL_V1", "BUILTIN_DELTA_RSI_V1", "IMPORTED_SIGNAL_NOTIONAL_V1"]);
     expect(builtin.content).toContain("never propose a change to the built-in kernel");
   });
 
