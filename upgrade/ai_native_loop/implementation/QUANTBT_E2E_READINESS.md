@@ -1,6 +1,36 @@
 # QUANTBT_E2E_READINESS · QuantBT readiness (QR layers) and the current blocker register (A2 §4, §5)
 
-Part I is the QR-CODE / QR-CONTRACT inventory of the 14 surface groups of A2 §4.2 (QR-CELL / QR-MANUAL / QR-AI = NOT_RUN until P5–P6). Part II is the triage of every open S11 gap into the six A2 §5.1 categories; it is the current register and links the original BR / F ids (INTEGRATION_GAPS.md, UPSTREAM_PROPOSALS.md stay as history).
+Part 0 is the measured QR-CELL / QR-MANUAL / QR-AI result of S12 P5–P8. Part I is the QR-CODE / QR-CONTRACT inventory of the 14 surface groups of A2 §4.2 (written at P1, when the runtime layers were NOT_RUN). Part II is the triage of every open S11 gap into the six A2 §5.1 categories; it is the current register and links the original BR / F ids (INTEGRATION_GAPS.md, UPSTREAM_PROPOSALS.md stay as history).
+
+# Part 0 · QR-CELL, QR-MANUAL and QR-AI (S12 P5–P8, measured)
+
+```text
+measured:   2026-10-29 · cell ai-native-cell built from 247c5f184dbd5e317342b80bf5a13d785db44438 (images in REAL_BROWSER_E2E_REPORT.md)
+engine:     quant-worker-py runs quantbt-engine 1.1.1 + native 0.4.2 (read inside the container); control-api has no engine
+data:       bit-exact snapshot of the canonical historical market data, manifest sha256-16 1f16db3544a9fb59 (cell home, DX-328)
+receipts:   REAL_BROWSER_E2E_REPORT.md (sha256-16 per receipt); Part I below is the P1 static inventory, kept as written
+```
+
+QR-CELL = the surface runs on the cell. QR-MANUAL = the manual Research path in a real browser (QE-J01 with AI Native ON and OFF). QR-AI = the AI Native path in a real browser with the scripted test adapter (inference only is scripted; every read, write and run goes through the real services).
+
+| Group (A2 §4.2) | QR-CELL | QR-MANUAL | QR-AI | Evidence / limit |
+|---|---|---|---|---|
+| Identity / ACL | PASS | PASS | PASS | T003 / T004 (four identities), J09 (cross-workspace 404 without echo, revoke ends the stream) |
+| Capability | PASS | PASS | PASS | J01 setup options; J07 `read_more` capabilities SUCCEEDED |
+| Data | PASS (dataset index, `cell.sh index`) | PASS | BLOCKED for bars | J01 New Run profile; J02 CANDLE half and J09 cutoff need readable bars: fixture / venue candles off, datasets metadata only (R5) |
+| Source / import | PASS | n/a (built-in) | PASS | J03 template → contract error → native gates → DRAFT, duplicate replay, version conflict 409 |
+| Setup | PASS | PASS | PASS | J01 window suggestions; J04 / J06 plan inputs typed by hand, pins required, no default invented |
+| Preflight / admission | PASS | PASS | PASS | J01 preflight 201; J04 / J06 admission through the authority; F5 import cap `503 RESEARCH_ADMISSION_SATURATED`; probe allowance 3 per session |
+| Dispatch / worker | PASS | PASS | PASS | J01 / J04 / J05 / J06 runs on quant-worker-py; J06 one node per click; J10 restart at approve → one run |
+| Progress | PASS | PASS | PASS | J04 RUNNING → COMPLETED and evidence PENDING → PARTIAL; J12 progress events; F12 (a refused progress post aborts the attempt) |
+| Evidence | PASS | PASS | PASS (PARTIAL readiness) | J01 Hub 8 tiles = `GET /evidence`; J04 C06 cells and 6 Hub tiles; p17 readiness PARTIAL with flat equity (F10) |
+| Research diagnostics | PASS | NOT_RUN (manual screens not driven) | PASS with typed failures | J05 / J07 freeze, lineage, requested spec SUCCEEDED; the search read answered `FAILED READ_UNAVAILABLE` (typed, recorded) |
+| Compare / lineage | PASS | NOT_RUN (manual) | PASS | J07 Open in Compare → Research Compare pair mode; J05 lineage read; J08 child version lineage |
+| Reports / publication | PASS | PASS | PASS with a typed denial | J01 report 6 headline values + 1 withheld with its reason; J07 `read_more` one read `DENIED TOOL_NOT_IN_TASK_SUBSET` (typed) |
+| Shared limits | PASS | PASS | PASS | F5, J06 `409 DISPATCH_PACING_ACTIVE`, probe allowance gate on 04, J12 flag-off 404 |
+| Navigation | PASS | PASS | PASS (AI Native side) | J08 `/enter` resolver + Back to Evidence Hub, browser Back / Forward; Research-side entry hooks into AI Native not built (BR-09 / BR-86, protected) |
+
+Not claimed here: exact reuse VERIFIED (F10), a native provider (QE-P), Firefox / WebKit, a load lane.
 
 # Part I · QR-CODE and QR-CONTRACT
 

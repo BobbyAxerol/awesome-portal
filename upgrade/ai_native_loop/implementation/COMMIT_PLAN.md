@@ -287,4 +287,34 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S11-26 | `6b1173e4d9d7b2fbb5b22a23f131f5ac7d874915` | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` |
 | S11-27 | this commit (the SHA record; branch head after S11) | `docs(ai-native): S11 record the wave-5 heads` |
 
+## S12 · A2 real E2E qualification (P1…P9)
+
+| # | Full SHA | Subject |
+|---|---|---|
+| S12-01 | `b9e6b6509a2414f301882b1503aa363337044ef1` | `docs(ai-native): S12 P1 (QE-0) — baseline receipt, QuantBT readiness, activation and action matrices` |
+| S12-02 | `e0c9f3e275317650e3934ae8fdfbcde51bb9500f` | `feat(ai-native/control-api): S12 P2A+P2B+P3 — batch runner, task controls, card cancel, loop summary, preferences, consumer gaps, test adapter` |
+| S12-03 | `a4b251e6cf93105ae17ab05cafb6d9c7104b8e95` | `feat(contracts): S12 AI Native session contract — five routes, preference codes, packs 1.1.0` |
+| S12-04 | `f51d3b6b979d3c8fa2113f8c1bf16d28d32804bd` | `test(ai-native/control-api): S12 P2A/P2B/P3 specs and post-merge fixes` |
+| S12-05 | `019473b96f35e91884ef7d63a807783f2e6103c3` | `feat(ai-native/frontend): S12 P4A parity and P4B consumers` |
+| S12-06 | `b530872575b5458327d5e355a855d0406e1028f3` | `feat(ai-native/cell): S12 P5 self-hosted dev cell and real browser lane` |
+| S12-07 | `d5420fbc5124c7afb1828e251fb36b3286cb30a3` | `docs(ai-native): S12 P2–P4 phase report, as-builts, DX-323…329, matrix 236 rows, R2 ledger` |
+| S12-08 | `09594a54171803f8f7ca99819fe25ff83a40af13` | `fix(ai-native/frontend): S12 P6 — name the alpha id at registration review; re-read the snapshot after a write` |
+| S12-09 | `ac35061301c58ec879b60d87f78a50a024a0cd3d` | `test(ai-native/e2e): S12 P6 real lanes QE-J01 (manual Delta) and QE-J03/J04 (imported DRAFT → fixed probe)` |
+| S12-10 | `e9fba7339c1b5462e067e651510d0bffe41a33eb` | `chore(ai-native/cell): S12 P6 cell.sh index (research dataset index) and DX-330` |
+| S12-11 | `ef66464876b6f922bd552ede865eb4d3480c625b` | `test(ai-native/e2e): QE-J04 reads native values through the 05 Evidence Hub hand-off` |
+| S12-12 | `bea37fe397fd973260ef3edbf8b3ac5d771173fa` | `test(ai-native/e2e): QE-J04 pins its run on 05 before the Evidence Hub hand-off` |
+| S12-13 | `c61262e04121ad8a8b13c2013f41fb943207a4b6` | `docs(ai-native): S12 P5/P6 report — real browser E2E register, QE-J01/J03/J04 receipts, 11 matrix rows at real PASS` |
+| S12-14 | `52adfb727b21d6ab5021763a5e1b877008a197c4` | `test(ai-native/e2e): QE-J04 reads the native C06 cells in the 05 Results dock; F4 closed` |
+| S12-15 | `785db430d3b316420414885893dd888f36624383` | `fix(ai-native/analysis): a failed publish ends the attempt DISPATCH_FAILED instead of stranding it QUEUED (DX-331)` |
+| S12-16 | `bd9366e1a4905e8111c1df401d4fab3f02ac208d` | `test(ai-native/e2e): QE-J02 cold 01 → FORMULA analysis on the worker → draft from analysis (real lane)` |
+| S12-17 | `3e14c897b029f77d392f129605964e14c4e355d6` | `fix(ai-native/fe): 05 answers agent questions, 06 reads a fresh accept target, an unedited child stays editable (DX-332…334)` |
+| S12-18 | `68283ef6536311c5b2a075042241259381734f16` | `test(ai-native/e2e): QE-J05 agent actions, QE-J08 evidence → next version, QE-J09 permissions and revoke (real lanes)` |
+| S12-19 | `34e4f3fe790f69dcf0f5682b1bda1c9922816764` | `fix(ai-native): S12-P7 clear-flow walk-through defects (DX-335)` |
+| S12-20 | `b5db8325a19b53a5f3a24ec0d1e307db36faeb5d` | `test(ai-native): real-lane specs QE-J06 / J07 (P7) and QE-J10 / J11 / J12 (P8)` |
+| S12-21 | `247c5f184dbd5e317342b80bf5a13d785db44438` | `fix(ai-native): a save during an editor remount leaves no stale source buffer (DX-336)` |
+| S12-22 | `ec8bf2935e5a6d474368f403ae1182d076b7c3b1` | `docs(ai-native): S12 P7 + P8 real-lane register, matrix and phase report` |
+| S12-23 | this commit (P9 hand-off docs) | `docs(ai-native): S12 P9 hand-off — A2 §18.2 answers, QE-T register, QR layers, baseline receipt` |
+
+Code head of the tested cell: `247c5f184dbd5e317342b80bf5a13d785db44438` (S12-21).
+
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

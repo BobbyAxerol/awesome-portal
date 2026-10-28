@@ -147,6 +147,6 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
 
   writeReceipt({ test_id: "QE-J12-flag-off-restore", mapped_requirement_ids: ["QE-J12"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
-    limitation: "the flag is an env var, so the runbook recreates control-api; the Research run executor lives in that process, so a run executing at the toggle is lost and the Research owner fails it after its lease (F12, drain before toggling); flag toggled on the dev cell only (owner-only env file, control-api recreated); the BR-110 backup / restore drill is a separate scripted receipt (receipts/br110); producer field-addition compatibility is covered by the contract lane, a native-provider smoke after upgrade is BLOCKED (no native provider)" });
+    limitation: "the flag is an env var, so the runbook recreates control-api; the QuantBT worker posts run progress to control-api, so a run executing at the toggle aborts on the refused post and the Research owner fails it after its lease (F12, drain before toggling); flag toggled on the dev cell only (owner-only env file, control-api recreated); the BR-110 backup / restore drill is a separate scripted receipt (receipts/br110); producer field-addition compatibility is covered by the contract lane, a native-provider smoke after upgrade is BLOCKED (no native provider)" });
   await context.close();
 });

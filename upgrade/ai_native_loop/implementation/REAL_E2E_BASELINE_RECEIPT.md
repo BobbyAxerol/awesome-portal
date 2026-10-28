@@ -1,12 +1,12 @@
 # REAL_E2E_BASELINE_RECEIPT · start of the V1.1-A2 qualification (S12, gate QE-0)
 
 ```text
-status:      OPEN · written 2026-10-28 by S12-P1 (docs only) · updated at every gate (QE-1…QE-5)
+status:      CLOSED for S12 · written 2026-10-28 by S12-P1, final values in §7 (P9, 2026-10-29)
 authority:   A2 = AI_NATIVE_LOOP_QUANTBT_REAL_E2E_FULL_FEATURE_ACCEPTANCE_V1_1_A2_VI.md (2026-10-27, sha256-16 efb8ecb8c024f01d, kept on thanhvuong's Mac, not in the branch) §3.1–§3.3, §16.2
 continues:   ANX / CL / CA / UXB / HF ids unchanged; S12 = the A2 qualification waves P1…P9 (A2 §16.1 gates QE-0…QE-5)
 ```
 
-Nothing below is a PASS. Values not yet measured stay `NOT_RUN` / `UNVERIFIED`. No cookie, key, token, DB password or session value is written here (A2 §3.1).
+§1–§6 are the QE-0 values, kept as written; §7 holds the measured final values. Values not measured stay `NOT_RUN` / `UNVERIFIED`. No cookie, key, token, DB password or session value is written here (A2 §3.1).
 
 ## 1. Git
 
@@ -68,3 +68,20 @@ Dependency inputs (sha256-16 at HEAD): `apps/control-api/package-lock.json` `81f
 | Scope guard | `scope/SCOPE_MANIFEST.yaml` sha256-16 `5e13dfe488dc…` unchanged; full-range guard at HEAD 1 155 rows, 14 expected FAIL (immutable inputs + guard files); DX-298 review pending |
 | Protected diff | 0 in protected areas; approved hunks only (`packages/contracts/tooling/snapshot.py`, `verify-generated.sh`) |
 | Draft PR | not opened yet (QE-T105): thanhvuong opens it into `dev` from the compare page |
+
+## 7. Final values (S12 P9, 2026-10-29)
+
+| Item | Value |
+|---|---|
+| Code head tested on the cell | `247c5f184dbd5e317342b80bf5a13d785db44438` (DX-336); 21 S12 commits after `adaa3b42` up to it, full SHAs in `COMMIT_PLAN.md` §S12 |
+| Docs heads after it | `ec8bf293…` (P7 / P8 register) and the P9 hand-off commit; they change docs and one real-lane spec wait only |
+| Cell | `ai-native-cell`, rootless Docker on primus-research, port 18490, identity file in the cell home (commit, images, last migration `1723680000180`) |
+| Images | control-api `sha256:46dc3769a6e520707af1d03b4cc1e82b38243a0ddcaf5ac96b6c482460283b1d` · portal-api / quant-worker-py `sha256:45ddd0e6631349512dec11643414a8616379d3079812ba91748b58ece59a0b3b` · portal-web `sha256:c978220bcfc7dc3cd5acb976bd4145b42f9a5b00bc38db24546842bc729b7f89` · postgres `sha256:cf78e766…` · nats `sha256:b83efabe…` |
+| Engine | quant-worker-py: quantbt-engine 1.1.1, native 0.4.2 (read in the container) |
+| Market data | bit-exact snapshot of the canonical historical data, manifest sha256-16 `1f16db3544a9fb59`; research dataset index published by `cell.sh index` |
+| Actors | cell-admin (ADMIN, owner), cell-researcher (USER, member), cell-outsider (non-member), cell-revoked (membership removed by J09) |
+| Provider mode | TEST_ADAPTER (scripted adapter, empty egress); fixture runs / evidence forced off |
+| Real-lane receipts | 16 browser + 1 BR-110 drill, all PASS (`REAL_BROWSER_E2E_REPORT.md`, sha256-16 each) |
+| Matrix | 54 / 236 rows at real PASS (+3 partial) (`FEATURE_ACTION_TEST_MATRIX.json`) |
+| Scope guard | 14 FAIL, the same read_only / protected_shared rows (DX-298 review pending) |
+| Draft PR | see `HANDOFF_TO_BOBBY_PRE_PROVIDER.md` §0 (opened by thanhvuong from the compare page) |

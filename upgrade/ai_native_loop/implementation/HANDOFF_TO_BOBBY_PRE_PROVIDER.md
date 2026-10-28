@@ -1,6 +1,101 @@
 # Hand-off to Bobby before the provider (addendum V1.1-A1 §12)
 
-status: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
+status: IN_SCOPE_WORK_REMAINS · S12 (A2 real E2E) summary in §0, 2026-10-29 · S11 record below: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
+
+## 0. S12 · A2 real E2E qualification summary (A2 §18.2), 2026-10-29
+
+This section supersedes §1 for the current state; §1–§11 stay as the S11 record. Status words follow A2 §16.4.
+
+```text
+1) Branch tested
+   remote / ref:   primus-origin/feat/ai-native/anx-00-01-thanhvuong (base 7818d5631e0da37563bca5715fd46d40b66ef1de, BR-00)
+   code head:      247c5f184dbd5e317342b80bf5a13d785db44438 (DX-336); later commits are docs and one real-lane spec wait
+   docs head:      the commit that carries this section (full SHAs of every S12 commit in COMMIT_PLAN.md §S12)
+   cell:           ai-native-cell on primus-research, rootless Docker, port 18490, built by `cell.sh export 247c5f18 → build → up`
+   images:         control-api sha256:46dc3769a6e5…, portal-api / quant-worker-py sha256:45ddd0e66313…, portal-web sha256:c978220bcfc7…
+                   (full ids in REAL_BROWSER_E2E_REPORT.md); last migration 1723680000180
+   engine / data:  quant-worker-py quantbt-engine 1.1.1 + native 0.4.2 (constraints/portal.txt); bit-exact historical-data snapshot,
+                   manifest sha256-16 1f16db3544a9fb59
+2) QuantBT Backtest: in code and at runtime
+   QR-CODE / QR-CONTRACT: P1 static inventory, 14 groups (QUANTBT_E2E_READINESS.md Part I)
+   QR-CELL / QR-MANUAL / QR-AI: measured on the cell (Part 0): every group runs; QR-AI is BLOCKED only for market bars
+   (R5: fixture / venue candles off, datasets metadata only) and carries typed read failures where the reader answered so
+3) Canonical runs (all on the research authority, binding verified by the API, never FIXTURE)
+   manual Delta:   J01 ON rrun_92a07c1052e8ab4232a682682765dbe4 · J01 OFF rrun_1cf01e08b24deab1a89a4370fbf41764
+                   (av_delta_rsi_polynomial_alpha_1_0_0, p04.fixed-qualification.v1)
+   imported:       J04 rrun_ff6c9fe00624b5b7e2a2614bae92a309 (the J03 DRAFT version, p17.imported-signal-notional.v1, three_window_decay)
+                   J05 rrun_bf836d28154ecbbabe3a0d242f0e208c, J06 baseline + four batch nodes, J10 rrun_9a4f1c1506712ca50bef6ee9ffec6759,
+                   J12 rrun_28467bb2e318e4d61552db4621202b91 (failed by its owner, F12)
+   correlation:    each receipt carries the browser network log (request ids), the run id, the binding and the cell identity
+4) 00–06 core activation
+   every screen ran in a real browser with every core flag on (FEATURE_ACTIVATION_MATRIX.md); positive paths run except:
+   CANDLE analyses and the causal cutoff refusal (R5), positive exact reuse (F10), review failure → retry review in the
+   browser (no select hook on the cell), Research-side entry hooks (BR-09 / BR-86, protected)
+5) Agent actions
+   the scripted test adapter replaces model inference only; tools, gateway, services, DB, worker and QuantBT are real
+   (AGENT_ACTION_QUALIFICATION.md); no fake data or backend in the real lane (no route.fulfill / HAR / stub; fixture runs
+   and fixture evidence forced off on the cell)
+6) RAG / instructions / context / cache
+   field coverage, runtime packs, causal admission, compaction, exposure ledger, usage invariants: unit / DB lanes (S11) and,
+   on the cell, J05 / J07 reads with typed outcomes, J11 compaction (refs, receipts, exposure closure kept; branch carries
+   exposure; usage counted once); live model quality and cost NOT_RUN (QE-P)
+7) Batch
+   backend-driven: Run the rest admits one node per click through the authority (J06); approval expiry → Review remaining
+   work → rev 2 under the session probe allowance; restart at approve keeps one run (J10); the durable background runner
+   (consented continuation) is DB-tested, not driven in the browser
+8) Failures / skips / blocked: see "Open items" below; none hidden; F10–F12 have requests in phase-reports/S12_P7_P8.md
+9) Protected scope / guard / PR / merge
+   scope guard over 7818d563...HEAD: 14 FAIL = the same read_only / protected_shared rows as S11 (DX-298 review pending);
+   protected diff 0 beyond approved hunks; nothing merged to dev / main; Draft PR into dev opened by thanhvuong from the
+   compare page (no gh CLI on the hosts); PR body: tmp/ai-native-impl/pr/PR_BODY_S12.md (local, not committed)
+10) Hand-off status: IN_SCOPE_WORK_REMAINS (A2 §16.4)
+   QE_T_REGISTER.md: 42 PASS · 13 BLOCKED · 53 NOT_RUN of 108. Many NOT_RUN rows are thanhvuong-owned tests or UX
+   actions not yet run on the real lane (Reject / Undo, cold Import, Inputs tab, capsules, two-tab dispatch, load,
+   Firefox / WebKit, RAG retrieval diagnostics, ...), so the honest word is IN_SCOPE_WORK_REMAINS, not
+   MODULES_READY_WITH_EXTERNAL_BLOCKERS. External blocks on top: market bars (R5), p17 flat equity (F10), worker abort
+   on a refused progress post (F12), protected hooks / producers (R1, R4, R7), DX-298 review, native provider (QE-P)
+```
+
+### 0.1 Evidence entry points
+
+| What | Where |
+|---|---|
+| Real-lane receipts, journeys, findings F1–F12, fault matrix, walk-through | `REAL_BROWSER_E2E_REPORT.md` |
+| QE-T001…T108 status with evidence | `QE_T_REGISTER.md` |
+| HiFi action → test → receipt (54 / 236 real PASS, 3 partial) | `FEATURE_ACTION_TEST_MATRIX.json` + `_NOTES.md` |
+| QR layers | `QUANTBT_E2E_READINESS.md` Part 0 |
+| Phase reports | `phase-reports/S12_PLAN_AND_P1.md`, `S12_P2_P4.md`, `S12_P5_P6.md`, `S12_P7_P8.md` |
+| Cell runbook | `cell/README.md` (`cell.sh init / export / build / up / adapter test / index / status / teardown`) |
+| Real-lane specs | `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts` (config `playwright.real.config.ts`) |
+| BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + scripted receipt (73 tables, row diff 0) |
+| Lanes on the final tree (`ec8bf293`, code = `247c5f18`) | control-api build 0 · tsc 0 · AI Native + test DB 1 539 passed / 17 skipped / 1 todo · full no-DB 65 files fail (= base, need a DB) · contracts 1 147 · snapshot 658 files match · FE ai-native + r2Ledger 814 · FE full 4 files fail outside AI Native (Execution realtime, axe-core absent ×2, `executeRoute.seq` load-flaky, 5 / 5 alone) · FE tsc only axe-core files · vite 0 · guard 1 248 rows / 14 expected FAIL |
+
+### 0.2 Reproduce
+
+```bash
+ssh primus-research
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/cell.sh export <code head>
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/cell.sh build
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/cell.sh up
+cd ~/s12cell/src/apps/portal/frontend && ln -s ~/awesome-primus-portal/apps/portal/frontend/node_modules node_modules
+npx playwright test -c e2e/ai-native/real/playwright.real.config.ts
+```
+
+Receipts land in `~/.config/ai-native-cell/receipts/<commit12>/` (mode 600). J01 OFF and J12 toggle `FEATURE_AI_NATIVE` in the owner-only cell env and recreate control-api; J10 restarts control-api (dev cell only). Run J03 first on a fresh cell (research import cap F5). Drain in-flight runs before any flag toggle (F12).
+
+### 0.3 Open items
+
+| Item | Owner · category | Next step |
+|---|---|---|
+| Market bars on the cell (CANDLE analyses, causal cutoff, counterexamples) | platform · R5 access/config | enable fixture bars or venue candles in the cell, then rerun J02 CANDLE half and the J09 cutoff check |
+| p17 flat equity, exact reuse not provable (F10) | research owner · runtime | research request (S12_P7_P8 §6) |
+| Worker aborts on a refused progress post (F12) | research worker owner · resilience | research request; runbook drains before a toggle |
+| Review failure → retry review in the browser | thanhvuong · cell test hook | needs a select hook for `review_model_error` on the cell (code change in the cell overlay); covered by `ai-native-reviews.spec.ts` |
+| Research-side entry hooks into AI Native | Bobby · protected (BR-09 / BR-86) | hook proposal |
+| Cancel run (`FEATURE_AI_NATIVE_RUN_CANCEL=false`) | Bobby · owner decision (CFG:296-300) | turn on when admitted, then rerun QF-04-15 / QF-05-20 |
+| Native provider, live model quality / cost | Bobby · QE-P | provider bridge |
+| The 53 NOT_RUN rows of `QE_T_REGISTER.md` (load lane, Firefox / WebKit, Reject / Undo, cold Import, capsules, two-tab dispatch, RAG diagnostics, …) | thanhvuong · NOT_RUN | next wave: run them on the cell with the same real-lane rules |
+| CLARITY / COSMETIC walk-through items (18) | thanhvuong · UX backlog | listed in REAL_BROWSER_E2E_REPORT.md; none hides data |
 
 ## 1. Summary (A: §12.2)
 

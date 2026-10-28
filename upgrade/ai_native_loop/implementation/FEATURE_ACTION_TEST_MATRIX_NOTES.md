@@ -27,6 +27,7 @@ Shared controls of 01–06 (composer, Activity task controls, chart, provider pa
 - `feature_flag_ref`: `&`-joined config keys of `apps/control-api/src/config.ts`; **every one defaults to `false`** (config.ts:212-370) — enabling the core set in the dev cell is a separate deliverable (A2 §6.2).
 - `allowed_actor_test_refs` / `denied_actor_test_refs`: existing control-api tests (`file:line :: title`) matched by title regex and by a quoted action/tool literal in the test body; denied = titles naming an outsider/peer/non-member/401/403/neutral-404. These are **unit/fixture** evidence, not receipts.
 - `fixture_or_unit_refs`: FE unit tests + e2e (tagged `[UI_FIXTURE lane: context.route stubs]` — `e2e/ai-native/stubs.ts:602` fulfils every `/api/**`) + up to 6 BE tests. Journey e2e titles are generated per width and written `<id> at {1280|1440|1680}`.
+- `blocker_category` after S12: null on a real PASS row; `REAL_LANE_PARTIAL` when a real receipt proves only part of the row (the row stays NOT_RUN).
 - `classification`: `MISSING_IMPLEMENTATION` (spec/A2 item, no code) · `NO_OP` (control exists, handler empty or always disabled; `blocker_category` says `BE_MISSING`, `FE_MISSING`, `BY_DESIGN_ROUTED_ELSEWHERE` or `NATIVE_PROVIDER_EXCLUDED`) · `UNMAPPED` (code exists, no test of that control) · `OK_UNIT_ONLY` (code + unit/fixture tests; every real lane NOT_RUN, `blocker_category` `REAL_LANE_NOT_RUN`).
 - `fe_test_gap: true` = UI row whose control has no FE unit or e2e test even if BE tests exist.
 
@@ -50,7 +51,7 @@ Shared controls of 01–06 (composer, Activity task controls, chart, provider pa
 
 - required_in_core: 209 rows; of them MISSING 20, NO_OP 7, UNMAPPED 8.
 - real-lane status: happy-path real PASS **0 / 234**; denied/recovery real PASS **0**; every row `NOT_RUN` (A2 §7.3: fixture/unit evidence is reported separately and never counts as real PASS).
-- S12 P6–P8 update (2026-10-29): **57 / 236** rows at real PASS on the cell built from `247c5f18`, each row carrying its receipt id and sha256-16 (`REAL_BROWSER_E2E_REPORT.md`); the counts above are the P1 inventory snapshot and are kept as written.
+- S12 P6–P8 update (2026-10-29): **54 / 236** rows at real PASS (3 more carry partial real evidence, `blocker_category` `REAL_LANE_PARTIAL`; a real PASS row has `blocker_category` null) on the cell built from `247c5f18`, each row carrying its receipt id and sha256-16 (`REAL_BROWSER_E2E_REPORT.md`); the counts above are the P1 inventory snapshot and are kept as written.
 - rows with at least one denied-actor unit test: 46; with FE test gap: 28.
 - §12.2 agent action groups covered by rows: Analysis 10, Analysis/Authoring/Experiment 1, Authoring 10, Batch 10, Control 7, Diagnose 1, Error protocol 2, Evidence/review 3, Experiment 5, General discussion 2, Memory 16, Question 4, Read context 18, Suggestions 1, Usage 2.
 
@@ -155,6 +156,8 @@ QF-00-06, QF-02-11, QF-04-01
 - Sub-audit claim corrected: e2e stubs are installed with `context.route` (BrowserContext), header says page.route — either way UI_FIXTURE lane only (A2 §11.1); no real browser lane exists at HEAD.
 
 ## 8. QE-T001…T108 → existing evidence (reuse candidates) vs new tests
+
+> P1 inventory, kept as written. The current status of every QE-T row is `QE_T_REGISTER.md` (S12 P9).
 
 `need`: **NEW** = no evidence in the required lane; **REUSE_PARTIAL** = unit/fixture/process evidence reusable as the contract half (same semantics) — the real lane letters (D/W/B/Q/A/O) still need a run on the final HEAD/cell; **PROCESS** = refresh the named artefact on the final candidate. No row is PASS from this document.
 

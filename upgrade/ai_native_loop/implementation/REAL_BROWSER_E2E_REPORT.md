@@ -3,7 +3,7 @@
 ```text
 status:   running register · last update 2026-10-29 (S12 P7 + P8, gates QE-3 / QE-4)
 cell:     ai-native-cell on primus-research (DX-319, DX-328), tested commit 247c5f184dbd5e317342b80bf5a13d785db44438, last migration 1723680000180
-provider: TEST_ADAPTER (server-side scripted adapter, DX-325); no native provider; no AI lane PASS is claimed (DX-322)
+provider: TEST_ADAPTER in the provider slot (server-side scripted adapter, DX-325); receipts with no agent turn (T003, T004, J01) record provider_mode OFF; no native provider; no AI lane PASS is claimed (DX-322)
 receipts: owner-only files in the cell home (~/.config/ai-native-cell/receipts/247c5f184dbd/<test_id>.json, mode 600), never in Git; this table carries their sha256-16
 ```
 
@@ -125,7 +125,7 @@ All receipts were written on the images above, built from the committed head by 
 **QE-J12 · flag-off, re-enable, restore.** A probe admitted through 04, then `FEATURE_AI_NATIVE=false` by the runbook path (env + recreate control-api).
 - The module answers 404; 01 reads "AI Native is not available in your current workspace."; `/research/quantbt` loads; the Run Library still lists every earlier run.
 - No AI Native row moved while off (analysis attempts, outbox, job outbox, dispatch attempts, turn attempts, review attempts, provider bindings, events).
-- The admitted run belongs to Research: it stopped at its last heartbeat when control-api was recreated and Research failed it after the lease; AI Native did not resubmit it (one run for its logical key) — F12.
+- The admitted run belongs to Research: its worker's progress post to control-api failed (`Connection refused`) while control-api was recreated, the attempt stopped at its last heartbeat and Research failed it after the lease; AI Native did not resubmit it (one run for its logical key) — F12.
 - Re-enabled: snapshot 200, session / draft / revision counts equal to before, 01 shows the first message, 04 still binds the run.
 - BR-110 drill (scripted, `receipts/br110/summary.txt`): 73 tables · 6 552 rows · 28 functions · 122 triggers dumped and restored into a disposable DB of the cell PostgreSQL; row-count diff 0, facts diff 0, 0 unvalidated constraints; append-only refuses an UPDATE on the copy; the drill DB dropped and the dump deleted. The 3 artifact manifests are inline rows (no bytes on the volume).
 
@@ -144,7 +144,7 @@ All receipts were written on the images above, built from the committed head by 
 | F9 | DX-335 #7 restored a stale buffer when the editor remounted around a successful Save ("Save will be refused (CAS)"), caught by J02 / J03 / J08 on the first rebuilt cell | AI Native FE regression | fixed (DX-336), failing-first tests; receipts above are on the fixed images |
 | F10 | p17 imported-signal-notional runs keep flat equity (20 000 → 20 000, net return 0) even for a constant non-zero signal; Hub readiness PARTIAL, so exact reuse (needs COMPLETE) cannot be shown positive | research runtime (protected) | Research request filed (S12_P7_P8.md §6); J06 records `REUSE_RUN_NOT_COMPLETED` |
 | F11 | The scripted adapter keeps a turn in process memory: after a control-api restart it no longer knows a waiting turn, so the gateway reports `PROVIDER_UNAVAILABLE` typed ("nothing was dispatched"); the answer stays stored and Retry turn starts a new attempt | test adapter limitation (correct platform behaviour) | recorded; native resume semantics are a provider question |
-| F12 | The flag is an env var, so the runbook recreates control-api; the Research run executor runs in that process, so a run executing at the toggle stops at its last heartbeat and Research fails it after the lease (not resubmitted) | platform / runbook | Platform request filed; runbook rule: drain in-flight runs before a toggle |
+| F12 | The flag is an env var, so the runbook recreates control-api. The QuantBT worker (`quant-worker-py`, engine 1.1.1 / native 0.4.2) posts run progress and retained receipts to control-api over HTTP (`research_retained_receipt._post`); while control-api restarts the post fails `Connection refused`, the attempt aborts at its last heartbeat, and Research fails the run after the lease (not resubmitted) | research worker (protected) / runbook | Research request filed; runbook rule: drain in-flight runs before a toggle |
 
 ## Fault matrix (A2 §15.1)
 
@@ -206,4 +206,4 @@ What worked, per the walk-through: the sign-in page with no session; opening a p
 
 ## Not yet covered by this register
 
-The AI lanes (native provider, QE-P); the CANDLE analysis half of J02 and the causal cutoff refusal of J09 (no readable bars on the cell, R5); review failure → retry review in the browser (no select hook); positive exact reuse (F10); Research-side entry hooks (BR-09 / BR-86); a separate load lane; Firefox / WebKit. Status stays `MODULES_READY_WITH_EXTERNAL_BLOCKERS`.
+The AI lanes (native provider, QE-P); the CANDLE analysis half of J02 and the causal cutoff refusal of J09 (no readable bars on the cell, R5); review failure → retry review in the browser (no select hook); positive exact reuse (F10); Research-side entry hooks (BR-09 / BR-86); a separate load lane; Firefox / WebKit. The full QE-T status is `QE_T_REGISTER.md` (42 PASS · 13 BLOCKED · 53 NOT_RUN); hand-off status `IN_SCOPE_WORK_REMAINS`.

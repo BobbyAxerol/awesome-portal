@@ -87,3 +87,23 @@ AI_NATIVE_SMOKE_ADAPTER=bridge AI_NATIVE_SMOKE_BRIDGE_MODULE=<built adapter modu
 - PAUSE / RESUME / STEER and the explicit interaction cancel (`G:281`, `G:761`, `G:780`) are written against `P2A_CONTRACT_DELTA.md`. They run only when the P2A contract is in the tree (`AiNativeInteractionCancelRequestSchema` exported), and are pending until then.
 - Not scripted in P3: `market.resolve_context`, `market.read_bars`, `market.find_episodes`, `preview.request`, `authoring.read_validation` (QF-GW-20/21/22/26/27). Their existing unit refs are unchanged.
 - Native authentication, model, protocol and network checks remain NOT_RUN (Bobby, BR-10 / BR-102).
+
+## 6. On the cell (S12 P7–P8, real lane)
+
+§5 is the P3 status, kept as written; since then the ai-native DB lane ran on the server (S12_P2_P4.md §3) and Pause / Resume / Steer / card cancel landed with P2A.
+
+On the cell the readers, the run authority and the review readiness are **real** (research authority, QuantBT worker, PostgreSQL); only the scripted adapter replaces inference. The table in §1 describes the unit / DB lanes.
+
+| Scenario (group) | Browser receipt | What the real services did |
+|---|---|---|
+| `general` (GENERAL_DISCUSSION) | J01 / J02 / J10 / J11 | reply streamed, labelled TEST_ADAPTER |
+| `question` (QUESTION) | J05 / J09 / J10 | card persisted; answer CONTEXT_ONLY, nothing approved or run; survives a control-api restart (F11 for the continuation) |
+| `read_context`, `read_evidence`, `read_more` (READ_CONTEXT) | J05 / J07 / J11 | gateway reads with typed outcomes (SUCCEEDED, `FAILED READ_UNAVAILABLE`, `DENIED TOOL_NOT_IN_TASK_SUBSET`), exposure rows per operation |
+| `authoring_propose`, `err_repeated_ids` (AUTHORING, ERROR_PROTOCOL) | J05 | one proposal; the person's Apply moves the head; a repeated call id adds none |
+| `experiment_prepare` (EXPERIMENT) | J05 | DRAFT plan; `experiments.approve` from the agent DENIED (not a tool) |
+| `memory_propose`, `review_submit` (MEMORY, EVIDENCE_REVIEW) | J05 / J08 | PROPOSED records for the person; review READY with zero runs |
+| `once_then_fail` (CONTROL) | J10 | model fails after the committed proposal; Retry turn reuses it (1 proposal before and after) |
+| `usage_missing`, `usage_cumulative`, `usage_revisioned`, `usage_reported_zero` (USAGE) | J11 | FINAL counted once, higher revision replaces, reported zero ≠ unknown, missing stays null |
+| `review_model_error` (EVIDENCE_REVIEW) | BLOCKED on the cell | needs a select hook the cell does not expose; covered by `ai-native-reviews.spec.ts` |
+
+The remaining scenarios of §3 are covered in the unit / DB lanes only (labelled there); none is counted as a real-lane PASS.

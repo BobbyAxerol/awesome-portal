@@ -95,7 +95,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "A2 §9.2: run picker with ACL carrying context; current path is generic 05 cold entry (no run_ref carried). S12-P4A: Discuss a run picks from the server's ACL-filtered run list; run_ref rides as the first Send's RUN ref (DX-P4A-03). | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): 00 Discuss a run → 01 pending → first Send pins the run server-side."
  },
  {
@@ -307,7 +307,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): /enter resolver with an Evidence Hub origin → 05 with Back to Evidence Hub."
  },
  {
@@ -389,7 +389,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): cold 01 Send creates the session; reply labelled TEST_ADAPTER."
  },
  {
@@ -808,7 +808,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): Retry turn after a typed provider failure and after once_then_fail."
  },
  {
@@ -857,7 +857,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "No hard-coded 'Pin an alpha'/'Yes · switch to Build' controls: server option labels only. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): question card → Send answer → answered; nothing approved or run."
  },
  {
@@ -1506,7 +1506,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): stream cut → reconnecting banner → resumes; second tab live."
  },
  {
@@ -1581,7 +1581,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J12-flag-off-restore): flag off → module 404, 01 says AI Native is not available; data intact after re-enable."
  },
  {
@@ -1761,7 +1761,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): session usage panel lists the tasks; totals scope in J09."
  },
  {
@@ -1846,7 +1846,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J09-permissions-multi-user): scope CAUSAL → empty reason refused → RETROSPECTIVE with reason, exposure kept."
  },
  {
@@ -2214,7 +2214,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "01 row disabled 'no data bound'; formula analysis without data not reachable from UI on 01 (02 form requires a pinned range). S12-P4A: Analyze this on 01 runs POST analyses FORMULA (binding null) with the server's id/status (DX-P4A-08). | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): FORMULA analysis QUEUED → SUCCEEDED on the python worker, chip REAL."
  },
  {
@@ -2743,7 +2743,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "02 Save checks no affordance. S12-P4A: absent drafts.save_revision = disabled. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Save on 02 (CAS base) → POST revisions 2xx, buffer SAVED."
  },
  {
@@ -3158,7 +3158,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): code digest and rendered code shown on the analysis card."
  },
  {
@@ -3205,7 +3205,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): Draft a source from this → draft origin ANALYSIS citing the analysis."
  },
  {
@@ -3250,7 +3250,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "Ignores cold-entry read and drafts.create affordance. S12-P4A: cold Blank/Template gated by drafts.create row. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Start from template creates the draft."
  },
  {
@@ -3811,7 +3811,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "Enabled even when authoring.validate affordance absent. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Check FAIL at native gate 4 on the contract error, then PASS."
  },
  {
@@ -3939,7 +3939,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "S12-P4A: absent alpha.register_draft = disabled. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Review registration → Register DRAFT with the named alpha id."
  },
  {
@@ -3981,7 +3981,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): same bytes in a second draft replay the same version."
  },
  {
@@ -4021,7 +4021,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "No dedicated next action; generic refusal banner + Problems row only. S12-P4A: semver conflict → 'Edit the version in Source' next action. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): same alpha id + version, other bytes → 409 RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT."
  },
  {
@@ -4108,7 +4108,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): Prepare experiment opens 04 bound to the DRAFT."
  },
  {
@@ -4194,7 +4194,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): full source edit + Save on 03."
  },
  {
@@ -4311,10 +4311,10 @@
   "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": "Next line still says 'Apply fix, re-check' (state/refine.ts:136). S12-P4A: Apply fix / Reject call proposals apply/reject; server checkpoint shown. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): agent proposal under Problems › Proposed fix → the person's Apply fix moves the head."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "Next line still says 'Apply fix, re-check' (state/refine.ts:136). S12-P4A: Apply fix / Reject call proposals apply/reject; server checkpoint shown. | S12 real lane, partial (cell on 247c5f184dbd): Apply fix proven (J05: the person's Apply moves the head); Reject not exercised; the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4712,7 +4712,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "S12-P2B (BR-64/BR-65, DX-P2B-03): setup options via the Research route handler (no mirror). S12-P4A: cold Prepare gated by its row. | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): plan inputs typed by hand → Check plan READY_TO_APPROVE."
  },
  {
@@ -4806,7 +4806,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): Approve & run → one canonical p17 run."
  },
  {
@@ -4934,7 +4934,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): Approve batch on a READY 2×2 plan."
  },
  {
@@ -4979,7 +4979,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): Run the rest admits exactly one node per (double) click."
  },
  {
@@ -5024,7 +5024,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): Review remaining work → rev 2 asking a new approval, admitted node kept."
  },
  {
@@ -5527,7 +5527,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): approval EXPIRED shown; Run the rest replaced by Review remaining work."
  },
  {
@@ -5635,10 +5635,10 @@
   "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J10-crash-reconnect.json sha256-16 f26a8f3c83d37094",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): control-api restart right after Approve & run → one run (with J06 double clicks)."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane, partial (cell on 247c5f184dbd): double click proven (J06: one node per click) and control-api restart at approve (J10: one run); a two-tab dispatch was not run; the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5744,7 +5744,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): Open in Evidence Hub → native tiles equal to GET /evidence."
  },
  {
@@ -5788,7 +5788,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "Metric cells not clickable; ≥1 available readout with native values required (real lane). | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): 05 Results dock shows the run's native C06 cells and typed absences."
  },
  {
@@ -5902,7 +5902,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "No second-run binding path; Compare kept/changed/confounded only inside baseline dialog. S12-P4A: second-run picker → Research Compare pair mode via research_compare target (DX-P4A-20). | S12 real lane (cell on 247c5f184dbd, QE-J07-protocol-readout): Open in Compare → second run picked → Research Compare pair mode."
  },
  {
@@ -5948,7 +5948,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "S12-P4A: defect fixed. | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Save lesson › observation citing the card's receipts."
  },
  {
@@ -5992,7 +5992,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "Decision radio enabled when affordance absent. S12-P4A: defect fixed — absent decisions.create = disabled. | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Save lesson › decision draft CONTINUE (PROPOSED)."
  },
  {
@@ -6040,10 +6040,10 @@
   "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): Request review → review READY (scripted review_submit, zero runs)."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane, partial (cell on 247c5f184dbd): Request review proven (J05: review READY, zero runs); Retry review in the browser not run (no select hook for review_model_error on the cell); the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -6462,7 +6462,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Review decision → 06 decision card."
  },
  {
@@ -6677,7 +6677,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): child registered as a new DRAFT version, parent unchanged."
  },
  {
@@ -6720,7 +6720,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): 06 Check PASS on the child."
  },
  {
@@ -6889,7 +6889,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Accept decision → ACCEPTED, records kept separate."
  },
  {
@@ -7197,7 +7197,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "Copy 'pins carried, re-checked for you' conflicts with 'pins not inherited'; e2e only cancels dialog. S12-P4A: Branch copy states what branches.create copies. | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): Branch on 06 → child session with inherited exposure rows."
  },
  {
@@ -7382,7 +7382,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_session_context receipt card and exposure row."
  },
  {
@@ -7429,7 +7429,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_evidence receipt card."
  },
  {
@@ -7560,7 +7560,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_run_spec exposure row (researchRunRequestedSpecGetV1)."
  },
  {
@@ -7788,7 +7788,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_freeze exposure row (researchFreezeDetailGetV1)."
  },
  {
@@ -7961,7 +7961,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_lineage exposure row (researchAttemptLineageGetV1)."
  },
  {
@@ -8397,7 +8397,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): draft.read before the proposal."
  },
  {
@@ -8449,7 +8449,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): draft.propose_change → one proposal; a repeated call id adds none."
  },
  {
@@ -8579,7 +8579,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): experiments.prepare → DRAFT plan; experiments.approve DENIED (not a tool)."
  },
  {
@@ -8759,7 +8759,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): reviews.submit by the scripted review turn."
  },
  {
@@ -8803,7 +8803,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): observations.propose → PROPOSED observation citing the run."
  },
  {
@@ -8844,7 +8844,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): decisions.propose → PROPOSED decision CONTINUE."
  },
  {
@@ -9061,7 +9061,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): usage receipts missing / cumulative / revisioned / reported zero counted once."
  },
  {
@@ -9108,7 +9108,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): retry after a committed proposal reuses it: proposals 1 before and after."
  },
  {
@@ -9181,7 +9181,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): the python worker posts attempt status and the TABLE artifact."
  },
  {
@@ -9265,7 +9265,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): compaction checkpoint read (refs, receipts, exposure closure)."
  },
  {
@@ -9465,7 +9465,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): exposures read: earlier rows kept after the checkpoint."
  },
  {
@@ -9513,7 +9513,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J09-permissions-multi-user): member / non-member reads of another workspace 404 without echo; revoke ends the stream."
  },
  {
@@ -9552,7 +9552,7 @@
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
+  "blocker_category": null,
   "notes": "No FE consumer and no AiNativeActionId for it; A2 §9.8 'không fake supports/contradicts' — decide whether 05/06 needs an assessment control. | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): assessment created by API (INCONCLUSIVE citing the observation); no UI by design."
  },
  {

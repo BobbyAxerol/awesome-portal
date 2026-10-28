@@ -1,7 +1,7 @@
 # BACKUP_RESTORE_DRILL_BR110 · ai_native schema backup / restore drill runbook (S11-C3)
 
 ```text
-status:     PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25) · counts recounted statically by S11-D3 at migration 170
+status:     RUN on the AI Native cell 2026-10-29 (S12 P8 / P9, §7) · drill PASS · originally PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25) · counts recounted statically by S11-D3 at migration 170
 authority:  IMPL INTEGRATION_GAPS BR-110 ; A: §7.1 vận hành ; S9-D1 runbook
 schema:     ai_native · 69 tables · 25 functions (all schema-qualified ai_native.*) · 116 triggers = 54 BEFORE INSERT guards + 57 BEFORE UPDATE OR DELETE append-only
             + 2 BEFORE UPDATE (reservation release, command lease) + 3 BEFORE DELETE (no-delete guards)
@@ -84,6 +84,26 @@ pg_restore -d "$DRILL_DSN" --no-owner --no-privileges --disable-triggers --exit-
 
 ## 6. Status
 
+- 2026-10-29: superseded by §7 (the drill ran on the cell). The lines below are the S11 status, kept as written.
+
 - NOT_RUN. No pg client tools are on the server, and no cell database is granted to this lane.
 - Owner: Q-ACCESS (Bobby / platform) for tools and a disposable DB.
 - After the first run, record the drill evidence under BR-110 and flip the row.
+
+## 7. Drill run on the AI Native cell (S12, 2026-10-29)
+
+Run inside the cell PostgreSQL 16.15 (container `portal-postgres`, superuser of the cell only), source `portal_control`, target a disposable `ai_native_drill_<UTC>` database in the same instance, dropped at the end. Script kept outside the branch (scratchpad `j12/br110_drill.sh`); receipt `receipts/br110/summary.txt` in the owner-only cell home (sha256-16 in `REAL_BROWSER_E2E_REPORT.md`).
+
+| Step | Result on the final cell (`247c5f18`, migration 180) |
+|---|---|
+| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 11 219 rows; 26 ai-native migrations in `pgmigrations` |
+| 2 dump | `-n ai_native -Fc --no-owner --no-privileges`; 73 TABLE DATA entries; sha256 recorded; public refs (`workspaces`, `portal_users`) dumped separately |
+| 3 restore | public refs, then `portal_research_runtime` role, then the schema with `--disable-triggers --exit-on-error` |
+| 4.1 counts / facts diff | 0 / 0 |
+| 4.2 constraints | 0 not validated |
+| 4.3 append-only | `UPDATE … WHERE false` → UPDATE 0; a real-row UPDATE on `ai_native.analyses` → `ai_native.analyses is append-only` (rolled back) |
+| 4.4 control-api read check | NOT_RUN (no second control-api pointed at the drill DB) |
+| 4.5 cleanup | drill DB dropped, dump files deleted |
+| Artifacts | 3 manifests, all inline rows; no bytes on the volume, so the restore carries them |
+
+The header counts (69 / 25 / 116, static at migration 170) are older than the live schema; the live counts above are the ones measured.
