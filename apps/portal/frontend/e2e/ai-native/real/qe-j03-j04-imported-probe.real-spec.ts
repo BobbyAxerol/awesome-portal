@@ -270,8 +270,12 @@ test("QE-J04: the DRAFT → 04 manual fixed probe → one real run → evidence 
 
   await page.goto(`${ROOT}/read-results/${sessionId}`);
   await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible();
+  /* Nothing reads the latest run by itself: the person pins this run from the server's ACL-filtered list (a context.update). */
   const pin = page.getByRole("button", { name: `Pin run ${runId}` });
-  if (await pin.count()) await pin.click();
+  await expect(pin).toBeVisible({ timeout: 60_000 });
+  const pinned = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname.endsWith(`/sessions/${sessionId}/context`));
+  await pin.click();
+  expect((await pinned).status()).toBeLessThan(300);
   /* With FEATURE_AI_NATIVE_READOUT the readout is the memory readout derived from persisted rows; otherwise the receipt card. */
   const memoryCard = page.locator("[data-memory-readout]").first();
   const receiptCard = page.locator("[data-entry='readout'] [data-readout-card][data-readiness]").first();
