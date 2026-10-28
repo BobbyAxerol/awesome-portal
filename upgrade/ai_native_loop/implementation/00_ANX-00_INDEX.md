@@ -182,3 +182,14 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `UPSTREAM_PROPOSALS.md`, `PROVIDER_INTEGRATION_KIT.md`, `PROVIDER_BRIDGE_CONTRACT_V1_1_0_PROPOSED.md`, `tools/validate_bridge_fixtures.py` | S11-C2, C4, A1, K3 | protected-producer proposals, provider kit, bridge contract candidate (PROPOSED) | validator 25 fixtures PASS |
 | `QUANTBT_RAG_DATA_COVERAGE.md`, `quantbt_rag_field_manifest.json`, `RAG_COVERAGE_REPORT.md`, `CONTEXT_AND_CACHE_POLICY.md`, `DEV_CELL_MANIFEST.md`, `JOURNEYS_REPORT.md`, `OPS_METRICS_BR108.md`, `BACKUP_RESTORE_DRILL_BR110.md` | S11-C1, C3, E1, K1, K2 | RAG coverage, context / cache policy, dev cell, journeys, ops metrics, backup drill | `tools/gen_coverage_report.py --check` |
 | `commit_plan_s11w1.py` … `commit_plan_s11w5.py`, `commit_plan_s11w4b.py`, `commit_plan_s11w5b.py`, `COMMIT_PLAN.md` "S11" | lead | explicit-path commit plans and the S11 SHA table | run on the server |
+
+## S12 · added 2026-10-28 · V1.1-A2 real E2E qualification (P1…P9, gates QE-0…QE-5)
+
+| File | What it holds |
+|---|---|
+| `phase-reports/S12_PLAN_AND_P1.md` | the nine packages and the P1 (QE-0) result |
+| `REAL_E2E_BASELINE_RECEIPT.md` | full branch / base / head / build / upstream / cell / scope at the start of the qualification |
+| `QUANTBT_E2E_READINESS.md` | QR-CODE / QR-CONTRACT for the 14 A2 §4.2 groups and the current blocker register (A2 §5.1 categories, requests R1–R7) |
+| `FEATURE_ACTIVATION_MATRIX.md` | flags, dependencies, effective capability, actors, proposed cell values |
+| `FEATURE_ACTION_TEST_MATRIX.json`, `FEATURE_ACTION_TEST_MATRIX_NOTES.md` | 234 capability rows (A2 §7.2) and the MISSING / NO_OP / UNMAPPED lists, QE-T001…T108 mapping |
+
