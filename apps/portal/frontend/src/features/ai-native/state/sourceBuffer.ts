@@ -74,6 +74,18 @@ export function writeSourceBuffer(actor: string, draftId: string, base: SourceBu
   }
 }
 
+/** Removes the tab copy of this draft (its text was saved as a revision). */
+export function dropSourceBuffer(actor: string, draftId: string): void {
+  try {
+    const key = sourceBufferKey(actor, draftId);
+    if (window.sessionStorage.getItem(key) === null) return;
+    window.sessionStorage.removeItem(key);
+    window.dispatchEvent(new CustomEvent(CHANGED, { detail: key }));
+  } catch {
+    /* storage unavailable: nothing was kept */
+  }
+}
+
 /**
  * The kept buffer of the session's draft, re-read when an editor of this tab
  * changes it (03 draws the editor and the notice on one page).

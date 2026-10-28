@@ -27,7 +27,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-import { readSourceBuffer, writeSourceBuffer } from "../state/sourceBuffer"; // S12-P7 (DX-335)
+import { dropSourceBuffer, readSourceBuffer, writeSourceBuffer } from "../state/sourceBuffer"; // S12-P7 (DX-335)
 
 /** The revision whose exact bytes the editor opens (the head, or a registered version read-only). */
 export interface SourceEditorRevision {
@@ -111,7 +111,16 @@ export function SourceEditor({
   const statusId = useId();
   const gutter = useRef<HTMLPreElement | null>(null);
   /* S12-P7 (DX-335): unsaved edits this tab kept for the draft come back with the revision they were opened on. */
-  const [kept] = useState(() => (bufferKey && mode === "EDIT" ? readSourceBuffer(bufferKey.actor, bufferKey.draftId) : null));
+  const [kept] = useState(() => {
+    if (!bufferKey || mode !== "EDIT") return null;
+    const stored = readSourceBuffer(bufferKey.actor, bufferKey.draftId);
+    /* A copy whose text is already the revision's bytes was saved (the editor remounted around the save): nothing is unsaved. */
+    if (stored !== null && revision !== null && stored.text === revision.source_text) {
+      dropSourceBuffer(bufferKey.actor, bufferKey.draftId);
+      return null;
+    }
+    return stored;
+  });
   /** The revision the buffer was opened from: the CAS base of the next save. */
   const [base, setBase] = useState<SourceEditorRevision | null>(kept?.base ?? revision);
   const [buffer, setBuffer] = useState<string>(kept?.text ?? revision?.source_text ?? "");
@@ -145,7 +154,8 @@ export function SourceEditor({
     const adopt =
       base === null ||
       (awaiting !== null && revision.revision_id === awaiting) ||
-      (awaiting === null && !dirty && revision.revision_id !== base.revision_id);
+      (awaiting === null && !dirty && revision.revision_id !== base.revision_id) ||
+      (revision.revision_id !== base.revision_id && revision.source_text === buffer); // the buffer's bytes are the new head: nothing is lost
     if (adopt) {
       setBase(revision);
       setBuffer(revision.source_text);
@@ -186,6 +196,8 @@ export function SourceEditor({
         setConflict(null);
         // The saved bytes become the base once the read model returns the new head.
         setAwaiting(outcome.revisionId);
+        // S12-P7 (DX-335): the text is a revision now; the tab copy goes even if this editor unmounted meanwhile.
+        if (bufferKey) dropSourceBuffer(bufferKey.actor, bufferKey.draftId);
       }
     } finally {
       setSaving(false);

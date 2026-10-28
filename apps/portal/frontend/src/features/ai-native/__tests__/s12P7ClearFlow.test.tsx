@@ -268,6 +268,31 @@ describe("#7 · unsaved source edits are kept per draft for this tab (DX-335)", 
     await waitFor(() => expect(document.querySelector("[data-buffer-state]")?.getAttribute("data-buffer-state")).toBe("SAVED"));
     expect(window.sessionStorage.getItem(BUFFER_KEY)).toBeNull();
   });
+
+  // Found by the real lane (QE-J03 on b5db8325): the screen remounts the editor while a save is in flight.
+  it("a save that succeeds while the editor remounts leaves no stale buffer: the new editor reads SAVED, never a CAS warning", async () => {
+    const saved = { revision_id: DR(3), source_text: `${S4_SOURCE_BASE}w`, source_digest: sha(`${S4_SOURCE_BASE}w`) };
+    let resolve: (value: { kind: "SAVED"; revisionId: string }) => void = () => undefined;
+    const onSave = vi.fn(() => new Promise<{ kind: "SAVED"; revisionId: string }>((r) => (resolve = r)));
+    const first = render(<SourceEditor revision={HEAD} mode="EDIT" onSave={onSave} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Source" }), { target: { value: saved.source_text } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    first.unmount();
+    await act(async () => resolve({ kind: "SAVED", revisionId: DR(3) }));
+    expect(window.sessionStorage.getItem(BUFFER_KEY)).toBeNull();
+    render(<SourceEditor revision={saved} mode="EDIT" onSave={onSave} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
+    expect(document.querySelector("[data-buffer-state]")?.getAttribute("data-buffer-state")).toBe("SAVED");
+    expect(document.body.textContent).not.toContain("Save will be refused");
+  });
+
+  it("a kept buffer whose text is the head's bytes is not restored as unsaved (it is saved)", () => {
+    const saved = { revision_id: DR(4), source_text: `${S4_SOURCE_BASE}v`, source_digest: sha(`${S4_SOURCE_BASE}v`) };
+    writeSourceBuffer("usr_a", DFT, HEAD, saved.source_text);
+    expect(window.sessionStorage.getItem(BUFFER_KEY)).not.toBeNull();
+    render(<SourceEditor revision={saved} mode="EDIT" onSave={vi.fn()} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
+    expect(document.querySelector("[data-buffer-state]")?.getAttribute("data-buffer-state")).toBe("SAVED");
+    expect(window.sessionStorage.getItem(BUFFER_KEY)).toBeNull();
+  });
 });
 
 /* ------------------------------------------------------------- #10/#16 */
