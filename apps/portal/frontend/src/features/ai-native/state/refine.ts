@@ -128,6 +128,17 @@ export const EVIDENCE_NONE = "none required for a DRAFT";
 export const SCOPE_REGISTRATION = "registration only · no run, no activation";
 export const REGISTER_LABEL = "Register DRAFT";
 export const REGISTER_TITLE = "alpha.register_draft · same Import facade, gates and permissions · a repeated command returns the same receipt";
+
+/* S12-P6 (QE-J03): the server's alpha id grammar for a draft that has none (`registration.service.ts` ALPHA_ID); the server re-checks. */
+const ALPHA_ID_GRAMMAR = /^[a-z][a-z0-9-]{2,63}$/;
+const BUILT_IN_ALPHA_ID = "delta-rsi-polynomial-alpha";
+/** Why the named alpha id cannot be sent yet, or null when it can. */
+export function alphaIdRefusal(value: string): string | null {
+  if (value.length === 0) return "alpha id required · this draft has none · name the alpha it registers under";
+  if (!ALPHA_ID_GRAMMAR.test(value)) return "alpha id · a lowercase letter, then 2–63 of a–z, 0–9 or -";
+  if (value === BUILT_IN_ALPHA_ID) return "alpha id · the built-in alpha is not a target for imported bytes";
+  return null;
+}
 export const CANCEL_LABEL = "Cancel";
 export const CANCEL_TITLE = "closes the review · nothing registered";
 export const ACTIVATION_TEXT = "not on this screen";

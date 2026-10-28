@@ -233,7 +233,14 @@ export function WorkspaceProvider({
     [navigate],
   );
 
-  const refetchSnapshot = useCallback(() => snapshotQuery.refetch(), [snapshotQuery]);
+  /* S12-P6 (QE-J03 finding): a write's re-read must start after the write. TanStack cancels an in-flight read only when data is held;
+     the first read of a fresh session is joined instead, so its pre-write answer (e.g. "no draft yet") would stand until the next
+     invalidation. Wait for that read, then read again. */
+  const refetchSnapshot = useCallback(async () => {
+    const state = client.getQueryState(snapshotKey);
+    if (state?.fetchStatus === "fetching" && state.data === undefined) await snapshotQuery.refetch();
+    return snapshotQuery.refetch();
+  }, [client, snapshotKey, snapshotQuery]);
   const reloadAfterConflict = useCallback(() => {
     setConflict(null);
     void snapshotQuery.refetch();

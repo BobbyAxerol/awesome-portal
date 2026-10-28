@@ -118,6 +118,7 @@ import {
   registrationAnnouncement,
   REGISTER_LABEL,
   REGISTER_TITLE,
+  alphaIdRefusal,
   REUSED_SHORT,
   reviewMessage,
   RUN_LOG,
@@ -285,6 +286,8 @@ export function RefineCandidate() {
 
   const [checking, setChecking] = useState(false);
   const [registering, setRegistering] = useState(false);
+  /* S12-P6 (QE-J03): a Blank / template draft carries no alpha id; the person names it at review (the server rule, `registration.service.ts`). */
+  const [alphaIdText, setAlphaIdText] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [selectedGate, setSelectedGate] = useState<number | null>(null);
   const [refusals, setRefusals] = useState<RefineRefusal[]>([]);
@@ -430,7 +433,9 @@ export function RefineCandidate() {
     if (validation === null || draft === null) return;
     /* The digest the card showed is the one acknowledged (`G:428`). */
     const acknowledged = validation.source_digest;
-    const intent = `register:${validation.validation_id}:${acknowledged}`;
+    const namedAlphaId = draft.alpha_id === null ? alphaIdText.trim() : null;
+    if (namedAlphaId !== null && alphaIdRefusal(namedAlphaId) !== null) return;
+    const intent = `register:${validation.validation_id}:${acknowledged}${namedAlphaId === null ? "" : `:${namedAlphaId}`}`;
     if (inFlight.current.has(intent)) return;
     inFlight.current.add(intent);
     setRegistering(true);
@@ -439,6 +444,7 @@ export function RefineCandidate() {
         validation_id: validation.validation_id,
         acknowledged_source_digest: acknowledged,
         idempotency_key: keys.keyFor(intent),
+        ...(namedAlphaId === null ? {} : { alpha_id: namedAlphaId }),
       });
       keys.settle(intent);
       client.setQueryData(refineKeys.registration(actor, workspaceKey, written.registration_id), heldCopy(written));
@@ -461,7 +467,7 @@ export function RefineCandidate() {
       inFlight.current.delete(intent);
       setRegistering(false);
     }
-  }, [actor, client, draft, keys, refetchDraft, sessionDraft, validation, workspace, workspaceKey]);
+  }, [actor, alphaIdText, client, draft, keys, refetchDraft, sessionDraft, validation, workspace, workspaceKey]);
 
   const branch = useCallback(async () => {
     const parentRevision = receipt?.revision_id ?? (draft?.registration.state === "DRAFT" ? draft.head.revision_id : null);
@@ -1263,6 +1269,8 @@ export function RefineCandidate() {
     );
   })() : null;
 
+  const alphaIdReason = draft !== null && draft.alpha_id === null ? alphaIdRefusal(alphaIdText.trim()) : null;
+
   const reviewCard =
     reviewOpen && validation && draft ? (
       <div className="an-msg" data-entry="review">
@@ -1279,7 +1287,17 @@ export function RefineCandidate() {
           data="review"
           foot={
             <div className="an-refine-card-actions" role="group" aria-label="Registration review">
-              <button ref={registerRef} type="button" className="an-btn accent" title={REGISTER_TITLE} disabled={registering || registerAffordance === null /* S12-P4A */} aria-busy={registering || undefined} onClick={() => void register()} data-action-id="alpha.register_draft">
+              <button
+                ref={registerRef}
+                type="button"
+                className="an-btn accent"
+                title={REGISTER_TITLE}
+                disabled={registering || registerAffordance === null /* S12-P4A */ || alphaIdReason !== null /* S12-P6 */}
+                aria-busy={registering || undefined}
+                aria-describedby={alphaIdReason !== null ? "an-register-alpha-id-reason" : undefined}
+                onClick={() => void register()}
+                data-action-id="alpha.register_draft"
+              >
                 {REGISTER_LABEL}
               </button>
               <button
@@ -1297,6 +1315,17 @@ export function RefineCandidate() {
           }
         >
           <Kv k="bytes" v={`${validation.revision_id} · ${digest8(validation.source_digest)}`} title={validation.source_digest} width={64} />
+          {draft.alpha_id === null ? (
+            <label className="an-lesson-field" data-register-alpha-id>
+              <span className="an-lbl">alpha id</span>
+              <input className="mono" aria-label="Alpha id" value={alphaIdText} onChange={(event) => setAlphaIdText(event.target.value)} spellCheck={false} autoComplete="off" />
+              {alphaIdReason !== null ? (
+                <span className="an-lbl" id="an-register-alpha-id-reason" data-register-alpha-id-reason>
+                  {alphaIdReason}
+                </span>
+              ) : null}
+            </label>
+          ) : null}
           <Kv k="version" v={version ? `${version} · declared in the source` : "version not parsed · read at registration"} absent={version === null} width={64} />
           <Kv
             k="gates"

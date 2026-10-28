@@ -329,6 +329,57 @@ describe("03 selectors", () => {
 /* ---------------------------------------------------------------- screen */
 
 describe("03 Refine candidate", () => {
+  it("S12-P6 (QE-J03): a draft with no alpha id names one at review; Register stays disabled with the reason until the grammar holds", async () => {
+    const state = baseServer();
+    state.draft = { ...state.draft, alpha_id: null };
+    await openRefine(state);
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    const review = await waitFor(() => {
+      const card = document.querySelector("[data-refine-card='review']");
+      if (!card) throw new Error("no review card");
+      return card as HTMLElement;
+    });
+    const register = within(review).getByRole("button", { name: "Register DRAFT" }) as HTMLButtonElement;
+    const field = within(review).getByRole("textbox", { name: "Alpha id" }) as HTMLInputElement;
+    const reason = () => review.querySelector("[data-register-alpha-id-reason]")?.textContent ?? null;
+    expect(register.disabled).toBe(true);
+    expect(reason()).toBe("alpha id required · this draft has none · name the alpha it registers under");
+    expect(register.getAttribute("aria-describedby")).toBe("an-register-alpha-id-reason");
+    fireEvent.change(field, { target: { value: "Bad_Id" } });
+    expect(register.disabled).toBe(true);
+    expect(reason()).toBe("alpha id · a lowercase letter, then 2–63 of a–z, 0–9 or -");
+    fireEvent.change(field, { target: { value: "delta-rsi-polynomial-alpha" } });
+    expect(register.disabled).toBe(true);
+    expect(reason()).toBe("alpha id · the built-in alpha is not a target for imported bytes");
+    fireEvent.keyDown(register, { key: "Enter" });
+    expect(posts("/authoring/registrations")).toHaveLength(0);
+    fireEvent.change(field, { target: { value: "  qe-j03-alpha " } });
+    expect(reason()).toBeNull();
+    expect(register.disabled).toBe(false);
+    fireEvent.click(register);
+    await waitFor(() => expect(document.querySelector("[data-refine-card='registered']")).not.toBeNull());
+    const [registration] = posts("/authoring/registrations");
+    expect(registration.body).toMatchObject({ validation_id: R3_VAL(1), acknowledged_source_digest: sha(S4_SOURCE_CANDIDATE), alpha_id: "qe-j03-alpha" });
+  });
+
+  it("S12-P6 (QE-J03): a draft that carries its alpha id shows no field and sends none", async () => {
+    await openRefine(baseServer());
+    fireEvent.click(cta());
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    const review = await waitFor(() => {
+      const card = document.querySelector("[data-refine-card='review']");
+      if (!card) throw new Error("no review card");
+      return card as HTMLElement;
+    });
+    expect(review.querySelector("[data-register-alpha-id]")).toBeNull();
+    fireEvent.click(within(review).getByRole("button", { name: "Register DRAFT" }));
+    await waitFor(() => expect(posts("/authoring/registrations")).toHaveLength(1));
+    expect(posts("/authoring/registrations")[0].body).not.toHaveProperty("alpha_id");
+  });
+
   it("clean → Check candidate → PASS → Review registration → Register DRAFT → registered", async () => {
     await openRefine(baseServer());
     expect(cta().textContent).toBe("Check candidate");
