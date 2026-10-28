@@ -165,7 +165,19 @@ export const aiNativeKeys = {
     [...root(actor, workspace), "provider", "usage-totals", workspaceId, scope] as const,
   // end S11-A1
   // end S8-A1
+
+  // S12-P4B
+  /** QF-00-07: the Loop Map counts of the reader's own rows in one workspace. */
+  loopSummary: (actor: ActorId, workspace: WorkspaceKey) => [...root(actor, workspace), "loop-summary"] as const,
+  /** QF-04-14: the continuation runner status of one experiment (polled with ETag while the continuation can move). */
+  runnerStatus: (actor: ActorId, workspace: WorkspaceKey, experimentId: string) => [...root(actor, workspace), "runner-status", experimentId] as const,
+  /** QF-BE-12: the reader's own preferences (per user, never per workspace: the `USER_SCOPE` sentinel). */
+  preferences: (actor: ActorId) => [...root(actor, USER_SCOPE), "preferences"] as const,
+  // end S12-P4B
 } as const;
+
+/** S12-P4B: the workspace segment of a per-user read (preferences belong to the user, not to a workspace). */
+export const USER_SCOPE = "@user";
 
 /** True when a cached key still belongs to the current identity. */
 export function belongsToScope(key: AiNativeQueryKey, actor: ActorId, workspace: WorkspaceKey): boolean {

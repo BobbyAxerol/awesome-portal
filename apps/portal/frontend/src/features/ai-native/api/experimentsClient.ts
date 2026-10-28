@@ -55,6 +55,7 @@ import type {
   // end S6-A1
   /* S11-B5 */ AiNativeBatchContinuationReceipt,
   AiNativeBatchContinuationRequest,
+  /* S12-P4B */ AiNativeBatchRunnerStatus,
 } from "./types";
 
 /** A refusal of an experiments route with its typed details (never parsed from the message). */
@@ -209,4 +210,13 @@ export const experimentsApi = {
   continuation: (experimentId: string, body: AiNativeBatchContinuationRequest, signal?: AbortSignal) =>
     write<AiNativeBatchContinuationReceipt>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/continuation`, body, signal),
   // end S11-B5
+
+  // S12-P4B (QF-04-14)
+  /**
+   * `aiNativeExperimentContinuationRunnerGetV1` — consent / execution / runner presence and the driver the page follows
+   * (BACKEND_RUNNER: the page must not step; PAGE_FALLBACK: only an open page steps). Revalidatable (ETag, `private, no-cache`).
+   */
+  runnerStatus: (experimentId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeBatchRunnerStatus>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/continuation/runner`, options.etag, options.signal),
+  // end S12-P4B
 } as const;

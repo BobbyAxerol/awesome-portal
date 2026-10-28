@@ -315,7 +315,7 @@ describe("03 selectors", () => {
     expect(parityModel(r3Parity({ status: "RUNNING", e2: null })).verdict).toBe("RUNNING");
   });
 
-  it("keeps Prepare experiment disabled in this wave with the NOT_AVAILABLE_IN_WAVE reason", () => {
+  it("ctaModel on registered with no prepareBlocked input keeps Prepare experiment disabled with PREPARE_REASON (the screen passes the live gate)", () => { // S12-P4A: retitled — the path is live since S5-A1
     const model = ctaModel({ view: "registered", draft, validation: null, reviewOpen: false, checkBlocked: null, registerBlocked: null, failDetail: null, registeredVersion: R3_ALPHA_VERSION });
     expect(model).toMatchObject({ label: "Prepare experiment", enabled: false, reason: PREPARE_REASON, title: `experiments.prepare · draft plan for ${R3_ALPHA_VERSION} · you approve compute on 04` });
   });
@@ -417,8 +417,10 @@ describe("03 Refine candidate", () => {
     expect(gateLineText()).toBe(`${R3_GATE_RECEIPT} · ${DR(2)} · 1 PASS · 1 FAIL · 5 SKIPPED · all_pass false`);
     expect(screen.getByRole("button", { name: "gate 3 digest-unique SKIPPED (fail-closed)" })).toBeTruthy();
     expect(cta().textContent).toBe("Fix problems");
-    expect(cta().disabled).toBe(true);
-    expect(ctaReason()).toBe(`gate 2 FAIL · ${R3_FAIL_MESSAGE}`);
+    // S12-P4A (QF-03-12): Fix problems asks Build for a fix (conversation.send, the session's draft); the FAIL detail lives in the gate line and Problems.
+    expect(cta().disabled).toBe(false);
+    expect(cta().closest("[data-action-id]")?.getAttribute("data-action-id")).toBe("conversation.send");
+    expect(ctaReason()).toBe("");
     expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("blocked by contract");
     openDock("Problems");
     expect(screen.getByRole("tab", { name: "Problems · 1" })).toBeTruthy();

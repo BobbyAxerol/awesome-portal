@@ -136,7 +136,7 @@ export function CheckCandidateRow({
           </button>
         </span>
       ) : (
-        <AbsentAction label={CHECK_LABEL} reason={state.reason ?? "not offered in this session"} does="authoring.validate · parse + gates on the exact bytes" variant="quiet" />
+        <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={CHECK_LABEL} reason={state.reason ?? "not offered in this session"} does="authoring.validate · parse + gates on the exact bytes" variant="quiet" />
       )}
       {refusal ? (
         <div className="an-reason mono" role="alert" data-check-refusal>

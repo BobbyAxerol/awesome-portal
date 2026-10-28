@@ -20,7 +20,12 @@
 import { useId, useState } from "react";
 
 import { ActionButton } from "../shell/ActionButton";
+import type { AiNativeRefusal } from "../api/aiNativeRefusal";
 import type { ActionAffordance, Interaction, InteractionAnswer, InteractionQuestion as InteractionQuestionView } from "../api/types";
+// S12-P4B (QF-SH-13): the card's own cancel, through the conversation store (same reply affordance, idempotency key, CSRF).
+import { iso } from "../../../research/utcMinute";
+import { useConversation } from "../state/ConversationStore";
+import { CANCEL_QUESTION_CONFIRM, CANCEL_QUESTION_DOES, CANCELLED_LABEL } from "../state/taskControls";
 
 interface Choice {
   optionIds: string[];
@@ -62,6 +67,11 @@ export function isExpired(interaction: Pick<Interaction, "status">): boolean {
 
 export function closedReason(interaction: Interaction, chosen: Record<string, readonly string[]>): string {
   if (interaction.status === "SKIPPED") return "skipped";
+  // S12-P4B (QF-SH-13): the person cancelled the card; the server recorded no answer, ran no default and stopped the task.
+  if (interaction.status === "CANCELLED") {
+    const at = interaction.cancellation?.cancelled_at_utc_ms;
+    return at !== undefined ? `${CANCELLED_LABEL} · ${iso(at)}` : CANCELLED_LABEL;
+  }
   if (interaction.status === "SUPERSEDED") return "replaced by a newer question";
   // S11-K2 (A: 5.5): the server closed the card with no answer (AI_NATIVE_INTERACTION_TTL_MS); nothing was recorded or granted.
   if ((interaction.status as string) === "EXPIRED") return EXPIRED_LABEL;
@@ -82,13 +92,22 @@ export function InteractionCard({
   interaction,
   affordance,
   onReply,
+  onCancel,
+  cancelRefusal = null,
+  cancelPending = false,
 }: {
   interaction: Interaction;
   affordance: ActionAffordance | null;
   onReply: (answers: InteractionAnswer[] | null) => Promise<unknown>;
+  /** S12-P4B (QF-SH-13): cancel this open card (offered exactly when the reply is); absent = no cancel on this surface. */
+  onCancel?: () => Promise<unknown>;
+  /** S12-P4B: the server's refusal of a cancel (expired, superseded) or the browser's, shown as a typed reason. */
+  cancelRefusal?: AiNativeRefusal | null;
+  cancelPending?: boolean;
 }) {
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [pending, setPending] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false); // S12-P4B
   const groupId = useId();
   const closedId = useId();
   const open = interaction.status === "AWAITING_USER";
@@ -220,15 +239,81 @@ export function InteractionCard({
               onClick={() => void submit(null)}
             />
           )}
+          {/* S12-P4B (QF-SH-13): cancel asks once more (the task stops), then sends one request; the card changes only with the server's row. */}
+          {onCancel && !confirmingCancel ? (
+            <ActionButton
+              affordance={affordance}
+              label="Cancel question"
+              reasonLabel="Cancel question"
+              does={CANCEL_QUESTION_DOES}
+              variant="quiet"
+              pending={pending || cancelPending}
+              onClick={() => setConfirmingCancel(true)}
+            />
+          ) : null}
         </div>
       ) : (
         <div className="af">
           <span id={closedId} className="an-reason mono" data-reason data-closed-reason>
             {closed}
           </span>
-          {interaction.status === "SUPERSEDED" || isExpired(interaction) /* S11-K2 */ ? null : <span className="mono an-note">recorded · revision {interaction.revision}</span>}
+          {interaction.status === "SUPERSEDED" || interaction.status === "CANCELLED" || isExpired(interaction) /* S11-K2 · S12-P4B */ ? null : <span className="mono an-note">recorded · revision {interaction.revision}</span>}
         </div>
       )}
+      {open && onCancel && confirmingCancel ? (
+        <CancelConfirm affordance={affordance} pending={cancelPending} onCancel={onCancel} onKeep={() => setConfirmingCancel(false)} />
+      ) : null}
+      <CancelRefusalLine refusal={cancelRefusal} />
     </div>
+  );
+}
+
+/** S12-P4B (QF-SH-13): the card as every conversation draws it — reply and cancel through the session's conversation store. */
+export function SessionInteractionCard({ interaction }: { interaction: Interaction }) {
+  const conversation = useConversation();
+  return (
+    <InteractionCard
+      interaction={interaction}
+      affordance={conversation.replyAffordance(interaction)}
+      onReply={(answers) => conversation.reply(interaction, answers)}
+      onCancel={() => conversation.cancelInteraction(interaction)}
+      cancelRefusal={conversation.cancelRefusal(interaction.interaction_id)}
+      cancelPending={conversation.cancelPending(interaction.interaction_id)}
+    />
+  );
+}
+
+/** S12-P4B (QF-SH-13): the second step of a cancel — the task stops, so the reader confirms; one request, the card changes with the server's row. */
+export function CancelConfirm({ affordance, pending, onCancel, onKeep }: { affordance: ActionAffordance | null; pending: boolean; onCancel: () => Promise<unknown>; onKeep: () => void }) {
+  return (
+    <div className="af" role="group" aria-label="Cancel question" data-cancel-confirm>
+      <span className="mono an-confirm-line">{CANCEL_QUESTION_CONFIRM}</span>
+      <button
+        type="button"
+        className="an-btn accent"
+        disabled={pending || affordance === null || !affordance.enabled}
+        aria-busy={pending || undefined}
+        title={CANCEL_QUESTION_DOES}
+        onClick={() => {
+          void onCancel().finally(onKeep);
+        }}
+        data-cancel-go
+      >
+        Cancel question
+      </button>
+      <button type="button" className="an-btn quiet" disabled={pending} onClick={onKeep}>
+        Keep question
+      </button>
+    </div>
+  );
+}
+
+/** S12-P4B (QF-SH-13): a refused cancel as a typed reason (the code verbatim, the screen's words; never the server's sentence). */
+export function CancelRefusalLine({ refusal }: { refusal: AiNativeRefusal | null }) {
+  if (!refusal) return null;
+  return (
+    <span className="an-reason mono" role="alert" data-reason data-reason-kind="UPSTREAM" data-cancel-refusal>
+      Cancel question · not applied · {refusal.code ?? "no code"} · {refusal.message}
+    </span>
   );
 }

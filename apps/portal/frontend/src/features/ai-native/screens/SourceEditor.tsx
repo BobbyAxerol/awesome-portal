@@ -60,6 +60,8 @@ export interface SourceEditorProps {
   onBranch?: () => void;
   /** A block on Save that is not the editor's own (for example a flag off); shown as text. */
   saveBlockedReason?: string | null;
+  /** S12-P4A: a block on `Branch to edit` (its `drafts.create` affordance absent or disabled); the button stays, disabled, with the reason. */
+  branchBlockedReason?: string | null;
   /** Accessible name of the textarea; default `Source` (the textarea name is always `Source`). */
   label?: string;
   /** Visible rows of the textarea. */
@@ -91,6 +93,7 @@ export function SourceEditor({
   onReloadHead,
   onBranch,
   saveBlockedReason = null,
+  branchBlockedReason = null,
   label = "Source",
   rows = 14,
 }: SourceEditorProps) {
@@ -194,9 +197,23 @@ export function SourceEditor({
         <div className="an-src-banner mono" role="note" data-read-only-banner>
           read-only · registered bytes · edits open a child draft
           {onBranch ? (
-            <button type="button" className="an-btn quiet" onClick={onBranch} title="opens a child draft · registered bytes stay immutable">
-              Branch to edit
-            </button>
+            <>
+              <button
+                type="button"
+                className="an-btn quiet"
+                onClick={onBranch}
+                disabled={branchBlockedReason !== null}
+                aria-describedby={branchBlockedReason !== null ? `${statusId}-branch` : undefined}
+                title="opens a child draft · registered bytes stay immutable"
+              >
+                Branch to edit
+              </button>
+              {branchBlockedReason !== null ? (
+                <span id={`${statusId}-branch`} className="an-reason" data-reason data-reason-kind="NOT_ENABLED">
+                  Branch to edit · {branchBlockedReason}
+                </span>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}

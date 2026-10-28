@@ -32,6 +32,8 @@ export const RETURN_ORIGINS = {
   run_library: { label: "Run Library", build: () => NAVIGATION_TARGETS.run_library() },
   alpha_import: { label: "Alpha Import", build: () => NAVIGATION_TARGETS.alpha_import() },
   new_run: { label: "New Run", build: () => NAVIGATION_TARGETS.new_run() },
+  /* S12-P4A (QF-05-14): 05 opens 06 Lineage (and Research screens) carrying itself as the origin; Back returns to 05 on that session. */
+  ai_native_read: { label: "05 Read", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_read(ref) },
 } as const;
 export type ReturnOrigin = keyof typeof RETURN_ORIGINS;
 

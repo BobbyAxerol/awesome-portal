@@ -138,7 +138,7 @@ export function BriefCard({
             Edit brief
           </button>
         ) : (
-          <AbsentAction label="Edit brief" reason={state.detail ? `${state.reason ?? ""} · ${state.detail}` : state.reason ?? absentReason} variant="quiet" does={BRIEF_SAVE_DOES} />
+          <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label="Edit brief" reason={state.detail ? `${state.reason ?? ""} · ${state.detail}` : state.reason ?? absentReason} variant="quiet" does={BRIEF_SAVE_DOES} />
         )}
         <OpenFocusButton label="Start blank" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · blank`} />
       </div>

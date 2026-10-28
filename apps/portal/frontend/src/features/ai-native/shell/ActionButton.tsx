@@ -17,6 +17,7 @@ import { useId, type MouseEvent, type ReactNode } from "react";
 
 import type { ActionAffordance } from "../api/types";
 import { reasonText } from "../state/axes";
+import { NOT_BUILT_PREFIX, reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A (A2 §2.1)
 
 export interface ActionButtonProps {
   /** The snapshot's affordance for this action, or null when it offers none. */
@@ -33,6 +34,10 @@ export interface ActionButtonProps {
   variant?: "default" | "primary" | "quiet" | "accent";
   /** Extra local block (for example a missing input); shown like a disabled reason. */
   localReason?: string | null;
+  /** S12-P4A: the kind of `absentReason` (default `NOT_ENABLED`: the session does not offer the action). */
+  absentKind?: DisabledKind;
+  /** S12-P4A: the kind of `localReason` (default `PRECONDITION`). */
+  localKind?: DisabledKind;
 }
 
 /** What one affordance means on the page: enabled, the reason line, the detail disclosure. */
@@ -40,17 +45,42 @@ export interface ActionState {
   enabled: boolean;
   reason: string | null;
   detail: string | null;
+  /** S12-P4A (A2 §2.1): the kind of `reason`; null when enabled. Hard-coded disabled states must name one (guard). */
+  kind?: DisabledKind | null;
+}
+
+/** S12-P4A: a disabled state with its reason and kind (the only way a screen writes a hard-coded disabled control). */
+export function blocked(reason: string, kind: DisabledKind): ActionState {
+  return { enabled: false, reason, detail: null, kind };
+}
+
+/** S12-P4A: the words a reason is shown with (a `NOT_BUILT` reason says it is missing work). */
+export function reasonWords(reason: string, kind: DisabledKind | null | undefined): string {
+  return kind === "NOT_BUILT" ? `${NOT_BUILT_PREFIX} · ${reason}` : reason;
 }
 
 /**
  * The one reading of an affordance every control uses (DX-31): a local block
  * first, then the snapshot's typed reason, then the caller's typed absence.
  */
-export function actionState(affordance: ActionAffordance | null, absentReason: string, localReason: string | null = null): ActionState {
+export function actionState(
+  affordance: ActionAffordance | null,
+  absentReason: string,
+  localReason: string | null = null,
+  kinds: { absentKind?: DisabledKind; localKind?: DisabledKind } = {},
+): ActionState {
   const enabled = affordance !== null && affordance.enabled && localReason === null;
   const reason = localReason ?? (affordance === null ? absentReason : affordance.enabled ? null : reasonText(affordance.reason_code));
   const detail = localReason === null && affordance !== null && !affordance.enabled ? affordance.reason_detail ?? null : null;
-  return { enabled, reason, detail };
+  const kind: DisabledKind | null =
+    reason === null
+      ? null
+      : localReason !== null
+        ? kinds.localKind ?? "PRECONDITION"
+        : affordance === null
+          ? kinds.absentKind ?? "NOT_ENABLED"
+          : reasonKindOf(affordance.reason_code);
+  return { enabled, reason, detail, kind };
 }
 
 export function ActionButton({
@@ -63,9 +93,11 @@ export function ActionButton({
   pending = false,
   variant = "default",
   localReason = null,
+  absentKind,
+  localKind,
 }: ActionButtonProps) {
   const reasonId = useId();
-  const { enabled, reason, detail } = actionState(affordance, absentReason, localReason);
+  const { enabled, reason, detail, kind } = actionState(affordance, absentReason, localReason, { absentKind, localKind });
   const disabled = !enabled || pending;
   return (
     <span className="an-action" data-action-id={affordance?.action_id ?? "absent"}>
@@ -81,8 +113,8 @@ export function ActionButton({
         {label}
       </button>
       {reason ? (
-        <span id={reasonId} className="an-reason mono" data-reason>
-          {reasonLabel} · {reason}
+        <span id={reasonId} className="an-reason mono" data-reason data-reason-kind={kind ?? undefined}>
+          {reasonLabel} · {reasonWords(reason, kind)}
         </span>
       ) : null}
       {detail ? (
@@ -103,11 +135,14 @@ export function ActionButton({
 export function AbsentAction({
   label,
   reason,
+  kind,
   does,
   variant = "default",
 }: {
   label: ReactNode;
   reason: string;
+  /** S12-P4A (A2 §2.1): required — a disabled control names whether it is missing work or a typed rule. */
+  kind: DisabledKind;
   does?: string;
   variant?: "default" | "primary" | "quiet" | "accent";
 }) {
@@ -123,9 +158,9 @@ export function AbsentAction({
       >
         {label}
       </button>
-      <span id={reasonId} className="an-reason mono" data-reason>
+      <span id={reasonId} className="an-reason mono" data-reason data-reason-kind={kind}>
         {typeof label === "string" ? `${label} · ` : ""}
-        {reason}
+        {reasonWords(reason, kind)}
       </span>
     </span>
   );
@@ -176,14 +211,16 @@ export function ActionRow({
   const reasons = all.filter((control) => control.state.reason !== null);
   const details = all.filter((control) => control.state.detail !== null);
   /* Controls that share a reason share one clause: `Pause · Steer · Branch · no experiment…` (hi-fi). */
-  const groups: { names: string[]; reason: string }[] = [];
+  const groups: { names: string[]; reason: string; kind: DisabledKind }[] = [];
   for (const control of reasons) {
     const reason = control.state.reason as string;
-    const group = groups.find((item) => item.reason === reason);
+    const kind = control.state.kind ?? "PRECONDITION";
+    const group = groups.find((item) => item.reason === reason && item.kind === kind);
     if (group) group.names.push(control.name);
-    else groups.push({ names: [control.name], reason });
+    else groups.push({ names: [control.name], reason, kind });
   }
-  const line = groups.map((group) => `${group.names.join(" · ")} · ${group.reason}`).join(" · ");
+  const line = groups.map((group) => `${group.names.join(" · ")} · ${reasonWords(group.reason, group.kind)}`).join(" · ");
+  const lineKinds = [...new Set(groups.map((group) => group.kind))].join(" ");
   const button = (control: RowControl) => (
     <button
       key={control.name}
@@ -195,6 +232,7 @@ export function ActionRow({
       aria-busy={control.pending || undefined}
       title={control.does}
       data-action-id={control.actionId ?? "absent"}
+      data-reason-kind={control.state.reason ? control.state.kind ?? "PRECONDITION" : undefined}
       onClick={control.onClick}
     >
       {control.label}
@@ -207,7 +245,7 @@ export function ActionRow({
         {extra}
         {trail.map(button)}
       </div>
-      <div id={reasonId} className={`${reasonClassName} mono`} title={line || undefined} data-reason={line ? "" : undefined}>
+      <div id={reasonId} className={`${reasonClassName} mono`} title={line || undefined} data-reason={line ? "" : undefined} data-reason-kind={lineKinds || undefined}>
         {line}
       </div>
       {details.length > 0 ? (

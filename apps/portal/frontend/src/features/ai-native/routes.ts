@@ -9,6 +9,7 @@
  * router, never split, compared or validated in the browser.
  */
 
+import { compareHref } from "../../research/compareClient"; // S12-P4A (QF-05-05)
 import { runScreenPath } from "../../research/runScreenHref";
 import { QUANTBT_ROOT } from "../quantbt/routes";
 
@@ -111,6 +112,8 @@ export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
  */
 export const NAVIGATION_TARGETS = {
   ai_native_loop: () => AI_NATIVE_ROOT,
+  /* S12-P4A: 00 opened on its capability card (the route chip of 01–06). */
+  ai_native_capability: () => AI_NATIVE_CAPABILITY,
   ai_native_start: () => AI_NATIVE_START,
   ai_native_session: (ref: string | null) => (ref ? sessionPath(ref) : null),
   /* 05 (spec 05 §5, §10): the run screens open through the Research link
@@ -119,8 +122,13 @@ export const NAVIGATION_TARGETS = {
   ai_native_read: (ref: string | null) => (ref ? readResultsPath(ref) : AI_NATIVE_READ),
   evidence_hub: (ref: string | null) => (ref ? runScreenPath(ref, "hub") : null),
   execute_replay: (ref: string | null) => (ref ? runScreenPath(ref, "execute") : null),
-  /* `Send to full verification`: New Run. The run binding is not carried in this wave (gap). */
-  new_run: () => `${QUANTBT_ROOT}/runs/new`,
+  /* `Send to full verification`: New Run. S12-P4A (VD-F04-1 closed): with a registered version it opens New Run bound to it
+     through New Run's own prefill query (`?alpha=&av=`, percent-encoded, never parsed here); New Run submits nothing by itself. */
+  new_run: (_ref: string | null = null, binding?: NewRunBinding | null) => {
+    if (!binding) return `${QUANTBT_ROOT}/runs/new`;
+    const query = new URLSearchParams({ alpha: binding.alpha_id, av: binding.alpha_version_id });
+    return `${QUANTBT_ROOT}/runs/new?${query.toString()}`;
+  },
   /* 02 (spec 02 §5, §10): cold-entry `Import source` / `Open Alpha Import` → Alpha Import; nothing is carried. */
   alpha_import: () => `${QUANTBT_ROOT}/alpha-import`,
   /* 02 Write indicator, cold entry or bound to a session (target key `ai_native_write`, spec 02 header). */
@@ -134,15 +142,35 @@ export const NAVIGATION_TARGETS = {
   /* S5-A1 · `Open Run Library` when a submit outcome stays unknown (lookup unavailable · BR-14): the library, nothing carried. */
   run_library: () => `${QUANTBT_ROOT}/runs`,
   // end S5-A1
+  /* S12-P4A (QF-05-05): Research Compare in pair mode for one alpha and two runs the reader picked (05 `Open in Compare`);
+     the ids are percent-encoded by Research's own link builder, nothing is computed here. */
+  research_compare: (_ref: string | null = null, _binding?: NewRunBinding | null, pair?: ComparePair | null) =>
+    pair ? compareHref(pair.alpha_id, { mode: "pair", runs: [pair.left_run_id, pair.right_run_id] }) : null,
   // S7-A1 · 06 Next version, cold entry or bound to a session (target key `ai_native_next`, spec 06 header); the ref is a session id, a decision in focus travels as `NextEntryState`.
   ai_native_next: (ref: string | null) => (ref ? nextPath(ref) : AI_NATIVE_NEXT),
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;
 
+/**
+ * S12-P4A (QF-03-18, QF-04-21): the registered version `Send to full verification` binds New Run to — the exact ids the server
+ * published for the registration, both opaque. Only the `new_run` target reads it.
+ */
+export interface NewRunBinding {
+  alpha_id: string;
+  alpha_version_id: string;
+}
+
+/** S12-P4A (QF-05-05): the alpha and the two runs `research_compare` opens (opaque ids the reader picked from server lists). */
+export interface ComparePair {
+  alpha_id: string;
+  left_run_id: string;
+  right_run_id: string;
+}
+
 /** The route for an allowlisted target, or null when the key is not one of ours. */
-export function resolveNavigationTarget(targetKey: string, ref: string | null): string | null {
+export function resolveNavigationTarget(targetKey: string, ref: string | null, binding?: NewRunBinding | null, pair?: ComparePair | null): string | null {
   if (!Object.prototype.hasOwnProperty.call(NAVIGATION_TARGETS, targetKey)) return null;
-  const build = NAVIGATION_TARGETS[targetKey as NavigationTargetKey] as (ref: string | null) => string | null;
-  return build(ref);
+  const build = NAVIGATION_TARGETS[targetKey as NavigationTargetKey] as (ref: string | null, binding?: NewRunBinding | null, pair?: ComparePair | null) => string | null;
+  return build(ref, binding, pair);
 }

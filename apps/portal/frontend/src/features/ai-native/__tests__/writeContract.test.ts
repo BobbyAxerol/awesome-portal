@@ -9,16 +9,14 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
+import { loadControlApiContract, type SchemaModule } from "./controlApiContracts";
+
 // Loaded dynamically: the control-api schemas resolve zod from control-api's own
 // node_modules. A frontend-only checkout without those dependencies skips this
 // file (reported as skipped, never as passed) instead of failing the lane (DX-107).
-type Contract = typeof import("../../../../../../control-api/src/ai-native/session.contract");
-let contract: Contract | null = null;
-try {
-  contract = await import("../../../../../../control-api/src/ai-native/session.contract");
-} catch {
-  contract = null;
-}
+// S12-P4A: no static control-api reference (the portal-web `tsc -b` has no control-api); see controlApiContracts.ts.
+type Contract = SchemaModule;
+const contract: Contract | null = await loadControlApiContract("session.contract");
 const C = contract as Contract;
 import {
   agentAnalysis,
@@ -102,17 +100,10 @@ describe.skipIf(contract === null)("screen 02 fixtures follow the S3-B1-F1 contr
  * PROPOSAL card and the snapshot with the `proposal` / `draft` / `preview`
  * axes. Skipped (never passed) when control-api's dependencies are absent.
  */
-type DraftsContract = typeof import("../../../../../../control-api/src/ai-native/drafts/drafts.contract");
-type AuthoringContract = typeof import("../../../../../../control-api/src/ai-native/authoring/authoring.contract");
-let drafts: DraftsContract | null = null;
-let authoring: AuthoringContract | null = null;
-try {
-  drafts = await import("../../../../../../control-api/src/ai-native/drafts/drafts.contract");
-  authoring = await import("../../../../../../control-api/src/ai-native/authoring/authoring.contract");
-} catch {
-  drafts = null;
-  authoring = null;
-}
+type DraftsContract = SchemaModule;
+type AuthoringContract = SchemaModule;
+const drafts: DraftsContract | null = await loadControlApiContract("drafts/drafts.contract");
+const authoring: AuthoringContract | null = await loadControlApiContract("authoring/authoring.contract");
 import { DR, draftRevision, pathAFixture, proposalCard, revisionHeader, S4_SOURCE_BASE, writeReceipt } from "./fixtures";
 
 describe.skipIf(contract === null || drafts === null || authoring === null)("screen 02 Path A fixtures follow the S4-B1/B2 contract", () => {

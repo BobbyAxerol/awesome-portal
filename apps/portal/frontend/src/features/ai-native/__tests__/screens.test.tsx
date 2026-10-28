@@ -97,7 +97,8 @@ describe("00 Loop Map", () => {
   it("keeps Start usable when the session list fails, with a typed state in its card", async () => {
     mockFetch(() => json(503, { error: { code: "AI_NATIVE_SESSION_UNAVAILABLE", message: "pool exhausted" }, request_id: "req-1" }));
     renderAt("/research/quantbt/ai-native");
-    expect(await screen.findByText(AI_NATIVE_COPY.unavailable)).toBeTruthy();
+    // S12-P4B: the Loop counts card (loop/summary) is its own typed state too; the Sessions card keeps its own.
+    await waitFor(() => expect(document.querySelector("[data-resume]")?.textContent).toContain(AI_NATIVE_COPY.unavailable));
     expect(screen.getByRole("link", { name: "Start a conversation" })).toBeTruthy();
   });
 
@@ -294,7 +295,8 @@ describe("01 Start research", () => {
     /* Directly under the toolbar, in the same centre column. */
     expect(toolbar.nextElementSibling).toBe(strip);
     const toolbarButtons = [...toolbar.querySelectorAll("button")].map((button) => button.textContent);
-    expect(toolbarButtons).toEqual(expect.arrayContaining(["Indicators", "Alphas", "Focus"]));
+    expect(toolbarButtons).toEqual(expect.arrayContaining(["Indicators", "Alphas"]));
+    expect(toolbarButtons).not.toContain("Focus"); // S12-P4A (QF-01-15): removed on 01
   });
 
   it("creates the session at the first Send, then posts the message with the same text", async () => {

@@ -54,6 +54,24 @@ export const CTA_CHECK = "Check candidate";
 export const CTA_REVIEW = "Review registration";
 export const CTA_PREPARE = "Prepare experiment";
 export const CTA_FIX = "Fix problems";
+/** S12-P4A (QF-03-12): what `Fix problems` does — one message to Build citing the draft; a proposal comes back as a card with Apply fix / Reject. */
+export function fixTitle(dr: string | null): string {
+  return `conversation.send · asks Build for a fix of the failing gate on ${dr ?? "the head"} · the fix comes back as a proposal · nothing is applied until you press Apply fix`;
+}
+/** The message `Fix problems` sends (the failing gate and the bytes it was checked on; the draft travels as a DRAFT ref). */
+export function fixMessage(dr: string | null, failing: string | null): string {
+  return `Propose a fix for ${failing ?? "the failing gate"} on ${dr ?? "the draft head"}; keep everything else unchanged.`;
+}
+/** S12-P4A (QF-03-17): the smaller question `Ask a smaller question` puts in the composer (never sent by itself). */
+export function smallerQuestion(dr: string | null): string {
+  return `What changed between the last checked bytes and ${dr ?? "the head"}, and which one gate should I check first?`;
+}
+/** S12-P4A (QF-03-06, QF-03-07): the refusals that have a dedicated next action on 03. */
+/** The upstream codes of a version label the registry already holds (Alpha Import facade and the immutable registry). */
+export const VERSION_CONFLICT_CODES: ReadonlySet<string> = new Set(["RESEARCH_ALPHA_IMPORT_VERSION_CONFLICT", "RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT"]);
+export const BYTES_MOVED_CODES: ReadonlySet<string> = new Set(["VALIDATION_DIGEST_MISMATCH", "REGISTRATION_ACK_MISMATCH", "REGISTRATION_VALIDATION_STALE", "RESEARCH_ALPHA_IMPORT_DIGEST_MISMATCH"]);
+export const VERSION_CONFLICT_NEXT = "the registry already holds this version label for the alpha · bump the declared version in Source, save, check again, then register";
+export const BYTES_MOVED_NEXT = "the checked bytes and the head differ · the head was read again · check the current head before registering";
 export const CONFIRM_IN_CARD = "confirm Register DRAFT in the card";
 // S5-A1: ANX-05 enables `Prepare experiment`; this is now the reason when the session offers no `experiments.prepare` affordance (flag off or no session) [SUY RA].
 export const PREPARE_REASON = "NOT_ENABLED · experiments.prepare is not offered in this session";
@@ -350,7 +368,7 @@ export interface ProblemRow {
 
 /** A refusal of Check or Register as the screen keeps it: the module code plus the upstream code verbatim. */
 export interface RefineRefusal {
-  action: "authoring.validate" | "alpha.register_draft" | "drafts.create" | "preview.request" | "experiments.prepare"; // S5-A1: + experiments.prepare
+  action: "authoring.validate" | "alpha.register_draft" | "drafts.create" | "preview.request" | "experiments.prepare" | "proposal.apply" | "proposal.reject" | "conversation.send"; // S5-A1: + experiments.prepare · S12-P4A: + the fix proposal and the fix request
   code: string | null;
   message: string;
   status: number;
@@ -456,7 +474,8 @@ export function problemRows(input: {
 
 export interface CtaModel {
   label: string;
-  action: "CHECK" | "REVIEW" | "PREPARE" | "NONE";
+  /* S12-P4A (QF-03-12): `FIX` asks Build for a fix proposal of the failing gate (conversation.send); no CTA is a decoration. */
+  action: "CHECK" | "REVIEW" | "PREPARE" | "FIX";
   title: string;
   enabled: boolean;
   reason: string | null;
@@ -474,6 +493,8 @@ export function ctaModel(input: {
   registeredVersion: string | null;
   /** S5-A1: the block against `experiments.prepare` (null = it may run); undefined keeps the pre-S5 disabled reason. */
   prepareBlocked?: string | null;
+  /** S12-P4A (QF-03-12): the block against `Fix problems` (no session, Send not offered…); null = it may send. */
+  fixBlocked?: string | null;
 }): CtaModel {
   const { view, draft, validation } = input;
   const dr = draft?.head.revision_id ?? null;
@@ -490,14 +511,10 @@ export function ctaModel(input: {
       const reason = empty ? EMPTY_SOURCE_REASON : input.checkBlocked;
       return { label: CTA_CHECK, action: "CHECK", title: checkTitle(dr), enabled: reason === null, reason };
     }
-    case "problems":
-      return {
-        label: CTA_FIX,
-        action: "NONE",
-        title: checkTitle(dr),
-        enabled: false,
-        reason: validation?.outcome === "FAIL" || validation?.outcome === "PARSE_FAILED" ? validation.statement : input.failDetail ?? "gates failed · apply the fix, then re-check",
-      };
+    case "problems": {
+      const blocked = input.fixBlocked ?? null;
+      return { label: CTA_FIX, action: "FIX", title: fixTitle(dr), enabled: blocked === null, reason: blocked };
+    }
     case "checked":
     case "registered_bytes": {
       const title = view === "registered_bytes" ? reviewTitleHeld(dr ?? "head") : reviewTitle(dr ?? "head", gateReceipt ?? "receipt not read");

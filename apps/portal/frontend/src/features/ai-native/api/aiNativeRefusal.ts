@@ -278,6 +278,11 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   // S11-F2 (A 3.4): a counterexample scan the session's affordance would not offer (re-checked at execution; details in the message).
   AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED: "NOT_ACCEPTABLE",
   // end S11-F2
+  // S12-P2B (QF-BE-12): a malformed preference body; the head moved since it was read (CAS); a value outside the deployment limit (never widened).
+  AI_NATIVE_PREFERENCES_INVALID: "INVALID",
+  AI_NATIVE_PREFERENCES_REVISION_CONFLICT: "REVISION_CONFLICT",
+  AI_NATIVE_PREFERENCE_OUT_OF_LIMIT: "INVALID",
+  // end S12-P2B
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -541,6 +546,14 @@ export const S11_F2_COPY = {
 } as const;
 // end S11-F2
 
+// S12-P4B (QF-BE-12)
+export const S12_P4B_COPY = {
+  preferencesInvalid: "AI_NATIVE_PREFERENCES_INVALID · the preferences were refused as sent · nothing was saved",
+  preferencesConflict: "AI_NATIVE_PREFERENCES_REVISION_CONFLICT · your preferences changed in another tab or device since you read them · re-read · nothing was saved",
+  preferenceOutOfLimit: "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · a budget default is above today's limit · nothing was saved",
+} as const;
+// end S12-P4B
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -653,6 +666,11 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   // S11-F2
   AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED: S11_F2_COPY.counterexampleNotOffered,
   // end S11-F2
+  // S12-P4B
+  AI_NATIVE_PREFERENCES_INVALID: S12_P4B_COPY.preferencesInvalid,
+  AI_NATIVE_PREFERENCES_REVISION_CONFLICT: S12_P4B_COPY.preferencesConflict,
+  AI_NATIVE_PREFERENCE_OUT_OF_LIMIT: S12_P4B_COPY.preferenceOutOfLimit,
+  // end S12-P4B
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

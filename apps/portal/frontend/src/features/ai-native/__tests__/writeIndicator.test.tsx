@@ -306,13 +306,16 @@ describe("02 selectors", () => {
 
 describe("02 study (cold entry, source UNBOUND, E1 analysis)", () => {
   /* S4-A1: Path A's cold-entry controls are enabled in S4 (drafts.create / authoring sources); see writeIndicatorPathA.test.tsx. */
-  it("draws the cold-entry panel with Path A create / pick enabled", async () => {
+  it("draws the cold-entry panel: create follows the server's drafts.create row (absent → disabled with its reason), pick enabled", async () => {
     await openView("study");
     const cold = document.querySelector("[data-cold-entry]") as HTMLElement;
     expect(within(cold).getByText("source UNBOUND · no source pinned · chat and analysis work without one")).toBeTruthy();
-    for (const label of ["Blank study", "Start from template", "Pick a source"]) {
-      expect((within(cold).getByRole("button", { name: label }) as HTMLButtonElement).disabled).toBe(false);
+    // S12-P4A: the study snapshot publishes no drafts.create row, so Blank study / Start from template are disabled with the typed NOT_ENABLED reason (s12P4a02 covers the enabled row).
+    for (const label of ["Blank study", "Start from template"]) {
+      expect((within(cold).getByRole("button", { name: label }) as HTMLButtonElement).disabled).toBe(true);
     }
+    expect(within(cold).getByText(/Blank study · Start from template · drafts\.create not offered here/)).toBeTruthy();
+    expect((within(cold).getByRole("button", { name: "Pick a source" }) as HTMLButtonElement).disabled).toBe(false);
     expect(within(cold).queryByText(/NOT_AVAILABLE_IN_WAVE/)).toBeNull();
     expect(within(cold).getByText("an E1 analysis needs data only · no alpha, no registry entry, no signal_notional")).toBeTruthy();
     expect(within(cold).getByText("nothing is written until you pick or create a source")).toBeTruthy();
@@ -375,7 +378,10 @@ describe("02 study (cold entry, source UNBOUND, E1 analysis)", () => {
   // end S9-F12
 
   it("navigates Import source to Alpha Import through navigation.resolve and nothing else", async () => {
-    await openView("study");
+    // S12-P4A: Import source reads the server's alpha_import navigation row only (the row drafts.service publishes); another target's row never gates it.
+    const study = writeFixture("study");
+    const snap = { ...study.snapshot, available_actions: [...study.snapshot.available_actions, affordance({ action_id: "navigation.resolve", effect_class: "READ_AUTHORIZED", navigation_target: { target_key: "alpha_import", ref: null } })] };
+    await openView("study", (url) => (url.includes("/snapshot") ? json(200, snap) : undefined));
     fireEvent.click(screen.getByRole("button", { name: "Import source" }));
     await screen.findByTestId("alpha-import");
     expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
@@ -1000,7 +1006,7 @@ describe("02 accessibility facts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     const list = screen.getByRole("group", { name: "Actions list" });
     expect(within(list).getByText("Quick QuantBT probe · SOURCE_UNBOUND · no source pinned")).toBeTruthy();
-    expect(within(list).getByText("Send to full verification · needs a registered version")).toBeTruthy();
+    expect(within(list).getByText("Send to full verification · needs a registered version · register the draft on 03 first")).toBeTruthy(); // S12-P4A (QF-02-30)
   });
 
   it("has the shell landmarks, one live region on every agent tab (DX-136) and no unnamed button", async () => {
@@ -1025,7 +1031,7 @@ describe("02 accessibility facts", () => {
 
   it("uses no tab order, no scrolling focus, no number formatting and no raw colour in the 02 sources", () => {
     const root = join(process.cwd(), "src", "features", "ai-native");
-    for (const file of ["screens/WriteIndicator.tsx", "screens/AnalysisCard.tsx", "screens/MarketPane.tsx", "screens/MarketResolver.tsx", "state/writeIndicator.ts", "state/useAnalysis.ts", "api/analysisClient.ts"]) {
+    for (const file of ["screens/WriteIndicator.tsx", "screens/AnalysisCard.tsx", "screens/MarketResolver.tsx", "state/writeIndicator.ts", "state/useAnalysis.ts", "api/analysisClient.ts"]) {
       const text = readFileSync(join(root, file), "utf8");
       expect(text, file).not.toMatch(/tabindex|tabIndex|scrollIntoView|toFixed\(|\bIntl\.|toLocaleString|parseFloat|localStorage|TradingView|\bPine\b|QuantView|#[0-9a-fA-F]{3,8}\b/);
     }

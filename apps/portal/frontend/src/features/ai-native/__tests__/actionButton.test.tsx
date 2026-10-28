@@ -79,7 +79,7 @@ describe("ActionButton", () => {
   });
 
   it("draws an ANX-04 action disabled with its typed reason instead of hiding it", () => {
-    render(<AbsentAction label="Use template" reason="drafts arrive in ANX-04" />);
+    render(<AbsentAction kind="PRECONDITION" label="Use template" reason="drafts arrive in ANX-04" />);
     const button = screen.getByRole("button", { name: "Use template" });
     expect(button).toHaveProperty("disabled", true);
     expect(document.getElementById(button.getAttribute("aria-describedby") as string)?.textContent).toBe(

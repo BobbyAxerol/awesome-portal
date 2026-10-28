@@ -471,10 +471,13 @@ describe("Activity controls and labels (DX-43, DX-44)", () => {
     const group = screen.getByRole("group", { name: "Agent controls" });
     const buttons = within(group).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual(["Stop agent", "Pause", "Steer", "Resume", "Branch"]);
-    const ids = new Set(buttons.map((button) => button.getAttribute("aria-describedby")));
+    // S12-P4A: Branch opens 06 (enabled, no reason). S12-P4B: Pause / Steer / Resume are tasks.control; with no row offered they share its typed reason.
+    expect(within(group).getByRole("button", { name: "Branch" }).hasAttribute("disabled")).toBe(false);
+    const ids = new Set(buttons.map((button) => button.getAttribute("aria-describedby")).filter((id) => id !== null));
     expect(ids.size).toBe(1);
     const line = document.getElementById([...ids][0] as string);
-    expect(line?.textContent).toBe("Stop agent · agent idle · no task in this session yet · Pause · Steer · Branch · no experiment on this branch yet · Resume · nothing to resume");
+    expect(line?.textContent).toBe("Stop agent · agent idle · no task in this session yet · Pause · Steer · Resume · tasks.control not offered for this task");
+    expect(line?.getAttribute("data-reason-kind")).toBe("PRECONDITION");
     expect(document.querySelectorAll(".an-controls [data-reason-detail]").length).toBeLessThanOrEqual(1);
     const list = document.querySelector("[data-activity-list]") as HTMLElement;
     const chips = [...list.querySelectorAll(".an-chip")].map((chip) => chip.textContent);
@@ -546,13 +549,11 @@ describe("chart toolbar reasons (DX-48)", () => {
     const toolbar = document.querySelector("[data-chart-toolbar]") as HTMLElement;
     // S11-A1 (sweep): Indicators / Alphas open the `Indicators, helpers and alphas` dialog; Focus keeps its read-out reason.
     for (const name of ["Indicators", "Alphas"]) expect(within(toolbar).getByRole("button", { name })).toHaveProperty("disabled", false);
-    for (const name of ["Focus"]) {
-      const button = within(toolbar).getByRole("button", { name });
-      expect(button).toHaveProperty("disabled", true);
-      expect(button.getAttribute("title")).toBeTruthy();
-      const reason = document.getElementById(button.getAttribute("aria-describedby") as string);
-      expect(reason?.textContent).toBe(`${name} · ${button.getAttribute("title")}`);
-      expect(reason?.className).toBe("an-sr");
+    /* S12-P4A (QF-01-15): Focus is removed on 01 (01 draws no chart); no always-disabled toolbar control remains. */
+    expect(within(toolbar).queryByRole("button", { name: "Focus" })).toBeNull();
+    for (const button of within(toolbar).getAllByRole("button")) {
+      if (!(button as HTMLButtonElement).disabled) continue;
+      expect(button.getAttribute("aria-describedby")).toBeTruthy();
     }
   });
 });

@@ -38,20 +38,24 @@
  * performance value, call a run, or mark anything approved or registered.
  */
 
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom"; // S11-A1: useNavigate
+import { useLocation } from "react-router-dom"; // S11-A1: useNavigate · S12-P4A: useLocation
 
 import { catalogFailureState, readDatasetCatalog } from "../../../research/datasetClient";
 import { researchState } from "../../../research/state";
 import { iso } from "../../../research/utcMinute";
-import { findAffordance } from "../api/actionDispatcher";
+import { findAffordance, type DispatchOutcome } from "../api/actionDispatcher";
+import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S12-P4A
 import { aiNativeApi, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { ContextRef, UsageSummary, UsageSummaryLine } from "../api/types";
 import { AiNativeShell, useExpandClose } from "../shell/AiNativeShell";
-import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionButton, ActionRow, actionState, blocked, reasonWords, type RowControl } from "../shell/ActionButton";
+import { reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
+import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
 import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F12: RecoverRetry
@@ -59,8 +63,6 @@ import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F1
 // S8-A-F1
 import { providerOwnsFailure } from "../state/provider";
 // end S8-A-F1
-import { AI_NATIVE_CAPABILITY } from "../routes";
-import { resolveNavigationTarget } from "../routes"; // S11-A1
 import {
   contextRows,
   countersLine,
@@ -75,13 +77,15 @@ import {
   usageLine,
   type DataSelection,
 } from "../state/axes";
-import { useConversation } from "../state/ConversationStore";
+import { ATTACHMENT_LIMIT, useConversation } from "../state/ConversationStore";
 import { conversationEntries, type ConversationTurn } from "../state/conversation";
 import { selectionRefsOf, useWorkspace } from "../state/WorkspaceStore";
 import { ChooseDataCard } from "./ChooseDataCard";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
 import { EvidenceCard, EvidenceSourceNotice } from "./EvidenceCard";
-import { InteractionCard } from "./InteractionCard";
+import { SessionInteractionCard } from "./InteractionCard";
+import type { DiscussRunState } from "./LoopMap"; // S12-P4A (QF-00-03)
+import { FORMULA_DOES, FormulaAnalyzeForm } from "./FormulaAnalyze"; // S12-P4A (QF-01-09)
 // S11-A1 (sweep)
 import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
 import { ACTION_TITLES } from "../state/writeIndicator";
@@ -93,10 +97,11 @@ import { BriefCard } from "./BriefCard";
 // S11-F2 (C-M2): the 01 Actions rows from the server's affordances
 import type { ActionId } from "../api/types";
 import { experimentsApi } from "../api/experimentsClient";
-import { NAVIGATION_TARGETS, type VerifyEntryState } from "../routes";
+import { type VerifyEntryState } from "../routes";
 import { COUNTER_DOES, useCounterexamples } from "../state/counterexamples";
 import { isTransit, useIntentKeys } from "../state/drafts";
 import { probeQuestion } from "../state/verify";
+import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // end S11-F2
 
 /* S11-A1 (sweep): drafts exist (02 Write cold entry, `drafts.create` under its server affordance); 01's draft controls open 02 there.
@@ -108,13 +113,13 @@ export const OPEN_WRITE_DOES = "opens 02 Write · Blank study, Start from templa
 const RANGES = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"] as const;
 /** DX-40: the presets' inline reason until a DATASET ref is bound. */
 export const RANGE_REASON = "no bars read · pin a dataset first";
-const NO_EXPERIMENT = "no experiment on this branch yet";
-/** DX-45: the composer's `+` without an Actions list (screens that pass none). S11-A1: 01 passes its nine rows. */
-const ACTIONS_REASON = "no shortcuts on this view";
+/** S12-P4A (QF-SH-09): what Branch does on every screen but 06. */
+export const BRANCH_OPENS = "opens 06 Next on this session · branches.create runs there from a settled turn · nothing is created here";
+export const BRANCH_NO_SESSION = "no session yet · a branch starts from a session";
 /** S11-A1 (sweep, spec 01 §8.4): the visible reasons of the 01 Actions rows. */
 export const START_ACTION_REASONS = {
   test: "no claim yet · ask first",
-  analyze: "no data bound · pick data in the card",
+  analyze: "no session or data yet · send a first message for a formula, or pick data for candles", // S12-P4A (QF-01-09)
   probe: "needs a registered version",
   counter: "no analysis yet · Analyze this runs on 02 Write",
   compare: "no run to compare · run UNBOUND",
@@ -140,6 +145,10 @@ export const START_OPENS = {
   batch: "opens 04 Verify on this session · Run the rest sends one node per click there",
   lesson: "opens 05 Read on this session · Save lesson records an observation with its refs there",
 } as const;
+/** S12-P4A (QF-SH-17): the pinned ref kinds a message may attach (the contract's ContextRef kinds a reader pins). */
+export const ATTACHABLE_KINDS: readonly ContextRef["ref_kind"][] = ["RUN", "DATASET", "ALPHA", "ALPHA_VERSION", "DRAFT", "ARTIFACT", "EVIDENCE", "EXPERIMENT"];
+/** S12-P4A (QF-SH-17): no file/OCR attachment contract exists in core; refs only. */
+export const ATTACH_FILES_NOT_ENABLED = "files · NOT_ENABLED · refs only";
 /** DX-52: `Retry turn` when the snapshot offers no `turns.retry` (yet). */
 export const RETRY_ABSENT = "the session has not offered a retry for this turn yet";
 
@@ -151,14 +160,44 @@ function sameRef(a: ContextRef, b: ContextRef): boolean {
   return a.ref_kind === b.ref_kind && a.ref === b.ref;
 }
 
+/** S12-P4A: the words of a context change the server (or the browser's affordance check) did not take. */
+function contextRefusalLine(outcome: DispatchOutcome<unknown>): string {
+  if (outcome.kind === "refused" || outcome.kind === "conflict") return `context not changed · ${outcome.refusal.message}`;
+  if (outcome.kind === "rejected") return `context not changed · ${outcome.reasonCode ? reasonText(outcome.reasonCode) : "context.update is not offered here"}`;
+  if (outcome.kind === "locked") return `context not changed · ${LOCAL_DISABLED_REASON.pending}`;
+  return "context not changed";
+}
+export const TEST_CLAIM_NO_SESSION = "no session yet · a claim comes from an analysis or a readout of a session";
+/** S12-P4A (QF-01-11): Test this claim on 01 opens the screen where a claim exists. */
+export const TEST_CLAIM_OPENS = "opens 02 Write on this session · a claim comes from an analysis card there (or a readout on 05) · experiments.prepare runs there";
+/** S12-P4A (QF-01-14): the 01 dock toolbar opens the screen where each one works. */
+export const START_DOCK_OPENS = {
+  check: "opens 03 Refine on this session · Check candidate runs on a draft there",
+  update: "opens 02 Write on this session · Update chart previews a draft there",
+  review: "opens 02 Write on this session · Review changes shows a proposal diff there",
+  run: "opens 04 Verify on this session · Run with QuantBT approves a plan there",
+} as const;
+
 export function StartResearch() {
   const workspace = useWorkspace();
   const conversation = useConversation();
+  const taskControls = useTaskControls(); // S12-P4B (QF-SH-06…08)
   const { snapshot, sessionId, selection } = workspace;
   const { projection } = conversation;
   const rangeReasonId = useId();
-  const navigate = useNavigate(); // S11-A1
   const [runPinPending, setRunPinPending] = useState(false);
+  // S12-P4A (QF-01-01, QF-01-05): a context change waits for the server; a refusal is said in the card, never swallowed.
+  const [contextPending, setContextPending] = useState(false);
+  const [contextRefusal, setContextRefusal] = useState<string | null>(null);
+  // S12-P4A (QF-00-03): a run picked on 00 `Discuss a run` rides on the first Send (request input, the server checks it).
+  const location = useLocation();
+  const carriedRun = (location.state as Partial<DiscussRunState> | null)?.discuss_run_ref ?? null;
+  const setPendingRunRef = workspace.setPendingRunRef;
+  useEffect(() => {
+    if (sessionId === null && typeof carriedRun === "string" && carriedRun.length > 0 && carriedRun.length <= 256) setPendingRunRef(carriedRun);
+  }, [carriedRun, sessionId, setPendingRunRef]);
+  const dataCardRef = useRef<HTMLDivElement | null>(null);
+  const [formulaOpen, setFormulaOpen] = useState(false);
   // S10-A1 (F13-01, DX-296): one always-mounted polite region on 01, fed by new Activity rows and provider receipts.
   const [liveText, setLiveText] = useState("");
   useActivityAnnouncement(projection.activity, sessionId, conversation.activityState.state, setLiveText);
@@ -182,20 +221,61 @@ export function StartResearch() {
   const select = useCallback(
     async (next: DataSelection | null) => {
       const previous = workspace.selection;
-      workspace.setSelection(next);
-      if (sessionId === null || snapshot === null) return;
+      /* S12-P4A (QF-01-01): before a session the pick is a request input; with a session it shows only once the server accepted it. */
+      if (sessionId === null || snapshot === null) {
+        workspace.setSelection(next);
+        return;
+      }
+      setContextRefusal(null);
       const pin = selectionRefsOf(next);
       const unpin = selectionRefsOf(previous).filter((ref) => !pin.some((other) => sameRef(ref, other)));
       const fresh = pin.filter((ref) => !selectionRefsOf(previous).some((other) => sameRef(ref, other)));
       if (fresh.length === 0 && unpin.length === 0) return;
-      const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
-        action_id: "context.update",
-        sessionId,
-        ...(fresh.length > 0 ? { pin: fresh } : {}),
-        ...(unpin.length > 0 ? { unpin } : {}),
-      });
-      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
-      if (outcome.kind === "ok") void workspace.refetchSnapshot();
+      setContextPending(true);
+      try {
+        const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+          action_id: "context.update",
+          sessionId,
+          ...(fresh.length > 0 ? { pin: fresh } : {}),
+          ...(unpin.length > 0 ? { unpin } : {}),
+        });
+        if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+        if (outcome.kind === "ok") {
+          if (outcome.applied) workspace.setSelection(next);
+          void workspace.refetchSnapshot();
+          return;
+        }
+        setContextRefusal(contextRefusalLine(outcome));
+      } finally {
+        setContextPending(false);
+      }
+    },
+    [sessionId, snapshot, workspace],
+  );
+
+  // S12-P4A (QF-01-05): unpin any context ref the session holds; the manifest redraws from the snapshot read only.
+  const unpinRef = useCallback(
+    async (ref: ContextRef) => {
+      if (sessionId === null || snapshot === null) return;
+      setContextRefusal(null);
+      setContextPending(true);
+      try {
+        const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+          action_id: "context.update",
+          sessionId,
+          unpin: [{ ref_kind: ref.ref_kind, ref: ref.ref }],
+        });
+        if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+        if (outcome.kind === "ok") {
+          /* A data pin the reader had picked in this view stops speaking: the session's pins do. */
+          if (["DATASET", "SYMBOL", "CLOCK", "RANGE"].includes(ref.ref_kind)) workspace.setSelection(null);
+          void workspace.refetchSnapshot();
+          return;
+        }
+        setContextRefusal(contextRefusalLine(outcome));
+      } finally {
+        setContextPending(false);
+      }
     },
     [sessionId, snapshot, workspace],
   );
@@ -233,6 +313,7 @@ export function StartResearch() {
   const [probing, setProbing] = useState(false);
   const [startNote, setStartNote] = useState<string | null>(null);
   const registeredSource = snapshot?.axes.plan?.registered_source ?? null;
+  const go = useResolveNavigation(); // S12-P4A: every navigation of 01 goes through navigation.resolve
   const quickProbe = useCallback(async () => {
     if (registeredSource === null || sessionId === null || probing) return;
     const intent = `probe:${registeredSource.alpha_version_id}:${snapshot?.axes.plan?.plan_revision_id ?? "no-plan"}`;
@@ -248,20 +329,30 @@ export function StartResearch() {
       });
       probeKeys.settle(intent);
       const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
-      navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+      void go("ai_native_verify", sessionId, { state }); // S12-P4A: through navigation.resolve
     } catch (error) {
       if (!isTransit(error)) probeKeys.settle(intent);
       setStartNote(`Quick QuantBT probe · not done · ${toAiNativeRefusal(error).message}`);
     } finally {
       setProbing(false);
     }
-  }, [navigate, probeKeys, probing, registeredSource, sessionId, snapshot]);
+  }, [go, probeKeys, probing, registeredSource, sessionId, snapshot]);
+  // S12-P4A (VD-F04-1): New Run opens bound to the registered version the plan axis names (New Run's `?alpha=&av=` prefill); it submits nothing.
+  const goVerify = useResolveNavigation();
   const sendToVerification = useCallback(async () => {
     setStartNote(null);
-    const outcome = await workspace.dispatcher.dispatch(snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null, { action_id: "navigation.resolve", targetKey: "new_run", ref: null });
-    if (outcome.kind === "rejected") setStartNote(`Send to full verification · not opened · ${outcome.reasonCode ? reasonText(outcome.reasonCode) : "new_run is not offered here"}`);
-  }, [snapshot, workspace.dispatcher]);
+    const binding = registeredSource ? { alpha_id: registeredSource.alpha_id, alpha_version_id: registeredSource.alpha_version_id } : null;
+    const outcome = await goVerify("new_run", null, { binding });
+    if (outcome.kind === "refused") setStartNote(`Send to full verification · not opened · ${outcome.reason}`);
+  }, [goVerify, registeredSource]);
   // end S11-F2
+  // S12-P4A
+  const openBranch = useCallback(async () => {
+    if (sessionId === null) return;
+    const outcome = await go("ai_native_next", sessionId);
+    if (outcome.kind === "refused") setStartNote(`Branch · not opened · ${outcome.reason}`);
+  }, [go, sessionId]);
+  // end S12-P4A
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -307,7 +398,7 @@ export function StartResearch() {
         <span className="mono an-note">no source · no helpers</span>
         <LayerRow none name="portal library" meta="NOT_AVAILABLE" />
       </LayerGroup>
-      <span className="mono an-note">sketch tools · drawing rail</span>
+      {/* S12-P4A (QF-SH-28): no drawing rail — no context/selection contract carries a sketch; a range selection is the chart brush on 02–06. */}
     </>
   );
   const inspector = (
@@ -326,9 +417,17 @@ export function StartResearch() {
   const clocks = catalogQuery.data?.datasets.find((dataset) => dataset.dataset_id === selection?.datasetId)?.timeframes ?? [];
   const toolbar = (
     <>
-      <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}>
+      {/* S12-P4A (QF-01-02): the toolbar's data label moves focus into the Choose data card (its first pick). */}
+      <button
+        type="button"
+        className="an-btn quiet mono"
+        style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}
+        title="Choose data · moves focus to the data card · a pick pins the dataset to the context"
+        data-choose-data
+        onClick={() => dataCardRef.current?.querySelector<HTMLElement>('input, button:not([disabled])')?.focus()}
+      >
         {selection?.symbol ?? (selection ? selection.datasetId : "choose data")}
-      </span>
+      </button>
       <span className="an-sep" />
       {clocks.length > 0 && selection ? (
         clocks.map((clock) => (
@@ -352,8 +451,7 @@ export function StartResearch() {
       {/* S11-A1 (sweep, F5-22 picker): one `Indicators, helpers and alphas` dialog for both buttons. */}
       <LibraryButton label="Indicators" pins={snapshot?.context.pinned_refs ?? []} sessionId={sessionId} />
       <LibraryButton label="Alphas" pins={snapshot?.context.pinned_refs ?? []} sessionId={sessionId} />
-      <span style={{ flex: 1 }} />
-      <ToolbarAbsent label="Focus" reason="focus mode: chart only · 01 draws no chart · candles are drawn on 02 Write" />
+      {/* S12-P4A (QF-01-15): Focus (chart-only mode) is removed on 01 — 01 draws no chart; 02–06 keep their chart focus. */}
     </>
   );
   /* B5: the card stays — the pick is drawn inside it and its pickers stay usable. */
@@ -375,7 +473,23 @@ export function StartResearch() {
           </span>
         </div>
       ) : null}
-      <div className="an-data-card-wrap">
+      {workspace.pendingRunRef && sessionId === null ? (
+        <div className="an-banner" role="status" data-discuss-run-pending>
+          <span className="an-chip teal">discuss run</span>
+          <span className="mono" style={{ fontSize: 10.5 }}>
+            {workspace.pendingRunRef} · pinned to the session your first Send creates · the server checks access then
+          </span>
+          <button type="button" className="an-btn quiet" onClick={() => workspace.setPendingRunRef(null)}>
+            Clear
+          </button>
+        </div>
+      ) : null}
+      {contextRefusal ? (
+        <div className="an-reason mono" role="alert" data-context-refusal>
+          {contextRefusal}
+        </div>
+      ) : null}
+      <div className="an-data-card-wrap" ref={dataCardRef} aria-busy={contextPending || undefined}>
         <ChooseDataCard
           catalog={catalogQuery.data ?? null}
           state={catalogState}
@@ -424,15 +538,14 @@ export function StartResearch() {
   );
 
   // S11-A1 (sweep, spec 01 §8.4): the nine Actions rows; `Analyze this` opens 02 Write once data is picked, the others say their precondition.
-  const startRow = (label: string, does: string, reason: string | null, onClick?: () => void) =>
+  const startRow = (label: string, does: string, reason: string | null, onClick?: () => void, kind: DisabledKind = "PRECONDITION") =>
     reason ? (
-      <AbsentAction key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
+      <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
     ) : (
       <button key={label} type="button" className="an-btn quiet" title={does} onClick={onClick}>
         {label}
       </button>
     );
-  const writeTarget = resolveNavigationTarget("ai_native_write", sessionId);
   // S11-F2 (C-M2): each row reads the server's row for its action: none published → the fixed reason; disabled → the server's reason;
   // enabled → the 01 precondition (a context fact) or the row runs / opens the screen where it runs.
   const serverReason = (actionId: ActionId, fixed: string, precondition: string | null): string | null => {
@@ -445,17 +558,27 @@ export function StartResearch() {
   const runPinned = pinnedRunOf(pins) !== null;
   const sourcePinned = pins.some((ref) => ref.ref_kind === "DRAFT" || ref.ref_kind === "ALPHA_VERSION");
   const noRegistered = reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION");
-  const openOn = (target: "ai_native_read" | "ai_native_next" | "ai_native_verify") => () => {
-    const path = resolveNavigationTarget(target, sessionId);
-    if (path) navigate(path);
+  // S12-P4A: every row that opens another focus goes through navigation.resolve; a refusal is said above the composer.
+  const openOn = (target: "ai_native_read" | "ai_native_next" | "ai_native_verify" | "ai_native_write" | "ai_native_refine") => () => {
+    void go(target, sessionId).then((outcome) => {
+      if (outcome.kind === "refused") setStartNote(`not opened · ${outcome.reason}`);
+    });
   };
   const probeReason = probing ? "preparing the probe · one request per click" : serverReason("experiments.prepare", START_ACTION_REASONS.probe, registeredSource === null ? noRegistered : null);
-  const verifyReason = serverReason("navigation.resolve", START_ACTION_REASONS.verify, registeredSource === null ? noRegistered : null);
+  // S12-P4A: the row reads the server's `new_run` navigation row only (another target's row never gates it).
+  const verifyReason = registeredSource === null ? noRegistered : navigationState(snapshot?.available_actions, "new_run").reason;
   const counterReason = counter.state.enabled ? null : counter.affordance === null ? START_ACTION_REASONS.counter : counter.state.reason;
   const startActions = (
     <>
-      {startRow("Test this claim", `${ACTION_TITLES.test} · experiments.prepare`, serverReason("experiments.prepare", START_ACTION_REASONS.test, START_PRECONDITIONS.test))}
-      {startRow("Analyze this", `opens 02 Write with this data · ${ACTION_TITLES.analyze}`, selection === null ? START_ACTION_REASONS.analyze : null, () => (writeTarget ? navigate(writeTarget) : undefined))}
+      {/* S12-P4A (QF-01-11): routes to 02 Write on this session (claims come from an analysis card there); a disabled server row keeps its reason. */}
+      {startRow("Test this claim", `${TEST_CLAIM_OPENS} · experiments.prepare`, sessionId === null ? TEST_CLAIM_NO_SESSION : serverReason("experiments.prepare", START_ACTION_REASONS.test, null), openOn("ai_native_write"))}
+      {/* S12-P4A (QF-01-09): with a session it opens the formula form here (no data needed); before one, picked data opens 02 Write for candles. */}
+      {startRow(
+        "Analyze this",
+        sessionId !== null ? FORMULA_DOES : `opens 02 Write with this data · ${ACTION_TITLES.analyze}`,
+        sessionId === null && selection === null ? START_ACTION_REASONS.analyze : null,
+        () => (sessionId !== null ? setFormulaOpen(true) : void go("ai_native_write", null)),
+      )}
       {startRow("Quick QuantBT probe", `${ACTION_TITLES.probe} · experiments.prepare${registeredSource ? ` · ${registeredSource.alpha_version_id}` : ""}`, probeReason, () => void quickProbe())}
       {startRow("Find counterexamples", `${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`, counterReason, () => void counter.run())}
       {startRow("Compare with baseline", `${START_OPENS.compare} · experiments.prepare`, serverReason("experiments.prepare", START_ACTION_REASONS.compare, runPinned ? null : START_PRECONDITIONS.compare), openOn("ai_native_read"))}
@@ -486,6 +609,14 @@ export function StartResearch() {
 
   const dock = {
     source: (
+      <>
+      {/* S12-P4A (QF-01-14): the dock toolbar opens the focus where each control works (no draft lives on 01). */}
+      <div className="an-dock-tools" role="group" aria-label="Dock tools" data-start-dock-tools style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+        <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} does={START_DOCK_OPENS.check} />
+        <OpenFocusButton label="Update chart" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.update} />
+        <OpenFocusButton label="Review changes" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.review} />
+        <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={START_DOCK_OPENS.run} />
+      </div>
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 260 }}>
           <span className="an-lbl">Start a draft</span>
@@ -501,6 +632,7 @@ export function StartResearch() {
           </div>
         </div>
       </div>
+      </>
     ),
     inputs: <Kv k="parameter_space" v="no source · nothing declared" absent width={120} />,
     problems: <Kv k="draft validation" v="NOT_CHECKED · no workspace draft" absent width={120} />,
@@ -604,11 +736,7 @@ export function StartResearch() {
                 <span className="agent">agent</span>
                 <span>{time(interaction.created_at_utc_ms)}</span>
               </div>
-              <InteractionCard
-                interaction={interaction}
-                affordance={conversation.replyAffordance(interaction)}
-                onReply={(answers) => conversation.reply(interaction, answers)}
-              />
+              <SessionInteractionCard interaction={interaction} /* S12-P4B (QF-SH-13): reply and cancel */ />
             </div>
           );
         }
@@ -687,8 +815,12 @@ export function StartResearch() {
   const stopState = actionState(
     controlAffordance,
     sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : reasonText("AI_NATIVE_REASON_NO_TASK"),
+    null,
+    { absentKind: "PRECONDITION" },
   );
-  const paused = snapshot?.axes.task === "PAUSED";
+  // S12-P4A (QF-SH-09): Branch opens 06 Next on this session through navigation.resolve; branches.create runs there (QF-06-20).
+  const branchGate = navigationState(snapshot?.available_actions, "ai_native_next");
+  const branchState = sessionId === null ? blocked(BRANCH_NO_SESSION, "PRECONDITION") : branchGate.enabled ? { enabled: true, reason: null, detail: null } : blocked(branchGate.reason ?? "not offered", reasonKindOf(branchGate.reasonCode));
   const controls: RowControl[] = [
     {
       name: "Stop agent",
@@ -699,23 +831,22 @@ export function StartResearch() {
       does: "tasks.control STOP · stops the model turn · never cancels a QuantBT run",
       onClick: () => void conversation.control("STOP"),
     },
-    { name: "Pause", label: "Pause", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
-    { name: "Steer", label: "Steer", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
+    ...taskControls.rows, // S12-P4B (QF-SH-06…08): Pause / Steer / Resume through tasks.control
     {
-      name: "Resume",
-      label: "Resume",
-      state: paused ? actionState(controlAffordance, "nothing to resume") : { enabled: false, reason: "nothing to resume", detail: null },
+      name: "Branch",
+      label: "Branch",
+      state: branchState,
       variant: "quiet",
-      actionId: "tasks.control",
-      does: "tasks.control RESUME · re-checks before continuing · never auto-approves",
-      onClick: () => void conversation.control("RESUME"),
+      actionId: "navigation.resolve",
+      does: BRANCH_OPENS,
+      onClick: () => void openBranch(),
     },
-    { name: "Branch", label: "Branch", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
   ];
   const activityPanel = (
     <div className="an-activity">
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {taskControls.steerForm /* S12-P4B (QF-SH-07) */}
         {conversation.controlNote ? (
           <span className="mono an-note" role="status">
             {conversation.controlNote}
@@ -777,6 +908,34 @@ export function StartResearch() {
       {curated.map((row) => (
         <Kv key={row.key} k={row.key} v={row.value} absent={row.absent} title={row.title} state={row.state} width={60} />
       ))}
+      {/* S12-P4A (QF-01-05): every pinned ref of the session with its Unpin (context.update); the list redraws from the snapshot read only. */}
+      {snapshot ? (
+        <div data-pinned-refs>
+          <span className="an-lbl">pinned</span>
+          {snapshot.context.pinned_refs.length === 0 ? (
+            <div className="mono an-absent">none · pick data or a run to pin one</div>
+          ) : (
+            snapshot.context.pinned_refs.map((ref) => (
+              <div key={`${ref.ref_kind}:${ref.ref}`} className="an-kv" data-pinned-ref={`${ref.ref_kind}:${ref.ref}`}>
+                <span className="k mono" style={{ width: 60 }}>
+                  {ref.ref_kind.toLowerCase()}
+                </span>
+                <span className="v mono">{ref.ref}</span>
+                <ActionButton
+                  affordance={contextAffordance}
+                  label="Unpin"
+                  reasonLabel={`Unpin ${ref.ref_kind.toLowerCase()}`}
+                  absentReason="context.update not offered in this session"
+                  does={`context.update · unpins ${ref.ref_kind} ${ref.ref} · the next turn no longer reads it`}
+                  variant="quiet"
+                  pending={contextPending}
+                  onClick={() => void unpinRef(ref)}
+                />
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
       <ProviderContext width={60} rows="none" /* S8-A1: the curated rows read the axis; this adds the Provider details and the switch */ />
       {snapshot && sessionId ? (
         <ModelUsage
@@ -833,9 +992,9 @@ export function StartResearch() {
       identityHead={identityHead}
       identityRest={identityRest}
       routeChip={
-        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
+        <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
           route · UNBOUND · no alpha pinned
-        </Link>
+        </ResolveLink>
       }
       layers={layers}
       tools={tools}
@@ -850,6 +1009,7 @@ export function StartResearch() {
       composer={
         <>
           {actionNotes /* S11-F2 */}
+          {formulaOpen ? <FormulaAnalyzeForm sessionId={sessionId} draft={conversation.draft} onClose={() => setFormulaOpen(false)} announce={setLiveText} /> : null}
           <Composer controlAffordance={controlAffordance} actions={startActions} /* S11-A1 */ />
         </>
       }
@@ -991,21 +1151,27 @@ export function Composer({
   const dataLabel = selectionLabel(workspace.selection);
   const sendAffordance = workspace.snapshot ? findAffordance(workspace.snapshot.available_actions, "conversation.send") : null;
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      void conversation.send();
-    }
-  };
-
   /* Before a session there is no affordance yet: the first Send creates the session. */
   const sendState =
     workspace.sessionId === null
       ? { enabled: conversation.sendBlockedReason === null, reason: conversation.sendBlockedReason, detail: null }
       : actionState(sendAffordance, "the session snapshot has not offered Send yet");
-  const lead: RowControl[] = [
-    actions
-      ? {
+
+  /* S12-P4A (QF-SH-03): Cmd/Ctrl+Enter is the Send button's own action — it does nothing while Send is disabled or a send is in flight. */
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      if (!sendState.enabled || conversation.sending) return;
+      void conversation.send();
+    }
+  };
+  // S12-P4A (QF-SH-17): the session's own pins may ride on the next message as attachments (refs only; the server checks ACL, trust, cutoff and size).
+  const attachable = workspace.sessionId !== null ? (workspace.snapshot?.context.pinned_refs ?? []).filter((ref) => ATTACHABLE_KINDS.includes(ref.ref_kind)) : [];
+  const attached = (ref: ContextRef) => conversation.attachments.some((item) => item.ref_kind === ref.ref_kind && item.ref === ref.ref);
+  /* S12-P4A: `+` exists only where the screen passes an Actions list (all of 01–06 do); never an always-disabled `+`. */
+  const lead: RowControl[] = actions
+    ? [
+        {
           name: "Actions",
           label: "+",
           ariaLabel: "Actions",
@@ -1013,16 +1179,9 @@ export function Composer({
           variant: "quiet",
           does: "Actions · shortcuts for the conversation",
           onClick: () => setActionsOpen((open) => !open),
-        }
-      : {
-          name: "Actions",
-          label: "+",
-          ariaLabel: "Actions",
-          state: { enabled: false, reason: ACTIONS_REASON, detail: null },
-          variant: "quiet",
-          does: "Actions · shortcuts for the conversation",
         },
-  ];
+      ]
+    : [];
   const trail: RowControl[] = [
     ...(closeExpand
       ? [
@@ -1095,6 +1254,28 @@ export function Composer({
           </button>
         ))}
       </div>
+      {attachable.length > 0 ? (
+        <div className="an-attach" role="group" aria-label="Attach to the next message" data-attachments>
+          <span className="mono an-note">attach</span>
+          {attachable.map((ref) => (
+            <button
+              key={`${ref.ref_kind}:${ref.ref}`}
+              type="button"
+              className={`an-chip an-chip-btn ${attached(ref) ? "teal" : "grey"}`}
+              aria-pressed={attached(ref)}
+              disabled={!attached(ref) && conversation.attachments.length >= ATTACHMENT_LIMIT}
+              title={`${ref.ref_kind} ${ref.ref} · rides on the next message as a ref · the server checks access, trust, cutoff and size`}
+              data-attach-ref={`${ref.ref_kind}:${ref.ref}`}
+              onClick={() => conversation.toggleAttachment(ref)}
+            >
+              {ref.ref_kind.toLowerCase()} {ref.ref}
+            </button>
+          ))}
+          <span className="mono an-note" data-attach-count>
+            {conversation.attachments.length}/{ATTACHMENT_LIMIT} refs · {ATTACH_FILES_NOT_ENABLED}
+          </span>
+        </div>
+      ) : null}
       {conversation.sendRefusal ? (
         <div className="an-reason mono" role="alert" data-send-refusal>
           not sent · {conversation.sendRefusal.message} · your text is kept
@@ -1121,10 +1302,11 @@ export function Composer({
         extra={
           <>
             <span className="an-seg" role="group" aria-label="Mode">
-              <button type="button" className="an-btn quiet" aria-pressed={conversation.mode === "ASK"} onClick={() => conversation.setMode("ASK")}>
+              {/* S12-P4A (QF-SH-04): pressed = the server's mode; a switch in flight is busy until the snapshot read answers. */}
+              <button type="button" className="an-btn quiet" aria-pressed={conversation.mode === "ASK"} aria-busy={conversation.modePending === "ASK" || undefined} onClick={() => conversation.setMode("ASK")}>
                 Ask
               </button>
-              <button type="button" className="an-btn quiet" aria-pressed={conversation.mode === "BUILD"} onClick={() => conversation.setMode("BUILD")}>
+              <button type="button" className="an-btn quiet" aria-pressed={conversation.mode === "BUILD"} aria-busy={conversation.modePending === "BUILD" || undefined} onClick={() => conversation.setMode("BUILD")}>
                 Build
               </button>
             </span>
@@ -1140,15 +1322,16 @@ export function Composer({
 }
 
 /** A chart-toolbar control with no affordance in ANX-01 (DX-48): its reason is read out, not only hovered. */
-export function ToolbarAbsent({ label, reason }: { label: string; reason: string }) {
+export function ToolbarAbsent({ label, reason, kind }: { label: string; reason: string; /** S12-P4A (A2 §2.1) */ kind: DisabledKind }) {
   const reasonId = useId();
+  const words = reasonWords(reason, kind);
   return (
     <>
-      <button type="button" className="an-btn quiet" disabled aria-describedby={reasonId} title={reason}>
+      <button type="button" className="an-btn quiet" disabled aria-describedby={reasonId} title={words}>
         {label}
       </button>
-      <span id={reasonId} className="an-sr">
-        {label} · {reason}
+      <span id={reasonId} className="an-sr" data-reason-kind={kind}>
+        {label} · {words}
       </span>
     </>
   );

@@ -353,7 +353,10 @@ describe("05 fixture views", () => {
     expect(within(readout()).getByText("PENDING · PENDING_RUN_EVIDENCE")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
     expect(screen.getByRole("button", { name: "Stop agent" }).hasAttribute("disabled")).toBe(false);
-    expect(screen.getByText(/Pause · Steer · Branch · no experiment on this branch yet/)).toBeTruthy();
+    // S12-P4B: Pause / Steer / Resume are tasks.control (never NOT_BUILT); Branch opens 06 (enabled).
+    expect(screen.getByRole("button", { name: "Pause" }).getAttribute("data-action-id")).toBe("tasks.control");
+    expect(document.querySelectorAll('[data-reason-kind~="NOT_BUILT"]').length).toBe(0);
+    expect(screen.getByRole("button", { name: "Branch" }).hasAttribute("disabled")).toBe(false);
     fireEvent.click(screen.getByRole("tab", { name: "Context" }));
     expect(await screen.findByText(/older rows not loaded/)).toBeTruthy();
   });
@@ -461,7 +464,9 @@ describe("05 actions", () => {
 
   it("draws every action of this wave that cannot run, disabled with its reason in text", async () => {
     await openView("historical");
-    expect(screen.getByText(`Open in Compare · ${COMPARE_REASON}`)).toBeTruthy();
+    // S12-P4A (QF-05-05): with a run and an alpha pinned, Open in Compare opens the second-run picker (was disabled `${COMPARE_REASON}`).
+    expect(COMPARE_REASON.length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Open in Compare" }).hasAttribute("disabled")).toBe(false);
     // S11-A1 (sweep): Run with QuantBT opens 04 Verify on this session.
     expect(screen.getByRole("button", { name: "Run with QuantBT" }).getAttribute("data-open-focus")).toBe("ai_native_verify");
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
@@ -489,11 +494,14 @@ describe("05 actions", () => {
       if (!element) throw new Error("no picker yet");
       return element as HTMLElement;
     });
-    const link = await within(picker).findByRole("link", { name: SID });
-    expect(link.getAttribute("href")).toBe(READ);
+    // S12-P4A (QF-05-22): the pick is a button through navigation.resolve (was a plain link to the same route).
+    const pick = await within(picker).findByRole("button", { name: SID });
+    expect(pick.getAttribute("title")).toContain(READ);
     expect(row("run").textContent).toBe(NO_RUN_REASON);
     expect(within(document.querySelector("[data-header-cta]") as HTMLElement).getByText(`${CTA_LABEL} · ${NO_RUN_REASON}`)).toBeTruthy();
     expect(calls.some((call) => call.url.includes("/snapshot"))).toBe(false);
+    fireEvent.click(pick);
+    await waitFor(() => expect(calls.some((call) => call.url.includes(`/sessions/${SID}/snapshot`))).toBe(true));
   });
 });
 

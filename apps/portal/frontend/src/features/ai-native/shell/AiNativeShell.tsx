@@ -17,18 +17,20 @@
  * that opened it (`useExpandOpener`), else to `Expand conversation`.
  */
 
+import { LibraryButton, ResolveLink } from "./LibraryDialog"; // S12-P4A (QF-SH-23, navigation.resolve)
 import { createContext, useCallback, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom"; // S11-A1: useLocation (return context)
 
 import type { ChipTone } from "../state/axes";
 import { useViewState, type AgentTab, type DockTab, type LeftTab } from "../state/ViewStateStore";
-import { AI_NATIVE_ROOT, resolveNavigationTarget } from "../routes";
+import { resolveNavigationTarget, type NavigationTargetKey } from "../routes";
 // S11-A1 (sweep, BR-09 / BR-86 AI side): session-aware step links and the entry resolver's return link
 import { returnContextOf, returnLinkOf } from "../state/returnContext";
 import { useWorkspace } from "../state/WorkspaceStore";
 // end S11-A1
 // S8-A1
 import { ProviderAnnounce, ProviderConversation } from "./ProviderPanel";
+import { SettingsButton } from "./PreferencesDialog"; // S12-P4B (QF-BE-12)
 // end S8-A1
 
 /**
@@ -79,6 +81,10 @@ export const STEPS: readonly StepLink[] = [
 // S11-A1 (sweep): the target key of each step; with a session the step opens it bound to that session, else its cold entry.
 const STEP_TARGETS: Record<string, string> = {
   "01": "ai_native_session", "02": "ai_native_write", "03": "ai_native_refine", "04": "ai_native_verify", "05": "ai_native_read", "06": "ai_native_next",
+};
+/** S12-P4A: the cold-entry target key of each step (no session). */
+const COLD_STEP_TARGETS: Record<string, string> = {
+  "01": "ai_native_start", "02": "ai_native_write", "03": "ai_native_refine", "04": "ai_native_verify", "05": "ai_native_read", "06": "ai_native_next",
 };
 export function stepPath(step: StepLink, sessionId: string | null): string | null {
   if (sessionId === null) return step.to;
@@ -269,7 +275,7 @@ function ExpandDialog({
 export function AiNativeShell(props: AiNativeShellProps) {
   const { view, update } = useViewState();
   // S11-A1: the session the steps open, and the return context the entry resolver handed over (history state only).
-  const { sessionId } = useWorkspace();
+  const { sessionId, snapshot } = useWorkspace();
   const back = returnLinkOf(returnContextOf(useLocation().state));
   // end S11-A1
   const expandOpener = useRef<HTMLButtonElement | null>(null);
@@ -315,9 +321,9 @@ export function AiNativeShell(props: AiNativeShellProps) {
       <header className="an-header">
         <div className="an-header-row1">
           <span style={{ flex: "none", display: "flex", alignItems: "center", gap: 8 }}>
-            <Link to={AI_NATIVE_ROOT} style={{ fontSize: 11 }}>
+            <ResolveLink target="ai_native_loop" targetRef={null} style={{ fontSize: 11 }} /* S12-P4A: through navigation.resolve */>
               Loop Map
-            </Link>
+            </ResolveLink>
             <span className="an-faint" aria-hidden="true">
               /
             </span>
@@ -336,9 +342,15 @@ export function AiNativeShell(props: AiNativeShellProps) {
                   {step.n} {step.label}
                 </span>
               ) : stepPath(step, sessionId) ? (
-                <Link key={step.n} className="an-step" to={stepPath(step, sessionId) as string} title={sessionId ? `${step.title} · this session` : step.title} /* S11-A1 */>
+                <ResolveLink
+                  key={step.n}
+                  className="an-step"
+                  target={(sessionId ? STEP_TARGETS[step.n] : COLD_STEP_TARGETS[step.n]) as NavigationTargetKey}
+                  targetRef={sessionId}
+                  title={sessionId ? `${step.title} · this session` : step.title} /* S11-A1 · S12-P4A: through navigation.resolve */
+                >
                   {step.n} {step.label}
-                </Link>
+                </ResolveLink>
               ) : (
                 // S9-F12 (PV13 r1): 01 / 02 / 05 exist but have no cold entry; they open from a session.
                 <span key={step.n} className="an-step off" title={`${step.title} · opens from a session`}>
@@ -361,12 +373,23 @@ export function AiNativeShell(props: AiNativeShellProps) {
             {props.selectedWork}
           </span>
           {props.headerCta ?? null}
+          <SettingsButton /* S12-P4B (QF-BE-12): the reader's own preferences */ />
         </div>
         <div className="an-header-row2">
-          <span className="an-identity-head">{props.identityHead}</span>
-          <span className="an-identity-rest" title={`${props.identityHead} ${props.identityRest}`}>
-            {props.identityRest}
-          </span>
+          {/* S12-P4A (QF-SH-23): the identity bar opens the source picker (what the session pins, Pick a source on 02, Refine on 03, Alpha Import). */}
+          <LibraryButton
+            label={`Switch source · ${props.identityHead}`}
+            pins={snapshot?.context.pinned_refs ?? []}
+            sessionId={sessionId}
+            className="an-identity-btn"
+            title={`${props.identityHead} ${props.identityRest} · opens the source picker · nothing changes until you pick there`}
+            content={
+              <>
+                <span className="an-identity-head">{props.identityHead}</span>
+                <span className="an-identity-rest">{props.identityRest}</span>
+              </>
+            }
+          />
           {props.routeChip}
         </div>
       </header>

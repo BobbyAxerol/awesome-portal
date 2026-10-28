@@ -26,6 +26,7 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react";
+import { rangeStartIndex, useOptionalPreferences } from "../state/preferences"; // S12-P4B (QF-BE-12): chart_view preferences
 
 import { FIXTURE_BADGE } from "../state/writeIndicator";
 import type { ChartAdapter, ChartGap, ChartHandlers, ChartLayer, ChartPane, ChartScene } from "./chartScene";
@@ -97,6 +98,55 @@ function paneExtremes(layers: readonly ChartLayer[]): Extremes | null {
   return best;
 }
 
+// S12-P4A (QF-SH-27, A2 §9.9): display-only view controls — a visible window of the slot axis (zoom / pan / Go to date)
+// and the market pane's scale (price / % / log). Nothing is recomputed: bars are re-placed, printed values stay verbatim.
+export type ScaleMode = "PRICE" | "PERCENT" | "LOG";
+/** The smallest window a zoom keeps (bars). */
+export const MIN_VIEW_BARS = 8;
+export const LOG_NEEDS_POSITIVE = "log scale needs every drawn value above 0 · price scale kept";
+
+/** The first drawn close of the market pane (the % base) — the source's own value. */
+function firstClose(layers: readonly ChartLayer[]): number | null {
+  for (const layer of layers) for (const bar of layer.bars ?? []) return placement(bar.close);
+  return null;
+}
+
+/** A monotonic placement transform for the market pane, or null for the price scale (or when the mode cannot apply). */
+export function scaleTransform(mode: ScaleMode, layers: readonly ChartLayer[]): ((value: number) => number) | null {
+  if (mode === "PRICE") return null;
+  if (mode === "PERCENT") {
+    const base = firstClose(layers);
+    return base !== null && base > 0 ? (value: number) => (value / base - 1) * 100 : null;
+  }
+  return logApplies(layers) ? (value: number) => Math.log(value) : null;
+}
+
+/** Log placement applies only when every drawn low is above 0. */
+export function logApplies(layers: readonly ChartLayer[]): boolean {
+  const extremes = paneExtremes(layers);
+  return extremes !== null && extremes.low > 0;
+}
+
+/** The layers cut to the visible window (rows outside it are not drawn; nothing else changes). */
+function windowed(layers: readonly ChartLayer[], first: number, last: number): ChartLayer[] {
+  const inside = (row: { anchor_utc_ms: number }) => row.anchor_utc_ms >= first && row.anchor_utc_ms <= last;
+  return layers.map((layer) => ({
+    ...layer,
+    ...(layer.bars ? { bars: layer.bars.filter(inside) } : {}),
+    ...(layer.points ? { points: layer.points.filter(inside) } : {}),
+    ...(layer.annotations ? { annotations: layer.annotations.filter(inside) } : {}),
+  }));
+}
+
+/** `YYYY-MM-DD` or `YYYY-MM-DDTHH:MMZ` (UTC) → epoch ms, else null. */
+export function parseGoToDate(text: string): number | null {
+  const value = text.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})Z?)?$/.exec(value);
+  if (!match) return null;
+  const at = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4] ?? 0), Number(match[5] ?? 0));
+  return Number.isFinite(at) ? at : null;
+}
+
 interface PaneProps {
   pane: ChartPane;
   layers: ChartLayer[];
@@ -107,27 +157,40 @@ interface PaneProps {
   positions: Map<number, number>;
   anchors: number[];
   draft: { from: number; to: number } | null;
+  /** S12-P4A: every axis anchor (global positions); `anchors` holds the visible ones only. */
+  allAnchors: number[];
   onEnter: (position: number) => void;
   onDown: (position: number) => void;
   onUp: (position: number) => void;
   /** S4-A1 F-05a: the fitted height of this pane (null = the scene's nominal height). */
   fitHeight: number | null;
+  /** S12-P4A (QF-SH-27): the market pane's display scale (placement only; printed values stay verbatim). */
+  scale: ScaleMode;
 }
 
-function Pane({ pane, layers, scene, axis, gaps, hatchId, positions, anchors, draft, onEnter, onDown, onUp, fitHeight }: PaneProps) {
+function Pane({ pane, layers, scene, axis, gaps, hatchId, positions, anchors, allAnchors, draft, onEnter, onDown, onUp, fitHeight, scale }: PaneProps) {
   const height = fitHeight ?? pane.height_px;
   const visible = layers.filter((layer) => !layer.hidden);
   const extremes = paneExtremes(visible);
-  const y = extremes ? valueScale(extremes.low, extremes.high, height) : null;
   const market = pane.pane_id === MARKET_PANE_ID;
-  const cursorAnchor = scene.cursor.index === null ? null : (anchors[scene.cursor.index] ?? null);
+  /* S12-P4A (QF-SH-27): % and log re-place the market pane only (a formula / non-price pane keeps its own scale). */
+  const transform = market ? scaleTransform(scale, visible) : null;
+  const y = extremes
+    ? transform
+      ? (() => {
+          const base = valueScale(transform(extremes.low), transform(extremes.high), height);
+          return (value: number) => base(transform(value));
+        })()
+      : valueScale(extremes.low, extremes.high, height)
+    : null;
+  const cursorAnchor = scene.cursor.index === null ? null : (allAnchors[scene.cursor.index] ?? null);
   const previews = layers.filter((layer) => layer.kind === "TARGET_PREVIEW");
   const running = layers.find((layer) => layer.display_status === "RUNNING_LAST_GOOD");
   const stale = layers.find((layer) => layer.display_status === "STALE");
   const selection = scene.selection ? rangeBand(scene.selection, axis) : null;
   const draftBand =
-    draft && anchors[draft.from] !== undefined && anchors[draft.to] !== undefined
-      ? rangeBand({ start_inclusive_utc_ms: anchors[Math.min(draft.from, draft.to)], end_exclusive_utc_ms: anchors[Math.max(draft.from, draft.to)] + axis.interval }, axis)
+    draft && allAnchors[draft.from] !== undefined && allAnchors[draft.to] !== undefined
+      ? rangeBand({ start_inclusive_utc_ms: allAnchors[Math.min(draft.from, draft.to)], end_exclusive_utc_ms: allAnchors[Math.max(draft.from, draft.to)] + axis.interval }, axis)
       : null;
   return (
     <div className="an-cs-pane" data-chart-pane={pane.pane_id}>
@@ -237,6 +300,24 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
   const hatchId = `an-cs-hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [pressed, setPressed] = useState<number | null>(null);
   const [keyAnchor, setKeyAnchor] = useState<number | null>(null);
+  // S12-P4A (QF-SH-27): the visible window (indices into the axis; null = all bars) and the market pane's display scale.
+  const [view, setView] = useState<{ from: number; to: number } | null>(null);
+  const [scale, setScale] = useState<ScaleMode>("PRICE");
+  const [goTo, setGoTo] = useState("");
+  const [goToNote, setGoToNote] = useState<string | null>(null);
+  // S12-P4B (QF-BE-12, DX-P4B-05): the reader's chart_view preference sets the initial window and market scale once per mount;
+  // any click on the view bar is the reader's own choice from then on. Display only: nothing is read, pinned or recomputed.
+  const chartView = useOptionalPreferences()?.preferences?.values.chart_view ?? null;
+  const touched = useRef(false);
+  const [preferenceNote, setPreferenceNote] = useState<string | null>(null);
+  const userView = (next: { from: number; to: number } | null) => {
+    touched.current = true;
+    setView(next);
+  };
+  const userScale = (next: ScaleMode) => {
+    touched.current = true;
+    setScale(next);
+  };
   // S4-A1 F-05a: the plot region's measured height; the panes fit it (fixed 240 / 110 clipped at 1280 / 1440, PV8).
   const plotRef = useRef<HTMLDivElement | null>(null);
   const [plotPx, setPlotPx] = useState<number | null>(null);
@@ -261,6 +342,33 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
     element.querySelectorAll<HTMLElement>(".an-cs-pane-head").forEach((head) => observer.observe(head));
     return () => observer.disconnect();
   }, [scene.scene_revision]);
+  // S12-P4B (QF-BE-12): apply chart_view once, when the preference has answered and the reader has not touched the view bar.
+  const preferredRange = chartView?.default_range ?? null;
+  const preferredScale = chartView?.price_scale ?? null;
+  const sceneAnchors = sceneAxis(scene).map((entry) => entry.anchor_utc_ms);
+  const lastAnchor = sceneAnchors.length > 0 ? sceneAnchors[sceneAnchors.length - 1] : null;
+  const marketLogOk = logApplies(scene.layers.filter((layer) => layer.pane_id === MARKET_PANE_ID && !layer.hidden));
+  useEffect(() => {
+    if (touched.current || chartView === null) return;
+    const notes: string[] = [];
+    const start = rangeStartIndex(sceneAnchors, preferredRange);
+    if (start !== null) {
+      const from = Math.max(0, Math.min(start, sceneAnchors.length - MIN_VIEW_BARS));
+      setView({ from, to: sceneAnchors.length - 1 });
+      notes.push(`range ${preferredRange}`);
+    } else if (preferredRange !== null) {
+      setView(null);
+      notes.push(`range ${preferredRange} · all bars shown`);
+    }
+    if (preferredScale === "LOG") {
+      setScale(marketLogOk ? "LOG" : "PRICE");
+      notes.push(marketLogOk ? "scale log" : `scale log · ${LOG_NEEDS_POSITIVE}`);
+    } else if (preferredScale === "LINEAR") {
+      setScale("PRICE");
+      notes.push("scale price");
+    }
+    setPreferenceNote(notes.length > 0 ? `from your preferences · ${notes.join(" · ")}` : null);
+  }, [chartView, preferredRange, preferredScale, lastAnchor, sceneAnchors.length, marketLogOk]);
   const fit = plotPx === null ? null : fitPaneHeights(scene.panes, plotPx, chromePx);
   // end S4-A1 F-05a
   const axisEntries = sceneAxis(scene);
@@ -289,8 +397,45 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
       </div>
     );
   }
-  const axis = slotAxis(span.first, span.last, interval);
-  const gaps = allGaps(scene.layers);
+  /* S12-P4A (QF-SH-27): a window past the scene (a new, shorter scene) falls back to all bars. */
+  const win = view !== null && view.to < count && view.from >= 0 && view.from < view.to ? view : null;
+  const firstShown = win ? anchors[win.from] : span.first;
+  const lastShown = win ? anchors[win.to] : span.last;
+  const axis = slotAxis(firstShown, lastShown, interval);
+  const shownLayers = win ? windowed(scene.layers, firstShown, lastShown) : scene.layers;
+  const shownAnchors = win ? anchors.slice(win.from, win.to + 1) : anchors;
+  const gaps = allGaps(scene.layers).filter((gap) => gap.start_inclusive_utc_ms <= lastShown);
+  const width = win ? win.to - win.from + 1 : count;
+  const center = cursor !== null && cursor >= (win?.from ?? 0) && cursor <= (win?.to ?? count - 1) ? cursor : Math.floor(((win?.from ?? 0) + (win?.to ?? count - 1)) / 2);
+  const windowAround = (middle: number, size: number) => {
+    const span2 = Math.max(MIN_VIEW_BARS, Math.min(count, size));
+    if (span2 >= count) return null;
+    const from = Math.max(0, Math.min(count - span2, middle - Math.floor(span2 / 2)));
+    return { from, to: from + span2 - 1 };
+  };
+  const pan = (direction: -1 | 1) => {
+    if (win === null) return;
+    const step = Math.max(1, Math.floor(width / 4));
+    const from = Math.max(0, Math.min(count - width, win.from + direction * step));
+    userView({ from, to: from + width - 1 });
+  };
+  const marketLayers = shownLayers.filter((layer) => layer.pane_id === MARKET_PANE_ID && !layer.hidden);
+  const logBlocked = !logApplies(marketLayers);
+  const goToDate = () => {
+    const at = parseGoToDate(goTo);
+    if (at === null) {
+      setGoToNote("a UTC date · YYYY-MM-DD or YYYY-MM-DDTHH:MMZ");
+      return;
+    }
+    const index = anchors.findIndex((anchor) => anchor >= at);
+    if (index < 0) {
+      setGoToNote("after the last bar of this scene · nothing moved");
+      return;
+    }
+    setGoToNote(null);
+    userView(windowAround(index, width));
+    handlers.onCursor(index);
+  };
   const draft = pressed !== null && cursor !== null && cursor !== pressed ? { from: pressed, to: cursor } : null;
 
   return (
@@ -304,6 +449,68 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
           </pattern>
         </defs>
       </svg>
+      {/* S12-P4A (QF-SH-27): display-only view bar — zoom, pan, Go to date (UTC) and the market pane's scale; nothing is read or pinned. */}
+      <div className="an-cs-viewbar mono" role="group" aria-label="Chart view" data-chart-viewbar>
+        <button type="button" className="an-btn quiet mono" disabled={count <= MIN_VIEW_BARS || width <= MIN_VIEW_BARS} title={count <= MIN_VIEW_BARS || width <= MIN_VIEW_BARS ? `at most ${MIN_VIEW_BARS} bars shown · nothing to zoom` : "shows half as many bars around the cursor · display only"} onClick={() => userView(windowAround(center, Math.floor(width / 2)))}>
+          zoom in
+        </button>
+        <button type="button" className="an-btn quiet mono" disabled={win === null} title={win === null ? "all bars shown" : "shows twice as many bars · display only"} onClick={() => userView(windowAround(center, width * 2))}>
+          zoom out
+        </button>
+        <button type="button" className="an-btn quiet mono" disabled={win === null || win.from === 0} title={win === null ? "all bars shown" : win.from === 0 ? LOCAL_DISABLED_REASON.firstBar : "moves the window earlier · display only"} onClick={() => pan(-1)}>
+          earlier
+        </button>
+        <button type="button" className="an-btn quiet mono" disabled={win === null || win.to === count - 1} title={win === null ? "all bars shown" : win.to === count - 1 ? LOCAL_DISABLED_REASON.lastBar : "moves the window later · display only"} onClick={() => pan(1)}>
+          later
+        </button>
+        <button type="button" className="an-btn quiet mono" disabled={win === null} title={win === null ? "all bars shown" : "shows every bar again"} onClick={() => userView(null)}>
+          all bars
+        </button>
+        <span className="an-cs-view-shown" data-view-shown>
+          {win ? `bars ${win.from + 1}–${win.to + 1} of ${count}` : `all ${count} bars`}
+        </span>
+        <form
+          className="an-cs-goto"
+          aria-label="Go to date"
+          onSubmit={(event) => {
+            event.preventDefault();
+            goToDate();
+          }}
+        >
+          <label>
+            <span className="an-sr">Go to date (UTC)</span>
+            <input type="text" className="mono" value={goTo} placeholder="YYYY-MM-DD" aria-label="Go to date (UTC)" onChange={(event) => setGoTo(event.target.value)} />
+          </label>
+          <button type="submit" className="an-btn quiet mono">
+            Go to date
+          </button>
+        </form>
+        <span className="an-seg" role="group" aria-label="Price scale">
+          {(["PRICE", "PERCENT", "LOG"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className="an-btn quiet mono"
+              aria-pressed={scale === mode}
+              disabled={mode === "LOG" && logBlocked && scale !== "LOG"}
+              title={mode === "LOG" && logBlocked ? LOG_NEEDS_POSITIVE : `${mode === "PRICE" ? "price" : mode === "PERCENT" ? "% from the first close shown" : "log"} placement of the market pane · values printed verbatim`}
+              onClick={() => userScale(mode)}
+            >
+              {mode === "PRICE" ? "price" : mode === "PERCENT" ? "%" : "log"}
+            </button>
+          ))}
+        </span>
+        {preferenceNote ? (
+          <span className="mono an-note" data-chart-preference>
+            {preferenceNote}
+          </span>
+        ) : null}
+        {goToNote ? (
+          <span className="an-reason mono" role="status" data-goto-note>
+            Go to date · {goToNote}
+          </span>
+        ) : null}
+      </div>
       <div
         className="an-cs-plot"
         role="img"
@@ -317,15 +524,17 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
           <Pane
             key={pane.pane_id}
             pane={pane}
-            layers={scene.layers.filter((layer) => layer.pane_id === pane.pane_id)}
+            layers={shownLayers.filter((layer) => layer.pane_id === pane.pane_id)}
             scene={scene}
             axis={axis}
             gaps={gaps}
             hatchId={hatchId}
             positions={positions}
-            anchors={anchors}
+            anchors={shownAnchors}
+            allAnchors={anchors}
             draft={draft}
             fitHeight={fit?.heights[pane.pane_id] ?? null}
+            scale={scale}
             onEnter={(position) => handlers.onCursor(position)}
             onDown={(position) => setPressed(position)}
             onUp={(position) => {

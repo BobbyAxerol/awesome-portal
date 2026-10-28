@@ -30,7 +30,7 @@ import { NAVIGATION_TARGETS, sessionPath } from "../routes";
 import { CHECK_READING, CheckCandidateRow, checkLine } from "../screens/CheckCandidate";
 import { BaselineDrawer } from "../screens/BaselineCompare";
 import { BriefCard } from "../screens/BriefCard";
-import { START_ACTION_REASONS, START_PRECONDITIONS } from "../screens/StartResearch";
+import { START_ACTION_REASONS } from "../screens/StartResearch";
 import { EvaluationScopeBanner } from "../shell/ScopeBanner";
 import { reasonText } from "../state/axes";
 import { useSessionBrief } from "../state/brief";
@@ -143,7 +143,8 @@ describe("S11-F2 · 01 Actions from the server's affordances (C-M2)", () => {
     expect(reasonLine(pop, "Quick QuantBT probe")).toBeNull();
     expect(reasonLine(pop, "Send to full verification")).toBeNull();
     expect(reasonLine(pop, "Run this batch")).toBe(`Run this batch · ${reasonText("AI_NATIVE_REASON_NOTHING_REMAINING")}`);
-    expect(reasonLine(pop, "Test this claim")).toBe(`Test this claim · ${START_PRECONDITIONS.test}`);
+    // S12-P4A (QF-01-11): with a session and an enabled prepare row, Test this claim opens 02 Write (no always-disabled row).
+    expect(reasonLine(pop, "Test this claim")).toBeNull();
     // No row published for drafts.create / observations.create / the counterexample action: the fixed reasons stay.
     expect(reasonLine(pop, "Keep this, try another direction")).toBe(`Keep this, try another direction · ${START_ACTION_REASONS.keep}`);
     expect(reasonLine(pop, "Save lesson")).toBe(`Save lesson · ${START_ACTION_REASONS.lesson}`);

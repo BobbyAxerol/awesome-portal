@@ -84,6 +84,8 @@ interface Server {
   createConsent: () => Answer;
   revoke: () => Answer;
   preference: () => Answer;
+  /** S12-P4B: the reader's own preferences read (`GET preferences`); absent = 404. */
+  userPreferences?: unknown;
 }
 let server: Server;
 
@@ -107,6 +109,7 @@ function serve(patch: Partial<Server> = {}) {
       const method = (init?.method ?? "GET").toUpperCase();
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
       calls.push({ url, method, body });
+      if (url === `${API}/preferences`) return server.userPreferences ? json(200, server.userPreferences) : json(404, { error: { code: "NOT_FOUND", message: "no route" }, request_id: "r" }); // S12-P4B
       if (url.startsWith(`${API}/provider/capabilities`)) return json(200, server.capabilities);
       if (url.includes("/revoke") && method === "POST") return server.revoke();
       if (url.startsWith(`${API}/provider/consents`) && method === "POST") return server.createConsent();
@@ -451,6 +454,40 @@ describe("S8 Switch provider", () => {
     fireEvent.click(document.querySelector<HTMLButtonElement>("[data-switch-go]")!);
     await waitFor(() => expect(document.querySelector("[data-switch-refusal]")?.textContent).toContain(`not switched · ${AI_NATIVE_COPY.taskBusy}`));
     expect(document.querySelector("[data-switch-recorded]")).toBeNull();
+  });
+});
+
+/* --------------------------------------------- S12-P4B model profile pre-fill (QF-BE-12) */
+
+describe("S12-P4B · the saved default model profile is only a pre-fill", () => {
+  const unbound = (): SessionSnapshot => ({ ...TWO_SNAPSHOT, axes: { ...TWO_SNAPSHOT.axes, provider: { ...TWO_SNAPSHOT.axes.provider!, model_profile_ref: null } } }) as SessionSnapshot;
+  const userPreferences = (state: string, reason: string | null) => ({
+    schema_version: "ai_native.user_preferences.v1", user_id: "u", seq: 1,
+    values: { layout: { context_panel: null, details_drawer: null, landing: null }, chart_view: { default_range: null, price_scale: null, volume_pane: null }, model_profile_ref: PROFILE_B, budget_defaults: { analysis_cpu_ms: null, analysis_wall_ms: null, analysis_max_bars: null, batch_max_nodes: null }, display: { theme: null, density: null, time_zone: null, language: null } },
+    model_profile: { ref: PROFILE_B, state, reason },
+    budget_limits: { analysis_cpu_ms: 30000, analysis_wall_ms: 60000, analysis_max_bars: 8192, batch_max_nodes: 9 },
+    budget_effective: { analysis_cpu_ms: null, analysis_wall_ms: null, analysis_max_bars: null, batch_max_nodes: null },
+    budget_clamped: [], grants: "NONE", updated_at_utc_ms: 1, etag: "\"p\"", as_of_utc_ms: 1,
+  });
+
+  it("ADMITTED and listed: the switch opens pre-filled with the saved ref and posts nothing until Confirm", async () => {
+    serve({ snapshot: () => json(200, unbound()), capabilities: capabilitiesOf("capabilities-two-admitted"), activity: { ...activityOf(), session_id: TSID, items: [] }, userPreferences: userPreferences("ADMITTED", null) });
+    await openSession(TSID);
+    await openContext();
+    await waitFor(() => expect(document.querySelector("[data-switch-prefill]")?.textContent).toBe(`pre-filled from your preferences · ${PROFILE_B} · nothing switches until you confirm`));
+    expect(screen.getByText(`Next turns use ${PROFILE_B}; it needs its own egress consent`)).toBeTruthy();
+    expect(posts(`/sessions/${TSID}/provider`)).toHaveLength(0);
+    fireEvent.click(document.querySelector<HTMLButtonElement>("[data-switch-go]")!);
+    await waitFor(() => expect(posts(`/sessions/${TSID}/provider`)).toHaveLength(1));
+    expect(posts(`/sessions/${TSID}/provider`)[0].body).toMatchObject({ model_profile_ref: PROFILE_B });
+  });
+
+  it("NOT_ADMITTED: the saved ref is shown with its reason and never pre-selected", async () => {
+    serve({ snapshot: () => json(200, unbound()), capabilities: capabilitiesOf("capabilities-two-admitted"), activity: { ...activityOf(), session_id: TSID, items: [] }, userPreferences: userPreferences("NOT_ADMITTED", "NOT_IN_ADMITTED_PROFILES") });
+    await openSession(TSID);
+    await openContext();
+    await waitFor(() => expect(document.querySelector("[data-switch-prefill]")?.textContent).toBe(`your default model profile ${PROFILE_B} · NOT_ADMITTED · NOT_IN_ADMITTED_PROFILES · not pre-filled`));
+    expect(document.querySelector("[data-switch-confirm]")).toBeNull();
   });
 });
 

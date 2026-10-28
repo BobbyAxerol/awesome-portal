@@ -19,6 +19,7 @@ import { AiNativeModule } from "../AiNativeModule";
 import type { AiNativeEvent, AiNativeDraftRevision, AiNativePreview } from "../api/types";
 import { applyPresentation, buildScene } from "../chart/scene";
 import { belongsToScope } from "../api/queryKeys";
+import { findAffordance } from "../api/actionDispatcher"; // S12-P4A
 import { draftKeys, liveChanges, pathAView, previewFacts, previewLiveSubjects, reconcilePreviews, APPLY_REASON_APPLIED, APPLY_REASON_NONE, APPLY_REASON_RESTORED, STALE_TEXT } from "../state/drafts";
 import { fitPaneHeights, plotRoomOf, PANE_GAP_PX, PANE_HEAD_PX } from "../chart/fit";
 import type { LiveSubject } from "../state/drafts";
@@ -185,8 +186,9 @@ describe("Path A selector (RV45-01)", () => {
       previewDocs: docs,
       interactionPending: false,
       applying: false,
-      applyAffordance: null,
-      previewAffordance: null,
+      // S12-P4A: the fixture's published rows (an absent affordance is disabled, never enabled; s12P4a02 covers the absent case)
+      applyAffordance: findAffordance(proposal.snapshot.available_actions, "proposal.apply"),
+      previewAffordance: findAffordance(proposal.snapshot.available_actions, "preview.request"),
       marketPinned: true,
     });
     expect(view.apply).toEqual({ enabled: true, reason: null, title: `proposal.apply · ${PP} on base ${DR(1)} · one checkpoint for source and plot refs · not registered` });

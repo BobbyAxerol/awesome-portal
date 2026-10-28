@@ -100,7 +100,7 @@ export function EvaluationScopeBanner({ actor, workspaceKey, sessionId, announce
           {SWITCH_RETRO}
         </button>
       ) : (
-        <AbsentAction label={SWITCH_RETRO} reason={state.reason ?? "not offered"} does={SWITCH_RETRO_TITLE} variant="quiet" />
+        <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={SWITCH_RETRO} reason={state.reason ?? "not offered"} does={SWITCH_RETRO_TITLE} variant="quiet" />
       )}
       {open ? (
         <Drawer label={SWITCH_RETRO} title={`${SWITCH_RETRO} · revision ${scope.seq + 1}`} onClose={() => setOpen(false)}>

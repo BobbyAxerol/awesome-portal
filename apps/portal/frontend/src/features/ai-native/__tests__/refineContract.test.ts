@@ -13,16 +13,14 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { loadControlApiContract, type SchemaModule } from "./controlApiContracts";
+
 // Loaded dynamically: the control-api schemas resolve zod from control-api's own
 // node_modules. A frontend-only checkout without them skips this block (reported
 // as skipped, never as passed) instead of failing the lane (DX-107).
-type Authoring = typeof import("../../../../../../control-api/src/ai-native/authoring/authoring.contract");
-let authoring: Authoring | null = null;
-try {
-  authoring = await import("../../../../../../control-api/src/ai-native/authoring/authoring.contract");
-} catch {
-  authoring = null;
-}
+// S12-P4A: no static control-api reference (the portal-web `tsc -b` has no control-api); see controlApiContracts.ts.
+type Authoring = SchemaModule;
+const authoring: Authoring | null = await loadControlApiContract("authoring/authoring.contract");
 const A = authoring as Authoring;
 
 import { DFT, DR, MKT, pathAFixture, r3Parity, r3ParityList, r3Registration, r3Sources, r3Validation, R3_VAL, S4_SOURCE_CANDIDATE, sha } from "./fixtures";
@@ -42,7 +40,7 @@ describe.skipIf(authoring === null)("screen 03 fixtures follow the S4-B2 authori
   it("keeps the upstream gate order, SKIPPED and the quarantine code verbatim", () => {
     const gates = r3Validation("FAIL").upstream_gates!;
     expect(gates.gates.map((gate) => gate.state)).toEqual(["PASS", "FAIL", "SKIPPED", "SKIPPED", "SKIPPED", "SKIPPED", "SKIPPED"]);
-    const parsed = A.AiNativeUpstreamGatesSchema.parse(gates);
+    const parsed = A.AiNativeUpstreamGatesSchema.parse(gates) as typeof gates;
     expect(parsed.gates[1]).toMatchObject({ n: 2, name: "entrypoint-importable", quarantine_code: "QUARANTINED_ENTRYPOINT" });
   });
 

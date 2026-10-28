@@ -485,3 +485,18 @@ export type AiNativeValidationLatest = S["AiNativeValidationLatest"];
 /** B4 BR-101: usage totals by an existing capability (WORKSPACE only for a Portal ADMIN; else own totals with a typed reason). */
 export type AiNativeUsageTotals = S["AiNativeUsageTotals"];
 // end S11-A1
+// S12-P4B · aliases for the S12-P2A / P2B contracts the browser now consumes.
+/** QF-SH-13: cancel an open question card at the revision read; the answer is the CANCELLED card and its STOPPED task. */
+export type InteractionCancelRequest = S["InteractionCancelRequest"];
+export type InteractionCancelResult = S["InteractionCancelResult"];
+/** QF-00-07: the Loop Map's counts of the reader's own rows (scope ACTOR); a flag-off part is null and named in `absent`. */
+export type AiNativeLoopSummary = S["AiNativeLoopSummary"];
+export type AiNativeLoopSummaryPart = S["AiNativeLoopSummaryPart"];
+/** QF-04-14: consent / execution / runner presence of a consented continuation and the driver the page follows. */
+export type AiNativeBatchRunnerStatus = S["AiNativeBatchRunnerStatus"];
+/** QF-BE-12: the reader's own preferences (display and defaults only; never a grant). */
+export type AiNativeUserPreferences = S["AiNativeUserPreferences"];
+export type AiNativeUserPreferenceValues = S["AiNativeUserPreferenceValues"];
+export type AiNativeUserPreferencesSaveRequest = S["AiNativeUserPreferencesSaveRequest"];
+export type AiNativeUserPreferencesSaveResult = S["AiNativeUserPreferencesSaveResult"];
+// end S12-P4B

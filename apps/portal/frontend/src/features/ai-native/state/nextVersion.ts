@@ -96,7 +96,12 @@ export const NO_NEW_QUESTION = "no new question";
 export const RUN_FIRST = "run first · no published results to search against";
 export const NO_OPEN_PLAN = "no open plan";
 export const NEEDS_REGISTERED = "needs a registered version";
-export const KEEP_TITLE = "pins the invariants · opens an unexecuted branch · run bytes untouched";
+/**
+ * S12-P4A (QF-06-15, DX proposal): the words say exactly what the handler does — a child draft of the exact parent (`drafts.create`);
+ * no invariant is pinned by this row and no branch is opened (Branch is its own control). Was: "pins the invariants · opens an
+ * unexecuted branch", which the handler never did.
+ */
+export const KEEP_TITLE = "creates a child draft from the exact parent · nothing executed · run bytes untouched · invariants are not pinned here · a branch is the Branch control";
 
 /* `[SUY RA]` words of states the hi-fi does not draw. */
 export const CREATE_CHILD = "Create child draft";
@@ -119,6 +124,18 @@ export const CORE_IDEA_ABSENT = "NOT_RECORDED · BR-84";
 export const ANALYZE_REASON = "analysis.execute runs on 02 Write · not on this screen";
 export const COMPARE_REASON = "compare reads two runs · 05 Read Results";
 export const SAVE_LESSON_REASON = "Save lesson records on 05 Read Results";
+/* S12-P4A (QF-06-16, DX proposal): each 06 composer row runs here or opens the focus where it runs, carrying the session. */
+export const ANALYZE_OPENS = "opens 02 Write on this session · analysis.execute runs there · no alpha needed";
+export const COUNTER_OPENS = "opens 02 Write on this session · market.find_episodes runs from a finished episode analysis there";
+export const COMPARE_OPENS = "opens 05 Read on this session · Compare with baseline and Open in Compare read there";
+export const BATCH_OPENS = "opens 04 Verify on this session · Run the rest sends one node per click there";
+export const LESSON_OPENS = "opens 05 Read on this session · Save lesson records an observation with its refs there";
+export const PROBE_TITLE = "experiments.prepare · a probe of the registered version · opens 04 Verify bound";
+export const NO_SESSION_ROUTE = "no session yet · ask first";
+/** S12-P4A (QF-06-03): an absent drafts.create row is not an offer. */
+export const DRAFTS_NOT_OFFERED = "drafts.create is not offered in this session";
+/** S12-P4A (QF-06-11): back to the newer page of capsules (the cursor stack; each page is the server's answer). */
+export const CAPSULES_NEWER = "Newer capsules";
 export const PREPARING = "preparing · one experiment per click";
 // S7-A-F1 B5: the capsule flag's own sentence (`AI_NATIVE_REASON_FLAG_OFF` reads "AI Native is switched off" while AI Native is on).
 export const CAPSULES_OFF = "capsules are not enabled here";
@@ -145,8 +162,9 @@ export function testClaimTitle(versionId: string): string {
   return `experiments.prepare · opens 04 Verify with ${versionId} bound`;
 }
 
+/** S12-P4A (QF-06-15): `Send to full verification` opens New Run bound to the registered version (navigation.resolve · new_run); it submits nothing. */
 export function fullVerificationTitle(versionId: string): string {
-  return `experiments.prepare · opens 04 Verify with ${versionId} bound · protocol reviewed by you`;
+  return `navigation.resolve · new_run · opens New Run bound to ${versionId} · protocol reviewed by you · nothing submitted`;
 }
 
 export function exportTitle(alphaId: string): string {
@@ -504,7 +522,12 @@ export function compactionLine(page: AiNativeCompactionPage): { text: string; ab
 /** S11-B4 (BR-85): the Branch control (a Portal action of a person; never a model tool). */
 export const BRANCH = "Branch";
 export const BRANCH_GO = "Create branch";
-export const BRANCH_TITLE = "a new session from the last settled turn · pins carried, re-checked for you · exposure carried, never reset · no QuantBT run";
+/**
+ * S12-P4A (QF-06-13, A2 §9.8): what branches.create does server-side (branches.service): a new session from the last settled turn;
+ * that turn's pins are copied once into the child's first context and re-checked for you (deliberate inheritance); the parent's later
+ * pins, cursor and picks are not; exposure is carried, never reset. Was: "pins carried", which read as following the parent.
+ */
+export const BRANCH_TITLE = "a new session from the last settled turn · that turn's pins copied once and re-checked for you · the parent's later pins, cursor and picks are not carried · exposure carried, never reset · no QuantBT run";
 export const BRANCH_LEAD = "the parent stays as it is · the branch starts from its last settled turn · no turn text is copied";
 export const BRANCH_REASON_LABEL = "reason · optional";
 /** S11-B4 (BR-112): the evaluation scope line and its explicit switch. */

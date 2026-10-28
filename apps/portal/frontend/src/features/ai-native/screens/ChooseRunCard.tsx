@@ -79,7 +79,10 @@ export function ChooseRunCard({
   pinBlockedReason,
   pending,
   onPin,
+  pinLabel = "Pin run",
 }: {
+  /** S12-P4A (QF-00-03): the row button's word (00 Discuss a run says `Discuss`). */
+  pinLabel?: string;
   /** The session's workspace (snapshot); null before a session: the server's session default. */
   workspaceId: string | null;
   /** The RUN ref the session snapshot holds now. */
@@ -108,6 +111,7 @@ export function ChooseRunCard({
           reasonId={reasonId}
           pending={pending}
           onPin={onPin}
+          pinLabel={pinLabel}
         />
       ))}
       {more ? <span className="mono an-note an-run-more">first {RUN_PICK_LIMIT} runs · the Run Library lists the rest</span> : null}
@@ -159,7 +163,9 @@ function RunRow({
   reasonId,
   pending,
   onPin,
+  pinLabel,
 }: {
+  pinLabel: string;
   item: RunLibraryItem;
   pinned: boolean;
   blockedReason: string | null;
@@ -187,7 +193,7 @@ function RunRow({
           type="button"
           className={`an-btn quiet ${pinned ? "on" : ""}`.trim()}
           style={{ padding: "1px 6px", fontSize: 10.5 }}
-          aria-label={pinned ? `Run ${item.run_id} pinned` : `Pin run ${item.run_id}`}
+          aria-label={pinned ? `Run ${item.run_id} pinned` : `${pinLabel} ${item.run_id}`}
           aria-pressed={pinned}
           aria-describedby={!pinned && blockedReason ? reasonId : undefined}
           /* `disabled` only for a real block: a pending pin keeps the button focusable (Chrome drops focus from a disabled element, PV5 BUG-4). */
@@ -199,7 +205,7 @@ function RunRow({
             : "pins this run to the context the next turn reads · unpins the previous run"}
           onClick={pinned || pending ? undefined : () => onPin(item.run_id)}
         >
-          {pinned ? "Pinned" : "Pin run"}
+          {pinned ? "Pinned" : pinLabel}
         </button>
       </span>
     </div>

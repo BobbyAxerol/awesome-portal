@@ -19,11 +19,11 @@
  * methodology claims were checked: the slice does not read them.
  */
 
-import { Link } from "react-router-dom";
 
 import type { AiNativeEvidenceCard, EvidenceSourceKind } from "../api/types";
 import type { ChipTone } from "../state/axes";
 import { StateNotice } from "../shell/StateNotice";
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A (QF-SH-38)
 
 /** Shown in place of a value the evidence read did not publish. */
 export const NOT_PUBLISHED = "not published";
@@ -88,9 +88,10 @@ export function EvidenceCard({ card }: { card: AiNativeEvidenceCard }) {
         <Row k="read at" v={timestampText(card.read_at_utc_ms)} absent={NOT_PUBLISHED} />
       </div>
       <div className="af">
-        <Link className="an-btn" to={card.open_path} title={`open the Evidence Hub of ${card.run_id}`}>
+        {/* S12-P4A (QF-SH-38): the route comes from the allowlisted builder for the card's run id, never from the server's `open_path` string; the click goes through navigation.resolve. */}
+        <ResolveLink className="an-btn" target="evidence_hub" targetRef={card.run_id} title={`open the Evidence Hub of ${card.run_id}`}>
           Open evidence
-        </Link>
+        </ResolveLink>
         <span className="mono an-note">workspace {card.workspace_id}</span>
       </div>
     </div>

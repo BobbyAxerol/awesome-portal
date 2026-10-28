@@ -49,9 +49,10 @@
  * anything, or build a route from a string it was sent.
  */
 
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"; // S11-A1: useMemo
-import { Link, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { iso } from "../../../research/utcMinute";
 import { findAffordance } from "../api/actionDispatcher";
@@ -61,10 +62,10 @@ import { aiNativeKeys } from "../api/queryKeys";
 import type { EvidenceHub } from "../../../research/evidenceClient";
 import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, AiNativeProbeSpecInput, ContextRef, ReadLane } from "../api/types"; // S10-A1: AiNativeProbeSpecInput
 import type { ActivityRow } from "../state/axes";
-import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, readResultsPath, type VerifyEntryState } from "../routes";
+import { readResultsPath, type VerifyEntryState } from "../routes";
 import type { NextEntryState } from "../routes"; // S7-A1
 import { AiNativeShell } from "../shell/AiNativeShell";
-import { AbsentAction, ActionButton, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
@@ -162,12 +163,20 @@ import { ProfileRecords } from "./ProfileRecords";
 // S11-A1 (sweep, F5-22): picker dialog, focus buttons, the 05 chart, Source / Plots from data
 import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
-import { buildScene, withCursor } from "../chart/scene";
+import { applyPresentation, buildScene, withCursor } from "../chart/scene";
+import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene"; // S12-P4A (QF-05-21)
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from "../state/readSurfaces";
 // end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
-import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
+// S12-P4A
+import { navigationState, useResolveNavigation, type NavigateOptions } from "../state/navigation";
+import { reasonKindOf, type DisabledKind } from "../state/disabledReason";
+import type { RunLibraryItem } from "../../../research/runLibraryClient";
+import { useRunLibrary } from "../../../research/useRunLibrary";
+// end S12-P4A
 import { BaselineDrawer, baselineLine, COMPARE_BASELINE_DOES } from "./BaselineCompare"; // S11-F1
 import type { AiNativeBaselineComparability } from "../api/types"; // S11-F1
 
@@ -199,13 +208,36 @@ export const RETRY_REVIEW_REASON = "NOT_ENABLED · reviews.request is not offere
 export const PREPARE_REASON = "NOT_ENABLED · needs the readout in this session · runs go through 04 Verify";
 export const VERIFY_PENDING_REASON = "evidence pending · the run has not published results";
 const NO_EXPERIMENT = "no experiment on this branch yet";
+/** S12-P4A: the history state 05 leaves on its own entry before opening a source context (Back marks the row). */
+interface ReadFocusState {
+  read_focus?: unknown;
+}
 
-/** Dock toolbar on sealed evidence: none of these act on this screen (spec 05 §5). */
-const DOCK_TOOLS: readonly { label: string; reason: string }[] = [
-  { label: "Check", reason: "sealed evidence · nothing to check" },
-  { label: "Update chart", reason: "sealed evidence · chart changes start in 06 Next" },
-  { label: "Review changes", reason: "sealed evidence is read-only · no pending change" },
+/**
+ * S12-P4A (QF-05-21, DX proposal): the dock toolbar on sealed evidence routes each control to the focus where it works, carrying the
+ * session (its draft, market context and pins are the session's): Check → 03 Refine, Update chart / Review changes → 02 Write.
+ * `Snapshot` was removed (no capture contract exists; product-only).
+ */
+export const DOCK_ROUTES: readonly { label: string; target: "ai_native_refine" | "ai_native_write"; does: string }[] = [
+  { label: "Check", target: "ai_native_refine", does: "opens 03 Refine on this session · authoring.validate runs there on the exact bytes · sealed evidence is not rechecked" },
+  { label: "Update chart", target: "ai_native_write", does: "opens 02 Write on this session · preview.request runs there · sealed evidence is not redrawn" },
+  { label: "Review changes", target: "ai_native_write", does: "opens 02 Write on this session · proposals are reviewed there · sealed evidence has no pending change" },
 ];
+/** S12-P4A (QF-05-05): `Open in Compare` picks a second run and opens Research Compare (pair mode) for the pinned alpha; never a number of its own. */
+export const COMPARE_PICK_DOES = "pick a second run · opens Research Compare in pair mode for the pinned alpha · navigation.resolve · nothing computed here";
+export const COMPARE_NO_ALPHA = "no alpha pinned · Compare reads inside one alpha";
+export const COMPARE_NO_RUN = "no run pinned · pin a run first";
+/** S12-P4A (QF-05-20): cancel lives on Run Progress; 05 opens it for the pinned run. */
+export const CANCEL_ON_PROGRESS = "opens Run Progress of the pinned run · cancel run lives there · nothing is cancelled from 05";
+/** S12-P4A (QF-05-13): a result row opens its source context. */
+export const ROW_OPEN_DOES = "opens the Evidence Hub of the pinned run at this lane · Back returns here with this row marked";
+/** S12-P4A (QF-05-14): Run Library and lineage. */
+export const RUN_LIBRARY_DOES = "opens the Run Library · nothing is carried · Back returns to this session";
+export const LINEAGE_DOES = "opens 06 Next on this session at the lineage dock · Back to 05 Read returns here";
+/** S12-P4A (QF-05-06): the Actions `Save lesson` waits for the readout the form cites. */
+export const LESSON_READOUT_PENDING = "the readout is not read yet · the lesson form cites it";
+/** S12-P4A (QF-05-07): a decision draft needs the server's decisions.create row. */
+export const DECISION_NOT_OFFERED = "decisions.create is not offered in this session";
 /** S11-A1 (sweep): `Run with QuantBT` opens 04 Verify on this session (was a disabled row). */
 export const RUN_ON_VERIFY = "opens 04 Verify · runs go through an approved plan there · nothing runs from 05";
 
@@ -243,6 +275,7 @@ function useRevalidated<T>(key: readonly unknown[], enabled: boolean, read: (eta
 export function ReadResults() {
   const workspace = useWorkspace();
   const conversation = useConversation();
+  const taskControls = useTaskControls(); // S12-P4B
   const { snapshot, sessionId, actor, workspaceKey } = workspace;
   const { projection } = conversation;
   const client = useQueryClient();
@@ -283,10 +316,29 @@ export function ReadResults() {
   const barsQuery = useBarsPage(actor, workspaceKey, binding, null);
   const barsPage = barsQuery.data?.body ?? null;
   const [chartCursor, setChartCursor] = useState<number | null>(null);
-  const chartScene = useMemo(
-    () => withCursor(buildScene({ market: barsPage && binding ? { page: barsPage, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null, previews: [], binding: null, max_display_rows: 600 }), chartCursor),
-    [barsPage, binding, chartCursor],
-  );
+  // S12-P4A (QF-05-21): legend hide/show is a presentation patch; a brush draws a display-only selection band (no write, no pin).
+  const [chartPatches, setChartPatches] = useState<ChartPresentationPatch[]>([]);
+  const [chartSelection, setChartSelection] = useState<ChartSelection | null>(null);
+  const chartScene = useMemo(() => {
+    const built = buildScene({ market: barsPage && binding ? { page: barsPage, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null, previews: [], binding: null, max_display_rows: 600 });
+    const patched = chartPatches.reduce(applyPresentation, built);
+    return withCursor(chartSelection ? { ...patched, selection: chartSelection } : patched, chartCursor);
+  }, [barsPage, binding, chartCursor, chartPatches, chartSelection]);
+  const chartHandlers = {
+    onCursor: (index: number | null) => setChartCursor(index),
+    onBrush: (range: ChartSelection) => setChartSelection(range),
+    onLegendAction: (layerId: string, action: ChartLegendAction) => {
+      if (action !== "hide" && action !== "show") return;
+      setChartPatches((prev) => [...prev, { op: "SET_HIDDEN", layer_id: layerId, hidden: action === "hide" }]);
+    },
+  };
+  // S12-P4A (QF-05-13): the row a source-context click left from, read back from history state when the reader comes Back.
+  const location = useLocation();
+  const focusedRow = (() => {
+    const carried = (location.state as ReadFocusState | null)?.read_focus;
+    return typeof carried === "string" && carried.length <= 200 ? carried : null;
+  })();
+  const [comparePickOpen, setComparePickOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   // end S11-A1
   const windowFacts = windowText(reads.window, runId);
@@ -371,14 +423,16 @@ export function ReadResults() {
   // end S7-A2
 
   /* --------------------------------------------------------------- actions */
-  const navigationAffordance = snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null;
+  // S12-P4A (QF-05-22): every 05 navigation goes through navigation.resolve with the server's row for THAT target (never the first row).
+  const go = useResolveNavigation();
   const navigateTo = useCallback(
-    async (targetKey: string, ref: string | null) => {
+    async (targetKey: string, ref: string | null, options?: NavigateOptions) => {
       setNavRefusal(null);
-      const outcome = await workspace.dispatcher.dispatch(navigationAffordance, { action_id: "navigation.resolve", targetKey, ref });
-      if (outcome.kind === "rejected") setNavRefusal(outcome.reasonCode ? reasonText(outcome.reasonCode) : "this target is not offered here");
+      const outcome = await go(targetKey, ref, options);
+      if (outcome.kind === "refused") setNavRefusal(outcome.reason);
+      return outcome;
     },
-    [navigationAffordance, workspace.dispatcher],
+    [go],
   );
 
   const contextAffordance = snapshot ? findAffordance(snapshot.available_actions, "context.update") : null;
@@ -541,7 +595,7 @@ export function ReadResults() {
         });
         intentKeys.settle(intent);
         const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
-        routerNavigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+        void navigateTo("ai_native_verify", sessionId, { state }); // S12-P4A
       } catch (error) {
         if (!isTransit(error)) intentKeys.settle(intent);
         setPrepareRefusal(toAiNativeRefusal(error).message);
@@ -549,7 +603,7 @@ export function ReadResults() {
         setPreparing(false);
       }
     },
-    [canPrepare, intentKeys, preparing, readout, registeredVersion, routerNavigate, sessionId, snapshot],
+    [canPrepare, intentKeys, navigateTo, preparing, readout, registeredVersion, sessionId, snapshot],
   );
   // end S7-A2
   // S11-B5 (F5-27): with the readout off, `Quick QuantBT probe` still goes through `experiments.prepare` when the snapshot offers it
@@ -573,14 +627,14 @@ export function ReadResults() {
       });
       intentKeys.settle(intent);
       const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
-      routerNavigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+      void navigateTo("ai_native_verify", sessionId, { state }); // S12-P4A
     } catch (error) {
       if (!isTransit(error)) intentKeys.settle(intent);
       setPrepareRefusal(toAiNativeRefusal(error).message);
     } finally {
       setPreparing(false);
     }
-  }, [intentKeys, plainPrepareReason, plainSource, preparing, routerNavigate, sessionId, snapshot]);
+  }, [intentKeys, navigateTo, plainPrepareReason, plainSource, preparing, sessionId, snapshot]);
   // end S11-B5
 
   // S10-A1 (F10-02): `Run this batch` is the 04 route-12 path, offered only when the snapshot offers it for this scope's plan.
@@ -599,14 +653,14 @@ export function ReadResults() {
       intentKeys.settle(intent);
       announce(`${answer.body.label} · ${answer.body.command.command_id} ${answer.body.command.state}${answer.body.dispatch.reason_code ? ` · ${answer.body.dispatch.reason_code}` : ""}`, `dispatch:${answer.body.command.command_id}`);
       const state: VerifyEntryState = { experiment_id: batchPlan.experiment_id };
-      routerNavigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+      void navigateTo("ai_native_verify", sessionId, { state }); // S12-P4A
     } catch (error) {
       if (!isTransit(error)) intentKeys.settle(intent);
       setPrepareRefusal(toAiNativeRefusal(error).message);
     } finally {
       setBatchRunning(false);
     }
-  }, [announce, batchOffered, batchPlan, batchRunning, intentKeys, routerNavigate, sessionId]);
+  }, [announce, batchOffered, batchPlan, batchRunning, intentKeys, navigateTo, sessionId]);
   // end S10-A1
 
   // S10-A1 (DX-295): accept an agent proposal, draft and approve the core idea / invariants (user routes; one live region).
@@ -624,12 +678,30 @@ export function ReadResults() {
   /* The receipts of the selected run and lane: the ones a lesson cites (DX-83). */
   const laneReceipts = receiptsOf(projection.receipts, runId, lane);
   const ctaReason = runId === null ? NO_RUN_REASON : view.readiness === "PENDING" || view.readiness === "NOT_READ" ? EVIDENCE_PENDING_REASON : null;
+  const ctaKind: DisabledKind = runId === null ? "PRECONDITION" : "SOURCE_INVALID"; // S12-P4A: evidence not published is a source state, never missing work
   const ctaTitle = conflict
     ? "Evidence Hub reads the historical lane · current-source is 409"
     : runId
       ? `open the evidence of ${runId} · navigation.resolve`
       : "no run selected";
   const openHub = () => void navigateTo("evidence_hub", runId);
+  // S12-P4A (QF-05-13): a result row opens the run's Evidence Hub; this entry's history state first records the row, so Back marks it.
+  const openRowSource = (rowKey: string) => {
+    if (runId === null) return;
+    routerNavigate(`${location.pathname}${location.search}`, { replace: true, state: { ...((location.state as object | null) ?? {}), read_focus: rowKey } });
+    void navigateTo("evidence_hub", runId);
+  };
+  const rowOpenReason = runId === null ? NO_RUN_REASON : conflict ? "this lane is not readable · 409 · Read historical lane first" : null;
+  // S12-P4A (QF-05-20): cancel lives on Run Progress; the button opens it for the pinned run (the server's run_progress row gates it).
+  const progressGate = navigationState(snapshot?.available_actions, "run_progress");
+  // S12-P4A (QF-05-05): Compare needs a pinned alpha and run.
+  const compareReason = alphaId === null ? COMPARE_NO_ALPHA : runId === null ? COMPARE_NO_RUN : null;
+  const openCompare = (other: string) => {
+    if (alphaId === null || runId === null) return;
+    setComparePickOpen(false);
+    const options: NavigateOptions = { pair: { alpha_id: alphaId, left_run_id: runId, right_run_id: other } };
+    void navigateTo("research_compare", null, options);
+  };
   const openReplay = () => void navigateTo("execute_replay", runId);
   const readable = view.readiness === "AVAILABLE" || view.readiness === "PARTIAL";
   const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
@@ -639,7 +711,7 @@ export function ReadResults() {
   const headerCta = (
     <span className="an-header-cta" data-header-cta>
       {ctaReason ? (
-        <AbsentAction label={CTA_LABEL} reason={ctaReason} does={ctaTitle} variant="accent" />
+        <AbsentAction kind={ctaKind} label={CTA_LABEL} reason={ctaReason} does={ctaTitle} variant="accent" />
       ) : (
         <button type="button" className="an-btn accent" title={ctaTitle} onClick={openHub}>
           {CTA_LABEL}
@@ -715,10 +787,19 @@ export function ReadResults() {
           Replay
         </button>
       ) : (
-        <ToolbarAbsent label="Replay" reason={NO_RUN_REASON} />
+        <ToolbarAbsent kind="PRECONDITION" label="Replay" reason={NO_RUN_REASON} />
       )}
+      {/* S12-P4A (QF-05-14): Run Library and lineage, through navigation.resolve; Back returns here (06 draws Back to 05 Read). */}
+      <button type="button" className="an-btn quiet" title={RUN_LIBRARY_DOES} onClick={() => void navigateTo("run_library", null)} data-open-run-library>
+        Run Library
+      </button>
+      {sessionId !== null ? (
+        <button type="button" className="an-btn quiet" title={LINEAGE_DOES} onClick={() => void navigateTo("ai_native_next", sessionId, { state: { return_context: { origin: "ai_native_read", ref: sessionId } } })} data-open-lineage>
+          Lineage
+        </button>
+      ) : null}
       <span style={{ flex: 1 }} />
-      <ToolbarAbsent label="Snapshot" reason="Snapshot · product only" />
+      {/* S12-P4A (QF-05-21): Snapshot removed · no capture contract exists. */}
     </>
   );
   const centre = (
@@ -746,7 +827,7 @@ export function ReadResults() {
       </div>
       {binding && barsPage ? (
         <div className="an-chart" data-read-chart /* S11-A1 (F5-22) */>
-          {svgChartAdapter.render(chartScene, { onCursor: (index: number | null) => setChartCursor(index), onBrush: () => undefined, onLegendAction: () => undefined })}
+          {svgChartAdapter.render(chartScene, chartHandlers)}
         </div>
       ) : null}
       <div className="an-data-card-wrap">
@@ -783,17 +864,31 @@ export function ReadResults() {
     results: (
       <div data-results-panel>
         <div className="an-dock-tools mono" role="group" aria-label="Results toolbar">
-          {DOCK_TOOLS.map((tool) => (
-            <ToolbarAbsent key={tool.label} label={tool.label} reason={tool.reason} />
+          {DOCK_ROUTES.map((tool) => (
+            <OpenFocusButton key={tool.label} label={tool.label} target={tool.target} sessionRef={sessionId} does={tool.does} /* S12-P4A (QF-05-21) */ />
           ))}
           <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={RUN_ON_VERIFY} /* S11-A1 */ />
           <span style={{ flex: 1 }} />
-          <ToolbarAbsent label="Open in Compare" reason={COMPARE_REASON} />
+          {compareReason ? (
+            <ToolbarAbsent kind={alphaId === null ? "SOURCE_INVALID" : "PRECONDITION"} label="Open in Compare" reason={compareReason} />
+          ) : (
+            <button type="button" className="an-btn quiet" title={COMPARE_PICK_DOES} aria-expanded={comparePickOpen} onClick={() => setComparePickOpen((open) => !open)} data-open-compare>
+              Open in Compare
+            </button>
+          )}
           {/* S11-A1 (F5-22): the results table in a dialog, same rows, nothing recomputed. */}
           <button type="button" className="an-btn quiet" aria-haspopup="dialog" title="the results table, expanded · same rows and refs" onClick={() => setTableOpen(true)} data-expand-table>
             Expand
           </button>
         </div>
+        {comparePickOpen && runId !== null ? (
+          <ComparePicker workspaceId={snapshot?.workspace_id ?? null} currentRunId={runId} onPick={openCompare} onClose={() => setComparePickOpen(false)} />
+        ) : null}
+        {navRefusal ? (
+          <div className="mono an-reason" role="alert" data-results-nav-refusal>
+            not opened · {navRefusal}
+          </div>
+        ) : null}
         <div className="an-results-head mono" data-results-head>
           <span data-run-line>{runId ?? "no run selected"}</span>
           <select
@@ -827,7 +922,7 @@ export function ReadResults() {
         ) : null}
         <div className="an-results-grid" data-results-grid>
           {rows.map((row) => (
-            <div key={row.key} className="an-kv" data-result-row={row.key}>
+            <div key={row.key} className="an-kv" data-result-row={row.key} data-focused={focusedRow === row.key ? "" : undefined} aria-current={focusedRow === row.key ? "true" : undefined}>
               <span className="k">{row.label}</span>
               <span className={`v ${row.absent ? "absent" : ""} ${row.conflict ? "an-bad" : ""}`.trim()} title={row.title}>
                 {row.value}
@@ -836,6 +931,12 @@ export function ReadResults() {
                 <span className="an-result-ref mono" title={row.ref} data-result-ref>
                   {row.ref}
                 </span>
+              ) : null}
+              {/* S12-P4A (QF-05-13): the metric opens its source context (Evidence Hub of the pinned run); no run / 409 hides it, the row says why. */}
+              {rowOpenReason === null ? (
+                <button type="button" className="an-btn quiet mono an-drawer-link" aria-label={`open source of ${row.label}`} title={`${row.label} · ${ROW_OPEN_DOES}`} onClick={() => openRowSource(row.key)} data-result-open={row.key}>
+                  open ›
+                </button>
               ) : null}
             </div>
           ))}
@@ -865,18 +966,13 @@ export function ReadResults() {
   const decisionsAffordance = memory ? findAffordance(snapshot?.available_actions, "decisions.create") : null;
   // S7-A1 · `Review decision` → 06 Next bound to this session (target `ai_native_next`, ref = session id), the decision in focus as router state (`NextEntryState`, like `VerifyEntryState`).
   const openNextDecision = (decisionId: string) => {
-    setNavRefusal(null);
-    if (navigationAffordance !== null && !navigationAffordance.enabled) {
-      setNavRefusal(reasonText(navigationAffordance.reason_code));
-      return;
-    }
-    const path = sessionId ? NAVIGATION_TARGETS.ai_native_next(sessionId) : null;
-    if (path === null) {
+    // S12-P4A: through navigation.resolve (the server's ai_native_next row gates it); the decision travels as history state.
+    if (sessionId === null) {
       setNavRefusal("this target is not offered here");
       return;
     }
     const state: NextEntryState = { decision_id: decisionId };
-    routerNavigate(path, { state });
+    void navigateTo("ai_native_next", sessionId, { state });
   };
   // end S7-A1
   const recordActions: RecordActions | undefined = memory
@@ -974,9 +1070,9 @@ export function ReadResults() {
               </button>
             ) : null}
             {runId === null ? (
-              <AbsentAction label={CTA_LABEL} reason={NO_RUN_REASON} does="no run pinned · navigation.resolve" variant="quiet" />
+              <AbsentAction kind="PRECONDITION" label={CTA_LABEL} reason={NO_RUN_REASON} does="no run pinned · navigation.resolve" variant="quiet" />
             ) : ctaReason ? (
-              <AbsentAction label={CTA_LABEL} reason={ctaReason} does={`${CTA_LABEL} · ${runLabel(runId, readout.source_kind)} · navigation.resolve`} variant="quiet" />
+              <AbsentAction kind={ctaKind} label={CTA_LABEL} reason={ctaReason} does={`${CTA_LABEL} · ${runLabel(runId, readout.source_kind)} · navigation.resolve`} variant="quiet" />
             ) : (
               <button type="button" className="an-btn quiet" title={conflict ? ctaTitle : `open the evidence of ${runLabel(runId, readout.source_kind)} · navigation.resolve`} onClick={openHub}>
                 {CTA_LABEL}
@@ -988,7 +1084,7 @@ export function ReadResults() {
               </button>
             ) : null}
             {lessonGate ? (
-              <AbsentAction label="Save lesson" reason={lessonGate} does={SAVE_LESSON_TITLE} />
+              <AbsentAction kind={alphaId === null || laneReceipts.length === 0 ? "SOURCE_INVALID" : observationsAffordance && !observationsAffordance.enabled ? reasonKindOf(observationsAffordance.reason_code) : "PRECONDITION"} label="Save lesson" reason={lessonGate} does={SAVE_LESSON_TITLE} />
             ) : (
               <button
                 type="button"
@@ -1016,7 +1112,7 @@ export function ReadResults() {
                 onClick={() => void requestReview()}
               />
             ) : providerFailed ? (
-              <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does="disabled · reviews.request" /* S11-B5 (F5-27) */ />
+              <AbsentAction kind="NOT_ENABLED" label="Retry review" reason={RETRY_REVIEW_REASON} does="disabled · reviews.request" /* S11-B5 (F5-27) */ />
             ) : null}
           </MemoryReadoutCard>
           {reviewRefusal ? (
@@ -1161,7 +1257,7 @@ export function ReadResults() {
                 </button>
               ) : null}
               {ctaReason ? (
-                <AbsentAction label={CTA_LABEL} reason={ctaReason} does={ctaTitle} variant="quiet" />
+                <AbsentAction kind={ctaKind} label={CTA_LABEL} reason={ctaReason} does={ctaTitle} variant="quiet" />
               ) : (
                 <button type="button" className="an-btn quiet" title={ctaTitle} onClick={openHub}>
                   {CTA_LABEL}
@@ -1171,9 +1267,9 @@ export function ReadResults() {
                 Open replay
               </button>
               {alphaId === null ? (
-                <AbsentAction label="Save lesson" reason={LESSON_NO_ALPHA} does={SAVE_LESSON_TITLE} />
+                <AbsentAction kind="SOURCE_INVALID" label="Save lesson" reason={LESSON_NO_ALPHA} does={SAVE_LESSON_TITLE} />
               ) : laneReceipts.length === 0 ? (
-                <AbsentAction label="Save lesson" reason={LESSON_NO_RECEIPT} does={SAVE_LESSON_TITLE} />
+                <AbsentAction kind="SOURCE_INVALID" label="Save lesson" reason={LESSON_NO_RECEIPT} does={SAVE_LESSON_TITLE} />
               ) : (
                 <button
                   type="button"
@@ -1188,7 +1284,7 @@ export function ReadResults() {
                   Save lesson
                 </button>
               )}
-              {providerFailed ? <AbsentAction label="Retry review" reason={RETRY_REVIEW_REASON} does="disabled · reviews.request" /* S11-B5 (F5-27) */ /> : null}
+              {providerFailed ? <AbsentAction kind="NOT_ENABLED" label="Retry review" reason={RETRY_REVIEW_REASON} does="disabled · reviews.request" /* S11-B5 (F5-27) */ /> : null}
             </div>
             {lessonOpen ? (
               <LessonForm
@@ -1310,42 +1406,49 @@ export function ReadResults() {
   const controlAffordance = snapshot
     ? findAffordance(snapshot.available_actions, "tasks.control", selectedTask) ?? findAffordance(snapshot.available_actions, "tasks.control")
     : null;
-  const paused = snapshot?.axes.task === "PAUSED";
+  const branchGate = navigationState(snapshot?.available_actions, "ai_native_next");
   const controls: RowControl[] = [
     {
       name: "Stop agent",
       label: "Stop agent",
-      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle"),
+      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle", null, { absentKind: "PRECONDITION" }),
       variant: "quiet",
       actionId: "tasks.control",
       does: "stops the next model / tool turn · never cancels a QuantBT run",
       onClick: () => void conversation.control("STOP"),
     },
-    { name: "Pause", label: "Pause", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
-    { name: "Steer", label: "Steer", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
+    ...taskControls.rows, // S12-P4B (QF-SH-06…08): Pause / Steer / Resume through tasks.control
+    // S12-P4A (QF-SH-09): Branch opens 06 Next on this session (branches.create runs there) through navigation.resolve.
     {
-      name: "Resume",
-      label: "Resume",
-      state: paused ? actionState(controlAffordance, "nothing to resume") : { enabled: false, reason: "nothing to resume", detail: null },
+      name: "Branch",
+      label: "Branch",
+      state: sessionId === null ? blocked(BRANCH_NO_SESSION, "PRECONDITION") : branchGate.enabled ? { enabled: true, reason: null, detail: null } : blocked(branchGate.reason ?? "not offered", reasonKindOf(branchGate.reasonCode)),
       variant: "quiet",
-      actionId: "tasks.control",
-      does: "tasks.control RESUME · re-checks before continuing · never auto-approves",
-      onClick: () => void conversation.control("RESUME"),
+      actionId: "navigation.resolve",
+      does: BRANCH_OPENS,
+      onClick: () => void navigateTo("ai_native_next", sessionId),
     },
-    { name: "Branch", label: "Branch", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
   ];
   const activityPanel = (
     <div className="an-activity">
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {taskControls.steerForm /* S12-P4B (QF-SH-07) */}
         {conversation.controlNote ? (
           <span className="mono an-note" role="status">
             {conversation.controlNote}
           </span>
         ) : null}
-        <span className="mono an-note" style={{ fontStyle: "italic" }}>
-          {CANCEL_RUN_NOTE}
-        </span>
+        {/* S12-P4A (QF-05-20): cancel lives on Run Progress; this opens it for the pinned run (the server's run_progress row gates it). */}
+        {runId === null ? (
+          <AbsentAction kind="PRECONDITION" label="Open Run Progress" reason={`${NO_RUN_REASON} · cancel run lives on Run Progress`} does={CANCEL_ON_PROGRESS} variant="quiet" />
+        ) : !progressGate.enabled ? (
+          <AbsentAction kind={reasonKindOf(progressGate.reasonCode)} label="Open Run Progress" reason={progressGate.reason ?? "not offered"} does={CANCEL_ON_PROGRESS} variant="quiet" />
+        ) : (
+          <button type="button" className="an-btn quiet" style={{ alignSelf: "flex-start" }} title={CANCEL_ON_PROGRESS} onClick={() => void navigateTo("run_progress", runId)} data-open-run-progress>
+            Open Run Progress
+          </button>
+        )}
         <button
           type="button"
           className="an-btn quiet mono"
@@ -1489,8 +1592,9 @@ export function ReadResults() {
       compare={memory ? { pending: baselinePending, refusal: baselineRefusal, onCompare: () => void compareBaseline() } : null /* S11-F1 */}
       readable={readable}
       onVerify={() => void navigateTo("new_run", null)}
-      onLesson={(memory ? lessonGate === null : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
-      lessonReason={memory ? lessonGate : alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : null}
+      onLesson={(memory ? lessonGate === null && readout !== null /* S12-P4A (QF-05-06): the form lives in the readout card */ : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
+      lessonReason={memory ? lessonGate ?? (readout === null ? LESSON_READOUT_PENDING : null) : alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : null}
+      lessonKind={memory && lessonGate === null && readout === null ? "SOURCE_INVALID" : alphaId === null || laneReceipts.length === 0 ? "SOURCE_INVALID" : observationsAffordance && !observationsAffordance.enabled ? reasonKindOf(observationsAffordance.reason_code) : "PRECONDITION"}
       prepare={
         memory
           ? {
@@ -1527,9 +1631,9 @@ export function ReadResults() {
       identityRest={identityRest}
       headerCta={headerCta}
       routeChip={
-        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view lives on the Loop Map">
+        <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view lives on the Loop Map">
           route · capability on the Loop Map
-        </Link>
+        </ResolveLink>
       }
       layers={layers}
       tools={tools}
@@ -1852,7 +1956,51 @@ function useSessionListItems(actor: string, enabled: boolean) {
 }
 
 /** Cold entry (spec 05 §9): pick the session whose evidence to read. Never the latest by itself. */
+/**
+ * S12-P4A (QF-05-05): the second run of `Open in Compare`. The list is the Run Library's own page for this workspace (its ACL is the
+ * server's); the pinned run is not offered; a pick opens Research Compare in pair mode. Nothing is read or computed here.
+ */
+export const COMPARE_PICK_LIMIT = 20;
+function ComparePicker({ workspaceId, currentRunId, onPick, onClose }: { workspaceId: string | null; currentRunId: string; onPick: (runId: string) => void; onClose: () => void }) {
+  const library = useRunLibrary(workspaceId ?? undefined);
+  const rows: RunLibraryItem[] = library.items.filter((item) => item.run_id !== currentRunId).slice(0, COMPARE_PICK_LIMIT);
+  return (
+    <div className="an-card an-run-card" role="group" aria-label="Compare with" data-compare-picker>
+      <div className="an-card-head" style={{ alignItems: "center" }}>
+        <span className="an-lbl">Compare {currentRunId} with</span>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="an-btn quiet" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {library.state.state === "available" || library.state.state === "empty" ? (
+        rows.length > 0 ? (
+          <div role="list" aria-label="Runs to compare">
+            {rows.map((item) => (
+              <div key={item.run_id} role="listitem" className="an-refine-pick-row" data-compare-run={item.run_id}>
+                <span className="mono">{item.run_id}</span>
+                {item.display_label ? <span className="mono an-note">{item.display_label}</span> : null}
+                <span className="mono an-note">{item.status}</span>
+                <button type="button" className="an-btn quiet" title={`${COMPARE_PICK_DOES} · ${currentRunId} vs ${item.run_id}`} onClick={() => onPick(item.run_id)}>
+                  Compare with this run
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <span className="mono an-absent" data-compare-empty>
+            no other run in this workspace · Compare needs two
+          </span>
+        )
+      ) : (
+        <StateNotice title="Run library" state={library.state} />
+      )}
+    </div>
+  );
+}
+
 function SessionPicker({ sessions }: { sessions: ReturnType<typeof useSessionListItems> }) {
+  const go = useResolveNavigation(); // S12-P4A (QF-05-22): the pick opens 05 on that session through navigation.resolve
   return (
     <div className="an-card an-run-card" data-session-picker>
       <div className="an-card-head">
@@ -1869,9 +2017,9 @@ function SessionPicker({ sessions }: { sessions: ReturnType<typeof useSessionLis
         <ul className="an-session-pick">
           {sessions.items.map((item) => (
             <li key={item.session_id}>
-              <Link className="mono" to={readResultsPath(item.session_id)} title={`read the evidence of session ${item.session_id}`}>
+              <button type="button" className="an-btn quiet mono" title={`read the evidence of session ${item.session_id} · ${readResultsPath(item.session_id)}`} onClick={() => void go("ai_native_read", item.session_id)} data-session-pick={item.session_id}>
                 {item.session_id}
-              </Link>
+              </button>
               <span className="an-note">{item.title ?? "untitled"}</span>
             </li>
           ))}
@@ -1913,6 +2061,7 @@ function LessonForm({
   /* One key per form: a resend after a dropped answer replays the stored record, never a second one. */
   const [idempotencyKey] = useState(newClientKey);
   const blockedId = useId();
+  const decisionReasonId = useId(); // S12-P4A
   // S7-A2
   const [recordAs, setRecordAs] = useState<"observation" | "decision">("observation");
   const [role, setRole] = useState<AiNativeObservationRole>("FINDING");
@@ -2013,14 +2162,21 @@ function LessonForm({
               type="radio"
               name="record-as"
               checked={recordAs === "decision"}
-              disabled={memory.decisionsAffordance !== null && !memory.decisionsAffordance.enabled}
+              /* S12-P4A (QF-05-07): an absent decisions.create row is not an offer; the radio is disabled with the reason. */
+              disabled={memory.decisionsAffordance === null || !memory.decisionsAffordance.enabled}
+              aria-describedby={memory.decisionsAffordance === null || !memory.decisionsAffordance.enabled ? decisionReasonId : undefined}
               onChange={() => setRecordAs("decision")}
             />{" "}
             {RECORD_AS_DECISION} · POST /decisions
           </label>
-          {memory.decisionsAffordance !== null && !memory.decisionsAffordance.enabled ? (
-            <span className="an-reason mono" data-reason>
-              {RECORD_AS_DECISION} · {reasonText(memory.decisionsAffordance.reason_code)}
+          {memory.decisionsAffordance === null || !memory.decisionsAffordance.enabled ? (
+            <span
+              id={decisionReasonId}
+              className="an-reason mono"
+              data-reason
+              data-reason-kind={memory.decisionsAffordance === null ? "NOT_ENABLED" : reasonKindOf(memory.decisionsAffordance.reason_code)}
+            >
+              {RECORD_AS_DECISION} · {memory.decisionsAffordance === null ? DECISION_NOT_OFFERED : reasonText(memory.decisionsAffordance.reason_code)}
             </span>
           ) : null}
         </fieldset>
@@ -2103,6 +2259,7 @@ function ActionsList({
   onVerify,
   onLesson,
   lessonReason,
+  lessonKind = "PRECONDITION",
   prepare,
 }: {
   sessionId: string | null;
@@ -2112,11 +2269,13 @@ function ActionsList({
   onVerify: () => void;
   onLesson: (() => void) | null;
   lessonReason: string | null;
+  /** S12-P4A: the kind of `lessonReason`. */
+  lessonKind?: DisabledKind;
   /** S7-A2: `experiments.prepare` through the S5 wiring when a registered version is named; else the S05:112 reasons. */
   prepare?: PrepareRows;
 }) {
-  const absent = (label: string, actionId: string, reason: string) => (
-    <AbsentAction key={label} label={label} reason={reason} does={`disabled · ${reason} · ${actionId}`} variant="quiet" />
+  const absent = (label: string, actionId: string, reason: string, kind: DisabledKind = "PRECONDITION") => (
+    <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`disabled · ${reason} · ${actionId}`} variant="quiet" />
   );
   const prepareRow = (label: string, reason: string, onClick: () => void, enabled = prepare?.enabled === true /* S11-B5 */) =>
     prepare && enabled ? (
@@ -2128,7 +2287,7 @@ function ActionsList({
     );
   return (
     <>
-      {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest, prepare.testEnabled ?? prepare.enabled /* S11-B5 */) : absent("Test this claim", "experiments.prepare", PREPARE_REASON)}
+      {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest, prepare.testEnabled ?? prepare.enabled /* S11-B5 */) : absent("Test this claim", "experiments.prepare", PREPARE_REASON, "NOT_ENABLED")}
       <OpenFocusButton key="Analyze this" label="Analyze this" target="ai_native_write" sessionRef={sessionId} does={ANALYZE_ON_WRITE} /* S11-A1 */ />
       {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
       <OpenFocusButton key="Find counterexamples" label="Find counterexamples" target="ai_native_write" sessionRef={sessionId} does={COUNTER_ON_WRITE} /* S11-A1 */ />
@@ -2138,7 +2297,7 @@ function ActionsList({
           Compare with baseline
         </button>
       ) : (
-        absent("Compare with baseline", "comparability read", COMPARE_BASELINE_REASON) /* S11-A1; S11-F1 */
+        absent("Compare with baseline", "comparability read", COMPARE_BASELINE_REASON, "NOT_ENABLED") /* S11-A1; S11-F1 */
       )}
       {compare?.refusal ? (
         <span className="an-reason mono" role="alert" data-compare-refusal>
@@ -2163,14 +2322,14 @@ function ActionsList({
           Send to full verification
         </button>
       ) : (
-        absent("Send to full verification", "navigation.resolve", VERIFY_PENDING_REASON)
+        absent("Send to full verification", "navigation.resolve", VERIFY_PENDING_REASON, "SOURCE_INVALID")
       )}
       {onLesson ? (
         <button type="button" className="an-btn quiet" title={SAVE_LESSON_TITLE} onClick={onLesson}>
           Save lesson
         </button>
       ) : (
-        absent("Save lesson", "POST /observations", lessonReason ?? LESSON_NO_RECEIPT)
+        absent("Save lesson", "POST /observations", lessonReason ?? LESSON_NO_RECEIPT, lessonKind)
       )}
     </>
   );

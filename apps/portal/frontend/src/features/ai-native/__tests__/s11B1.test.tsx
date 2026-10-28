@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authoringApi } from "../api/authoringClient";
 import { draftsApi } from "../api/draftsClient";
 import { belongsToScope } from "../api/queryKeys";
+import { findAffordance } from "../api/actionDispatcher"; // S12-P4A
 import {
   coldEntryOf,
   contractInputRows,
@@ -92,7 +93,7 @@ describe("S11-B1 · BR-60 pins from the contract read", () => {
       interactionPending: false,
       applying: false,
       applyAffordance: null,
-      previewAffordance: null,
+      previewAffordance: findAffordance(applied.snapshot.available_actions, "preview.request"), // S12-P4A: an absent preview.request is not enabled
       marketPinned: true,
     };
     const reason = "pins required · vol_len · no value selected · a range gets no invented default";

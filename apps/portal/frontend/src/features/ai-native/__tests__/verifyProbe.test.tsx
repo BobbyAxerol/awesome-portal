@@ -344,7 +344,7 @@ describe("04 Verify with QuantBT", () => {
     expect(chipText()).toBe("running QuantBT");
     expect(document.querySelector("[data-selected-work]")?.textContent).toContain(S5_RUN);
     expect(document.querySelector("[data-next-line]")?.textContent).toBe("Next: wait for evidence → 05 Read");
-    await waitFor(() => expect(document.querySelector("[data-open-progress]")?.getAttribute("href")).toBe(`/research/quantbt/runs/${S5_RUN}/progress`), READ_WAIT);
+    await waitFor(() => expect(document.querySelector("[data-open-progress]")?.getAttribute("data-open-progress")).toBe(`/research/quantbt/runs/${S5_RUN}/progress`) /* S12-P4A: a navigation.resolve button carrying its resolved path */, READ_WAIT);
     /* Live region: the receipt once, the admission once, never repeated by later polls. */
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
     expect(live.filter((text) => text.includes(`${S5_CMD} · ADMITTED · ${S5_RUN}`))).toHaveLength(1);
@@ -438,7 +438,7 @@ describe("04 Verify with QuantBT", () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 120)); });
     expect(posts("/reconcile")).toHaveLength(3);
     expect(document.querySelector("[data-lookup-unavailable]")?.textContent).toBe(LOOKUP_UNAVAILABLE);
-    expect(screen.getByRole("link", { name: "Open Run Library" }).getAttribute("href")).toBe("/research/quantbt/runs");
+    expect(screen.getByRole("button", { name: "Open Run Library" }).getAttribute("data-nav-target")).toBe("run_library"); // S12-P4A: navigation.resolve
     expect(resultValue("run_id")).toBe("UNBOUND");
     expect(document.body.textContent).not.toMatch(/no run created/);
     fireEvent.click(screen.getByRole("button", { name: "Reconcile" }));

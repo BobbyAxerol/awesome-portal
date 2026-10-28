@@ -43,9 +43,10 @@
  * number, or build a route from a string it was sent.
  */
 
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeApi, memoryApi, MemoryApiError, memoryDetails, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
@@ -78,7 +79,7 @@ import type {
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
 import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
-import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, type NextEntryState, type VerifyEntryState } from "../routes";
+import { type NextEntryState, type VerifyEntryState } from "../routes";
 import type { NextBranchEntryState } from "../routes"; // S11-F2 (C-L4)
 import { AiNativeShell, trapTab } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, type ActionState, type RowControl } from "../shell/ActionButton";
@@ -99,7 +100,6 @@ import {
   ACCEPT,
   ACTIONS_HEAD,
   ALLOWED,
-  ANALYZE_REASON,
   ASSESSMENT_NONE,
   BRANCH_REASON,
   BYTES_ROW,
@@ -112,7 +112,6 @@ import {
   capsuleSelection,
   CAPSULE_TARGET,
   CAPSULES_OFF,
-  COMPARE_REASON,
   compactionLine,
   CONFLICT_BLOCK,
   CONFLICT_HEAD,
@@ -141,8 +140,6 @@ import {
   NEXT_REGISTERED,
   NO_ALPHA_DECISION,
   NO_EVIDENCE_YET,
-  NO_NEW_QUESTION,
-  NO_OPEN_PLAN,
   NOT_ALLOWED,
   NOTE_REASON_BLOCK,
   NOTE_RECORDED,
@@ -168,8 +165,6 @@ import {
   rejectTitle,
   RELOAD_REVIEW,
   RELOAD_REVIEW_TITLE,
-  RUN_FIRST,
-  SAVE_LESSON_REASON,
   SCREEN_TITLE,
   STOP_HERE,
   STOP_HERE_TITLE,
@@ -211,11 +206,19 @@ import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
 import { pinnedMarketOf } from "../state/writeIndicator";
 import { CheckCandidateRow } from "./CheckCandidate"; // S11-A1 (F10-05)
-import { InteractionCard } from "./InteractionCard";
+import { SessionInteractionCard } from "./InteractionCard";
 import { DockHead, LineageList, SourceDiff } from "./LineageDock";
 import { ProfileRecords, RecordFoot, type ProfileRecord, type RecordActions } from "./ProfileRecords";
 import { ReceiptCard } from "./ReceiptCard";
-import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, TurnMessage, type ComposerChip } from "./StartResearch";
+import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
+// S12-P4A
+import { LibraryButton } from "../shell/LibraryDialog";
+import { reasonKindOf, type DisabledKind } from "../state/disabledReason";
+import { useResolveNavigation } from "../state/navigation";
+import type { ChartSelection as S12ChartSelection } from "../chart/chartScene";
+import { ANALYZE_OPENS, BATCH_OPENS, CAPSULES_NEWER, COMPARE_OPENS, COUNTER_OPENS, DRAFTS_NOT_OFFERED, LESSON_OPENS, NO_SESSION_ROUTE, PROBE_TITLE } from "../state/nextVersion";
+// end S12-P4A
 
 const FIXTURE_FOOTER = "FIXTURE BARS · synthetic · not crypto-binance-1m";
 
@@ -306,7 +309,7 @@ function Control({ label, state, does, onClick, variant = "quiet", pending = fal
   actionId: string;
   data?: string;
 }) {
-  if (!state.enabled) return <AbsentAction label={label} reason={state.reason ?? "not offered in this session"} does={does} variant={variant} />;
+  if (!state.enabled) return <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={label} reason={state.reason ?? "not offered in this session"} does={does} variant={variant} />;
   return (
     <span className="an-action" data-action-id={actionId}>
       <button type="button" className={`an-btn ${variant}`} disabled={pending} aria-busy={pending || undefined} title={does} onClick={onClick} data-control={data ?? label}>
@@ -317,7 +320,8 @@ function Control({ label, state, does, onClick, variant = "quiet", pending = fal
 }
 
 const ENABLED: ActionState = { enabled: true, reason: null, detail: null };
-const blocked = (reason: string): ActionState => ({ enabled: false, reason, detail: null });
+/* S12-P4A (A2 §2.1): every hard-coded disabled state names its kind (default PRECONDITION: a state of this session). */
+const blocked = (reason: string, kind: DisabledKind = "PRECONDITION"): ActionState => ({ enabled: false, reason, detail: null, kind });
 
 /**
  * The confirmation dialog of this screen (`Register <v>`, `Export capsule`,
@@ -404,11 +408,13 @@ interface LocalRow {
 export function NextVersion() {
   const workspace = useWorkspace();
   const conversation = useConversation();
+  const taskControls = useTaskControls(); // S12-P4B
   const { view: viewState, update } = useViewState();
   const client = useQueryClient();
   const location = useLocation();
-  const navigate = useNavigate();
   const keys = useIntentKeys();
+  const goTo = useResolveNavigation(); // S12-P4A
+  const [navNote, setNavNote] = useState<string | null>(null); // S12-P4A
   const { snapshot, sessionId, actor, workspaceKey } = workspace;
   const { projection } = conversation;
   const entryDecision = (location.state as NextEntryState | null)?.decision_id ?? null;
@@ -539,6 +545,7 @@ export function NextVersion() {
   const chartPreview = parity ?? target;
   const [patches, setPatches] = useState<ChartPresentationPatch[]>([]);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [chartSelection, setChartSelection] = useState<S12ChartSelection | null>(null); // S12-P4A: a brush draws a display-only band
   const scene = useMemo(() => {
     let built = buildScene({
       market: page && binding ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null,
@@ -555,8 +562,9 @@ export function NextVersion() {
     }
     // end S10-A1
     for (const patch of patches) built = applyPresentation(built, patch);
+    if (chartSelection) built = { ...built, selection: chartSelection };
     return withCursor(built, cursor);
-  }, [page, binding, chartPreview, target, draft, head, patches, cursor, parity]);
+  }, [page, binding, chartPreview, target, draft, head, patches, cursor, parity, chartSelection]);
 
   /* ----------------------------------------------------- write plumbing */
   const inFlight = useRef<Set<string>>(new Set());
@@ -674,11 +682,11 @@ export function NextVersion() {
         });
         setRefusal("experiments.prepare", null);
         const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
-        navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+        void goTo("ai_native_verify", sessionId, { state }); // S12-P4A: the hand-off goes through navigation.resolve
       },
       (error) => setRefusal("experiments.prepare", refusalLine("experiments.prepare", error)),
     );
-  }, [binding, navigate, receipt, run, sessionId, target]);
+  }, [binding, goTo, receipt, run, sessionId, target]);
 
   /* ----------------------------------------------- decision strand writes */
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -885,11 +893,11 @@ export function NextVersion() {
         void client.invalidateQueries({ queryKey: branchesKey });
         // S11-F2 (C-L4): the child's 06 mounts fresh (keyed by session); the receipt line travels with the navigation.
         const carried: NextBranchEntryState = { branch: { branch_id: answer.branch.branch_id, line, at_utc_ms: answer.branch.created_at_utc_ms } };
-        navigate(NAVIGATION_TARGETS.ai_native_next(answer.child_session.session_id) ?? "", { state: carried });
+        void goTo("ai_native_next", answer.child_session.session_id, { state: carried }); // S12-P4A: through navigation.resolve
       },
       (error) => setRefusal("branches.create", refusalLine("branches.create", error)),
     );
-  }, [announce, branchAffordance, branchReason, branchesKey, client, navigate, pushRow, run, sessionId]);
+  }, [announce, branchAffordance, branchReason, branchesKey, client, goTo, pushRow, run, sessionId]);
 
   const [scopeOpen, setScopeOpen] = useState(false);
   const [scopeReason, setScopeReason] = useState("");
@@ -963,9 +971,9 @@ export function NextVersion() {
         : !sessionDraft
           ? blocked("this draft is not the session's · register it on 03 Refine")
           : registerAffordance === null
-            ? blocked("registration is not offered in this session")
+            ? blocked("registration is not offered in this session", "NOT_ENABLED")
             : !registerAffordance.enabled
-              ? { enabled: false, reason: reasonText(registerAffordance.reason_code), detail: registerAffordance.reason_detail ?? null }
+              ? { enabled: false, reason: reasonText(registerAffordance.reason_code), detail: registerAffordance.reason_detail ?? null, kind: reasonKindOf(registerAffordance.reason_code) }
               : validation === null
                 ? blocked(validationQuery.error ? toAiNativeRefusal(validationQuery.error).message : RECEIPT_READING)
                 : ENABLED;
@@ -973,10 +981,21 @@ export function NextVersion() {
     setRefusal("alpha.register_draft", null);
     setRegisterOpen(true);
   };
+  /* S12-P4A (QF-06-03): an absent drafts.create row is not an offer; a row disabled for any reason but "no registered version"
+     (which names the session's own target, not an explicitly picked parent) blocks every child-draft control with its reason. */
+  const draftsBlock: ActionState | null =
+    draftsAffordance === null
+      ? blocked(DRAFTS_NOT_OFFERED, "NOT_ENABLED")
+      : !draftsAffordance.enabled && draftsAffordance.reason_code !== "AI_NATIVE_REASON_NO_REGISTERED_VERSION"
+        ? blocked(reasonText(draftsAffordance.reason_code), reasonKindOf(draftsAffordance.reason_code))
+        : null;
+  const pickChildState: ActionState = pending["drafts.create"] ? blocked("creating · one draft per click") : draftsBlock ?? ENABLED;
   const childState: ActionState = pending["drafts.create"]
     ? blocked("creating · one draft per click")
-    : childParent === null
-      ? blocked(draftsAffordance && !draftsAffordance.enabled ? reasonText(draftsAffordance.reason_code) : NEEDS_REGISTERED)
+    : draftsBlock !== null
+      ? draftsBlock
+      : childParent === null
+      ? blocked(draftsAffordance && !draftsAffordance.enabled ? reasonText(draftsAffordance.reason_code) : NEEDS_REGISTERED, "SOURCE_INVALID")
       : conversation.mode === "ASK" && sessionId !== null
         ? blocked("Ask never edits · switch to Build")
         : ENABLED;
@@ -1081,7 +1100,8 @@ export function NextVersion() {
         {binding ? `${binding.symbol} · ${binding.timeframe}` : "no data"}
       </span>
       <span className="an-sep" />
-      <ToolbarAbsent label="Indicators" reason="helpers are not offered on 06" />
+      {/* S12-P4A (QF-06-16): the same Indicators, helpers and alphas picker as 01 / 05 (helpers stay the typed NOT_COMPUTED of BR-51). */}
+      <LibraryButton label="Indicators" pins={pins} sessionId={sessionId} />
       <span className="an-sep" />
       <button type="button" className="an-btn quiet" title={IDENTITY_TITLE} onClick={() => setPickerOpen((open) => !open)} aria-pressed={pickerOpen}>
         Switch
@@ -1115,7 +1135,7 @@ export function NextVersion() {
                 </span>
                 <Control
                   label={CREATE_CHILD}
-                  state={pending["drafts.create"] ? blocked("creating · one draft per click") : ENABLED}
+                  state={pickChildState}
                   does={createChildTitle(item.versionId, memory ? motivating : null)}
                   onClick={() => void createChild(item.versionId as string)}
                   actionId="drafts.create"
@@ -1144,9 +1164,9 @@ export function NextVersion() {
           ))}
           {sourcesBody && sourcesBody.drafts.entries.length === 0 && registeredRows.length === 0 ? <span className="mono an-absent">no registered version and no workspace draft yet</span> : null}
           <span className="an-refine-pick-links">
-            <Link to={NAVIGATION_TARGETS.alpha_import()} className="an-btn quiet" title="/research/quantbt/alpha-import">
+            <ResolveLink target="alpha_import" targetRef={null} className="an-btn quiet" title="/research/quantbt/alpha-import">
               Open Alpha Import
-            </Link>
+            </ResolveLink>
           </span>
         </div>
       </div>
@@ -1154,7 +1174,7 @@ export function NextVersion() {
   );
   const handlers = {
     onCursor: (index: number | null) => setCursor(index),
-    onBrush: (_range: ChartSelection) => undefined,
+    onBrush: (range: ChartSelection) => setChartSelection(range),
     onLegendAction: (layerId: string, action: ChartLegendAction) => {
       if (action === "inputs") return;
       const patch: ChartPresentationPatch = action === "remove" ? { op: "REMOVE_LAYER", layer_id: layerId } : { op: "SET_HIDDEN", layer_id: layerId, hidden: action === "hide" };
@@ -1262,8 +1282,8 @@ export function NextVersion() {
             foot={
               <>
                 <Control label={PREPARE_NEXT} state={prepareState} does={prepareNextTitle(receipt.alpha_version_id)} onClick={prepare} pending={pending["experiments.prepare"]} actionId="experiments.prepare" data="card-prepare" />
-                <Control label={CREATE_NEXT} state={pending["drafts.create"] ? blocked("creating · one draft per click") : ENABLED} does={createNextTitle(receipt.alpha_version_id)} onClick={() => void createChild(receipt.alpha_version_id)} actionId="drafts.create" data="create-next" />
-                <AbsentAction label={registerLabel(receipt.version_label)} reason={`registered · ${receipt.alpha_version_id}`} variant="quiet" />
+                <Control label={CREATE_NEXT} state={pickChildState} does={createNextTitle(receipt.alpha_version_id)} onClick={() => void createChild(receipt.alpha_version_id)} actionId="drafts.create" data="create-next" />
+                <AbsentAction kind="PRECONDITION" label={registerLabel(receipt.version_label)} reason={`registered · ${receipt.alpha_version_id}`} variant="quiet" />
               </>
             }
           >
@@ -1524,7 +1544,7 @@ export function NextVersion() {
           const interaction = entry.interaction;
           return (
             <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
-              <InteractionCard interaction={interaction} affordance={conversation.replyAffordance(interaction)} onReply={(answers) => conversation.reply(interaction, answers)} />
+              <SessionInteractionCard interaction={interaction} /* S12-P4B (QF-SH-13): reply and cancel */ />
             </div>
           );
         }
@@ -1578,20 +1598,18 @@ export function NextVersion() {
     {
       name: "Stop agent",
       label: "Stop agent",
-      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle"),
+      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle", null, { absentKind: "PRECONDITION" }),
       variant: "quiet",
       actionId: "tasks.control",
       does: "stops the next model / tool turn · never cancels a QuantBT run",
       onClick: () => void conversation.control("STOP"),
     },
-    { name: "Pause", label: "Pause", state: blocked("no running experiment"), variant: "quiet" },
-    { name: "Steer", label: "Steer", state: blocked(NO_OPEN_PLAN), variant: "quiet" },
-    { name: "Resume", label: "Resume", state: blocked("agent idle · nothing to resume"), variant: "quiet", does: "re-attach · nothing re-submitted" },
+    ...taskControls.rows, // S12-P4B (QF-SH-06…08): Pause / Steer / Resume through tasks.control
     // S11-B4 (BR-85): the server's branches.create affordance when the branch read answered; else the S10 sentence.
     branchList
       ? { name: "Branch", label: BRANCH, state: actionState(branchAffordance, "branch is not offered in this session"), variant: "quiet", actionId: "branches.create", does: BRANCH_TITLE,
         pending: pending["branches.create"] === true, onClick: () => setBranchOpen(true) }
-      : { name: "Branch", label: "Branch", state: blocked(BRANCH_REASON), variant: "quiet", does: "exposure is carried on a branch, never reset" },
+      : { name: "Branch", label: "Branch", state: blocked(BRANCH_REASON, "NOT_ENABLED"), variant: "quiet", does: "exposure is carried on a branch, never reset" },
   ];
   // S11-B4 (BR-112): the evaluation scope and its explicit, versioned switch.
   const scopeAffordance = evaluationScope ? findAffordance(evaluationScope.available_actions, "evaluation_scope.switch_retrospective") : null;
@@ -1609,6 +1627,7 @@ export function NextVersion() {
     <div className="an-activity">
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {taskControls.steerForm /* S12-P4B (QF-SH-07) */}
         {conversation.controlNote ? <span className="mono an-note" role="status">{conversation.controlNote}</span> : null}
         <span className="mono an-note" style={{ fontStyle: "italic" }}>
           {CANCEL_RUN_NOTE}
@@ -1735,20 +1754,38 @@ export function NextVersion() {
   ];
   const keepState = childState;
   const versionId = receipt?.alpha_version_id ?? null;
+  // S12-P4A (QF-06-16, QF-06-15): every row runs here or opens the focus where it runs (navigation.resolve, the session carried); none is decorative.
+  const routeState: ActionState = sessionId === null ? blocked(NO_SESSION_ROUTE) : ENABLED;
+  const openOn = (target: "ai_native_write" | "ai_native_read" | "ai_native_verify") => () => {
+    if (sessionId === null) return;
+    void goTo(target, sessionId).then((outcome) => setNavNote(outcome.kind === "refused" ? `not opened · ${outcome.reason}` : null));
+  };
+  const verifyState: ActionState = versionId === null || receipt === null ? blocked(NEEDS_REGISTERED, "SOURCE_INVALID") : ENABLED;
+  const sendToFullVerification = () => {
+    if (receipt === null) return;
+    void goTo("new_run", null, { binding: { alpha_id: receipt.alpha_id, alpha_version_id: receipt.alpha_version_id } }).then((outcome) =>
+      setNavNote(outcome.kind === "refused" ? `not opened · ${outcome.reason}` : null),
+    );
+  };
   const actionRows: { label: string; state: ActionState; does: string; onClick?: () => void }[] = [
-    { label: "Test this claim", state: versionId ? prepareState : blocked(PREPARED_IN_04), does: testClaimTitle(versionId ?? "the registered version"), onClick: prepare },
-    { label: "Analyze this", state: blocked(ANALYZE_REASON), does: "bounded scratchpad on fixture bars · artifact and receipt · analysis.execute" },
-    { label: "Quick QuantBT probe", state: blocked(NO_NEW_QUESTION), does: "experiments.prepare · a probe needs a new question" },
-    { label: "Find counterexamples", state: blocked(RUN_FIRST), does: "market.find_episodes" },
-    { label: "Compare with baseline", state: blocked(COMPARE_REASON), does: "checks comparability first" },
+    { label: "Test this claim", state: versionId ? prepareState : blocked(PREPARED_IN_04, "SOURCE_INVALID"), does: testClaimTitle(versionId ?? "the registered version"), onClick: prepare },
+    { label: "Analyze this", state: routeState, does: ANALYZE_OPENS, onClick: openOn("ai_native_write") },
+    { label: "Quick QuantBT probe", state: versionId ? prepareState : blocked(NEEDS_REGISTERED, "SOURCE_INVALID"), does: PROBE_TITLE, onClick: prepare },
+    { label: "Find counterexamples", state: routeState, does: COUNTER_OPENS, onClick: openOn("ai_native_write") },
+    { label: "Compare with baseline", state: routeState, does: COMPARE_OPENS, onClick: openOn("ai_native_read") },
     { label: "Keep this, try another direction", state: keepState, does: `${KEEP_TITLE} · ${createChildTitle(childParent ?? "the parent", memory ? motivating : null)}`, onClick: () => childParent && void createChild(childParent) },
-    { label: "Run this batch", state: blocked(NO_OPEN_PLAN), does: "experiments.dispatch_remaining" },
-    { label: "Send to full verification", state: versionId ? prepareState : blocked(NEEDS_REGISTERED), does: fullVerificationTitle(versionId ?? "the registered version"), onClick: prepare },
-    { label: "Save lesson", state: blocked(SAVE_LESSON_REASON), does: "records an observation or decision with its refs · no judgement · POST /observations" },
+    { label: "Run this batch", state: routeState, does: BATCH_OPENS, onClick: openOn("ai_native_verify") },
+    { label: "Send to full verification", state: verifyState, does: fullVerificationTitle(versionId ?? "the registered version"), onClick: sendToFullVerification },
+    { label: "Save lesson", state: routeState, does: LESSON_OPENS, onClick: openOn("ai_native_read") },
   ];
   const composerActions = (
     <>
       <span className="mono an-note">Actions · {ACTIONS_HEAD}</span>
+      {navNote ? (
+        <span className="an-reason mono" role="alert" data-next-nav-note>
+          {navNote}
+        </span>
+      ) : null}
       {actionRows.map((item) => (
         <div key={item.label} className="an-next-action-row" data-action-row={item.label}>
           {item.state.enabled && item.onClick ? (
@@ -1756,7 +1793,7 @@ export function NextVersion() {
               {item.label}
             </button>
           ) : (
-            <AbsentAction label={item.label} reason={item.state.reason ?? "not offered"} does={item.does} variant="quiet" />
+            <AbsentAction kind={item.state.kind ?? "NOT_ENABLED"} label={item.label} reason={item.state.reason ?? "not offered"} does={item.does} variant="quiet" />
           )}
         </div>
       ))}
@@ -1947,6 +1984,12 @@ export function NextVersion() {
               ) : (
                 <Kv k="capsules" v="reading capsules…" absent width={92} />
               )}
+              {/* S12-P4A (QF-06-11): back to the newer page (the cursor stack); each page drawn is the server's answer, nothing kept locally. */}
+              {capsuleCursors.length > 0 ? (
+                <button type="button" className="an-btn quiet" onClick={() => setCapsuleCursors((prev) => prev.slice(0, -1))} data-capsules-newer>
+                  {CAPSULES_NEWER}
+                </button>
+              ) : null}
               {capsuleList?.next_cursor ? (
                 <button type="button" className="an-btn quiet" onClick={() => setCapsuleCursors((prev) => [...prev, capsuleList.next_cursor as string])}>
                   {CAPSULES_MORE}
@@ -2014,9 +2057,9 @@ export function NextVersion() {
       identityRest={identityRest}
       headerCta={headerCta}
       routeChip={
-        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view lives in 00 Loop Map">
+        <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view lives in 00 Loop Map">
           route · capability on the Loop Map
-        </Link>
+        </ResolveLink>
       }
       layers={layers}
       tools={tools}

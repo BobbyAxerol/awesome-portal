@@ -134,10 +134,10 @@ describe("S11-A1 · required no-op sweep (A: §3.1, §12.3)", () => {
     expect(STEPS.map((step) => stepPath(step, SID))).toEqual(["s", "write", "refine", "verify", "read-results", "next"].map((part) => `/research/quantbt/ai-native/${part}/${SID}`));
   });
 
-  it("00: Discuss a run opens 05's cold entry (session picker, then a run)", async () => {
+  it("00: Discuss a run keeps 05's cold entry one click away (S12-P4A: the run picker is the primary path, s12P4a00.test.tsx)", async () => {
     serve();
     renderAt("/research/quantbt/ai-native");
-    const link = await screen.findByRole("link", { name: "Discuss a run" });
+    const link = await screen.findByRole("link", { name: "Open 05 Read" });
     expect(link.getAttribute("href")).toBe(AI_NATIVE_READ);
   });
 

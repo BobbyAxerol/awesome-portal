@@ -61,6 +61,7 @@ import type {
   InteractionAnswer,
   SessionMode,
   TaskControl,
+  TaskControlResult,
 } from "../api/types";
 import { sessionPath } from "../routes";
 import { offeredSendAction, screenSendAction } from "./sendAction"; // S11-B2 (BR-114)
@@ -80,7 +81,34 @@ import {
 } from "./conversation";
 import { reasonText } from "./axes";
 import { applyLiveEvent, noteLive } from "./live"; // S10-A1
+import { controlAnswerLine } from "./taskControls"; // S12-P4B (QF-SH-06…08)
 import { useWorkspace } from "./WorkspaceStore";
+
+// S12-P4A (QF-SH-03, NOTES §7): a dispatch the browser refused before any request is a typed refusal on the page, never dropped.
+/** The refusal a locally rejected dispatch shows (no request was sent; the reason is the affordance's typed code). */
+export function rejectedRefusal(outcome: { reason: string; reasonCode: string | null }): AiNativeRefusal {
+  const message =
+    outcome.reason === "AFFORDANCE_DISABLED"
+      ? reasonText(outcome.reasonCode)
+      : outcome.reason === "NOT_ALLOWLISTED" || outcome.reason === "TARGET_NOT_ALLOWLISTED"
+        ? "this action is not one the browser may send"
+        : "the session offers this action for another target";
+  return {
+    code: outcome.reasonCode ?? outcome.reason,
+    message: `${message} · nothing was sent`,
+    detail: null,
+    status: 0,
+    requestId: null,
+    state: "unavailable",
+    mayRetry: false,
+    sessionExpired: false,
+    notFound: false,
+    notEnabled: false,
+    conflict: null,
+  };
+}
+/** S12-P4A (QF-SH-17): at most this many refs ride on one message (the server's limit, `attachments` ≤ 8). */
+export const ATTACHMENT_LIMIT = 8;
 
 /** At most this many Activity pages are read on load; the stream covers the rest. */
 export const MAX_ACTIVITY_PAGES = 20;
@@ -165,7 +193,16 @@ export interface ConversationValue {
   /** The user's text of the failed turn when this view holds it (shown, never re-sent). */
   retryText: string | null;
   retryTurn: () => Promise<void>;
-  control: (control: TaskControl) => Promise<DispatchOutcome<unknown> | null>;
+  /** S12-P4B: STOP / PAUSE / RESUME / STEER (`note` only with STEER); the state shown afterwards is the server's answer. */
+  control: (control: TaskControl, note?: string) => Promise<DispatchOutcome<unknown> | null>;
+  /** S12-P4B: the control waiting for the server (one per click; the buttons show `aria-busy`). */
+  controlPending: TaskControl | null;
+  /** S12-P4B (QF-SH-13): cancel an open question card at the revision read; gated by the card's reply affordance. */
+  cancelInteraction: (interaction: Interaction) => Promise<void>;
+  /** S12-P4B (QF-SH-13): a cancel the server refused (expired, superseded) or the browser could not send, per card. */
+  cancelRefusal: (interactionId: string) => AiNativeRefusal | null;
+  /** S12-P4B (QF-SH-13): a cancel in flight for this card. */
+  cancelPending: (interactionId: string) => boolean;
   reply: (interaction: Interaction, answers: InteractionAnswer[] | null) => Promise<DispatchOutcome<unknown> | null>;
   /** The reply affordance of one question card (F3 N3): the event's word until the snapshot has read past it. */
   replyAffordance: (interaction: Interaction) => ActionAffordance | null;
@@ -175,6 +212,11 @@ export interface ConversationValue {
   controlNote: string | null;
   /** The snapshot's `evidence_source` (NA-05): REAL, FIXTURE, or null when the snapshot does not say. */
   evidenceSource: EvidenceSourceKind | null;
+  /** S12-P4A (QF-SH-04): a mode switch waiting for the server (the composer keeps showing the confirmed mode). */
+  modePending: SessionMode | null;
+  /** S12-P4A (QF-SH-17): the refs the next Send attaches (the session's own pins the reader ticked; the server re-checks ACL, trust, cutoff, size). */
+  attachments: ContextRef[];
+  toggleAttachment: (ref: ContextRef) => void;
 }
 
 const ConversationContext = createContext<ConversationValue | null>(null);
@@ -210,12 +252,19 @@ export function ConversationProvider({
   const [draftMode, setDraftMode] = useState<SessionMode>("ASK");
   const [pendingMode, setPendingMode] = useState<SessionMode | null>(null);
   const [modeRefusal, setModeRefusal] = useState<AiNativeRefusal | null>(null);
-  const mode: SessionMode = pendingMode ?? snapshot?.context.mode ?? draftMode;
+  /* S12-P4A (QF-SH-04): never optimistic — with a session the composer shows the snapshot's mode; a switch in flight only marks itself busy. */
+  const mode: SessionMode = snapshot?.context.mode ?? draftMode;
+  const [attachments, setAttachments] = useState<ContextRef[]>([]); // S12-P4A (QF-SH-17)
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const [sendRefusal, setSendRefusal] = useState<AiNativeRefusal | null>(null);
   const [actionRefusal, setActionRefusal] = useState<AiNativeRefusal | null>(null);
   const [controlNote, setControlNote] = useState<string | null>(null);
+  const [controlPending, setControlPending] = useState<TaskControl | null>(null); // S12-P4B
+  // S12-P4B (QF-SH-13): per card, the refusal of its cancel, the cancel in flight, and the key of that one intent (a retry reuses it).
+  const [cancelRefusals, setCancelRefusals] = useState<Record<string, AiNativeRefusal | null>>({});
+  const [cancelsPending, setCancelsPending] = useState<ReadonlySet<string>>(() => new Set());
+  const cancelKeys = useRef<Map<string, string>>(new Map());
   /** A session this store just created: arriving on its route is not a new session. */
   const adopted = useRef<string | null>(null);
 
@@ -234,6 +283,7 @@ export function ConversationProvider({
     setActionRefusal(null);
     setPendingMode(null);
     setModeRefusal(null);
+    setAttachments([]); // S12-P4A
   }, [actor, sessionId]);
 
   /* A switch is settled once the snapshot carries it. */
@@ -383,6 +433,7 @@ export function ConversationProvider({
             writeDraft(actor, sessionId, "");
             writeDraft(actor, targetSession, "");
             setDraftState("");
+            setAttachments([]); // S12-P4A: attached refs belong to the message the server accepted
           }
           if (!outcome.applied) void refetchRef.current();
           return;
@@ -391,6 +442,7 @@ export function ConversationProvider({
         keepDraft();
         if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
         if (outcome.kind === "refused" || outcome.kind === "conflict") setSendRefusal(outcome.refusal);
+        if (outcome.kind === "rejected") setSendRefusal(rejectedRefusal(outcome)); // S12-P4A (QF-SH-03): never dropped
       } catch (error) {
         setProjection((current) => dropLocalTurn(current, clientMessageId));
         keepDraft();
@@ -410,7 +462,7 @@ export function ConversationProvider({
         setDraftMode(next);
         return;
       }
-      if (next === mode) return;
+      if (next === mode || pendingMode !== null) return;
       setPendingMode(next);
       const outcome = await dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
         action_id: "context.update",
@@ -418,17 +470,28 @@ export function ConversationProvider({
         mode: next,
       });
       if (outcome.kind === "ok") {
-        void refetchRef.current();
+        /* The snapshot read decides what the composer shows; the busy mark ends with that read either way. */
+        void Promise.resolve(refetchRef.current()).finally(() => setPendingMode(null));
         return;
       }
       setPendingMode(null);
       if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
       if (outcome.kind === "refused" || outcome.kind === "conflict") setModeRefusal(outcome.refusal);
+      if (outcome.kind === "rejected") setModeRefusal(rejectedRefusal(outcome)); // S12-P4A
     },
-    [dispatcher, mode, sessionId, snapshot, workspace],
+    [dispatcher, mode, pendingMode, sessionId, snapshot, workspace],
   );
 
-  const send = useCallback(() => sendText(draft, true), [draft, sendText]);
+  const send = useCallback(() => sendText(draft, true, attachments), [attachments, draft, sendText]);
+  const toggleAttachment = useCallback((ref: ContextRef) => {
+    setAttachments((current) =>
+      current.some((item) => item.ref_kind === ref.ref_kind && item.ref === ref.ref)
+        ? current.filter((item) => !(item.ref_kind === ref.ref_kind && item.ref === ref.ref))
+        : current.length >= ATTACHMENT_LIMIT
+          ? current
+          : [...current, { ref_kind: ref.ref_kind, ref: ref.ref }],
+    );
+  }, []);
   const sendMessage = useCallback((text: string, attachments: ContextRef[]) => sendText(text, false, attachments), [sendText]);
   const retryText = failedTurnText(projection);
   /* The view's own failed / stopped attempt first; else the turn the server names (history cut). */
@@ -458,27 +521,74 @@ export function ConversationProvider({
   }, [dispatcher, retryAffordance, retryTurnId, sessionId, workspace]);
 
   const control = useCallback(
-    async (kind: TaskControl) => {
-      const taskId = snapshot?.selected.task_id ?? null;
-      if (!snapshot || taskId === null) return null;
-      const affordance =
-        findAffordance(snapshot.available_actions, "tasks.control", taskId) ??
-        findAffordance(snapshot.available_actions, "tasks.control");
-      const outcome = await dispatcher.dispatch(affordance, { action_id: "tasks.control", taskId, control: kind });
+    async (kind: TaskControl, note?: string) => {
+      /* S12-P4A (QF-SH-05): the selected task, else the task the server's tasks.control row names; with neither, say so (never a silent no-op). */
+      const listed = snapshot ? findAffordance(snapshot.available_actions, "tasks.control") : null;
+      const taskId = snapshot?.selected.task_id ?? listed?.target_ref ?? null;
+      if (!snapshot || taskId === null) {
+        setControlNote(`${kind} not sent · ${snapshot ? "no task is selected in this session" : "the session snapshot is not read yet"}`);
+        return null;
+      }
+      const affordance = findAffordance(snapshot.available_actions, "tasks.control", taskId) ?? listed;
+      /* S12-P4B: nothing optimistic — the controls only mark themselves busy until the server answers. */
+      setControlPending(kind);
+      let outcome: DispatchOutcome<TaskControlResult>;
+      try {
+        outcome = await dispatcher.dispatch(affordance, { action_id: "tasks.control", taskId, control: kind, ...(kind === "STEER" && note !== undefined ? { note } : {}) });
+      } finally {
+        setControlPending(null);
+      }
       if (outcome.kind === "refused") setActionRefusal(outcome.refusal);
+      else if (outcome.kind === "rejected") setActionRefusal(rejectedRefusal(outcome)); // S12-P4A
       else setActionRefusal(null);
-      setControlNote(
-        outcome.kind === "ok" && !outcome.value.applied
-          ? `${kind} not applied · ${outcome.value.reason_code ?? "no reason given"}`
-          : outcome.kind === "ok"
-            ? `${kind} applied · task ${outcome.value.task.state}`
-            : null,
-      );
+      /* S12-P4B (QF-SH-06…08): applied → the server's task state; applied:false → its reason code verbatim, with words. */
+      setControlNote(outcome.kind === "ok" ? controlAnswerLine(kind, outcome.value) : null);
       if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
       if (outcome.kind === "ok") void refetchRef.current();
       return outcome;
     },
     [dispatcher, snapshot, workspace],
+  );
+
+  // S12-P4B (QF-SH-13): cancel a question card — gated by the same reply affordance (no new action id), one request per card,
+  // the CSRF header and an idempotency key per intent (a transit retry reuses it); the card shows what the server answered.
+  const cancelInteraction = useCallback(
+    async (interaction: Interaction) => {
+      const id = interaction.interaction_id;
+      if (cancelsPending.has(id)) return;
+      const affordance = replyAffordanceFor(snapshot?.available_actions ?? null, snapshot?.event_cursor ?? null, interaction, projection.interactionAt[id] ?? null);
+      if (affordance === null || !affordance.enabled) {
+        setCancelRefusals((current) => ({
+          ...current,
+          [id]: rejectedRefusal({ reason: affordance === null ? "ACTION_MISMATCH" : "AFFORDANCE_DISABLED", reasonCode: affordance?.reason_code ?? null }),
+        }));
+        return;
+      }
+      const intent = `${id}@${interaction.revision}`;
+      const key = cancelKeys.current.get(intent) ?? newClientKey();
+      cancelKeys.current.set(intent, key);
+      setCancelsPending((current) => new Set(current).add(id));
+      setCancelRefusals((current) => ({ ...current, [id]: null }));
+      try {
+        const answer = await aiNativeApi.cancelInteraction(id, { revision: interaction.revision, idempotency_key: key });
+        cancelKeys.current.delete(intent);
+        setProjection((current) => adoptInteraction(current, answer.interaction));
+        void refetchRef.current();
+      } catch (error) {
+        const refusal = toAiNativeRefusal(error);
+        /* A typed answer (expired, superseded, not found) ends this intent; a transport failure keeps the key for a retry. */
+        if (refusal.status !== 0) cancelKeys.current.delete(intent);
+        setCancelRefusals((current) => ({ ...current, [id]: refusal }));
+        if (refusal.conflict !== null) void refetchRef.current();
+      } finally {
+        setCancelsPending((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+      }
+    },
+    [cancelsPending, projection.interactionAt, snapshot],
   );
 
   const replyAffordance = useCallback(
@@ -540,11 +650,18 @@ export function ConversationProvider({
     retryText,
     retryTurn,
     control,
+    controlPending, // S12-P4B
+    cancelInteraction,
+    cancelRefusal: (interactionId) => cancelRefusals[interactionId] ?? null,
+    cancelPending: (interactionId) => cancelsPending.has(interactionId),
     reply,
     replyAffordance,
     actionRefusal,
     controlNote,
     evidenceSource: snapshot?.evidence_source ?? null,
+    modePending: pendingMode,
+    attachments,
+    toggleAttachment,
   };
   return <ConversationContext.Provider value={value}>{children}</ConversationContext.Provider>;
 }

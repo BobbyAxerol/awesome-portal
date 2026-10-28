@@ -454,7 +454,7 @@ export function activityRow(event: AiNativeEvent): ActivityRow | null {
         ...base,
         label: TASK_LABELS.answering,
         tone: "teal",
-        detail: `${event.payload.status === "SKIPPED" ? "question skipped" : "answer recorded"} · revision ${event.payload.revision}`,
+        detail: `${event.payload.status === "SKIPPED" ? "question skipped" : event.payload.status === "CANCELLED" ? "question cancelled · no answer recorded" /* S12-P4B (QF-SH-13) */ : "answer recorded"} · revision ${event.payload.revision}`,
         title: `interaction.answered · ${event.payload.status}`,
       };
     case "turn.completed": {

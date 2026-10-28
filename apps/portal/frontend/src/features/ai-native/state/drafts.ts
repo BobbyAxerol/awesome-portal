@@ -70,6 +70,16 @@ export const APPLY_REASON_RESTORED = "restored · nothing to apply";
 export const STALE_TEXT = "source edited while proposal pending · re-check required";
 export const UPDATE_ASK = "Ask never edits · switch to Build";
 export const UPDATE_NO_SOURCE = "no source · nothing bound to redraw";
+// S12-P4A (NOTES §7 "absent affordance must not mean enabled"): a write the snapshot does not offer is disabled with these words (kind NOT_ENABLED).
+export const NOT_OFFERED = {
+  apply: "proposal.apply not offered in this session",
+  reject: "proposal.reject not offered in this session",
+  restore: "draft.restore not offered in this session",
+  save: "drafts.save_revision not offered in this session",
+  create: "drafts.create not offered here",
+  preview: "preview.request not offered in this session",
+  register: "alpha.register_draft not offered in this session",
+} as const;
 export const CARD_TITLE = "Source change";
 export const GATES_ROW = "not run · Check in 03";
 export const REVIEW_DIFF_TITLE = "show the diff hunks in Source";
@@ -469,7 +479,7 @@ export function pathAView(input: PathAInput): PathAView {
   else if (word === "STALE") apply = { enabled: false, reason: STALE_TEXT, title };
   else if (word === "PROPOSED" && pp && base) {
     const affordance = input.applyAffordance;
-    const blocked = affordance !== null && !affordance.enabled ? reasonText(affordance.reason_code) : null;
+    const blocked = affordance === null ? NOT_OFFERED.apply : !affordance.enabled ? reasonText(affordance.reason_code) : null; // S12-P4A: absent is not enabled
     apply = blocked ? { enabled: false, reason: blocked, title } : { enabled: !input.applying, reason: null, title };
   } else if (restoredFrom !== null) apply = { enabled: false, reason: APPLY_REASON_RESTORED, title };
   else apply = { enabled: false, reason: APPLY_REASON_NONE, title };
@@ -494,7 +504,12 @@ export function pathAView(input: PathAInput): PathAView {
     update = { enabled: false, reason: input.pinsBlocked, title: input.pinsBlocked }; // S11-B1 (BR-60)
   } else {
     const affordance = input.previewAffordance;
-    const blocked = affordance !== null && !affordance.enabled && facts.runningId === null ? affordance.reason_detail ?? reasonText(affordance.reason_code) : null;
+    const blocked =
+      affordance === null
+        ? NOT_OFFERED.preview // S12-P4A: absent is not enabled
+        : !affordance.enabled && facts.runningId === null
+          ? affordance.reason_detail ?? reasonText(affordance.reason_code)
+          : null;
     update = blocked ? { enabled: false, reason: blocked, title: blocked } : { enabled: true, reason: null, title: updateTitle(headId, supersedes) };
   }
 

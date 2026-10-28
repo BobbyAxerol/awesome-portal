@@ -30,7 +30,7 @@
  *    or EVIDENCE_AVAILABLE; the outcome is whatever the server answered.
  */
 
-import { resolveNavigationTarget } from "../routes";
+import { resolveNavigationTarget, type ComparePair, type NewRunBinding } from "../routes";
 import { aiNativeApi, newClientKey } from "./aiNativeClient";
 import { toAiNativeRefusal, type AiNativeRefusal } from "./aiNativeRefusal";
 import type {
@@ -78,7 +78,17 @@ export type DispatchInput =
       skipped?: boolean;
       idempotencyKey?: string;
     }
-  | { action_id: "navigation.resolve"; targetKey: string; ref: string | null }
+  | {
+      action_id: "navigation.resolve";
+      targetKey: string;
+      ref: string | null;
+      /* S12-P4A: history state the target screen reads (a decision or experiment in focus, the return context); never in the URL. */
+      state?: unknown;
+      /* S12-P4A (QF-03-18, QF-04-21): the registered version `new_run` binds New Run to. */
+      binding?: NewRunBinding | null;
+      /* S12-P4A (QF-05-05): the alpha and two runs `research_compare` opens. */
+      pair?: ComparePair | null;
+    }
   /* `Retry turn` (spec 01 §5, DX-52): its own action, answered by a new attempt
      of the failed or stopped agent turn (DX-30) — never the text as a new message. */
   | { action_id: "turns.retry"; turnId: string; idempotencyKey?: string };
@@ -107,7 +117,8 @@ export type DispatchOutcome<T> =
 
 export interface DispatcherDeps {
   api?: Pick<typeof aiNativeApi, "sendMessage" | "retryTurn" | "patchContext" | "controlTask" | "replyInteraction">;
-  navigate: (path: string) => void;
+  /** S12-P4A: the history state travels with the path (never in the URL). */
+  navigate: (path: string, state?: unknown) => void;
   /** The session's current context revision, or null when no snapshot is held. */
   currentContextRevision: () => number | null;
   newKey?: () => string;
@@ -211,9 +222,14 @@ export function createActionDispatcher(deps: DispatcherDeps): ActionDispatcher {
     }
 
     if (input.action_id === "navigation.resolve") {
-      const path = resolveNavigationTarget(input.targetKey, input.ref);
+      /* S12-P4A: an affordance published for another target never opens this one. */
+      if (affordance !== null && affordance.navigation_target && affordance.navigation_target.target_key !== input.targetKey) {
+        return { kind: "rejected", reason: "ACTION_MISMATCH", reasonCode: null };
+      }
+      const path = resolveNavigationTarget(input.targetKey, input.ref, input.binding ?? null, input.pair ?? null);
       if (path === null) return { kind: "rejected", reason: "TARGET_NOT_ALLOWLISTED", reasonCode: null };
-      deps.navigate(path);
+      if (input.state === undefined) deps.navigate(path);
+      else deps.navigate(path, input.state);
       return { kind: "ok", value: { path }, applied: true, idempotencyKey: null };
     }
 

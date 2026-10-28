@@ -26,9 +26,10 @@
  * a number, or build a route from a string it was sent.
  */
 
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import { iso } from "../../../research/utcMinute";
 import { findAffordance } from "../api/actionDispatcher";
@@ -39,9 +40,12 @@ import type { AiNativeDraft, AiNativePreview, AiNativeRegistrationReceipt, AiNat
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
 import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
-import { AI_NATIVE_CAPABILITY, AI_NATIVE_WRITE, NAVIGATION_TARGETS, writePath, type RefineEntryState } from "../routes";
+import { type RefineEntryState } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
-import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
+import { OpenFocusButton } from "../shell/LibraryDialog"; // S12-P4A: navigations through navigation.resolve
+import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
+import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
 import { ProviderContext } from "../shell/ProviderPanel";
@@ -58,6 +62,7 @@ import {
   INPUTS_HEAD,
   inputRows,
   isTransit,
+  NOT_OFFERED, // S12-P4A
   pinsText,
   PLOTS_HEAD,
   previewFacts,
@@ -67,6 +72,7 @@ import {
   useIntentKeys,
   usePreview,
   usePreviewList,
+  useProposal, // S12-P4A (QF-03-13)
   useRevision,
   useRevisionContract, // S11-B1
   versionOf,
@@ -75,6 +81,12 @@ import {
   ACTIVATION_TEXT,
   BRANCH_LABEL,
   BRANCH_TITLE,
+  BYTES_MOVED_CODES, // S12-P4A
+  BYTES_MOVED_NEXT, // S12-P4A
+  fixMessage, // S12-P4A
+  smallerQuestion, // S12-P4A
+  VERSION_CONFLICT_CODES, // S12-P4A
+  VERSION_CONFLICT_NEXT, // S12-P4A
   CANCEL_LABEL,
   CANCEL_TITLE,
   CONSOLE_HEAD,
@@ -129,11 +141,12 @@ import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
 import { checkIntent, checkRequest } from "./CheckCandidate"; // S11-A1 (F10-05)
 import { DiffView } from "./DiffView";
-import { InteractionCard } from "./InteractionCard";
+import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SourceEditor } from "./SourceEditor";
 import { PreviewReceiptCard } from "./WritePathA"; // S10-A1 (F7-19)
-import { Composer, Kv, LayerGroup, LayerRow, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // S5-A1 · `Prepare experiment` (experiments.prepare → 04 Verify)
 import { experimentsApi } from "../api/experimentsClient";
 import type { VerifyEntryState } from "../routes";
@@ -148,7 +161,14 @@ export function fullVerificationDoes(versionId: string): string {
 // end S11-F2
 // end S5-A1
 
-const NO_EXPERIMENT = "no experiment";
+/** S12-P4A (QF-03-16/17): the recover card of 03 (the head moved since the last check). */
+export const RECOVER_TITLE = "Source changed since the last check";
+export const ALIGN_LABEL = "Align and re-check";
+export const ALIGN_DOES = "reads the draft head again and runs authoring.validate on those exact bytes · the old receipt never carries over";
+export const SMALLER_LABEL = "Ask a smaller question";
+export const SMALLER_DOES = "puts a smaller question in the composer · nothing is sent until you press Send";
+/** S12-P4A (QF-03-19): 03 reads previews; a new one is requested on 02 Write. */
+export const UPDATE_CHART_DOES = "opens 02 Write on this session · preview.request runs there on the head";
 const FIXTURE_FOOTER = "FIXTURE BARS · synthetic · not crypto-binance-1m";
 
 function time(at: number | null): string | null {
@@ -198,6 +218,7 @@ function Card({ kind, chip, title, status, children, foot, data }: {
 export function RefineCandidate() {
   const workspace = useWorkspace();
   const conversation = useConversation();
+  const taskControls = useTaskControls(); // S12-P4B
   const { update } = useViewState();
   const client = useQueryClient();
   const location = useLocation();
@@ -225,6 +246,12 @@ export function RefineCandidate() {
   const checkAffordance = findAffordance(actions, "authoring.validate");
   const registerAffordance = findAffordance(actions, "alpha.register_draft");
   const saveAffordance = findAffordance(actions, "drafts.save_revision");
+  // S12-P4A: writes read their own published affordance (absent = disabled · NOT_ENABLED). drafts.create is not draft-scoped: the snapshot's row.
+  const createAffordance = snapshot ? findAffordance(snapshot.available_actions, "drafts.create") : null;
+  const parityAffordance = findAffordance(actions, "preview.request");
+  const fixApplyAffordance = findAffordance(actions, "proposal.apply");
+  const fixRejectAffordance = findAffordance(actions, "proposal.reject");
+  const go = useResolveNavigation();
   const axis = sessionDraft && snapshot ? snapshot.axes.draft_validation : null;
 
   const { refetch: refetchDraft } = draftQuery;
@@ -370,8 +397,10 @@ export function RefineCandidate() {
   const pushRefusal = (refusal: RefineRefusal) => setRefusals((prev) => [...prev.filter((item) => item.action !== refusal.action), refusal]);
   const clearRefusal = (action: RefineRefusal["action"]) => setRefusals((prev) => prev.filter((item) => item.action !== action));
 
-  const check = useCallback(async () => {
+  // S12-P4A (QF-03-16): one Check body for a given draft read (the current one, or the head just read again by Align).
+  const checkDraft = useCallback(async (draft: AiNativeDraft | null) => {
     if (draft === null) return;
+    const sessionDraft = draft.draft_id === axisDraft?.draft_id;
     const intent = checkIntent(draft); // S11-A1 (F10-05): the one Check intent and body, shared with 06
     if (inFlight.current.has(intent)) return;
     inFlight.current.add(intent);
@@ -387,12 +416,15 @@ export function RefineCandidate() {
       if (sessionDraft) void workspace.refetchSnapshot();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
-      pushRefusal(refusalOf("authoring.validate", error));
+      const refusal = refusalOf("authoring.validate", error);
+      pushRefusal(refusal);
+      if (refusal.code !== null && BYTES_MOVED_CODES.has(refusal.code)) void refetchDraft(); // S12-P4A (QF-03-07)
     } finally {
       inFlight.current.delete(intent);
       setChecking(false);
     }
-  }, [actor, client, draft, keys, sessionDraft, sessionId, workspace, workspaceKey]);
+  }, [actor, axisDraft, client, keys, refetchDraft, sessionId, workspace, workspaceKey]);
+  const check = useCallback(() => checkDraft(draft), [checkDraft, draft]);
 
   const register = useCallback(async () => {
     if (validation === null || draft === null) return;
@@ -417,7 +449,14 @@ export function RefineCandidate() {
       if (sessionDraft) void workspace.refetchSnapshot();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
-      pushRefusal(refusalOf("alpha.register_draft", error));
+      const refusal = refusalOf("alpha.register_draft", error);
+      pushRefusal(refusal);
+      /* S12-P4A (QF-03-07): the reviewed bytes are not the head any more — read the head again and close the review (it bound the old digest). */
+      if ((refusal.code !== null && BYTES_MOVED_CODES.has(refusal.code)) || (refusal.details?.native_code && BYTES_MOVED_CODES.has(refusal.details.native_code))) {
+        setReviewOpen(false);
+        void refetchDraft();
+        if (sessionDraft) void workspace.refetchSnapshot();
+      }
     } finally {
       inFlight.current.delete(intent);
       setRegistering(false);
@@ -526,7 +565,6 @@ export function RefineCandidate() {
 
   const registeredVersionHint = draft?.registration.alpha_version_id ?? null; // S5-A1
   // S5-A1 · `Prepare experiment`: POST experiments with the `reg_` receipt's REGISTERED_ALPHA_VERSION + the session, then open 04 with the experiment the server created.
-  const navigate = useNavigate();
   const [preparing, setPreparing] = useState(false);
   const prepareAffordance = findAffordance(snapshot?.available_actions ?? [], "experiments.prepare");
   const prepareBlocked: string | null = preparing
@@ -554,7 +592,7 @@ export function RefineCandidate() {
       keys.settle(intent);
       clearRefusal("experiments.prepare");
       const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
-      navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+      await go("ai_native_verify", sessionId, { state }); // S12-P4A: through navigation.resolve
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
       pushRefusal(refusalOf("experiments.prepare", error));
@@ -562,14 +600,14 @@ export function RefineCandidate() {
       inFlight.current.delete(intent);
       setPreparing(false);
     }
-  }, [binding, keys, navigate, receipt, sessionId, target]);
+  }, [binding, go, keys, receipt, sessionId, target]);
   const prepareControl = (label: string) =>
     prepareBlocked === null && receipt ? (
       <button type="button" className="an-btn quiet" title={prepareTitle(receipt.alpha_version_id)} onClick={() => void prepare()} data-action-id="experiments.prepare">
         {label}
       </button>
     ) : (
-      <AbsentAction label={label} reason={prepareBlocked ?? PREPARE_REASON} does={prepareTitle(receipt?.alpha_version_id ?? registeredVersionHint ?? "the registered version")} variant="quiet" />
+      <AbsentAction kind="SOURCE_INVALID" label={label} reason={prepareBlocked ?? PREPARE_REASON} does={prepareTitle(receipt?.alpha_version_id ?? registeredVersionHint ?? "the registered version")} variant="quiet" />
     );
   // end S5-A1
   // S11-F2 (A 3.4 / CA-10): `analysis.find_counterexamples` (the server names the analysis it negates or says why not) and
@@ -579,13 +617,94 @@ export function RefineCandidate() {
   useEffect(() => {
     if (counterNote) setLiveText(counterNote);
   }, [counterNote]);
-  const navigationAffordance = snapshot ? findAffordance(snapshot.available_actions, "navigation.resolve") : null;
+  // S12-P4A (QF-03-18, VD-F04-1): New Run opens bound to the registration receipt's exact version (`?alpha=&av=`); New Run submits nothing.
+  const newRunGate = navigationState(snapshot?.available_actions, "new_run");
   const [verifyRefusal, setVerifyRefusal] = useState<string | null>(null);
   const sendToVerification = useCallback(async () => {
+    if (receipt === null) return;
     setVerifyRefusal(null);
-    const outcome = await workspace.dispatcher.dispatch(navigationAffordance, { action_id: "navigation.resolve", targetKey: "new_run", ref: null });
-    if (outcome.kind === "rejected") setVerifyRefusal(outcome.reasonCode ? reasonText(outcome.reasonCode) : "new_run is not offered here");
-  }, [navigationAffordance, workspace.dispatcher]);
+    const outcome = await go("new_run", null, { binding: { alpha_id: receipt.alpha_id, alpha_version_id: receipt.alpha_version_id } });
+    if (outcome.kind === "refused") setVerifyRefusal(outcome.reason);
+  }, [go, receipt]);
+  // S12-P4A (QF-03-13): the agent's fix of the session draft (the proposal axis), applied or rejected here with server-confirmed state.
+  const fixProposalId = sessionDraft && snapshot?.axes.proposal && snapshot.axes.proposal.state === "PROPOSED" ? snapshot.axes.proposal.proposal_id : null;
+  const fixProposal = useProposal(actor, workspaceKey, fixProposalId).data?.body ?? null;
+  const [fixBusy, setFixBusy] = useState<"apply" | "reject" | null>(null);
+  const [fixReceipt, setFixReceipt] = useState<string | null>(null);
+  const applyFix = useCallback(async () => {
+    if (fixProposal === null || draft === null) return;
+    const intent = `apply:${fixProposal.proposal_id}:${fixProposal.payload_digest}:${draft.head.revision_id}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    setFixBusy("apply");
+    try {
+      const written = await draftsApi.apply(fixProposal.proposal_id, { expected_head_revision_id: draft.head.revision_id, payload_digest: fixProposal.payload_digest, idempotency_key: keys.keyFor(intent) });
+      keys.settle(intent);
+      setFixReceipt(`applied · ${fixProposal.proposal_id} · checkpoint ${written.body.revision.revision_id} · check the new head`);
+      clearRefusal("proposal.apply");
+      void refetchDraft();
+      void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("proposal.apply", error));
+      void refetchDraft();
+    } finally {
+      inFlight.current.delete(intent);
+      setFixBusy(null);
+    }
+  }, [draft, fixProposal, keys, refetchDraft, workspace]);
+  const rejectFix = useCallback(async () => {
+    if (fixProposalId === null) return;
+    const intent = `reject:${fixProposalId}`;
+    if (inFlight.current.has(intent)) return;
+    inFlight.current.add(intent);
+    setFixBusy("reject");
+    try {
+      const written = await draftsApi.reject(fixProposalId, { idempotency_key: keys.keyFor(intent) });
+      keys.settle(intent);
+      setFixReceipt(`rejected · ${written.body.proposal_id} · ${written.body.state} · the source is unchanged`);
+      clearRefusal("proposal.reject");
+      void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) keys.settle(intent);
+      pushRefusal(refusalOf("proposal.reject", error));
+    } finally {
+      inFlight.current.delete(intent);
+      setFixBusy(null);
+    }
+  }, [fixProposalId, keys, workspace]);
+  /* S12-P4A (QF-03-12): `Fix problems` sends one message to Build citing the draft (the server's send affordance gates it). */
+  const [fixing, setFixing] = useState(false);
+  const askFix = useCallback(async () => {
+    if (draft === null || fixing) return;
+    setFixing(true);
+    try {
+      const failing = validation?.upstream_gates?.gates.find((gate) => gate.state === "FAIL");
+      await conversation.sendMessage(fixMessage(draft.head.revision_id, failing ? `gate ${failing.n} ${failing.name}` : null), [{ ref_kind: "DRAFT", ref: draft.draft_id }]);
+      update({ agentTab: "conversation", dockTab: "problems" });
+    } finally {
+      setFixing(false);
+    }
+  }, [conversation, draft, fixing, update, validation]);
+  /* S12-P4A (QF-03-17): a smaller question in the composer, focused; never sent by itself. */
+  const askSmaller = useCallback(() => {
+    conversation.setDraft(smallerQuestion(draft?.head.revision_id ?? null));
+    update({ agentTab: "conversation" });
+    document.querySelector<HTMLTextAreaElement>('[data-composer] textarea[aria-label="Message"]')?.focus();
+  }, [conversation, draft, update]);
+  /* S12-P4A (QF-03-16): align on the head the server holds (read it again), then check those exact bytes. */
+  const [aligning, setAligning] = useState(false);
+  const alignAndCheck = useCallback(async () => {
+    if (aligning) return;
+    setAligning(true);
+    try {
+      const fresh = await refetchDraft();
+      await checkDraft(fresh.data?.body ?? null);
+    } finally {
+      setAligning(false);
+    }
+  }, [aligning, checkDraft, refetchDraft]);
+  // end S12-P4A
   // end S11-F2
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
@@ -610,11 +729,15 @@ export function RefineCandidate() {
         ? reasonText(checkAffordance.reason_code)
         : null;
   const registerBlocked =
-    registerAffordance !== null && !registerAffordance.enabled && view === "checked" && registerAffordance.reason_code !== "AI_NATIVE_REASON_VALIDATION_REQUIRED"
-      ? reasonText(registerAffordance.reason_code)
-      : null;
+    (view === "checked" || view === "registered_bytes") && registerAffordance === null && !authoringOff
+      ? NOT_OFFERED.register // S12-P4A: an absent register affordance never reads as enabled
+      : registerAffordance !== null && !registerAffordance.enabled && view === "checked" && registerAffordance.reason_code !== "AI_NATIVE_REASON_VALIDATION_REQUIRED"
+        ? reasonText(registerAffordance.reason_code)
+        : null;
+  // S12-P4A (QF-03-12): Fix problems needs a session draft and the server's Send.
+  const fixBlocked = !sessionDraft || sessionId === null ? "fix requests go through the session's draft · open it from 02 on this session" : conversation.sendBlockedReason ?? (fixing ? "sent · waiting for the server's answer" : null);
   const registeredVersion = receipt?.alpha_version_id ?? null;
-  const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion, prepareBlocked }); // S5-A1: + prepareBlocked
+  const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion, prepareBlocked, fixBlocked }); // S5-A1: + prepareBlocked · S12-P4A: + fixBlocked
   const flagOffReason = flagOff?.message ?? flagOffWrite?.message ?? null;
   const cta = flagOffReason ? { ...modelCta, enabled: false, reason: flagOffReason } : modelCta;
   const chip = headerChip(view, reviewOpen);
@@ -631,6 +754,7 @@ export function RefineCandidate() {
   const onCta = () => {
     if (cta.action === "CHECK") void check();
     else if (cta.action === "PREPARE") void prepare(); // S5-A1
+    else if (cta.action === "FIX") void askFix(); // S12-P4A (QF-03-12)
     else if (cta.action === "REVIEW") {
       setReviewOpen(true);
       update({ agentTab: "conversation" });
@@ -638,7 +762,7 @@ export function RefineCandidate() {
   };
   const headerCta = (
     <span className="an-header-cta" data-header-cta ref={ctaRef}>
-      <span className="an-action" data-action-id={cta.action === "CHECK" ? "authoring.validate" : cta.action === "REVIEW" ? "alpha.register_draft" : "experiments.prepare"}>
+      <span className="an-action" data-action-id={cta.action === "CHECK" ? "authoring.validate" : cta.action === "REVIEW" ? "alpha.register_draft" : cta.action === "FIX" ? "conversation.send" : "experiments.prepare" /* S12-P4A (QF-03-12): the attribute names the action the click sends */}>
         <button
           type="button"
           className="an-btn accent"
@@ -743,8 +867,7 @@ export function RefineCandidate() {
       <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}>
         {binding ? `${binding.symbol} · ${binding.timeframe}` : "no data"}
       </span>
-      <span className="an-sep" />
-      <ToolbarAbsent label="Indicators" reason={HELPER_NOT_COMPUTED} />
+      {/* S12-P4A (QF-03-20): no `Indicators` toolbar — helper plots are NOT_COMPUTED (BR-51), said in Layers and Plots; a disabled decoration is not kept. */}
       <span className="an-sep" />
       {draft ? (
         <button type="button" className="an-btn quiet" title="switch alpha · opens the workspace picker · this conversation stays with this workspace" onClick={() => setPickerOpen((open) => !open)} aria-pressed={pickerOpen}>
@@ -790,7 +913,7 @@ export function RefineCandidate() {
             item.builtIn ? (
               <div key={item.key} className="an-refine-pick-row">
                 <span className="mono">{item.alphaId} · built-in · not editable in this loop</span>
-                <AbsentAction label="built-in" reason="built-in alphas run in Backtest Loop only" />
+                <AbsentAction kind="UPSTREAM" label="built-in" reason="built-in alphas run in Backtest Loop only" />
               </div>
             ) : (
               <div key={item.key} className="an-refine-pick-row" data-pick-version={item.versionId}>
@@ -805,12 +928,8 @@ export function RefineCandidate() {
           )}
           <span className="mono an-note">switching opens another workspace · drafts, preview and conversation stay with their alpha</span>
           <span className="an-refine-pick-links">
-            <Link to={sessionId ? writePath(sessionId) : AI_NATIVE_WRITE} className="an-btn quiet" title="02 Write · Blank study or Start from template creates the draft">
-              Start a candidate on 02
-            </Link>
-            <Link to={NAVIGATION_TARGETS.alpha_import()} className="an-btn quiet" title="/research/quantbt/alpha-import">
-              Open Alpha Import
-            </Link>
+            <OpenFocusButton label="Start a candidate on 02" target="ai_native_write" sessionRef={sessionId} does="02 Write · Blank study or Start from template creates the draft" />
+            <OpenFocusButton label="Open Alpha Import" target="alpha_import" sessionRef={null} does="/research/quantbt/alpha-import" />
           </span>
         </div>
       </div>
@@ -908,7 +1027,12 @@ export function RefineCandidate() {
       >
         Check
       </button>
-      <ToolbarAbsent label="Update chart" reason={target && target.source_digest === draft?.head.source_digest ? "candidate preview already on chart" : "preview.request runs on 02 Write · this focus reads the current preview"} />
+      {/* S12-P4A (QF-03-19): Update chart opens 02 Write (where preview.request runs) unless the head's preview is already drawn. */}
+      {target && target.source_digest === draft?.head.source_digest ? (
+        <ToolbarAbsent kind="PRECONDITION" label="Update chart" reason="candidate preview already on chart" />
+      ) : (
+        <OpenFocusButton label="Update chart" target="ai_native_write" sessionRef={sessionId} does={UPDATE_CHART_DOES} />
+      )}
       <button type="button" className="an-btn quiet" title={dr === null ? "no source · nothing to review" : parentId ? `opens the ${parentId} → ${dr} diff in Source` : `opens ${dr} in Source`} onClick={() => update({ dockTab: "source" })}>
         Review changes
       </button>
@@ -919,6 +1043,8 @@ export function RefineCandidate() {
   );
 
   const editorMode = registered ? "READ_ONLY" : "EDIT";
+  // S12-P4A: Branch to edit is drafts.create (absent = disabled · NOT_ENABLED).
+  const branchState: ActionState = actionState(createAffordance, NOT_OFFERED.create);
   const saveBlocked = !sessionDraft ? "save through 02 Write · this draft is not the session's" : saveAffordance && !saveAffordance.enabled ? reasonText(saveAffordance.reason_code) : saveAffordance ? null : "save not offered in this session";
   const sourceTab = (
     <div data-refine-source>
@@ -942,6 +1068,7 @@ export function RefineCandidate() {
             onReloadHead={() => void refetchDraft()}
             onBranch={registered ? () => void branch() : undefined}
             saveBlockedReason={saveBlocked}
+            branchBlockedReason={branchState.reason /* S12-P4A */}
           />
         </>
       )}
@@ -982,6 +1109,41 @@ export function RefineCandidate() {
       <div data-refine-problems>
         {dockTools}
         {strip}
+        {/* S12-P4A (QF-03-13): the agent's fix of this draft (the session's open proposal), applied or rejected here; the state is the server's receipt. */}
+        {fixProposalId !== null ? (
+          <div className="an-refine-card-actions" role="group" aria-label="Proposed fix" data-fix-proposal={fixProposalId}>
+            <span className="mono">
+              fix · {fixProposalId} · {fixProposal ? `base ${fixProposal.base_revision_id} · ${fixProposal.summary.title}` : "reading the proposal…"}
+            </span>
+            <ActionButton
+              affordance={fixApplyAffordance}
+              label="Apply fix"
+              reasonLabel="Apply fix"
+              absentReason={NOT_OFFERED.apply}
+              localReason={fixProposal === null ? "reading the proposal" : fixBusy !== null ? "sent · waiting for the server's answer" : null}
+              does={`proposal.apply · ${fixProposalId} on ${dr ?? "the head"} · a new checkpoint · check it again after`}
+              variant="accent"
+              pending={fixBusy === "apply"}
+              onClick={() => void applyFix()}
+            />
+            <ActionButton
+              affordance={fixRejectAffordance}
+              label="Reject"
+              reasonLabel="Reject"
+              absentReason={NOT_OFFERED.reject}
+              localReason={fixBusy !== null ? "sent · waiting for the server's answer" : null}
+              does={`proposal.reject · ${fixProposalId} · the source is unchanged`}
+              variant="quiet"
+              pending={fixBusy === "reject"}
+              onClick={() => void rejectFix()}
+            />
+          </div>
+        ) : null}
+        {fixReceipt ? (
+          <div className="mono an-note" role="status" data-fix-receipt>
+            {fixReceipt}
+          </div>
+        ) : null}
         <ul className="an-refine-problems">
           {problems.map((row) => (
             <li key={row.key} className="an-refine-problem" data-problem={row.chip}>
@@ -1069,14 +1231,14 @@ export function RefineCandidate() {
               does: `preview.request · REFACTOR_PARITY · ${parentId ?? "parent"} against ${dr} · same pins, data, warmup and loader · preview lane · nothing goes to QuantBT`,
               state:
                 parentId === null
-                  ? { enabled: false, reason: `no parent revision · parity compares the parent with ${dr}`, detail: null }
+                  ? blocked(`no parent revision · parity compares the parent with ${dr}`, "SOURCE_INVALID")
                   : bindingRef === null
-                    ? { enabled: false, reason: reasonText("AI_NATIVE_REASON_NO_MARKET_BINDING"), detail: null }
+                    ? blocked(reasonText("AI_NATIVE_REASON_NO_MARKET_BINDING"), "SOURCE_INVALID")
                     : target === null
-                      ? { enabled: false, reason: "no target preview on the chart · pins and window come from it", detail: null }
+                      ? blocked("no target preview on the chart · pins and window come from it", "SOURCE_INVALID")
                       : conversation.mode === "ASK"
-                        ? { enabled: false, reason: "Ask never edits · switch to Build", detail: null }
-                        : { enabled: true, reason: null, detail: null },
+                        ? blocked("Ask never edits · switch to Build", "PRECONDITION")
+                        : actionState(parityAffordance, NOT_OFFERED.preview) /* S12-P4A: absent preview.request is not enabled */,
               onClick: () => void runParity(),
             },
           ]}
@@ -1117,7 +1279,7 @@ export function RefineCandidate() {
           data="review"
           foot={
             <div className="an-refine-card-actions" role="group" aria-label="Registration review">
-              <button ref={registerRef} type="button" className="an-btn accent" title={REGISTER_TITLE} disabled={registering} aria-busy={registering || undefined} onClick={() => void register()} data-action-id="alpha.register_draft">
+              <button ref={registerRef} type="button" className="an-btn accent" title={REGISTER_TITLE} disabled={registering || registerAffordance === null /* S12-P4A */} aria-busy={registering || undefined} onClick={() => void register()} data-action-id="alpha.register_draft">
                 {REGISTER_LABEL}
               </button>
               <button
@@ -1176,9 +1338,7 @@ export function RefineCandidate() {
           foot={
             <div className="an-refine-card-actions">
               {prepareControl("Prepare experiment") /* S5-A1 */}
-              <button type="button" className="an-btn quiet" title={BRANCH_TITLE} onClick={() => void branch()}>
-                {BRANCH_LABEL}
-              </button>
+              <ActionButton affordance={createAffordance} label={BRANCH_LABEL} reasonLabel={BRANCH_LABEL} absentReason={NOT_OFFERED.create} does={BRANCH_TITLE} variant="quiet" onClick={() => void branch()} />
             </div>
           }
         >
@@ -1199,7 +1359,7 @@ export function RefineCandidate() {
         {branched ? (
           <div className="mono an-note" role="status" data-branched>
             opened · {branched.draft_id} · head {branched.head.revision_id} · edit it on{" "}
-            <Link to={sessionId ? writePath(sessionId) : AI_NATIVE_WRITE}>02 Write</Link>
+            <OpenFocusButton label="02 Write" target="ai_native_write" sessionRef={sessionId} does="opens 02 Write on this session · the child draft is edited there" />
           </div>
         ) : null}
       </div>
@@ -1231,7 +1391,7 @@ export function RefineCandidate() {
           const interaction = entry.interaction;
           return (
             <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
-              <InteractionCard interaction={interaction} affordance={conversation.replyAffordance(interaction)} onReply={(answers) => conversation.reply(interaction, answers)} />
+              <SessionInteractionCard interaction={interaction} /* S12-P4B (QF-SH-13): reply and cancel */ />
             </div>
           );
         }
@@ -1262,6 +1422,27 @@ export function RefineCandidate() {
       {parityCard ? <div className="an-msg" data-entry="parity">{parityCard}</div> : null}
       {reviewCard}
       {registeredCard}
+      {/* S12-P4A (QF-03-16, QF-03-17): the head moved since the last check — align on it and re-check, or ask a smaller question first. */}
+      {view === "recover" && draft ? (
+        <div className="an-msg" data-entry="recover">
+          <Card kind="Recover" chip="gold" title={RECOVER_TITLE} status={{ label: "context stale", tone: "gold" }} data="recover"
+            foot={
+              <div className="an-refine-card-actions" role="group" aria-label="Recover">
+                <button type="button" className="an-btn accent" title={ALIGN_DOES} disabled={aligning || checking || checkBlocked !== null} aria-busy={aligning || undefined} onClick={() => void alignAndCheck()} data-action-id="authoring.validate">
+                  {ALIGN_LABEL}
+                </button>
+                <button type="button" className="an-btn quiet" title={SMALLER_DOES} onClick={askSmaller} data-action-id="conversation.send">
+                  {SMALLER_LABEL}
+                </button>
+                {checkBlocked !== null ? <span className="an-reason mono" data-reason data-reason-kind="NOT_ENABLED">{ALIGN_LABEL} · {checkBlocked}</span> : null}
+              </div>
+            }
+          >
+            <Kv k="checked" v={validation ? `${validation.revision_id} · ${digest8(validation.source_digest)}` : "no record on these bytes"} absent={validation === null} width={64} />
+            <Kv k="head" v={`${draft.head.revision_id} · ${digest8(draft.head.source_digest)}`} title={draft.head.source_digest} width={64} />
+          </Card>
+        </div>
+      ) : null}
       {view === "expired" ? (
         <div className="mono an-reason" role="status" data-expired-note>
           {EXPIRED_NOTE}
@@ -1269,13 +1450,38 @@ export function RefineCandidate() {
       ) : null}
       {refusals.length > 0 ? (
         <div className="an-banner" role="alert" data-refine-refusal>
-          {refusals.map((item) => (
-            <span key={item.action} className="mono">
-              {item.action} · not done · {item.details?.native_code ? `${item.details.native_status ?? item.status} ${item.details.native_code} · ` : item.code ? `${item.code} · ` : ""}
-              {item.message}
-              {item.retryHint ? ` · ${item.retryHint}` : ""}
-            </span>
-          ))}
+          {refusals.map((item) => {
+            const native = item.details?.native_code ?? null;
+            /* S12-P4A (QF-03-06): a version label the registry already holds → edit the declared version in Source. */
+            const versionConflict = (native !== null && VERSION_CONFLICT_CODES.has(native)) || (item.code !== null && VERSION_CONFLICT_CODES.has(item.code));
+            /* S12-P4A (QF-03-07): the checked / reviewed bytes are not the head → the head was read again; check it. */
+            const bytesMoved = (item.code !== null && BYTES_MOVED_CODES.has(item.code)) || (native !== null && BYTES_MOVED_CODES.has(native));
+            return (
+              <span key={item.action} className="mono" data-refusal-action={item.action}>
+                {item.action} · not done · {native ? `${item.details?.native_status ?? item.status} ${native} · ` : item.code ? `${item.code} · ` : ""}
+                {item.message}
+                {item.retryHint ? ` · ${item.retryHint}` : ""}
+                {versionConflict ? (
+                  <span data-next-action="version-conflict">
+                    {" · "}
+                    {VERSION_CONFLICT_NEXT}{" "}
+                    <button type="button" className="an-btn quiet" title="opens the Source tab · the version is declared in the source" onClick={() => update({ dockTab: "source" })}>
+                      Edit the version in Source
+                    </button>
+                  </span>
+                ) : null}
+                {bytesMoved ? (
+                  <span data-next-action="bytes-moved">
+                    {" · "}
+                    {BYTES_MOVED_NEXT}{" "}
+                    <button type="button" className="an-btn quiet" title={`authoring.validate on ${dr ?? "the head"} · the exact bytes the server holds`} disabled={checking || aligning} aria-busy={checking || undefined} onClick={() => void alignAndCheck()}>
+                      Check again
+                    </button>
+                  </span>
+                ) : null}
+              </span>
+            );
+          })}
         </div>
       ) : null}
       <div className="an-line" data-next-line>
@@ -1289,20 +1495,32 @@ export function RefineCandidate() {
   const controlAffordance = snapshot
     ? findAffordance(snapshot.available_actions, "tasks.control", selectedTask) ?? findAffordance(snapshot.available_actions, "tasks.control")
     : null;
+  // S12-P4A (QF-SH-09): Branch opens 06 Next on this session through navigation.resolve (branches.create runs there).
+  const branchGate = navigationState(snapshot?.available_actions, "ai_native_next");
+  const activityBranch: ActionState =
+    sessionId === null ? blocked(BRANCH_NO_SESSION, "PRECONDITION") : branchGate.enabled ? { enabled: true, reason: null, detail: null } : blocked(branchGate.reason ?? "not offered", reasonKindOf(branchGate.reasonCode));
   const controls: RowControl[] = [
     {
       name: "Stop agent",
       label: "Stop agent",
-      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle"),
+      state: actionState(controlAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle", null, { absentKind: "PRECONDITION" }),
       variant: "quiet",
       actionId: "tasks.control",
       does: "stops the next model / tool turn · never cancels a QuantBT run",
       onClick: () => void conversation.control("STOP"),
     },
-    { name: "Pause", label: "Pause", state: { enabled: false, reason: `${NO_EXPERIMENT} yet`, detail: null }, variant: "quiet" },
-    { name: "Steer", label: "Steer", state: { enabled: false, reason: `${NO_EXPERIMENT} yet`, detail: null }, variant: "quiet" },
-    { name: "Resume", label: "Resume", state: { enabled: false, reason: "agent idle · nothing to resume", detail: null }, variant: "quiet" },
-    { name: "Branch", label: "Branch", state: { enabled: false, reason: `${NO_EXPERIMENT} yet`, detail: null }, variant: "quiet" },
+    ...taskControls.rows, // S12-P4B (QF-SH-06…08): Pause / Steer / Resume through tasks.control
+    {
+      name: "Branch",
+      label: "Branch",
+      state: activityBranch,
+      variant: "quiet",
+      actionId: "navigation.resolve",
+      does: BRANCH_OPENS,
+      onClick: () => {
+        if (sessionId !== null) void go("ai_native_next", sessionId);
+      },
+    },
   ];
   const localRows: { key: string; at: number | null; label: string; tone: string; detail: string }[] = [];
   if (validation) {
@@ -1327,6 +1545,7 @@ export function RefineCandidate() {
     <div className="an-activity">
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {taskControls.steerForm /* S12-P4B (QF-SH-07) */}
         {conversation.controlNote ? <span className="mono an-note" role="status">{conversation.controlNote}</span> : null}
         <span className="mono an-note" style={{ fontStyle: "italic" }}>cancel run · NOT_AVAILABLE · Run Progress only</span>
       </div>
@@ -1389,25 +1608,27 @@ export function RefineCandidate() {
   // S11-F2: a registered version first (the registration receipt), then the server's navigation affordance.
   const verifyState =
     registered && receipt
-      ? actionState(navigationAffordance, "navigation.resolve is not offered in this session")
-      : { enabled: false, reason: reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"), detail: null };
+      ? newRunGate.enabled
+        ? { enabled: true, reason: null, detail: null }
+        : blocked(newRunGate.reason ?? "not offered", reasonKindOf(newRunGate.reasonCode))
+      : blocked(reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"), "SOURCE_INVALID");
   const composerActions = (
     <>
-      {registered ? prepareControl("Prepare experiment") : <AbsentAction label="Prepare experiment" reason="needs a registered version" does={prepareTitle(registeredVersion ?? "the registered version")} variant="quiet" /> /* S5-A1 */}
+      {registered ? prepareControl("Prepare experiment") : <AbsentAction kind="SOURCE_INVALID" label="Prepare experiment" reason="needs a registered version" does={prepareTitle(registeredVersion ?? "the registered version")} variant="quiet" /> /* S5-A1 */}
       {/* S11-F2 (A 3.4 / CA-10): both rows from the server's affordances; the reason is the server's when it publishes one. */}
       {counter.state.enabled ? (
         <button type="button" className="an-btn quiet" aria-busy={counter.pending || undefined} title={COUNTER_DOES} onClick={() => void counter.run()} data-action-id="analysis.find_counterexamples">
           Find counterexamples
         </button>
       ) : (
-        <AbsentAction label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" />
+        <AbsentAction kind={counter.state.kind ?? "NOT_ENABLED"} label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" />
       )}
       {verifyState.enabled && receipt ? (
         <button type="button" className="an-btn quiet" title={fullVerificationDoes(receipt.alpha_version_id)} onClick={() => void sendToVerification()} data-action-id="navigation.resolve">
           Send to full verification
         </button>
       ) : (
-        <AbsentAction label="Send to full verification" reason={verifyState.reason ?? reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")} does={fullVerificationDoes(registeredVersion ?? "the registered version")} variant="quiet" />
+        <AbsentAction kind={verifyState.kind ?? "SOURCE_INVALID"} label="Send to full verification" reason={verifyState.reason ?? reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")} does={fullVerificationDoes(registeredVersion ?? "the registered version")} variant="quiet" />
       )}
       {/* end S11-F2 */}
     </>
@@ -1448,9 +1669,9 @@ export function RefineCandidate() {
       identityRest={identityRest}
       headerCta={headerCta}
       routeChip={
-        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view lives in 00 Loop Map">
+        <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view lives in 00 Loop Map">
           route · capability on the Loop Map
-        </Link>
+        </ResolveLink>
       }
       layers={layers}
       tools={tools}

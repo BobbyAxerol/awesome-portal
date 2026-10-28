@@ -21,8 +21,8 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { readDatasetCatalog, catalogFailureState } from "../../../research/datasetClient";
 import { foundationApi, toFoundationRefusal } from "../../../research/foundationClient";
@@ -33,9 +33,25 @@ import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal"
 import { aiNativeKeys } from "../api/queryKeys";
 import type { Session } from "../api/types";
 import { StateNotice } from "../shell/StateNotice";
-import { AI_NATIVE_READ, AI_NATIVE_START, sessionPath } from "../routes"; // S11-A1: AI_NATIVE_READ
 import { countsLine, nextStep, taskChip } from "../state/axes";
-import { useSessionList } from "../state/WorkspaceStore";
+import { storedViewContext, useSessionList } from "../state/WorkspaceStore";
+// S12-P4A: every 00 navigation goes through navigation.resolve (ResolveLink); Discuss a run picks a run first (QF-00-03).
+import { ResolveLink } from "../shell/LibraryDialog";
+import { useResolveNavigation } from "../state/navigation";
+import { ChooseRunCard } from "./ChooseRunCard";
+// S12-P4B (QF-00-07): the reader's own counts from loop/summary (typed absence, never 0 from null).
+import { loopCount, loopCountText, loopSummaryEmpty, useLoopSummary, type LoopCount } from "../state/loopSummary";
+import type { AiNativeLoopSummary } from "../api/types";
+// S12-P4B (QF-BE-12): Settings, and the landing preference applied once per module entry at the Loop Map.
+import { SettingsButton } from "../shell/PreferencesDialog";
+import { useOptionalPreferences } from "../state/preferences";
+
+/** S12-P4A (QF-00-03): the state 00 hands to 01 when the reader picked a run to discuss (a request input of the first Send). */
+export interface DiscussRunState {
+  discuss_run_ref: string;
+}
+export const DISCUSS_RUN_DOES = "pick a run from the Run Library list (your readable runs only) · it is pinned to the session the first Send creates · nothing is created now";
+export const DISCUSS_PICK_LABEL = "Discuss";
 
 function hhmm(at: number): string {
   return iso(at).slice(11);
@@ -43,6 +59,9 @@ function hhmm(at: number): string {
 
 export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: string }) {
   const location = useLocation();
+  const go = useResolveNavigation(); // S12-P4A
+  const [discussOpen, setDiscussOpen] = useState(false);
+  const [discussRefusal, setDiscussRefusal] = useState<string | null>(null);
   const [capabilityOpen, setCapabilityOpen] = useState(location.hash === "#capability");
   useEffect(() => {
     if (location.hash === "#capability") setCapabilityOpen(true);
@@ -53,9 +72,11 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
   const [cursor, setCursor] = useState<string | null>(null);
   const [moreState, setMoreState] = useState<ResearchState | null>(null);
   const page = list.data?.body ?? null;
+  const [lastCoverage, setLastCoverage] = useState<"COMPLETE" | "PARTIAL" | null>(null);
   useEffect(() => {
     setExtra([]);
     setCursor(page?.next_cursor ?? null);
+    setLastCoverage(page?.coverage ?? null);
   }, [page]);
 
   const loadMore = async () => {
@@ -66,6 +87,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
       if (answer !== NOT_MODIFIED) {
         setExtra((current) => [...current, ...answer.body.items]);
         setCursor(answer.body.next_cursor);
+        setLastCoverage(answer.body.coverage); // S12-P4A (QF-00-06): the server's coverage, not a guess from the cursor
       }
       setMoreState(null);
     } catch (error) {
@@ -80,13 +102,49 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
       ? researchState({ kind: "in-flight", hasAcceptedResponse: false })
       : researchState({ kind: "ok", rowCount: page.items.length });
   const sessions = page ? [...page.items, ...extra] : [];
-  const coverage = cursor ? "PARTIAL" : "COMPLETE";
+  const coverage = lastCoverage ?? "NOT_PUBLISHED";
+
+  /* S12-P4B (QF-BE-12): `layout.landing = LAST_SESSION` opens the newest readable session once, when this mount began here
+     (never on an in-module return to the Loop Map); with no session the Loop Map stays and says so. */
+  const preferenceStore = useOptionalPreferences();
+  const landingPreference = preferenceStore?.preferences?.values.layout.landing ?? null;
+  const [landingNote, setLandingNote] = useState<string | null>(null);
+  const landingDecided = useRef(false);
+  useEffect(() => {
+    if (landingDecided.current || preferenceStore === null) return;
+    if (preferenceStore.loading) return;
+    if (landingPreference !== "LAST_SESSION") {
+      if (preferenceStore.preferences !== null || preferenceStore.refusal !== null) {
+        landingDecided.current = true;
+        preferenceStore.consumeLanding();
+      }
+      return;
+    }
+    if (page === null && !list.error) return;
+    landingDecided.current = true;
+    if (!preferenceStore.consumeLanding()) return;
+    const newest = page?.items[0] ?? null;
+    if (newest === null) {
+      setLandingNote("landing · last session · no readable session yet · the Loop Map is shown");
+      return;
+    }
+    void go("ai_native_session", newest.session_id).then((outcome) => {
+      if (outcome.kind === "refused") setLandingNote(`landing · last session · not opened · ${outcome.reason}`);
+    });
+  }, [go, landingPreference, list.error, page, preferenceStore]);
 
   return (
     <div className="an-root an-map" data-screen="00 Loop Map">
       <div className="an-map-head">
         <span className="an-map-title">AI Native Loop</span>
+        <span style={{ flex: 1 }} />
+        <SettingsButton />
       </div>
+      {landingNote ? (
+        <span className="mono an-note" role="status" data-landing-note>
+          {landingNote}
+        </span>
+      ) : null}
 
       <div>
         <div className="an-map-lead">
@@ -104,9 +162,9 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
             Ask from a question, data, a paper, a source or a run. No alpha, data or run is needed; the session starts when you send.
           </span>
           <span className="an-entry-foot">
-            <Link to={AI_NATIVE_START} className="an-btn primary" title="navigation.resolve · ai_native_start · nothing is created until the first send">
+            <ResolveLink target="ai_native_start" targetRef={null} className="an-btn primary" title="navigation.resolve · ai_native_start · nothing is created until the first send">
               Start a conversation
-            </Link>
+            </ResolveLink>
             <span className="mono an-note">opens 01 · composer first</span>
           </span>
         </div>
@@ -116,11 +174,15 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
             Open 05 Read: pick a session, then a run in its Choose run card; the chat reads that run. The latest run is never picked for you.
           </span>
           <span className="an-entry-foot">
-            {/* S11-A1 (sweep): 05 has a cold entry with the session picker and the Choose run card (`ai_native_read`). */}
-            <Link to={AI_NATIVE_READ} className="an-btn accent" title="navigation.resolve · ai_native_read · cold entry · pick a session, then a run · nothing is pinned for you" data-discuss-run>
+            {/* S12-P4A (QF-00-03): pick a run here (the server's ACL-filtered run list); 01 opens with it as the first Send's RUN ref. */}
+            <button type="button" className="an-btn accent" aria-expanded={discussOpen} aria-controls="an-discuss-run" title={DISCUSS_RUN_DOES} data-discuss-run onClick={() => setDiscussOpen((open) => !open)}>
               Discuss a run
-            </Link>
-            <span className="mono an-note">opens 05 · session picker first</span>
+            </button>
+            {/* S11-A1: 05 cold entry (session picker, then the Choose run card) stays one click away. */}
+            <ResolveLink target="ai_native_read" targetRef={null} className="an-btn quiet" title="navigation.resolve · ai_native_read · cold entry · pick a session, then a run · nothing is pinned for you" data-discuss-read>
+              Open 05 Read
+            </ResolveLink>
+            <span className="mono an-note">pick a run · then 01 · or 05 with a session</span>
           </span>
         </div>
         <div className="an-card an-entry">
@@ -142,6 +204,32 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
           </span>
         </div>
       </div>
+
+      <LoopSummaryCard actor={actor} workspaceKey={workspaceKey} />
+
+      {discussOpen ? (
+        <div id="an-discuss-run" data-discuss-picker>
+          <ChooseRunCard
+            workspaceId={null}
+            pinnedRunId={null}
+            pinBlockedReason={null}
+            pending={false}
+            pinLabel={DISCUSS_PICK_LABEL}
+            onPin={(runId) => {
+              setDiscussRefusal(null);
+              const state: DiscussRunState = { discuss_run_ref: runId };
+              void go("ai_native_start", null, { state }).then((outcome) => {
+                if (outcome.kind === "refused") setDiscussRefusal(outcome.reason);
+              });
+            }}
+          />
+          {discussRefusal ? (
+            <span className="an-reason mono" role="alert" data-reason>
+              Discuss · not opened · {discussRefusal}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {capabilityOpen ? <CapabilityCard actor={actor} workspaceKey={workspaceKey} /> : null}
 
@@ -170,7 +258,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
             </thead>
             <tbody>
               {sessions.map((session) => (
-                <ResumeRow key={session.session_id} session={session} />
+                <ResumeRow key={session.session_id} session={session} actor={actor} />
               ))}
             </tbody>
           </table>
@@ -206,14 +294,102 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
   );
 }
 
-function ResumeRow({ session }: { session: Session }) {
+// S12-P4B (QF-00-07)
+export const LOOP_SCOPE_NOTE = "your own sessions, jobs and cards only · never a workspace total";
+
+function CountCell({ label, count, title }: { label: string; count: LoopCount; title?: string }) {
+  return (
+    <span className="an-loop-count" data-loop-count={label} data-count-kind={count.kind} title={title}>
+      <span className="an-lbl">{label}</span>
+      <span className={`mono ${count.kind === "absent" ? "an-absent" : ""}`.trim()}>{loopCountText(count)}</span>
+    </span>
+  );
+}
+
+/** Jobs / approvals / attention of the reader's own rows (loop/summary); loading, empty, unavailable and denied are each their own state. */
+function LoopSummaryCard({ actor, workspaceKey }: { actor: string; workspaceKey: string }) {
+  const query = useLoopSummary(actor, workspaceKey);
+  const summary: AiNativeLoopSummary | null = query.data?.body ?? null;
+  const refusal = query.error ? toAiNativeRefusal(query.error) : null;
+  const state: ResearchState | null = refusal ? aiNativeRefusalState(refusal) : summary === null ? researchState({ kind: "in-flight", hasAcceptedResponse: false }) : null;
+  return (
+    <div className="an-card" style={{ overflow: "hidden" }} data-loop-summary data-loop-state={refusal ? refusal.state : summary === null ? "loading" : loopSummaryEmpty(summary) ? "empty" : "available"}>
+      <div className="an-card-head">
+        <span className="an-card-title">Your work</span>
+        {summary ? (
+          <span className="mono an-note" title={LOOP_SCOPE_NOTE}>
+            scope {summary.scope} · {LOOP_SCOPE_NOTE} · as_of {hhmm(summary.as_of_utc_ms)}
+          </span>
+        ) : null}
+      </div>
+      {state ? (
+        <div style={{ padding: 10 }}>
+          <StateNotice
+            title="Loop counts"
+            state={state}
+            recovery={
+              refusal && refusal.mayRetry ? (
+                <button type="button" className="an-btn" onClick={() => void query.refetch()}>
+                  Read again
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+      ) : summary ? (
+        <div className="an-loop-counts">
+          <div className="an-loop-group" role="group" aria-label="Sessions">
+            <CountCell label="sessions" count={loopCount(summary.sessions.total, null, summary)} title="sessions you own in this workspace" />
+            <CountCell label="active" count={loopCount(summary.sessions.active, null, summary)} />
+          </div>
+          <div className="an-loop-group" role="group" aria-label="Running jobs">
+            <CountCell label="analyses running" count={loopCount(summary.jobs.analyses, "jobs.analyses", summary)} />
+            <CountCell label="previews running" count={loopCount(summary.jobs.previews, "jobs.previews", summary)} />
+            <CountCell label="experiment nodes in flight" count={loopCount(summary.jobs.experiment_nodes, "jobs.experiment_nodes", summary)} />
+            <CountCell
+              label="of them unobserved"
+              count={loopCount(summary.jobs.experiment_nodes_unobserved, "jobs.experiment_nodes", summary)}
+              title="admitted with no run-status observation yet · terminality unknown"
+            />
+          </div>
+          <div className="an-loop-group" role="group" aria-label="Approvals">
+            <CountCell label="analysis approvals" count={loopCount(summary.approvals.analysis_approvals, null, summary)} title="approval cards waiting for your answer" />
+            <CountCell label="plans ready to approve" count={loopCount(summary.approvals.plans_ready, "approvals.plans_ready", summary)} />
+          </div>
+          <div className="an-loop-group" role="group" aria-label="Attention">
+            <CountCell label="failed" count={loopCount(summary.attention.failed, null, summary)} />
+            <CountCell label="expired" count={loopCount(summary.attention.expired, null, summary)} />
+            <CountCell label="needs action" count={loopCount(summary.attention.needs_action, null, summary)} />
+            {summary.absent.some((entry) => entry.part === "attention.experiments") ? (
+              <span className="mono an-note" data-loop-absent="attention.experiments">
+                experiment items not counted · {summary.absent.find((entry) => entry.part === "attention.experiments")?.reason_code}
+              </span>
+            ) : null}
+          </div>
+          {loopSummaryEmpty(summary) ? (
+            <div className="an-empty-row" style={{ gridColumn: "1 / -1" }}>
+              <span className="an-chip grey">empty · nothing waiting</span>
+              <span className="mono an-note">no running job, approval or attention item of yours right now</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+// end S12-P4B
+
+function ResumeRow({ session, actor }: { session: Session; actor: string }) {
   const task = taskChip(session.task_state);
+  /* S12-P4A (QF-00-05): Resume carries the view context this tab already used for the session (its persisted node / selection), if any. */
+  const viewContext = storedViewContext(actor, session.session_id);
+  const resumeState = viewContext ? { view_context_id: viewContext } : undefined;
   return (
     <tr data-session={session.session_id}>
       <td>
-        <Link to={sessionPath(session.session_id)} className="an-chip teal">
+        <ResolveLink target="ai_native_session" targetRef={session.session_id} state={resumeState} className="an-chip teal">
           01 Start
-        </Link>
+        </ResolveLink>
       </td>
       <td>
         <div style={{ fontSize: 12 }}>{session.title ?? <span className="an-absent">untitled · no title set</span>}</div>
@@ -237,14 +413,17 @@ function ResumeRow({ session }: { session: Session }) {
         {iso(session.last_activity_at_utc_ms)}
       </td>
       <td>
-        <Link
-          to={sessionPath(session.session_id)}
+        <ResolveLink
+          target="ai_native_session"
+          targetRef={session.session_id}
+          state={resumeState}
           className="mono"
           style={{ fontSize: 10.5, fontWeight: 600 }}
-          title="session_id + view context · snapshot + event cursor · no new session"
+          title={`session_id + view context${viewContext ? ` ${viewContext}` : " · a new one for this tab"} · snapshot + event cursor · no new session`}
+          data-resume-view={viewContext ?? "new"}
         >
           Resume →
-        </Link>
+        </ResolveLink>
       </td>
     </tr>
   );

@@ -388,6 +388,25 @@ a.an-btn:hover {
   gap: 14px;
   padding: 12px;
 }
+/* S12-P4B (QF-00-07): Loop Map counts (tokens only). */
+.an-loop-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 12px;
+}
+.an-loop-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.an-loop-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
 .an-capability-cell {
   display: flex;
   flex-direction: column;
@@ -1114,7 +1133,8 @@ a.an-btn:hover {
 /* Below ~1440 px the header wraps and the side panes narrow (spec 01 §8.1, v5.0 P3). */
 @media (max-width: 1279px) {
   .an-entries,
-  .an-capability {
+  .an-capability,
+  .an-loop-counts {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2429,4 +2449,50 @@ a.an-btn:hover {
   flex-direction: column;
   gap: 2px;
   padding: 4px 12px 0;
+}
+
+/* S12-P4A (QF-SH-17): the composer's attach row — the session's pinned refs as toggles; wraps, never widens the agent column. */
+.an-attach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* S12-P4A (QF-01-09, QF-SH-27): small inline forms and the chart view bar reuse the card spacing. */
+.an-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+}
+.an-inline-form input {
+  min-width: 0;
+  flex: 1 1 140px;
+}
+/* S12-P4A (QF-SH-23): the identity bar is one button that opens the source picker; it keeps the row's text layout. */
+.an-identity-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.an-identity-btn:hover .an-identity-rest {
+  color: var(--ink);
+}
+
+/* S12-P4B (QF-04-14): the continuation runner's three axes and driver. */
+.an-runner-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 2px 0;
 }

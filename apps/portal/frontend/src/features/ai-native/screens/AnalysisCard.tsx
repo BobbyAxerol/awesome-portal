@@ -51,7 +51,8 @@ import type {
   Interaction,
   InteractionAnswer,
 } from "../api/types";
-import { ActionRow, type RowControl } from "../shell/ActionButton";
+import { ActionRow, blocked, type RowControl } from "../shell/ActionButton";
+import { reasonKindOf } from "../state/disabledReason"; // S12-P4B
 import { useExpandOpener } from "../shell/AiNativeShell";
 import { StateNotice } from "../shell/StateNotice";
 import { asPolled, useAnalysisRead } from "../state/useAnalysis";
@@ -93,7 +94,8 @@ import {
   utcText,
 } from "../state/writeIndicator";
 import { LESSON_NO_ALPHA } from "../state/readResults";
-import { closedReason, isExpired } from "./InteractionCard"; // S11-K2: isExpired
+import { CancelConfirm, CancelRefusalLine, closedReason, isExpired } from "./InteractionCard"; // S11-K2: isExpired · S12-P4B: cancel
+import { CANCEL_QUESTION_DOES } from "../state/taskControls"; // S12-P4B (QF-SH-13)
 import { Kv } from "./StartResearch";
 import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
 import { reasonText } from "../state/axes"; // S11-B1
@@ -887,12 +889,20 @@ export function ApprovalCard({
   interaction,
   affordance,
   onReply,
+  onCancel,
+  cancelRefusal = null,
+  cancelPending = false,
 }: {
   interaction: Interaction;
   affordance: ActionAffordance | null;
   onReply: (answers: InteractionAnswer[] | null) => Promise<unknown>;
+  /** S12-P4B (QF-SH-13): cancel the open approval card (grants no analysis); offered exactly when the reply is. */
+  onCancel?: () => Promise<unknown>;
+  cancelRefusal?: AiNativeRefusal | null;
+  cancelPending?: boolean;
 }) {
   const [pending, setPending] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false); // S12-P4B
   const [chosen, setChosen] = useState<string[]>([]);
   const open = interaction.status === "AWAITING_USER";
   const approval = interaction.approval;
@@ -921,6 +931,19 @@ export function ApprovalCard({
     actionId: "interactions.reply",
     onClick: () => void answer(option.id),
   }));
+  /* S12-P4B (QF-SH-13): Cancel question beside the options, same gate; a cancel grants no analysis. */
+  if (onCancel && open) {
+    controls.push({
+      name: "Cancel question",
+      label: "Cancel question",
+      variant: "quiet",
+      state: reason ? blocked(reason, affordance === null ? "NOT_ENABLED" : reasonKindOf(affordance.reason_code)) : { enabled: true, reason: null, detail: null },
+      pending: pending || cancelPending,
+      does: CANCEL_QUESTION_DOES,
+      actionId: "interactions.reply",
+      onClick: () => setConfirmingCancel(true),
+    });
+  }
 
   return (
     <div className="an-acard" data-approval={interaction.interaction_id} data-interaction={interaction.interaction_id}>
@@ -961,7 +984,9 @@ export function ApprovalCard({
       ) : (
         <ActionRow className="af" label={`Answer ${interaction.title}`} trail={controls} reasonClassName="an-card-reason" />
       )}
-      {!open && interaction.status !== "SUPERSEDED" && !isExpired(interaction) /* S11-K2 */ ? <span className="mono an-note an-card-note">recorded · revision {interaction.revision}</span> : null}
+      {open && onCancel && confirmingCancel ? <CancelConfirm affordance={affordance} pending={cancelPending} onCancel={onCancel} onKeep={() => setConfirmingCancel(false)} /> : null}
+      <CancelRefusalLine refusal={cancelRefusal} />
+      {!open && interaction.status !== "SUPERSEDED" && interaction.status !== "CANCELLED" && !isExpired(interaction) /* S11-K2 · S12-P4B */ ? <span className="mono an-note an-card-note">recorded · revision {interaction.revision}</span> : null}
     </div>
   );
 }

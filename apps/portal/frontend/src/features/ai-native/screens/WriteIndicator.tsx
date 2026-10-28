@@ -35,9 +35,9 @@
  * from a string it was sent.
  */
 
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
 
 import { readDatasetCatalog } from "../../../research/datasetClient";
 import { iso } from "../../../research/utcMinute";
@@ -50,9 +50,11 @@ import type { AiNativeAnalysis, AiNativeMarketBinding, AiNativeUtcRange, Context
 import type { ChartScene, ChartSelection } from "../chart/chartScene"; // S4-A1
 import { applyPresentation, buildScene, inspectAt, withCursor, withSelection } from "../chart/scene"; // S4-A1
 import { svgChartAdapter } from "../chart/SvgChartRenderer"; // S4-A1
-import { AI_NATIVE_CAPABILITY, refinePath } from "../routes";
+import { reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
+import { navigationAffordance as navigationRow, navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
+import { resolveNavigationTarget } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
-import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
@@ -111,10 +113,11 @@ import {
 } from "../state/writeIndicator";
 import { AnalysisCard, ApprovalCard, EnforcementList, startCounterexamples, type AnalysisCardContext } from "./AnalysisCard";
 import { EvidenceSourceNotice } from "./EvidenceCard";
-import { closedReason, InteractionCard } from "./InteractionCard";
+import { closedReason, SessionInteractionCard } from "./InteractionCard";
 import { MarketResolver } from "./MarketResolver";
 import { ReceiptCard } from "./ReceiptCard";
-import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, START_OPENS, START_PRECONDITIONS, TurnMessage, type ComposerChip } from "./StartResearch";
+import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 import { usePathA } from "./WritePathA"; // S4-A1
 import { liveChanges } from "../state/drafts"; // S4-A1 F-05a
 import { coldEntryOf, useColdEntry } from "../state/drafts"; // S11-B1
@@ -123,7 +126,7 @@ import { EvaluationScopeBanner } from "../shell/ScopeBanner"; // S11-A1 (B4 BR-1
 import { NOT_MODIFIED } from "../api/aiNativeClient";
 import { authoringApi } from "../api/authoringClient";
 import { experimentsApi } from "../api/experimentsClient";
-import { NAVIGATION_TARGETS, type VerifyEntryState } from "../routes";
+import type { VerifyEntryState } from "../routes";
 import { isTransit, useIntentKeys } from "../state/drafts";
 import { PROBE_NOT_OFFERED, PROBE_PREPARING } from "../state/writeIndicator";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
@@ -135,7 +138,18 @@ const DOCK_TABS = [
   { id: "plots" as const, label: "Plots" },
   { id: "console" as const, label: "Console" },
 ];
-const NO_EXPERIMENT = "no experiment";
+/** S12-P4A (QF-02-30): the 02 composer rows that open the screen where the action runs. */
+export const WRITE_OPENS = {
+  ...START_OPENS,
+  verify: "opens New Run bound to the registered version · you review the protocol there · nothing is submitted here",
+} as const;
+export const WRITE_PRECONDITIONS = {
+  compare: START_PRECONDITIONS.compare,
+  keep: START_PRECONDITIONS.keep,
+  batch: "no plan yet · Quick QuantBT probe or Prepare experiment on 03 creates one",
+  verify: "needs a registered version · register the draft on 03 first",
+  verifyNoAlpha: "the registered draft names no alpha id · New Run cannot bind it",
+} as const;
 const NO_SESSION = reasonText("AI_NATIVE_REASON_NO_SESSION");
 export const ANALYSIS_OFF_REASON = "analysis not available here";
 export const RANGE_NO_SESSION = "send a first message · a range is pinned to a session";
@@ -165,6 +179,7 @@ function writeEntries(projection: ConversationProjection): Entry[] {
 export function WriteIndicator() {
   const workspace = useWorkspace();
   const conversation = useConversation();
+  const taskControls = useTaskControls(); // S12-P4B
   const { view, update } = useViewState();
   const client = useQueryClient();
   const { snapshot, sessionId, actor, workspaceKey } = workspace;
@@ -301,12 +316,11 @@ export function WriteIndicator() {
 
   // S11-B1 (BR-49): without a session the cold-entry read carries the session-less `navigation.resolve` to alpha_import (server truth).
   const coldEntry = coldEntryOf(useColdEntry(actor, workspaceKey, snapshot === null).data?.body ?? null);
-  const navigationAffordance = snapshot
-    ? findAffordance(snapshot.available_actions, "navigation.resolve")
-    : coldEntry?.available_actions.find((action) => action.action_id === "navigation.resolve" && action.navigation_target?.target_key === "alpha_import") ?? null;
+  // S12-P4A: the row published for alpha_import only (another target's row never gates it).
+  const importAffordance = navigationRow(snapshot ? snapshot.available_actions : coldEntry?.available_actions ?? null, "alpha_import");
   const importSource = async () => {
     setNavRefusal(null);
-    const outcome = await workspace.dispatcher.dispatch(navigationAffordance, { action_id: "navigation.resolve", targetKey: "alpha_import", ref: null });
+    const outcome = await workspace.dispatcher.dispatch(importAffordance, { action_id: "navigation.resolve", targetKey: "alpha_import", ref: null });
     if (outcome.kind === "rejected") setNavRefusal(outcome.reasonCode ? reasonText(outcome.reasonCode) : "this target is not offered here");
   };
 
@@ -335,6 +349,7 @@ export function WriteIndicator() {
     sendMessage: conversation.sendMessage,
     patchPins,
     pins,
+    coldActions: coldEntry?.available_actions ?? null, // S12-P4A: drafts.create before a session
   });
 
   /*
@@ -402,7 +417,7 @@ export function WriteIndicator() {
   );
 
   // S5-A1 · `Quick QuantBT probe`: a registered version only (the session draft's registration receipt), then POST experiments and open 04.
-  const navigate = useNavigate();
+  const go = useResolveNavigation(); // S12-P4A: every navigation through navigation.resolve
   const probeKeys = useIntentKeys();
   const probeInFlight = useRef(false);
   const [probing, setProbing] = useState(false);
@@ -436,7 +451,8 @@ export function WriteIndicator() {
       });
       probeKeys.settle(intent);
       const state: VerifyEntryState = { experiment_id: answer.body.experiment.experiment_id };
-      navigate(NAVIGATION_TARGETS.ai_native_verify(sessionId) ?? "", { state });
+      const opened = await go("ai_native_verify", sessionId, { state });
+      if (opened.kind === "refused") setActionNote(`Quick QuantBT probe · prepared · 04 not opened · ${opened.reason}`);
     } catch (error) {
       if (!isTransit(error)) probeKeys.settle(intent);
       setActionNote(`Quick QuantBT probe · not done · ${toAiNativeRefusal(error).message}`);
@@ -444,7 +460,7 @@ export function WriteIndicator() {
       probeInFlight.current = false;
       setProbing(false);
     }
-  }, [binding, navigate, probeKeys, probeRegistration, sessionId]);
+  }, [binding, go, probeKeys, probeRegistration, sessionId]);
   // end S5-A1
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
@@ -551,8 +567,7 @@ export function WriteIndicator() {
       <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}>
         {binding ? `${binding.symbol} · ${binding.timeframe}` : "no data"}
       </span>
-      <span className="an-sep" />
-      <ToolbarAbsent label="Indicators" reason="no source · no helpers" />
+      {/* S12-P4A (QF-02-30): no `Indicators` toolbar — helper plots are NOT_COMPUTED (BR-51), said in Layers and Plots; a disabled decoration is not kept. */}
       <span className="an-sep" />
       <button
         type="button"
@@ -572,8 +587,7 @@ export function WriteIndicator() {
           Change data
         </button>
       ) : null}
-      <span style={{ flex: 1 }} />
-      <ToolbarAbsent label="Snapshot" reason="Snapshot · product only" />
+      {/* S12-P4A (QF-02-30): no `Snapshot` — no snapshot export exists in AI Native; the control is removed, not kept disabled. */}
     </>
   );
 
@@ -741,7 +755,7 @@ export function WriteIndicator() {
     {
       name: "Import source",
       label: "Import source",
-      state: actionState(navigationAffordance, "navigation.resolve is not offered yet"),
+      state: actionState(importAffordance, "navigation.resolve is not offered yet"),
       does: COLD_TITLES.import,
       actionId: "navigation.resolve",
       onClick: () => void importSource(),
@@ -749,7 +763,7 @@ export function WriteIndicator() {
     {
       name: "Continue analysis",
       label: "Continue analysis",
-      state: continueId ? { enabled: true, reason: null, detail: null } : { enabled: false, reason: "no analysis in this session yet", detail: null },
+      state: continueId ? { enabled: true, reason: null, detail: null } : blocked("no analysis in this session yet", "PRECONDITION"),
       does: continueId ? `keeps ${continueId} in this focus · no source needed` : "no analysis in this session yet",
       onClick: () => {
         setFocusId(continueId);
@@ -846,9 +860,16 @@ export function WriteIndicator() {
           return (
             <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
               {interaction.kind === "approval" ? (
-                <ApprovalCard interaction={interaction} affordance={conversation.replyAffordance(interaction)} onReply={(answers) => conversation.reply(interaction, answers)} />
+                <ApprovalCard
+                  interaction={interaction}
+                  affordance={conversation.replyAffordance(interaction)}
+                  onReply={(answers) => conversation.reply(interaction, answers)}
+                  onCancel={() => conversation.cancelInteraction(interaction) /* S12-P4B (QF-SH-13) */}
+                  cancelRefusal={conversation.cancelRefusal(interaction.interaction_id)}
+                  cancelPending={conversation.cancelPending(interaction.interaction_id)}
+                />
               ) : (
-                <InteractionCard interaction={interaction} affordance={conversation.replyAffordance(interaction)} onReply={(answers) => conversation.reply(interaction, answers)} />
+                <SessionInteractionCard interaction={interaction} /* S12-P4B (QF-SH-13): reply and cancel */ />
               )}
             </div>
           );
@@ -952,9 +973,21 @@ export function WriteIndicator() {
       ) : null}
       <div className="an-line" data-next-line>
         {pathA.nextRefine && "state" in pathA.nextRefine && sessionId ? (
-          <Link to={refinePath(sessionId)} state={pathA.nextRefine.state} title={`opens 03 Refine on ${pathA.nextRefine.state.source_ref.revision_id} · ${pathA.nextRefine.state.source_ref.digest}`} data-next-refine>
+          /* S12-P4A: the link opens through navigation.resolve (allowlisted href for the reader; the click carries the head revision as state). */
+          <a
+            href={resolveNavigationTarget("ai_native_refine", sessionId) ?? undefined}
+            title={`opens 03 Refine on ${pathA.nextRefine.state.source_ref.revision_id} · ${pathA.nextRefine.state.source_ref.digest}`}
+            data-next-refine
+            onClick={(event) => {
+              event.preventDefault();
+              const nextState = pathA.nextRefine && "state" in pathA.nextRefine ? pathA.nextRefine.state : undefined;
+              void go("ai_native_refine", sessionId, { state: nextState }).then((outcome) => {
+                if (outcome.kind === "refused") setActionNote(`03 Refine · not opened · ${outcome.reason}`);
+              });
+            }}
+          >
             {nextLine}
-          </Link>
+          </a>
         ) : (
           <>
             {nextLine}
@@ -975,33 +1008,36 @@ export function WriteIndicator() {
   const controlAffordance = snapshot
     ? findAffordance(snapshot.available_actions, "tasks.control", selectedTask) ?? findAffordance(snapshot.available_actions, "tasks.control")
     : null;
+  // S12-P4A (QF-SH-09): Branch opens 06 Next on this session through navigation.resolve (branches.create runs there).
+  const branchGate = navigationState(snapshot?.available_actions, "ai_native_next");
+  const branchState: ActionState =
+    sessionId === null ? blocked(BRANCH_NO_SESSION, "PRECONDITION") : branchGate.enabled ? { enabled: true, reason: null, detail: null } : blocked(branchGate.reason ?? "not offered", reasonKindOf(branchGate.reasonCode));
   const controls: RowControl[] = [
     {
       name: "Stop agent",
       label: "Stop agent",
-      state: actionState(controlAffordance, sessionId === null ? NO_SESSION : "agent idle"),
+      state: actionState(controlAffordance, sessionId === null ? NO_SESSION : "agent idle", null, { absentKind: "PRECONDITION" }),
       variant: "quiet",
       actionId: "tasks.control",
       does: "stops the next model / tool turn · never cancels a QuantBT run",
       onClick: () => void conversation.control("STOP"),
     },
-    { name: "Pause", label: "Pause", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
-    { name: "Steer", label: "Steer", state: { enabled: false, reason: `${NO_EXPERIMENT} · nothing to steer`, detail: null }, variant: "quiet" },
+    ...taskControls.rows, // S12-P4B (QF-SH-06…08): Pause / Steer / Resume through tasks.control
     {
-      name: "Resume",
-      label: "Resume",
-      state: snapshot?.axes.task === "PAUSED" ? actionState(controlAffordance, "nothing to resume") : { enabled: false, reason: "agent idle · nothing to resume", detail: null },
+      name: "Branch",
+      label: "Branch",
+      state: branchState,
       variant: "quiet",
-      actionId: "tasks.control",
-      does: "tasks.control RESUME · re-checks before continuing · never auto-approves",
-      onClick: () => void conversation.control("RESUME"),
+      actionId: "navigation.resolve",
+      does: BRANCH_OPENS,
+      onClick: () => void openOn("ai_native_next", "Branch"),
     },
-    { name: "Branch", label: "Branch", state: { enabled: false, reason: NO_EXPERIMENT, detail: null }, variant: "quiet" },
   ];
   const activityPanel = (
     <div className="an-activity">
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {taskControls.steerForm /* S12-P4B (QF-SH-07) */}
         {conversation.controlNote ? (
           <span className="mono an-note" role="status">
             {conversation.controlNote}
@@ -1104,14 +1140,48 @@ export function WriteIndicator() {
         ? "no finished episode analysis yet"
         : null;
   // end S11-F2
-  const actionRow = (label: string, does: string, reason: string | null, onClick?: () => void) =>
+  const actionRow = (label: string, does: string, reason: string | null, onClick?: () => void, kind: DisabledKind = "PRECONDITION") =>
     reason ? (
-      <AbsentAction key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
+      <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
     ) : (
       <button key={label} type="button" className="an-btn quiet" title={does} onClick={onClick}>
         {label}
       </button>
     );
+  /* S12-P4A (QF-02-30): a routed row's gate — no session first, then the server's disabled row for the action, then the 02 precondition. */
+  const pinsNow = snapshot?.context.pinned_refs ?? [];
+  const runPinned = pinsNow.some((ref) => ref.ref_kind === "RUN");
+  const rowGate = (actionId: Parameters<typeof findAffordance>[1], precondition: string | null): { reason: string; kind: DisabledKind } | null => {
+    if (sessionId === null) return { reason: NO_SESSION, kind: "PRECONDITION" };
+    const row = snapshot ? findAffordance(snapshot.available_actions, actionId) : null;
+    if (row !== null && !row.enabled) return { reason: reasonText(row.reason_code), kind: reasonKindOf(row.reason_code) };
+    return precondition === null ? null : { reason: precondition, kind: "PRECONDITION" };
+  };
+  const registeredDraft = pathA.draft?.registration.state === "DRAFT" ? pathA.draft : null;
+  const verifyBinding = registeredDraft && registeredDraft.alpha_id && registeredDraft.registration.alpha_version_id ? { alpha_id: registeredDraft.alpha_id, alpha_version_id: registeredDraft.registration.alpha_version_id } : null;
+  const newRunGate = navigationState(snapshot?.available_actions, "new_run");
+  const verifyGate: { reason: string; kind: DisabledKind } | null =
+    registeredDraft === null
+      ? { reason: WRITE_PRECONDITIONS.verify, kind: "SOURCE_INVALID" }
+      : verifyBinding === null
+        ? { reason: WRITE_PRECONDITIONS.verifyNoAlpha, kind: "SOURCE_INVALID" }
+        : newRunGate.enabled
+          ? null
+          : { reason: newRunGate.reason ?? "not offered", kind: reasonKindOf(newRunGate.reasonCode) };
+  const routeRow = (label: string, does: string, gate: { reason: string; kind: DisabledKind } | null, onClick: () => void) =>
+    actionRow(label, does, gate?.reason ?? null, onClick, gate?.kind ?? "PRECONDITION");
+  const openOn = async (target: "ai_native_read" | "ai_native_next" | "ai_native_verify", label: string) => {
+    if (sessionId === null) return;
+    setActionNote(null);
+    const outcome = await go(target, sessionId);
+    if (outcome.kind === "refused") setActionNote(`${label} · not opened · ${outcome.reason}`);
+  };
+  const sendToVerification = async () => {
+    if (verifyBinding === null) return;
+    setActionNote(null);
+    const outcome = await go("new_run", null, { binding: verifyBinding });
+    if (outcome.kind === "refused") setActionNote(`Send to full verification · not opened · ${outcome.reason}`);
+  };
   const actions = (
     <>
       {actionRow("Test this claim", ACTION_TITLES.test, latest === null ? "no analysis yet · nothing to test" : sessionId === null ? NO_SESSION : null, () => {
@@ -1131,10 +1201,11 @@ export function WriteIndicator() {
             });
         }
       })}
-      {actionRow("Compare with baseline", ACTION_TITLES.compare, "no baseline run")}
-      {actionRow("Keep this, try another direction", ACTION_TITLES.keep, "nothing kept yet")}
-      {actionRow("Run this batch", ACTION_TITLES.batch, "no plan")}
-      {actionRow("Send to full verification", ACTION_TITLES.verify, "needs a registered version")}
+      {/* S12-P4A (QF-02-30): each row runs where it works, through navigation.resolve, carrying the session (and the registered version for New Run); a row the server publishes as disabled says the server's reason. */}
+      {routeRow("Compare with baseline", `${WRITE_OPENS.compare} · ${ACTION_TITLES.compare}`, rowGate("experiments.prepare", runPinned ? null : WRITE_PRECONDITIONS.compare), () => void openOn("ai_native_read", "Compare with baseline"))}
+      {routeRow("Keep this, try another direction", `${WRITE_OPENS.keep} · ${ACTION_TITLES.keep}`, rowGate("drafts.create", pathA.draft !== null || sourcePinned !== null ? null : WRITE_PRECONDITIONS.keep), () => void openOn("ai_native_next", "Keep this, try another direction"))}
+      {routeRow("Run this batch", `${WRITE_OPENS.batch} · ${ACTION_TITLES.batch}`, rowGate("experiments.dispatch_remaining", snapshot?.axes.plan ? null : WRITE_PRECONDITIONS.batch), () => void openOn("ai_native_verify", "Run this batch"))}
+      {routeRow("Send to full verification", `${WRITE_OPENS.verify} · ${ACTION_TITLES.verify}`, verifyGate, () => void sendToVerification())}
       {actionRow("Save lesson", ACTION_TITLES.lesson, alphaId === null ? LESSON_NO_ALPHA : latest === null ? "no analysis yet · nothing to cite" : null, () => setLessonFor(latest?.analysis_id ?? null))}
     </>
   );
@@ -1154,9 +1225,9 @@ export function WriteIndicator() {
       identityRest={pathA.identity?.rest ?? identityText(binding)}
       headerCta={headerCta}
       routeChip={
-        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
+        <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
           route · capability on the Loop Map
-        </Link>
+        </ResolveLink>
       }
       layers={layers}
       tools={tools}

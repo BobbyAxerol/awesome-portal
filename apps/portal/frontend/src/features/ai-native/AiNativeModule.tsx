@@ -30,9 +30,13 @@
  * switcher, or build a route from a string it was sent.
  */
 
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+
 import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 
 import { useSession } from "../../auth/session";
+import { onSessionEnded } from "../../auth/sessionExpiry"; // S12-P4A (auth.expired, logout)
 import { toAiNativeRefusal } from "./api/aiNativeRefusal";
 import { actorKey, SESSION_WORKSPACE } from "./api/queryKeys";
 import { AI_NATIVE_ROOT, readResultsPath, sessionPath, writePath } from "./routes";
@@ -55,13 +59,74 @@ import { StartResearch } from "./screens/StartResearch";
 import { WriteIndicator } from "./screens/WriteIndicator";
 import { NeutralUnavailable } from "./shell/StateNotice";
 import { ConversationProvider } from "./state/ConversationStore";
-import { ViewStateProvider } from "./state/ViewStateStore";
+import { useViewState, ViewStateProvider } from "./state/ViewStateStore";
+import { PreferencesProvider, useOptionalPreferences } from "./state/preferences"; // S12-P4B (QF-BE-12)
 import { useSessionList, WorkspaceProvider } from "./state/WorkspaceStore";
 import "./aiNative.css";
+
+// S12-P4A (A2 §6.3, QE-T084): a session that ends (401 → auth expired, or logout) leaves no AI Native data in this tab.
+/** Every AI Native entry this tab keeps in sessionStorage (composer drafts, view contexts) — for one actor, or for all. */
+export function clearAiNativeStorage(actor?: string): void {
+  try {
+    const prefix = actor === undefined ? "ai-native:" : null;
+    const doomed: string[] = [];
+    for (let index = 0; index < window.sessionStorage.length; index += 1) {
+      const key = window.sessionStorage.key(index);
+      if (key === null || !key.startsWith("ai-native:")) continue;
+      if (prefix !== null || key.split(":")[2] === actor) doomed.push(key);
+    }
+    for (const key of doomed) window.sessionStorage.removeItem(key);
+  } catch {
+    /* storage unavailable: nothing was kept there */
+  }
+}
+
+/** What the module shows once the Portal session ended: a typed state, no AI Native data, and the sign-in path. */
+export const SESSION_ENDED_COPY = "Your Portal session ended · AI Native shows nothing until you sign in again · unsent text and view state in this tab were cleared";
+
+function SessionEnded() {
+  return (
+    <div className="an-root" data-session-ended>
+      <div className="an-banner" role="alert">
+        <span className="an-chip red">session expired</span>
+        <span>{SESSION_ENDED_COPY}</span>
+        {/* The Portal's own sign-in (AuthGate Frame 01D / 01B) owns the re-login; a reload walks it from the current URL. */}
+        <button type="button" className="an-btn accent" onClick={() => window.location.reload()}>
+          Sign in again
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function AiNativeModule() {
   const { principal } = useSession();
   const actor = actorKey(principal?.principalId);
+  // S12-P4A: auth expired / logout → drop every AI Native query and tab copy, then render the typed state only.
+  const queryClient = useQueryClient();
+  const [ended, setEnded] = useState(false);
+  useEffect(
+    () =>
+      onSessionEnded(() => {
+        /* A 401 is reported while a refusal is read (in a render): the clean-up runs right after it, never inside it. */
+        queueMicrotask(() => {
+          queryClient.removeQueries({ queryKey: ["ai-native"] });
+          clearAiNativeStorage();
+          setEnded(true);
+        });
+      }),
+    [queryClient],
+  );
+  /* Another identity in the same tab (logout → sign in as someone else): the previous actor's queries and copies go. */
+  const previousActor = useRef(actor);
+  useEffect(() => {
+    const previous = previousActor.current;
+    previousActor.current = actor;
+    if (previous === actor) return;
+    queryClient.removeQueries({ queryKey: ["ai-native", previous] });
+    clearAiNativeStorage(previous);
+    setEnded(false);
+  }, [actor, queryClient]);
   const startMatch = useMatch(`${AI_NATIVE_ROOT}/s/:sessionId`);
   const readMatch = useMatch(`${AI_NATIVE_ROOT}/read-results/:sessionId`);
   const onRead = useMatch(`${AI_NATIVE_ROOT}/read-results/*`) !== null;
@@ -83,8 +148,9 @@ export function AiNativeModule() {
     startMatch?.params.sessionId ?? readMatch?.params.sessionId ?? writeMatch?.params.sessionId ?? refineMatch?.params.sessionId ?? verifyMatch?.params.sessionId ?? nextMatch?.params.sessionId ?? null;
 
   /* The list read is also the flag probe: one GET, shared with 00's Resume. */
-  const list = useSessionList(actor);
+  const list = useSessionList(actor, { enabled: !ended });
   const refusal = list.error ? toAiNativeRefusal(list.error) : null;
+  if (ended) return <SessionEnded />;
   if (refusal?.notEnabled) {
     return (
       <div className="an-root">
@@ -94,7 +160,9 @@ export function AiNativeModule() {
   }
 
   return (
+    <PreferencesProvider actor={actor} /* S12-P4B (QF-BE-12): the reader's own preferences, read once per mount */>
     <ViewStateProvider actor={actor}>
+      <ContextPanelPreference />
       <WorkspaceProvider actor={actor} sessionId={sessionId}>
         <ConversationProvider sessionRoute={onRead ? readResultsPath : onWrite ? writePath : onRefine ? refinePath : onVerify ? verifyPath : onNext ? nextPath : sessionPath}>
           <Routes>
@@ -122,5 +190,24 @@ export function AiNativeModule() {
         </ConversationProvider>
       </WorkspaceProvider>
     </ViewStateProvider>
+    </PreferencesProvider>
   );
+}
+
+/**
+ * S12-P4B (QF-BE-12, DX-P4B-05): `layout.context_panel` applied once per module mount when the preferences answer —
+ * OPEN opens the agent column on its Context tab; COLLAPSED leaves Context for Conversation. The reader's picks win after that.
+ */
+function ContextPanelPreference() {
+  const preferences = useOptionalPreferences()?.preferences ?? null;
+  const { view, update } = useViewState();
+  const applied = useRef(false);
+  useEffect(() => {
+    if (applied.current || preferences === null) return;
+    applied.current = true;
+    const panel = preferences.values.layout.context_panel;
+    if (panel === "OPEN" && view.agentTab !== "context") update({ agentTab: "context" });
+    if (panel === "COLLAPSED" && view.agentTab === "context") update({ agentTab: "conversation" });
+  }, [preferences, update, view.agentTab]);
+  return null;
 }

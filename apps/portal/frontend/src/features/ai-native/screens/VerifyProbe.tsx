@@ -43,9 +43,10 @@
  * a string it was sent.
  */
 
+import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom"; // S11-A1: useNavigate (Branch → 06)
+import { useLocation } from "react-router-dom"; // S12-P4A: every in-module navigation goes through navigation.resolve
 
 import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeRefusalState, reconcileRefusalLine, toAiNativeRefusal } from "../api/aiNativeRefusal";
@@ -75,9 +76,14 @@ import type {
 } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import { buildScene, withCursor } from "../chart/scene";
-import { AI_NATIVE_CAPABILITY, NAVIGATION_TARGETS, refinePath, resolveNavigationTarget, type VerifyEntryState } from "../routes"; // S11-A1: resolveNavigationTarget
+import { NAVIGATION_TARGETS, type NewRunBinding, type RefineEntryState, type VerifyEntryState } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
-import { AbsentAction, ActionRow, actionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionRow, actionState, blocked, reasonWords, type ActionState, type RowControl } from "../shell/ActionButton";
+// S12-P4A
+import { reasonKindOf, type DisabledKind } from "../state/disabledReason";
+import { navigationState, useResolveNavigation } from "../state/navigation";
+import { COUNTER_DOES, COUNTER_NOT_OFFERED, useCounterexamples } from "../state/counterexamples";
+// end S12-P4A
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
@@ -124,6 +130,20 @@ import {
   resultsStatus,
   REVIEW_SETUP_REASON,
   REVIEW_SETUP_TITLE,
+  // S12-P4A
+  ACTIVITY_STEER_TITLE,
+  DOCK_RUN_LABEL,
+  DOCK_RUN_NEEDS_CHECK,
+  DOCK_RUN_NEEDS_REVIEW,
+  DOCK_RUN_TITLE,
+  fullVerificationTitle,
+  PLAN_HEAD_CODES,
+  PLAN_HEAD_LINE,
+  REGISTER_ON_03,
+  REGISTER_ON_03_TITLE,
+  RELOAD_PLAN_LABEL,
+  RELOAD_PLAN_TITLE,
+  // end S12-P4A
   runStatus,
   experimentLabel, // S10-A1 (F8-05)
   REASON_COMPILING, // S11-B5 (BR-71)
@@ -232,9 +252,11 @@ import { pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
-import { InteractionCard } from "./InteractionCard";
+import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
-import { Composer, Kv, LayerGroup, LayerRow, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, TurnMessage, type ComposerChip } from "./StartResearch";
+import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
+import { pageDriver, RUNNER_BACKEND_COPY, RUNNER_FALLBACK_COPY, runnerChips, runnerLastStepLine, useRunnerStatus } from "../state/verifyRunner"; // S12-P4B (QF-04-14)
 
 type VerifyAction =
   | "experiments.prepare"
@@ -335,6 +357,8 @@ function PlanCardView({ card, onScreen }: { card: AiNativeExperimentPlanCard; on
 
 /** S10-A1 (BR-78) `[SUY RA]`: the receipt words of a stored view selection. */
 export const SELECTION_STORED = "selection kept for the next turn";
+/** S12-P4A (QF-04-01): Check plan / the cold Prepare experiment when the snapshot publishes no experiments.prepare row. */
+export const PREPARE_NOT_OFFERED = "experiments.prepare not offered in this session";
 const COMMAND_VIEWS = new Set<string>(["intent", "running", "quota", "unknown", "rejected", "mismatch", "unsupported"]); // S9-F12 (F12-A1-6): an unknown command state keeps its own view in a batch
 // end S6-A1
 
@@ -344,6 +368,74 @@ function affordanceFor(actions: readonly ActionAffordance[], actionId: ActionId,
   if (row === null) return null;
   return row.target_ref === null || target === null || row.target_ref === target ? row : null;
 }
+
+// S12-P4A
+/** The kind of an `actionState`-like value read from one affordance (absent = not offered; local = a precondition). */
+function withKind(state: { enabled: boolean; reason: string | null; detail: string | null }, row: ActionAffordance | null, local = false): ActionState {
+  if (state.reason === null) return { ...state, kind: null };
+  return { ...state, kind: local ? "PRECONDITION" : row === null ? "NOT_ENABLED" : reasonKindOf(row.reason_code) };
+}
+
+/**
+ * S12-P4A: a 04 control that opens another focus or an allowlisted Research route through `navigation.resolve`
+ * (the server's row for that target gates it); a refusal or a typed block is said beside it, never only in a title.
+ */
+function NavButton({
+  label,
+  target,
+  refId,
+  title,
+  state,
+  binding,
+  block = null,
+  attrs = {},
+  variant = "quiet",
+}: {
+  label: string;
+  target: string;
+  refId: string | null;
+  title: string;
+  state?: unknown;
+  binding?: NewRunBinding | null;
+  block?: { reason: string; kind: DisabledKind } | null;
+  attrs?: Record<string, string>;
+  variant?: "quiet" | "primary";
+}) {
+  const go = useResolveNavigation();
+  const workspace = useWorkspace();
+  const gate = navigationState(workspace.snapshot?.available_actions, target);
+  const [refused, setRefused] = useState<string | null>(null);
+  const reasonId = `an-nav-${target}-${label.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}`;
+  const reason = block ? reasonWords(block.reason, block.kind) : gate.enabled ? refused : gate.reason;
+  const kind: DisabledKind | null = block ? block.kind : gate.enabled ? (refused ? "NOT_ENABLED" : null) : reasonKindOf(gate.reasonCode);
+  return (
+    <span className="an-action" data-action-id="navigation.resolve">
+      <button
+        type="button"
+        className={`an-btn ${variant}`}
+        title={title}
+        disabled={block !== null || !gate.enabled}
+        aria-describedby={reason ? reasonId : undefined}
+        data-nav-target={target}
+        {...attrs}
+        onClick={() => {
+          setRefused(null);
+          void go(target, refId, { ...(state === undefined ? {} : { state }), ...(binding ? { binding } : {}) }).then((outcome) => {
+            if (outcome.kind === "refused") setRefused(outcome.reason);
+          });
+        }}
+      >
+        {label}
+      </button>
+      {reason ? (
+        <span id={reasonId} className="an-reason mono" role={refused && !block && gate.enabled ? "alert" : undefined} data-reason data-reason-kind={kind ?? undefined}>
+          {label} · {reason}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+// end S12-P4A
 
 function Card({ kind, chip, title, status, children, foot, data }: {
   kind: string;
@@ -370,11 +462,12 @@ function Card({ kind, chip, title, status, children, foot, data }: {
 export function VerifyProbe() {
   const workspace = useWorkspace();
   const conversation = useConversation();
+  const taskControls = useTaskControls(); // S12-P4B
   const { update } = useViewState();
   const client = useQueryClient();
   const location = useLocation();
   const keys = useIntentKeys();
-  const navigate = useNavigate(); // S11-A1
+  const go = useResolveNavigation(); // S12-P4A
   const { snapshot: workspaceSnapshot, sessionId, actor, workspaceKey, viewContextId } = workspace;
   const { projection } = conversation;
   /* S6-A1 (DX-184, Q-07): an explicit node selection reads the snapshot with `experiment_id` / `node_id`; every panel reads that one snapshot. */
@@ -479,6 +572,12 @@ export function VerifyProbe() {
   const [refusals, setRefusals] = useState<VerifyRefusal[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState<StageChip["key"] | null>(null);
+  // S12-P4A
+  const [branchNote, setBranchNote] = useState<string | null>(null);
+  const [reloadingPlan, setReloadingPlan] = useState(false);
+  const [verifyNote, setVerifyNote] = useState<string | null>(null);
+  const counter = useCounterexamples({ actor, workspaceKey, sessionId, snapshot, onDone: () => void workspace.refetchSnapshot() }); // QF-04-22
+  // end S12-P4A
   const inFlight = useRef<Set<string>>(new Set());
   const pushRefusal = (refusal: VerifyRefusal) => setRefusals((prev) => [...prev.filter((item) => item.action !== refusal.action), refusal]);
   const clearRefusal = (action: VerifyAction) => setRefusals((prev) => prev.filter((item) => item.action !== action));
@@ -708,7 +807,10 @@ export function VerifyProbe() {
       action === "START" ? "experiments.start_continuation" : "experiments.stop_continuation",
       `continuation:${detail.experiment.experiment_id}:${action}:${seq}`,
       (key) => experimentsApi.continuation(detail.experiment.experiment_id, { action, plan_revision_id: plan.plan_revision_id, expected_continuation_seq: seq, idempotency_key: key }),
-      (answer) => setContinuationReceipt(answer.body.continuation),
+      (answer) => {
+        setContinuationReceipt(answer.body.continuation);
+        void client.invalidateQueries({ queryKey: aiNativeKeys.runnerStatus(actor, workspaceKey, detail.experiment.experiment_id) }); // S12-P4B (QF-04-14)
+      },
     );
   };
   // end S11-B5
@@ -716,24 +818,48 @@ export function VerifyProbe() {
   // (ids only, `UI_SELECTION`); a repeat writes nothing on the server; a flag-off answer stops further calls quietly.
   const [selectionNote, setSelectionNote] = useState<string | null>(null);
   const selectionOff = useRef(false);
+  /*
+   * S12-P4A (QF-04-18): one selection POST in flight per view context. A click while one is pending is held as the
+   * newest wish and sent after the answer (latest wins, never two concurrent writes); a selection equal to the one the
+   * server last confirmed is not sent again. The request body has no idempotency key (strict contract): the server
+   * dedups by value (`replayed: true`), which this guard keeps from being raced.
+   */
+  const selectionFlight = useRef<{ sending: string | null; queued: { experimentId: string; nodeId: string } | null; stored: string | null }>({ sending: null, queued: null, stored: null });
   const storeSelection = useCallback(
-    async (experimentId: string, nodeId: string) => {
+    async (experimentId: string, nodeId: string): Promise<void> => {
       if (sessionId === null || selectionOff.current) return;
+      const flight = selectionFlight.current;
+      const key = `${experimentId}|${nodeId}`;
+      if (flight.sending !== null) {
+        flight.queued = flight.sending === key ? null : { experimentId, nodeId };
+        return;
+      }
+      if (flight.stored === key) return;
+      flight.sending = key;
       try {
         const stored = await selectionApi.set(sessionId, viewContextId, { experiment_id: experimentId, node_id: nodeId });
+        flight.stored = key;
         setSelectionNote(`${SELECTION_STORED} · ${stored.selection_id ?? "no selection id"} · seq ${stored.seq}${stored.replayed ? " · unchanged" : ""}`);
       } catch (error) {
         const refusal = toAiNativeRefusal(error);
         if (refusal.notEnabled || refusal.code === "AI_NATIVE_CONTEXT_V1_NOT_ENABLED") {
           selectionOff.current = true;
+          flight.queued = null;
           setSelectionNote(null);
           return;
         }
         setSelectionNote(`selection not stored · ${refusal.message}`);
+      } finally {
+        flight.sending = null;
+        const next = flight.queued;
+        flight.queued = null;
+        if (next !== null) void storeSelectionRef.current(next.experimentId, next.nodeId);
       }
     },
     [sessionId, viewContextId],
   );
+  const storeSelectionRef = useRef(storeSelection);
+  storeSelectionRef.current = storeSelection;
   // end S10-A1
   const selectNode = (nodeId: string) => {
     if (detail === null) return;
@@ -802,7 +928,7 @@ export function VerifyProbe() {
   const retryAffordance = command ? affordanceFor(actions, "commands.retry_dispatch", command.command_id) : null;
   const retryReady = retryAt === null || Math.max(now, Date.now()) >= retryAt;
   const retryState = !retryReady
-    ? { enabled: false, reason: reasonText("AI_NATIVE_REASON_RETRY_NOT_YET"), detail: null }
+    ? blocked(reasonText("AI_NATIVE_REASON_RETRY_NOT_YET"), "PRECONDITION")
     : actionState(retryAffordance, command?.next_action_ids.includes("commands.retry_dispatch") ? "retry not offered in this session" : "nothing to retry", retrying ? "retrying · one request per click" : null);
 
   /* A command transition read by the poll moves the session axes too (plan, node, run, affordances): read the snapshot again so every panel shows one projection (RV45-01). */
@@ -949,6 +1075,11 @@ export function VerifyProbe() {
 
   /* -------------------------------------------------------- cold picker */
   const sourcesQuery = useAuthoringSources(actor, workspaceKey, view === "cold" && plan === null); // PV10: no source picker read once a plan exists (batch)
+  /* S12-P4A (QF-04-01): with a session snapshot the cold Prepare follows its experiments.prepare row (absent is not enabled);
+     without a session there is no snapshot to publish one and the server alone decides (the experiment is created without a session). */
+  const coldPrepareRow = affordanceFor(actions, "experiments.prepare", null);
+  const coldPrepareBlock: { reason: string; kind: DisabledKind } | null =
+    snapshot === null ? null : coldPrepareRow === null ? { reason: PREPARE_NOT_OFFERED, kind: "NOT_ENABLED" } : coldPrepareRow.enabled ? null : { reason: reasonText(coldPrepareRow.reason_code), kind: reasonKindOf(coldPrepareRow.reason_code) };
   const prepareFrom = useCallback(
     async (row: ProbeSourceRow) => {
       if (row.versionId === null || row.digest === null) return;
@@ -1004,7 +1135,10 @@ export function VerifyProbe() {
               : serverApproveBlock ?? (plan?.execution_manifest_digest ? null : "no manifest digest on this plan");
   /* S6-A1: a declared reuse that failed its re-check blocks this revision's approve; no fresh run is offered (UXB-T038). */
   const reuseRefusal = batch ? refusals.find((item) => item.action === "experiments.approve" && item.code === "REUSE_UNAVAILABLE" && item.planId === plan?.plan_revision_id) ?? null : null;
-  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: flagOff ? flagOff.message : null, approving, compiling, ordinal: detail?.ordinal }); // S10-A1 (F8-05): + ordinal
+  // S12-P4A (QF-04-01): Check plan compiles only under the server's experiments.prepare row for this experiment (absent is not enabled).
+  const compileRow = detail ? affordanceFor(actions, "experiments.prepare", detail.experiment.experiment_id) : null;
+  const compileGate = flagOff ? flagOff.message : compileRow === null ? PREPARE_NOT_OFFERED : compileRow.enabled ? null : reasonText(compileRow.reason_code);
+  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: compileGate, approving, compiling, ordinal: detail?.ordinal }); // S10-A1 (F8-05): + ordinal
   // S11-F2 (A 3.9): the experiment read's count, else the session axis's for this experiment (both server-published); none → null, never 0.
   const axisCounts = snapshot?.axes.experiment && snapshot.axes.experiment.experiment_id === experimentId ? snapshot.axes.experiment.counts : null;
   const notStarted = detail?.counts?.not_started_nodes ?? axisCounts?.not_started_nodes ?? null;
@@ -1018,7 +1152,7 @@ export function VerifyProbe() {
         notStarted,
         approveBlocked: reuseRefusal ? `REUSE_UNAVAILABLE · PAUSE_FOR_REVIEW${reuseRefusal.facts ? ` · ${reuseRefusal.facts}` : ""}` : approveBlocked,
         remainingBlocked: remainingState.enabled ? null : remainingState.reason,
-        compileBlocked: flagOff ? flagOff.message : null,
+        compileBlocked: compileGate, // S12-P4A (QF-04-01)
         approving,
         compiling,
         remaining: batchPending["experiments.review_remaining"] === true,
@@ -1084,6 +1218,9 @@ export function VerifyProbe() {
   const lines = plan ? (probeSpec ? planLines(probeSpec) : batchPlanLines(plan)) : null;
   const source = plan ? specSource(plan.spec) : null;
   const sourceLabel = source ? (source.kind === "REGISTERED_ALPHA_VERSION" ? source.alpha_version_id : `${source.revision_id} · workspace draft`) : null;
+  // S12-P4A: New Run binds to the registered version (QF-04-21); a workspace draft opens 03 on its exact revision (QF-04-06).
+  const newRunBinding: NewRunBinding | null = source && source.kind === "REGISTERED_ALPHA_VERSION" ? { alpha_id: source.alpha_id, alpha_version_id: source.alpha_version_id } : null;
+  const refineEntry: RefineEntryState | null = source && source.kind === "WORKSPACE_REVISION" ? { source_ref: { kind: "WORKSPACE_REVISION", draft_id: source.draft_id, revision_id: source.revision_id, digest: source.digest } } : null;
   const facts = attemptFacts(read?.attempts ?? []);
   const approvedAt = approval ? utcTime(approval.issued_at_utc_ms) : null;
   const usage = usageLine(snapshot?.usage_summary ?? null);
@@ -1115,11 +1252,17 @@ export function VerifyProbe() {
   const startContinuation = batch ? affordanceFor(actions, "experiments.start_continuation", plId) : null;
   const stopContinuation = batch ? affordanceFor(actions, "experiments.stop_continuation", plId) : null;
   const stepKey = continuation ? continuationStepKey(continuation) : null;
+  /* S12-P4B (QF-04-14): the runner status decides who steps — BACKEND_RUNNER: never this page; PAGE_FALLBACK (or a refused read): the
+     S11-B5 page path below; while the read is in flight nobody steps from here. Polled with ETag while consent is ACTIVE. */
+  const runnerQuery = useRunnerStatus(actor, workspaceKey, batch && detail?.continuation ? detail.experiment.experiment_id : null, true);
+  const runnerStatus = runnerQuery.data?.body && runnerQuery.data.body.experiment_id === detail?.experiment.experiment_id ? runnerQuery.data.body : null;
+  const runnerRefusal = runnerQuery.error ? toAiNativeRefusal(runnerQuery.error) : null;
+  const driver = pageDriver(runnerStatus, runnerRefusal ? "refused" : runnerStatus ? "answered" : "loading");
   const [stepping, setStepping] = useState(false);
   const [deferrals, setDeferrals] = useState<{ key: string | null; count: number }>({ key: null, count: 0 });
   const [spentKeys, setSpentKeys] = useState<ReadonlySet<string>>(() => new Set());
   const deferCount = deferrals.key === stepKey ? deferrals.count : 0;
-  const driving = shouldStep(continuation, dispatchAffordance?.enabled === true) && stepKey !== null && !spentKeys.has(stepKey);
+  const driving = shouldStep(continuation, dispatchAffordance?.enabled === true) && stepKey !== null && !spentKeys.has(stepKey) && driver === "PAGE"; // S12-P4B
   const stepRef = useRef<() => Promise<void>>(async () => undefined);
   stepRef.current = async () => {
     if (continuation === null || stepKey === null || plan === null || detail === null || inFlight.current.has(stepKey)) return;
@@ -1136,6 +1279,7 @@ export function VerifyProbe() {
       setWritten((prev) => ({ ...prev, [answer.body.command.command_id]: answer.body.command }));
       clearRefusal("experiments.dispatch_remaining");
       void refetchDetail();
+      void runnerQuery.refetch(); // S12-P4B
       if (sessionId) void workspace.refetchSnapshot();
       if (selectionOn) void refetchSelection();
     } catch (error) {
@@ -1306,7 +1450,7 @@ export function VerifyProbe() {
             row.versionId === null ? (
               <div key={row.key} className="an-refine-pick-row">
                 <span className="mono">{row.alphaId} · built-in · not editable in this loop</span>
-                <AbsentAction label="built-in" reason="built-in alphas run in Backtest Loop only" />
+                <AbsentAction kind="UPSTREAM" label="built-in" reason="built-in alphas run in Backtest Loop only" />
               </div>
             ) : (
               <div key={row.key} className="an-refine-pick-row" data-pick-version={row.versionId}>
@@ -1314,12 +1458,13 @@ export function VerifyProbe() {
                   {row.alphaId} · {row.label} · {row.lifecycle} · registered
                 </span>
                 {row.digest === null ? (
-                  <AbsentAction label="Prepare experiment" reason="source digest not published · cannot bind these bytes" variant="quiet" />
+                  <AbsentAction kind="SOURCE_INVALID" label="Prepare experiment" reason="source digest not published · cannot bind these bytes" variant="quiet" />
                 ) : (
                   <button
                     type="button"
                     className="an-btn quiet"
-                    disabled={preparing || flagOff !== null}
+                    disabled={preparing || flagOff !== null || coldPrepareBlock !== null}
+                    aria-describedby={coldPrepareBlock ? "an-verify-prepare-block" : undefined}
                     title={`experiments.prepare · draft plan for ${row.versionId} · you approve compute on 04`}
                     onClick={() => void prepareFrom(row)}
                   >
@@ -1332,14 +1477,15 @@ export function VerifyProbe() {
           {sourcesQuery.data && sourcesQuery.data.body.registered.availability === "AVAILABLE" && sourcesQuery.data.body.registered.entries.length === 0 ? (
             <span className="mono an-absent">no registered version yet · register one on 03</span>
           ) : null}
+          {coldPrepareBlock ? (
+            <span id="an-verify-prepare-block" className="an-reason mono" data-reason data-reason-kind={coldPrepareBlock.kind} data-prepare-block>
+              Prepare experiment · {coldPrepareBlock.reason}
+            </span>
+          ) : null /* S12-P4A (QF-04-01) */}
           <span className="mono an-note">drafts are checked and registered on 03 · only registered versions run here</span>
           <span className="an-refine-pick-links">
-            <Link to={NAVIGATION_TARGETS.ai_native_refine(sessionId)} className="an-btn quiet" title="03 Refine · Check candidate, then Register DRAFT">
-              Review registration on 03
-            </Link>
-            <Link to={NAVIGATION_TARGETS.alpha_import()} className="an-btn quiet" title="/research/quantbt/alpha-import">
-              Open Alpha Import
-            </Link>
+            <NavButton label="Review registration on 03" target="ai_native_refine" refId={sessionId} title="03 Refine · Check candidate, then Register DRAFT" />
+            <NavButton label="Open Alpha Import" target="alpha_import" refId={null} title="opens Alpha Import · nothing is carried" />
           </span>
         </div>
       </div>
@@ -1366,6 +1512,11 @@ export function VerifyProbe() {
       <div className="mono an-verify-stage-detail" title={stage.detail} data-stage-detail>
         {stage.detail}
       </div>
+      {stage.key === "register" && refineEntry ? (
+        <div className="an-verify-actions" data-stage-register>
+          <NavButton label={REGISTER_ON_03} target="ai_native_refine" refId={sessionId} state={refineEntry} title={REGISTER_ON_03_TITLE} />
+        </div>
+      ) : null /* S12-P4A (QF-04-06): registration needs 03's Check candidate + exact-bytes confirmation; 04 opens it on this revision */}
     </div>
   );
 
@@ -1441,9 +1592,7 @@ export function VerifyProbe() {
             <span className="mono an-reason" data-lookup-unavailable>
               {LOOKUP_UNAVAILABLE}
             </span>
-            <Link to={NAVIGATION_TARGETS.run_library()} className="an-btn quiet" title="the run library · find the run by its intent · never linked by time">
-              {OPEN_LIBRARY}
-            </Link>
+            <NavButton label={OPEN_LIBRARY} target="run_library" refId={null} title="the run library · find the run by its intent · never linked by time" />
           </>
         ) : null}
       </div>
@@ -1497,14 +1646,12 @@ export function VerifyProbe() {
       {reconcileRow}
       {runProgressPath ? (
         <div className="an-verify-actions">
-          <Link to={runProgressPath} className="an-btn quiet" title={`navigation.resolve · run_progress · ${progressRun ? runLabel(progressRun, runtime) : ""} · cancel lives there`} data-open-progress>
-            open ›
-          </Link>
+          <NavButton label="open ›" target="run_progress" refId={progressRun} title={`navigation.resolve · run_progress · ${progressRun ? runLabel(progressRun, runtime) : ""} · cancel lives there`} attrs={{ "data-open-progress": runProgressPath }} />
           {cancelLine}
         </div>
       ) : progressRun ? (
         <>
-          <AbsentAction label="open ›" reason="run_progress not offered for this run" variant="quiet" />
+          <AbsentAction kind="NOT_ENABLED" label="open ›" reason="run_progress not offered for this run" variant="quiet" />
           {cancelOpen ? <div className="an-verify-actions">{cancelLine}</div> : null}
         </>
       ) : null}
@@ -1557,7 +1704,7 @@ export function VerifyProbe() {
   const stopAffordance = snapshot
     ? findAffordance(snapshot.available_actions, "tasks.control", snapshot.selected.task_id ?? null) ?? findAffordance(snapshot.available_actions, "tasks.control")
     : null;
-  const stopState = actionState(stopAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle");
+  const stopState = actionState(stopAffordance, sessionId === null ? reasonText("AI_NATIVE_REASON_NO_SESSION") : "agent idle", null, { absentKind: "PRECONDITION" });
   const askFollowUp = () => {
     update({ agentTab: "conversation" });
     (document.querySelector('textarea[aria-label="Message"]') as HTMLTextAreaElement | null)?.focus();
@@ -1666,6 +1813,32 @@ export function VerifyProbe() {
         <Kv k="effective" v={effectiveText} absent={approval === null} title={`${effectiveText} · effective authorization · blocks the not-started nodes only`} width={72} />
         {continuation ? <Kv k="continuation" v={continuationText} title={`${continuationText} · derived by the server on every read · never a new approval`} width={72} /> : null /* S11-B5 (BR-76) */}
         {continuationWait ? <Kv k="next step" v={continuationWait} width={72} /> : null}
+        {/* S12-P4B (QF-04-14): consent / execution / runner presence and the driver, as the server reports them. */}
+        {continuation ? (
+          <div className="an-runner-status" role="group" aria-label="Continuation runner" data-runner-status data-runner-driver={runnerStatus?.driver ?? (runnerRefusal ? "READ_REFUSED" : "READING")}>
+            {runnerStatus ? (
+              <>
+                {runnerChips(runnerStatus).map((chip) => (
+                  <span key={chip.axis} className={`an-chip ${chip.tone}`} title={chip.title} data-runner-axis={chip.axis}>
+                    {chip.axis} {chip.value}
+                  </span>
+                ))}
+                <span className="mono an-note" data-runner-copy>
+                  {runnerStatus.driver === "BACKEND_RUNNER" ? RUNNER_BACKEND_COPY : runnerStatus.driver === "PAGE_FALLBACK" ? RUNNER_FALLBACK_COPY : "nobody steps this continuation now"}
+                </span>
+                {runnerLastStepLine(runnerStatus) ? <span className="mono an-note" data-runner-last-step>{runnerLastStepLine(runnerStatus)}</span> : null}
+              </>
+            ) : runnerRefusal ? (
+              <span className="an-reason mono" data-reason data-reason-kind="UPSTREAM" data-runner-refusal>
+                runner status · {runnerRefusal.code ?? "no code"} · {runnerRefusal.message} · {RUNNER_FALLBACK_COPY}
+              </span>
+            ) : (
+              <span className="mono an-note" data-runner-reading>
+                reading the runner status · this page does not step until it answers
+              </span>
+            )}
+          </div>
+        ) : null}
         {admittedNodes.length > 0 ? (
           <Kv
             k="admitted"
@@ -1787,15 +1960,9 @@ export function VerifyProbe() {
       foot={
         <div className="an-refine-card-actions" role="group" aria-label="Experiment actions">
           {batchActions}
-          <span className="an-action">
-            <Link to={NAVIGATION_TARGETS.new_run()} className="an-btn quiet" title={REVIEW_SETUP_TITLE} aria-describedby="an-verify-setup-reason">
-              Review setup
-            </Link>
-            <span id="an-verify-setup-reason" className="an-reason mono" data-reason>
-              {REVIEW_SETUP_REASON}
-            </span>
-          </span>
-          <button type="button" className="an-btn quiet" title={ASK_TITLE} onClick={askFollowUp}>
+          {/* S12-P4A (QF-04-21): New Run opens bound to the registered version; a workspace draft says why it cannot. */}
+          <NavButton label="Review setup" target="new_run" refId={null} binding={newRunBinding} title={REVIEW_SETUP_TITLE} block={newRunBinding ? null : { reason: REVIEW_SETUP_REASON, kind: "SOURCE_INVALID" }} attrs={{ "data-review-setup": "" }} />
+          <button type="button" className="an-btn quiet" title={ASK_TITLE} onClick={askFollowUp} data-ask-follow-up>
             Ask follow-up
           </button>
           <span className="an-action" data-action-id="tasks.control">
@@ -1816,9 +1983,7 @@ export function VerifyProbe() {
               </span>
             ) : null}
           </span>
-          <Link to={NAVIGATION_TARGETS.ai_native_read(sessionId)} className="an-btn quiet" title={PAST_TITLE}>
-            Read past evidence
-          </Link>
+          <NavButton label="Read past evidence" target="ai_native_read" refId={sessionId} title={PAST_TITLE} />
         </div>
       }
     >
@@ -1839,9 +2004,7 @@ export function VerifyProbe() {
       {windowSetsForm /* S11-A1 (C4 B5-F15-01) */}
       {registrationMissing && sessionId ? (
         <div className="an-verify-actions">
-          <Link to={refinePath(sessionId)} className="an-btn quiet" title="03 Refine · Review registration · the plan needs a registered version">
-            Review registration
-          </Link>
+          <NavButton label="Review registration" target="ai_native_refine" refId={sessionId} state={refineEntry ?? undefined} title="03 Refine · Review registration · the plan needs a registered version" />
         </div>
       ) : null}
       {batchTail}
@@ -1910,6 +2073,34 @@ export function VerifyProbe() {
       </div>
     ) : null;
 
+  /* S12-P4A (QF-04-19, QE-T027): a compile or approve that lost the plan head offers one re-read, never a retry. */
+  const headConflict = refusals.find((item) => (item.action === "experiments.prepare" || item.action === "experiments.approve") && item.code !== null && PLAN_HEAD_CODES.has(item.code)) ?? null;
+  const reloadPlan = async () => {
+    if (reloadingPlan) return;
+    setReloadingPlan(true);
+    try {
+      const heldHead = headId;
+      await refetchDetail();
+      if (heldHead) await client.invalidateQueries({ queryKey: aiNativeKeys.plan(actor, workspaceKey, heldHead) });
+      if (sessionId) await workspace.refetchSnapshot();
+      if (selectionOn) await refetchSelection();
+      setRefusals((prev) => prev.filter((item) => !(item.code !== null && PLAN_HEAD_CODES.has(item.code))));
+    } finally {
+      setReloadingPlan(false);
+    }
+  };
+  const planHeadBlock = headConflict ? (
+    <div className="an-banner" role="status" data-plan-head-conflict>
+      <span className="an-chip gold">plan moved</span>
+      <span className="mono">
+        {headConflict.action} · {headConflict.status} {headConflict.code} · {PLAN_HEAD_LINE}
+      </span>
+      <button type="button" className="an-btn accent" title={RELOAD_PLAN_TITLE} disabled={reloadingPlan} aria-busy={reloadingPlan || undefined} onClick={() => void reloadPlan()} data-reload-plan>
+        {RELOAD_PLAN_LABEL}
+      </button>
+    </div>
+  ) : null;
+
   const conversationPanel = (
     <>
       {workspace.conflict ? <ReloadNotice refusal={workspace.conflict} onReload={workspace.reloadAfterConflict} /> : null}
@@ -1936,7 +2127,7 @@ export function VerifyProbe() {
           const interaction = item.interaction;
           return (
             <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
-              <InteractionCard interaction={interaction} affordance={conversation.replyAffordance(interaction)} onReply={(answers) => conversation.reply(interaction, answers)} />
+              <SessionInteractionCard interaction={interaction} /* S12-P4B (QF-SH-13): reply and cancel */ />
             </div>
           );
         }
@@ -1973,6 +2164,7 @@ export function VerifyProbe() {
       ) : null}
       {budgetCard ? <div className="an-msg" data-entry="budget">{budgetCard}</div> : null}
       {refusalLine}
+      {planHeadBlock /* S12-P4A (QF-04-19) */}
       <div className="an-line" data-next-line>
         {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : nextLine(view, plan)}
       </div>
@@ -1981,19 +2173,27 @@ export function VerifyProbe() {
 
   /* -------------------------------------------------------------- activity */
   /* S6-A1 (D-7): on a batch head with the server's pause / resume rows, Pause / Resume act on dispatch (route 13); Stop agent keeps tasks.control STOP only. */
-  const batchControls = batch && (pauseAffordance !== null || resumeAffordance !== null);
+  /* S12-P4A (QF-04-11): a batch head always reads the dispatch controls (an absent pause / resume row says so); the single-probe copy never stands in for a batch. */
+  const batchControls = batch;
   const pausePending = batchPending["experiments.pause_dispatch"] === true;
   const resumePending = batchPending["experiments.resume_dispatch"] === true;
   // S11-A1 (sweep): Branch opens 06 Next on this session, where `branches.create` starts a branch from a settled turn (BR-85); a running batch is never retargeted.
-  const nextTarget = resolveNavigationTarget("ai_native_next", sessionId);
+  // S12-P4A: through navigation.resolve (the server's ai_native_next row gates it); a refusal is said in the activity notes.
+  const branchGate = navigationState(actions, "ai_native_next");
   const branchControl: RowControl = {
     name: "Branch",
     label: "Branch",
-    state: sessionId === null || nextTarget === null ? { enabled: false, reason: "no session · a branch starts from a session's settled turn", detail: null } : { enabled: true, reason: null, detail: null },
+    state: sessionId === null ? blocked(BRANCH_NO_SESSION, "PRECONDITION") : branchGate.enabled ? { enabled: true, reason: null, detail: null } : blocked(branchGate.reason ?? "not offered", reasonKindOf(branchGate.reasonCode)),
     variant: "quiet",
     actionId: "navigation.resolve",
-    does: "opens 06 Next · branches.create from a settled turn there · this plan and its runs are never retargeted",
-    onClick: () => (nextTarget ? navigate(nextTarget) : undefined),
+    does: `${BRANCH_OPENS} · this plan and its runs are never retargeted`,
+    onClick: () => {
+      if (sessionId === null) return;
+      setBranchNote(null);
+      void go("ai_native_next", sessionId).then((outcome) => {
+        if (outcome.kind === "refused") setBranchNote(`Branch · not opened · ${outcome.reason}`);
+      });
+    },
   };
   // end S11-A1
   const controls: RowControl[] = batchControls
@@ -2008,7 +2208,8 @@ export function VerifyProbe() {
           does: "experiments.pause_dispatch · stops new dispatch · runs already sent keep running · never cancels a run",
           onClick: () => controlDispatch("PAUSE_DISPATCH"),
         },
-        { name: "Steer", label: "Steer", state: { enabled: false, reason: "steer from the Experiment card · Cheapest check only / first", detail: null }, variant: "quiet" }, // [SUY RA]
+        // S12-P4A (QF-04-22): the batch Steer is the card's Cheapest check only (experiments.steer), same affordance and handler.
+        { name: "Steer", label: "Steer", state: withKind(steerState, steerAffordance, steerPending), variant: "quiet", actionId: "experiments.steer", does: ACTIVITY_STEER_TITLE, onClick: () => steer("CHEAPEST_ONLY") },
         {
           name: "Resume",
           label: "Resume",
@@ -2022,9 +2223,8 @@ export function VerifyProbe() {
       ]
     : [
     { name: "Stop agent", label: "Stop agent", state: stopState, variant: "quiet", actionId: "tasks.control", does: STOP_DOES, onClick: () => void conversation.control("STOP") },
-    { name: "Pause", label: "Pause", state: { enabled: false, reason: "single probe · nothing to pause", detail: null }, variant: "quiet" },
-    { name: "Steer", label: "Steer", state: { enabled: false, reason: "single probe · nothing to steer", detail: null }, variant: "quiet" }, // S11-A1 (sweep): its own words
-    { name: "Resume", label: "Resume", state: { enabled: false, reason: "agent idle · nothing to resume", detail: null }, variant: "quiet" },
+    // S12-P4B (QF-SH-06…08): on a single probe Pause / Steer / Resume are the agent task's tasks.control.
+    ...taskControls.rows,
     branchControl, // S11-A1 (sweep)
   ];
   const localRows: { key: string; at: number | null; label: string; tone: string; detail: string }[] = [];
@@ -2086,7 +2286,9 @@ export function VerifyProbe() {
     <div className="an-activity">
       <div className="an-controls">
         <ActionRow className="row" label="Agent controls" trail={controls} reasonClassName="an-controls-reason" />
+        {batchControls ? null : taskControls.steerForm /* S12-P4B (QF-SH-07) */}
         {conversation.controlNote ? <span className="mono an-note" role="status">{conversation.controlNote}</span> : null}
+        {branchNote ? <span className="mono an-reason" role="alert" data-branch-note>{branchNote}</span> : null /* S12-P4A */}
         {batch && controlReceipt ? (
           <span className="mono an-note" data-control-ack>
             {controlAck(controlReceipt)}
@@ -2167,7 +2369,7 @@ export function VerifyProbe() {
         {!revokeAffordance.enabled ? <span className="an-reason mono" data-reason>{reasonText(revokeAffordance.reason_code)}</span> : null}
       </span>
     ) : (
-      <AbsentAction label={REVOKE_LABEL} reason={approval ? "approvals.revoke not offered in this session" : "no approval to revoke"} variant="quiet" />
+      <AbsentAction kind={approval ? "NOT_ENABLED" : "PRECONDITION"} label={REVOKE_LABEL} reason={approval ? "approvals.revoke not offered in this session" : "no approval to revoke"} variant="quiet" />
     )
   ) : null;
   const details = detailsOpen ? (
@@ -2231,14 +2433,75 @@ export function VerifyProbe() {
     },
     { label: "@experiment", title: () => (plan ? `@experiment → ${plan.plan_revision_id} · ${approval ? `approved ${approvedAt} · ${approval.effective}` : plan.compilation_status}${batch && countsText ? ` · ${countsText}` : ""}` : "@experiment · NO_PLAN"), on: () => plan !== null },
   ];
+  /*
+   * S12-P4A (QF-04-22, QE-T048): no decorative placeholder. `Quick QuantBT probe` is removed on 04 (the plan on screen is the
+   * probe; the cold picker's Prepare experiment creates one). `Find counterexamples` runs from the server's
+   * analysis.find_counterexamples row (same hook as 01 / 03). `Send to full verification` opens New Run bound to the
+   * registered version through navigation.resolve; a workspace draft says why it cannot.
+   */
+  const verifyGate = navigationState(actions, "new_run");
+  const sendToVerification = () => {
+    if (newRunBinding === null) return;
+    setVerifyNote(null);
+    void go("new_run", null, { binding: newRunBinding }).then((outcome) => {
+      if (outcome.kind === "refused") setVerifyNote(`Send to full verification · not opened · ${outcome.reason}`);
+    });
+  };
   const composerActions = (
     <>
-      <AbsentAction label="Quick QuantBT probe" reason={plan ? (batch ? "covered by the batch" : `covered by ${experimentLabel(detail?.ordinal, plan)}`) : "pick a registered version first"} /* S10-A1 (F8-05) */ does="experiments.prepare" variant="quiet" />
-      <AbsentAction label="Find counterexamples" reason="after the run" variant="quiet" />
-      <AbsentAction label="Send to full verification" reason="no evidence yet" variant="quiet" />
+      {counter.state.enabled ? (
+        <button type="button" className="an-btn quiet" aria-busy={counter.pending || undefined} title={COUNTER_DOES} onClick={() => void counter.run()} data-action-id="analysis.find_counterexamples">
+          Find counterexamples
+        </button>
+      ) : (
+        <AbsentAction kind={counter.state.kind ?? "NOT_ENABLED"} label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" />
+      )}
+      {newRunBinding && verifyGate.enabled ? (
+        <button type="button" className="an-btn quiet" title={fullVerificationTitle(newRunBinding.alpha_version_id)} onClick={sendToVerification} data-action-id="navigation.resolve" data-send-verification>
+          Send to full verification
+        </button>
+      ) : (
+        <AbsentAction
+          kind={newRunBinding ? reasonKindOf(verifyGate.reasonCode) : "SOURCE_INVALID"}
+          label="Send to full verification"
+          reason={newRunBinding ? verifyGate.reason ?? "not offered" : plan ? REVIEW_SETUP_REASON : reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")}
+          does="navigation.resolve · new_run · opens New Run bound to the registered version"
+          variant="quiet"
+        />
+      )}
     </>
   );
+  const composerNotes =
+    counter.note || verifyNote ? (
+      <div className="an-composer-notes" data-action-notes>
+        {counter.note ? (
+          <span className="an-reason mono" role={counter.note.refused ? "alert" : "status"} data-counter-note>
+            {counter.note.line}
+          </span>
+        ) : null}
+        {verifyNote ? (
+          <span className="an-reason mono" role="alert" data-verify-note>
+            {verifyNote}
+          </span>
+        ) : null}
+      </div>
+    ) : null;
 
+  /* S12-P4A (QF-04-05): the dock's Run with QuantBT is the same experiments.approve as Approve & run (same handler, same affordance, same lock). */
+  const dockRunEnabled = cta.action === "APPROVE" && cta.enabled;
+  const dockRunReason = dockRunEnabled ? null : cta.action === "COMPILE" ? DOCK_RUN_NEEDS_CHECK : cta.action === "APPROVE" ? cta.reason : cta.reason ?? DOCK_RUN_NEEDS_REVIEW;
+  const dockLead = plan ? (
+    <span className="an-action an-dock-lead" data-action-id="experiments.approve" data-dock-run>
+      <button type="button" className="an-btn quiet" disabled={!dockRunEnabled} aria-busy={approving || undefined} aria-describedby={dockRunReason ? "an-verify-dock-run-reason" : undefined} title={DOCK_RUN_TITLE} onClick={() => void approve()}>
+        {DOCK_RUN_LABEL}
+      </button>
+      {dockRunReason ? (
+        <span id="an-verify-dock-run-reason" className="an-sr" data-reason data-reason-kind="PRECONDITION">
+          {DOCK_RUN_LABEL} · {dockRunReason}
+        </span>
+      ) : null}
+    </span>
+  ) : null;
   const dockTabs = [
     { id: "results" as const, label: "QuantBT Results" },
     { id: "source" as const, label: "Source" },
@@ -2257,9 +2520,9 @@ export function VerifyProbe() {
       identityRest={identityRest}
       headerCta={headerCta}
       routeChip={
-        <Link to={AI_NATIVE_CAPABILITY} className="an-chip grey" style={{ flex: "none" }} title="capability view lives on the Loop Map">
+        <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view lives on the Loop Map">
           route · capability on the Loop Map
-        </Link>
+        </ResolveLink>
       }
       layers={layers}
       tools={tools}
@@ -2268,13 +2531,18 @@ export function VerifyProbe() {
       centre={centre}
       dockStatus={batch && (bView === "waiting" || nodeV === "waiting") ? RESULTS_WAITING : resultsStatus(view)}
       dockTabs={dockTabs}
-      dockLead={null}
+      dockLead={dockLead /* S12-P4A (QF-04-05) */}
       initialDockTab="results"
       dock={dock}
       conversation={conversationPanel}
       activityPanel={activityPanel}
       contextPanel={contextPanel}
-      composer={<Composer controlAffordance={stopAffordance} chips={composerChips} placeholder="Ask about this plan, or ask the agent to prepare a probe…" actions={composerActions} />}
+      composer={
+        <>
+          {composerNotes /* S12-P4A */}
+          <Composer controlAffordance={stopAffordance} chips={composerChips} placeholder="Ask about this plan, or ask the agent to prepare a probe…" actions={composerActions} />
+        </>
+      }
       footerLeft={`Preview — not a QuantBT result${fixtureBars ? " · FIXTURE BARS · synthetic" : ""}${runtime === "FIXTURE" ? " · runs FIXTURE" : ""}`}
       footerRight={`runtime · ${projection.runtimeLabel ?? "not reported"}`}
       announce={setLiveText} /* S8-A-F1 */

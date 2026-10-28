@@ -688,7 +688,8 @@ describe("04 batch", () => {
     expect(resultValue("cancel run")).toBe("NOT_AVAILABLE");
     expect(resultNote("cancel run")).toBe("Stop agent does not cancel the run");
     await waitFor(() => expect(document.querySelector("[data-open-progress]")).not.toBeNull());
-    expect((document.querySelector("[data-open-progress]")?.parentElement as HTMLElement).textContent).toBe(`open ›${CANCEL_LINE}`);
+    // S12-P4A: `open ›` is a navigation.resolve button now (wrapped in its own action span); the row reads the same words.
+    expect((document.querySelector("[data-open-progress]")?.closest(".an-verify-actions") as HTMLElement).textContent).toBe(`open ›${CANCEL_LINE}`);
     expect(document.querySelector("[data-cancel-run]")).toBeNull();
     cleanup();
 

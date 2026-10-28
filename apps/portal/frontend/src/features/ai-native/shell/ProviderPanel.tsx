@@ -30,6 +30,7 @@
 
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"; // S9-F12: useLayoutEffect, useMemo
+import { PREFERENCE_PROFILE_ADMITTED, useOptionalPreferences } from "../state/preferences"; // S12-P4B (QF-BE-12)
 
 import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeApi, newClientKey, NOT_MODIFIED, providerApi, type Fresh, type Revalidated } from "../api/aiNativeClient";
@@ -324,6 +325,21 @@ function ProviderSwitch({
   const [recorded, setRecorded] = useState<AiNativeProviderPreference | null>(null);
   const [refusal, setRefusal] = useState<AiNativeRefusal | null>(null);
   const profiles = admittedProfiles(capabilities);
+  /* S12-P4B (QF-BE-12): the saved default model profile is only a pre-fill — once, when no profile is bound, the server said
+     ADMITTED on the reader's last capability read and this capability read lists it; Confirm still sends the switch, re-checked there. */
+  const preferred = useOptionalPreferences()?.preferences?.model_profile ?? null;
+  const prefilled = useRef(false);
+  const [prefillNote, setPrefillNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (prefilled.current || current !== null || preferred === null || preferred.ref === null || capabilities === null) return;
+    prefilled.current = true;
+    if (preferred.state === PREFERENCE_PROFILE_ADMITTED && profiles.some((profile) => profile.model_profile_ref === preferred.ref)) {
+      setChoice(preferred.ref);
+      setPrefillNote(`pre-filled from your preferences · ${preferred.ref} · nothing switches until you confirm`);
+    } else {
+      setPrefillNote(`your default model profile ${preferred.ref} · ${preferred.state}${preferred.reason ? ` · ${preferred.reason}` : ""} · not pre-filled`);
+    }
+  }, [capabilities, current, preferred, profiles]);
   const confirm = async () => {
     if (choice === null || inFlight.current) return;
     inFlight.current = true;
@@ -381,6 +397,11 @@ function ProviderSwitch({
             </button>
           </span>
         </div>
+      ) : null}
+      {prefillNote ? (
+        <span className="mono an-note" data-switch-prefill>
+          {prefillNote}
+        </span>
       ) : null}
       {recorded ? (
         <span className="mono an-note" data-switch-recorded>

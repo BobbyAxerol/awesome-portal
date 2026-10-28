@@ -23,12 +23,14 @@
  * build a route from a string it was sent.
  */
 
+import { LOCAL_DISABLED_REASON, reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { draftsApi, draftsDetails } from "../api/draftsClient";
 import { toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import type {
+  ActionAffordance,
   AiNativeBarsPage,
   AiNativeDraft,
   AiNativeDraftOriginRequest,
@@ -44,7 +46,7 @@ import type {
 } from "../api/types";
 import type { PreviewLayerInput } from "../chart/scene";
 import { findAffordance } from "../api/actionDispatcher";
-import type { RowControl } from "../shell/ActionButton";
+import { actionState, type ActionState, type RowControl } from "../shell/ActionButton";
 import type { ActivityRow } from "../state/axes";
 import type { AuthoringCardEntry } from "../state/conversation";
 import {
@@ -67,6 +69,7 @@ import {
   GATES_ROW,
   HELPER_NOT_COMPUTED,
   INPUTS_HEAD,
+  NOT_OFFERED, // S12-P4A
   inputRows,
   isTransit,
   pathAActivityRows,
@@ -119,6 +122,13 @@ export interface PathAContext {
   sendMessage: (text: string, refs: ContextRef[]) => Promise<void>;
   patchPins: (patch: { pin: ContextRef[]; unpin: ContextRef[] } | null) => Promise<boolean>;
   pins: readonly ContextRef[];
+  /** S12-P4A: without a session, the cold-entry read's session-less affordances (`drafts.create`); the snapshot's otherwise. */
+  coldActions?: readonly ActionAffordance[] | null;
+}
+
+/** S12-P4A: one write affordance as a button state; absent is disabled with the NOT_OFFERED words (kind NOT_ENABLED), never enabled. */
+export function writeState(affordance: ActionAffordance | null, notOffered: string, localReason: string | null = null): ActionState {
+  return actionState(affordance, notOffered, localReason);
 }
 
 export interface PathA {
@@ -162,6 +172,7 @@ function StateButton({
   pending = false,
   variant = "default",
   reasonLabel,
+  kind = null,
 }: {
   label: string;
   enabled: boolean;
@@ -172,6 +183,8 @@ function StateButton({
   variant?: "default" | "primary" | "quiet" | "accent";
   /** `null` prints the reason alone (spec 02 §5 header CTA: `applied · next: check in 03`). */
   reasonLabel?: string | null;
+  /** S12-P4A (A2 §2.1): the kind of the reason. */
+  kind?: DisabledKind | null;
 }) {
   const reasonId = useId();
   return (
@@ -188,7 +201,7 @@ function StateButton({
         {label}
       </button>
       {reason ? (
-        <span id={reasonId} className="an-reason mono" data-reason>
+        <span id={reasonId} className="an-reason mono" data-reason data-reason-kind={kind ?? "PRECONDITION"}>
           {reasonLabel === null ? reason : `${reasonLabel ?? label} · ${reason}`}
         </span>
       ) : null}
@@ -197,8 +210,8 @@ function StateButton({
 }
 
 /** A dock toolbar button: the reason lives in `title` (chart-shell chrome, spec 02 §5 exception) and in a screen-reader line. */
-function DockTool({ label, enabled, title, onClick, pending = false }: { label: string; enabled: boolean; title: string; onClick: () => void; pending?: boolean }) {
-  if (!enabled) return <ToolbarAbsent label={label} reason={title} />;
+function DockTool({ label, enabled, title, onClick, pending = false, kind = "PRECONDITION" }: { label: string; enabled: boolean; title: string; onClick: () => void; pending?: boolean; /** S12-P4A */ kind?: DisabledKind }) {
+  if (!enabled) return <ToolbarAbsent kind={kind} label={label} reason={title} />;
   return (
     <button type="button" className="an-btn quiet" title={title} disabled={pending} aria-busy={pending || undefined} onClick={onClick}>
       {label}
@@ -296,6 +309,12 @@ export function usePathA(ctx: PathAContext): PathA {
   const [busy, setBusy] = useState<string | null>(null);
 
   const applyAffordance = snapshot ? findAffordance(snapshot.available_actions, "proposal.apply") : null;
+  // S12-P4A: every Path A write reads its own published affordance; absent = disabled (NOT_ENABLED), never enabled.
+  const writeActions = snapshot ? snapshot.available_actions : ctx.coldActions ?? null;
+  const createAffordance = writeActions ? findAffordance(writeActions, "drafts.create") : null;
+  const rejectAffordance = snapshot ? findAffordance(snapshot.available_actions, "proposal.reject") : null;
+  const restoreAffordance = snapshot ? findAffordance(snapshot.available_actions, "draft.restore") : null;
+  const saveAffordance = snapshot ? findAffordance(snapshot.available_actions, "drafts.save_revision") : null;
   const previewAffordance = snapshot ? findAffordance(snapshot.available_actions, "preview.request") : null;
   const marketPinned = ctx.pins.some((pin) => pin.ref_kind === "MARKET");
   /* S11-B1 (BR-60): the pins the head's preview would carry; a declared range with no value disables `Update chart` with its reason. */
@@ -537,9 +556,11 @@ export function usePathA(ctx: PathAContext): PathA {
   );
 
   /* ---------------------------------------------------------- header CTA */
+  // S12-P4A: the kind of the Apply reason (absent affordance → NOT_ENABLED; the server's code → its kind; a state of the draft → PRECONDITION).
+  const applyKind: DisabledKind = view.apply.reason === NOT_OFFERED.apply ? "NOT_ENABLED" : applyAffordance && !applyAffordance.enabled ? reasonKindOf(applyAffordance.reason_code) : "PRECONDITION";
   const headerCta = (
     <span className="an-header-cta" data-header-cta>
-      <StateButton label={APPLY_LABEL} enabled={view.apply.enabled} reason={view.apply.reason} reasonLabel={null} title={view.apply.title} variant="accent" pending={applying} onClick={() => void apply()} />
+      <StateButton label={APPLY_LABEL} enabled={view.apply.enabled} reason={view.apply.reason} kind={applyKind} reasonLabel={null} title={view.apply.title} variant="accent" pending={applying} onClick={() => void apply()} />
     </span>
   );
 
@@ -548,7 +569,7 @@ export function usePathA(ctx: PathAContext): PathA {
     {
       name: "Blank study",
       label: "Blank study",
-      state: { enabled: busy === null, reason: null, detail: null },
+      state: writeState(createAffordance, NOT_OFFERED.create, busy !== null && busy !== "Blank study" ? LOCAL_DISABLED_REASON.pending : null),
       does: `drafts.create · ${COLD_TITLES.blank}`,
       actionId: "drafts.create",
       pending: busy === "Blank study",
@@ -557,7 +578,7 @@ export function usePathA(ctx: PathAContext): PathA {
     {
       name: "Start from template",
       label: "Start from template",
-      state: { enabled: busy === null, reason: null, detail: null },
+      state: writeState(createAffordance, NOT_OFFERED.create, busy !== null && busy !== "Start from template" ? LOCAL_DISABLED_REASON.pending : null),
       does: `drafts.create · ${COLD_TITLES.template}`,
       actionId: "drafts.create",
       pending: busy === "Start from template",
@@ -575,6 +596,7 @@ export function usePathA(ctx: PathAContext): PathA {
 
   /* --------------------------------------------------------------- picker */
   const sources = sourcesQuery.data?.body ?? null;
+  const pickCreate = writeState(createAffordance, NOT_OFFERED.create); // S12-P4A
   const picker = pickerOpen ? (
     <div className="an-picker" role="group" aria-label="Source picker" data-source-picker>
       <div className="an-lbl">Pick a source</div>
@@ -603,6 +625,11 @@ export function usePathA(ctx: PathAContext): PathA {
           </div>
           <div className="an-picker-section" data-picker-section="registered">
             <span className="mono an-note">registered · read-only · opens a child draft</span>
+            {pickCreate.reason ? (
+              <span className="mono an-reason" data-reason data-reason-kind={pickCreate.kind ?? "NOT_ENABLED"}>
+                opens a child draft · {pickCreate.reason}
+              </span>
+            ) : null}
             {sources.registered.availability === "UNAVAILABLE" ? (
               <span className="mono an-absent">{`registered versions not read · ${sources.registered.absence?.code ?? "UNAVAILABLE"}`}</span>
             ) : sources.registered.entries.length === 0 ? (
@@ -616,7 +643,8 @@ export function usePathA(ctx: PathAContext): PathA {
                     key={versionId}
                     type="button"
                     className="an-btn quiet mono an-picker-row"
-                    title="opens a child draft · registered bytes stay immutable"
+                    disabled={!pickCreate.enabled /* S12-P4A: drafts.create from its own row */}
+                    title={pickCreate.reason ? `opens a child draft · ${pickCreate.reason}` : "opens a child draft · registered bytes stay immutable"}
                     onClick={() => void createDraft({ kind: "REGISTERED_VERSION", alpha_version_id: versionId }, "Pick a source")}
                   >
                     {`${label || versionId} · registered · read-only`}
@@ -671,6 +699,8 @@ export function usePathA(ctx: PathAContext): PathA {
             onSave={save}
             onReloadHead={() => void refetchDraft()}
             onBranch={headId ? () => void createDraft({ kind: "PARENT_REVISION", parent_revision_id: headId }, "Branch to edit") : undefined}
+            saveBlockedReason={writeState(saveAffordance, NOT_OFFERED.save).reason /* S12-P4A */}
+            branchBlockedReason={writeState(createAffordance, NOT_OFFERED.create).reason /* S12-P4A */}
           />
         )}
         {note && note.scope !== "create" ? (
@@ -768,14 +798,20 @@ export function usePathA(ctx: PathAContext): PathA {
   );
 
   const reviewEnabled = proposal !== null && base !== null;
+  /* S12-P4A (QF-02-23): the exact head revision the dock `Check` hands to 03 (never source text). */
+  const refineHeadDigest = axes?.draft?.head_digest ?? (draft && draft.head.revision_id === headId ? draft.head.source_digest : null);
+  const refineState: RefineEntryState | null =
+    draftId !== null && headId !== null && refineHeadDigest !== null ? { source_ref: { kind: "WORKSPACE_REVISION", draft_id: draftId, revision_id: headId, digest: refineHeadDigest } } : null;
   const dockTools = (
     <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
       {/* S11-A1 (sweep): Check and Run open the focus where they run (03 Refine, 04 Verify) on this session. */}
-      <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} does="opens 03 Refine · Check candidate runs there on the exact head bytes" />
+      {/* S12-P4A (QF-02-23): through navigation.resolve, carrying the exact head revision (RefineEntryState) when one is read. */}
+      <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} state={refineState ?? undefined} does={refineState ? `opens 03 Refine on ${refineState.source_ref.revision_id} · Check candidate runs there on the exact head bytes` : "opens 03 Refine · Check candidate runs there on the exact head bytes"} />
       <DockTool
         label="Update chart"
         enabled={view.update.enabled}
         title={view.update.title}
+        kind={view.update.reason === NOT_OFFERED.preview ? "NOT_ENABLED" : "PRECONDITION"}
         pending={busy === "Update chart"}
         onClick={() => {
           if (view.headId) void requestPreview(view.headId, `update:${facts.runningId ?? facts.currentId ?? "none"}`);
@@ -843,6 +879,9 @@ export function usePathA(ctx: PathAContext): PathA {
     onApply: () => void apply(),
     onReject: () => void reject(),
     onUndo: () => void undo(),
+    applyKind,
+    rejectState: writeState(rejectAffordance, NOT_OFFERED.reject, busy !== null ? LOCAL_DISABLED_REASON.pending : null), // S12-P4A
+    undoState: writeState(restoreAffordance, NOT_OFFERED.restore, busy !== null ? LOCAL_DISABLED_REASON.pending : null), // S12-P4A
     onReview: () => setShowDiff(true),
     onRegenerate: () => void regenerate(),
   };
@@ -941,6 +980,10 @@ interface CardActions {
   onApply: () => void;
   onReject: () => void;
   onUndo: () => void;
+  /** S12-P4A: `proposal.reject` / `draft.restore` from their own affordances (absent = disabled). */
+  applyKind: DisabledKind;
+  rejectState: ActionState;
+  undoState: ActionState;
   onReview: () => void;
   onRegenerate: () => void;
 }
@@ -993,13 +1036,21 @@ export function ProposalCard({ card, detail, actions }: { card: AuthoringCard; d
           </button>
           {word === "PROPOSED" ? (
             <>
-              <button type="button" className="an-btn quiet" title={rejectTitle(base)} disabled={actions.busy !== null} onClick={actions.onReject}>
-                Reject
-              </button>
+              <StateButton
+                label="Reject"
+                enabled={actions.rejectState.enabled}
+                reason={actions.rejectState.reason}
+                kind={actions.rejectState.kind}
+                title={rejectTitle(base)}
+                pending={actions.busy === "Reject"}
+                variant="quiet"
+                onClick={actions.onReject}
+              />
               <StateButton
                 label={APPLY_LABEL}
                 enabled={actions.view.apply.enabled}
                 reason={actions.view.apply.reason}
+                kind={actions.applyKind}
                 title={cardApplyTitle(card.proposal_id, base)}
                 pending={actions.applying}
                 variant="primary"
@@ -1018,16 +1069,15 @@ export function ProposalCard({ card, detail, actions }: { card: AuthoringCard; d
             </button>
           ) : null}
           {word === "APPLIED" && resulting !== null && restored === null && actions.headId === resulting ? (
-            <button
-              type="button"
-              className="an-btn"
+            <StateButton
+              label={`Undo to ${base}`}
+              enabled={actions.undoState.enabled}
+              reason={actions.undoState.reason}
+              kind={actions.undoState.kind}
               title={`draft.restore · new checkpoint with the ${base} bytes · runs and receipts are never deleted`}
-              disabled={actions.busy !== null}
-              aria-busy={actions.busy === "Undo" || undefined}
+              pending={actions.busy === "Undo"}
               onClick={actions.onUndo}
-            >
-              {`Undo to ${base}`}
-            </button>
+            />
           ) : null}
           {restored ? (
             <span className="mono an-note" data-restored>

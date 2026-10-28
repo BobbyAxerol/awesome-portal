@@ -100,6 +100,14 @@ import type {
   AiNativeProviderPreference,
   AiNativeProviderPreferenceRequest,
   // end S8-A1
+  // S12-P4B
+  AiNativeLoopSummary,
+  AiNativeUserPreferences,
+  AiNativeUserPreferencesSaveRequest,
+  AiNativeUserPreferencesSaveResult,
+  InteractionCancelRequest,
+  InteractionCancelResult,
+  // end S12-P4B
 } from "./types";
 
 export const AI_NATIVE_API = "/api/v1/quantbt/ai-native";
@@ -249,6 +257,20 @@ export const aiNativeApi = {
       body,
       signal,
     ),
+
+  /**
+   * S12-P4B (QF-SH-13) `aiNativeInteractionCancelV1` — closes an AWAITING_USER card at the revision read: no answer,
+   * no default action, nothing granted; the task stops (INTERACTION_CANCELLED). 409 SUPERSEDED / EXPIRED otherwise.
+   */
+  cancelInteraction: (interactionId: string, body: InteractionCancelRequest, signal?: AbortSignal) =>
+    write<InteractionCancelResult>(`${AI_NATIVE_API}/interactions/${seg(interactionId)}/cancel`, "POST", body, signal),
+
+  /**
+   * S12-P4B (QF-00-07) `aiNativeLoopSummaryGetV1` — the reader's own counts (scope ACTOR); a part whose flag is off is
+   * null and named in `absent`. Revalidatable (ETag, `private, no-cache`); `workspace_id` left out = the Portal session's.
+   */
+  loopSummary: (options: { workspaceId?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeLoopSummary>(`${AI_NATIVE_API}/loop/summary${query({ workspace_id: options.workspaceId })}`, options.etag, options.signal),
 
   /** `aiNativeUsageGetV1` — totals with availability; missing counters stay null. */
   usage: (sessionId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
@@ -540,6 +562,43 @@ export const providerApi = {
   // end S11-A1
 } as const;
 // end S8-A1
+
+// S12-P4B (QF-BE-12)
+/**
+ * S12-P2B preferences: the reader's own display and defaults, keyed by the authenticated user (never a workspace,
+ * a session or a path parameter). A refusal keeps its typed details (`current_preferences_seq` of a CAS conflict,
+ * `field_path` + `limit` of an out-of-limit budget), so the dialog prints them without reading the server's
+ * sentence. Nothing here grants, widens a limit or selects a provider: the model profile is a pre-fill only.
+ */
+export const preferencesApi = {
+  /** `aiNativeUserPreferencesGetV1` — the head revision (seq 0 = never saved, every value null); `private, no-store` with an ETag. */
+  get: (options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    memoryRead<AiNativeUserPreferences>(`${AI_NATIVE_API}/preferences`, options.etag, options.signal),
+
+  /** `aiNativeUserPreferencesSaveV1` — a full replacement against `expected_seq` (CAS); 201 new, 200 replay of the same key and body. */
+  save: (body: AiNativeUserPreferencesSaveRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeUserPreferencesSaveResult>(`${AI_NATIVE_API}/preferences/revisions`, body, signal),
+} as const;
+// end S12-P4B
+
+// S12-P4B
+/** A body whose `schema_version` is not the one the route publishes is refused as an unreadable document, never drawn. */
+export class UnexpectedDocumentError extends Error {
+  constructor(readonly expected: string) {
+    super(`the server answered a document that is not ${expected}`);
+    this.name = "UnexpectedDocumentError";
+  }
+}
+
+/** Keep a revalidated read only when it carries the expected `schema_version` (a 304 passes through). */
+export async function expectSchema<T>(answer: Promise<Fresh<T>>, schemaVersion: string): Promise<Fresh<T>> {
+  const fresh = await answer;
+  if (fresh === NOT_MODIFIED) return fresh;
+  const version = (fresh.body as { schema_version?: unknown } | null)?.schema_version;
+  if (version !== schemaVersion) throw new UnexpectedDocumentError(schemaVersion);
+  return fresh;
+}
+// end S12-P4B
 
 /** A fresh client key. Never derived from content, never reused across commands. */
 export function newClientKey(): string {

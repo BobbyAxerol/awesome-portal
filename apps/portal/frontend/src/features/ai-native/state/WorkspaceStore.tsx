@@ -23,7 +23,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { researchState, type ResearchState } from "../../../research/state";
 import { aiNativeApi, newClientKey, NOT_MODIFIED, SESSION_LIST_LIMIT, type Revalidated } from "../api/aiNativeClient";
@@ -62,6 +62,12 @@ export interface WorkspaceValue {
    */
   pendingMarketRef: string | null;
   setPendingMarketRef: (bindingRef: string | null) => void;
+  /**
+   * S12-P4A (QF-00-03): a run the reader picked on 00 `Discuss a run` (from the server's ACL-filtered run list), before a
+   * session exists. A request input only: it travels as a `RUN` ref of the first Send's initial context, the server checks it.
+   */
+  pendingRunRef: string | null;
+  setPendingRunRef: (runId: string | null) => void;
   dispatcher: ActionDispatcher;
 }
 
@@ -111,6 +117,35 @@ export function selectionRefsOf(selection: DataSelection | null): ContextRef[] {
   return refs;
 }
 
+// S12-P4A (QF-00-05): one view context per tab and session, kept across a reload and a Resume from 00 (the server keys the
+// persisted 04 selection by it). sessionStorage is per tab, so a second tab or layout still gets its own view context.
+const VIEW_ID = /^view-[A-Za-z0-9_.:-]{1,120}$/;
+export function viewContextStorageKey(actor: string, sessionId: string | null): string {
+  return `ai-native:view:${actor}:${sessionId ?? "new"}`;
+}
+/** The view context this tab already uses for a session, if any (00 Resume carries it). */
+export function storedViewContext(actor: string, sessionId: string): string | null {
+  try {
+    const value = window.sessionStorage.getItem(viewContextStorageKey(actor, sessionId));
+    return value !== null && VIEW_ID.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+function adoptViewContext(actor: string, sessionId: string | null, carried: unknown): string {
+  const fromState = typeof carried === "string" && VIEW_ID.test(carried) ? carried : null;
+  const stored = sessionId === null ? null : storedViewContext(actor, sessionId);
+  const id = fromState ?? stored ?? `view-${newClientKey()}`;
+  if (sessionId !== null) {
+    try {
+      window.sessionStorage.setItem(viewContextStorageKey(actor, sessionId), id);
+    } catch {
+      /* storage unavailable: the view context lives in this page only */
+    }
+  }
+  return id;
+}
+
 export function WorkspaceProvider({
   actor,
   sessionId,
@@ -123,12 +158,20 @@ export function WorkspaceProvider({
   const client = useQueryClient();
   const navigate = useNavigate();
   const workspaceKey = SESSION_WORKSPACE;
-  /* One view context per mounted module (one tab / layout). No authority. */
-  const [viewContextId] = useState(() => `view-${newClientKey()}`);
+  /* S12-P4A (QF-00-05): one view context per tab and session (was: per mount). No authority. */
+  const location = useLocation();
+  const carriedView = (location.state as { view_context_id?: unknown } | null)?.view_context_id;
+  const [views, setViews] = useState<Record<string, string>>({});
+  const viewKey = `${actor}|${sessionId ?? "new"}`;
+  const viewContextId = views[viewKey] ?? adoptViewContext(actor, sessionId, carriedView);
+  useEffect(() => {
+    if (views[viewKey] === undefined) setViews((current) => ({ ...current, [viewKey]: viewContextId }));
+  }, [viewContextId, viewKey, views]);
   const [conflict, setConflict] = useState<AiNativeRefusal | null>(null);
   /* `undefined` = the reader has not picked in this view: the session's pins speak. */
   const [localSelection, setSelection] = useState<DataSelection | null | undefined>(undefined);
   const [pendingMarketRef, setPendingMarketRef] = useState<string | null>(null);
+  const [pendingRunRef, setPendingRunRef] = useState<string | null>(null); // S12-P4A (QF-00-03)
 
   /* A selection belongs to the session it was made for. Arriving at a session
      from `/start` (the first Send) keeps it — it travelled as the initial
@@ -140,6 +183,7 @@ export function WorkspaceProvider({
     if (previous === sessionId || (previous === null && sessionId !== null)) return;
     setSelection(undefined);
     setPendingMarketRef(null);
+    setPendingRunRef(null);
     setConflict(null);
   }, [sessionId]);
 
@@ -183,7 +227,7 @@ export function WorkspaceProvider({
   const dispatcher = useMemo(
     () =>
       createActionDispatcher({
-        navigate: (path) => navigate(path),
+        navigate: (path, state) => (state === undefined ? navigate(path) : navigate(path, { state })),
         currentContextRevision: () => revisionRef.current,
       }),
     [navigate],
@@ -210,15 +254,23 @@ export function WorkspaceProvider({
     reloadAfterConflict,
     selection,
     setSelection,
-    selectionRefs:
-      sessionId === null && pendingMarketRef !== null
-        ? [...selectionRefsOf(selection), { ref_kind: "MARKET", ref: pendingMarketRef }]
-        : selectionRefsOf(selection),
+    selectionRefs: [
+      ...selectionRefsOf(selection),
+      ...(sessionId === null && pendingMarketRef !== null ? [{ ref_kind: "MARKET" as const, ref: pendingMarketRef }] : []),
+      ...(sessionId === null && pendingRunRef !== null ? [{ ref_kind: "RUN" as const, ref: pendingRunRef }] : []),
+    ],
     pendingMarketRef,
     setPendingMarketRef,
+    pendingRunRef,
+    setPendingRunRef,
     dispatcher,
   };
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+
+/** S12-P4A: the workspace when one is mounted, else null (a card rendered on its own, outside the module). */
+export function useOptionalWorkspace(): WorkspaceValue | null {
+  return useContext(WorkspaceContext);
 }
 
 export function useWorkspace(): WorkspaceValue {

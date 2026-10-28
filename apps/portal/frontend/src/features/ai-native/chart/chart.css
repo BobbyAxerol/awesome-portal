@@ -253,3 +253,24 @@
   overscroll-behavior: contain;
 }
 /* end S4-A1 F-06 */
+
+/* S12-P4A (QF-SH-27): the display-only view bar above the plot; wraps at narrow widths, never widens the centre. */
+.an-cs-viewbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+}
+.an-cs-goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.an-cs-goto input {
+  width: 108px;
+  font-size: 10.5px;
+}
+.an-cs-view-shown {
+  color: var(--ink-soft);
+}

@@ -84,8 +84,30 @@ export const STOP_NOTE = "Stop agent does not cancel the run";
 export const CANCEL_LINE = "cancel run · NOT_AVAILABLE · Run Progress only";
 export const LOOKUP_UNAVAILABLE = "lookup unavailable · BR-14";
 export const OPEN_LIBRARY = "Open Run Library";
-export const REVIEW_SETUP_REASON = "binding not carried · VD-F04-1";
-export const REVIEW_SETUP_TITLE = "navigation.resolve · new_run · opens New Run unbound · you review the protocol there";
+// S12-P4A (VD-F04-1 closed, QF-04-21): New Run opens bound to the plan's registered version (New Run prefills; it submits nothing).
+/** `Review setup` / `Send to full verification` without a registered source: the typed reason (SOURCE_INVALID). */
+export const REVIEW_SETUP_REASON = "needs a registered version · a workspace draft is registered on 03 first";
+export const REVIEW_SETUP_TITLE = "navigation.resolve · new_run · opens New Run bound to this registered version · you review the protocol there · nothing is submitted";
+/** `Send to full verification` on 04 (composer Actions): same route as Review setup. */
+export function fullVerificationTitle(versionId: string): string {
+  return `opens New Run with ${versionId} to review · protocol reviewed by you · navigation.resolve · new_run · nothing is submitted`;
+}
+/** QF-04-05: the dock `Run with QuantBT` (the same experiments.approve as Approve & run). */
+export const DOCK_RUN_LABEL = "Run with QuantBT";
+export const DOCK_RUN_TITLE = "experiments.approve · the same approval as Approve & run · a 202 is a dispatch intent, not a run";
+/** QF-04-05: why the dock button waits when the header CTA is Check plan / Review remaining work. */
+export const DOCK_RUN_NEEDS_CHECK = "check the plan first · Check plan compiles it";
+export const DOCK_RUN_NEEDS_REVIEW = "review remaining work first · a new revision asks a new approval";
+/** QF-04-19: a compile or approve that lost the plan head (409 PLAN_HEAD_CONFLICT and its siblings). */
+export const PLAN_HEAD_CODES: ReadonlySet<string> = new Set(["PLAN_HEAD_CONFLICT", "PLAN_SUPERSEDED", "PLAN_NOT_READY", "PLAN_DIGEST_MISMATCH"]);
+export const PLAN_HEAD_LINE = "plan head moved · another tab or the agent wrote a newer revision · nothing was approved or compiled · reload the plan, then decide again";
+export const RELOAD_PLAN_LABEL = "Reload plan";
+export const RELOAD_PLAN_TITLE = "re-reads the experiment, its head plan and the session snapshot · sends nothing · no automatic retry";
+/** QF-04-06: the register stage of a workspace-draft source opens 03 on the exact revision (registration lives there). */
+export const REGISTER_ON_03 = "Register on 03";
+export const REGISTER_ON_03_TITLE = "opens 03 Refine on this exact revision · Check candidate, then Register DRAFT there · nothing is registered here";
+/** QF-04-22: the batch Activity Steer is the card's Cheapest check only. */
+export const ACTIVITY_STEER_TITLE = "experiments.steer CHEAPEST_ONLY · same as Cheapest check only on the Experiment card · a new revision asks a new approval";
 export const ASK_TITLE = "conversation.send · ask about this plan · nothing runs";
 export const PAST_TITLE = "reading history does not use preflight quota";
 export const COUNTS_TITLE = "canonical counts · compute and reuse nodes only · validation / review nodes not counted"; // S11-F2 (A 3.10): a scope statement, no party blamed
