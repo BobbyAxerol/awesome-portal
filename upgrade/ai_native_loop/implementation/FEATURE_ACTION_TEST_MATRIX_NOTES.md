@@ -50,6 +50,7 @@ Shared controls of 01–06 (composer, Activity task controls, chart, provider pa
 
 - required_in_core: 209 rows; of them MISSING 20, NO_OP 7, UNMAPPED 8.
 - real-lane status: happy-path real PASS **0 / 234**; denied/recovery real PASS **0**; every row `NOT_RUN` (A2 §7.3: fixture/unit evidence is reported separately and never counts as real PASS).
+- S12 P6–P8 update (2026-10-29): **57 / 236** rows at real PASS on the cell built from `247c5f18`, each row carrying its receipt id and sha256-16 (`REAL_BROWSER_E2E_REPORT.md`); the counts above are the P1 inventory snapshot and are kept as written.
 - rows with at least one denied-actor unit test: 46; with FE test gap: 28.
 - §12.2 agent action groups covered by rows: Analysis 10, Analysis/Authoring/Experiment 1, Authoring 10, Batch 10, Control 7, Diagnose 1, Error protocol 2, Evidence/review 3, Experiment 5, General discussion 2, Memory 16, Question 4, Read context 18, Suggestions 1, Usage 2.
 

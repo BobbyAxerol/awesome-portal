@@ -246,13 +246,16 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
     expect((await derived).status()).toBeLessThan(300);
     await expect(page.getByRole("status").filter({ hasText: "a new revision asks a new approval" })).toContainText("rev 2", { timeout: 30_000 });
     await expect(page.locator("[data-result='counts'] .v")).toContainText("admitted 1 · not started 1");
-    const gate = ((await page.locator("[data-header-cta]").textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    /* The header follows the next snapshot read (until then the approve row of the old head reads "not offered"); then it carries the server's gate for rev 2. */
+    const reason = page.locator("#an-verify-cta-reason");
+    await expect(reason).not.toContainText("not offered", { timeout: 60_000 });
+    const gate = `${((await page.locator("[data-header-cta] button").first().textContent()) ?? "").trim()} · ${(await page.locator("[data-header-cta] button").first().isEnabled()) ? "enabled" : "disabled"} · ${((await reason.textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120)}`;
     assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the node not started (the admitted one is not rerun); it asks a new approval: header "${gate}"`);
   } else {
     assertions.push("Review remaining work not offered on the expired head: recorded");
   }
 
-  writeReceipt({ test_id: "QE-J06-matched-batch", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J06-matched-batch", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
     limitation: "exact reuse VERIFIED is BLOCKED on this cell: p17 imported runs stay Hub PARTIAL (flat equity, F10) and reuse needs COMPLETE; 04 has no batch composer: the batch plan and the short approval validity are set through the API (route 4 / approve), every other step is the person's click; the background runner needs a consented continuation and was not exercised here" });
   await context.close();
