@@ -1,0 +1,46 @@
+/**
+ * S12-P7 (DX-334) · an unedited child of a registered version stays editable.
+ *
+ * The registration of a draft head is looked up by digest, so a child created
+ * from a registered version reads `registration.state DRAFT` under its
+ * parent's version until its bytes change. The server locks a head only for
+ * the draft that registered it (DX-118); the child must stay editable on 02
+ * and checkable on 03, or the next version can never be written. Found by the
+ * real lane (QE-J08).
+ */
+import { describe, expect, it } from "vitest";
+
+import { lockedByRegistration, pathAView, previewFacts } from "../state/drafts";
+import { refineView } from "../state/refine";
+import { draftDoc, revisionHeader } from "./fixtures";
+
+const AV = "av_qe_j08_1_0_0";
+const registered = { state: "DRAFT" as const, alpha_version_id: AV, registration_id: "reg_aaaaaaaaaaaaaaaaaaaa" };
+const source = draftDoc(revisionHeader(), { registration: registered });
+const child = draftDoc(revisionHeader(), { registration: registered, origin: { kind: "REGISTERED_VERSION", alpha_version_id: AV } });
+const childOfOther = draftDoc(revisionHeader(), { registration: registered, origin: { kind: "REGISTERED_VERSION", alpha_version_id: "av_other_1_0_0" } });
+
+function view(draft: typeof source) {
+  return pathAView({ axes: null, mode: "BUILD", draft, proposal: null, previews: previewFacts(null), previewDocs: new Map(), interactionPending: false,
+    applying: false, applyAffordance: null, previewAffordance: null, marketPinned: false });
+}
+
+describe("S12-P7 · registered bytes lock the registering draft, not its unedited child", () => {
+  it("lockedByRegistration: the registering draft is locked; the child of that very version is not; a child of another version is", () => {
+    expect(lockedByRegistration(source.registration, source.origin)).toBe(true);
+    expect(lockedByRegistration(child.registration, child.origin)).toBe(false);
+    expect(lockedByRegistration(childOfOther.registration, childOfOther.origin)).toBe(true);
+    expect(lockedByRegistration({ state: "NOT_REGISTERED", alpha_version_id: null }, child.origin)).toBe(false);
+  });
+
+  it("02 Path A: the child's editor is not read-only", () => {
+    expect(view(source).registered).toBe(true);
+    expect(view(child).registered).toBe(false);
+  });
+
+  it("03: the child is a candidate to check, not the registered card", () => {
+    const facts = { entryRevisionId: null, validation: null, axis: null, checking: false, registration: null };
+    expect(refineView({ ...facts, draft: source })).toBe("registered");
+    expect(refineView({ ...facts, draft: child })).not.toBe("registered");
+  });
+});

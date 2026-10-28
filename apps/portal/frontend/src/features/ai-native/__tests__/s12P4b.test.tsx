@@ -32,7 +32,7 @@ import type {
 import { aiNativeKeys, USER_SCOPE } from "../api/queryKeys";
 import { buildScene } from "../chart/scene";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
-import { AI_NATIVE_ROOT, sessionPath, verifyPath } from "../routes";
+import { AI_NATIVE_ROOT, readResultsPath, sessionPath, verifyPath } from "../routes";
 import { STEER_FORM_LABEL, STEER_SEND } from "../screens/TaskControls";
 import { loopCount, loopSummaryEmpty } from "../state/loopSummary";
 import { EMPTY_PREFERENCE_VALUES, PreferencesProvider, rangeStartIndex, RANGE_MS } from "../state/preferences";
@@ -405,6 +405,20 @@ describe("S12-P4B · cancel an open question card (QF-SH-13)", () => {
       return card;
     })) as HTMLElement;
   }
+
+  // S12-P7 (DX-332): a question asked on 05 (a CHAT task) is answered on 05; before, 05 drew no card and the turn waited with Stop only.
+  it("05 Read Results draws the open question card with its answer and cancel controls", async () => {
+    serve(() => undefined, withCard(), activity);
+    renderAt(readResultsPath(SID));
+    const card = (await waitFor(() => {
+      const found = document.querySelector(`[data-entry="interaction"] [data-interaction="${INTERACTION.interaction_id}"]`);
+      if (!found) throw new Error("card not drawn on 05");
+      return found;
+    })) as HTMLElement;
+    expect(within(card).getByText("Which window first?")).toBeTruthy();
+    expect(within(card).getByRole("radio", { name: "Short" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Cancel question" })).toBeTruthy();
+  });
 
   it("asks once more, then posts one cancel with the revision read and a key; the card shows CANCELLED only from the server's row; no answer is sent", async () => {
     const answer = deferred<Response>();

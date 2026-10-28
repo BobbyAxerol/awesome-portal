@@ -118,6 +118,19 @@ export function proposalRowTitle(dr: string): string {
 /* ------------------------------------------------------------- digests */
 
 /** `sha256:` + the first `n` hex characters + `…` (mono chips; the full digest stays in the title). */
+/**
+ * S12-P7 (DX-334): registered bytes lock the draft that registered them (the server's DX-118 lock). A head's registration is read by digest,
+ * so an unedited child of a registered version reads as registered under that very version; it is the child, stays editable and registers
+ * its own version once its bytes change.
+ */
+export function lockedByRegistration(
+  registration: { state: string; alpha_version_id: string | null } | null | undefined,
+  origin: AiNativeDraft["origin"] | null | undefined,
+): boolean {
+  if (registration?.state !== "DRAFT") return false;
+  return !(origin?.kind === "REGISTERED_VERSION" && origin.alpha_version_id === registration.alpha_version_id);
+}
+
 export function digestHead(digest: string | null | undefined, n = 8): string {
   if (!digest) return "digest not published";
   const hex = digest.startsWith("sha256:") ? digest.slice(7) : digest;
@@ -462,7 +475,7 @@ function proposalWordOf(axis: AiNativeProposalAxis | null, proposal: AiNativePro
 export function pathAView(input: PathAInput): PathAView {
   const head = input.draft?.head ?? null;
   const headId = input.axes?.draft?.head_revision_id ?? head?.revision_id ?? null;
-  const registered = (input.axes?.draft?.registration.state ?? input.draft?.registration.state) === "DRAFT";
+  const registered = lockedByRegistration(input.axes?.draft?.registration ?? input.draft?.registration, input.draft?.origin); // S12-P7 (DX-334)
   const headEmpty = head !== null && head.byte_length === 0;
   const restoredFrom = head !== null && head.kind === "RESTORE" ? head.restored_from_revision_id : null;
   const word = proposalWordOf(input.axes?.proposal ?? null, input.proposal);

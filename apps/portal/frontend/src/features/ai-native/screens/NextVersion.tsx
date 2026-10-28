@@ -91,7 +91,7 @@ import { ProviderContext } from "../shell/ProviderPanel";
 import { headerActivity, reasonText, type ActivityRow, type ChipTone } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
-import { digestHead, draftKeys, isTransit, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
+import { digestHead, draftKeys, isTransit, lockedByRegistration, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
 import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
 import {
   acceptedRows,
@@ -454,7 +454,7 @@ export function NextVersion() {
   const receiptQuery = useRegistrationReceipt(actor, workspaceKey, registrationId);
   const heldReceipt = receiptQuery.data?.body ?? null;
   const receipt: AiNativeRegistrationReceipt | null = heldReceipt && draft && heldReceipt.draft_id === draft.draft_id ? heldReceipt : null;
-  const registeredState = draft !== null && (draft.registration.state === "DRAFT" || receipt !== null);
+  const registeredState = draft !== null && (lockedByRegistration(draft.registration, draft.origin) || receipt !== null); // S12-P7 (DX-334): an unedited child is the child
   const proposalId = snapshot?.axes.proposal?.proposal_id ?? null;
   const proposalQuery = useProposal(actor, workspaceKey, proposalId);
   const proposal = proposalQuery.data?.body ?? null;

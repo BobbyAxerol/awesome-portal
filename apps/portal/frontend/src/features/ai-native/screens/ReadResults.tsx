@@ -159,6 +159,7 @@ import type { ProfileRecord, RecordActions } from "./ProfileRecords";
 // end S7-A2
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
 import { EvidenceCard, EvidenceSourceNotice, evidenceSourceLabel, timestampText } from "./EvidenceCard";
+import { SessionInteractionCard } from "./InteractionCard";
 import { ProfileRecords } from "./ProfileRecords";
 // S11-A1 (sweep, F5-22): picker dialog, focus buttons, the 05 chart, Source / Plots from data
 import { LibraryButton, OpenFocusButton } from "../shell/LibraryDialog";
@@ -1010,6 +1011,8 @@ export function ReadResults() {
           setLessonNote(line);
           announce(line, `record:${record.record_id}`);
           void client.invalidateQueries({ queryKey: profileKey });
+          /* S12-P7 (DX-333): the decisions.accept / reject target is the snapshot's newest PROPOSED decision; read it again for 06. */
+          void workspace.refetchSnapshot();
         },
       }
     : undefined;
@@ -1331,6 +1334,15 @@ export function ReadResults() {
 
       {entries.map((entry) => {
         if (entry.kind === "turn") return <TurnMessage key={entry.turn.key} turn={entry.turn} runtimeLabel={projection.runtimeLabel} />;
+        // S12-P7 (DX-332): a question the agent asks in a 05 CHAT task is answered here, as on 01–04 and 06.
+        if (entry.kind === "interaction") {
+          const interaction = entry.interaction;
+          return (
+            <div key={interaction.interaction_id} className="an-msg" data-entry="interaction">
+              <SessionInteractionCard interaction={interaction} />
+            </div>
+          );
+        }
         if (entry.kind === "evidence") {
           return (
             <div key={entry.evidence.key} className="an-msg" data-entry="evidence">

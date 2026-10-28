@@ -44,7 +44,7 @@ import type {
   AiNativeValidationLatest, // S11-B1
 } from "../api/types";
 import type { ChipTone } from "./axes";
-import { digestHead, lineSpanText } from "./drafts";
+import { digestHead, lineSpanText, lockedByRegistration } from "./drafts";
 import { pollDelay } from "./writeIndicator";
 
 /* ------------------------------------------------------------------ copy */
@@ -237,7 +237,7 @@ export interface RefineFacts {
 export function refineView(facts: RefineFacts): RefineView {
   const { draft, validation } = facts;
   if (draft === null) return "no_source";
-  if (draft.registration.state === "DRAFT") return "registered";
+  if (lockedByRegistration(draft.registration, draft.origin)) return "registered"; // S12-P7 (DX-334): an unedited child is a candidate
   if (facts.registration !== null && facts.registration.source_digest === draft.head.source_digest) return "registered";
   if (facts.checking) return "checking";
   if (validation !== null && validation.source_digest !== draft.head.source_digest) return "recover";

@@ -485,6 +485,29 @@ describe("05 Save lesson and decision draft", () => {
     expect(calls.filter((call) => call.url.includes("/accept") || call.url.includes("/reject"))).toHaveLength(0);
   });
 
+  // S12-P7 (DX-333): the accept / reject target is the snapshot's decisions.accept row (newest PROPOSED of the alpha); a cached snapshot kept 06 at "no open decision proposal".
+  it("re-reads the session snapshot after a decision draft, so 06 reads the server's accept / reject target", async () => {
+    const proposed = s7Sample<AiNativeDecision>("decision-proposed-pending", "aiNativeDecisionCreateV1");
+    await open(s7Fixture("available"), (url, method) => {
+      if (url.endsWith("/decisions") && method === "POST") {
+        server.fixture = { ...server.fixture, profile: s7Profile({ decisions: [proposed] }) };
+        return json(201, proposed);
+      }
+      return undefined;
+    });
+    fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+    const form = screen.getByRole("form", { name: "Save lesson" });
+    fireEvent.click(within(form).getByLabelText(/record as decision draft/));
+    fireEvent.change(within(form).getByLabelText("rationale"), { target: { value: "Continue with a child version." } });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const before = gets("/snapshot").length;
+    fireEvent.click(within(form).getByRole("button", { name: "Record decision draft" }));
+    await waitFor(() => expect(posts("/decisions")).toHaveLength(1));
+    await waitFor(() => expect(gets("/snapshot").length).toBeGreaterThan(before));
+  });
+
   it("shows a REJECTED decision with its reason and no Review decision", async () => {
     const rejected = s7Sample<AiNativeDecision>("decision-rejected", "aiNativeDecisionRejectV1");
     await open(s7Fixture("available", { profile: s7Profile({ decisions: [rejected] }) }));
