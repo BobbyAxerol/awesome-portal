@@ -284,6 +284,19 @@ test("QE-J04: the DRAFT → 04 manual fixed probe → one real run → evidence 
     expect(memoryRows.join(" ")).not.toMatch(/=\s*(0|-|N\/A)\s*$/);
     expect(await memoryCard.textContent()).not.toContain("FIXTURE");
     readoutLine = `memory readout REAL: ${memoryRows.slice(0, 6).join(" | ")}`;
+    /* The memory readout carries native values only after a persisted evidence read (DX-200); the person's way to the values is the card's Evidence Hub hand-off. */
+    const readoutDoc = await (await context.request.get(`/api/v1/quantbt/ai-native/sessions/${sessionId}/readout`)).json();
+    const evidenceCheck = (readoutDoc.diagnosis as { check: string; status: string; basis: string[] }[]).find((row) => row.check === "EVIDENCE");
+    readoutLine += `; server readout sourced ${readoutDoc.sourced.length} values, EVIDENCE ${evidenceCheck?.status} (${evidenceCheck?.basis.join(", ")})`;
+    const hubRead = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v1/quantbt/runs/${runId}/evidence`, { timeout: 60_000 });
+    await memoryCard.getByRole("button", { name: "Open in Evidence Hub" }).click();
+    await page.waitForURL(new RegExp(`/research/quantbt/runs/${runId}/evidence`), { timeout: 30_000 });
+    const hubText = await (await hubRead).text();
+    await expect(page.locator("[data-metric-value][data-exact]").first()).toBeVisible({ timeout: 60_000 });
+    const tiles = await page.locator("[data-metric-value][data-exact]").evaluateAll((nodes) => nodes.map((n) => ({ key: n.closest("[data-metric]")?.getAttribute("data-metric") ?? "", exact: n.getAttribute("data-exact") ?? "" })));
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const tile of tiles) expect(hubText, `tile ${tile.key}`).toContain(JSON.stringify(tile.exact).slice(1, -1));
+    readoutLine += `; Open in Evidence Hub → ${tiles.length} native tiles of ${runId}, each exact value in GET /evidence (${tiles.map((t) => t.key).join(", ")})`;
   } else {
     await expect(receiptCard).toHaveAttribute("data-readiness", /^(AVAILABLE|PARTIAL)$/, { timeout: 60_000 });
     const rows = await page.locator("[data-result-row]").evaluateAll((nodes) => nodes.map((n) => `${n.getAttribute("data-result-row")}=${(n.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)}`));
