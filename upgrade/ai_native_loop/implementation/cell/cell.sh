@@ -14,6 +14,7 @@
 #   cell.sh flag <FEATURE_AI_NATIVE_*> true|false  one flag in the cell env (then `up`)
 #   cell.sh ai-native off|on     the no-restart off switch of AI Native (control-api keeps running)
 #   cell.sh worker local|separate  analysis / preview in control-api, or in the isolated ai-native-worker (then `up`)
+#   cell.sh ttl <ms>             the question card TTL in the cell env (default 86400000 = 24 h; then `up`)
 #   cell.sh identity             re-record the cell identity (after an env change such as a flag toggle)
 #   cell.sh status | down | teardown | compose <args>
 #
@@ -290,6 +291,20 @@ cmd_worker() {
   echo "cell: analysis worker $mode; run cell.sh up to apply"
 }
 
+cmd_ttl() {
+  # The question card TTL of this dev cell (AI_NATIVE_INTERACTION_TTL_MS, S11-K2; the config default is 24 h): a short TTL for the
+  # S12-P12 expiry run (QE-T054), then back to 86400000. A deployment's TTL stays an owner decision; this edits the cell only.
+  # Apply with `cell.sh up` (control-api is recreated: drain runs first, F12).
+  local ms="${1:?usage: cell.sh ttl <ms>}"
+  [[ "$ms" =~ ^[0-9]{1,10}$ ]] && (( ms <= 2678400000 )) || die "ttl must be 0..2678400000 ms"
+  [[ -f "$ENV_FILE" ]] || die "run cell.sh init first"
+  local tmp="$ENV_FILE.new"
+  grep -v -E '^AI_NATIVE_INTERACTION_TTL_MS=' "$ENV_FILE" > "$tmp" || true
+  printf 'AI_NATIVE_INTERACTION_TTL_MS=%s\n' "$ms" >> "$tmp"
+  chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
+  echo "cell: question card TTL ${ms} ms; run cell.sh up to apply"
+}
+
 cmd_runtime() {
   # The no-restart off switch (DX-344): creating the file turns AI Native off for every route and background pass, removing it turns
   # it back on; control-api keeps running, so a QuantBT run in flight keeps posting progress (the env flag needs a restart, F12).
@@ -335,6 +350,7 @@ case "${1:-}" in
   flag) shift; cmd_flag "$@" ;;
   ai-native) shift; cmd_runtime "$@" ;;
   worker) shift; cmd_worker "$@" ;;
+  ttl) shift; cmd_ttl "$@" ;;
   status) cmd_status ;;
   identity) record_identity ;;
   down) cmd_down ;;
