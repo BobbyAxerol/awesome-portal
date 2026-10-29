@@ -116,6 +116,14 @@ import {
   newestCommand,
   nextLine,
   NO_RUN_CREATED,
+  // S12-P12 (p12b): a probe deferred on pacing
+  PACING_WAIT_CHIP,
+  PACING_WAIT_NEXT,
+  PACING_WAIT_REASON,
+  pacingActiveOf,
+  pacingWaitLine,
+  pacingWaitText,
+  probePacingReason,
   OPEN_LIBRARY,
   PAST_TITLE,
   planLines,
@@ -568,6 +576,9 @@ export function VerifyProbe() {
   const runId = command?.run_id ?? (selectedNode?.state === "REUSED" ? selectedNode.reuse?.run_id ?? null : null);
   const status = runStatus(read);
   const evidence = read ? evidenceWords(read.observation.evidence.state) : null;
+  /* S12-P12 (p12b, A2 §11.4): a probe the server deferred on pacing (READY + its reason, no lease) says so, from the command and the pacing receipt only. */
+  const pacingWait = !batch && s5View === "intent" && detail?.dispatch_control?.state !== "PAUSED" ? probePacingReason(command) : null;
+  const pacingWaitSays = pacingWait !== null && command !== null ? pacingWaitLine(pacingWait, pacingActiveOf(detail?.pacing, command.node_id, (id) => runLabel(id, runtime))) : null;
 
   /* ------------------------------------------------------------- writes */
   const [approving, setApproving] = useState(false);
@@ -1235,15 +1246,21 @@ export function VerifyProbe() {
         incompleteReason: REASON_INCOMPLETE,
         checkPlanTitle: CHECK_PLAN_TITLE,
       })
-    : s5Cta;
-  const chip = batch ? batchChip(bView, headerChip) : headerChip(view);
+    : pacingWait !== null
+      ? { ...s5Cta, reason: PACING_WAIT_REASON } // S12-P12 (p12b)
+      : s5Cta;
+  const chip = batch ? batchChip(bView, headerChip) : pacingWait !== null ? PACING_WAIT_CHIP : headerChip(view);
   /* S6-A1: the run stage of a batch node a S5 view does not cover (reused, skipped, not started, waiting, reconciled). */
   const selectedReconcile = reconciles.length > 0 ? reconciles[reconciles.length - 1] : null;
   const batchStage = batch
     ? batchRunStage({ view: nodeV, node: selectedNode, runtime, notStarted, reconciled: selectedReconcile, runId, dispatched: selectedNodeId ? dispatched[selectedNodeId] ?? null : null })
     : null;
   const stages = stageChips({ view, plan, command, registration: null, runtime }).map((item) =>
-    item.key === "run" && batchStage ? { ...item, label: batchStage.label, tone: batchStage.tone, detail: batchStage.detail } : item,
+    item.key === "run" && batchStage
+      ? { ...item, label: batchStage.label, tone: batchStage.tone, detail: batchStage.detail }
+      : item.key === "run" && pacingWaitSays !== null
+        ? { ...item, label: "run · waiting", tone: "gold" as const, detail: `run · ${pacingWaitSays}` } // S12-P12 (p12b)
+        : item,
   );
   const currentStage: StageChip["key"] = view === "quota" ? "preflight" : "run";
   const stage = stages.find((item) => item.key === (selectedStage ?? currentStage)) ?? stages[stages.length - 1];
@@ -1271,7 +1288,10 @@ export function VerifyProbe() {
     if (cancelOpen) return { k: "cancel run", v: "available · asks for confirmation", note: STOP_NOTE, absent: false };
     return row;
   };
-  const s5Results = resultRows({ view, command, lastReconcile }).map((row) => (row.k === "cancel run" ? cancelRow(row) : row));
+  const s5Results = resultRows({ view, command, lastReconcile })
+    .map((row) => (row.k === "cancel run" ? cancelRow(row) : row))
+    /* S12-P12 (p12b): the run cell names the pacing wait instead of `admission pending`. */
+    .map((row) => (row.k === "run_id" && pacingWaitSays !== null ? { ...row, note: pacingWaitSays, title: `UNBOUND · ${pacingWaitSays}` } : row));
   const results: ResultRow[] = batch
     ? [
         ...batchResultRows({
@@ -1651,7 +1671,7 @@ export function VerifyProbe() {
 
   /* ------------------------------------------------------------------ dock */
   const retryButton =
-    view === "quota" ? (
+    view === "quota" || pacingWait !== null /* S12-P12 (p12b): the deferred probe is sent only by this click (route 9 re-checks pacing) */ ? (
       <ActionRow
         className="an-verify-actions"
         label="Retry"
@@ -2171,7 +2191,7 @@ export function VerifyProbe() {
   };
   // S10-A1 (F9-02, DX-193): a probe head under the batch flag approved while dispatch is paused reads the same pause text as a batch head (its command stays READY · DISPATCH_PAUSED).
   const probePaused = !batch && command !== null && command.state === "READY" && (command.reason_code === "DISPATCH_PAUSED" || detail?.dispatch_control?.state === "PAUSED");
-  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : probePaused ? batchText.paused : viewText[view];
+  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : probePaused ? batchText.paused : pacingWaitSays !== null ? pacingWaitText(pacingWaitSays) : viewText[view];
   const refusalLine =
     refusals.length > 0 ? (
       <div className="an-banner an-verify-refusal" role="alert" data-verify-refusal>
@@ -2309,7 +2329,7 @@ export function VerifyProbe() {
       {refusalLine}
       {planHeadBlock /* S12-P4A (QF-04-19) */}
       <div className="an-line" data-next-line>
-        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "refused" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : nextLine(view, plan)}
+        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "refused" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : pacingWait !== null ? PACING_WAIT_NEXT : nextLine(view, plan)}
       </div>
     </>
   );
@@ -2477,7 +2497,9 @@ export function VerifyProbe() {
         absent: false,
         title: selectedNode?.state === "REUSED" ? "declared exact reuse · no new run" : "run named by the run authority receipt",
       }
-    : { v: "UNBOUND", absent: true, title: "nothing selected · no run yet" };
+    : pacingWaitSays !== null
+      ? { v: `UNBOUND · ${pacingWaitSays}`, absent: true, title: `no run yet · ${pacingWaitSays}` } // S12-P12 (p12b)
+      : { v: "UNBOUND", absent: true, title: "nothing selected · no run yet" };
   const contextPanel = (
     <div style={{ padding: "8px 12px" }} data-context-panel>
       <Kv k="source" v={sourceLabel ?? "UNBOUND"} absent={sourceLabel === null} width={64} />

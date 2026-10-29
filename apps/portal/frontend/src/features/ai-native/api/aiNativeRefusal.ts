@@ -554,6 +554,13 @@ export const S12_P4B_COPY = {
 } as const;
 // end S12-P4B
 
+// S12-P12 (p12b, A2 §11.4 long source): the editor prints `<code> · <copy>`, so the copy carries no code.
+export const S12_P12_COPY = {
+  sourceTooLarge: "the source is larger than 262 144 UTF-8 bytes · nothing was saved · shorten it, then Save again",
+  sourceNotUtf8: "the source is not valid UTF-8 text · nothing was saved",
+} as const;
+// end S12-P12
+
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
@@ -671,6 +678,8 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   AI_NATIVE_PREFERENCES_REVISION_CONFLICT: S12_P4B_COPY.preferencesConflict,
   AI_NATIVE_PREFERENCE_OUT_OF_LIMIT: S12_P4B_COPY.preferenceOutOfLimit,
   // end S12-P4B
+  DRAFT_SOURCE_TOO_LARGE: S12_P12_COPY.sourceTooLarge, // S12-P12 (p12b)
+  DRAFT_SOURCE_NOT_UTF8: S12_P12_COPY.sourceNotUtf8, // S12-P12 (p12b)
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

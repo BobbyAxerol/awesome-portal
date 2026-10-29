@@ -1677,6 +1677,29 @@ a.an-btn:hover {
 .an-src-text[readonly] {
   color: var(--ink-soft);
 }
+/* S12-P12 (p12b, A2 §11.4 long source): the gutter's content height (17 px per line) stretched the flex row, so a
+   2 452-line source made the editor 41 713 px tall, the textarea never scrolled and the dock pane did, taking Save
+   and Check out of view. Size containment lets the textarea set the height; the gutter follows its scroll. */
+.an-src-gutter {
+  contain: size;
+}
+/* On 02 the editor takes the dock height left under the toolbar and scrolls inside it (a few lines at least). */
+[data-path-a-dock] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+[data-path-a-dock] > .an-path-a-source {
+  flex: 1 1 auto;
+}
+[data-path-a-dock] .an-src-editor {
+  flex: 1 1 auto;
+}
+[data-path-a-dock] .an-src-body {
+  flex: 1 1 auto;
+  min-height: 68px;
+}
 .an-diff {
   display: flex;
   flex-direction: column;

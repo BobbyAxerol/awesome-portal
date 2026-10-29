@@ -44,6 +44,7 @@ import type {
   AiNativeExperimentDetail,
   AiNativeExperimentListPage,
   AiNativeMarketBinding,
+  AiNativePacingReceipt,
   AiNativePlanRevision,
   AiNativePreviewPins,
   AiNativeProbeSpec,
@@ -169,6 +170,66 @@ export const NEXT = {
   mismatch: "Next: read Details · no automatic action",
   unsupported: "Next: read Details · this client does not know the command state · no automatic action", // S9-F12
 } as const;
+
+/* ------------------------------------------------- probe pacing deferral */
+
+/*
+ * S12-P12 (p12b, A2 §11.4 "2 jobs in parallel"): an approve taken while
+ * another AI Native run of the same person is in flight leaves the probe's
+ * command READY with the pacing reason and no lease (DX-171, DX-S6-B1-6).
+ * Nothing sends it by itself: route 9 (`commands.retry_dispatch`) asks
+ * again, and the server re-checks pacing then. 04 names the server's reason
+ * and what its pacing receipt observed; it never promises a start time.
+ */
+const PROBE_PACING_REASONS: ReadonlySet<string> = new Set(["PACING_RUN_ACTIVE", "PACING_STATUS_NOT_READABLE"]);
+
+/** The server's pacing reason of a probe command that waits (READY, a pacing `reason_code`), else null. */
+export function probePacingReason(command: Pick<AiNativeCommandSummary, "state" | "reason_code"> | null): string | null {
+  if (command === null || command.state !== "READY" || command.reason_code === null) return null;
+  return PROBE_PACING_REASONS.has(command.reason_code) ? command.reason_code : null;
+}
+
+/** What the newest DEFER pacing receipt of a node observed: when, and each active run as `<run or command> <native status or state>`. */
+export interface PacingObserved {
+  at: number;
+  active: string[];
+}
+
+/**
+ * The newest DEFER pacing receipt of `nodeId`; null when the experiment read publishes no such receipt (typed absence,
+ * never an empty list). It is the observation of that moment: the runs it names may have ended since.
+ */
+export function pacingActiveOf(
+  pacing: readonly AiNativePacingReceipt[] | null | undefined,
+  nodeId: string,
+  label: (runId: string) => string,
+): PacingObserved | null {
+  if (!pacing) return null;
+  const defers = pacing.filter((item) => item.node_id === nodeId && item.decision === "DEFER").sort((left, right) => left.at_utc_ms - right.at_utc_ms);
+  const last = defers[defers.length - 1];
+  if (!last) return null;
+  return { at: last.at_utc_ms, active: last.active.map((item) => `${item.run_id ? label(item.run_id) : item.command_id} ${item.native_status ?? item.state}`) };
+}
+
+/** `waiting · another run of yours was in flight at 13:58Z · rrun_… RUNNING · PACING_RUN_ACTIVE · nothing submitted` (past tense: a receipt of that moment). */
+export function pacingWaitLine(reason: string, observed: PacingObserved | null): string {
+  const why = reason === "PACING_RUN_ACTIVE" ? "another run of yours was in flight" : "the status of your other run was not readable";
+  const runs = observed === null ? "active run not published" : observed.active.length > 0 ? observed.active.join(" · ") : "no active run listed";
+  return `waiting · ${why}${observed !== null ? ` at ${utcTime(observed.at)}` : ""} · ${runs} · ${reason} · nothing submitted`;
+}
+
+/** The message of the experiment receipt while the probe waits on pacing. */
+export function pacingWaitText(line: string): string {
+  return `Approved, not sent: ${line}. Nothing is sent by itself; Retry dispatch asks the server again once that run has ended.`;
+}
+
+export const PACING_WAIT_NEXT = "Next: Retry dispatch once your other run has ended → 05 Read";
+export const PACING_WAIT_CHIP: { label: string; tone: ChipTone; title: string } = {
+  label: "waiting · pacing",
+  tone: "gold",
+  title: "last Activity row · approved · deferred by pacing · nothing submitted",
+};
+export const PACING_WAIT_REASON = "approved · waiting on pacing · nothing submitted";
 
 /** Q-08 timings (the poll backs off 2 s → 10 s; reconcile tries 2 s, 5 s, 15 s). Mutable only so tests can shorten them. */
 export const VERIFY_TIMING = { pollFirstMs: 2000, pollMaxMs: 10000, reconcileMs: [2000, 5000, 15000] as number[] };
