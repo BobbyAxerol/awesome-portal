@@ -74,6 +74,7 @@ import {
   NOT_OFFERED, // S12-P4A
   inputRows,
   isTransit,
+  lockedByRegistration, // S12-P9 (DX-337)
   pathAActivityRows,
   pathAView,
   PLOTS_HEAD,
@@ -622,7 +623,7 @@ export function usePathA(ctx: PathAContext): PathA {
                 onClick={() => void pickDraft(entry)}
               >
                 {/* S12-P7 (DX-335, walk-through #10): words first, ids secondary. */}
-                <span data-pick-head>{`${draftPickHead(entry)} · ${entry.registration.state === "DRAFT" ? "opens read-only" : "editable"}`}</span>
+                <span data-pick-head>{`${draftPickHead(entry)} · ${lockedByRegistration(entry.registration, entry.origin) ? "opens read-only" : "editable"}`}</span>
                 <span className="an-note" data-pick-ids>{` · ${draftPickIds(entry)}`}</span>
               </button>
             ))}

@@ -122,6 +122,7 @@ import {
   REGISTER_TITLE,
   alphaIdRefusal,
   REUSED_SHORT,
+  receiptOfDraft, // S12-P9 (DX-337)
   reviewMessage,
   RUN_LOG,
   runtimePack,
@@ -285,7 +286,7 @@ export function RefineCandidate() {
   const validation: AiNativeValidation | null = (held && draft && held.draft_id === draft.draft_id ? held : null) ?? latestRecord;
   const registrationId = (draftId ? registrationByDraft[draftId] : undefined) ?? draft?.registration.registration_id ?? null;
   const receiptQuery = useRegistrationReceipt(actor, workspaceKey, registrationId);
-  const receipt: AiNativeRegistrationReceipt | null = receiptQuery.data?.body ?? null;
+  const receipt: AiNativeRegistrationReceipt | null = receiptOfDraft(receiptQuery.data?.body ?? null, draft); // S12-P9 (DX-337): never the parent's receipt
 
   const [checking, setChecking] = useState(false);
   const [registering, setRegistering] = useState(false);

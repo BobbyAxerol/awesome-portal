@@ -111,8 +111,8 @@ export function SourceEditor({
   const statusId = useId();
   const gutter = useRef<HTMLPreElement | null>(null);
   /* S12-P7 (DX-335): unsaved edits this tab kept for the draft come back with the revision they were opened on. */
-  const [kept] = useState(() => {
-    if (!bufferKey || mode !== "EDIT") return null;
+  const keptCopy = () => {
+    if (!bufferKey) return null;
     const stored = readSourceBuffer(bufferKey.actor, bufferKey.draftId);
     /* A copy whose text is already the revision's bytes was saved (the editor remounted around the save): nothing is unsaved. */
     if (stored !== null && revision !== null && stored.text === revision.source_text) {
@@ -120,7 +120,10 @@ export function SourceEditor({
       return null;
     }
     return stored;
-  });
+  };
+  const [kept] = useState(() => (mode === "EDIT" ? keptCopy() : null));
+  /* S12-P9 (DX-337, review #4): mounted READ_ONLY (the draft read in flight), the tab copy is read once the editor turns EDIT; until then nothing is written over it. */
+  const restored = useRef(mode === "EDIT");
   /** The revision the buffer was opened from: the CAS base of the next save. */
   const [base, setBase] = useState<SourceEditorRevision | null>(kept?.base ?? revision);
   const [buffer, setBuffer] = useState<string>(kept?.text ?? revision?.source_text ?? "");
@@ -138,7 +141,18 @@ export function SourceEditor({
   const bufferDraft = bufferKey?.draftId ?? null;
   useEffect(() => {
     if (bufferActor === null || bufferDraft === null || readOnly || base === null) return;
+    // S12-P9 (DX-337, review #4): the first EDIT render restores the tab copy; the write waits for the restored buffer.
+    if (!restored.current) {
+      restored.current = true;
+      const copy = keptCopy();
+      if (copy !== null && buffer === base.source_text) {
+        setBase(copy.base);
+        setBuffer(copy.text);
+        return;
+      }
+    }
     writeSourceBuffer(bufferActor, bufferDraft, base, buffer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bufferActor, bufferDraft, readOnly, base, buffer]);
 
   // A new revision from the read model replaces a clean buffer; a dirty
@@ -205,6 +219,8 @@ export function SourceEditor({
   };
 
   const reload = () => {
+    // S12-P9 (DX-337, review #6): Reload drops the user's edits; the tab copy goes now, not when the head read returns.
+    if (bufferKey) dropSourceBuffer(bufferKey.actor, bufferKey.draftId);
     const target = conflict?.currentHeadRevisionId ?? revision?.revision_id ?? null;
     if (revision !== null && (target === null || revision.revision_id === target)) {
       setBase(revision);
@@ -316,8 +332,8 @@ export function SourceEditor({
           aria-label={label}
           className="an-src-text mono"
           value={buffer}
-          readOnly={readOnly}
-          aria-readonly={readOnly || undefined}
+          readOnly={readOnly || saving /* S12-P9 (DX-337, review #5): Save sends this buffer; nothing typed in flight is replaced by the saved head */}
+          aria-readonly={readOnly || saving || undefined}
           spellCheck={false}
           autoComplete="off"
           wrap="off"

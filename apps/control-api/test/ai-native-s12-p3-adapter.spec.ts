@@ -52,7 +52,7 @@ describe("S12 P3 · AI_NATIVE_PROVIDER_ADAPTER_MODE (configuration only, never o
     expect(providerAdapterMode({})).toBe("NATIVE");
   });
 
-  it("TEST_ADAPTER boots with the adapter flag pair, an empty egress policy and a non-paper / non-live environment", () => {
+  it("TEST_ADAPTER boots with the adapter flag pair, an empty egress policy and PORTAL_ENV=local", () => {
     const config = testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER" });
     expect(providerAdapterMode(config)).toBe("TEST_ADAPTER");
   });
@@ -73,7 +73,7 @@ describe("S12 P3 · AI_NATIVE_PROVIDER_ADAPTER_MODE (configuration only, never o
     expect(() => testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "BOGUS" })).toThrow();
   });
 
-  it.each(["paper", "live"])("refuses TEST_ADAPTER in PORTAL_ENV=%s", (env) => {
+  it.each(["paper", "live", "research", "sandbox"])("refuses TEST_ADAPTER in PORTAL_ENV=%s (S12-P9, DX-337: an isolated local cell only)", (env) => {
     const base = testConfig(ADAPTER_ON);
     // A paper / live deployment needs its production keys; the refusal under test fires before them.
     expect(() => testConfig({ ...ADAPTER_ON, PORTAL_ENV: env, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER",

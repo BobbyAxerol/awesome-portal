@@ -34,7 +34,7 @@ import { AiNativeDispatchPacingService } from "../src/ai-native/experiments/disp
 import { AiNativeApprovalRevokeService } from "../src/ai-native/experiments/dispatch/revoke.service";
 import type { AiNativeRunnerActorResolver } from "../src/ai-native/experiments/dispatch/runner-actor";
 import { AiNativeBatchRunnerMemoryStore } from "../src/ai-native/experiments/dispatch/runner.memory-store";
-import { continuationStepKey, RUNNER_PRESENCE_WINDOW_MS, runnerActorRefusal, runnerStatusOf } from "../src/ai-native/experiments/runner.logic";
+import { continuationStepKey, RUNNER_PRESENCE_WINDOW_MS, RUNNER_RETRY_AFTER_MS, RUNNER_TICK_MS, runnerActorRefusal, runnerStatusOf } from "../src/ai-native/experiments/runner.logic";
 import { AiNativeLoopSummaryService } from "../src/ai-native/loop/loop-summary.service";
 import { AiNativeMemoryStore } from "../src/ai-native/session.memory-store";
 import { IMPORTED_ALPHA_PROFILE } from "../src/research/imported-alpha.profile";
@@ -349,6 +349,28 @@ describe("S12-P2A · QF-04-14 durable batch continuation runner", () => {
     // FIXTURE runtime admission does not need ADMIN; the other checks stay.
     expect(runnerActorRefusal(admin({ role: "USER" }), "FIXTURE")).toBeNull();
     expect(runnerActorRefusal(admin({ role: "USER" }), "REAL")).toBe("ACTOR_ROLE_NOT_PERMITTED");
+  });
+
+  // S12-P9 (DX-337, code review #3): a step that cannot progress is not re-stepped on every tick (it would hold one of the pass's slots forever).
+  it("HELD / REFUSED / ACTOR_INELIGIBLE back off: the same START is a candidate again only after RUNNER_RETRY_AFTER_MS; other outcomes stay immediate", async () => {
+    for (const outcome of ["HELD", "REFUSED", "ACTOR_INELIGIBLE", "DEFERRED", "STEPPED"] as const) {
+      const w = world();
+      const { experimentId, plan } = await approvedBatch(w);
+      await start(w, experimentId, plan.plan_revision_id);
+      await w.runnerStore.heartbeat("bri_test", w.clock.t);
+      const [candidate] = await w.runnerStore.candidates(w.clock.t, 1);
+      const token = (await w.runnerStore.claim({ candidate: candidate!, runnerId: "bri_test", nowUtcMs: w.clock.t, leaseMs: 1_000 }))!;
+      expect(await w.runnerStore.settle({ experimentId, runnerId: "bri_test", token, outcome, reasonCode: null, nodeId: null, nowUtcMs: w.clock.t })).toBe(true);
+      const wait = RUNNER_RETRY_AFTER_MS[outcome] ?? 0;
+      const ids = async () => (await w.runnerStore.candidates(w.clock.t, 8)).map((row) => row.experiment_id);
+      if (wait > 0) {
+        expect(wait, outcome).toBeGreaterThan(RUNNER_TICK_MS);
+        w.clock.t += wait - 1;
+        expect(await ids(), outcome).toEqual([]);
+        w.clock.t += 1;
+      }
+      expect(await ids(), outcome).toEqual([experimentId]);
+    }
   });
 
   it("a person who left and rejoined after START: the consent ended with the old membership (rule 1b) → STOPPED, the runner sends nothing", async () => {

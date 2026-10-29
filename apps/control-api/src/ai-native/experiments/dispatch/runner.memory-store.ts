@@ -7,6 +7,7 @@
  */
 
 import type { AiNativeExperimentsMemoryStore } from "../experiments.memory-store";
+import { RUNNER_RETRY_AFTER_MS } from "../runner.logic"; // S12-P9 (DX-337)
 import {
   RUNNER_FINAL_OUTCOMES,
   type AiNativeBatchRunnerStore,
@@ -48,7 +49,10 @@ export class AiNativeBatchRunnerMemoryStore implements AiNativeBatchRunnerStore 
           const lease = leases.get(row.experiment_id);
           if (!lease) return true;
           if (lease.lease_expires_at_utc_ms > nowUtcMs) return false;
-          return !(lease.continuation_id === row.continuation_id && lease.last_outcome !== null && RUNNER_FINAL_OUTCOMES.has(lease.last_outcome));
+          if (lease.continuation_id !== row.continuation_id || lease.last_outcome === null) return true;
+          if (RUNNER_FINAL_OUTCOMES.has(lease.last_outcome)) return false;
+          const wait = RUNNER_RETRY_AFTER_MS[lease.last_outcome] ?? 0; // S12-P9 (DX-337)
+          return wait === 0 || lease.last_step_at_utc_ms === null || lease.last_step_at_utc_ms <= nowUtcMs - wait;
         })
         .sort((left, right) => (leases.get(left.experiment_id)?.last_step_at_utc_ms ?? 0) - (leases.get(right.experiment_id)?.last_step_at_utc_ms ?? 0)
           || left.at_utc_ms - right.at_utc_ms || (left.experiment_id < right.experiment_id ? -1 : 1))

@@ -39,6 +39,7 @@ import { AiNativeDispatcherService } from "../src/ai-native/experiments/dispatch
 import { AiNativeDispatchPacingService } from "../src/ai-native/experiments/dispatch/pacing.service";
 import { PortalUserRunnerActorResolver } from "../src/ai-native/experiments/dispatch/runner-actor";
 import { AiNativeBatchRunnerRepository } from "../src/ai-native/experiments/dispatch/runner.repository";
+import { RUNNER_RETRY_AFTER_MS } from "../src/ai-native/experiments/runner.logic";
 import { AiNativeLoopSummaryService } from "../src/ai-native/loop/loop-summary.service";
 import { AiNativeMemoryRepository } from "../src/ai-native/memory/memory.repository";
 import { AiNativeProfileRepository } from "../src/ai-native/profile/profile.repository";
@@ -366,6 +367,22 @@ describe.skipIf(!baseUrl)("AI Native S12-P2A · migration 171 on disposable Post
         nowUtcMs: clock.now() })).toBe(false);
       expect(await other.runner.step(candidate!, tokenB)).toMatchObject({ outcome: "STEPPED" });
       expect(await commandCount(experimentId)).toBe(before + 1);
+    });
+
+    // S12-P9 (DX-337, code review #3)
+    it("a START whose last step was HELD / REFUSED / ACTOR_INELIGIBLE is a candidate again only after RUNNER_RETRY_AFTER_MS", async () => {
+      for (const [n, outcome] of (["HELD", "REFUSED", "ACTOR_INELIGIBLE"] as const).entries()) {
+        const { s, experimentId } = await startedBatch(25 + n);
+        await runnerRepository.heartbeat(s.runner.runnerId, clock.now());
+        const ids = async (at: number) => (await runnerRepository.candidates(at, 64)).map((row) => row.experiment_id);
+        const [candidate] = (await runnerRepository.candidates(clock.now(), 64)).filter((row) => row.experiment_id === experimentId);
+        const token = (await runnerRepository.claim({ candidate: candidate!, runnerId: s.runner.runnerId, nowUtcMs: clock.now(), leaseMs: 1_000 }))!;
+        const settledAt = clock.now() + 1_000;
+        expect(await runnerRepository.settle({ experimentId, runnerId: s.runner.runnerId, token, outcome, reasonCode: null, nodeId: null, nowUtcMs: settledAt })).toBe(true);
+        expect(await ids(settledAt + RUNNER_RETRY_AFTER_MS[outcome]! - 1), outcome).not.toContain(experimentId);
+        expect(await ids(settledAt + RUNNER_RETRY_AFTER_MS[outcome]!), outcome).toContain(experimentId);
+        clock.t = settledAt + RUNNER_RETRY_AFTER_MS[outcome]!;
+      }
     });
 
     it("the lease guard refuses another experiment's START and a token going backwards (23514); leases are never deleted (55000)", async () => {

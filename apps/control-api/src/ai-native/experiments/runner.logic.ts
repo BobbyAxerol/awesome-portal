@@ -28,7 +28,7 @@
 
 import type { PortalUser } from "../../domain";
 import type { AiNativeBatchContinuation, AiNativeBatchRunnerStatus } from "./experiments.contract";
-import type { RunnerLeaseRow } from "./dispatch/runner.store";
+import type { RunnerLeaseRow, RunnerStepOutcome } from "./dispatch/runner.store";
 
 /**
  * Thrown inside route 12's claim transaction when this runner's lease moved on (another token, expired): nothing is written.
@@ -47,6 +47,13 @@ export const RUNNER_TICK_MS = 5_000;
 export const RUNNER_PRESENCE_WINDOW_MS = 90_000;
 /** Experiments one pass may step. */
 export const RUNNER_PASS_LIMIT = 4;
+// S12-P9 (DX-337, code review #3)
+/**
+ * How long a START whose last step could not progress waits before it is a candidate again. Without it a HELD node, a refusal or an
+ * ineligible person is stepped on every tick and keeps one of the pass's slots; the derived continuation still decides each step.
+ */
+export const RUNNER_RETRY_AFTER_MS: Readonly<Partial<Record<RunnerStepOutcome, number>>> = { HELD: 15_000, REFUSED: 60_000, ACTOR_INELIGIBLE: 60_000 };
+// end S12-P9
 
 export type RunnerDeployment =
   | { deployed: true }

@@ -655,12 +655,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true" && config.FEATURE_AI_NATIVE_PROVIDER !== "true") {
     throw new Error("FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true requires FEATURE_AI_NATIVE_PROVIDER=true");
   }
-  // S12 P3 (A2 §12.1, QE-T076): the test adapter mode rides the adapter slot, never in a paper / live deployment, never with an egress policy.
+  // S12 P3 (A2 §12.1, QE-T076): the test adapter mode rides the adapter slot, only in an isolated local cell (S12-P9, DX-337: not
+  // research / sandbox / paper / live), never with an egress policy.
   if (config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER") {
     if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER !== "true") {
       throw new Error("AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER requires FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true");
     }
-    if (config.PORTAL_ENV === "paper" || config.PORTAL_ENV === "live") {
+    if (config.PORTAL_ENV !== "local") {
       throw new Error(`AI_NATIVE_TEST_ADAPTER_NOT_ALLOWED: AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER is refused in PORTAL_ENV=${config.PORTAL_ENV}`);
     }
     if (config.AI_NATIVE_EGRESS_POLICY !== "") {

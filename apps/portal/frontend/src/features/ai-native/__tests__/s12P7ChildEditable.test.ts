@@ -10,9 +10,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { lockedByRegistration, pathAView, previewFacts } from "../state/drafts";
-import { refineView } from "../state/refine";
-import { draftDoc, revisionHeader } from "./fixtures";
+import { draftPickHead, lockedByRegistration, pathAView, previewFacts } from "../state/drafts";
+import { receiptOfDraft, refineView } from "../state/refine";
+import { DFT, draftDoc, idBody, r3Registration, revisionHeader } from "./fixtures";
 
 const AV = "av_qe_j08_1_0_0";
 const registered = { state: "DRAFT" as const, alpha_version_id: AV, registration_id: "reg_aaaaaaaaaaaaaaaaaaaa" };
@@ -44,3 +44,30 @@ describe("S12-P7 · registered bytes lock the registering draft, not its unedite
     expect(refineView({ ...facts, draft: child })).not.toBe("registered");
   });
 });
+
+// S12-P9 (DX-337, code review #1 / #7)
+describe("S12-P9 · the parent's registration receipt never stands for its unedited child", () => {
+  const CHILD = `dft_${idBody(77)}`;
+  const childDraft = draftDoc(revisionHeader(), { draft_id: CHILD, registration: registered, origin: { kind: "REGISTERED_VERSION", alpha_version_id: AV } });
+  /* The head's registration is read by digest, so the receipt the child can read is the parent's: same bytes, the parent's draft id. */
+  const parentReceipt = r3Registration({ draft_id: DFT, alpha_version_id: AV, source_digest: childDraft.head.source_digest });
+
+  it("receiptOfDraft keeps a receipt only for the draft that registered it", () => {
+    expect(receiptOfDraft(parentReceipt, source)).toBe(parentReceipt);
+    expect(receiptOfDraft(parentReceipt, childDraft)).toBeNull();
+    expect(receiptOfDraft(parentReceipt, null)).toBeNull();
+    expect(receiptOfDraft(null, source)).toBeNull();
+  });
+
+  it("03: the child stays a candidate once the parent's receipt is read", () => {
+    const facts = { entryRevisionId: null, validation: null, axis: null, checking: false };
+    expect(refineView({ ...facts, draft: childDraft, registration: parentReceipt })).toBe("clean");
+    expect(refineView({ ...facts, draft: source, registration: parentReceipt })).toBe("registered");
+  });
+
+  it("the picker row of the unedited child says workspace draft, not read-only", () => {
+    expect(draftPickHead(childDraft)).toMatch(/· workspace draft$/);
+    expect(draftPickHead(source)).toMatch(/· registered DRAFT · read-only$/);
+  });
+});
+// end S12-P9

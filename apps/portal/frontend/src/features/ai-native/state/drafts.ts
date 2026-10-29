@@ -819,8 +819,8 @@ export function declaredVersionText(head: Pick<AiNativeDraftRevisionHeader, "ver
  * was written (exact UTC) and whether its bytes are registered. Ids are kept
  * apart (`draftPickIds`), mono and secondary.
  */
-export function draftPickHead(draft: Pick<AiNativeDraft, "alpha_id" | "head" | "registration">): string {
-  const registered = draft.registration.state === "DRAFT" ? "registered DRAFT · read-only" : "workspace draft";
+export function draftPickHead(draft: Pick<AiNativeDraft, "alpha_id" | "head" | "registration" | "origin">): string {
+  const registered = lockedByRegistration(draft.registration, draft.origin) ? "registered DRAFT · read-only" : "workspace draft"; // S12-P9 (DX-337): an unedited child stays editable
   return `${draft.alpha_id ?? "unnamed draft"} · ${declaredVersionText(draft.head)} · head ${new Date(draft.head.created_at_utc_ms).toISOString()} · ${registered}`;
 }
 

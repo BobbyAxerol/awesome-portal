@@ -21,6 +21,7 @@ import { RESEARCH_DB_RUNTIME_ROLE } from "../../../research/contracts";
 import { CONTROL_API_POOL } from "../../../tokens";
 import { AiNativeError } from "../../ai-native.error";
 import { AI_NATIVE_EXPERIMENTS_DB_BUDGET } from "../experiments.repository";
+import { RUNNER_RETRY_AFTER_MS } from "../runner.logic"; // S12-P9 (DX-337)
 import type { AiNativeBatchRunnerStore, RunnerCandidate, RunnerLeaseRow, RunnerSettle, RunnerStepOutcome } from "./runner.store";
 
 const T = {
@@ -76,9 +77,13 @@ export class AiNativeBatchRunnerRepository implements AiNativeBatchRunnerStore {
         WHERE c.action = 'START'
           AND c.seq = (SELECT max(c2.seq) FROM ${T.continuations} c2 WHERE c2.experiment_id = c.experiment_id)
           AND (l.experiment_id IS NULL OR (l.lease_expires_at_utc_ms <= $1
-               AND NOT (l.continuation_id = c.continuation_id AND l.last_outcome IN ('DONE', 'STOPPED'))))
+               AND NOT (l.continuation_id = c.continuation_id AND l.last_outcome IN ('DONE', 'STOPPED'))
+               AND NOT (l.continuation_id = c.continuation_id AND l.last_step_at_utc_ms IS NOT NULL
+                        AND ((l.last_outcome = 'HELD' AND l.last_step_at_utc_ms > $1 - $3)
+                          OR (l.last_outcome = 'REFUSED' AND l.last_step_at_utc_ms > $1 - $4)
+                          OR (l.last_outcome = 'ACTOR_INELIGIBLE' AND l.last_step_at_utc_ms > $1 - $5)))))
         ORDER BY COALESCE(l.last_step_at_utc_ms, 0), c.at_utc_ms, c.experiment_id
-        LIMIT $2`, [nowUtcMs, limit])).rows.map((row: Record<string, unknown>) => ({
+        LIMIT $2`, [nowUtcMs, limit, RUNNER_RETRY_AFTER_MS.HELD ?? 0, RUNNER_RETRY_AFTER_MS.REFUSED ?? 0, RUNNER_RETRY_AFTER_MS.ACTOR_INELIGIBLE ?? 0])).rows.map((row: Record<string, unknown>) => ({
       experiment_id: String(row.experiment_id), workspace_id: String(row.workspace_id), continuation_id: String(row.continuation_id),
       actor_user_id: String(row.actor_user_id),
     })), "read");

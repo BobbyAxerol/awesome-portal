@@ -24,7 +24,7 @@ The adapter never writes a row and never calls a domain service: `test/ai-native
 ## 2. Selection and safety
 
 - Setting `AI_NATIVE_PROVIDER_ADAPTER_MODE` (`NATIVE` default | `TEST_ADAPTER`), appended to `src/config.ts`.
-- `TEST_ADAPTER` is refused at boot unless `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true`, refused in `PORTAL_ENV=paper|live` (`AI_NATIVE_TEST_ADAPTER_NOT_ALLOWED`), and refused with a non-empty `AI_NATIVE_EGRESS_POLICY` (`AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY_SET`). So the test mode can never sit next to an egress rule and can never widen the policy (QE-T076).
+- `TEST_ADAPTER` is refused at boot unless `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true`, refused unless `PORTAL_ENV=local` (`AI_NATIVE_TEST_ADAPTER_NOT_ALLOWED`; research, sandbox, paper and live are refused since DX-337), and refused with a non-empty `AI_NATIVE_EGRESS_POLICY` (`AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY_SET`). So the test mode can never sit next to an egress rule and can never widen the policy (QE-T076).
 - The test adapter has its own token, `AI_NATIVE_PROVIDER_TEST_ADAPTER`, so a native registration under `AI_NATIVE_PROVIDER_ADAPTER` can stay in place. `providerAdapterFor(config, native, test)` picks one, and `providerBridge` wraps whichever it picks in the same `ValidatingBridge`. With `FEATURE_AI_NATIVE_PROVIDER=false` the S7 `UnavailableBridge` is used and no adapter is consulted.
 - The capability document is a byte mirror of `packages/contracts/ai-native/bridge/fixtures/capabilities.json`, embedded because the image has no `packages/contracts`. A test asserts equality with the fixture and with `BridgeCapabilitiesSchema`.
 - Scenario selection: a test hook first, then a `scenario:<name> k=v …` directive in the pulled user message, then the server-composed review text (`review_submit`), then `general`. The adapter reads only what it pulled through the content port. If there is no port, or the pull is refused, the turn fails typed `CAPABILITY_UNSUPPORTED` with `NONE_DISPATCHED`.
@@ -67,7 +67,7 @@ The stand-in in K:83 is the scripted adapter relabelled REAL_PROVIDER. It has no
 ## 4. Switching (configuration only, no UI or domain edits)
 
 ```bash
-# scripted model (dev / test only; boot refuses it in paper/live or with an egress policy)
+# scripted model (dev / test only; boot refuses it outside PORTAL_ENV=local or with an egress policy)
 FEATURE_AI_NATIVE_PROVIDER=true FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true \
 AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER AI_NATIVE_EGRESS_POLICY=
 

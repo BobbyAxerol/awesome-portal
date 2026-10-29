@@ -233,12 +233,23 @@ export interface RefineFacts {
   registration: AiNativeRegistrationReceipt | null;
 }
 
+// S12-P9 (DX-337, code review #1)
+/**
+ * The registration receipt this draft may show. A head's registration is read by digest, so an unedited child of a registered version
+ * reads its parent's receipt (same bytes, the parent's draft id); that receipt is the parent's, never the child's.
+ */
+export function receiptOfDraft(receipt: AiNativeRegistrationReceipt | null, draft: Pick<AiNativeDraft, "draft_id"> | null): AiNativeRegistrationReceipt | null {
+  return receipt !== null && draft !== null && receipt.draft_id === draft.draft_id ? receipt : null;
+}
+// end S12-P9
+
 /** The one selector every part of the screen reads (RV45-01): header chip, CTA, gate line, Problems, cards. */
 export function refineView(facts: RefineFacts): RefineView {
   const { draft, validation } = facts;
   if (draft === null) return "no_source";
   if (lockedByRegistration(draft.registration, draft.origin)) return "registered"; // S12-P7 (DX-334): an unedited child is a candidate
-  if (facts.registration !== null && facts.registration.source_digest === draft.head.source_digest) return "registered";
+  const registration = receiptOfDraft(facts.registration, draft); // S12-P9 (DX-337)
+  if (registration !== null && registration.source_digest === draft.head.source_digest) return "registered";
   if (facts.checking) return "checking";
   if (validation !== null && validation.source_digest !== draft.head.source_digest) return "recover";
   if (validation !== null) {
