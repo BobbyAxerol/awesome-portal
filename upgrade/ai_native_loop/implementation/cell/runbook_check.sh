@@ -19,7 +19,7 @@ umask 077
   bash "$CELL/cell.sh" >/dev/null 2>&1; echo "help rc=$? (2 = usage printed)"
   bash "$CELL/cell.sh" status >/dev/null 2>&1; echo "status rc=$?"
   python3 -I "$CELL/identities.py" check >/dev/null 2>&1; echo "identities check rc=$?"
-  python3 -I "$CELL/secret_scan.py" "$commit12" > /dev/null 2>&1; echo "secret_scan rc=$? $(grep -h '^sources_with_hits_by_kind=' "$HOME_DIR/receipts/secret-scan/$commit12.txt")"
+  python3 -I "$CELL/leak_scan.py" "$commit12" > /dev/null 2>&1; echo "leak_scan rc=$? $(grep -h '^sources_with_hits_by_kind=' "$HOME_DIR/receipts/leak-scan/$commit12.txt")"
   echo "runbook sudo lines=$(grep -c 'sudo ' "$CELL/README.md" | tr -d ' ')"
   echo "runbook /home/ lines=$(grep -c '/home/' "$CELL/README.md" | tr -d ' ')"
   echo "cell.sh /home/ lines=$(grep -c '/home/' "$CELL/cell.sh" | tr -d ' ')"

@@ -14,9 +14,9 @@ names are not secrets) are skipped.
 
 Nothing secret is printed: the summary names each source and the number of
 hits per kind (`value:<env key name>` or `pattern:<name>`), never a value. It
-is written to `receipts/secret-scan/<commit12>.txt` (mode 600) and printed.
+is written to `receipts/leak-scan/<commit12>.txt` (mode 600) and printed.
 
-Usage: python3 -I secret_scan.py <commit12>
+Usage: python3 -I leak_scan.py <commit12>
 """
 import io
 import json
@@ -133,7 +133,7 @@ def main() -> int:
     lines.append("sources_with_hits_by_kind=" + (" ".join(f"{k}={v}" for k, v in sorted(by_kind.items())) or "none"))
     for name, hits in sorted(totals.items()):
         lines.append(f"hit {name} " + " ".join(f"{k}={v}" for k, v in sorted(hits.items())))
-    out_dir = os.path.join(HOME, "receipts", "secret-scan")
+    out_dir = os.path.join(HOME, "receipts", "leak-scan")
     os.makedirs(out_dir, mode=0o700, exist_ok=True)
     out = os.path.join(out_dir, f"{commit12}.txt")
     with open(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf8") as handle:
