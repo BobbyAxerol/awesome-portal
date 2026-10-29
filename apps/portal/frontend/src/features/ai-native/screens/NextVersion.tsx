@@ -222,6 +222,8 @@ import { ANALYZE_OPENS, BATCH_OPENS, CAPSULES_NEWER, COMPARE_OPENS, COUNTER_OPEN
 // end S12-P4A
 
 const FIXTURE_FOOTER = "FIXTURE BARS · synthetic · not crypto-binance-1m";
+/** S12-P11 w5 (walk-through #25): a draft with no alpha id (a template draft) is refused 422 REGISTRATION_ALPHA_ID_INVALID without one. */
+const REGISTER_NEEDS_ALPHA_ID = "alpha id required · this draft has none · Register DRAFT on 03 Refine names it";
 
 /** One read revalidated with its ETag (the module pattern); a 304 keeps the copy in hand. */
 function useRevalidated<T>(key: readonly unknown[], enabled: boolean, read: (etag: string | null, signal: AbortSignal) => Promise<Fresh<T>>) {
@@ -971,6 +973,8 @@ export function NextVersion() {
         ? blocked("no child draft yet · create one from the exact parent")
         : !sessionDraft
           ? blocked("this draft is not the session's · register it on 03 Refine")
+          : draft.alpha_id === null
+            ? blocked(REGISTER_NEEDS_ALPHA_ID, "PRECONDITION") // S12-P11 w5 (walk-through #25): 06 sends no alpha id; 03 asks for one
           : registerAffordance === null
             ? blocked("registration is not offered in this session", "NOT_ENABLED")
             : !registerAffordance.enabled

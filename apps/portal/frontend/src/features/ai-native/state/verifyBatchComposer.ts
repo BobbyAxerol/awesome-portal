@@ -6,6 +6,14 @@
  * sources read, pins typed like the probe's), the baseline among the configs
  * and optional exact-reuse declarations on the config × window grid.
  *
+ * S12-P11 (DX-349 draft): the reuse declaration is one choice per node of the
+ * grid — no reuse (a new run), one of the runs the Run Library lists for that
+ * config's alpha (`GET /api/v1/quantbt/runs?alpha=…&status=COMPLETED`, the
+ * server's list, never one built here), or a run id the person types. The
+ * compile (route 4) alone judges an exact reuse; its answer per declared node
+ * (outcome, reason code, the run's and the node's requested-spec digests) is
+ * said verbatim under the composer.
+ *
  * The issues mirror the compiler's rules (`experiments.contract.ts`
  * `refineBatchSpec`, `AiNativeBatchKeySchema`, BR-71 windows) only to explain
  * a disabled `Check batch plan`; route 4 stays the authority and its answer
@@ -16,14 +24,14 @@
  * source or a run (everything starts empty), or count runs for the plan.
  */
 
-import type { AiNativeBatchSpec } from "../api/types";
+import type { AiNativeBatchSpec, AiNativePlanRevision } from "../api/types";
 import type { ProbeSourceRow } from "./verify";
 import { windowSetIssues, type WindowBounds } from "./verifyBatchInputs";
 import { pinValue, type PlanInputIssue } from "./verifyInputs";
 
 export const BATCH_COMPOSER_TITLE = "experiments.prepare · your batch: data, seed, window sets, configs, baseline, reuse · creates this composer's experiment once, then compiles a revision · no preflight, no run, no model";
 /** `AI_NATIVE_EXPERIMENT_LIMITS` (configsMax 3, windowSetsMax 3, nodesMax 9, pinsMax 12); two configs make a comparison (A2 §10). */
-export const COMPOSER_LIMITS = Object.freeze({ windowSetsMax: 3, configsMin: 2, configsMax: 3, pinsMax: 12, reuseMax: 9 });
+export const COMPOSER_LIMITS = Object.freeze({ windowSetsMax: 3, configsMin: 2, configsMax: 3, pinsMax: 12 });
 /** `AiNativeBatchKeySchema`. */
 const BATCH_KEY = /^[a-z][a-z0-9_]{0,31}$/;
 /** `PinNameSchema`. */
@@ -47,12 +55,15 @@ export interface ComposerConfig {
   source: string;
   pins: ComposerPin[];
 }
-export interface ComposerReuse {
-  id: string;
-  /** `<config_key>.<window_key>` picked from the grid; empty until picked. */
-  node: string;
-  run: string;
+/** S12-P11: the reuse choice of one node: `""` = new run (no reuse), {@link REUSE_TYPED} = the typed id, else a run id the Run Library listed. */
+export interface ComposerReuseChoice {
+  pick: string;
+  typed: string;
 }
+/** The select value that opens the typed run id input (never sent). */
+export const REUSE_TYPED = "@typed";
+export const REUSE_NONE_LABEL = "new run · no reuse";
+export const REUSE_TYPED_LABEL = "another run id · type it";
 export interface BatchComposerInputs {
   question: string;
   dataset_id: string;
@@ -62,7 +73,8 @@ export interface BatchComposerInputs {
   windowSets: ComposerWindowSet[];
   configs: ComposerConfig[];
   baseline: string;
-  reuse: ComposerReuse[];
+  /** S12-P11: keyed by `<config_key>.<window_key>`; a key no longer in the grid is kept but never sent. */
+  reuse: Readonly<Record<string, ComposerReuseChoice>>;
 }
 
 let rowSeq = 0;
@@ -75,11 +87,17 @@ export function composerRowId(prefix: string): string {
 export const emptyWindowSet = (): ComposerWindowSet => ({ id: composerRowId("w"), key: "", bounds: ["", "", "", ""] });
 export const emptyConfig = (): ComposerConfig => ({ id: composerRowId("c"), key: "", label: "", source: "", pins: [] });
 export const emptyPin = (): ComposerPin => ({ id: composerRowId("p"), name: "", value: "" });
-export const emptyReuse = (): ComposerReuse => ({ id: composerRowId("r"), node: "", run: "" });
+export const emptyReuseChoice = (): ComposerReuseChoice => ({ pick: "", typed: "" });
+
+/** The run a node's choice declares (null: a new run); a typed choice may be empty (an issue, never sent). */
+export function reuseRunOf(choice: ComposerReuseChoice | undefined): string | null {
+  if (!choice || choice.pick === "") return null;
+  return choice.pick === REUSE_TYPED ? choice.typed.trim() : choice.pick;
+}
 
 /** One window set and two configs, nothing typed. */
 export function emptyComposer(): BatchComposerInputs {
-  return { question: "", dataset_id: "", symbol: "", timeframe: "", seed: "", windowSets: [emptyWindowSet()], configs: [emptyConfig(), emptyConfig()], baseline: "", reuse: [] };
+  return { question: "", dataset_id: "", symbol: "", timeframe: "", seed: "", windowSets: [emptyWindowSet()], configs: [emptyConfig(), emptyConfig()], baseline: "", reuse: {} };
 }
 
 /** The name a row is labelled by: its typed key, else its position (`set 1` / `1`). */
@@ -155,12 +173,7 @@ export function composerIssues(inputs: BatchComposerInputs, sources: readonly Pr
 
   const grid = composerGrid(inputs);
   if (!grid.configs.includes(inputs.baseline)) push("baseline_config_key", "BATCH_BASELINE_REQUIRED");
-  const reuseRepeats = repeats(inputs.reuse.map((row) => row.node));
-  inputs.reuse.forEach((row, index) => {
-    if (!grid.nodes.includes(row.node)) push(`reuse.${index + 1}.node_key`, "REUSE_NODE_REQUIRED");
-    else if (reuseRepeats.has(index)) push(`reuse.${index + 1}.node_key`, "REUSE_NODE_REPEATED");
-    if (row.run.trim() === "") push(`reuse.${index + 1}.run_id`, "REUSE_RUN_REQUIRED");
-  });
+  for (const node of grid.nodes) if (reuseRunOf(inputs.reuse[node]) === "") push(`reuse.${node}.run_id`, "REUSE_RUN_REQUIRED");
   return issues;
 }
 
@@ -188,8 +201,50 @@ export function batchSpecOfComposer(inputs: BatchComposerInputs, sources: readon
       pins: Object.fromEntries(config.pins.map((pin) => [pin.name.trim(), pinValue(pin.value)])),
       label: config.label.trim() === "" ? null : config.label.trim(),
     })),
-    reuse: inputs.reuse.map((row) => ({ node_key: row.node, run_id: row.run.trim() })),
+    reuse: composerGrid(inputs).nodes.flatMap((node) => {
+      const run = reuseRunOf(inputs.reuse[node]);
+      return run ? [{ node_key: node, run_id: run }] : [];
+    }),
     dispatch_order: null,
     derive_from: null,
   };
+}
+
+function alphaOf(config: ComposerConfig, sources: readonly ProbeSourceRow[]): string | null {
+  const source = sourceOf(config, sources);
+  return source && source.kind === "REGISTERED_ALPHA_VERSION" ? source.alpha_id : null;
+}
+
+/** S12-P11: the alpha of a node's config source (the Run Library filter for its reuse choice), or null before a source is picked. */
+export function nodeAlpha(inputs: BatchComposerInputs, node: string, sources: readonly ProbeSourceRow[]): string | null {
+  const configKey = node.slice(0, node.indexOf("."));
+  const config = inputs.configs.find((row) => row.key.trim() === configKey) ?? null;
+  return config ? alphaOf(config, sources) : null;
+}
+
+/** S12-P11: the distinct alphas of the configs' picked sources (one Run Library read each). */
+export function composerAlphas(inputs: BatchComposerInputs, sources: readonly ProbeSourceRow[]): string[] {
+  return [...new Set(inputs.configs.map((config) => alphaOf(config, sources)).filter((id): id is string => id !== null))];
+}
+
+/**
+ * S12-P11: the compile's answer for every declared reuse, verbatim: node, run, the verification outcome (or that none was
+ * published), the reason code route 4 put in `missing`, and for a near match both requested-spec digests.
+ */
+export function composerReuseLines(plan: AiNativePlanRevision): { node: string; line: string; verified: boolean }[] {
+  const declared = "reuse" in plan.spec ? (plan.spec as AiNativeBatchSpec).reuse : [];
+  return declared.map(({ node_key, run_id }) => {
+    const node = plan.nodes.find((item) => item.node_key === node_key) ?? null;
+    const verification = node?.reuse?.verification ?? null;
+    const reason = plan.missing.find((row) => row.field_path[0] === "nodes" && row.field_path[1] === node_key && row.field_path[2] === "reuse") ?? null;
+    const parts = [node_key, run_id, verification ? verification.outcome : "verification not published"];
+    if (reason) parts.push(reason.reason_code);
+    if (verification?.native.status) parts.push(`run ${verification.native.status}`);
+    if (verification && verification.outcome === "NOT_EXACT") {
+      parts.push(`run spec ${verification.native.requested_spec_digest ?? "not read"}`, `node spec ${node?.requested_spec_digest ?? "node not built"}`);
+    }
+    const verified = verification?.outcome === "VERIFIED" && reason === null;
+    if (verified) parts.push("reused · no new run");
+    return { node: node_key, line: parts.join(" · "), verified };
+  });
 }

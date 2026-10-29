@@ -246,7 +246,8 @@ import {
   STRANDED_REASON,
 } from "../state/verifyContinuation";
 import { PLAN_INPUTS_TITLE, planInputIssues, planInputsOf, planInputsReason, probeSpecOfInputs, WINDOW_BOUND_LABELS, type PlanInputs } from "../state/verifyInputs";
-import { BATCH_COMPOSER_TITLE, batchSpecOfComposer, composerIssues, emptyComposer, type BatchComposerInputs } from "../state/verifyBatchComposer"; // S12-P10
+import { BATCH_COMPOSER_TITLE, batchSpecOfComposer, composerAlphas, composerIssues, composerReuseLines, emptyComposer, type BatchComposerInputs } from "../state/verifyBatchComposer"; // S12-P10
+import { useReuseCandidates } from "../state/verifyReuseCandidates"; // S12-P11 (DX-349 draft)
 import { BatchComposer, CTA_CHECK_BATCH } from "./BatchComposer"; // S12-P10
 // end S11-B5
 // end S6-A1
@@ -362,6 +363,8 @@ function PlanCardView({ card, onScreen }: { card: AiNativeExperimentPlanCard; on
 export const SELECTION_STORED = "selection kept for the next turn";
 /** S12-P4A (QF-04-01): Check plan / the cold Prepare experiment when the snapshot publishes no experiments.prepare row. */
 export const PREPARE_NOT_OFFERED = "experiments.prepare not offered in this session";
+/** S12-P11 (QE-T026): the approve row publishes no cost summary. */
+export const APPROVE_COST_ABSENT = "NOT_PUBLISHED · the approve row carries no cost summary";
 const COMMAND_VIEWS = new Set<string>(["intent", "running", "quota", "unknown", "rejected", "mismatch", "unsupported"]); // S9-F12 (F12-A1-6): an unknown command state keeps its own view in a batch
 // end S6-A1
 
@@ -1128,6 +1131,8 @@ export function VerifyProbe() {
    * locked while pending; a refusal is said verbatim in the composer and changes nothing on screen.
    */
   const composerSources = useMemo(() => probeSources(sourcesQuery.data?.body ?? null), [sourcesQuery.data]);
+  /* S12-P11 (DX-349 draft): the Run Library's completed runs of each picked alpha, read only while the composer is open. */
+  const reuseCandidates = useReuseCandidates(actor, snapshot?.workspace_id ?? null, composerAlphas(composer, composerSources), composerOpen);
   const checkBatch = useCallback(async () => {
     if (sessionId === null || composerIssues(composer, composerSources).length > 0) return;
     const lock = "batch-composer";
@@ -2091,6 +2096,16 @@ export function VerifyProbe() {
       <Kv k="keeps" v={lines?.keeps ?? "not read"} width={72} />
       <Kv k="changes" v={lines?.changes ?? "not read"} width={72} />
       <Kv k="will run" v={plan.compilation_status === "READY_TO_APPROVE" ? (batch ? batchWillRun(plan, lastPacing?.limit ?? null) : willRun(plan)) : `nothing yet · ${plan.compilation_status}`} absent={plan.compilation_status !== "READY_TO_APPROVE"} width={72} />
+      {/* S12-P11 (QE-T026): before Approve, the approve row's own cost summary (allowance, run budget), verbatim; typed absence when the row has none. */}
+      {approval === null && plan.compilation_status === "READY_TO_APPROVE" ? (
+        <Kv
+          k="cost"
+          v={approveAffordance?.cost_summary ?? APPROVE_COST_ABSENT}
+          absent={!approveAffordance?.cost_summary}
+          title={`${approveAffordance?.cost_summary ?? APPROVE_COST_ABSENT} · experiments.approve · from the server's row · no CPU or time estimate before preflight`}
+          width={72}
+        />
+      ) : null}
       <Kv k="counts" v={countsText ?? "NOT_PUBLISHED · no session axis"} absent={countsText === null} title={batch && countsText ? countsTitle(countsText) : `${counts ? countsLine(counts.counts) : "NOT_PUBLISHED · no session axis"} · ${COUNTS_TITLE}`} width={72} />
       {batchRows}
       {plan.compilation_status === "DRAFT" ? <Kv k="plan" v={`${plan.plan_revision_id} · DRAFT · ${plan.author.kind === "AGENT" ? "agent plan" : "your plan"} · Check plan compiles it`} width={72} /> : null}
@@ -2279,10 +2294,12 @@ export function VerifyProbe() {
                 sources={composerSources}
                 sourcesNote={composerSourcesNote}
                 knownRuns={composerRuns}
+                reuseCandidates={reuseCandidates}
                 state={composerState}
                 pending={composing}
                 onCheck={() => void checkBatch()}
                 status={composerStatus}
+                reuseLines={composerPlan && composerTarget && composerPlan.experiment_id === composerTarget.experimentId ? composerReuseLines(composerPlan) : []}
                 refusal={composerRefusal}
               />
             </div>

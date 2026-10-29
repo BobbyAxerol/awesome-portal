@@ -857,6 +857,22 @@ describe("S11-B1 · BR-61 the latest validation after a reload, F7-18 gate lines
     expect(chipLabels().join(" ")).not.toContain("✓");
   });
 
+  // S12-P11 (w1, QE-T023 on the cell): the head's bytes were checked PASS in another draft of the workspace; the snapshot's
+  // alpha.register_draft names that record. 03 must read the head's latest record instead of waiting forever on "reading the gate receipt".
+  it("reads the head's latest record when the snapshot's validation belongs to another draft on the same bytes (no dead end)", async () => {
+    const OTHER = `dft_${"b".repeat(19)}q`;
+    const foreign = r3Validation("PASS", { draft_id: OTHER });
+    const state = baseServer("PASS");
+    state.validations[foreign.validation_id] = foreign;
+    state.snapshot = r3Snapshot("PASS", { validationId: foreign.validation_id });
+    await openWith(state, latestDoc(foreign), contractDoc([]));
+    await waitFor(() => expect(calls.some((call) => call.url === `${API}/authoring/validations?draft_id=${DFT}&revision_id=${DR(2)}`)).toBe(true));
+    await waitFor(() => expect(gateLineText()).toContain(R3_GATE_RECEIPT));
+    expect(cta().textContent).toBe("Review registration");
+    await waitFor(() => expect(cta().disabled).toBe(false));
+    expect(ctaReason()).not.toContain("reading the gate receipt");
+  });
+
   it("draws Inputs from the head's contract read with fixed / default / user / agent kept apart", async () => {
     const contract = contractDoc([rangeParameter("fast", 5, 20, { user_selected: userSelected(9, 2), suggested: { value: 12, preview_id: R3_VT } }), NOTIONAL]);
     await openWith(baseServer("NOT_CHECKED"), latestDoc(null), contract);

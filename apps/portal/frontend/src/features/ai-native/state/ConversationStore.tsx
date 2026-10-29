@@ -246,7 +246,9 @@ export function ConversationProvider({
   projectionRef.current = projection;
   const [activityState, setActivityState] = useState<ResearchState>(researchState({ kind: "ok", rowCount: 0 }));
   const [activityTruncated, setActivityTruncated] = useState(false);
-  const [cursor, setCursor] = useState<number | null>(null);
+  /* S12-P11 (w4, QE-T043): the stream cursor belongs to one session; another session's cursor is never used (in-place switch, e.g. Branch). */
+  const [cursorAt, setCursorAt] = useState<{ sessionId: string; seq: number } | null>(null);
+  const cursor = cursorAt !== null && cursorAt.sessionId === sessionId ? cursorAt.seq : null;
   const [draft, setDraftState] = useState(() => readDraft(actor, sessionId));
   /* Before a session: the mode the first Send creates it with. With a session: a switch in flight. */
   const [draftMode, setDraftMode] = useState<SessionMode>("ASK");
@@ -278,7 +280,9 @@ export function ConversationProvider({
     if (sessionId !== null && sessionId === adopted.current) return;
     setDraftState(readDraft(actor, sessionId));
     setProjection(EMPTY_PROJECTION);
-    setCursor(null);
+    /* S12-P11 (w4): the Activity read below runs in this same commit; it must start from this session's nothing, not the last one's sequence. */
+    projectionRef.current = EMPTY_PROJECTION;
+    setCursorAt(null);
     setSendRefusal(null);
     setActionRefusal(null);
     setPendingMode(null);
@@ -308,13 +312,13 @@ export function ConversationProvider({
         for (const item of items) applyLiveEvent(queryClient, actor, workspaceKey, sessionId, item, { reread: false });
         setActivityTruncated(truncated);
         setActivityState(researchState({ kind: "ok", rowCount: Math.max(items.length, 1) }));
-        setCursor(items.length > 0 ? items[items.length - 1].sequence : projectionRef.current.lastSeq);
+        setCursorAt({ sessionId, seq: items.length > 0 ? items[items.length - 1].sequence : projectionRef.current.lastSeq });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setActivityState(aiNativeRefusalState(toAiNativeRefusal(error)));
         /* The conversation still works without the history: follow from now. */
-        setCursor(projectionRef.current.lastSeq);
+        setCursorAt({ sessionId, seq: projectionRef.current.lastSeq });
       });
     return () => controller.abort();
     // S10-A1: the live state is keyed by actor and workspace too; the Activity is still read once per session.
@@ -345,7 +349,7 @@ export function ConversationProvider({
           .catch(() => undefined)
           .finally(() => {
             recovering.current = false;
-            setCursor(projectionRef.current.lastSeq);
+            setCursorAt({ sessionId, seq: projectionRef.current.lastSeq });
             stream.reconnect();
           });
       },

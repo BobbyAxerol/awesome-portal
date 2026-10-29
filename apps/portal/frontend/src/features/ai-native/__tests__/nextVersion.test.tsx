@@ -345,6 +345,20 @@ describe("06 cold entry and the source strand", () => {
     live.stop();
   });
 
+  // S12-P11 w5 (walk-through #25): 06 sends no alpha id, so a draft without one is refused 422 REGISTRATION_ALPHA_ID_INVALID; Register says why instead.
+  it("a draft without an alpha id is not offered Register on 06: disabled with the reason, nothing posted (walk-through #25)", async () => {
+    await open({ draft: { ...s7aDraft(), alpha_id: null } });
+    const header = document.querySelector("[data-header-cta]") as HTMLElement;
+    const register = await waitFor(() => within(header).getByRole("button", { name: "Register 1.1.0" }));
+    await waitFor(() => expect(register.hasAttribute("disabled")).toBe(true));
+    const reason = document.getElementById(register.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+    expect(reason).toContain("alpha id");
+    expect(reason).toContain("03 Refine");
+    fireEvent.click(register);
+    expect(screen.queryByRole("dialog", { name: "Register 1.1.0" })).toBeNull();
+    expect(posts("/authoring/registrations")).toHaveLength(0);
+  });
+
   it("keeps the dialog on a failed gate and prints the native refusal verbatim: nothing registered (06-A07)", async () => {
     await open({
       extra: (url, method) =>

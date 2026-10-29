@@ -186,6 +186,16 @@ describe("S12-P4A · 05 source context and return (QF-05-13, QF-05-14)", () => {
 });
 
 describe("S12-P4A · 05 Open in Compare (QF-05-05)", () => {
+  it("S12-P11: offers only the completed runs of the pinned alpha (Research Compare is alpha-scoped; a run of another alpha answered 404)", async () => {
+    await openRead(readFixture("available"));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Compare" }));
+    const picker = await waitFor(() => document.querySelector("[data-compare-picker]") as HTMLElement);
+    await waitFor(() => expect(picker.querySelector(`[data-compare-run="${RUN_B}"]`)).not.toBeNull());
+    const list = calls.filter((call) => call.method === "GET" && /^\/api\/v1\/quantbt\/runs\?/.test(call.url)).map((call) => new URL(call.url, "http://cell").searchParams);
+    expect(list.some((params) => params.getAll("alpha").length === 1 && params.get("status") === "COMPLETED")).toBe(true);
+    expect(picker.textContent).toContain("completed runs of");
+  });
+
   it("lists the other runs of the library (never the pinned one) and opens Research Compare in pair mode for the pinned alpha", async () => {
     await openRead(readFixture("available"));
     fireEvent.click(screen.getByRole("button", { name: "Open in Compare" }));

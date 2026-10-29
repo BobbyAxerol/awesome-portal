@@ -1116,7 +1116,14 @@ export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; ru
   const chip = TURN_CHIP[turn.status];
   const user = turn.role === "USER";
   return (
-    <div className={`an-msg ${turn.continuation ? "an-cont" : ""}`.trim()} data-turn={turn.key} data-role={turn.role}>
+    // S12-P11 w5 (QE-T047, walk-through #21): each message is its own named item, so the history is not one text node to assistive tech.
+    <div
+      className={`an-msg ${turn.continuation ? "an-cont" : ""}`.trim()}
+      role="article"
+      aria-label={`${user ? "you" : turn.continuation ? "agent · continued" : "agent"}${turn.atUtcMs !== null ? ` · ${time(turn.atUtcMs)}` : ""}`}
+      data-turn={turn.key}
+      data-role={turn.role}
+    >
       {turn.continuation ? <div className="an-cont-rule" role="separator" aria-label="continued after your answer" /> : null}
       <div className="who">
         <span className={user ? undefined : "agent"}>{user ? "you" : turn.continuation ? "agent · continued" : "agent"}</span>

@@ -2,7 +2,8 @@
  * AI Native Loop — 04 batch composer form (S12-P10; A2 §9.6, QE-J06,
  * QE-T041). The person types a `FIXED_WINDOW_BATCH` plan: the probe's data
  * and seed inputs, window sets with the probe's four bounds, configs with a
- * registered version and pin rows, the baseline, optional reuse rows. The
+ * registered version and pin rows, the baseline, a reuse choice per node
+ * (S12-P11: new run, a Run Library run of that alpha, or a typed id). The
  * screen owns the write (`Check batch plan`); this form only edits inputs and
  * shows the server's answer. Nothing is pre-filled.
  */
@@ -20,12 +21,18 @@ import {
   configName,
   emptyConfig,
   emptyPin,
-  emptyReuse,
+  emptyReuseChoice,
   emptyWindowSet,
+  nodeAlpha,
+  REUSE_NONE_LABEL,
+  REUSE_TYPED,
+  REUSE_TYPED_LABEL,
   windowName,
   type BatchComposerInputs,
   type ComposerConfig,
+  type ComposerReuseChoice,
 } from "../state/verifyBatchComposer";
+import { reuseCandidateLabel, reuseCandidateNote, type ReuseCandidateRead } from "../state/verifyReuseCandidates";
 import type { WindowBounds } from "../state/verifyBatchInputs";
 
 export const CTA_CHECK_BATCH = "Check batch plan";
@@ -36,10 +43,12 @@ export function BatchComposer({
   sources,
   sourcesNote,
   knownRuns,
+  reuseCandidates,
   state,
   pending,
   onCheck,
   status,
+  reuseLines,
   refusal,
 }: {
   inputs: BatchComposerInputs;
@@ -47,13 +56,17 @@ export function BatchComposer({
   sources: readonly ProbeSourceRow[];
   /** The sources read's state (reading, refused, unavailable) when it has no rows to offer. */
   sourcesNote: ReactNode;
-  /** Run ids the screen already lists (picked into a reuse row; typing stays open). */
+  /** Run ids the screen already lists (suggested while typing a reuse run id). */
   knownRuns: readonly string[];
+  /** S12-P11: the Run Library read per alpha (completed runs), offered per node. */
+  reuseCandidates: ReadonlyMap<string, ReuseCandidateRead>;
   state: ActionState;
   pending: boolean;
   onCheck: () => void;
   /** The server's answer for this composer: experiment created, last compiled revision. */
   status: string | null;
+  /** S12-P11: route 4's answer for each declared reuse, verbatim (empty before a compile). */
+  reuseLines: readonly { node: string; line: string; verified: boolean }[];
   refusal: string | null;
 }) {
   const runsList = `an-batch-runs-${useId().replace(/:/g, "")}`;
@@ -194,39 +207,54 @@ export function BatchComposer({
         </select>
       </label>
 
-      {inputs.reuse.map((row, index) => {
-        const patch = (next: Partial<typeof row>) => set({ reuse: inputs.reuse.map((item, at) => (at === index ? { ...item, ...next } : item)) });
-        return (
-          <div key={row.id} className="an-verify-actions" data-batch-reuse={index + 1}>
-            <label className="an-lesson-field">
-              <span className="an-lbl">reuse {index + 1} node</span>
-              <select className="mono" value={row.node} onChange={(event) => patch({ node: event.target.value })}>
-                <option value="">choose a node</option>
-                {grid.nodes.map((key) => (
-                  <option key={key} value={key}>
-                    {key}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="an-lesson-field">
-              <span className="an-lbl">reuse {index + 1} run id</span>
-              <input className="mono" list={runsList} value={row.run} placeholder="a completed run with the exact spec" onChange={(event) => patch({ run: event.target.value })} />
-            </label>
-            <button type="button" className="an-btn quiet" aria-label={`Remove reuse ${index + 1}`} onClick={() => set({ reuse: inputs.reuse.filter((_, at) => at !== index) })}>
-              Remove
-            </button>
-          </div>
-        );
-      })}
+      {/* S12-P11 (DX-349 draft): one reuse choice per node of the grid; the runs offered are the Run Library's for that config's alpha. */}
+      <fieldset className="an-lesson-as" data-batch-reuse-grid>
+        <legend className="an-lbl mono">reuse · per node · optional · route 4 judges an exact reuse</legend>
+        {grid.nodes.length === 0 ? <span className="mono an-note">no node yet · type config keys and window set keys</span> : null}
+        {grid.nodes.map((node) => {
+          const choice = inputs.reuse[node] ?? emptyReuseChoice();
+          const alpha = nodeAlpha(inputs, node, sources);
+          const read = alpha ? reuseCandidates.get(alpha) ?? null : null;
+          const listed = read?.state === "answered" ? read.items : [];
+          const note = reuseCandidateNote(read, alpha);
+          const patch = (next: Partial<ComposerReuseChoice>) => set({ reuse: { ...inputs.reuse, [node]: { ...choice, ...next } } });
+          /* A run picked earlier that the newest list no longer holds stays shown as the person's pick (never dropped silently). */
+          const stale = choice.pick !== "" && choice.pick !== REUSE_TYPED && !listed.some((item) => item.run_id === choice.pick);
+          return (
+            <div key={node} className="an-verify-actions" data-batch-reuse={node}>
+              <label className="an-lesson-field">
+                <span className="an-lbl">reuse run for node {node}</span>
+                <select className="mono" value={choice.pick} onChange={(event) => patch({ pick: event.target.value })}>
+                  <option value="">{REUSE_NONE_LABEL}</option>
+                  {listed.map((item) => (
+                    <option key={item.run_id} value={item.run_id}>
+                      {reuseCandidateLabel(item)}
+                    </option>
+                  ))}
+                  {stale ? <option value={choice.pick}>{choice.pick} · not in the newest Run Library list</option> : null}
+                  <option value={REUSE_TYPED}>{REUSE_TYPED_LABEL}</option>
+                </select>
+              </label>
+              {choice.pick === REUSE_TYPED ? (
+                <label className="an-lesson-field">
+                  <span className="an-lbl">reuse run id for node {node}</span>
+                  <input className="mono" list={runsList} value={choice.typed} placeholder="a completed run with the exact spec" onChange={(event) => patch({ typed: event.target.value })} />
+                </label>
+              ) : null}
+              {note ? (
+                <span className="mono an-note" data-reuse-note>
+                  {note}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
+      </fieldset>
       <datalist id={runsList}>
         {knownRuns.map((run) => (
           <option key={run} value={run} />
         ))}
       </datalist>
-      <button type="button" className="an-btn quiet" disabled={inputs.reuse.length >= COMPOSER_LIMITS.reuseMax} title="declares an exact reuse · the server verifies the run's spec and completion" onClick={() => set({ reuse: [...inputs.reuse, emptyReuse()] })}>
-        Add reuse
-      </button>
 
       <div className="mono an-note" data-batch-preview>
         {composerPreview(inputs)}
@@ -247,6 +275,15 @@ export function BatchComposer({
         <span className="mono an-note" role="status" data-batch-composer-status>
           {status}
         </span>
+      ) : null}
+      {reuseLines.length > 0 ? (
+        <ul className="mono an-note" aria-label="Reuse checked by the server" data-batch-composer-reuse>
+          {reuseLines.map((row) => (
+            <li key={row.node} data-reuse-node={row.node} data-reuse-verified={row.verified ? "true" : "false"}>
+              {row.line}
+            </li>
+          ))}
+        </ul>
       ) : null}
     </form>
   );

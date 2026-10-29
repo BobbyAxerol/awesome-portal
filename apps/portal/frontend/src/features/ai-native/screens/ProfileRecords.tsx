@@ -625,7 +625,8 @@ export function CorePanel({ core, approveAffordance, writes }: { core: AiNativeP
               <option value="CORE_IDEA">core idea</option>
               <option value="INVARIANT">invariant</option>
             </select>
-            <textarea rows={2} maxLength={1000} value={text} onChange={(event) => setText(event.target.value)} />
+            {/* S12-P11 w5 (QE-T047): the label names only its first control (the select); the textarea is named on its own. */}
+            <textarea rows={2} maxLength={1000} value={text} onChange={(event) => setText(event.target.value)} aria-label={kind === "INVARIANT" ? "invariant text" : "core idea text"} />
           </label>
           <div className="an-verify-actions">
             <button type="button" className="an-btn quiet" disabled={!state.enabled} aria-describedby={state.reason ? reasonId : undefined} aria-busy={pending === CORE_ADD || undefined} title={CORE_ADD_TITLE} onClick={() => void save()} data-core-add>

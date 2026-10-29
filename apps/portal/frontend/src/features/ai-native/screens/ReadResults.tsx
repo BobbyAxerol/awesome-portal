@@ -60,6 +60,7 @@ import { findAffordance } from "../api/actionDispatcher";
 import { aiNativeApi, memoryApi, memoryDetails, newClientKey, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
+import { reuseCandidateNote, useReuseCandidates } from "../state/verifyReuseCandidates";
 import type { EvidenceHub } from "../../../research/evidenceClient";
 import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, AiNativeProbeSpecInput, ContextRef, ReadLane } from "../api/types"; // S10-A1: AiNativeProbeSpecInput
 import type { ActivityRow } from "../state/axes";
@@ -185,7 +186,6 @@ import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 import { navigationState, useResolveNavigation, type NavigateOptions } from "../state/navigation";
 import { reasonKindOf, type DisabledKind } from "../state/disabledReason";
 import type { RunLibraryItem } from "../../../research/runLibraryClient";
-import { useRunLibrary } from "../../../research/useRunLibrary";
 // end S12-P4A
 import { BaselineDrawer, baselineLine, COMPARE_BASELINE_DOES } from "./BaselineCompare"; // S11-F1
 import type { AiNativeBaselineComparability } from "../api/types"; // S11-F1
@@ -894,7 +894,7 @@ export function ReadResults() {
           </button>
         </div>
         {comparePickOpen && runId !== null ? (
-          <ComparePicker workspaceId={snapshot?.workspace_id ?? null} currentRunId={runId} onPick={openCompare} onClose={() => setComparePickOpen(false)} />
+          <ComparePicker actor={actor} workspaceId={snapshot?.workspace_id ?? null} alphaId={alphaId} currentRunId={runId} onPick={openCompare} onClose={() => setComparePickOpen(false)} />
         ) : null}
         {navRefusal ? (
           <div className="mono an-reason" role="alert" data-results-nav-refusal>
@@ -2003,13 +2003,17 @@ function useSessionListItems(actor: string, enabled: boolean) {
 
 /** Cold entry (spec 05 §9): pick the session whose evidence to read. Never the latest by itself. */
 /**
- * S12-P4A (QF-05-05): the second run of `Open in Compare`. The list is the Run Library's own page for this workspace (its ACL is the
- * server's); the pinned run is not offered; a pick opens Research Compare in pair mode. Nothing is read or computed here.
+ * S12-P4A (QF-05-05): the second run of `Open in Compare`. The list is the Run Library's own page (its ACL is the server's); the
+ * pinned run is not offered; a pick opens Research Compare in pair mode. Nothing is computed here.
+ * S12-P11: Research Compare is alpha-scoped (a run of another alpha answers 404 RESEARCH_COMPARE_NOT_FOUND), so the page read is the
+ * published list filtered to the pinned alpha's completed runs (the 04 reuse read, `reuseCandidateQuery`), not the whole workspace.
  */
 export const COMPARE_PICK_LIMIT = 20;
-function ComparePicker({ workspaceId, currentRunId, onPick, onClose }: { workspaceId: string | null; currentRunId: string; onPick: (runId: string) => void; onClose: () => void }) {
-  const library = useRunLibrary(workspaceId ?? undefined);
-  const rows: RunLibraryItem[] = library.items.filter((item) => item.run_id !== currentRunId).slice(0, COMPARE_PICK_LIMIT);
+function ComparePicker({ actor, workspaceId, alphaId, currentRunId, onPick, onClose }: { actor: string; workspaceId: string | null; alphaId: string | null;
+  currentRunId: string; onPick: (runId: string) => void; onClose: () => void }) {
+  const reads = useReuseCandidates(actor, workspaceId, alphaId === null ? [] : [alphaId], alphaId !== null);
+  const read = alphaId === null ? null : reads.get(alphaId) ?? null;
+  const rows: RunLibraryItem[] = (read?.items ?? []).filter((item) => item.run_id !== currentRunId).slice(0, COMPARE_PICK_LIMIT);
   return (
     <div className="an-card an-run-card" role="group" aria-label="Compare with" data-compare-picker>
       <div className="an-card-head" style={{ alignItems: "center" }}>
@@ -2019,8 +2023,13 @@ function ComparePicker({ workspaceId, currentRunId, onPick, onClose }: { workspa
           Close
         </button>
       </div>
-      {library.state.state === "available" || library.state.state === "empty" ? (
+      {read !== null && read.state === "answered" ? (
         rows.length > 0 ? (
+          <>
+          <span className="mono an-note" data-compare-scope>
+            completed runs of {alphaId}
+            {read.more ? ` · first ${read.items.length} listed` : ""}
+          </span>
           <div role="list" aria-label="Runs to compare">
             {rows.map((item) => (
               <div key={item.run_id} role="listitem" className="an-refine-pick-row" data-compare-run={item.run_id}>
@@ -2033,13 +2042,16 @@ function ComparePicker({ workspaceId, currentRunId, onPick, onClose }: { workspa
               </div>
             ))}
           </div>
+          </>
         ) : (
           <span className="mono an-absent" data-compare-empty>
-            no other run in this workspace · Compare needs two
+            no other completed run of {alphaId} · Compare needs two runs of one alpha
           </span>
         )
       ) : (
-        <StateNotice title="Run library" state={library.state} />
+        <span className="mono an-reason" data-compare-read>
+          {reuseCandidateNote(read, alphaId)}
+        </span>
       )}
     </div>
   );

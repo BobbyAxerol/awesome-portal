@@ -273,13 +273,17 @@ export function RefineCandidate() {
   const validationId = (draftId ? checkByDraft[draftId] : undefined) ?? snapValidationId;
   const validationQuery = useValidationRecord(actor, workspaceKey, validationId);
   const held = validationQuery.data?.body ?? null;
+  /* S12-P11 (w1, QE-T023 on the cell): the snapshot may name a record of another draft on the same bytes (the axis is per digest);
+   * that record is never shown as this draft's, so the head's latest read decides instead of an endless "reading the gate receipt". */
+  const heldElsewhere = held !== null && draft !== null && held.draft_id !== draft.draft_id;
+  const readLatest = validationId === null || heldElsewhere;
   // S11-B1 (BR-61): no id in hand (a reload, a FAIL / EXPIRED the snapshot names no record for) → the server's newest record on the head bytes.
-  const latestQuery = useLatestValidation(actor, workspaceKey, draftId, headId, validationId === null && draft !== null);
-  const latestRecord = validationId === null ? latestRecordOf(latestQuery.data?.body ?? null, draft) : null;
+  const latestQuery = useLatestValidation(actor, workspaceKey, draftId, headId, readLatest && draft !== null);
+  const latestRecord = readLatest ? latestRecordOf(latestQuery.data?.body ?? null, draft) : null;
   const { refetch: refetchLatest } = latestQuery;
   useEffect(() => {
-    if (validationId === null && draft !== null && headId !== null) void refetchLatest();
-  }, [revision, validationId, draft, headId, refetchLatest]);
+    if (readLatest && draft !== null && headId !== null) void refetchLatest();
+  }, [revision, readLatest, draft, headId, refetchLatest]);
   /* S11-B1 (BR-60, F7-18): the head's static contract read — Inputs with provenance and the lines of a FAIL gate. */
   const contractQuery = useRevisionContract(actor, workspaceKey, draft !== null ? draftId : null, draft !== null ? headId : null);
   const contract = contractOf(contractQuery.data?.body ?? null);

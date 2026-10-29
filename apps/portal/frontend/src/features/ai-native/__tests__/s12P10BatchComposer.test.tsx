@@ -19,7 +19,7 @@ import type { AiNativeExperimentDetail, AiNativePlanRevision, SessionSnapshot } 
 import { verifyPath } from "../routes";
 import { PREPARE_NOT_OFFERED } from "../screens/VerifyProbe";
 import { probeSources } from "../state/verify";
-import { batchSpecOfComposer, composerIssues, composerPreview, emptyComposer, type BatchComposerInputs } from "../state/verifyBatchComposer";
+import { batchSpecOfComposer, composerIssues, composerPreview, emptyComposer, REUSE_TYPED, type BatchComposerInputs } from "../state/verifyBatchComposer";
 import {
   json,
   listPage,
@@ -106,6 +106,8 @@ function serve(state: Server) {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
       calls.push({ url, method, body });
       const s = server;
+      /* S12-P11: the composer's Run Library read (no completed run listed here; the reuse is typed). */
+      if (url.startsWith("/api/v1/quantbt/runs?")) return json(200, { schema_version: "research.run-library.v1", read_authority: "PORTAL_PERSISTED_RESEARCH", items: [], page: { limit: 50, total_rows: 0, filtered_rows: 0, next_cursor: null, prev_cursor: null, has_more: false, has_previous: false, order: "CREATED_AT_DESC_RUN_ID_DESC" } });
       if (url.includes("/snapshot")) return json(200, s.snapshot);
       if (url.includes("/activity")) return json(200, { schema_version: "ai_native.activity_page.v1", session_id: SID, items: [], next_after_seq: null, has_more: false, event_cursor: 0, as_of_utc_ms: 1 });
       if (method === "POST" && url === `${API}/experiments`) return s.onCreate(body);
@@ -192,9 +194,9 @@ async function fillBatch(form: HTMLElement) {
   type(form, "config b pin 1 name", "fast");
   type(form, "config b pin 1 value", "8");
   fireEvent.change(within(form).getByLabelText("baseline config"), { target: { value: "a" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Add reuse" }));
-  fireEvent.change(within(form).getByLabelText("reuse 1 node"), { target: { value: "a.w1" } });
-  type(form, "reuse 1 run id", S5_RUN);
+  /* S12-P11: the reuse is one choice per node; here the person types the run id (the Run Library lists none in this stub). */
+  fireEvent.change(within(form).getByLabelText("reuse run for node a.w1"), { target: { value: REUSE_TYPED } });
+  type(form, "reuse run id for node a.w1", S5_RUN);
 }
 
 const WINDOWS = (b: string[]) => ({ is: { start: b[0], end_exclusive: b[1] }, oos: { start: b[1], end_exclusive: b[2] }, holdout: { start: b[2], end_exclusive: b[3] } });
@@ -232,7 +234,7 @@ describe("S12-P10 · batch composer inputs (state)", () => {
         { id: "c-b", key: "b", label: "", source: rows[0].key, pins: [{ id: "p-b", name: "fast", value: "8" }] },
       ],
       baseline: "a",
-      reuse: [],
+      reuse: {},
     };
   }
 
@@ -257,14 +259,14 @@ describe("S12-P10 · batch composer inputs (state)", () => {
     expect(composerIssues(typed(), rows)).toEqual([]);
   });
 
-  it("mirrors the compiler: repeated keys, a baseline outside the configs, a reuse outside the grid, a bad window, a bad pin name", () => {
+  it("mirrors the compiler: repeated keys, a baseline outside the configs, a typed reuse with no run id, a bad window, a bad pin name", () => {
     const value = typed();
     const bad: BatchComposerInputs = {
       ...value,
       windowSets: [...value.windowSets, { id: "w-b", key: "w1", bounds: ["2026-06-01", "2026-05-01", "2026-07-01", "2026-07-15"] }],
       configs: [value.configs[0], { ...value.configs[1], key: "a", pins: [{ id: "p-x", name: "9fast", value: "1" }] }],
       baseline: "z",
-      reuse: [{ id: "r-a", node: "b.w9", run: "" }],
+      reuse: { "a.w1": { pick: REUSE_TYPED, typed: "" } },
     };
     const fields = composerIssues(bad, rows).map((issue) => `${issue.field} ${issue.reason_code}`);
     expect(fields).toEqual(expect.arrayContaining([
@@ -272,14 +274,13 @@ describe("S12-P10 · batch composer inputs (state)", () => {
       "configs.2.config_key BATCH_KEY_REPEATED",
       "configs.2.pins.1.name PIN_NAME_INVALID",
       "baseline_config_key BATCH_BASELINE_REQUIRED",
-      "reuse.1.node_key REUSE_NODE_REQUIRED",
-      "reuse.1.run_id REUSE_RUN_REQUIRED",
+      "reuse.a.w1.run_id REUSE_RUN_REQUIRED",
       "window_sets.w1.windows.is PROBE_WINDOW_EMPTY",
     ]));
   });
 
   it("builds the exact route 4 spec (pins typed like the probe's, an empty label null, no order, no derivation)", () => {
-    const value = { ...typed(), configs: [{ ...typed().configs[0], label: " baseline " }, typed().configs[1]], reuse: [{ id: "r-a", node: "a.w1", run: ` ${S5_RUN} ` }] };
+    const value = { ...typed(), configs: [{ ...typed().configs[0], label: " baseline " }, typed().configs[1]], reuse: { "a.w1": { pick: REUSE_TYPED, typed: ` ${S5_RUN} ` } } };
     expect(batchSpecOfComposer(value, rows)).toEqual({
       kind: "FIXED_WINDOW_BATCH",
       data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" },
@@ -331,7 +332,7 @@ describe("S12-P10 · batch composer on 04", () => {
     await fillBatch(form);
     expect(form.querySelector("[data-batch-preview]")?.textContent).toBe("preview · 2 configs × 2 window sets = 4 nodes · counted here from your keys · the compiled plan's budget is the count");
     /* The run id field offers the runs this screen already lists (the probe's admitted run). */
-    const list = within(form).getByLabelText("reuse 1 run id").getAttribute("list");
+    const list = within(form).getByLabelText("reuse run id for node a.w1").getAttribute("list");
     expect([...document.querySelectorAll(`datalist#${list} option`)].map((option) => (option as HTMLOptionElement).value)).toContain(S5_RUN);
     expect(check(form).disabled).toBe(false);
     fireEvent.click(check(form));
@@ -385,7 +386,7 @@ describe("S12-P10 · batch composer on 04", () => {
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
   });
 
-  it("adds and removes window sets, configs (two at least, three at most) and reuse rows", async () => {
+  it("adds and removes window sets and configs (two at least, three at most); reuse is one choice per node (S12-P11)", async () => {
     const form = await openComposer(probeServer());
     expect(within(form).queryByRole("button", { name: "Remove config 2" })).toBeNull();
     expect(within(form).queryByRole("button", { name: "Remove window set 1" })).toBeNull();
@@ -399,9 +400,6 @@ describe("S12-P10 · batch composer on 04", () => {
     expect((within(form).getByRole("button", { name: "Add window set" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(form).getByRole("button", { name: "Remove window set 3" }));
     expect(within(form).queryByLabelText("window set 3 key")).toBeNull();
-    fireEvent.click(within(form).getByRole("button", { name: "Add reuse" }));
-    expect(within(form).getByLabelText("reuse 1 node")).toBeTruthy();
-    fireEvent.click(within(form).getByRole("button", { name: "Remove reuse 1" }));
-    expect(within(form).queryByLabelText("reuse 1 node")).toBeNull();
+    expect(within(form).queryByRole("button", { name: "Add reuse" })).toBeNull();
   });
 });
