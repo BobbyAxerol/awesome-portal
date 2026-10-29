@@ -4,37 +4,38 @@ status: IN_SCOPE_WORK_REMAINS · S12 (A2 real E2E) summary in §0, 2026-10-29, a
 
 ## 0. S12 · A2 real E2E qualification summary (A2 §18.2), 2026-10-29
 
-This section supersedes §1 for the current state; §1–§11 stay as the S11 record. Status words follow A2 §16.4. Amended by the P9 end-to-end recheck (DX-337): three read-only audits (evidence, compliance, code) found overclaims in these documents and seven code defects; the code was fixed with failing-first tests, every real spec was rerun on a cell built from the fixed head, and the counts below are the corrected ones. Amended again by the second recheck (DX-338): three fresh audits found the lock still inferred from origin (fixed with an additive contract field), more PASS / MET verdicts resting on checks no receipt contains (re-graded), and owners or words that contradicted each other (made consistent); every real spec was rerun on 8d3a4586. Amended by P10 (DX-339…347): receipt evidence (A2 §16.2 fields, traces, failed attempts, shareable copies), the review retry hook, Cancel run on the cell, the F10 cause (template sizing, ours), the runtime off switch for F12, the 04 batch composer, the 05 assessment UI and chart pan / zoom / timeframe; every real spec and the BR-110 drill were rerun on 45b95065. Amended by P11 (DX-349…358): 14 new real spec files (authoring, security, verify controls, conversation and loop, layout / keyboard / walk-through), the defects they found fixed with failing-first tests, analysis / preview moved to an isolated worker container and probed, traces redacted and the cell scanned for leaks; every real spec, the BR-110 drill (now with a content diff) and the probes ran on d1113d4a.
+This section supersedes §1 for the current state; §1–§11 stay as the S11 record. Status words follow A2 §16.4. Amended by the P9 end-to-end recheck (DX-337): three read-only audits (evidence, compliance, code) found overclaims in these documents and seven code defects; the code was fixed with failing-first tests, every real spec was rerun on a cell built from the fixed head, and the counts below are the corrected ones. Amended again by the second recheck (DX-338): three fresh audits found the lock still inferred from origin (fixed with an additive contract field), more PASS / MET verdicts resting on checks no receipt contains (re-graded), and owners or words that contradicted each other (made consistent); every real spec was rerun on 8d3a4586. Amended by P10 (DX-339…347): receipt evidence (A2 §16.2 fields, traces, failed attempts, shareable copies), the review retry hook, Cancel run on the cell, the F10 cause (template sizing, ours), the runtime off switch for F12, the 04 batch composer, the 05 assessment UI and chart pan / zoom / timeframe; every real spec and the BR-110 drill were rerun on 45b95065. Amended by P11 (DX-349…358): 14 new real spec files (authoring, security, verify controls, conversation and loop, layout / keyboard / walk-through), the defects they found fixed with failing-first tests, analysis / preview moved to an isolated worker container and probed, traces redacted and the cell scanned for leaks; every real spec, the BR-110 drill (now with a content diff) and the probes ran on d1113d4a. Amended by P12 (DX-359…363): six new real spec files (worker limits, concurrent manual job, retrieval of prior evidence, long source and pacing, runner restart, question expiry), a DB defect they found (no staged artifact could ever become READY, migration 181) and three FE defects fixed with failing-first tests; every real spec, the BR-110 drill and the probes ran on 5efe9df5.
 
 ```text
 1) Branch tested
    remote / ref:   primus-origin/feat/ai-native/anx-00-01-thanhvuong (base 7818d5631e0da37563bca5715fd46d40b66ef1de, BR-00)
-   code head:      d1113d4a30b8cf18292ef81d601b8055eea6a248 (P11, includes the real specs that wrote the receipts); later commits are
-                   docs only
+   code head:      5efe9df5dae9292de8b6fcb3ca8b6c1230044705 (P12, includes the real specs that wrote the receipts); later commits:
+                   one spec-only fix (qe-w4-next-capsule-child reloads after an API pin, rerun on these images, DX-363) and docs
    docs head:      the commit that carries this section (full SHAs of every S12 commit in COMMIT_PLAN.md §S12)
    cell:           ai-native-cell on primus-research, rootless Docker, port 18490, PORTAL_ENV=local, AUTH_MODE=dev (the Cloudflare
-                   Access layer is not exercised), built by `cell.sh export d1113d4a → build → up`, `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`,
+                   Access layer is not exercised), built by `cell.sh export 5efe9df5 → build → up`, `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`,
                    `cell.sh worker separate` (analysis / preview in the isolated ai-native-worker, DX-357)
-   images:         control-api sha256:2858489dbba9…, portal-api / quant-worker-py sha256:45ddd0e66313…, portal-web sha256:ff002bbbc979… (full ids in REAL_BROWSER_E2E_REPORT.md); last migration 1723680000180
+   images:         control-api sha256:23cdd2b3b6e3…, portal-api / quant-worker-py sha256:45ddd0e66313…, portal-web sha256:82178af1e42a… (full ids in REAL_BROWSER_E2E_REPORT.md); last migration 1723680000181
    engine / data:  quant-worker-py quantbt-engine 1.1.1 + native 0.4.2 (constraints/portal.txt); bit-exact historical-data snapshot,
                    manifest sha256-16 1f16db3544a9fb59
 2) QuantBT Backtest: in code and at runtime
    QR-CODE / QR-CONTRACT: static inventory refreshed at 45b95065 (QUANTBT_E2E_READINESS.md Part I, B9 / B10 added); producer paths
-   byte-identical to the base on d1113d4a
+   byte-identical to the base on 5efe9df5
    QR-CELL / QR-MANUAL / QR-AI: measured on the cell (Part 0). The manual Delta path runs end to end (ADMIN only); QR-MANUAL is
    NOT_RUN for ACL, limits, navigation, diagnostics and compare. QR-AI is PASS in five groups and partial elsewhere: market bars
    are absent (R5: fixture / venue candles off, datasets metadata only), shared limits have no shared capacity read (R4),
    reconcile and entry hooks are protected (R1, R7), and two gateway reads answer FAILED READ_UNAVAILABLE (search, release
    candidate on 1-trial p17 runs)
 3) Canonical runs (all on the research authority, binding verified by the API, never FIXTURE)
-   manual Delta:   J01 ON rrun_40a7945b95d4101d776396d5a599b1c0 · J01 OFF rrun_0ed71b2da3848de99ba947a0e3afe617 (av_delta_rsi_polynomial_alpha_1_0_0, p04.fixed-qualification.v1)
-   imported:       J04 rrun_e7c5fad527ec8db8165b5aa81cee04a0 (the J03 DRAFT version, p17.imported-signal-notional.v1, three_window_decay)
-                   J05 rrun_dd5abc28cbac245cab8e402b7517f7df · J06 baseline rrun_6c678db0d342f9beca35df797c09ed58 (Hub COMPLETE; the batch-node runs
+   manual Delta:   J01 ON rrun_a60c7341611e7d916ef3d4da77c2bd2a · J01 OFF rrun_135be1868c9f9511513e961a80703630 (av_delta_rsi_polynomial_alpha_1_0_0, p04.fixed-qualification.v1)
+   imported:       J04 rrun_14bf46bd11ba5e34f53f7b8ea9682268 (the J03 DRAFT version, p17.imported-signal-notional.v1, three_window_decay)
+                   J05 rrun_39963b6ae6fb9009f94d4bf6ae0577a7 · J06 baseline rrun_b66c9cc2b91ae82b4299e33d6ff65933 (Hub COMPLETE; the batch-node runs
                    are admitted on 04 and counted by the backend; only the baseline is in canonical_run_refs) · J10
-                   rrun_7349d42b35654eb48a54b390cb4bbecd · J12 rrun_f1a6f860893040d5ff735009e50f1e4a (COMPLETED while AI Native was off) · QF-04-15
-                   rrun_680f6f2b84b96a2d60ff301460b0fa58 (CANCELLED by the person on 04) · W3 reuse-composer baseline
-                   rrun_33ba5c4d9afe3c0b2d9c614573fb86bc reused on 04 (no new run) next to rrun_bcf44c1ad69542765f70fb3fe38f2274; the other W1–W5
-                   runs are in each receipt's canonical_run_refs
+                   rrun_189c1fd1b040294a7494795bc50c65fb · J12 rrun_777ff4ed25355099794571681cdefa50 (COMPLETED while AI Native was off) · QF-04-15
+                   rrun_fe1fcfb9b5967627dd794810c59e1e41 (CANCELLED by the person on 04) · W3 reuse-composer baseline
+                   rrun_08851524d46a049fde48338f0b3d6e35 reused on 04 (no new run) next to rrun_8bce155f16a429294f850014a940f78a · runner
+                   restart rrun_b16e463d40eae92346dedb1b150b342e → rrun_8767125e6eabc2f1438e27f99bf0d3f0 · concurrent manual run
+                   rrun_8c1dbb7754b2b7f57f0545882ed11787 beside four batch runs; the other W1–W5 / P12 runs are in each receipt's canonical_run_refs
    correlation:    receipts carry the network log, command and request ids, run ids, persistence and expected-source refs, the
                    cell's data snapshot and engine release, a trace per attempt and the failed attempts (DX-340). Not recorded: a
                    joined request → domain → DB → engine trace, per-run params / lane / revision, the J06 batch-node run ids. Every
@@ -42,8 +43,8 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
 4) 00–06 core activation
    every screen opened in a real browser with every core flag on; FEATURE_AI_NATIVE_RUN_CANCEL is on in the dev cell only
    (`cell.sh flag`, DX-339; a deployment's flag stays an owner decision) (FEATURE_ACTIVATION_MATRIX.md). Positive paths are NOT
-   all run: the HiFi action matrix has 60 / 236 rows at real PASS, 20 with partial real evidence and the rest NOT_RUN; four of
-   twelve journeys meet their A2 Pass line (J03, J05, J11, J12; REAL_BROWSER_E2E_REPORT.md "A2 Pass line per journey"). Steps sent
+   all run: the HiFi action matrix has 64 / 236 rows at real PASS, 20 with partial real evidence and the rest NOT_RUN; five of
+   twelve journeys meet their A2 Pass line (J03, J05, J06, J11, J12; REAL_BROWSER_E2E_REPORT.md "A2 Pass line per journey"). Steps sent
    through the API instead of the screen: the short validity (the UI never sends one), API fault probes labelled in each
    receipt, and setup drafts, Check, Register, probes and context pins labelled "setup (API, not under test)"
 5) Agent actions
@@ -51,28 +52,32 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
    (AGENT_ACTION_QUALIFICATION.md); since DX-337 it boots only with PORTAL_ENV=local; no fake data or backend in the real lane
    (no route.fulfill / HAR / stub; fixture runs and fixture evidence forced off on the cell). Analysis and preview run in the
    separate ai-native-worker (no network, read-only root, no capabilities, own memory / pids limits; probe PASS, QE-T077);
-   no AppArmor under rootless Docker
+   job budgets enforced with typed reasons (wall, CPU, memory, output: QE-P12-worker-limits, QE-T078); no AppArmor under
+   rootless Docker; the hard wall kill and container CPU quotas are not driven
 6) RAG / instructions / context / cache
    field coverage, runtime packs, causal admission, compaction, exposure ledger, usage invariants: unit / DB lanes (S11) and,
    on the cell, J05 / J07 reads with typed outcomes, J11 compaction (refs, receipts, exposure closure kept; branch carries
-   exposure; usage counted once); retrieval correctness, live model quality and cost NOT_RUN (QE-P)
+   exposure; usage counted once); a new session retrieves the prior session's decision and contradicting assessment through
+   profiles.read and research.diagnose (QE-P12-retrieval, QE-T063; record ids not on the receipt, upstream C1); live model
+   quality and cost NOT_RUN (QE-P)
 7) Batch
    Run the rest admits one node per click through the authority (J06; the first node reads admitted before the first click);
    approval expiry → Review remaining work → rev 2 gated by the session probe allowance; restart at approve keeps one run
    (J10); reuse declared and approved on 04 (W3); steer, pause / resume and revoke on 04 (W3); the durable background runner
-   admits with the tab closed and Stop continuing holds (W3-T036); its process restart is not driven; since DX-337 it backs off
+   admits with the tab closed and Stop continuing holds (W3-T036), and keeps going across a control-api restart (QE-P12-runner-
+   restart); a manual run beside the batch stays out of its counts (QE-P12-concurrent-manual-job); a probe deferred on pacing
+   says so on 04 and waits for Retry dispatch (QE-P12-pacing-reason, DX-361); since DX-337 it backs off
    HELD / REFUSED / ACTOR_INELIGIBLE steps instead of re-stepping them every tick
 8) Failures / skips / blocked: see "Open items" below; none hidden; F10's cause is ours and fixed (DX-342), F12 has a Research
    request in phase-reports/S12_P7_P8.md §6 and a thanhvuong mitigation (the runtime off switch, DX-344)
 9) Protected scope / guard / PR / merge
-   scope guard over 7818d563...HEAD: 1 282 rows at the code head d1113d4a, 14 FAIL; the 14 FAIL are the same read_only / protected_shared rows as S11 (DX-298
+   scope guard over 7818d563...HEAD: 1 294 rows at the code head 5efe9df5, 14 FAIL; the 14 FAIL are the same read_only / protected_shared rows as S11 (DX-298
    review pending); protected diff 0 beyond approved hunks; nothing merged to dev / main; the Draft PR into dev is NOT opened
    (no gh CLI on the hosts): thanhvuong opens it from the compare page; PR body: tmp/ai-native-impl/pr/PR_BODY_S12.md (local)
 10) Hand-off status: IN_SCOPE_WORK_REMAINS (A2 §16.4); gates QE-0 PARTIAL (DX-298 pending), QE-1 PARTIAL,
    QE-2 PARTIAL (J03 preview / target need bars, R5), QE-3 PARTIAL, QE-4 PARTIAL, QE-5 NO
-   QE_T_REGISTER.md: 55 PASS · 6 BLOCKED · 0 FAIL · 47 NOT_RUN of 108. NOT_RUN rows that are still thanhvuong's: the expiry halves
-   (interaction expiry off on the cell), the runner restart, the wall kill, the API read after restore, retrieval of contrary
-   evidence, RAG / ops rows, load, Firefox / WebKit, ...; so the honest word is IN_SCOPE_WORK_REMAINS, not MODULES_READY_WITH_EXTERNAL_BLOCKERS. External blocks
+   QE_T_REGISTER.md: 59 PASS · 6 BLOCKED · 0 FAIL · 43 NOT_RUN of 108. NOT_RUN rows that are still thanhvuong's: the validation
+   EXPIRED half of QE-T022, the API read after restore, the effective flags per actor, RAG / ops rows, load, Firefox / WebKit, ...; so the honest word is IN_SCOPE_WORK_REMAINS, not MODULES_READY_WITH_EXTERNAL_BLOCKERS. External blocks
    on top: market bars (R5), protected hooks / producers (R1, R4, R7), DX-298 review, native provider (QE-P)
 ```
 
@@ -80,15 +85,15 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
 
 | What | Where |
 |---|---|
-| Real-lane receipts, A2 Pass line per journey, findings F1–F12, fault matrix, walk-through | `REAL_BROWSER_E2E_REPORT.md` |
+| Real-lane receipts, A2 Pass line per journey, findings F1–F15, fault matrix, walk-through | `REAL_BROWSER_E2E_REPORT.md` |
 | QE-T001…T108 status with evidence | `QE_T_REGISTER.md` |
-| HiFi action → test → receipt (60 / 236 real PASS, 20 partial) | `FEATURE_ACTION_TEST_MATRIX.json` + `_NOTES.md` |
+| HiFi action → test → receipt (64 / 236 real PASS, 20 partial) | `FEATURE_ACTION_TEST_MATRIX.json` + `_NOTES.md` |
 | QR layers; upstream requests in A2 §5.2 form | `QUANTBT_E2E_READINESS.md` Part 0 / I; `UPSTREAM_REQUESTS_A2_5_2.md` |
-| Phase reports | `phase-reports/S12_PLAN_AND_P1.md`, `S12_P2_P4.md`, `S12_P5_P6.md`, `S12_P7_P8.md` (with the P9 rechecks), `S12_P10.md`, `S12_P11.md` |
-| Cell runbook | `cell/README.md` (`cell.sh init / export / build / up / adapter test / flag / worker local\|separate / ai-native off\|on / identity / index / status / teardown`); hygiene: `redact_trace.py`, `leak_scan.py`, `runbook_check.sh`, `worker_sandbox_probe.py` |
+| Phase reports | `phase-reports/S12_PLAN_AND_P1.md`, `S12_P2_P4.md`, `S12_P5_P6.md`, `S12_P7_P8.md` (with the P9 rechecks), `S12_P10.md`, `S12_P11.md`, `S12_P12.md` |
+| Cell runbook | `cell/README.md` (`cell.sh init / export / build / up / adapter test / flag / worker local\|separate / ttl / ai-native off\|on / identity / index / status / teardown`); hygiene: `redact_trace.py`, `leak_scan.py`, `runbook_check.sh`, `worker_sandbox_probe.py` |
 | Real-lane specs | `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts` (config `playwright.real.config.ts`) |
-| BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + scripted receipt (73 tables, 37 318 rows on `d1113d4a`, row / facts / content diff 0, artifacts inline; the API read after restore not checked) |
-| Lanes on the final tree (code = `d1113d4a`) | `phase-reports/S12_P11.md` §5: control-api build 0 · tsc 0 · AI Native + test DB 1 554 passed / 17 skipped / 1 todo / 1 load flake (W3 crash window, 10 / 10 alone) · full no-DB 65 files = base list · contracts 1 147 · snapshot match · FE ai-native 864 · FE full: base 3 + `executeRoute.seq` load flake · vite 0 · guard 1 282 rows, 14 FAIL |
+| BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + scripted receipt (73 tables, 45 686 rows on `5efe9df5`, row / facts / content diff 0, one storage-ref artifact since DX-359; its file bytes and the API read after restore not checked) |
+| Lanes on the final tree (code = `5efe9df5`) | `phase-reports/S12_P12.md` §5: control-api build 0 · tsc 0 · AI Native + test DB 1 558 passed / 17 skipped / 1 todo / 0 failed · full no-DB 23 failed = the base list (DB-only specs) · contracts 1 147 · snapshot 658 match · FE ai-native 874 · FE full: base 6 + `incident.test.tsx` load flake (16 / 16 alone, twice) · vite 0 · guard 1 294 rows, 14 FAIL |
 
 ### 0.2 Reproduce
 
@@ -101,7 +106,7 @@ cd ~/s12cell/src/apps/portal/frontend && ln -s ~/awesome-primus-portal/apps/port
 npx playwright test -c e2e/ai-native/real/playwright.real.config.ts
 ```
 
-Receipts land in `~/.config/ai-native-cell/receipts/<commit12>/` (mode 600). `cell.sh export` replaces the source tree, so the `node_modules` link is made again after each export. J01 OFF toggles `FEATURE_AI_NATIVE` in the owner-only cell env and recreates control-api; J12 uses the runtime off switch (`cell.sh ai-native off|on`, no restart); J10 restarts control-api (dev cell only). QF-04-15 needs `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`. Run J03 first on a fresh cell (research import cap F5). Drain in-flight runs before an env flag toggle (F12); the runtime switch needs no drain.
+Receipts land in `~/.config/ai-native-cell/receipts/<commit12>/` (mode 600). `cell.sh export` replaces the source tree, so the `node_modules` link is made again after each export. J01 OFF toggles `FEATURE_AI_NATIVE` in the owner-only cell env and recreates control-api; J12 uses the runtime off switch (`cell.sh ai-native off|on`, no restart); J10 restarts control-api (dev cell only). QF-04-15 needs `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`. QE-P12-interaction-expiry needs a short question card TTL: `cell.sh ttl 90000`, `cell.sh up`, the spec with `QE_INTERACTION_TTL_MS=90000`, then `cell.sh ttl 86400000` and `cell.sh up`. QE-P12-runner-restart restarts control-api itself; run it after J10. Run J03 first on a fresh cell (research import cap F5). Drain in-flight runs before an env flag toggle (F12); the runtime switch needs no drain.
 
 ### 0.3 Open items
 
@@ -111,13 +116,15 @@ Receipts land in `~/.config/ai-native-cell/receipts/<commit12>/` (mode 600). `ce
 | Modes 4 / 5, walk-forward, per-fold causal | decided (DX-339): the AI Native experiment contract keeps p17; a consumer gap (A2 §4.4), not NOT_APPLICABLE | at least one admitted search / WFO protocol through manual Research with Split / Search / Freeze opened (QE-T012) |
 | F12 env-flag path (a restart aborts a run in flight) | research worker owner · resilience | Research request (`S12_P7_P8.md` §6); the runtime switch (DX-344) is the no-restart path; the runbook drains before an env toggle |
 | F10 follow-ups | template owner · wording; Research · a sizing note for `signal_notional` | requests in DX-342 |
-| Worker wall kill on the cell (QE-T078) | thanhvuong · W lane | drive a job past `wall_ms` in the separate worker (the probe covers every other limit) |
+| Worker hard wall kill and container CPU quotas (QE-T078 is PASS on the job budgets) | thanhvuong · W lane; platform (rootless quotas) | a job that ignores the cooperative deadline, to reach the transport kill; container quotas need a rootful or cgroup-delegated host |
+| Record ids on the profiles.read / diagnose receipt (QE-T063 is PASS on revision and count) | codex · contract (upstream C1) | the optional `record_refs` field; then one Kv row on the receipt card |
+| 04 dock at 1280 × 800 still scrolls by 90 px with a long source (DX-361) | thanhvuong · UX | a dock rule for the shortest approved viewport |
 | The Access layer (the cell runs `AUTH_MODE=dev`) | platform · gateway | a run behind Cloudflare Access when the gateway → BFF wiring allows it |
 | BR-20 agent-actor investigation; atlas and alpha-registry agent readers; BR-11 thanhvuong half; D5 workspace mismatch and the activation-matrix §10 UNVERIFIED items; 04 node-selection POST idempotency key; four preference groups saved but not applied (DX-P4B-05) | thanhvuong · code | next wave |
-| Walk-through: §11.4 checklist mapped (`S12_P11.md` §4); open: a long source, whether 04 names the pacing reason while a dispatch waits behind another run, #8 / #13 (CLARITY), #26 phone layout (outside the approved viewports, design request) | thanhvuong · UX | the two checks, then the design items |
+| Walk-through: §11.4 checklist mapped (`S12_P11.md` §4, `S12_P12.md` §3: long source and two jobs in parallel now driven); open: #8 / #13 (CLARITY), #26 phone layout (outside the approved viewports, design request) | thanhvuong · UX | the design items |
 | Research-side entry hooks into AI Native | Bobby · protected (BR-09 / BR-86) | hook proposal |
 | Native provider, live model quality / cost | Bobby · QE-P | provider bridge |
-| The 47 NOT_RUN rows of `QE_T_REGISTER.md` (expiry halves with a short-TTL pass, runner restart, wall kill, API read after restore, retrieval, RAG / ops) and the 176 NOT_RUN matrix rows | thanhvuong · NOT_RUN | next wave on the cell with the same real-lane rules |
+| The 43 NOT_RUN rows of `QE_T_REGISTER.md` (validation EXPIRED half, API read after restore, effective flags per actor, RAG / ops, load) and the 172 NOT_RUN matrix rows | thanhvuong · NOT_RUN | next wave on the cell with the same real-lane rules |
 | CLARITY / COSMETIC walk-through items (19: 18 CLARITY, 1 COSMETIC) | thanhvuong · UX backlog | listed in REAL_BROWSER_E2E_REPORT.md |
 | RAG runtime counts and ops metrics against the cell (`RAG_COVERAGE_REPORT.md` §10 has the static field coverage: 12 378 fields, 0 missing / extra) | thanhvuong · docs | measure the runtime counts on the cell; refresh `OPS_METRICS_BR108.md` |
 

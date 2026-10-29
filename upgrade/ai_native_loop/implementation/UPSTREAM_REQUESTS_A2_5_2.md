@@ -36,6 +36,7 @@ This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md
 | F12 | Worker keeps a run alive across a short control-api outage | F12 (DX-344) | OPTIONAL_ENHANCEMENT for this qualification; a Research worker resilience defect outside it | Research worker owner (Bobby or named) | none since DX-344; an env-flag toggle or a control-api deploy still drops an executing run | J12@e2ef9889 `992aa8ad7d520077`; cell worker log; J12 `a6507cdb3a78b3ff` (no-restart path) | runtime off switch (no restart); runbook drains before an env toggle |
 | F10a | Example template: fixed `notional` 1000 → weight 1 | F10 (DX-342) | OPTIONAL_ENHANCEMENT (docs); correctness risk on the template path | owner of `upgrade/ai_native_loop/examples/` (Bobby or named) | none (real specs size by weight 1) | J06@8d3a4586 `47fa6db3161c3bd7` (flat), J06 `e6eb0ad7860e51a2` (weight 1) | test-only rewrite `unitWeight` |
 | F10b | Publish the unit of `signal_notional`; type an all-refused run | F10 (DX-342) | PRODUCER_DATA_GAP (non-blocking) | Research owner (Bobby or named) | none | J06@8d3a4586 `47fa6db3161c3bd7` | Hub readiness PARTIAL on a flat run |
+| C1 | Record refs on the profiles.read READ_RECEIPT | DX-362 (QE-T063) | OPTIONAL_ENHANCEMENT (contract field; visibility) | codex (AI Native contract) | none: QE-T063 is graded on the profile revision and the record count | QE-P12-retrieval-prior-evidence (S12-P12 run, `phase-reports/S12_P12.md` §2) | the card shows the profile revision and, since DX-362, the record count |
 
 Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and stays with thanhvuong until the actor-resolver decision; the formula.v1 function list (`S12_P7_P8.md` §6, optional, impact none) is a codex question, not a protected-producer request.
 
@@ -241,3 +242,23 @@ Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and
 | Interim safety | Hub readiness PARTIAL marks the flat run as incomplete evidence |
 | Continues | everything |
 | Missing | whether the engine records refused orders anywhere a Research read could publish (not checked) |
+
+## C1 · codex: record refs on the profiles.read READ_RECEIPT (QE-T063)
+
+| Field | Content |
+|---|---|
+| Category · owner | OPTIONAL_ENHANCEMENT (a contract field for visibility; no core action blocked) · codex (AI Native contract authority) |
+| Head · cell · contract | as in the header; `CA/ai-native/session.contract.ts` READ_RECEIPT (`AiNativeReadReceiptSchema`: operation, group, source kind, ref, completeness, `row_count`, `indirect_evidence`; no list of record refs) |
+| Protected path | none: AI Native's own contract, routed through codex because it changes the public receipt schema and the generated types |
+| Minimum hunk (where) | an optional, bounded `record_refs` (record id + kind, at most a page) on the READ_RECEIPT of `aiNativeProfileGetV1`, written by `memory.tools.ts` `readProfile` and by `research.diagnose` for the records its packs cite; the receipt card draws them as links to 05 |
+| Expected | the person can see which decisions, assessments and observations the agent read, not only how many |
+| Observed | the card names the profile revision and (DX-362) the record count; the ids appear nowhere the person can read |
+| Repro (redacted) | 05 Save lesson (observation + assessment) and a DEPRIORITIZE decision on alpha A; new session pinned to A; `scenario:read_more` → profiles.read card: revision + count, no ids |
+| Receipts / logs | QE-P12-retrieval-prior-evidence (S12-P12 run) |
+| Core action / test blocked | none |
+| Existing interface tried | the receipt `ref` (alpha + revision) and `row_count`; the tool summary (not drawn on the card: a hi-fi decision, recorded in DX-362) |
+| Minimum producer change | as in "Minimum hunk" |
+| Consumer ready | `ReceiptCard.tsx` already draws `rows`; a refs list needs one more Kv row |
+| Interim safety | the revision on the card equals GET /profiles, so the person can open 05 at that revision |
+| Continues | everything |
+| Missing | — |

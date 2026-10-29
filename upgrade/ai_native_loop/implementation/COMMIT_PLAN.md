@@ -330,8 +330,12 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-37 | `d2929169f8fc9c6106773c0e9f1259834f03df08` | `chore(ai-native-cell): S12-P11 — leak scan file name the scope guard accepts` |
 | S12-38 | `232909d61274bc13ef6eca35a03c3371979d4803` | `fix(ai-native-fe): S12-P11 — 03 review names this draft's head when the gate record is another draft's` (DX-358) |
 | S12-39 | `d1113d4a30b8cf18292ef81d601b8055eea6a248` | `chore(ai-native-cell): S12-P11 — sandbox probe reaches the kernel limits; README limits row for the separate worker` |
-| S12-40 | this commit (P11 docs) | `docs(ai-native): S12-P11 registers re-graded on the d1113d4a receipts (DX-358)` |
+| S12-40 | `5f4502936552e417cefe38fdd8930ddda2f4e12e` | `docs(ai-native): S12-P11 registers re-graded on the d1113d4a receipts (DX-358)` |
+| S12-41 | `afd48dcd674a5ccfb7b068b6f7ef0287436bcd82` | `fix(ai-native): staged artifacts become READY — storage_ref CHECK (migration 181), retry-safe ingest, profile read count` (DX-359, DX-360, DX-362) |
+| S12-42 | `2088c7d546dc3eddcf0773585fed0afcfe85bd16` | `fix(ai-native-fe): long sources scroll inside the editor, 04 names a pacing wait, oversize save says why` (DX-361) |
+| S12-43 | `5efe9df5dae9292de8b6fcb3ca8b6c1230044705` | `test(ai-native): S12-P12 real-browser specs and the cell's question card TTL switch` |
+| S12-44 | this commit (P12 docs + one spec fix) | `docs(ai-native): S12-P12 registers re-graded on the 5efe9df5 receipts (DX-363)` |
 
-Code head of the tested cell: `d1113d4a30b8cf18292ef81d601b8055eea6a248` (S12-39, with the real specs that wrote the receipts; analysis in the separate worker). A rehearsal on `d2929169` (S12-37) found the S12-38 fix. Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27), `e2ef9889` (S12-29), `45b95065` (S12-30) and `d2929169` are superseded.
+Code head of the tested cell: `5efe9df5dae9292de8b6fcb3ca8b6c1230044705` (S12-43, with the real specs that wrote the receipts; analysis in the separate worker). S12-44 changes one spec (`qe-w4-next-capsule-child` reloads after an API pin; rerun on the 5efe9df5 images) and docs. Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27), `e2ef9889` (S12-29), `45b95065` (S12-30), `d2929169` and `d1113d4a` (S12-39) are superseded.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

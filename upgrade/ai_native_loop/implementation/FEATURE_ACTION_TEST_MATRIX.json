@@ -90,7 +90,7 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a01.test.tsx:145 :: QF-00-03 Discuss a run lists readable runs, opens 01 with the picked run, and the first Send pins it as a RUN ref  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -237,9 +237,9 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4b.test.tsx:509 :: the read is revalidatable: a held copy goes out with If-None-Match and a 304 keeps it [UI_FIXTURE lane]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-loop-map-counts.json sha256-16 4bb200b32ea0dfba",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-loop-map-counts.json sha256-16 5f1c69f2062fe0e0",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-loop-map-counts.json sha256-16 4bb200b32ea0dfba",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-loop-map-counts.json sha256-16 5f1c69f2062fe0e0",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -302,7 +302,7 @@
    "apps/portal/frontend/e2e/ai-native/fonts-routes.spec.ts:185 :: T096 · an arbitrary or credential URL in a deep link is refused (same origin, no external request, typed absence)  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -384,7 +384,7 @@
    "apps/control-api/test/ai-native-gateway.spec.ts:949 :: answers 404 AI_NATIVE_NOT_ENABLED with the neutral message when the flag is off"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J02-cold-analysis.json sha256-16 204e18f3ddbc1031",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J02-cold-analysis.json sha256-16 d1fb9c64887165ee",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -554,9 +554,9 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a01.test.tsx:296 :: QF-SH-05 Stop with no selected task uses the task the server's row names; with none it says it sent nothing  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-stream-persistence.json sha256-16 9f2ebc0b8fb45ecf",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-stream-persistence.json sha256-16 5cf2485ee73e1bb1",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-stream-persistence.json sha256-16 9f2ebc0b8fb45ecf",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-stream-persistence.json sha256-16 5cf2485ee73e1bb1",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -803,9 +803,9 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:705 :: QE-T058 retry reuses receipt, one proposal"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-T047-real-keyboard.json sha256-16 9ff0444a9863afed",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-T047-real-keyboard.json sha256-16 a8179d19b8130bc5",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-T047-real-keyboard.json sha256-16 9ff0444a9863afed",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-T047-real-keyboard.json sha256-16 a8179d19b8130bc5",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -852,7 +852,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:263 :: stale tab / other member / new message"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -945,9 +945,9 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4b.test.tsx:459 :: a disabled reply row keeps Cancel question disabled with its reason; nothing is posted [UI_FIXTURE lane]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-question-cancel-refused.json sha256-16 e114b7f1d6623ecf",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-question-cancel-refused.json sha256-16 881a1fb1ad360f5b",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-question-cancel-refused.json sha256-16 e114b7f1d6623ecf",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-question-cancel-refused.json sha256-16 881a1fb1ad360f5b",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -992,13 +992,13 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:99 :: [TEST_DB] question TTL"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": null,
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-interaction-expiry.json sha256-16 68292d299c29a906",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": null,
-  "status": "NOT_RUN",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-interaction-expiry.json sha256-16 68292d299c29a906",
+  "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN."
+  "blocker_category": null,
+  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12-P12 (DX-363): real lane PASS on the cell (5efe9df5dae9, QE-P12-interaction-expiry): on a 90 s question card TTL (cell.sh ttl) the unanswered card turned \"Expired · no answer in time\" by the sweep, no reply control in two tabs and after reload; a late reply → 409 AI_NATIVE_INTERACTION_EXPIRED, no event added."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -1025,9 +1025,9 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a01.test.tsx:324 :: QF-SH-15 a suggestion card replies through interactions.reply only and never offers or implies an approval  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-suggestion-no-dispatch.json sha256-16 4fb60196ea39be6e",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-suggestion-no-dispatch.json sha256-16 9b6fe48a5e833834",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-suggestion-no-dispatch.json sha256-16 4fb60196ea39be6e",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-suggestion-no-dispatch.json sha256-16 9b6fe48a5e833834",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -1165,9 +1165,9 @@
    "apps/portal/frontend/e2e/ai-native/vs-e-partial.spec.ts:17 :: VS-E partial walk at ${width.width}  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-start-brief-composer.json sha256-16 2aa87f0c5a53cbdd",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-start-brief-composer.json sha256-16 0b8ef90d37e2a00e",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-start-brief-composer.json sha256-16 2aa87f0c5a53cbdd",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-start-brief-composer.json sha256-16 0b8ef90d37e2a00e",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -1328,9 +1328,9 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/refineCandidate.test.tsx:608 :: opening a workspace draft from the picker binds 03 to its head"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-source-switch-mid-stream.json sha256-16 7d55b6b814716b8a",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-source-switch-mid-stream.json sha256-16 6ea7f26cac985f36",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-source-switch-mid-stream.json sha256-16 7d55b6b814716b8a",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-source-switch-mid-stream.json sha256-16 6ea7f26cac985f36",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -1501,7 +1501,7 @@
    "apps/control-api/test/ai-native-session.db.spec.ts:94 :: keeps the event sequence gapless under concurrent appends and refuses UPDATE / DELETE on events"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J10-crash-reconnect.json sha256-16 013a4f50b12f4ea2",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J10-crash-reconnect.json sha256-16 f6ad00d29ae6f779",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -1576,9 +1576,9 @@
    "apps/control-api/test/ai-native-flag-off.spec.ts:323 :: refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QF-W4-unknown-session-neutral.json sha256-16 f30e15c54e22cdc0",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QF-W4-unknown-session-neutral.json sha256-16 f6cfe93f9cffd06e",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QF-W4-unknown-session-neutral.json sha256-16 f30e15c54e22cdc0",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QF-W4-unknown-session-neutral.json sha256-16 f6cfe93f9cffd06e",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -1756,7 +1756,7 @@
    "apps/control-api/test/ai-native-usage-v2.spec.ts:377 :: own sessions only: user B's sessions are invisible to A; totals sum per attempt; the body is schema-valid"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J11-long-context.json sha256-16 e1f886270394276c",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J11-long-context.json sha256-16 f7bfc276ad264211",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -1841,7 +1841,7 @@
    "apps/control-api/test/ai-native-s11-e1.spec.ts:109 :: reuses a COMPLETE revision for the same workspace, actor, scope and run; the reused read is the same document"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J09-permissions-multi-user.json sha256-16 7906d008f5c8ca5f",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J09-permissions-multi-user.json sha256-16 ce30d7c172635c2c",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -2100,9 +2100,9 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-start-brief-composer.json sha256-16 2aa87f0c5a53cbdd",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-start-brief-composer.json sha256-16 0b8ef90d37e2a00e",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-start-brief-composer.json sha256-16 2aa87f0c5a53cbdd",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-start-brief-composer.json sha256-16 0b8ef90d37e2a00e",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -2209,7 +2209,7 @@
    "apps/control-api/test/ai-native-s11-k1.spec.ts:350 :: an ANALYSIS task's model call runs the pipeline on the stored profile: verdicts, failed / contradicting evidence, a profile READ_RECEIPT"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J02-cold-analysis.json sha256-16 204e18f3ddbc1031",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J02-cold-analysis.json sha256-16 d1fb9c64887165ee",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -2522,9 +2522,9 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-02-reject-undo.json sha256-16 64b018e2a3f55d29",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-02-reject-undo.json sha256-16 847bffc2af895cd1",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-02-reject-undo.json sha256-16 64b018e2a3f55d29",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-02-reject-undo.json sha256-16 847bffc2af895cd1",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -2597,9 +2597,9 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-02-reject-undo.json sha256-16 64b018e2a3f55d29",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-02-reject-undo.json sha256-16 847bffc2af895cd1",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-02-reject-undo.json sha256-16 64b018e2a3f55d29",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-02-reject-undo.json sha256-16 847bffc2af895cd1",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -2738,7 +2738,7 @@
    "apps/control-api/test/ai-native-drafts.spec.ts:412 :: derives STALE after a save, refuses to apply it, and dedupes an identical open proposal"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J03-imported-draft.json sha256-16 e92751db3c9d9318",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J03-imported-draft.json sha256-16 d3740df3cf7e3e7b",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -3153,7 +3153,7 @@
    "apps/portal/frontend/e2e/ai-native/vs-a.spec.ts:16 :: VS-A walk at ${width.width}  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J02-cold-analysis.json sha256-16 204e18f3ddbc1031",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J02-cold-analysis.json sha256-16 d1fb9c64887165ee",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -3200,7 +3200,7 @@
    "apps/control-api/test/ai-native-s11-q1.spec.ts:241 :: CA-07 a peer reads the workspace draft but never the cited analysis; neither the peer, another workspace nor the author in another workspace can cite it; nothing is created"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J02-cold-analysis.json sha256-16 204e18f3ddbc1031",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J02-cold-analysis.json sha256-16 d1fb9c64887165ee",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -3245,7 +3245,7 @@
    "apps/control-api/test/ai-native-s11-b1.spec.ts:526 :: offers Import source (navigation.resolve → alpha_import) and drafts.create to a member without any session; a non-member gets the neutral 404"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J03-imported-draft.json sha256-16 e92751db3c9d9318",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J03-imported-draft.json sha256-16 d3740df3cf7e3e7b",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -3285,9 +3285,9 @@
    "apps/control-api/test/ai-native-s11-b1.spec.ts:683 :: writes the contract reads, the cold entry, two latest-validation reads and an ANALYSIS-origin draft"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-cold-import.json sha256-16 ac65126dd08cb98d",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-cold-import.json sha256-16 ba9194f659145ecd",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-cold-import.json sha256-16 ac65126dd08cb98d",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-cold-import.json sha256-16 ba9194f659145ecd",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -3806,7 +3806,7 @@
    "apps/control-api/test/ai-native-authoring.spec.ts:787 :: derives the three affordances with closed reasons (Ask, CHART_CURRENT, gates required, stale, expired, registered)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J03-imported-draft.json sha256-16 e92751db3c9d9318",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J03-imported-draft.json sha256-16 d3740df3cf7e3e7b",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -3852,7 +3852,7 @@
    "apps/control-api/test/ai-native-s11-b1.spec.ts:454 :: starts a draft from a real in-process EPISODES attempt: ANALYSIS origin, source mapping, scaffold citing the definition, reloadable"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-fail-reload-semver.json sha256-16 8b8dddaace912b67",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-fail-reload-semver.json sha256-16 75a2a4019ee58fef",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -3934,9 +3934,9 @@
    "apps/control-api/test/ai-native-authoring.spec.ts:771 :: lists registered upstream entries and drafts in two sections; an upstream refusal leaves the section UNAVAILABLE"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-inputs-register-review.json sha256-16 6d26f56389728213",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-inputs-register-review.json sha256-16 9d25d2753f26f1e6",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-inputs-register-review.json sha256-16 6d26f56389728213",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-inputs-register-review.json sha256-16 9d25d2753f26f1e6",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -3976,7 +3976,7 @@
    "apps/control-api/test/ai-native-memory.spec.ts:467 :: appends the S7 vocabulary without moving the S3 / S4 / S5 / S6 guards"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J03-imported-draft.json sha256-16 e92751db3c9d9318",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J03-imported-draft.json sha256-16 d3740df3cf7e3e7b",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -4016,7 +4016,7 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J03-imported-draft.json sha256-16 e92751db3c9d9318",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J03-imported-draft.json sha256-16 d3740df3cf7e3e7b",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -4103,7 +4103,7 @@
    "apps/control-api/test/ai-native-batch.spec.ts:892 :: fails typed with the batch flag off and keeps batch history readable"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J04-fixed-probe.json sha256-16 91c5bb41f7c39134",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J04-fixed-probe.json sha256-16 f1199c2f6477eab8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -4189,7 +4189,7 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J03-imported-draft.json sha256-16 e92751db3c9d9318",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J03-imported-draft.json sha256-16 d3740df3cf7e3e7b",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -4235,9 +4235,9 @@
    "apps/control-api/test/ai-native-s11-q1.spec.ts:305 :: CA-04 Q1-D1: the author's user_selected pins are the author's own preview, not a peer's later preview of the same bytes"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-inputs-register-review.json sha256-16 6d26f56389728213",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-inputs-register-review.json sha256-16 9d25d2753f26f1e6",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-inputs-register-review.json sha256-16 6d26f56389728213",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-inputs-register-review.json sha256-16 9d25d2753f26f1e6",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -4308,9 +4308,9 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a03.test.tsx:258 :: QF-03-13 Reject posts proposal.reject; an absent proposal.apply row disables Apply fix with its NOT_ENABLED reason  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-agent-reject-apply-check.json sha256-16 9f34d277718d5181",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-agent-reject-apply-check.json sha256-16 99408d4a7d8c5753",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W1-03-agent-reject-apply-check.json sha256-16 9f34d277718d5181",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W1-03-agent-reject-apply-check.json sha256-16 99408d4a7d8c5753",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -4707,7 +4707,7 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a04.test.tsx:257 :: cold picker: no prepare row → Prepare experiment disabled with the reason; a row → one POST /experiments and 04 reads the new experiment  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J04-fixed-probe.json sha256-16 91c5bb41f7c39134",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J04-fixed-probe.json sha256-16 f1199c2f6477eab8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -4801,7 +4801,7 @@
    "apps/control-api/test/ai-native-batch-dispatch.spec.ts:785 :: affordances while paused: approve stays enabled and says the first node waits; Run the rest is disabled with the pause reason"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J04-fixed-probe.json sha256-16 91c5bb41f7c39134",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J04-fixed-probe.json sha256-16 f1199c2f6477eab8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -4929,9 +4929,9 @@
    "apps/control-api/test/ai-native-s12-p2b-consumer.spec.ts:333 :: RUNNING in the poll defers PACING_RUN_ACTIVE, COMPLETED releases the slot; no per-run progress read and no PortalUser"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-reuse-composer.json sha256-16 80dbe38ed904e06f",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-reuse-composer.json sha256-16 223b7cf1ef4c438d",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-reuse-composer.json sha256-16 80dbe38ed904e06f",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-reuse-composer.json sha256-16 223b7cf1ef4c438d",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -4974,7 +4974,7 @@
    "apps/control-api/test/ai-native-s12-p2b-consumer.spec.ts:353 :: a legacy recorded status, a run the poll did not answer, or a refused poll falls back to the per-run progress read"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J06-matched-batch.json sha256-16 d91d3b7e54371061",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J06-matched-batch.json sha256-16 6d9046c8ddcece17",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -5019,7 +5019,7 @@
    "apps/control-api/test/ai-native-experiments.spec.ts:619 :: appends two catalog rows and refuses compile, approve, reconcile, retry and unknown names at the gateway"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J06-matched-batch.json sha256-16 d91d3b7e54371061",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J06-matched-batch.json sha256-16 6d9046c8ddcece17",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -5063,9 +5063,9 @@
    "apps/control-api/test/ai-native-batch.spec.ts:865 :: prepares a batch DRAFT and DRAFT steer / remaining revisions with BATCH cards that carry no metric or link"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T035-steer-revoke-remaining.json sha256-16 7b435be4a9178b1b",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T035-steer-revoke-remaining.json sha256-16 51135ed2be988824",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T035-steer-revoke-remaining.json sha256-16 7b435be4a9178b1b",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T035-steer-revoke-remaining.json sha256-16 51135ed2be988824",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -5106,9 +5106,9 @@
    "apps/control-api/test/ai-native-batch.db.spec.ts:328 :: controls CAS on UNIQUE(experiment_id, seq); a pause between D0 and D3 settles FAILED_BEFORE_ADMISSION with no attempt (lock order experiment → command)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T027-change-stales-grant.json sha256-16 239fcc66c71fa918",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T027-change-stales-grant.json sha256-16 20e033e7573fa53a",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T027-change-stales-grant.json sha256-16 239fcc66c71fa918",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T027-change-stales-grant.json sha256-16 20e033e7573fa53a",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -5148,9 +5148,9 @@
    "apps/control-api/test/ai-native-batch.spec.ts:818 :: gates pause / resume / revoke / steer rows purely"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T035-steer-revoke-remaining.json sha256-16 7b435be4a9178b1b",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T035-steer-revoke-remaining.json sha256-16 51135ed2be988824",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T035-steer-revoke-remaining.json sha256-16 7b435be4a9178b1b",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T035-steer-revoke-remaining.json sha256-16 51135ed2be988824",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -5190,9 +5190,9 @@
    "apps/control-api/test/ai-native-s11-b5.spec.ts:477 :: publishes start / stop with typed reasons, only when the continuation is read (batch flag on)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T036-backend-continuation.json sha256-16 6400f4be28b1ea05",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T036-backend-continuation.json sha256-16 244cfe141426ee11",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T036-backend-continuation.json sha256-16 6400f4be28b1ea05",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T036-backend-continuation.json sha256-16 244cfe141426ee11",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -5248,13 +5248,13 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4b.test.tsx:603 :: a refused runner read is a typed reason and the S11-B5 page fallback stays [UI_FIXTURE lane]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T036-backend-continuation.json sha256-16 6400f4be28b1ea05",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T036-backend-continuation.json sha256-16 244cfe141426ee11",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T036-backend-continuation.json sha256-16 6400f4be28b1ea05",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T036-backend-continuation.json sha256-16 244cfe141426ee11",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "grep runner_presence|consent_state|execution_state = 0 hits in control-api; needs runner under existing grant/actor/quota or a protected delegation blocker. | S12-P2A: durable backend runner (batch-runner.service.ts) over migration 171 batch_runner_instances/leases; lease+fencing token re-read FOR UPDATE inside route-12 claim; consent_state/execution_state/runner_presence via GET experiments/{id}/continuation/runner (aiNativeExperimentContinuationRunnerGetV1). Actor = START person re-read per step via existing UsersRepository.findById (read-only, never kept). Memory lane green; DB lane NOT_RUN locally (no TEST_DATABASE_URL); real lane NOT_RUN. Delegated execution beyond the session flagged for Bobby (BR-76). | S12-P4B: 04 reads GET experiments/:id/continuation/runner (ETag, polled while consent ACTIVE); consent / execution / runner presence / driver chips + last step; BACKEND_RUNNER → the page never steps; PAGE_FALLBACK or a refused read → S11-B5 page path (\"not durable\"); in-flight read → page waits. | S12-P11 (DX-358): real lane PASS on the cell (d1113d4a30b8, QE-W3-T036-backend-continuation): with the tab closed the server runner admitted 1 → 2; reopened 04 reads the counts and the runner status (the runner restart is QE-T036's open half)."
+  "notes": "grep runner_presence|consent_state|execution_state = 0 hits in control-api; needs runner under existing grant/actor/quota or a protected delegation blocker. | S12-P2A: durable backend runner (batch-runner.service.ts) over migration 171 batch_runner_instances/leases; lease+fencing token re-read FOR UPDATE inside route-12 claim; consent_state/execution_state/runner_presence via GET experiments/{id}/continuation/runner (aiNativeExperimentContinuationRunnerGetV1). Actor = START person re-read per step via existing UsersRepository.findById (read-only, never kept). Memory lane green; DB lane NOT_RUN locally (no TEST_DATABASE_URL); real lane NOT_RUN. Delegated execution beyond the session flagged for Bobby (BR-76). | S12-P4B: 04 reads GET experiments/:id/continuation/runner (ETag, polled while consent ACTIVE); consent / execution / runner presence / driver chips + last step; BACKEND_RUNNER → the page never steps; PAGE_FALLBACK or a refused read → S11-B5 page path (\"not durable\"); in-flight read → page waits. | S12-P11 (DX-358): real lane PASS on the cell (d1113d4a30b8, QE-W3-T036-backend-continuation): with the tab closed the server runner admitted 1 → 2; reopened 04 reads the counts and the runner status (the runner restart is QE-T036's open half). | S12-P12 (DX-363): the runner restart is driven (cell receipts/5efe9df5dae9/QE-P12-runner-restart.json sha256-16 93099dac65329d61): control-api restarted with the continuation ACTIVE; consent stays ACTIVE, a new runner heartbeats and admits 1 → 2 with no page open, nothing twice."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5293,9 +5293,9 @@
    "apps/control-api/test/ai-native-batch.spec.ts:798 :: offers review_remaining with NEW_APPROVAL_BEFORE_DISPATCH after expiry and disables dispatch_remaining; cancel says NOT_AVAILABLE with its flag off"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QF-04-15-run-cancel.json sha256-16 92677ee788fb3882",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QF-04-15-run-cancel.json sha256-16 f11d63f842db8329",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QF-04-15-run-cancel.json sha256-16 92677ee788fb3882",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QF-04-15-run-cancel.json sha256-16 f11d63f842db8329",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -5390,13 +5390,13 @@
    "apps/control-api/test/ai-native-dispatch.spec.ts:365 :: stores each create answer's native fields verbatim and moves the command per row (one create, no retry)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": null,
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-pacing-reason.json sha256-16 944867f3873f3020",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": "Click path untested (only disabled state)."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "Click path untested (only disabled state). | S12-P12 (DX-363): partial on the cell (5efe9df5dae9, QE-P12-pacing-reason): Retry dispatch clicked on 04 for a probe deferred on pacing (READY · PACING_RUN_ACTIVE, nothing sent it for 60 s) → POST dispatch 202 ADMITTED, the run bound and kept after reload; the 503 retry_after state of the row not shown."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5522,7 +5522,7 @@
    "apps/control-api/test/ai-native-batch-faults.spec.ts:374 :: W2 crash in D4 before the authority commits → DISPATCHING → lease expiry → OUTCOME_UNKNOWN (pacing waits) → reconcile → created_on_reconcile, one run"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J06-matched-batch.json sha256-16 d91d3b7e54371061",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J06-matched-batch.json sha256-16 6d9046c8ddcece17",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -5632,9 +5632,9 @@
    "apps/control-api/test/ai-native-batch-faults.spec.ts:231 :: C1…C9: 6 nodes (2 REUSE, 4 EXECUTE) → approve → a.w1 unknown after the commit → replay → expiry → re-approve remaining → one node per request; one run per intent"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T031-two-tabs-one-run.json sha256-16 baabf22e43e170d5",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T031-two-tabs-one-run.json sha256-16 4c02c7a12137025a",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W3-T031-two-tabs-one-run.json sha256-16 baabf22e43e170d5",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W3-T031-two-tabs-one-run.json sha256-16 4c02c7a12137025a",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -5739,7 +5739,7 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/readResults.test.tsx:251 :: historical · sealed run, evidence pending: typed absences, CTA blocked with its reason"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J04-fixed-probe.json sha256-16 91c5bb41f7c39134",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J04-fixed-probe.json sha256-16 f1199c2f6477eab8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -5783,7 +5783,7 @@
    "apps/control-api/test/ai-native-readers-1.spec.ts:408 :: read_evidence_bundle HISTORICAL: C06 cells verbatim (decimals, null, PENDING_SOURCE_CALLBACK), series as facts only"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J04-fixed-probe.json sha256-16 91c5bb41f7c39134",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J04-fixed-probe.json sha256-16 f1199c2f6477eab8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -5897,7 +5897,7 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/readResults.test.tsx:462 :: draws every action of this wave that cannot run, disabled with its reason in text"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J07-protocol-readout.json sha256-16 419b5d9eae253207",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J07-protocol-readout.json sha256-16 b94f488835ac9a87",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -5943,7 +5943,7 @@
    "apps/control-api/test/ai-native-profile.spec.ts:376 :: refuses an observation of another alpha or one that does not exist"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -5987,7 +5987,7 @@
    "apps/control-api/test/ai-native-profile.spec.ts:467 :: refuses an assessment of another alpha in a decision"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -6037,11 +6037,11 @@
    "apps/control-api/test/ai-native-reviews.spec.ts:200 :: refuses 409 REVIEW_EVIDENCE_NOT_READY with the reads and writes nothing when no scoped run has AVAILABLE evidence"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [
-   "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3"
+   "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179"
   ],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -6082,7 +6082,7 @@
    "apps/control-api/test/ai-native-s10-memory.spec.ts:431 :: readout off: accept, core entries and approve answer 404 AI_NATIVE_READOUT_NOT_ENABLED and write nothing"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -6459,7 +6459,7 @@
    "apps/portal/frontend/e2e/ai-native/vs-d.spec.ts:18 :: VS-D walk at ${width.width}  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -6674,7 +6674,7 @@
    "apps/control-api/test/ai-native-authoring.spec.ts:771 :: lists registered upstream entries and drafts in two sections; an upstream refusal leaves the section UNAVAILABLE"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -6717,7 +6717,7 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -6765,9 +6765,9 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -6886,7 +6886,7 @@
    "apps/control-api/test/ai-native-profile.spec.ts:394 :: creates PROPOSED, accepts against null, and a second accept against the stale revision is a 409 with the merge view"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -7013,9 +7013,9 @@
    "apps/control-api/test/ai-native-memory.spec.ts:467 :: appends the S7 vocabulary without moving the S3 / S4 / S5 / S6 guards"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -7099,7 +7099,7 @@
    "apps/control-api/test/ai-native-s11-b4.spec.ts:587 :: BR-116 selection: records, runs and experiments chosen and bounded by the server (32 / 9 / 4); retracted and unreadable refs counted, never listed"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -7144,9 +7144,9 @@
    "apps/control-api/test/ai-native-s11-b2.spec.ts:299 :: zod and the OpenAPI ActionId agree and carry the three send kinds before the S6 block"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W4-next-capsule-child.json sha256-16 94694791dde702d4",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W4-next-capsule-child.json sha256-16 0b2369189b83f899",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -7194,7 +7194,7 @@
    "apps/control-api/test/ai-native-s11-k2-branches.spec.ts:98 :: a newer turn that settles between the access check and the write unit is not the branch point"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J11-long-context.json sha256-16 e1f886270394276c",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J11-long-context.json sha256-16 f7bfc276ad264211",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -7379,7 +7379,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:120 :: read_context (session context, run spec, Search, Freeze, lineage) READ_RECEIPTs"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -7426,7 +7426,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:617 :: observation + decision PROPOSED, owner-only accept"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -7557,7 +7557,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:151 :: unpinned run refused TOOL_REF_NOT_PINNED"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -7785,7 +7785,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:151 :: unpinned run refused TOOL_REF_NOT_PINNED"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -7958,7 +7958,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:120 :: read_context (session context, run spec, Search, Freeze, lineage) READ_RECEIPTs"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -8179,13 +8179,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:187 :: diagnose in CHAT refused"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": null,
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-retrieval-prior-evidence.json sha256-16 139ba25116119c2e",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": null,
-  "status": "NOT_RUN",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-retrieval-prior-evidence.json sha256-16 139ba25116119c2e",
+  "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN."
+  "blocker_category": null,
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12-P12 (DX-363): real lane PASS on the cell (5efe9df5dae9, QE-P12-retrieval-prior-evidence): 02 scenario:diagnose (ANALYSIS) → research.diagnose SUCCEEDED, REAL receipt at the accepted decision's profile revision; its one hypothesis pack = the open hypothesis of GET /profiles, whose sources hold the contradicting assessment."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8394,7 +8394,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:460 :: agent DRAFT plan only, approve refused"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -8446,7 +8446,7 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:226 :: [TEST_DB] revoke before side effect"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -8576,7 +8576,7 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:153 :: [TEST_DB] approval before dispatch"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -8756,7 +8756,7 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:189 :: [TEST_DB] review error -> retry"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -8800,7 +8800,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:658 :: observation unpinned refused"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -8841,7 +8841,7 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:617 :: observation + decision PROPOSED, owner-only accept"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J05-agent-actions.json sha256-16 6b8511370f9225d3",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J05-agent-actions.json sha256-16 eed9f8c8ef4dd179",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -8884,13 +8884,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:142 :: read_more (14 remaining reads, FIXTURE pages / REAL profile)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": null,
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-retrieval-prior-evidence.json sha256-16 139ba25116119c2e",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": null,
-  "status": "NOT_RUN",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-retrieval-prior-evidence.json sha256-16 139ba25116119c2e",
+  "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_NOT_RUN",
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN."
+  "blocker_category": null,
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12-P12 (DX-363): real lane PASS on the cell (5efe9df5dae9, QE-P12-retrieval-prior-evidence): scenario:read_more → profiles.read SUCCEEDED, REAL receipt card {alpha, revision} = GET /profiles revision, record count drawn (DX-362)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9058,7 +9058,7 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:208 :: [TEST_DB] usage"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J11-long-context.json sha256-16 e1f886270394276c",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J11-long-context.json sha256-16 f7bfc276ad264211",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -9105,7 +9105,7 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:79 :: [IN_PROCESS_TEST_DB, skipped without TEST_DATABASE_URL] QE-T058"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J10-crash-reconnect.json sha256-16 013a4f50b12f4ea2",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J10-crash-reconnect.json sha256-16 f6ad00d29ae6f779",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
@@ -9178,7 +9178,7 @@
    "apps/control-api/test/ai-native-analysis.spec.ts:1046 :: runs an EPISODES job through dispatch, observes RUNNING, and ingests the worker's result with the same counts and events as the TypeScript scan"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J02-cold-analysis.json sha256-16 204e18f3ddbc1031",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J02-cold-analysis.json sha256-16 d1fb9c64887165ee",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -9262,7 +9262,7 @@
    "apps/control-api/test/ai-native-context.spec.ts:547 :: HF-V11-17: an unresolved tool call among the dropped turns blocks compaction"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J11-long-context.json sha256-16 e1f886270394276c",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J11-long-context.json sha256-16 f7bfc276ad264211",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
@@ -9462,13 +9462,13 @@
    "apps/control-api/test/ai-native-profile.spec.ts:653 :: writes one EXPOSED row for a complete receipt and reads it back through the exposure service only for the owner"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J11-long-context.json sha256-16 e1f886270394276c",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-retrieval-prior-evidence.json sha256-16 139ba25116119c2e",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": null,
-  "status": "NOT_RUN",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-P12-retrieval-prior-evidence.json sha256-16 139ba25116119c2e",
+  "status": "PASS",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": "REAL_LANE_PARTIAL",
-  "notes": " | S12 real lane (cell on 45b95065aeeb, QE-J11-long-context): exposures read: earlier rows kept after the checkpoint. | P9 recheck (DX-337): partial, exposures read proven; the profile read not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
+  "blocker_category": null,
+  "notes": "S12 real lane (cell on 45b95065aeeb, QE-J11-long-context): exposures read: earlier rows kept after the checkpoint. | P9 recheck (DX-337): partial, exposures read proven; the profile read not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN. | S12-P12 (DX-363): real lane PASS on the cell (5efe9df5dae9, QE-P12-retrieval-prior-evidence): profile read: 05 draws the decision, assessments and observation of GET /profiles with their ids; exposures read: 2 new workspace_profile rows (EXPOSURE_REQUIRES_REVIEW for the present value)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9510,9 +9510,9 @@
    "apps/control-api/test/ai-native-gateway.spec.ts:886 :: creates a session in the Portal session's workspace when none is named, and lists it under that id (DX-28)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-W2-csrf-scope.json sha256-16 d7a887a2d0ef3ad8",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-W2-csrf-scope.json sha256-16 db2ee332ad39b358",
   "failure_recovery_receipt_refs": [],
-  "refresh_resume_receipt_ref": "cell receipts/d1113d4a30b8/QE-W2-csrf-scope.json sha256-16 d7a887a2d0ef3ad8",
+  "refresh_resume_receipt_ref": "cell receipts/5efe9df5dae9/QE-W2-csrf-scope.json sha256-16 db2ee332ad39b358",
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
@@ -9549,7 +9549,7 @@
    "apps/control-api/test/ai-native-profile.spec.ts:467 :: refuses an assessment of another alpha in a decision"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/d1113d4a30b8/QE-J08-evidence-next-version.json sha256-16 efb7cbfbe1b2fece",
+  "happy_path_receipt_ref": "cell receipts/5efe9df5dae9/QE-J08-evidence-next-version.json sha256-16 a8a461d1d9a02739",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",

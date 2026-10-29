@@ -319,6 +319,9 @@ test("QE-T043 · QE-T068 branch: the child session carries the exposure and keep
   const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
   await settled(context, sessionId);
   await patchContext(context, sessionId, { pin: [{ ref_kind: "RUN", ref: run!.run_id }, { ref_kind: "ALPHA", ref: run!.binding!.alpha_id! }] });
+  /* The pins were set through the API (setup), so the page reads the new context revision before it sends; a send on the old
+     revision is refused 409 AI_NATIVE_REVISION_CONFLICT, as it should be (S12-P12 run: the event stream was slower than the click). */
+  await page.reload();
   await send(page, "scenario:read_context");
   await expect(page.locator("main")).toContainText("I read what is pinned; one page is not the whole ledger.", { timeout: 180_000 });
   await settled(context, sessionId);
