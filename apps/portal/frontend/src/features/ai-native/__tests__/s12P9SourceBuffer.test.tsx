@@ -59,6 +59,23 @@ describe("S12-P9 · source buffer edges (DX-337)", () => {
     expect(box().readOnly).toBe(false);
   });
 
+  // S12-P9 (DX-338, recheck MEDIUM-1): the save answered, the head read has not landed yet.
+  it("#5b text typed after the save answers but before the saved head is read stays in the buffer, on top of the saved head", async () => {
+    const saved = { revision_id: DR(3), source_text: EDITED, source_digest: sha(EDITED) };
+    const onSave = vi.fn(async () => ({ kind: "SAVED" as const, revisionId: DR(3) }));
+    const view = render(<SourceEditor revision={HEAD} mode="EDIT" onSave={onSave} bufferKey={KEY} />);
+    fireEvent.change(box(), { target: { value: EDITED } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    const later = `${EDITED}# typed while the head was read\n`;
+    fireEvent.change(box(), { target: { value: later } });
+    view.rerender(<SourceEditor revision={saved} mode="EDIT" onSave={onSave} bufferKey={KEY} />);
+    expect(box().value).toBe(later);
+    expect(document.querySelector("[data-buffer-state]")?.getAttribute("data-buffer-state")).toBe("UNSAVED");
+    expect(JSON.parse(window.sessionStorage.getItem(BUFFER_KEY) ?? "null")).toMatchObject({ base: { revision_id: DR(3) }, text: later });
+  });
+
   it("#6 Reload after a conflict drops the tab copy at once; a remount before the head read does not restore the dropped edits", async () => {
     const onSave = vi.fn(async () => ({ kind: "CONFLICT" as const, currentHeadRevisionId: DR(5), currentHeadSeq: 5, currentHeadDigest: sha("other") }));
     const onReloadHead = vi.fn();

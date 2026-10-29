@@ -485,6 +485,25 @@ describe("03 Refine candidate", () => {
     expect(document.body.textContent).not.toMatch(/av_/);
   });
 
+  // S12-P9 (DX-338, recheck LOW-3): a save that failed in transit keeps its key for that body only.
+  it("a second save with other text on the same base sends another idempotency key (a transit failure never pins the key to the first text)", async () => {
+    const server = baseServer();
+    server.onSave = () => json(503, { error: { code: "AI_NATIVE_UNAVAILABLE", message: "unavailable" } });
+    await openRefine(server);
+    openDock("Source");
+    const textarea = (await screen.findByRole("textbox", { name: "Source" })) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: EDITED } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`)).toHaveLength(1));
+    fireEvent.change(textarea, { target: { value: `${EDITED}# more\n` } });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`)).toHaveLength(2));
+    const [first, second] = posts(`/drafts/${DFT}/revisions`).map((call) => call.body as { idempotency_key: string; source_text: string });
+    expect(first.source_text).not.toBe(second.source_text);
+    expect(first.idempotency_key).not.toBe(second.idempotency_key);
+  });
+
   it("STALE: a save after the check moves the head; the old receipt never carries to the new bytes", async () => {
     await openRefine(baseServer());
     fireEvent.click(cta());

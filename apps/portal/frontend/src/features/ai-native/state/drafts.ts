@@ -124,12 +124,21 @@ export function proposalRowTitle(dr: string): string {
  * its own version once its bytes change.
  */
 export function lockedByRegistration(
-  registration: { state: string; alpha_version_id: string | null } | null | undefined,
+  registration: { state: string; alpha_version_id: string | null; locked?: boolean } | null | undefined,
   origin: AiNativeDraft["origin"] | null | undefined,
 ): boolean {
   if (registration?.state !== "DRAFT") return false;
+  // S12-P9 (DX-338): the server says which draft registered the bytes (`locked`); origin is only the fallback for an older producer.
+  if (typeof registration.locked === "boolean") return registration.locked;
   return !(origin?.kind === "REGISTERED_VERSION" && origin.alpha_version_id === registration.alpha_version_id);
 }
+
+// S12-P9 (DX-338, recheck MEDIUM-2)
+/** The draft when its registration is its own (the registering draft), else null: what 02 may probe or verify. */
+export function registeredDraftOf<T extends Pick<AiNativeDraft, "registration" | "origin">>(draft: T | null | undefined): T | null {
+  return draft && lockedByRegistration(draft.registration, draft.origin) ? draft : null;
+}
+// end S12-P9
 
 export function digestHead(digest: string | null | undefined, n = 8): string {
   if (!digest) return "digest not published";

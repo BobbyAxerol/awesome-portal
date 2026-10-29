@@ -88,7 +88,8 @@ export function observe(page: Page): NetworkLog {
 export interface Receipt {
   test_id: string;
   mapped_requirement_ids: string[];
-  lane: "BROWSER_DOMAIN_REAL" | "BROWSER_QUANTBT_REAL";
+  /** DOMAIN_API_REAL: checks sent through the cell API from the browser context, with no page step (S12-P9, DX-338). */
+  lane: "BROWSER_DOMAIN_REAL" | "BROWSER_QUANTBT_REAL" | "DOMAIN_API_REAL";
   status: "PASS" | "FAIL" | "BLOCKED" | "NOT_RUN";
   actor_roles: string[];
   provider_mode: "OFF" | "TEST_ADAPTER";

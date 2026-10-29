@@ -696,10 +696,11 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
   }
 
   /** Registration of a draft head: the bytes' AI Native registration, if any (S4-B2 port; NOT_REGISTERED until bound). */
-  async registrationState(actor: DraftsActor, _draft: DraftRow, head: RevisionHeaderRow): Promise<AiNativeDraftRegistrationState> {
+  async registrationState(actor: DraftsActor, draft: DraftRow, head: RevisionHeaderRow): Promise<AiNativeDraftRegistrationState> {
     const facts = await this.registrations.byDigest(actor, head.source_digest).catch(() => null);
     if (!facts) return NOT_REGISTERED;
-    return { state: "DRAFT", alpha_version_id: facts.alpha_version_id, registration_id: facts.registration_id };
+    // S12-P9 (DX-338): the lock is the registering draft's only (the rule of assertNotLocked and of the snapshot affordances).
+    return { state: "DRAFT", alpha_version_id: facts.alpha_version_id, registration_id: facts.registration_id, locked: facts.draft_id === draft.draft_id };
   }
 
   /** The AI Native revision holding a registration's bytes (its own revision, else any revision of the workspace with the same digest). */
@@ -781,7 +782,9 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
             head_revision_id: head.revision_id,
             head_seq: head.seq,
             head_digest: head.source_digest,
-            registration: registration ? { state: "DRAFT" as const, alpha_version_id: registration.alpha_version_id } : { state: "NOT_REGISTERED" as const, alpha_version_id: null },
+            registration: registration
+              ? { state: "DRAFT" as const, alpha_version_id: registration.alpha_version_id, locked: registration.draft_id === draft.draft_id } // S12-P9 (DX-338)
+              : { state: "NOT_REGISTERED" as const, alpha_version_id: null, locked: false },
           },
           ...(preview ? { preview } : {}),
         },

@@ -735,6 +735,8 @@ export const AiNativeDraftAxisSchema = z.object({
   registration: z.object({
     state: z.enum(["NOT_REGISTERED", "DRAFT"]),
     alpha_version_id: z.string().regex(/^av_[A-Za-z0-9][A-Za-z0-9_.-]{0,190}$/).nullable(),
+    /** S12-P9 (DX-338): true only for the draft that registered these bytes (DX-118); optional for older producers. */
+    locked: z.boolean().optional(),
   }).strict(),
 }).strict();
 /**

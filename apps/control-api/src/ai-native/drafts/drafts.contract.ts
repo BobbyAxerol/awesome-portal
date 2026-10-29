@@ -243,8 +243,16 @@ export const AiNativeDraftRegistrationStateSchema = z.object({
   state: z.enum(["NOT_REGISTERED", "DRAFT"]),
   alpha_version_id: AiNativeAlphaVersionIdSchema.nullable(),
   registration_id: AiNativeRegistrationRefSchema.nullable(),
+  /**
+   * S12-P9 (DX-338): true only for the draft that registered these bytes (the lock DX-118 enforces). A head is read by digest, so another
+   * draft with the same bytes (a Branch-to-edit child, an unedited template) reads DRAFT and stays editable. Optional for older producers.
+   */
+  locked: z.boolean().optional(),
 }).strict().superRefine((value, context) => {
   const registered = value.state === "DRAFT";
+  if (!registered && value.locked === true) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["locked"], message: "an unregistered head is never locked" });
+  }
   if (registered !== (value.alpha_version_id !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["alpha_version_id"], message: "a DRAFT registration names its version and only it does" });
   }

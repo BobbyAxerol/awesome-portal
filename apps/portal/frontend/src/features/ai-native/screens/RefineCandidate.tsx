@@ -78,6 +78,7 @@ import {
   versionOf,
   draftPickHead, // S12-P7 (DX-335)
   draftPickIds, // S12-P7 (DX-335)
+  registeredDraftOf, // S12-P9 (DX-338)
 } from "../state/drafts";
 import {
   ACTIVATION_TEXT,
@@ -556,7 +557,7 @@ export function RefineCandidate() {
   const saveSource = useCallback(
     async (sourceText: string, expected: string) => {
       if (draft === null) return { kind: "REFUSED" as const, code: null, message: "no draft" };
-      const intent = `save:${draft.draft_id}:${expected}`;
+      const intent = `save:${draft.draft_id}:${expected}:${sourceText}`; // S12-P9 (DX-338): one key per body, as on 02
       try {
         const written = await draftsApi.saveRevision(draft.draft_id, { expected_head_revision_id: expected, source_text: sourceText, idempotency_key: keys.keyFor(intent) });
         keys.settle(intent);
@@ -573,7 +574,7 @@ export function RefineCandidate() {
 
   const sourcesQuery = useAuthoringSources(actor, workspaceKey, draftId === null || pickerOpen);
 
-  const registeredVersionHint = draft?.registration.alpha_version_id ?? null; // S5-A1
+  const registeredVersionHint = registeredDraftOf(draft)?.registration.alpha_version_id ?? null; // S5-A1; S12-P9 (DX-338): never the parent's version
   // S5-A1 · `Prepare experiment`: POST experiments with the `reg_` receipt's REGISTERED_ALPHA_VERSION + the session, then open 04 with the experiment the server created.
   const [preparing, setPreparing] = useState(false);
   const prepareAffordance = findAffordance(snapshot?.available_actions ?? [], "experiments.prepare");

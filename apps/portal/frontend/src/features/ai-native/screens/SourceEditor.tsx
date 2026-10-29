@@ -132,6 +132,8 @@ export function SourceEditor({
   const [refusal, setRefusal] = useState<{ code: string | null; message: string } | null>(null);
   /** A revision id the buffer adopts when the read model returns it (after Save or Reload). */
   const [awaiting, setAwaiting] = useState<string | null>(null);
+  /** S12-P9 (DX-338): why `awaiting` is set; after a Save, text typed before the saved head is read stays (only the base moves). */
+  const awaitingFor = useRef<"save" | "reload" | null>(null);
 
   const dirty = base !== null && buffer !== base.source_text;
   const readOnly = mode === "READ_ONLY";
@@ -172,7 +174,10 @@ export function SourceEditor({
       (revision.revision_id !== base.revision_id && revision.source_text === buffer); // the buffer's bytes are the new head: nothing is lost
     if (adopt) {
       setBase(revision);
-      setBuffer(revision.source_text);
+      // S12-P9 (DX-338, recheck MEDIUM-1): the saved head arrived while the person kept typing: keep the newer text on the new base.
+      const keepTyped = awaiting !== null && revision.revision_id === awaiting && awaitingFor.current === "save" && buffer !== revision.source_text;
+      awaitingFor.current = null;
+      if (!keepTyped) setBuffer(revision.source_text);
       setConflict(null);
       setRefusal(null);
       setAwaiting(null);
@@ -209,6 +214,7 @@ export function SourceEditor({
       } else {
         setConflict(null);
         // The saved bytes become the base once the read model returns the new head.
+        awaitingFor.current = "save";
         setAwaiting(outcome.revisionId);
         // S12-P7 (DX-335): the text is a revision now; the tab copy goes even if this editor unmounted meanwhile.
         if (bufferKey) dropSourceBuffer(bufferKey.actor, bufferKey.draftId);
@@ -229,6 +235,7 @@ export function SourceEditor({
       setAwaiting(null);
       return;
     }
+    awaitingFor.current = "reload";
     setAwaiting(target);
     onReloadHead?.();
   };

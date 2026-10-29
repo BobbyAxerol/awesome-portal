@@ -244,7 +244,7 @@ export function toRevision(row: RevisionRow): AiNativeDraftRevision {
   return { ...toRevisionHeader(summarized), source_text: row.source_text, plot_binding: row.plot_binding };
 }
 
-export const NOT_REGISTERED: AiNativeDraftRegistrationState = Object.freeze({ state: "NOT_REGISTERED", alpha_version_id: null, registration_id: null });
+export const NOT_REGISTERED: AiNativeDraftRegistrationState = Object.freeze({ state: "NOT_REGISTERED", alpha_version_id: null, registration_id: null, locked: false });
 
 export function etagOf(kind: string, facts: unknown): string {
   return `"an-${kind}-${sha256Digest(facts).slice(7, 39)}"`;

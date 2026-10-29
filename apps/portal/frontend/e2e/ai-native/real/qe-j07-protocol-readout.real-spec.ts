@@ -111,6 +111,6 @@ test("QE-J07: actual protocol of a run, fixed windows not folds, search/freeze/s
 
   writeReceipt({ test_id: "QE-J07-protocol-readout", mapped_requirement_ids: ["QE-J07"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL", // a soft expectation that failed makes the receipt FAIL
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runA, runB],
-    limitation: "AI Native plans admit one fixed profile (p17 three_window_decay · mode_1_decay · 1 trial): search trials, raw best vs selected, folds and modes 4 / 5 are NOT_APPLICABLE / not offered; Search / Freeze / Split render only as agent tool receipts on 05, not as screens (Research owns those screens)" });
+    limitation: "AI Native plans admit one fixed profile (p17 three_window_decay · mode_1_decay · 1 trial): search trials, raw best vs selected, folds and modes 4 / 5 are refused by the AI Native contract (a consumer gap, not NOT_APPLICABLE); Search / Freeze / Split render only as agent tool receipts on 05, not as screens (Research owns those screens)" });
   await context.close();
 });

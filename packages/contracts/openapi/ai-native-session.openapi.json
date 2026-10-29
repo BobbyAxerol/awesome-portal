@@ -15520,6 +15520,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "locked": {
+                "type": "boolean",
+                "description": "S12-P9 (DX-338): true only for the draft that registered these bytes (the DX-118 lock); another draft with the same bytes reads DRAFT and stays editable. Optional for older producers."
               }
             }
           }
@@ -16408,6 +16412,10 @@
                 "type": "null"
               }
             ]
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "S12-P9 (DX-338): true only for the draft that registered these bytes (the DX-118 lock); another draft with the same bytes reads DRAFT and stays editable. Optional for older producers."
           }
         }
       },

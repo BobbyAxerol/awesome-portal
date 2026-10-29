@@ -85,6 +85,8 @@ class StepClock extends AiNativeClock {
   }
 }
 
+const SID_FOR_AXIS = "ses_aaaaaaaaaaaaaaaaaaaa";
+
 class FakeRegistrations implements AiNativeDraftRegistrationLookup {
   rows: DraftRegistrationFacts[] = [];
   async byDigest(_scope: unknown, digest: string) {
@@ -365,6 +367,36 @@ describe("S4-B1 · registration racing the head gate (BR-56)", () => {
     await expect(h.drafts.saveRevision(actor, draft.draft_id, { expected_head_revision_id: head.revision_id, source_text: "next\n", idempotency_key: key() })).resolves.toBeDefined();
   });
 });
+
+// S12-P9 (DX-338, recheck code review HIGH-1)
+describe("S12-P9 · the read model says which draft is locked by its registration (`registration.locked`)", () => {
+  it("only the registering draft reads locked; a Branch-to-edit child (PARENT_REVISION) with the same bytes reads DRAFT, not locked, and saves", async () => {
+    const registrations = new FakeRegistrations();
+    const h = harness({ registrations });
+    const { draft, head } = await blank(h, "registered\n");
+    registrations.rows.push({ registration_id: newAiNativeId("reg"), alpha_id: "alpha-demo", alpha_version_id: "av_alpha-demo_5", source_digest: head.source_digest, draft_id: draft.draft_id, revision_id: head.revision_id });
+    const parent = await h.drafts.get(actor, draft.draft_id);
+    expect(parent.registration).toMatchObject({ state: "DRAFT", alpha_version_id: "av_alpha-demo_5", locked: true });
+    const child = (await h.drafts.create(actor, { origin: { kind: "PARENT_REVISION", parent_revision_id: head.revision_id }, idempotency_key: key() })).draft;
+    const read = await h.drafts.get(actor, child.draft_id);
+    expect(read.registration).toMatchObject({ state: "DRAFT", alpha_version_id: "av_alpha-demo_5", locked: false });
+    expect((await h.drafts.list(actor, {})).items.find((item) => item.draft_id === child.draft_id)?.registration.locked).toBe(false);
+    await expect(h.drafts.saveRevision(actor, child.draft_id, { expected_head_revision_id: read.head.revision_id, source_text: "edited\n", idempotency_key: key() })).resolves.toBeDefined();
+    expect((await h.drafts.get(actor, child.draft_id)).registration).toMatchObject({ state: "NOT_REGISTERED", locked: false });
+  });
+
+  it("the snapshot axis carries the same lock for the session draft", async () => {
+    const registrations = new FakeRegistrations();
+    const h = harness({ registrations });
+    const { draft, head } = await blank(h, "axis\n");
+    registrations.rows.push({ registration_id: newAiNativeId("reg"), alpha_id: "alpha-demo", alpha_version_id: "av_alpha-demo_6", source_digest: head.source_digest, draft_id: draft.draft_id, revision_id: head.revision_id });
+    const child = (await h.drafts.create(actor, { origin: { kind: "PARENT_REVISION", parent_revision_id: head.revision_id }, idempotency_key: key() })).draft;
+    const pin = (id: string) => [{ ref_kind: "DRAFT" as const, ref: id }] as never;
+    expect((await h.drafts.read(USER, WS, SID_FOR_AXIS, pin(draft.draft_id), 1))?.axes.draft?.registration).toEqual({ state: "DRAFT", alpha_version_id: "av_alpha-demo_6", locked: true });
+    expect((await h.drafts.read(USER, WS, SID_FOR_AXIS, pin(child.draft_id), 1))?.axes.draft?.registration).toEqual({ state: "DRAFT", alpha_version_id: "av_alpha-demo_6", locked: false });
+  });
+});
+// end S12-P9
 
 // --------------------------------------------------------------- proposals
 

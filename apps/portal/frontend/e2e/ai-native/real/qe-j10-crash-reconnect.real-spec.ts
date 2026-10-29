@@ -168,7 +168,7 @@ test("QE-J10: offline SSE → reconnect; second tab; restart while a question wa
   await page.reload();
   const runCell = page.locator("[data-result='run_id'] .v");
   const outcome = await expect(runCell).toHaveText(/^rrun_[0-9a-f]{32}$/, { timeout: 300_000 }).then(() => "admitted", async () => (await page.locator("main").textContent())?.slice(0, 200) ?? "");
-  const library = await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=50`)).json();
+  const library = await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&alpha=${encodeURIComponent(ALPHA_ID)}&limit=50`)).json();
   const mine = (library.items as { run_id: string; binding?: { alpha_id?: string | null } | null }[]).filter((item) => item.binding?.alpha_id === ALPHA_ID);
   expect(mine.length).toBeLessThanOrEqual(1);
   if (outcome === "admitted") {
@@ -192,6 +192,8 @@ test("QE-J10: offline SSE → reconnect; second tab; restart while a question wa
   const proposalCount = async () => ((await (await context.request.get(`${API}/drafts/${plain.draft_id}/proposals`)).json()).items ?? []).length;
   await expect.poll(proposalCount, { timeout: 120_000 }).toBeGreaterThan(0);
   await expect.poll(async () => (await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json()).axes.task, { timeout: 120_000 }).toMatch(/^(FAILED|WAITING_INPUT)$/);
+  /* The server now names this turn's failure; reload so the page draws it and no earlier card (S12-P9 recheck LOW-1). */
+  await page.reload();
   const recover = page.locator("[data-recover='failed']").or(page.locator("[data-recover-retry-owner]")).first();
   await expect(recover).toBeVisible({ timeout: 60_000 });
   const proposalsAfterFail = await proposalCount();

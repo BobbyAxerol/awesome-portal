@@ -153,7 +153,7 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
     assertions.push(`exact reuse of ${baselineRun} on a.w1 VERIFIED: budget new_runs ${reuse.plan.budget.new_runs} · reused_runs ${reuse.plan.budget.reused_runs}`);
   } else {
     expect(reuseText).toContain("REUSE_RUN_NOT_COMPLETED");
-    assertions.push(`exact-spec reuse of ${baselineRun} on a.w1 → ${reuse.plan.compilation_status} REUSE_RUN_NOT_COMPLETED (Hub readiness ${baselineHub.readiness}, not COMPLETE): the positive reuse path is BLOCKED by F10`);
+    assertions.push(`exact-spec reuse of ${baselineRun} on a.w1 → ${reuse.plan.compilation_status} REUSE_RUN_NOT_COMPLETED (Hub readiness ${baselineHub.readiness}, not COMPLETE): the positive reuse path is not reached (F10)`);
   }
 
   const batch = await batchExperiment("main", []);
@@ -257,6 +257,6 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
 
   writeReceipt({ test_id: "QE-J06-matched-batch", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
-    limitation: "exact reuse VERIFIED is BLOCKED on this cell: p17 imported runs stay Hub PARTIAL (flat equity, F10) and reuse needs COMPLETE; 04 has no batch composer: the batch plan and the short approval validity are set through the API (route 4 / approve), every other step is the person's click; the background runner needs a consented continuation and was not exercised here" });
+    limitation: "exact reuse VERIFIED is NOT_RUN: p17 imported runs stay Hub PARTIAL (flat equity, F10, cause unverified) and reuse needs COMPLETE; sent through the API, not the screen (04 has no batch composer): the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the 2×2 batch plan, the expiry experiment and its +20 s approval, and the context pins; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
   await context.close();
 });

@@ -125,8 +125,8 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
     const moved1 = await movement();
     expect(moved1).toEqual(moved0);
     const events = (await sql(`SELECT count(*) || '/' || max(event_type) FILTER (WHERE source_sequence = (SELECT max(source_sequence) FROM research.run_progress_events WHERE run_id = '${runId}')) FROM research.run_progress_events WHERE run_id = '${runId}'`));
-    /* Never resubmitted: the Run Library holds exactly one run of this alpha (read from the research authority, not the page). */
-    const libraryRuns = ((await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).json()).items as { run_id: string; binding?: { alpha_id?: string | null } | null }[])
+    /* Never resubmitted: the Run Library holds exactly one run of this alpha (read from the research authority, filtered by alpha so no page limit applies). */
+    const libraryRuns = ((await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspace}&alpha=${encodeURIComponent(ALPHA_ID)}&limit=50`)).json()).items as { run_id: string; binding?: { alpha_id?: string | null } | null }[])
       .filter((item) => item.binding?.alpha_id === ALPHA_ID).map((item) => item.run_id);
     expect(libraryRuns).toEqual([runId]);
     const attempts = `${libraryRuns.length} (${libraryRuns.join(", ")})`;

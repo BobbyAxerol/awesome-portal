@@ -159,6 +159,6 @@ test("QE-J11: compaction keeps refs / receipts / exposure, reads after it resolv
 
   writeReceipt({ test_id: "QE-J11-long-context", mapped_requirement_ids: ["QE-J11"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: pins.filter((p) => p.ref_kind === "RUN").map((p) => p.ref),
-    limitation: "review failure → retry review is BLOCKED on the cell: scenario review_model_error needs a select hook the cell does not expose (request filed); reasoning quality is not judged from scripted answers" });
+    limitation: "review failure → retry review is NOT_RUN: scenario review_model_error needs a select hook in the cell overlay, not built yet (thanhvuong); reasoning quality is not judged from scripted answers" });
   await context.close();
 });

@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { draftPickHead, lockedByRegistration, pathAView, previewFacts } from "../state/drafts";
+import { draftPickHead, lockedByRegistration, pathAView, previewFacts, registeredDraftOf } from "../state/drafts";
 import { receiptOfDraft, refineView } from "../state/refine";
 import { DFT, draftDoc, idBody, r3Registration, revisionHeader } from "./fixtures";
 
@@ -71,3 +71,28 @@ describe("S12-P9 · the parent's registration receipt never stands for its unedi
   });
 });
 // end S12-P9
+
+// S12-P9 (DX-338, recheck code review HIGH-1 / MEDIUM-2)
+describe("S12-P9 · the server's `registration.locked` decides the lock; origin is only the fallback for an older producer", () => {
+  const PARENT = { kind: "PARENT_REVISION" as const, parent_revision_id: "dr_aaaaaaaaaaaaaaaaaaaa" };
+  const branchChild = draftDoc(revisionHeader(), { draft_id: `dft_${idBody(78)}`, registration: { ...registered, locked: false }, origin: PARENT });
+  const registering = draftDoc(revisionHeader(), { registration: { ...registered, locked: true } });
+
+  it("a Branch-to-edit child (PARENT_REVISION) with the registered bytes is editable; the registering draft is locked whatever its origin", () => {
+    expect(lockedByRegistration(branchChild.registration, branchChild.origin)).toBe(false);
+    expect(lockedByRegistration(registering.registration, registering.origin)).toBe(true);
+    expect(lockedByRegistration({ ...registered, locked: true }, { kind: "REGISTERED_VERSION", alpha_version_id: AV })).toBe(true);
+    expect(lockedByRegistration({ state: "NOT_REGISTERED", alpha_version_id: null, locked: false }, PARENT)).toBe(false);
+    expect(view(branchChild).registered).toBe(false);
+  });
+
+  it("03 checks the child, the picker says editable, 02 offers no probe / verify on the parent's registration", () => {
+    const facts = { entryRevisionId: null, validation: null, axis: null, checking: false, registration: null };
+    expect(refineView({ ...facts, draft: branchChild })).toBe("clean");
+    expect(draftPickHead(branchChild)).toMatch(/· workspace draft$/);
+    expect(registeredDraftOf(branchChild)).toBeNull();
+    expect(registeredDraftOf(registering)).toBe(registering);
+    expect(registeredDraftOf(null)).toBeNull();
+  });
+});
+// end S12-P9 (DX-338)

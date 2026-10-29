@@ -41,7 +41,7 @@ test("researcher is refused workspace totals and ops metrics by the server", asy
   expect(totalsBody?.scope_applied).toBe("ACTOR");
   expect(metricsBody?.access?.state).toBe("NOT_PERMITTED");
   writeReceipt({ test_id: "QE-T004-researcher-negatives", mapped_requirement_ids: ["QE-T004", "QE-T074"],
-    lane: "BROWSER_DOMAIN_REAL", status: "PASS", actor_roles: ["USER"], provider_mode: "OFF",
+    lane: "DOMAIN_API_REAL", status: "PASS", actor_roles: ["USER"], provider_mode: "OFF",
     assertions, network: [] });
   await context.close();
 });
@@ -68,7 +68,7 @@ test("outsider cannot read the admin's session; the admin can", async ({ browser
   expect(own.status()).toBe(200);
   expect(foreign.status()).toBe(404);
   writeReceipt({ test_id: "QE-T004-outsider-session", mapped_requirement_ids: ["QE-T004", "QE-T073"],
-    lane: "BROWSER_DOMAIN_REAL", status: "PASS", actor_roles: ["ADMIN", "USER"], provider_mode: "OFF",
+    lane: "DOMAIN_API_REAL", status: "PASS", actor_roles: ["ADMIN", "USER"], provider_mode: "OFF",
     assertions, network: [] });
   await admin.close();
   await outsider.close();

@@ -128,7 +128,7 @@ import { NOT_MODIFIED } from "../api/aiNativeClient";
 import { authoringApi } from "../api/authoringClient";
 import { experimentsApi } from "../api/experimentsClient";
 import type { VerifyEntryState } from "../routes";
-import { isTransit, useIntentKeys } from "../state/drafts";
+import { isTransit, registeredDraftOf /* S12-P9 (DX-338) */, useIntentKeys } from "../state/drafts";
 import { PROBE_NOT_OFFERED, PROBE_PREPARING } from "../state/writeIndicator";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 // end S5-A1
@@ -422,7 +422,7 @@ export function WriteIndicator() {
   const probeKeys = useIntentKeys();
   const probeInFlight = useRef(false);
   const [probing, setProbing] = useState(false);
-  const probeRegistration = pathA.draft?.registration.state === "DRAFT" ? pathA.draft.registration.registration_id : null;
+  const probeRegistration = registeredDraftOf(pathA.draft)?.registration.registration_id ?? null; // S12-P9 (DX-338): never the parent's registration
   const probeAffordance = findAffordance(snapshot?.available_actions ?? [], "experiments.prepare");
   const probeReason: string | null =
     probeRegistration === null || sessionId === null
@@ -1158,7 +1158,7 @@ export function WriteIndicator() {
     if (row !== null && !row.enabled) return { reason: reasonText(row.reason_code), kind: reasonKindOf(row.reason_code) };
     return precondition === null ? null : { reason: precondition, kind: "PRECONDITION" };
   };
-  const registeredDraft = pathA.draft?.registration.state === "DRAFT" ? pathA.draft : null;
+  const registeredDraft = registeredDraftOf(pathA.draft); // S12-P9 (DX-338)
   const verifyBinding = registeredDraft && registeredDraft.alpha_id && registeredDraft.registration.alpha_version_id ? { alpha_id: registeredDraft.alpha_id, alpha_version_id: registeredDraft.registration.alpha_version_id } : null;
   const newRunGate = navigationState(snapshot?.available_actions, "new_run");
   const verifyGate: { reason: string; kind: DisabledKind } | null =

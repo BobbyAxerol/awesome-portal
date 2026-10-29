@@ -3629,6 +3629,8 @@ export interface components {
                 /** @enum {unknown} */
                 state: "NOT_REGISTERED" | "DRAFT";
                 alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"] | null;
+                /** @description S12-P9 (DX-338): true only for the draft that registered these bytes (the DX-118 lock); another draft with the same bytes reads DRAFT and stays editable. Optional for older producers. */
+                locked?: boolean;
             };
         };
         /** @description S4-B1 (DX-122; semantics owned by S4-B2): the TARGET preview of the session's draft. */
@@ -3836,6 +3838,8 @@ export interface components {
             state: "NOT_REGISTERED" | "DRAFT";
             alpha_version_id: components["schemas"]["AiNativeAlphaVersionId"] | null;
             registration_id: components["schemas"]["AiNativeRegistrationId"] | null;
+            /** @description S12-P9 (DX-338): true only for the draft that registered these bytes (the DX-118 lock); another draft with the same bytes reads DRAFT and stays editable. Optional for older producers. */
+            locked?: boolean;
         };
         /** @description DX-112: a workspace draft (container) with its head revision; readable by workspace members, writable by its owner (V1). */
         AiNativeDraft: {
