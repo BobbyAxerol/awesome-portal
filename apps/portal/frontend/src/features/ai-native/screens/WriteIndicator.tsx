@@ -46,7 +46,7 @@ import { analysisApi, analysisDetails } from "../api/analysisClient";
 import { newClientKey } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
-import type { AiNativeAnalysis, AiNativeMarketBinding, AiNativeUtcRange, ContextRef } from "../api/types";
+import type { AiNativeAnalysis, AiNativeMarketBinding, AiNativeMarketTimeframe, AiNativeUtcRange, ContextRef } from "../api/types";
 import type { ChartScene, ChartSelection } from "../chart/chartScene"; // S4-A1
 import { applyPresentation, buildScene, inspectAt, withCursor, withSelection } from "../chart/scene"; // S4-A1
 import { svgChartAdapter } from "../chart/SvgChartRenderer"; // S4-A1
@@ -115,7 +115,7 @@ import {
 import { AnalysisCard, ApprovalCard, EnforcementList, startCounterexamples, type AnalysisCardContext } from "./AnalysisCard";
 import { EvidenceSourceNotice } from "./EvidenceCard";
 import { closedReason, SessionInteractionCard } from "./InteractionCard";
-import { MarketResolver } from "./MarketResolver";
+import { MarketResolver, TIMEFRAMES } from "./MarketResolver";
 import { ReceiptCard } from "./ReceiptCard";
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, START_OPENS, START_PRECONDITIONS, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
@@ -129,7 +129,7 @@ import { authoringApi } from "../api/authoringClient";
 import { experimentsApi } from "../api/experimentsClient";
 import type { VerifyEntryState } from "../routes";
 import { isTransit, registeredDraftOf /* S12-P9 (DX-338) */, useIntentKeys } from "../state/drafts";
-import { PROBE_NOT_OFFERED, PROBE_PREPARING } from "../state/writeIndicator";
+import { PROBE_NOT_OFFERED, PROBE_PREPARING, timeframeResolveRequest /* S12-P10 */ } from "../state/writeIndicator";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 // end S5-A1
 
@@ -204,6 +204,11 @@ export function WriteIndicator() {
   const [resolverOpen, setResolverOpen] = useState(false);
   const [pinPending, setPinPending] = useState(false);
   const [pinRefusal, setPinRefusal] = useState<AiNativeRefusal | null>(null);
+  // S12-P10 (QF-SH-27): the chart's Timeframe switch — its resolve in flight, its refusal, whether its pin was refused.
+  const [timeframePending, setTimeframePending] = useState(false);
+  const [timeframeRefusal, setTimeframeRefusal] = useState<AiNativeRefusal | null>(null);
+  const [timeframePinRefused, setTimeframePinRefused] = useState(false);
+  const timeframeKeys = useRef(new Map<string, string>());
   const [formOpen, setFormOpen] = useState(false);
   /* PV7 F-04: the card whose `Open code` opened focus chat (null: every card, the header Expand). */
   const [codeFor, setCodeFor] = useState<string | null>(null);
@@ -299,12 +304,34 @@ export function WriteIndicator() {
       if (sessionId === null) {
         /* No session yet: the binding travels as the first Send's initial context (a request input). */
         workspace.setPendingMarketRef(next.binding_ref);
-        return;
+        return true;
       }
-      await patchPins(marketPinPatch(pins, next.binding_ref));
+      return patchPins(marketPinPatch(pins, next.binding_ref)); // S12-P10: the Timeframe switch reads whether the pin landed
     },
     [actor, client, patchPins, pins, sessionId, workspace, workspaceKey],
   );
+
+  // S12-P10 (A2 §9.9, QF-SH-27): Timeframe = the pinned binding resolved at another timeframe (`POST market-context/resolve`),
+  // then pinned as MARKET through `onResolved` (context.update; the selected range of the old binding is unpinned with it).
+  // Gated by the session's context.update affordance; one idempotency key per binding and pick, so a resend replays.
+  const timeframeState: ActionState = sessionId === null ? { enabled: true, reason: null, detail: null, kind: null } : actionState(contextAffordance, "context.update is not offered in this session");
+  const switchTimeframe = async (timeframe: AiNativeMarketTimeframe) => {
+    if (binding === null || !timeframeState.enabled) return;
+    const slot = `${binding.binding_ref}|${timeframe}`;
+    const key = timeframeKeys.current.get(slot) ?? newClientKey();
+    timeframeKeys.current.set(slot, key);
+    setTimeframeRefusal(null);
+    setTimeframePinRefused(false);
+    setTimeframePending(true);
+    try {
+      const next = await analysisApi.resolve(timeframeResolveRequest(binding, timeframe, key));
+      if (!(await onResolved(next))) setTimeframePinRefused(true);
+    } catch (error) {
+      setTimeframeRefusal(toAiNativeRefusal(error));
+    } finally {
+      setTimeframePending(false);
+    }
+  };
 
   const askRange = async () => {
     if (draftRange === null || bindingRef === null) return;
@@ -648,6 +675,18 @@ export function WriteIndicator() {
         {svgChartAdapter.render(scene, {
           onCursor: (index) => setScene((current) => (current ? withCursor(current, index) : current)),
           onBrush,
+          timeframe: {
+            kind: "SWITCH",
+            current: binding.timeframe,
+            options: TIMEFRAMES,
+            state: timeframeState,
+            pending: timeframePending || pinPending,
+            refusal: timeframeRefusal ?? (timeframePinRefused ? pinRefusal : null),
+            onSwitch: (next) => {
+              const pick = TIMEFRAMES.find((option) => option === next);
+              if (pick) void switchTimeframe(pick);
+            },
+          },
           onLegendAction: (layerId, action) => {
             if (action === "remove") setRemovedLayers((ids) => (ids.includes(layerId) ? ids : [...ids, layerId]));
             else if (action === "hide" || action === "show") setScene((current) => (current ? applyPresentation(current, { op: "SET_HIDDEN", layer_id: layerId, hidden: action === "hide" }) : current));

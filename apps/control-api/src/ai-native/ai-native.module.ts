@@ -261,6 +261,7 @@ import { AiNativeBatchRunnerRepository } from "./experiments/dispatch/runner.rep
 import { AI_NATIVE_BATCH_RUNNER_STORE } from "./experiments/dispatch/runner.store";
 import { AiNativeLoopSummaryController } from "./loop/loop-summary.controller";
 import { AiNativeLoopSummaryService } from "./loop/loop-summary.service";
+import { AiNativeRuntimeSwitch } from "./runtime-switch";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -300,6 +301,8 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
+  /* S12-P10 (F12, DX-344): the no-restart off switch the gate, the background passes and the event streams read. */
+  AiNativeRuntimeSwitch,
   AiNativeClock,
   AiNativeEventsFanout,
   AiNativeSessionRepository,

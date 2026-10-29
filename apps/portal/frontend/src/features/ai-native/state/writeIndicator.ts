@@ -41,6 +41,8 @@ import type {
   AiNativeEpisodePredicate,
   AiNativeExposure,
   AiNativeMarketBinding,
+  AiNativeMarketResolveRequest, // S12-P10
+  AiNativeMarketTimeframe, // S12-P10
   AiNativeObservationCreateRequest,
   AiNativePlotSpecRow,
   AiNativePredicateOp,
@@ -217,6 +219,26 @@ export function marketPinPatch(pins: readonly ContextRef[], bindingRef: string):
     unpin: pins.filter((pin) => (pin.ref_kind === "MARKET" && pin.ref !== bindingRef) || isRangePin(pin)),
   };
 }
+
+// S12-P10 (A2 §9.9, QF-SH-27)
+/**
+ * The pinned binding at another timeframe, as a resolve request: its own source, venue or dataset, symbol, UTC range,
+ * cutoff and label — only the timeframe is the reader's pick. Nothing is invented; the server answers or refuses.
+ */
+export function timeframeResolveRequest(binding: AiNativeMarketBinding, timeframe: AiNativeMarketTimeframe, idempotencyKey: string): AiNativeMarketResolveRequest {
+  return {
+    source_kind: binding.source_kind,
+    ...(binding.venue !== null ? { venue: binding.venue } : {}),
+    ...(binding.dataset_id !== null ? { dataset_id: binding.dataset_id } : {}),
+    symbol: binding.symbol,
+    timeframe,
+    range: { start_inclusive_utc_ms: binding.range.start_inclusive_utc_ms, end_exclusive_utc_ms: binding.range.end_exclusive_utc_ms },
+    ...(binding.cutoff_utc_ms !== null ? { cutoff_utc_ms: binding.cutoff_utc_ms } : {}),
+    ...(binding.selection_label !== null ? { selection_label: binding.selection_label } : {}),
+    idempotency_key: idempotencyKey,
+  };
+}
+// end S12-P10
 
 /** Pin (or clear, with `null`) the asked range of the pinned binding. */
 export function rangePinPatch(pins: readonly ContextRef[], next: ContextRef | null): { pin: ContextRef[]; unpin: ContextRef[] } | null {

@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt, type NetworkLog } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, writeReceipt, type NetworkLog } from "./cell";
 
 const NONCE = `${Date.now().toString(36)}`;
 const VERSION = `1.0.${Number.parseInt(NONCE, 36) % 100000}`;
@@ -23,7 +23,7 @@ const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), ".."
 /** The template bytes with this pass's version and nonce, optionally with the controlled contract error (fast low > high). */
 function source(broken: boolean): string {
   const fast = broken ? '"fast": {"kind": "int_range", "low": 30, "high": 20, "step": 1},' : '"fast": {"kind": "int_range", "low": 5, "high": 20, "step": 1},';
-  return TEMPLATE
+  return unitWeight(TEMPLATE)
     .replace('"version": "1.0.0"', `"version": "${VERSION}"`)
     .replace('"fast": {"kind": "int_range", "low": 5, "high": 20, "step": 1},', fast)
     .replace('"""Minimal valid imported alpha', `"""QE-J03 ${NONCE} · minimal valid imported alpha`);

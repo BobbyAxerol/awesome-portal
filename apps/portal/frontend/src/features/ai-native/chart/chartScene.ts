@@ -27,6 +27,9 @@
 
 import type { ReactNode } from "react";
 
+import type { AiNativeRefusal } from "../api/aiNativeRefusal"; // S12-P10
+import type { ActionState } from "../shell/ActionButton"; // S12-P10
+
 export type ChartPaneUnit = "price" | "ratio" | "notional";
 export type ChartLayerKind = "MARKET_BARS" | "TARGET_PREVIEW" | "STUDY_SERIES" | "ANNOTATION";
 export type ChartDisplayStatus = "CURRENT" | "RUNNING_LAST_GOOD" | "STALE" | "FAILED" | "NOT_COMPUTED";
@@ -157,10 +160,30 @@ export type ChartPresentationPatch =
 /** Legend buttons (spec 02 §8.4 `hide` `inputs` `remove from chart`; `show` undoes `hide`). */
 export type ChartLegendAction = "hide" | "show" | "inputs" | "remove";
 
+// S12-P10 (A2 §9.9, QF-SH-27): the view bar's timeframe control. Another timeframe is another market binding, so a
+// switch is the screen's own writes (resolve, then the MARKET pin through context.update); the renderer shows the
+// server's timeframe, the gate, the pending state and the refusal verbatim — never the choice as if it were applied.
+export type ChartTimeframe =
+  | {
+      kind: "SWITCH";
+      /** The timeframe of the binding the chart draws (server truth). */
+      current: string;
+      options: readonly string[];
+      /** The gate of the write (the session's context.update affordance, or open before a session). */
+      state: ActionState;
+      pending: boolean;
+      /** The refusal of the last switch, printed verbatim (code, words, server detail, request id). */
+      refusal: Pick<AiNativeRefusal, "code" | "message" | "detail" | "requestId"> | null;
+      onSwitch(timeframe: string): void;
+    }
+  | { kind: "ABSENT"; current: string | null; reason: string };
+
 export interface ChartHandlers {
   onCursor(index: number | null): void;
   onBrush(range: ChartSelection): void;
   onLegendAction(layer_id: string, action: ChartLegendAction): void;
+  /** S12-P10: absent → the typed absence `TIMEFRAME_SET_ON_02` (the screen offers no switch). */
+  timeframe?: ChartTimeframe;
 }
 
 export interface ChartAdapter {

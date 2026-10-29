@@ -55,6 +55,7 @@ import type { ControlApiConfig } from "../../../config";
 import { CONTROL_API_CONFIG } from "../../../tokens";
 import { AiNativeError } from "../../ai-native.error";
 import { AiNativeClock } from "../../clock";
+import { AiNativeRuntimeSwitch } from "../../runtime-switch";
 import { newAiNativeId } from "../../ids";
 import { readContinuation } from "../continuation.read";
 import type { AiNativeBatchContinuation, AiNativeBatchRunnerStatus } from "../experiments.contract";
@@ -106,6 +107,8 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
     @Inject(AiNativeDispatchRemainingService) private readonly remaining: Pick<AiNativeDispatchRemainingService, "dispatchRemaining">,
     @Inject(AiNativeDispatcherService) private readonly dispatcher: Pick<AiNativeDispatcherService, "missingDependencyFlags" | "admission">,
     @Optional() @Inject(AI_NATIVE_RUNNER_ACTOR_RESOLVER) private readonly actors: AiNativeRunnerActorResolver | null = null,
+    /* S12-P10 (DX-344): the runtime off switch; while off a pass steps nothing and does not heartbeat (presence goes stale, as on a stop). */
+    @Optional() @Inject(AiNativeRuntimeSwitch) private readonly runtime: Pick<AiNativeRuntimeSwitch, "off"> | null = null,
   ) {}
 
   /** Whether this deployment may run the background runner, and why not (fail-closed). */
@@ -164,7 +167,7 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
   }
 
   private async once(): Promise<number> {
-    if (!this.deployment().deployed) return 0;
+    if (!this.deployment().deployed || this.runtime?.off()) return 0;
     await this.store.heartbeat(this.runnerId, this.clock.now());
     const candidates = await this.store.candidates(this.clock.now(), RUNNER_PASS_LIMIT);
     let stepped = 0;
@@ -227,6 +230,8 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
       if (error.code === "DISPATCH_PACING_ACTIVE") return { outcome: "DEFERRED", reasonCode: "DISPATCH_PACING_ACTIVE", nodeId };
       if (error.status === 404 || error.status === 403) return { outcome: "ACTOR_INELIGIBLE", reasonCode: "ACTOR_NOT_MEMBER", nodeId };
       if (error.code === "CONTROL_NOT_APPLICABLE" || error.code === "NOTHING_TO_DISPATCH") return { outcome: "HELD", reasonCode: error.code, nodeId };
+      // S12-P10 (recheck LOW-5): a 5xx is transient (authority or database unavailable for a moment): retried on the next tick, not backed off 60 s.
+      if (error.status >= 500) return { outcome: "DEFERRED", reasonCode: error.code, nodeId };
       return { outcome: "REFUSED", reasonCode: error.code, nodeId };
     }
   }

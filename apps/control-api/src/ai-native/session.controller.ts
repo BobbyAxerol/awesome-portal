@@ -66,6 +66,7 @@ import {
   AiNativeUsageGetV1RequestSchema,
 } from "./session.contract";
 import { AiNativeSessionService, boundWorkspaceId } from "./session.service";
+import { AiNativeRuntimeSwitch } from "./runtime-switch";
 // S7-B2 (DX-219): attempt context facts on the usage read.
 import { AiNativeContextService } from "./context/context.service";
 
@@ -101,6 +102,8 @@ export class AiNativeSessionController {
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
     /** S7-B2 (DX-219): absent, or its flag off → the ANX-01 usage body. */
     @Optional() @Inject(AiNativeContextService) private readonly contexts: AiNativeContextService | null = null,
+    /* S12-P10 (DX-344): an open stream ends when the runtime off switch is set, as a restart would end it; the reconnect meets the 404. */
+    @Optional() @Inject(AiNativeRuntimeSwitch) private readonly runtime: Pick<AiNativeRuntimeSwitch, "off"> | null = null,
   ) {}
 
   @Get("sessions")
@@ -343,6 +346,11 @@ export class AiNativeSessionController {
       heartbeat.unref();
       monitor = setInterval(() => {
         if (closed || checking) return;
+        if (this.runtime?.off()) {
+          reply.raw.end();
+          end();
+          return;
+        }
         checking = true;
         void Promise.all([
           this.auth.sessions.isActiveLease(request.portalSession.sessionId, request.portalSession.userId, request.portalSession.sessionVersion, new Date()),

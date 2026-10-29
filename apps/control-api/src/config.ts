@@ -377,6 +377,9 @@ const EnvSchema = z.object({
   // NATIVE (default) = the native adapter module's registration (none → typed PROVIDER_ADAPTER_NOT_REGISTERED); TEST_ADAPTER = the scripted
   // test adapter (inference replaced, no egress; boot-refused without the adapter flag, in paper / live and with an egress policy set).
   AI_NATIVE_PROVIDER_ADAPTER_MODE: z.enum(["NATIVE", "TEST_ADAPTER"]).default("NATIVE"),
+  // S12-P10 (F12, DX-344): the no-restart off switch: while this absolute path exists, AI Native answers as with the flag off and its
+  // background passes stop; nothing restarts, so a run in flight keeps posting to control-api. Empty = no switch.
+  AI_NATIVE_RUNTIME_OFF_FILE: z.string().max(512).regex(/^(\/[A-Za-z0-9._\/-]+)?$/).default(""),
   // S12-P10 (DX-340): a dev-cell hook of the test adapter only: the first review of a pinned ALPHA whose id starts with this prefix plays the
   // scripted model failure (review_model_error), so the browser lane can drive Retry review. Empty = off; boot-refused outside TEST_ADAPTER.
   AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: z.string().regex(/^([a-z0-9][a-z0-9-]{0,39})?$/).default(""),

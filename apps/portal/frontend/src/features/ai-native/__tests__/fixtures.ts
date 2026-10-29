@@ -2265,7 +2265,7 @@ export const S7_REGISTERED = "av_a_memory_1_2_0";
 export type S7View = "pending" | "available" | "recover" | "stale" | "not-requested" | "probe" | "no-experiment";
 
 /** The S7 snapshot rows as B1's memory axis builds them (`memory.axis.ts`), with the reasons a view needs. */
-export function s7Actions(options: { review?: ActionReasonCode; registered?: string | null; decision?: string | null; prepare?: boolean } = {}): ActionAffordance[] {
+export function s7Actions(options: { review?: ActionReasonCode; registered?: string | null; decision?: string | null; prepare?: boolean; assessment?: ActionReasonCode | null } = {}): ActionAffordance[] {
   const row = (action_id: ActionAffordance["action_id"], reason: ActionReasonCode, target: string | null, patch: Partial<ActionAffordance> = {}) =>
     affordance({ action_id, target_ref: target, enabled: reason === "AI_NATIVE_REASON_NONE", reason_code: reason, effect_class: "PROPOSE_CHANGE", ...patch });
   const review = options.review ?? "AI_NATIVE_REASON_NONE";
@@ -2276,6 +2276,8 @@ export function s7Actions(options: { review?: ActionReasonCode; registered?: str
     row("reviews.request", review, "xpt_i2y4daxjdm6jvxbaik3o", { effect_class: "ANALYZE_BOUNDED", cost_summary: "one model turn · no QuantBT run" }),
     row("observations.create", "AI_NATIVE_REASON_NONE", S7_ALPHA),
     row("decisions.create", "AI_NATIVE_REASON_NONE", S7_ALPHA),
+    // S12-P10 (A2 §9.8): the person's assessment row; `assessment: null` leaves it out (an older server).
+    ...(options.assessment === null ? [] : [row("assessments.create", options.assessment ?? "AI_NATIVE_REASON_NONE", S7_ALPHA)]),
     row("decisions.accept", options.decision ? "AI_NATIVE_REASON_NONE" : "AI_NATIVE_REASON_DECISION_NOT_PROPOSED", options.decision ?? null, { effect_class: "ACCEPT_DECISION", approval_requirement: "CONFIRMATION" }),
     row("decisions.reject", options.decision ? "AI_NATIVE_REASON_NONE" : "AI_NATIVE_REASON_DECISION_NOT_PROPOSED", options.decision ?? null, { effect_class: "ACCEPT_DECISION", approval_requirement: "CONFIRMATION" }),
     row("records.retract", "AI_NATIVE_REASON_NONE", null, { effect_class: "APPLY_WORKSPACE", approval_requirement: "CONFIRMATION" }),
@@ -2342,12 +2344,13 @@ export function s7Readout(view: S7View): AiNativeReadout {
 }
 
 /** The B1 profile sample (a STRENGTH with a checked value, a retracted LIMIT) plus the review's assessment and the decision samples. */
-export function s7Profile(extra: { decisions?: S7Decision[]; observations?: S7Observation[] } = {}): AiNativeAlphaProfile {
+export function s7Profile(extra: { decisions?: S7Decision[]; observations?: S7Observation[]; assessments?: AiNativeAssessment[] } = {}): AiNativeAlphaProfile {
   const base = s7Sample<AiNativeAlphaProfile>("profile-retracted-strength", "aiNativeProfileGetV1");
   return {
     ...base,
     observations: [...(extra.observations ?? []), ...base.observations],
     assessments: [
+      ...(extra.assessments ?? []), // S12-P10
       assessment({ record_id: S7_ASSESSMENT, workspace_id: base.workspace_id, alpha_id: S7_ALPHA, rivals: ["entry filter not varied"], observation_ids: ["obs_xgs25vkchk2i4ml4unpd"], author: { actor_user_id: S7_ACTOR, source: "AGENT" } }),
     ],
     decisions: extra.decisions ?? [],
@@ -2362,7 +2365,7 @@ export function s7Attempt(state: AiNativeReviewState, reviewId: string): AiNativ
 }
 
 /** One S7 view: the S2 `available` session (run + receipts) bound to the memory alpha, the S7 rows, the readout and the profile. */
-export function s7Fixture(view: S7View, options: { review?: ActionReasonCode; registered?: string | null; profile?: AiNativeAlphaProfile } = {}): ReadFixture & { readout: AiNativeReadout } {
+export function s7Fixture(view: S7View, options: { review?: ActionReasonCode; registered?: string | null; profile?: AiNativeAlphaProfile; assessment?: ActionReasonCode | null } = {}): ReadFixture & { readout: AiNativeReadout } {
   const base = readFixture("available");
   const readout = s7Readout(view);
   const review = options.review ?? (readout.review.state === "WAITING_EVIDENCE" ? "AI_NATIVE_REASON_EVIDENCE_NOT_READY" : "AI_NATIVE_REASON_NONE");
@@ -2372,7 +2375,7 @@ export function s7Fixture(view: S7View, options: { review?: ActionReasonCode; re
       ...base.snapshot,
       context: { ...base.snapshot.context, pinned_refs: [{ ref_kind: "RUN", ref: RUN_A }, { ref_kind: "ALPHA", ref: S7_ALPHA }] },
       axes: { ...base.snapshot.axes, review: readout.review.state },
-      available_actions: s7Actions({ review, registered: options.registered }),
+      available_actions: s7Actions({ review, registered: options.registered, assessment: options.assessment }),
       ...(view === "recover" ? { pending_attention: [{ kind: "PROVIDER_FAILED", ref: AGENT_TRN }] } : {}),
     }),
     profile: options.profile ?? s7Profile(),

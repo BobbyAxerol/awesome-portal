@@ -1,22 +1,24 @@
 /**
- * QE-J12 · flag-off / re-enable and compatibility (A2 §10) on the cell. A
- * probe is admitted through 04, then FEATURE_AI_NATIVE is turned off by the
- * runbook path (cell env + recreate control-api): the module answers 404,
- * manual Research keeps working, the admitted run is left to the Research
- * owner's lifecycle (never resubmitted by AI Native), and no AI Native job,
- * outbox row or egress moves while the flag is off. Re-enabled, every session, draft and receipt is still
- * there. The BR-110 backup / restore drill runs beside it (br110 receipt,
- * scripted). Lane BROWSER_QUANTBT_REAL.
+ * QE-J12 · off / re-enable and compatibility (A2 §10) on the cell. A probe is
+ * admitted through 04, then AI Native is turned off by the no-restart runtime
+ * switch (S12-P10, DX-344: `cell.sh ai-native off`, control-api keeps
+ * running): the module answers 404, manual Research keeps working, the
+ * admitted run continues under the Research owner and completes (never
+ * resubmitted by AI Native), and no AI Native job, outbox row or egress moves
+ * while it is off. Re-enabled, every session, draft and receipt is still
+ * there. The env flag path (`FEATURE_AI_NATIVE`, recreate control-api) is the
+ * QE-J01 OFF pass; it aborts a run in flight (F12), so the runbook drains
+ * first. The BR-110 drill runs beside it (scripted). Lane BROWSER_QUANTBT_REAL.
  */
 import { execFile } from "node:child_process";
-import { readFileSync, renameSync, writeFileSync, chmodSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext } from "@playwright/test";
 
-import { HOME, ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -24,7 +26,6 @@ const VERSION = `1.5.${Number.parseInt(NONCE, 36) % 100000}`;
 const ALPHA_ID = `qe-j12-${NONCE}`;
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..");
 const CELL_SH = join(REPO, "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
-const ENV_FILE = join(HOME, "cell.env");
 const TEMPLATE = readFileSync(join(REPO, "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
 const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" };
 const WINDOWS = { is: { start: "2026-05-01T00:00:00Z", end_exclusive: "2026-05-15T00:00:00Z" }, oos: { start: "2026-05-15T00:00:00Z", end_exclusive: "2026-05-29T00:00:00Z" }, holdout: { start: "2026-05-29T00:00:00Z", end_exclusive: "2026-06-01T00:00:00Z" } };
@@ -32,22 +33,17 @@ const run = promisify(execFile);
 
 test.setTimeout(40 * 60_000);
 
-/** Runbook flag path on the dev cell: rewrite one line of the owner-only env file, recreate control-api, wait until it answers. */
-async function setFlag(context: BrowserContext, on: boolean): Promise<number> {
+/** The no-restart runtime switch (DX-344): create / remove the off file in control-api, then wait until the module answers accordingly. */
+async function setRuntime(context: BrowserContext, on: boolean): Promise<number> {
   const started = Date.now();
-  const text = readFileSync(ENV_FILE, "utf8");
-  expect(text).toMatch(/^FEATURE_AI_NATIVE=(true|false)$/m);
-  writeFileSync(`${ENV_FILE}.j12`, text.replace(/^FEATURE_AI_NATIVE=(true|false)$/m, `FEATURE_AI_NATIVE=${on}`), { mode: 0o600 });
-  chmodSync(`${ENV_FILE}.j12`, 0o600);
-  renameSync(`${ENV_FILE}.j12`, ENV_FILE);
-  await run("bash", [CELL_SH, "compose", "up", "-d", "--no-deps", "control-api"], { timeout: 300_000 });
+  await run("bash", [CELL_SH, "ai-native", on ? "on" : "off"], { timeout: 120_000 });
   for (;;) {
     const answer = await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=1`).catch(() => null);
     if (answer?.status() === 200) {
       const module = await context.request.get(`${API}/sessions?limit=1`);
       if (module.status() === (on ? 200 : 404)) return Date.now() - started;
     }
-    if (Date.now() - started > 300_000) throw new Error("control-api did not come back");
+    if (Date.now() - started > 120_000) throw new Error("the module did not follow the runtime switch");
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
 }
@@ -64,7 +60,7 @@ async function movement(): Promise<Record<string, number>> {
   return Object.fromEntries((await sql(query)).split("\n").filter(Boolean).map((line) => { const [k, v] = line.split("="); return [k!, Number(v)]; }));
 }
 
-test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to its owner, nothing moves; re-enabled → data intact", async ({ browser }) => {
+test("QE-J12: runtime off → 404, manual Research unchanged, admitted run completes under its owner, nothing moves; re-enabled → data intact", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -80,7 +76,7 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
   const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
   const made = await (await context.request.post(`${API}/drafts`, { headers: h, data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: `j12-draft-${NONCE}` } })).json();
   const saved = await (await context.request.post(`${API}/drafts/${made.draft_id}/revisions`, { headers: h,
-    data: { expected_head_revision_id: made.head.revision_id, source_text: TEMPLATE.replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-J12 ${NONCE} · minimal valid imported alpha`), idempotency_key: `j12-save-${NONCE}` } })).json();
+    data: { expected_head_revision_id: made.head.revision_id, source_text: unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-J12 ${NONCE} · minimal valid imported alpha`), idempotency_key: `j12-save-${NONCE}` } })).json();
   const validation = await (await context.request.post(`${API}/authoring/validations`, { headers: h,
     data: { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: `j12-check-${NONCE}` } })).json();
   const registration = await (await context.request.post(`${API}/authoring/registrations`, { headers: h,
@@ -103,8 +99,9 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
   assertions.push(`before: session ${sessionId}, draft ${made.draft_id}, probe admitted through 04 → ${runId}; AI Native rows ${JSON.stringify(ownedBefore)}; Run Library page ${libraryBefore.length}`);
 
   try {
-    /* Flag off by the runbook path. */
-    const offMs = await setFlag(context, false);
+    /* Off by the runtime switch: control-api keeps running, so the admitted run keeps posting progress. */
+    const offMs = await setRuntime(context, false);
+    const restartsBefore = (await run("bash", [CELL_SH, "compose", "ps", "--format", "{{.Name}} {{.RunningFor}}", "control-api"])).stdout.trim();
     const moved0 = await movement();
     const off = await context.request.get(`${API}/sessions/${sessionId}/snapshot`);
     expect(off.status()).toBe(404);
@@ -115,13 +112,15 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
     await expect(page.locator("main")).toBeVisible();
     const libraryOff = ((await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).json()).items as { run_id: string }[]).map((item) => item.run_id);
     expect(libraryOff).toEqual(expect.arrayContaining(libraryBefore));
-    /* The admitted run belongs to Research: AI Native neither touches nor resubmits it; the Research owner decides its terminal state. */
+    /* The admitted run belongs to Research: AI Native neither touches nor resubmits it; with no restart it runs to completion (A2 J12 Pass line). */
     let status = "";
     await expect.poll(async () => {
       const page1 = await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).json();
       status = ((page1.items as { run_id: string; status?: string }[]).find((item) => item.run_id === runId)?.status ?? "") as string;
       return status;
     }, { timeout: 15 * 60_000, intervals: [5_000] }).toMatch(/^(COMPLETED|FAILED|CANCELLED|REJECTED)$/);
+    expect(status, `admitted ${runId} under the Research owner while AI Native was off`).toBe("COMPLETED");
+    const restartsAfter = (await run("bash", [CELL_SH, "compose", "ps", "--format", "{{.Name}} {{.RunningFor}}", "control-api"])).stdout.trim();
     const moved1 = await movement();
     expect(moved1).toEqual(moved0);
     const events = (await sql(`SELECT count(*) || '/' || max(event_type) FILTER (WHERE source_sequence = (SELECT max(source_sequence) FROM research.run_progress_events WHERE run_id = '${runId}')) FROM research.run_progress_events WHERE run_id = '${runId}'`));
@@ -130,10 +129,10 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
       .filter((item) => item.binding?.alpha_id === ALPHA_ID).map((item) => item.run_id);
     expect(libraryRuns).toEqual([runId]);
     const attempts = `${libraryRuns.length} (${libraryRuns.join(", ")})`;
-    assertions.push(`flag OFF (env + recreate control-api, ${Math.round(offMs / 1000)} s): AI Native snapshot 404; 01 reads "${offText}"; /research/quantbt loads; Run Library still lists every earlier run; admitted ${runId} reached ${status} under the Research owner while AI Native was off (progress events count/last ${events}; Run Library runs of ${ALPHA_ID}: ${attempts}, not resubmitted); AI Native rows unchanged while off (${JSON.stringify(moved1)})`);
+    assertions.push(`runtime OFF (cell.sh ai-native off, no restart: control-api "${restartsBefore}" → "${restartsAfter}", ${Math.round(offMs / 1000)} s): AI Native snapshot 404; 01 reads "${offText}"; /research/quantbt loads; Run Library still lists every earlier run; admitted ${runId} reached ${status} under the Research owner while AI Native was off (progress events count/last ${events}; Run Library runs of ${ALPHA_ID}: ${attempts}, not resubmitted); AI Native rows unchanged while off (${JSON.stringify(moved1)})`);
   } finally {
-    const onMs = await setFlag(context, true);
-    assertions.push(`flag ON again (${Math.round(onMs / 1000)} s)`);
+    const onMs = await setRuntime(context, true);
+    assertions.push(`runtime ON again (${Math.round(onMs / 1000)} s)`);
   }
 
   /* Re-enabled: everything persisted is still there and readable. */
@@ -151,10 +150,10 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
 
   writeReceipt({ test_id: "QE-J12-flag-off-restore",
     actors: ["cell-admin"],
-    persistence_assertion_refs: ["after the flag returns ON: AI Native rows counted again from the cell DB equal the counts before", "Run Library still lists every earlier run while the flag is OFF"],
+    persistence_assertion_refs: ["after AI Native is back ON: AI Native rows counted again from the cell DB equal the counts before", "Run Library still lists every earlier run while AI Native is OFF", "the admitted run read COMPLETED from the research authority"],
     expected_source_refs: ["AI Native row counts before / after (cell DB)", "GET /quantbt/runs?alpha=… (the admitted run and its owner state)"],
-    blocked_by: "research worker owner · resilience (F12: a run executing at the toggle aborts)", mapped_requirement_ids: ["QE-J12"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    mapped_requirement_ids: ["QE-J12", "QE-T091"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
-    limitation: "the flag is an env var, so the runbook recreates control-api; the QuantBT worker posts run progress to control-api, so a run executing at the toggle aborts on the refused post and the Research owner fails it after its lease (F12, drain before toggling); flag toggled on the dev cell only (owner-only env file, control-api recreated); the BR-110 backup / restore drill is a separate scripted receipt (receipts/br110); producer field-addition compatibility is covered by the contract lane, a native-provider smoke after upgrade is BLOCKED (no native provider)" });
+    limitation: "off = the runtime switch (DX-344, no restart); the env flag FEATURE_AI_NATIVE still needs a control-api restart, which aborts a QuantBT run in flight because the worker posts progress to control-api (F12, Research request filed; the runbook drains before an env toggle); toggled on the dev cell only; the BR-110 backup / restore drill is a separate scripted receipt (receipts/br110); producer field-addition compatibility is covered by the contract lane, a native-provider smoke after upgrade is BLOCKED (no native provider)" });
   await context.close();
 });

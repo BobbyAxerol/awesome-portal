@@ -15,7 +15,12 @@
  * Interaction: hover moves the cursor (`onCursor`); press on one market bar
  * and release on another emits a brush `[start, end)` UTC range with the
  * snapshot ref (`onBrush`), a press and release on the same bar sets the
- * cursor. Keyboard (no tab-order attribute): native buttons `previous bar`, `next bar`,
+ * cursor. S12-P10 (A2 §9.9, QF-SH-27) gesture split: that plain drag on the price
+ * pane stays the brush; Shift+drag on any pane, or a plain drag on a pane with
+ * no brush, pans the visible window (the pressed bar follows the pointer); the
+ * wheel over the plot zooms it around the bar under the pointer (Ctrl/⌘+wheel
+ * when the plot scrolls) and a horizontal wheel pans it. Display state only:
+ * no brush, no read, no pin, no rebuild. Keyboard (no tab-order attribute): native buttons `previous bar`, `next bar`,
  * `clear cursor`, `range from this bar`, `range to this bar`; legend actions
  * are buttons. The plot is `role="img"` with a text alternative naming panes,
  * layers and the cursor bar; the inspector prints values verbatim.
@@ -29,13 +34,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { rangeStartIndex, useOptionalPreferences } from "../state/preferences"; // S12-P4B (QF-BE-12): chart_view preferences
 
 import { FIXTURE_BADGE } from "../state/writeIndicator";
-import type { ChartAdapter, ChartGap, ChartHandlers, ChartLayer, ChartPane, ChartScene } from "./chartScene";
+import type { ChartAdapter, ChartGap, ChartHandlers, ChartLayer, ChartPane, ChartScene, ChartTimeframe } from "./chartScene";
 import { candle, gapWidth, linePath, placement, rangeBand, SLOT, slotAxis, stepPath, valueRuns, valueScale, type SlotAxis } from "./geometry";
 import { Legend } from "./Legend";
 import { brushRange, GAP_TEXT, inspectAt, MARKET_PANE_ID, PREVIEW_LABEL, sceneAxis, sceneInterval, sceneText, WARMUP_TEXT } from "./scene";
 import "./chart.css";
 import { fitPaneHeights } from "./fit"; // S4-A1 F-05a
 import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S9-F12
+import { AbsentAction, reasonWords } from "../shell/ActionButton"; // S12-P10
 
 function allGaps(layers: readonly ChartLayer[]): ChartGap[] {
   const seen = new Map<number, ChartGap>();
@@ -147,6 +153,98 @@ export function parseGoToDate(text: string): number | null {
   return Number.isFinite(at) ? at : null;
 }
 
+// S12-P10 (A2 §9.9, QF-SH-27): pointer pan / zoom of the same visible window the view bar moves (display only).
+/** Wheel travel (px) per zoom or pan step: one mouse notch, or the sum of several small trackpad deltas. */
+export const WHEEL_STEP_PX = 100;
+/** The typed absence of the timeframe control on a screen that offers no switch (03–06 read the session's MARKET pin). */
+export const TIMEFRAME_SET_ON_02 = "set by the session's pinned market binding · switch it on 02 Write indicator";
+
+/**
+ * The window one wheel step leaves: `direction` −1 zooms in, +1 out, around `focus` (an axis position), which keeps
+ * its share of the window. Never below MIN_VIEW_BARS; null = every bar shown.
+ */
+export function wheelWindow(win: { from: number; to: number } | null, count: number, focus: number, direction: -1 | 1): { from: number; to: number } | null {
+  const from0 = win?.from ?? 0;
+  const to0 = win?.to ?? count - 1;
+  const width = to0 - from0 + 1;
+  const next = direction < 0 ? Math.max(MIN_VIEW_BARS, Math.min(width - 1, Math.round(width * 0.8))) : Math.max(width + 1, Math.round(width * 1.25));
+  if (next >= count) return null;
+  if (next === width) return win;
+  const at = Math.min(Math.max(focus, from0), to0);
+  const share = width > 1 ? (at - from0) / (width - 1) : 0.5;
+  const from = Math.max(0, Math.min(count - next, Math.round(at - share * (next - 1))));
+  return { from, to: from + next - 1 };
+}
+
+/** The window moved by `delta` whole bars (positive = later), stopped at both edges. */
+export function panWindow(win: { from: number; to: number }, count: number, delta: number): { from: number; to: number } {
+  const width = win.to - win.from + 1;
+  const from = Math.max(0, Math.min(count - width, win.from + delta));
+  return { from, to: from + width - 1 };
+}
+
+/** S12-P10: the view bar's timeframe control — the server's timeframe, the write's gate, pending and the refusal verbatim. */
+function TimeframeControl({ control }: { control: ChartTimeframe | undefined }) {
+  const reasonId = useId();
+  /* The reader's pick, tied to the timeframe it was picked against: once the server's binding changes, the pick is spent. */
+  const [choice, setChoice] = useState<{ against: string; value: string } | null>(null);
+  if (control === undefined || control.kind === "ABSENT") {
+    return (
+      <span className="an-cs-timeframe" role="group" aria-label="Timeframe" data-chart-timeframe={control?.current ?? undefined} data-timeframe-absent>
+        {control?.current ? <span className="mono">{control.current}</span> : null}
+        <AbsentAction label="Timeframe" reason={control?.reason ?? TIMEFRAME_SET_ON_02} kind="PRECONDITION" variant="quiet" />
+      </span>
+    );
+  }
+  const value = choice !== null && choice.against === control.current ? choice.value : control.current;
+  const options = control.options.includes(control.current) ? control.options : [control.current, ...control.options];
+  const gate = control.state.enabled ? null : control.state.reason;
+  const gateKind = control.state.kind ?? "NOT_ENABLED";
+  const refusal = control.refusal;
+  return (
+    <span className="an-cs-timeframe" role="group" aria-label="Timeframe" data-chart-timeframe={control.current}>
+      <label>
+        <span className="an-sr">Timeframe</span>
+        <select className="mono" aria-label="Timeframe" value={value} onChange={(event) => setChoice({ against: control.current, value: event.target.value })}>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="an-btn quiet mono"
+        disabled={gate !== null || control.pending || value === control.current}
+        aria-busy={control.pending || undefined}
+        aria-describedby={gate !== null ? reasonId : undefined}
+        title={
+          control.pending
+            ? LOCAL_DISABLED_REASON.pending
+            : value === control.current
+              ? `the chart shows ${control.current} · pick another timeframe`
+              : `market-context/resolve at ${value} · same source, symbol and UTC range · then pinned as MARKET (context.update) · the selected range of ${control.current} is unpinned`
+        }
+        onClick={() => control.onSwitch(value)}
+      >
+        Switch timeframe
+      </button>
+      {gate !== null ? (
+        <span id={reasonId} className="an-reason mono" data-reason data-reason-kind={gateKind}>
+          Switch timeframe · {reasonWords(gate, gateKind)}
+        </span>
+      ) : null}
+      {refusal ? (
+        <span className="an-reason mono" role="alert" data-timeframe-refusal={refusal.code ?? ""}>
+          {`not switched · ${[refusal.code, refusal.message, refusal.detail, refusal.requestId ? `request_id ${refusal.requestId}` : null].filter((part): part is string => Boolean(part)).join(" · ")}`}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+// end S12-P10
+
 interface PaneProps {
   pane: ChartPane;
   layers: ChartLayer[];
@@ -160,8 +258,9 @@ interface PaneProps {
   /** S12-P4A: every axis anchor (global positions); `anchors` holds the visible ones only. */
   allAnchors: number[];
   onEnter: (position: number) => void;
-  onDown: (position: number) => void;
-  onUp: (position: number) => void;
+  /** S12-P10: `pan` = Shift held, or a pane with no brush. */
+  onDown: (position: number, pan: boolean) => void;
+  onUp: (position: number, market: boolean) => void;
   /** S4-A1 F-05a: the fitted height of this pane (null = the scene's nominal height). */
   fitHeight: number | null;
   /** S12-P4A (QF-SH-27): the market pane's display scale (placement only; printed values stay verbatim). */
@@ -286,8 +385,13 @@ function Pane({ pane, layers, scene, axis, gaps, hatchId, positions, anchors, al
               height={height}
               data-hit={position}
               onMouseEnter={() => onEnter(position)}
-              onMouseDown={market ? () => onDown(position) : undefined}
-              onMouseUp={market ? () => onUp(position) : () => onEnter(position)}
+              onMouseDown={(event) => {
+                /* S12-P10: Shift+drag, or a drag on a pane without a brush, pans; no text selection while it does. */
+                const pan = event.shiftKey || !market;
+                if (pan) event.preventDefault();
+                onDown(position, pan);
+              }}
+              onMouseUp={() => onUp(position, market)}
             />
           );
         })}
@@ -305,6 +409,11 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
   const [scale, setScale] = useState<ScaleMode>("PRICE");
   const [goTo, setGoTo] = useState("");
   const [goToNote, setGoToNote] = useState<string | null>(null);
+  // S12-P10 (QF-SH-27): a pan drag (the grabbed axis position; `moved` once the window followed it) and the wheel travel.
+  const panRef = useRef<{ grab: number; moved: boolean } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const wheelTravel = useRef({ zoom: 0, pan: 0 });
+  const wheelRef = useRef<((event: WheelEvent) => void) | null>(null);
   // S12-P4B (QF-BE-12, DX-P4B-05): the reader's chart_view preference sets the initial window and market scale once per mount;
   // any click on the view bar is the reader's own choice from then on. Display only: nothing is read, pinned or recomputed.
   const chartView = useOptionalPreferences()?.preferences?.values.chart_view ?? null;
@@ -342,6 +451,23 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
     element.querySelectorAll<HTMLElement>(".an-cs-pane-head").forEach((head) => observer.observe(head));
     return () => observer.disconnect();
   }, [scene.scene_revision]);
+  // S12-P10: another timeframe is another axis — a window of the old one does not apply (A2 §11.5: data never changes with the view).
+  const sceneStep = sceneInterval(scene);
+  const shownStep = useRef(sceneStep);
+  useEffect(() => {
+    if (shownStep.current === sceneStep) return;
+    shownStep.current = sceneStep;
+    setView(null);
+  }, [sceneStep]);
+  // S12-P10: the wheel listener is native and not passive, so a zoom step can keep the page from scrolling.
+  const hasPlot = sceneStep > 0 && domain(scene.layers) !== null;
+  useEffect(() => {
+    const element = plotRef.current;
+    if (!element) return;
+    const listener = (event: WheelEvent) => wheelRef.current?.(event);
+    element.addEventListener("wheel", listener, { passive: false });
+    return () => element.removeEventListener("wheel", listener);
+  }, [hasPlot]);
   // S12-P4B (QF-BE-12): apply chart_view once, when the preference has answered and the reader has not touched the view bar.
   const preferredRange = chartView?.default_range ?? null;
   const preferredScale = chartView?.price_scale ?? null;
@@ -437,6 +563,38 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
     handlers.onCursor(index);
   };
   const draft = pressed !== null && cursor !== null && cursor !== pressed ? { from: pressed, to: cursor } : null;
+  // S12-P10 (QF-SH-27): one wheel step per WHEEL_STEP_PX of travel; the page scrolls when there is nothing to zoom or pan.
+  wheelRef.current = (event: WheelEvent) => {
+    const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1;
+    const travel = wheelTravel.current;
+    const step = (key: "zoom" | "pan", delta: number): -1 | 1 | null => {
+      if (Math.sign(travel[key]) !== Math.sign(delta)) travel[key] = 0;
+      travel[key] += delta * unit;
+      if (Math.abs(travel[key]) < WHEEL_STEP_PX) return null;
+      travel[key] = 0;
+      return delta < 0 ? -1 : 1;
+    };
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+      if (win === null) return;
+      event.preventDefault();
+      const direction = step("pan", event.deltaX);
+      if (direction !== null) userView(panWindow(win, count, direction * Math.max(1, Math.floor(width / 8))));
+      return;
+    }
+    /* A plot that scrolls (panes at their minimum) keeps the plain wheel for scrolling. */
+    if (event.deltaY === 0 || (fit?.scroll && !event.ctrlKey && !event.metaKey)) return;
+    const zoomIn = event.deltaY < 0;
+    if (zoomIn ? count <= MIN_VIEW_BARS || width <= MIN_VIEW_BARS : win === null) return;
+    event.preventDefault();
+    const direction = step("zoom", event.deltaY);
+    if (direction === null) return;
+    const under = event.target instanceof Element ? event.target.getAttribute("data-hit") : null;
+    userView(wheelWindow(win, count, under !== null ? Number(under) : center, direction));
+  };
+  const endPan = () => {
+    panRef.current = null;
+    setPanning(false);
+  };
 
   return (
     <div className="an-cs" data-chart-scene data-scene-revision={scene.scene_revision} data-renderer="SVG">
@@ -500,6 +658,10 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
             </button>
           ))}
         </span>
+        <TimeframeControl control={handlers.timeframe} />
+        <span className="mono an-note" data-chart-gestures title="drag on the price pane selects a range · Shift+drag (or a drag on another pane) pans · the wheel zooms · display only">
+          wheel · zoom · Shift+drag · pan
+        </span>
         {preferenceNote ? (
           <span className="mono an-note" data-chart-preference>
             {preferenceNote}
@@ -517,8 +679,18 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
         aria-label={sceneText(scene)}
         data-chart-plot
         data-chart-fit={fit === null ? "nominal" : fit.scroll ? "scroll" : "fit"}
+        data-chart-pan={panning ? "panning" : "idle"}
+        data-visible-from={new Date(firstShown).toISOString()}
+        data-visible-to={new Date(lastShown + interval).toISOString()}
         ref={plotRef}
-        onMouseLeave={() => setPressed(null)}
+        onMouseLeave={() => {
+          setPressed(null);
+          endPan();
+        }}
+        /* S12-P10: a release off the bars (a pane head) ends a pan too; a release on a bar has ended it already. */
+        onMouseUp={() => {
+          if (panRef.current !== null) endPan();
+        }}
       >
         {scene.panes.map((pane) => (
           <Pane
@@ -535,9 +707,28 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
             draft={draft}
             fitHeight={fit?.heights[pane.pane_id] ?? null}
             scale={scale}
-            onEnter={(position) => handlers.onCursor(position)}
-            onDown={(position) => setPressed(position)}
-            onUp={(position) => {
+            onEnter={(position) => {
+              /* S12-P10: while panning, the grabbed bar follows the pointer; the cursor stays where it was. */
+              const grab = panRef.current;
+              if (grab === null) return handlers.onCursor(position);
+              if (position === grab.grab) return;
+              grab.moved = true;
+              if (win !== null) userView(panWindow(win, count, grab.grab - position));
+            }}
+            onDown={(position, pan) => {
+              if (!pan) return setPressed(position);
+              panRef.current = { grab: position, moved: false };
+              setPanning(true);
+            }}
+            onUp={(position, market) => {
+              const grab = panRef.current;
+              if (grab !== null) {
+                endPan();
+                /* a press and release on the same bar is a click: it sets the cursor, like before. */
+                if (!grab.moved) handlers.onCursor(position);
+                return;
+              }
+              if (!market) return handlers.onCursor(position);
               if (pressed !== null && pressed !== position) brush(pressed, position);
               else handlers.onCursor(position);
               setPressed(null);

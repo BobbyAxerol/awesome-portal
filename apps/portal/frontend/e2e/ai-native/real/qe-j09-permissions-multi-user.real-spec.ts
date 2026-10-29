@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -106,7 +106,7 @@ test("QE-J09: cross-workspace reads, usage scope, non-ADMIN compute refused, mid
     data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: rSession, idempotency_key: `j09-draft-${NONCE}` } })).json();
   const version = `1.2.${Number.parseInt(NONCE, 36) % 100000}`;
   const saved = await (await researcher.request.post(`${API}/drafts/${made.draft_id}/revisions`, { headers: rh,
-    data: { expected_head_revision_id: made.head.revision_id, source_text: TEMPLATE.replace('"version": "1.0.0"', `"version": "${version}"`).replace('"""Minimal valid imported alpha', `"""QE-J09 ${NONCE} · minimal valid imported alpha`), idempotency_key: `j09-save-${NONCE}` } })).json();
+    data: { expected_head_revision_id: made.head.revision_id, source_text: unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${version}"`).replace('"""Minimal valid imported alpha', `"""QE-J09 ${NONCE} · minimal valid imported alpha`), idempotency_key: `j09-save-${NONCE}` } })).json();
   const validation = await (await researcher.request.post(`${API}/authoring/validations`, { headers: rh,
     data: { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: rSession, idempotency_key: `j09-check-${NONCE}` } })).json();
   expect(validation.outcome).toBe("PASS");

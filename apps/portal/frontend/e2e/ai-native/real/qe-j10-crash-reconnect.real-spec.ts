@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -150,7 +150,7 @@ test("QE-J10: offline SSE → reconnect; second tab; restart while a question wa
   const h = await headers(context);
   const made = await (await context.request.post(`${API}/drafts`, { headers: h, data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: `j10-draft-${NONCE}` } })).json();
   const saved = await (await context.request.post(`${API}/drafts/${made.draft_id}/revisions`, { headers: h,
-    data: { expected_head_revision_id: made.head.revision_id, source_text: TEMPLATE.replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-J10 ${NONCE} · minimal valid imported alpha`), idempotency_key: `j10-save-${NONCE}` } })).json();
+    data: { expected_head_revision_id: made.head.revision_id, source_text: unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-J10 ${NONCE} · minimal valid imported alpha`), idempotency_key: `j10-save-${NONCE}` } })).json();
   const validation = await (await context.request.post(`${API}/authoring/validations`, { headers: h,
     data: { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: `j10-check-${NONCE}` } })).json();
   const registration = await (await context.request.post(`${API}/authoring/registrations`, { headers: h,

@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -26,7 +26,8 @@ const ALPHA_ID = `qf-cancel-${NONCE}`;
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..");
 const TEMPLATE = readFileSync(join(REPO, "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
 const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" };
-const WINDOWS = { is: { start: "2024-01-01T00:00:00Z", end_exclusive: "2025-07-01T00:00:00Z" }, oos: { start: "2025-07-01T00:00:00Z", end_exclusive: "2026-03-01T00:00:00Z" }, holdout: { start: "2026-03-01T00:00:00Z", end_exclusive: "2026-08-01T00:00:00Z" } };
+/* The cell snapshot holds BTCUSDT 1m from 2025-01; long windows keep the run active long enough to cancel. */
+const WINDOWS = { is: { start: "2025-01-01T00:00:00Z", end_exclusive: "2025-10-01T00:00:00Z" }, oos: { start: "2025-10-01T00:00:00Z", end_exclusive: "2026-03-01T00:00:00Z" }, holdout: { start: "2026-03-01T00:00:00Z", end_exclusive: "2026-08-01T00:00:00Z" } };
 const TERMINAL = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
 
 test.setTimeout(30 * 60_000);
@@ -71,7 +72,7 @@ test("QF-04-15: Cancel run on 04 asks the run authority; the run ends CANCELLED 
   const h = await headers(context);
   const made = await (await context.request.post(`${API}/drafts`, { headers: h, data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: `qf15-draft-${NONCE}` } })).json();
   const saved = await (await context.request.post(`${API}/drafts/${made.draft_id}/revisions`, { headers: h,
-    data: { expected_head_revision_id: made.head.revision_id, source_text: TEMPLATE.replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QF-04-15 ${NONCE} · minimal valid imported alpha`), idempotency_key: `qf15-save-${NONCE}` } })).json();
+    data: { expected_head_revision_id: made.head.revision_id, source_text: unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QF-04-15 ${NONCE} · minimal valid imported alpha`), idempotency_key: `qf15-save-${NONCE}` } })).json();
   const validation = await (await context.request.post(`${API}/authoring/validations`, { headers: h,
     data: { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: `qf15-check-${NONCE}` } })).json();
   const registration = await (await context.request.post(`${API}/authoring/registrations`, { headers: h,
@@ -80,7 +81,7 @@ test("QF-04-15: Cancel run on 04 asks the run authority; the run ends CANCELLED 
     spec: { source: { kind: "REGISTERED_ALPHA_VERSION", alpha_id: ALPHA_ID, alpha_version_id: registration.alpha_version_id, digest: validation.source_digest },
       data: DATA, windows: WINDOWS, random_seed: 7, baseline_run_id: null, pins: { fast: 10, slow: 40, gate: { decimal: "0.006" } } }, idempotency_key: `qf15-probe-${NONCE}` } })).json();
   await patchContext(context, sessionId, { pin: [{ ref_kind: "EXPERIMENT", ref: probe.experiment.experiment_id }, { ref_kind: "DRAFT", ref: made.draft_id }] });
-  assertions.push(`setup (API, not under test): DRAFT ${registration.alpha_version_id} of ${ALPHA_ID}, probe ${probe.experiment.experiment_id} over 2024-01 → 2026-08`);
+  assertions.push(`setup (API, not under test): DRAFT ${registration.alpha_version_id} of ${ALPHA_ID}, probe ${probe.experiment.experiment_id} over 2025-01 → 2026-08`);
 
   /* The person approves on 04. */
   await page.goto(`${ROOT}/verify/${sessionId}`);

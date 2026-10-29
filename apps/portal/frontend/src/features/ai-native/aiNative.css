@@ -2149,6 +2149,18 @@ a.an-btn:hover {
   padding: 0;
   font-size: 11px;
 }
+/* S12-P10 (A2 §9.8): the observations an assessment cites, one per line. */
+.an-lesson-cite {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 /* S7-A-F1 B1: readout values wrap at every width (counts, pair, review lines read whole), like S5 F2 #4. */
 [data-memory-readout] .an-kv .v,
 [data-memory-readout] .an-kv .v.absent {

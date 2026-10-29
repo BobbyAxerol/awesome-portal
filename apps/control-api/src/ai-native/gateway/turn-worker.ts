@@ -16,6 +16,7 @@ import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AI_NATIVE_STORE } from "../ai-native.tokens";
 import { AiNativeClock } from "../clock";
+import { AiNativeRuntimeSwitch } from "../runtime-switch";
 import { AI_NATIVE_OPS_METRICS } from "../metrics/ops-metrics"; // S11-C3 (BR-108)
 import type { AiNativeStore } from "../session.store";
 import { AgentGateway } from "./agent-gateway";
@@ -42,6 +43,8 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE">,
     /* S11-K2 (A: 5.5): the question card expiry sweep, run once per pass on this existing tick; absent → no sweep (old wirings byte for byte). */
     @Optional() @Inject(AiNativeInteractionExpiry) private readonly expiry: Pick<AiNativeInteractionExpiry, "sweep"> | null = null,
+    /* S12-P10 (DX-344): the runtime off switch; while off no pass runs (nothing claimed, nothing swept). */
+    @Optional() @Inject(AiNativeRuntimeSwitch) private readonly runtime: Pick<AiNativeRuntimeSwitch, "off"> | null = null,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -62,6 +65,7 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
 
   /** Drain until no claimable row remains; concurrent callers share one pass. */
   drain(): Promise<number> {
+    if (this.runtime?.off()) return Promise.resolve(0);
     if (this.running) {
       this.again = true;
       this.wake?.(); // S9-F12 (F12-L1-01): a send that commits while turns run is claimed at once, not after them.

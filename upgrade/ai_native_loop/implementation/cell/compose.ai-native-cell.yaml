@@ -53,6 +53,9 @@ services:
       FEATURE_AI_NATIVE_RUN_CANCEL: ${FEATURE_AI_NATIVE_RUN_CANCEL:-false}
       AI_NATIVE_EGRESS_POLICY: ""
       AI_NATIVE_ARTIFACT_ROOT: /var/lib/ai-native
+      # S12-P10 (F12, DX-344): `cell.sh ai-native off|on` creates / removes this file; AI Native answers as
+      # with the flag off and its background passes stop, without recreating control-api.
+      AI_NATIVE_RUNTIME_OFF_FILE: /var/lib/ai-native/.runtime-off
       FEATURE_RESEARCH_EVIDENCE: ${CONTROL_API_FEATURE_RESEARCH_EVIDENCE:-false}
   control-api-bootstrap:
     volumes:

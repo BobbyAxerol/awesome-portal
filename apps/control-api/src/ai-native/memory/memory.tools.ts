@@ -51,6 +51,7 @@ export interface AiNativeMemoryToolServices {
 /** The names the gateway must refuse as tools in every mode (HF-V1-09); none of them is in the catalog. */
 export const MEMORY_NEVER_TOOLS = Object.freeze([
   "decisions.accept", "decisions.reject", "records.retract", "reviews.request", "observations.create", "decisions.create", "capsules.prepare_export",
+  "assessments.create", // S12-P10
 ] as const);
 
 const UNAVAILABLE_MESSAGE = "The memory service is not available here; nothing was read or saved.";

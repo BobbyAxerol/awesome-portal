@@ -990,6 +990,10 @@ describe("S7-B1 · snapshot review axis and affordances (DX-213)", () => {
     expect(row("decisions.accept")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_DECISION_NOT_PROPOSED", effect_class: "ACCEPT_DECISION",
       approval_requirement: "CONFIRMATION" });
     expect(row("capsules.prepare_export")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_FLAG_OFF", effect_class: "EXPORT_NEW_PROVIDER" });
+    // S12-P10 (A2 §9.8): the person's assessment is its own row on the alpha, gated like observations.create.
+    expect(row("assessments.create")).toMatchObject({ enabled: true, target_ref: ALPHA_ID, reason_code: "AI_NATIVE_REASON_NONE", effect_class: "PROPOSE_CHANGE",
+      approval_requirement: "NONE", required_inputs: ["alpha_id", "hypothesis", "observation_ids", "evidence_status", "reasoning_summary"] });
+    expect(MEMORY_NEVER_TOOLS as readonly string[]).toContain("assessments.create");
     expect(snap.available_actions.find((item) => item.action_id === "drafts.create" && item.navigation_target?.target_key === "ai_native_next"))
       .toMatchObject({ enabled: true, target_ref: AV_110 });
     // Lead: the 06 navigation ref is the session id (S7-A1 route), never the alpha id.

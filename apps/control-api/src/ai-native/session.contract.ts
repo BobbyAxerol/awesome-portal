@@ -337,6 +337,10 @@ export const AiNativeActionIdSchema = z.enum([
   // a Portal action of a person, never a model tool (the model calls `market.find_episodes`). Placed after the S11-F1 block and before the S5
   // block so the S5 tail guard and the S11-B2 send-kind slice hold.
   "analysis.find_counterexamples",
+  // S12-P10 (A2 §9.8, QF-BE-11): the person's own assessment on 05 (`POST assessments`); a Portal action of a person, never a model tool (the
+  // model proposes one through `observations.propose` / `reviews.submit`). Placed after the S11-F2 action and before the S5 block so the S5 tail
+  // guard and the S11-B2 send-kind slice hold.
+  "assessments.create",
   /* S5-B1 (DX-153, DX-154): `experiments.prepare` is also a model tool (DRAFT plans only); the three others are Portal actions of a person. */
   "experiments.prepare",
   "experiments.approve",

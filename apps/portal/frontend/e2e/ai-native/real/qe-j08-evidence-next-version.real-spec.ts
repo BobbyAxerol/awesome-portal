@@ -4,7 +4,7 @@
  * the `/enter` resolver with an Evidence Hub origin — the Research-side entry
  * hooks are not built, BR-09 / BR-86, recorded as the limitation), the run's
  * evidence read by the agent tool, a sourced observation and a decision draft
- * kept apart (the assessment has no UI: it is posted citing the observation),
+ * kept apart with the person's assessment citing the observation (S12-P10),
  * the decision accepted on 06, a child of the registered source edited,
  * Checked and Registered on 06, and Return / Back / Forward restoring the
  * context. Lane BROWSER_QUANTBT_REAL (the run is a real research run).
@@ -107,14 +107,22 @@ test("QE-J08: Discuss a run / evidence entry → sourced finding → decision �
   await expect(page.locator("[data-lesson-saved]")).toBeVisible({ timeout: 30_000 });
   assertions.push(`Save lesson › observation → POST observations 2xx ${observationId} citing the card's receipts`);
 
-  const h = await headers(context);
-  const assessment = await context.request.post(`${API}/assessments`, { headers: h, data: {
-    alpha_id: alphaId, hypothesis: "The edge survives out of sample.", rivals: ["The in-sample fit is noise."], observation_ids: [observationId],
-    evidence_status: "INCONCLUSIVE", reasoning_summary: "One readable run is not support either way.", scope: { lane: "HISTORICAL", window: null, fold: null },
-    refs: observation.refs ?? [], idempotency_key: `j08-assess-${NONCE}` } });
-  expect(assessment.status(), await assessment.text()).toBeLessThan(300);
-  const assessmentId = (await assessment.json()).record_id as string;
-  assertions.push(`assessment has no UI: POST assessments 2xx ${assessmentId} INCONCLUSIVE citing ${observationId}`);
+  /* The assessment is the person's own record (S12-P10, A2 §9.8): Save lesson › assessment, citing the observation just recorded. */
+  await memoryCard.getByRole("button", { name: "Save lesson" }).click();
+  await lesson.getByRole("radio", { name: /^assessment/ }).check();
+  await lesson.getByRole("textbox", { name: "hypothesis" }).fill("The edge survives out of sample.");
+  await lesson.getByRole("textbox", { name: "rivals" }).fill("The in-sample fit is noise.");
+  await lesson.getByRole("checkbox", { name: observationId, exact: true }).check();
+  await lesson.getByRole("combobox", { name: "evidence status" }).selectOption("INCONCLUSIVE");
+  await lesson.getByRole("textbox", { name: "reasoning" }).fill("One readable run is not support either way.");
+  const assessed = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/assessments"));
+  await lesson.getByRole("button", { name: "Record assessment" }).click();
+  const assessmentResponse = await assessed;
+  expect(assessmentResponse.status(), await assessmentResponse.text()).toBeLessThan(300);
+  const assessmentId = (await assessmentResponse.json()).record_id as string;
+  await expect(page.locator("[data-lesson-saved]")).toContainText(`assessment recorded · ${assessmentId}`, { timeout: 30_000 });
+  await expect(page.locator(`[data-record="${assessmentId}"][data-record-kind="ASSESSMENT"]`)).toBeVisible({ timeout: 30_000 });
+  assertions.push(`Save lesson › assessment (typed by the person: hypothesis, rival, cited ${observationId}, INCONCLUSIVE, reasoning) → POST assessments 2xx ${assessmentId}; listed as its own ASSESSMENT record`);
 
   await memoryCard.getByRole("button", { name: "Save lesson" }).click();
   await lesson.getByRole("radio", { name: /decision draft/ }).check();

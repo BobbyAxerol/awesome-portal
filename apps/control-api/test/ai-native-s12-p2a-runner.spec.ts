@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PortalUser } from "../src/domain";
 import { AiNativeClock } from "../src/ai-native/clock";
+import { AiNativeError } from "../src/ai-native/ai-native.error";
 import type { ReuseVerificationResult } from "../src/ai-native/experiments/compile.service";
 import type { CompileFacts } from "../src/ai-native/experiments/compiler";
 import * as x from "../src/ai-native/experiments/experiments.contract";
@@ -370,6 +371,20 @@ describe("S12-P2A · QF-04-14 durable batch continuation runner", () => {
         w.clock.t += 1;
       }
       expect(await ids(), outcome).toEqual([experimentId]);
+    }
+  });
+
+  // S12-P10 (recheck LOW-5): a 5xx from route 12 is transient (the authority or the database is unavailable for a moment), not a refusal.
+  it("a transient 5xx in a step settles DEFERRED (next tick), not REFUSED (60 s); a 4xx refusal still backs off", async () => {
+    for (const [status, outcome] of [[503, "DEFERRED"], [409, "REFUSED"]] as const) {
+      const w = world();
+      const { experimentId, plan } = await approvedBatch(w);
+      await start(w, experimentId, plan.plan_revision_id);
+      w.proc.remaining.dispatchRemaining = async () => { throw new AiNativeError("AI_NATIVE_SESSION_UNAVAILABLE", "unavailable for a moment", status); };
+      complete(w, commandOfNode(w, nodeOf(plan, "a.w1"))!.command_id);
+      await w.proc.runner.pass();
+      expect(lease(w, experimentId), String(status)).toMatchObject({ last_outcome: outcome, last_reason_code: "AI_NATIVE_SESSION_UNAVAILABLE" });
+      expect((await w.runnerStore.candidates(w.clock.t, 8)).map((row) => row.experiment_id), String(status)).toEqual(outcome === "DEFERRED" ? [experimentId] : []);
     }
   });
 

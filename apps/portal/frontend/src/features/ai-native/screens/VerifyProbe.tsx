@@ -246,6 +246,8 @@ import {
   STRANDED_REASON,
 } from "../state/verifyContinuation";
 import { PLAN_INPUTS_TITLE, planInputIssues, planInputsOf, planInputsReason, probeSpecOfInputs, WINDOW_BOUND_LABELS, type PlanInputs } from "../state/verifyInputs";
+import { BATCH_COMPOSER_TITLE, batchSpecOfComposer, composerIssues, emptyComposer, type BatchComposerInputs } from "../state/verifyBatchComposer"; // S12-P10
+import { BatchComposer, CTA_CHECK_BATCH } from "./BatchComposer"; // S12-P10
 // end S11-B5
 // end S6-A1
 import { pinnedMarketOf } from "../state/writeIndicator";
@@ -1075,7 +1077,15 @@ export function VerifyProbe() {
   );
 
   /* -------------------------------------------------------- cold picker */
-  const sourcesQuery = useAuthoringSources(actor, workspaceKey, view === "cold" && plan === null); // PV10: no source picker read once a plan exists (batch)
+  // S12-P10 (A2 §9.6, QE-J06): the batch composer opens on demand; its config sources come from the same sources read.
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composer, setComposer] = useState<BatchComposerInputs>(() => emptyComposer());
+  const [composerTarget, setComposerTarget] = useState<{ experimentId: string; head: string | null } | null>(null);
+  const [composerPlan, setComposerPlan] = useState<AiNativePlanRevision | null>(null);
+  const [composerRefusal, setComposerRefusal] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  // end S12-P10
+  const sourcesQuery = useAuthoringSources(actor, workspaceKey, (view === "cold" && plan === null) || composerOpen); // PV10: no source picker read once a plan exists (batch); S12-P10: + the open composer
   /* S12-P4A (QF-04-01): with a session snapshot the cold Prepare follows its experiments.prepare row (absent is not enabled);
      without a session there is no snapshot to publish one and the server alone decides (the experiment is created without a session). */
   const coldPrepareRow = affordanceFor(actions, "experiments.prepare", null);
@@ -1110,6 +1120,66 @@ export function VerifyProbe() {
     },
     [actor, binding, client, keys, sessionId, workspace, workspaceKey],
   );
+
+  /*
+   * S12-P10 (A2 §9.6, QE-J06): `Check batch plan` — route 1 creates this composer's experiment once (session + the
+   * person's question, no spec), then route 4 compiles the typed batch on it with the expected head; 04 then reads that
+   * experiment (as the cold Prepare does: the session's latest experiment, picked here). One intent per exact body,
+   * locked while pending; a refusal is said verbatim in the composer and changes nothing on screen.
+   */
+  const composerSources = useMemo(() => probeSources(sourcesQuery.data?.body ?? null), [sourcesQuery.data]);
+  const checkBatch = useCallback(async () => {
+    if (sessionId === null || composerIssues(composer, composerSources).length > 0) return;
+    const lock = "batch-composer";
+    if (inFlight.current.has(lock)) return;
+    inFlight.current.add(lock);
+    setComposing(true);
+    const fail = (error: unknown) => {
+      const refusal = toAiNativeRefusal(error);
+      setComposerRefusal(`${CTA_CHECK_BATCH} · not done · ${refusal.code ? `${refusal.status} ${refusal.code} · ` : ""}${refusal.detail ?? refusal.message}`);
+    };
+    try {
+      let target = composerTarget;
+      if (target === null) {
+        const question = composer.question.trim();
+        const createIntent = `batch-create:${sessionId}:${question}`;
+        try {
+          const created = await experimentsApi.create({ session_id: sessionId, question, idempotency_key: keys.keyFor(createIntent) });
+          keys.settle(createIntent);
+          target = { experimentId: created.body.experiment.experiment_id, head: created.body.experiment.head_plan_revision_id };
+          setComposerTarget(target);
+        } catch (error) {
+          if (!isTransit(error)) keys.settle(createIntent);
+          fail(error);
+          return;
+        }
+      }
+      /* The head the server last published for this experiment (its read once 04 shows it), else the composer's own answer. */
+      const head = detail && detail.experiment.experiment_id === target.experimentId ? detail.experiment.head_plan_revision_id : target.head;
+      const spec = batchSpecOfComposer(composer, composerSources);
+      const intent = `batch-compile:${target.experimentId}:${head ?? "none"}:${JSON.stringify(spec)}`;
+      try {
+        const answer = await experimentsApi.compile(target.experimentId, { expected_head_plan_revision_id: head, spec, idempotency_key: keys.keyFor(intent) });
+        keys.settle(intent);
+        client.setQueryData(aiNativeKeys.plan(actor, workspaceKey, answer.body.plan_revision_id), heldCopy(answer.body));
+        void client.invalidateQueries({ queryKey: aiNativeKeys.experiment(actor, workspaceKey, target.experimentId) });
+        setComposerTarget({ experimentId: target.experimentId, head: answer.body.plan_revision_id });
+        setComposerPlan(answer.body);
+        setComposerRefusal(null);
+        setSelection(null);
+        setPinnedNodeId(null);
+        setPicked(target.experimentId);
+        void workspace.refetchSnapshot();
+      } catch (error) {
+        if (!isTransit(error)) keys.settle(intent);
+        fail(error);
+      }
+    } finally {
+      inFlight.current.delete(lock);
+      setComposing(false);
+    }
+  }, [actor, client, composer, composerSources, composerTarget, detail, keys, sessionId, workspace, workspaceKey]);
+  // end S12-P10
 
   /* S11-A1: the session refusal returns after the last hook (below); an early return here changed the hook count when the refusal landed (React error 300, flag off). */
 
@@ -1347,6 +1417,33 @@ export function VerifyProbe() {
   const inputsState = actionState(prepareAffordance, "experiments.prepare not offered in this session", compiling ? REASON_COMPILING : planInputsReason(inputIssues));
   const setsState = actionState(prepareAffordance, "experiments.prepare not offered in this session", compiling ? REASON_COMPILING : planInputsReason(setIssues)); // S11-A1
   // end S11-B5
+  // S12-P10: Check batch plan follows the experiments.prepare row (untargeted, like the cold Prepare: it makes its own experiment); a batch belongs to a session.
+  const composerRow = affordanceFor(actions, "experiments.prepare", null);
+  const composerState: ActionState =
+    sessionId === null
+      ? blocked(reasonText("AI_NATIVE_REASON_NO_SESSION"), "PRECONDITION")
+      : flagOff
+        ? blocked(flagOff.message, "NOT_ENABLED")
+        : composerRow === null || !composerRow.enabled
+          ? actionState(composerRow, PREPARE_NOT_OFFERED)
+          : actionState(composerRow, PREPARE_NOT_OFFERED, composing ? REASON_COMPILING : composerOpen ? planInputsReason(composerIssues(composer, composerSources)) : null);
+  /* Runs this screen already lists (the selected / pinned run, the head nodes' runs and declared reuses), offered to a reuse row. */
+  const composerRuns = [...new Set([runId, resultsRun, ...headNodes.flatMap((node) => [node.command?.run_id ?? null, node.reuse?.run_id ?? null])].filter((id): id is string => typeof id === "string"))];
+  const composerStatus = composerTarget
+    ? composerPlan && composerPlan.experiment_id === composerTarget.experimentId
+      ? `${composerTarget.experimentId} · compiled ${composerPlan.plan_revision_id} · rev ${composerPlan.seq} · ${composerPlan.compilation_status} · ${planBudgetLine(composerPlan)}${composerPlan.missing.length > 0 ? ` · ${composerPlan.missing.length} missing` : ""}${composerPlan.refusals.length > 0 ? ` · ${composerPlan.refusals.length} refused` : ""} · the plan above is the server's answer`
+      : `${composerTarget.experimentId} · experiment created · no plan compiled yet`
+    : null;
+  const composerSourcesNote = sourcesQuery.error ? (
+    <StateNotice title="Sources" state={aiNativeRefusalState(toAiNativeRefusal(sourcesQuery.error))} />
+  ) : !sourcesQuery.data ? (
+    <span className="mono an-note">reading the registered versions…</span>
+  ) : sourcesQuery.data.body.registered.availability === "UNAVAILABLE" ? (
+    <span className="mono an-absent">registered versions · {sourcesQuery.data.body.registered.absence?.code ?? "UNAVAILABLE"}</span>
+  ) : (
+    <span className="mono an-absent">no registered version yet · register one on 03</span>
+  );
+  // end S12-P10
   // S11-A1: every hook above runs on every render; the session refusal returns only now.
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
@@ -2166,6 +2263,32 @@ export function VerifyProbe() {
         </div>
       ) : null}
       {budgetCard ? <div className="an-msg" data-entry="budget">{budgetCard}</div> : null}
+      {/* S12-P10 (A2 §9.6, QE-J06): the batch composer, typed by hand, no model. */}
+      {flagOff ? null : (
+        <div className="an-msg" data-entry="batch-composer">
+          <div className="an-verify-actions">
+            <button type="button" className="an-btn quiet" aria-expanded={composerOpen} aria-controls="an-batch-composer" title={BATCH_COMPOSER_TITLE} onClick={() => setComposerOpen((open) => !open)} data-batch-composer-toggle>
+              Compose batch plan
+            </button>
+          </div>
+          {composerOpen ? (
+            <div id="an-batch-composer">
+              <BatchComposer
+                inputs={composer}
+                onChange={setComposer}
+                sources={composerSources}
+                sourcesNote={composerSourcesNote}
+                knownRuns={composerRuns}
+                state={composerState}
+                pending={composing}
+                onCheck={() => void checkBatch()}
+                status={composerStatus}
+                refusal={composerRefusal}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
       {refusalLine}
       {planHeadBlock /* S12-P4A (QF-04-19) */}
       <div className="an-line" data-next-line>

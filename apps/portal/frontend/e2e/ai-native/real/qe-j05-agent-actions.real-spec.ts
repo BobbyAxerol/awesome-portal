@@ -20,14 +20,14 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
 const VERSION = `1.1.${Number.parseInt(NONCE, 36) % 100000}`;
 const ALPHA_ID = `qe-j05-${NONCE}`;
 const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
-const REGISTERED_SOURCE = TEMPLATE
+const REGISTERED_SOURCE = unitWeight(TEMPLATE)
   .replace('"version": "1.0.0"', `"version": "${VERSION}"`)
   .replace('"""Minimal valid imported alpha', `"""QE-J05 ${NONCE} · minimal valid imported alpha`);
 

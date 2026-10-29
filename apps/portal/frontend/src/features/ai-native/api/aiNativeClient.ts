@@ -61,6 +61,8 @@ import type {
   AiNativeBriefSaveRequest,
   AiNativeBriefSaveResult,
   // end S11-F1
+  AiNativeAssessment, // S12-P10
+  AiNativeAssessmentCreateRequest, // S12-P10
   AiNativeCapsuleExportRequest,
   AiNativeCapsuleManifest,
   AiNativeCompactionPage,
@@ -485,6 +487,10 @@ export const memoryApi = {
   /** Widened `POST observations` (role, Hub value check while the readout flag is on); refusals keep their check details. */
   createObservation: (body: AiNativeObservationCreateRequest, signal?: AbortSignal) =>
     memoryWrite<AiNativeObservation>(`${AI_NATIVE_API}/observations`, body, signal),
+
+  /** S12-P10 (A2 §9.8, `assessments.create`) `POST assessments` — the person's assessment, RECORDED; 422 ASSESSMENT_EVIDENCE_INSUFFICIENT for SUPPORTED / CONTRADICTED without a present cited observation. */
+  createAssessment: (body: AiNativeAssessmentCreateRequest, signal?: AbortSignal) =>
+    memoryWrite<AiNativeAssessment>(`${AI_NATIVE_API}/assessments`, body, signal),
 
   /** Widened `POST decisions` (`decisions.create`) — always PROPOSED; 422 DECISION_EVIDENCE_REQUIRED without evidence unless PAUSE / DEPRIORITIZE. */
   createDecision: (body: AiNativeDecisionCreateRequest, signal?: AbortSignal) =>

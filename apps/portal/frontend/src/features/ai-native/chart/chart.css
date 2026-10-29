@@ -274,3 +274,17 @@
 .an-cs-view-shown {
   color: var(--ink-soft);
 }
+
+/* S12-P10 (QF-SH-27): the timeframe control in the view bar, and the grab cursor while a pan drag is held. */
+.an-cs-timeframe {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.an-cs-timeframe select {
+  font-size: 10.5px;
+}
+.an-cs-plot[data-chart-pan="panning"] {
+  cursor: grabbing;
+}

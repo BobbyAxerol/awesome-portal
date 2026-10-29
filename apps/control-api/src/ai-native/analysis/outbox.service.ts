@@ -36,6 +36,7 @@ import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AiNativeError } from "../ai-native.error";
 import { AiNativeClock } from "../clock";
+import { AiNativeRuntimeSwitch } from "../runtime-switch";
 import { AI_NATIVE_ANALYSIS_LIMITS } from "../session.contract";
 import { AiNativeAnalysisJobSchema, type AiNativeAnalysisJob } from "./analysis.contract";
 import { AiNativeAnalysisIngestService, AiNativeAnalysisWakeup } from "./analysis.ingest";
@@ -83,6 +84,8 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     @Inject(AiNativeAnalysisWakeup) wakeup: AiNativeAnalysisWakeup,
     /* S4-B2 (DX-119): the preview job builder; absent → a preview attempt ends FAILED typed. */
     @Optional() @Inject(AI_NATIVE_PREVIEW_JOB_BUILDER) private readonly previewJobs: AiNativePreviewJobBuilder | null = null,
+    /* S12-P10 (DX-344): the runtime off switch; while off nothing is swept, polled or published. */
+    @Optional() @Inject(AiNativeRuntimeSwitch) private readonly runtime: Pick<AiNativeRuntimeSwitch, "off"> | null = null,
   ) {
     wakeup.on(() => this.kick());
   }
@@ -111,7 +114,7 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
 
   /** Dispatch until capacity or the outbox runs out; concurrent callers share one pass. Returns how many jobs were published. */
   flush(): Promise<number> {
-    if (!this.enabled()) return Promise.resolve(0);
+    if (!this.enabled() || this.runtime?.off()) return Promise.resolve(0);
     if (this.running) {
       this.again = true;
       return this.running;

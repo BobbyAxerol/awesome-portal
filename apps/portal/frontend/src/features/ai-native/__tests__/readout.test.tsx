@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AiNativeModule } from "../AiNativeModule";
 import { MEMORY_COPY } from "../api/aiNativeRefusal";
-import type { AiNativeDecision, AiNativeEvent, AiNativeReadout } from "../api/types";
+import type { AiNativeAssessment, AiNativeDecision, AiNativeEvent, AiNativeReadout } from "../api/types";
 import { NEXT_LINE, RETRY_REVIEW_REASON } from "../screens/ReadResults";
 import { RETRACT_LABEL } from "../screens/ProfileRecords";
 import {
@@ -32,6 +32,7 @@ import {
 } from "../state/readout";
 import { VERIFY_TIMING } from "../state/verify";
 import {
+  assessment, // S12-P10
   json,
   listPage,
   readFixture,
@@ -45,6 +46,7 @@ import {
   affordance, // S10-A1
   S7_ACTOR,
   S7_ALPHA, // S10-A1
+  S7_ASSESSMENT, // S12-P10
   S7_REGISTERED,
   S7_RETRACTABLE_OBS,
   session,
@@ -516,6 +518,149 @@ describe("05 Save lesson and decision draft", () => {
     expect(decisionCard.textContent).toContain("REJECTED");
     expect(decisionCard.textContent).toContain("Edit the proposal instead.");
     expect(within(decisionCard).queryByRole("button", { name: "Review decision" })).toBeNull();
+  });
+});
+
+/* ------------------------------------------- S12-P10 · person-authored assessment (A2 §9.8, QF-BE-11, QE-J08) */
+
+const S12_ASM = "asm_pqassessmentrecorda2";
+const S12_RETRACTED_OBS = "obs_327mtf72infe6m5qxxwm";
+
+/** The record the server stores for the person's assessment (USER, RECORDED). */
+function personAssessment(patch: Partial<AiNativeAssessment> = {}): AiNativeAssessment {
+  return assessment({
+    record_id: S12_ASM,
+    alpha_id: S7_ALPHA,
+    hypothesis: "The edge survives out of sample.",
+    rivals: ["The in-sample fit is noise.", "Fees were understated."],
+    observation_ids: [S7_RETRACTABLE_OBS],
+    evidence_status: "INCONCLUSIVE",
+    review_status: "RECORDED",
+    reasoning_summary: "One readable run is not support either way.",
+    author: { actor_user_id: S7_ACTOR, source: "USER" },
+    ...patch,
+  });
+}
+
+function openAssessment(): HTMLElement {
+  fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+  const form = screen.getByRole("form", { name: "Save lesson" });
+  fireEvent.click(within(form).getByRole("radio", { name: /^assessment/ }));
+  return form;
+}
+
+function recordButton(form: HTMLElement): HTMLButtonElement {
+  return within(form).getByRole("button", { name: "Record assessment" }) as HTMLButtonElement;
+}
+
+function describedBy(element: HTMLElement): string {
+  return (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+}
+
+describe("S12-P10 · 05 Save lesson › assessment (A2 §9.8)", () => {
+  it("records the person's assessment: one POST /assessments with the typed body, the saved line, and the re-read profile lists it as its own record", async () => {
+    const saved = personAssessment();
+    await open(s7Fixture("available"), (url, method) => {
+      if (url.endsWith("/assessments") && method === "POST") {
+        server.fixture = { ...server.fixture, profile: s7Profile({ assessments: [saved] }) };
+        return json(201, saved);
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(document.querySelector(`[data-record="${S7_ASSESSMENT}"]`)).not.toBeNull());
+    const form = openAssessment();
+    /* Nothing is defaulted: the status starts unchosen and the record waits for the typed fields. */
+    expect((within(form).getByRole("combobox", { name: "evidence status" }) as HTMLSelectElement).value).toBe("");
+    expect(recordButton(form).disabled).toBe(true);
+    expect(within(form).queryByRole("button", { name: "Record observation" })).toBeNull();
+    /* Each observation of this alpha is a checkbox named by its id, its assertion as the description; a retracted one says so. */
+    const cited = within(form).getByRole("checkbox", { name: S7_RETRACTABLE_OBS }) as HTMLInputElement;
+    expect(cited.checked).toBe(false);
+    expect(describedBy(cited)).toContain("Net return of a.w1 is 3.1 %.");
+    expect(describedBy(within(form).getByRole("checkbox", { name: S12_RETRACTED_OBS }))).toContain("retracted");
+    fireEvent.change(within(form).getByRole("textbox", { name: "hypothesis" }), { target: { value: "  The edge survives out of sample. " } });
+    fireEvent.change(within(form).getByRole("textbox", { name: "rivals" }), { target: { value: "The in-sample fit is noise.\n\n  Fees were understated.  \n" } });
+    fireEvent.click(cited);
+    fireEvent.change(within(form).getByRole("combobox", { name: "evidence status" }), { target: { value: "INCONCLUSIVE" } });
+    expect(recordButton(form).disabled).toBe(true);
+    fireEvent.change(within(form).getByRole("textbox", { name: "reasoning" }), { target: { value: "One readable run is not support either way." } });
+    expect(recordButton(form).disabled).toBe(false);
+    fireEvent.click(recordButton(form));
+    await waitFor(() => expect(posts("/assessments")).toHaveLength(1));
+    const body = posts("/assessments")[0].body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      alpha_id: S7_ALPHA,
+      hypothesis: "The edge survives out of sample.",
+      rivals: ["The in-sample fit is noise.", "Fees were understated."],
+      observation_ids: [S7_RETRACTABLE_OBS],
+      evidence_status: "INCONCLUSIVE",
+      reasoning_summary: "One readable run is not support either way.",
+      scope: { lane: "HISTORICAL", window: null, fold: null },
+    });
+    expect((body.refs as unknown[]).length).toBeGreaterThan(0);
+    expect(typeof body.idempotency_key).toBe("string");
+    expect(posts("/observations")).toHaveLength(0);
+    expect(posts("/decisions")).toHaveLength(0);
+    await waitFor(() => expect(document.querySelector("[data-lesson-saved]")?.textContent).toContain(`assessment recorded · ${S12_ASM} · INCONCLUSIVE`));
+    await waitFor(() => expect(document.querySelector(`[data-record="${S12_ASM}"]`)).not.toBeNull());
+    expect(document.querySelector(`[data-record="${S12_ASM}"]`)?.getAttribute("data-record-kind")).toBe("ASSESSMENT");
+    /* Its own record, beside the agent's assessment and the observation it cites. */
+    expect(document.querySelector(`[data-record="${S7_ASSESSMENT}"]`)).not.toBeNull();
+    expect(document.querySelector(`[data-record="${S7_RETRACTABLE_OBS}"]`)?.getAttribute("data-record-kind")).toBe("OBSERVATION");
+  });
+
+  it("SUPPORTED without a checked observation is sent as typed; pending while in flight, then the server's refusal verbatim (code + message), nothing recorded", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const held = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    await open(s7Fixture("available"), (url, method) =>
+      url.endsWith("/assessments") && method === "POST" ? (held as unknown as Response) : undefined,
+    );
+    const form = openAssessment();
+    expect(within(form).getByText(/SUPPORTED_IN_SCOPE · CONTRADICTED_IN_SCOPE need at least one cited observation with a present value/)).toBeTruthy();
+    const options = Array.from((within(form).getByRole("combobox", { name: "evidence status" }) as HTMLSelectElement).options).map((option) => option.value);
+    expect(options).toEqual(["", "PENDING", "INCONCLUSIVE", "SUPPORTED_IN_SCOPE", "CONTRADICTED_IN_SCOPE"]);
+    fireEvent.change(within(form).getByRole("textbox", { name: "hypothesis" }), { target: { value: "RSI 9 beats RSI 14." } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "evidence status" }), { target: { value: "SUPPORTED_IN_SCOPE" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: "reasoning" }), { target: { value: "It looked better." } });
+    fireEvent.click(recordButton(form));
+    await waitFor(() => expect(posts("/assessments")).toHaveLength(1));
+    expect(posts("/assessments")[0].body).toMatchObject({ evidence_status: "SUPPORTED_IN_SCOPE", observation_ids: [], rivals: [] });
+    expect(recordButton(form).disabled).toBe(true);
+    expect(recordButton(form).getAttribute("aria-busy")).toBe("true");
+    await act(async () => {
+      answer(json(422, { error: { code: "ASSESSMENT_EVIDENCE_INSUFFICIENT", message: "Supported or contradicted needs at least one observation with a present value." }, request_id: "req_p10" }));
+      await held;
+    });
+    await waitFor(() => expect(document.querySelector("[data-lesson-refusal]")).not.toBeNull());
+    const refusal = document.querySelector("[data-lesson-refusal]")?.textContent ?? "";
+    expect(refusal).toContain("not saved · ASSESSMENT_EVIDENCE_INSUFFICIENT · Supported or contradicted needs at least one observation with a present value.");
+    expect(recordButton(form).disabled).toBe(false);
+    expect(document.querySelector("[data-lesson-saved]")).toBeNull();
+    expect((within(form).getByRole("textbox", { name: "hypothesis" }) as HTMLTextAreaElement).value).toBe("RSI 9 beats RSI 14.");
+  });
+
+  it("is gated by the snapshot's assessments.create row: absent → not offered, disabled → its reason; never enabled locally", async () => {
+    await open(s7Fixture("available", { assessment: null }));
+    fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+    let form = screen.getByRole("form", { name: "Save lesson" });
+    let radio = within(form).getByRole("radio", { name: /^assessment/ }) as HTMLInputElement;
+    expect(radio.disabled).toBe(true);
+    expect(describedBy(radio)).toContain("assessments.create is not offered in this session");
+    expect(within(form).queryByRole("button", { name: "Record assessment" })).toBeNull();
+    cleanup();
+    await open(s7Fixture("available", { assessment: "AI_NATIVE_REASON_TASK_BUSY" }));
+    fireEvent.click(within(card()).getByRole("button", { name: "Save lesson" }));
+    form = screen.getByRole("form", { name: "Save lesson" });
+    radio = within(form).getByRole("radio", { name: /^assessment/ }) as HTMLInputElement;
+    expect(radio.disabled).toBe(true);
+    expect(describedBy(radio)).toContain("record as assessment ·");
+    expect(describedBy(radio)).not.toContain("not offered");
   });
 });
 

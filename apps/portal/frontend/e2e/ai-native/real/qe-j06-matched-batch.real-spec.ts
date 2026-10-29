@@ -9,9 +9,9 @@
  * BROWSER_QUANTBT_REAL.
  *
  * Setup through the API (not under test, A2 §11.3): the registered source,
- * and the batch plan itself — 04 has no batch composer (only the agent or
- * route 4 makes a batch, finding recorded), so route 4 compiles it with the
- * reuse declaration. A short approval validity is requested through the
+ * the baseline probe experiment, and the two reuse-refusal plans (route 4).
+ * The 2 × 2 batch itself is typed by the person in 04's batch composer
+ * (S12-P10) and checked there. A short approval validity is requested through the
  * approve API (`requested_valid_until_utc_ms` only shortens; the UI never
  * sends it). Every approval, dispatch and control is otherwise the person's
  * click on 04.
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -42,7 +42,8 @@ const ALTERNATING = [
   "    return {\"schema_version\": \"research.imported-signal-notional-output.v1\", \"signal_notional\": target}",
 ].join("\n");
 function sourceBytes(): string {
-  const head = TEMPLATE.slice(0, TEMPLATE.indexOf("    known = close[:-1]"));
+  const weighted = unitWeight(TEMPLATE);
+  const head = weighted.slice(0, weighted.indexOf("    known = close[:-1]"));
   return `${head}${ALTERNATING}\n`.replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-J06 ${NONCE} · always-exposed test rule (not an alpha) · minimal valid imported alpha`);
 }
 const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" };
@@ -75,6 +76,51 @@ async function waitEvidence(page: Page, runId: string): Promise<void> {
     if (Date.now() > deadline) throw new Error(`no evidence for ${runId} in time`);
     await page.waitForTimeout(5_000);
   }
+}
+
+/** The person types the matched 2×2 batch into 04's batch composer and checks it; resolves with the compiled plan the server answered. */
+async function composeBatchOn04(page: Page, versionId: string): Promise<{ id: string; plan: any }> {
+  await page.getByRole("button", { name: "Compose batch plan" }).click();
+  const form = page.getByRole("form", { name: "Batch composer" });
+  await expect(form).toBeVisible();
+  await form.getByLabel("question", { exact: true }).fill(`QE-J06 ${NONCE}: does fast 8 beat fast 10 on two windows?`);
+  await form.getByLabel("dataset_id", { exact: true }).fill(DATA.dataset_id);
+  await form.getByLabel("symbol", { exact: true }).fill(DATA.symbol);
+  await form.getByLabel("timeframe", { exact: true }).fill(DATA.timeframe);
+  await form.getByLabel("random seed", { exact: true }).fill("7");
+  const sets = [["w1", W1], ["w2", W2]] as const;
+  for (const [index, [key, w]] of sets.entries()) {
+    if (index > 0) await form.getByRole("button", { name: "Add window set" }).click();
+    await form.getByLabel(`window set ${index + 1} key`, { exact: true }).fill(key);
+    const bounds = [w.is.start, w.oos.start, w.holdout.start, w.holdout.end_exclusive];
+    for (const [at, label] of ["IS start", "OOS start", "holdout start", "holdout end (exclusive)"].entries()) {
+      await form.getByLabel(`window ${key} ${label}`, { exact: true }).fill(bounds[at]!);
+    }
+  }
+  const configs = [["a", "baseline fast 10", { fast: "10", slow: "40", gate: "0.002" }], ["b", "candidate fast 8", { fast: "8", slow: "40", gate: "0.002" }]] as const;
+  for (const [index, [key, label, pins]] of configs.entries()) {
+    await form.getByLabel(`config ${index + 1} key`, { exact: true }).fill(key);
+    await form.getByLabel(`config ${index + 1} label`, { exact: true }).fill(label);
+    const select = form.getByLabel(`config ${key} source`, { exact: true });
+    const value = await select.locator("option", { hasText: versionId }).first().getAttribute("value");
+    expect(value, `registered version ${versionId} offered as a source`).toBeTruthy();
+    await select.selectOption(value!);
+    for (const [at, [name, pinValue]] of Object.entries(pins).entries()) {
+      await form.getByRole("button", { name: `Add pin to config ${key}` }).click();
+      await form.getByLabel(`config ${key} pin ${at + 1} name`, { exact: true }).fill(name);
+      await form.getByLabel(`config ${key} pin ${at + 1} value`, { exact: true }).fill(pinValue);
+    }
+  }
+  await form.getByLabel("baseline config", { exact: true }).selectOption("a");
+  const compiled = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/experiments\/[^/]+\/plans$/.test(new URL(r.url()).pathname), { timeout: 120_000 });
+  const check = form.getByRole("button", { name: "Check batch plan" });
+  await expect(check).toBeEnabled();
+  await check.click();
+  const response = await compiled;
+  expect(response.status(), await response.text()).toBeLessThan(300);
+  const plan = await response.json();
+  const id = /\/experiments\/([^/]+)\/plans$/.exec(new URL(response.url()).pathname)![1]!;
+  return { id, plan };
 }
 
 test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 2×2 batch → approve → run the rest → pause/resume → approval expiry", async ({ browser }) => {
@@ -156,15 +202,17 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
     assertions.push(`exact-spec reuse of ${baselineRun} on a.w1 → ${reuse.plan.compilation_status} REUSE_RUN_NOT_COMPLETED (Hub readiness ${baselineHub.readiness}, not COMPLETE): the positive reuse path is not reached (F10)`);
   }
 
-  const batch = await batchExperiment("main", []);
+  /* The 2×2 batch is typed by the person in 04's batch composer (S12-P10): no model, no API step; Check batch plan creates the experiment
+     and compiles the plan; 04 then shows the server's plan. */
+  const batch = await composeBatchOn04(page, registration.alpha_version_id as string);
   const why = (plan: { missing?: unknown; refusals?: unknown; nodes?: { node_key: string; state?: string; reason_code?: string | null }[] }) =>
     JSON.stringify({ missing: plan.missing, refusals: plan.refusals, nodes: (plan.nodes ?? []).map((node) => [node.node_key, node.state, node.reason_code]) }).slice(0, 1500);
   expect(batch.plan.compilation_status, why(batch.plan)).toBe("READY_TO_APPROVE");
   expect(batch.plan.budget?.new_runs).toBe(4);
-  assertions.push(`2×2 batch ${batch.id} without reuse: READY_TO_APPROVE, budget new_runs ${batch.plan.budget.new_runs} · reused_runs ${batch.plan.budget.reused_runs}`);
+  await expect(page.locator("[data-batch-composer-status]")).toContainText("READY_TO_APPROVE", { timeout: 60_000 });
+  assertions.push(`2×2 batch typed in 04's batch composer (windows, configs, pins, baseline by hand) → Check batch plan → ${batch.id} READY_TO_APPROVE, budget new_runs ${batch.plan.budget.new_runs} · reused_runs ${batch.plan.budget.reused_runs}`);
 
-  /* 3 · 04 shows the batch; the reused node is labelled; the person approves the batch. */
-  await patchContext(context, sessionId, { unpin: [{ ref_kind: "EXPERIMENT", ref: probeId }], pin: [{ ref_kind: "EXPERIMENT", ref: batch.id }] });
+  /* 3 · 04 shows the batch after a reload (persisted, not local state); the person approves the batch. */
   await page.reload();
   await expect(page.locator("[data-batch-nodes]")).toContainText("4 nodes", { timeout: 60_000 });
   const approveBatch = page.locator("[data-header-cta] button[data-cta='Approve batch']").or(page.locator("[data-action-id='experiments.approve'] button")).first();
@@ -261,6 +309,6 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
     expected_source_refs: ["GET /ai-native/experiments/{id} counts (admitted, reused, remaining)", "POST /ai-native/experiments/{id}/plans responses (compilation_status, budget)"],
     blocked_by: "F10 · p17 flat equity, exact reuse not reachable (thanhvuong first, then research owner)", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
-    limitation: "exact reuse VERIFIED is NOT_RUN: p17 imported runs stay Hub PARTIAL (flat equity, F10, cause unverified) and reuse needs COMPLETE; sent through the API, not the screen (04 has no batch composer): the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the 2×2 batch plan, the expiry experiment and its +20 s approval, and the context pins; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
+    limitation: "exact reuse VERIFIED needs the baseline run's evidence COMPLETE (F10's cause is found and the drafts now use weight 1, DX-342; the receipt says which branch ran); sent through the API, not the screen: the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the expiry experiment and its +20 s approval (the UI never sends a validity), and the context pins; the 2×2 batch plan is typed in 04's batch composer; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
   await context.close();
 });

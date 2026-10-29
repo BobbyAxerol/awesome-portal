@@ -39,8 +39,9 @@
  * every row a value or a typed absence; `Request review` / `Retry review`
  * (`reviews.request`, one POST per click, zero QuantBT runs) and the attempt
  * polled with its ETag while GENERATING, stopping on READY / FAILED_PROVIDER /
- * STALE; `Save lesson` records an observation with a role or a decision
- * draft; the actor's records offer `Retract`; a decision card offers `Review
+ * STALE; `Save lesson` records an observation with a role, a decision
+ * draft or (S12-P10, A2 §9.8) the person's assessment (`POST assessments`,
+ * gated by `assessments.create`); the actor's records offer `Retract`; a decision card offers `Review
  * decision` (06 Next), never an accept; one always-mounted polite live region
  * says each receipt and each review move once. Flags off: the S2 screen.
  *
@@ -109,6 +110,8 @@ import { useSessionList, useWorkspace } from "../state/WorkspaceStore";
 import { experimentsApi } from "../api/experimentsClient";
 import type {
   ActionAffordance,
+  AiNativeAssessment, // S12-P10
+  AiNativeAssessmentEvidenceStatus, // S12-P10
   AiNativeDecision,
   AiNativeDecisionKind,
   AiNativeObservation,
@@ -139,6 +142,13 @@ import {
   readoutHead,
   readoutRows,
   RECORD_AS_DECISION,
+  // S12-P10
+  ASSESSMENT_NEEDS,
+  ASSESSMENT_RULE,
+  ASSESSMENT_STATUSES,
+  buildAssessment,
+  RECORD_AS_ASSESSMENT,
+  // end S12-P10
   recoverText,
   RELOAD_RESTORED,
   REVIEW_CHIP,
@@ -238,6 +248,8 @@ export const LINEAGE_DOES = "opens 06 Next on this session at the lineage dock �
 export const LESSON_READOUT_PENDING = "the readout is not read yet · the lesson form cites it";
 /** S12-P4A (QF-05-07): a decision draft needs the server's decisions.create row. */
 export const DECISION_NOT_OFFERED = "decisions.create is not offered in this session";
+/** S12-P10 (A2 §9.8): the person's assessment needs the server's assessments.create row. */
+export const ASSESSMENT_NOT_OFFERED = "assessments.create is not offered in this session";
 /** S11-A1 (sweep): `Run with QuantBT` opens 04 Verify on this session (was a disabled row). */
 export const RUN_ON_VERIFY = "opens 04 Verify · runs go through an approved plan there · nothing runs from 05";
 
@@ -964,6 +976,7 @@ export function ReadResults() {
   /* S9-F12 (F12-A1-4): the lane announce hook moved above the neutral early return (hook order). */
   const observationsAffordance = memory ? findAffordance(snapshot?.available_actions, "observations.create") : null;
   const decisionsAffordance = memory ? findAffordance(snapshot?.available_actions, "decisions.create") : null;
+  const assessmentsAffordance = memory ? findAffordance(snapshot?.available_actions, "assessments.create") : null; // S12-P10
   // S7-A1 · `Review decision` → 06 Next bound to this session (target `ai_native_next`, ref = session id), the decision in focus as router state (`NextEntryState`, like `VerifyEntryState`).
   const openNextDecision = (decisionId: string) => {
     // S12-P4A: through navigation.resolve (the server's ai_native_next row gates it); the decision travels as history state.
@@ -993,6 +1006,17 @@ export function ReadResults() {
     ? {
         observationsAffordance,
         decisionsAffordance,
+        // S12-P10 (A2 §9.8): the person's assessment cites this alpha's observations from the profile read above.
+        assessmentsAffordance,
+        observations: profile ? { items: profile.observations, complete: profile.complete } : null,
+        onAssessment: (record) => {
+          setLessonOpen(false);
+          const line = `assessment recorded · ${record.record_id} · ${record.evidence_status} · ${record.review_status} · cites ${record.observation_ids.length} observation${record.observation_ids.length === 1 ? "" : "s"}. ${NOT_A_VERDICT}`;
+          setLessonNote(line);
+          announce(line, `record:${record.record_id}`);
+          void client.invalidateQueries({ queryKey: profileKey });
+        },
+        // end S12-P10
         assessmentIds: readout?.review.output?.assessment_id ? [readout.review.output.assessment_id] : [],
         runtime: readout?.source_kind ?? null,
         onObservation: (record) => {
@@ -1809,6 +1833,12 @@ interface LessonMemory {
   runtime: string | null;
   onObservation: (record: AiNativeObservation) => void;
   onDecision: (record: AiNativeDecision) => void;
+  // S12-P10 (A2 §9.8)
+  assessmentsAffordance: ActionAffordance | null;
+  /** This alpha's observations as the profile answered (null while it is read); an assessment cites them by id. */
+  observations: { items: readonly AiNativeObservation[]; complete: boolean } | null;
+  onAssessment: (record: AiNativeAssessment) => void;
+  // end S12-P10
 }
 
 /** The three `experiments.prepare` rows of the Actions popover. */
@@ -2079,16 +2109,52 @@ function LessonForm({
   const blockedId = useId();
   const decisionReasonId = useId(); // S12-P4A
   // S7-A2
-  const [recordAs, setRecordAs] = useState<"observation" | "decision">("observation");
+  const [recordAs, setRecordAs] = useState<"observation" | "decision" | "assessment">("observation"); // S12-P10: + assessment
   const [role, setRole] = useState<AiNativeObservationRole>("FINDING");
   const [decisionKind, setDecisionKind] = useState<AiNativeDecisionKind>("CONTINUE");
   const [refusalFacts, setRefusalFacts] = useState<string | null>(null);
   const intentKeys = useIntentKeys();
+  // S12-P10 (A2 §9.8): the assessment fields, all typed or checked by the person (no status, rival or citation is defaulted).
+  const [hypothesis, setHypothesis] = useState("");
+  const [rivals, setRivals] = useState("");
+  const [cited, setCited] = useState<readonly string[]>([]);
+  const [evidenceStatus, setEvidenceStatus] = useState<AiNativeAssessmentEvidenceStatus | "">("");
+  const [reasoning, setReasoning] = useState("");
+  const [assessmentRefusal, setAssessmentRefusal] = useState<string | null>(null);
+  const assessmentReasonId = useId();
+  const assessmentNeedsId = useId();
+  const assessmentRuleId = useId();
+  const citeId = useId();
+  // end S12-P10
 
   /* S7 path: one key per body (a resend of the same body replays; a changed body is a new intent); the server's check refusal is shown with its facts. */
   const saveMemory = async (lesson: LessonMemory) => {
     setRefusal(null);
     setRefusalFacts(null);
+    setAssessmentRefusal(null); // S12-P10
+    // S12-P10 (A2 §9.8, QF-BE-11): one POST assessments per body; the server's refusal is shown verbatim (code + its sentence).
+    if (recordAs === "assessment") {
+      const built = buildAssessment({ alphaId, hypothesis, rivals, observationIds: cited, status: evidenceStatus, reasoning, lane, refs: profileRefsOf(receipts) });
+      if (built.kind === "blocked") {
+        setBlocked(built.reason);
+        return;
+      }
+      setBlocked(null);
+      const intent = `assessment:${JSON.stringify(built.body)}`;
+      setSaving(true);
+      try {
+        const recorded = await memoryApi.createAssessment({ ...built.body, idempotency_key: intentKeys.keyFor(intent) });
+        intentKeys.settle(intent);
+        lesson.onAssessment(recorded);
+      } catch (error) {
+        if (!isTransit(error)) intentKeys.settle(intent);
+        const refused = toAiNativeRefusal(error);
+        setAssessmentRefusal([refused.code, refused.detail ?? refused.message, refused.requestId ? `request_id ${refused.requestId}` : null].filter(Boolean).join(" · "));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (recordAs === "decision") {
       const built = buildDecision({ alphaId, kind: decisionKind, rationale: assertion, refs: profileRefsOf(receipts), assessmentIds: lesson.assessmentIds });
       if (built.kind === "blocked") {
@@ -2134,6 +2200,9 @@ function LessonForm({
     }
   };
   // end S7-A2
+
+  /* S12-P10: Record assessment waits for the typed fields only; citations and the evidence rule are the server's to judge. */
+  const assessmentMissing = hypothesis.trim().length === 0 || reasoning.trim().length === 0 || evidenceStatus === "";
 
   const save = async () => {
     if (memory) return saveMemory(memory);
@@ -2185,6 +2254,18 @@ function LessonForm({
             />{" "}
             {RECORD_AS_DECISION} · POST /decisions
           </label>
+          {/* S12-P10 (A2 §9.8): the person's assessment, offered only by the server's assessments.create row. */}
+          <label>
+            <input
+              type="radio"
+              name="record-as"
+              checked={recordAs === "assessment"}
+              disabled={memory.assessmentsAffordance === null || !memory.assessmentsAffordance.enabled}
+              aria-describedby={memory.assessmentsAffordance === null || !memory.assessmentsAffordance.enabled ? assessmentReasonId : undefined}
+              onChange={() => setRecordAs("assessment")}
+            />{" "}
+            assessment · POST /assessments
+          </label>
           {memory.decisionsAffordance === null || !memory.decisionsAffordance.enabled ? (
             <span
               id={decisionReasonId}
@@ -2195,7 +2276,34 @@ function LessonForm({
               {RECORD_AS_DECISION} · {memory.decisionsAffordance === null ? DECISION_NOT_OFFERED : reasonText(memory.decisionsAffordance.reason_code)}
             </span>
           ) : null}
+          {memory.assessmentsAffordance === null || !memory.assessmentsAffordance.enabled ? (
+            <span
+              id={assessmentReasonId}
+              className="an-reason mono"
+              data-reason
+              data-reason-kind={memory.assessmentsAffordance === null ? "NOT_ENABLED" : reasonKindOf(memory.assessmentsAffordance.reason_code)}
+            >
+              {RECORD_AS_ASSESSMENT} · {memory.assessmentsAffordance === null ? ASSESSMENT_NOT_OFFERED : reasonText(memory.assessmentsAffordance.reason_code)}
+            </span>
+          ) : null}
         </fieldset>
+      ) : null}
+      {memory && recordAs === "assessment" ? (
+        <AssessmentFields
+          observations={memory.observations}
+          hypothesis={hypothesis}
+          rivals={rivals}
+          cited={cited}
+          status={evidenceStatus}
+          reasoning={reasoning}
+          ruleId={assessmentRuleId}
+          citeId={citeId}
+          onHypothesis={setHypothesis}
+          onRivals={setRivals}
+          onCite={(id, on) => setCited((current) => (on ? [...current, id] : current.filter((item) => item !== id)))}
+          onStatus={setEvidenceStatus}
+          onReasoning={setReasoning}
+        />
       ) : null}
       {memory && recordAs === "decision" ? (
         <label className="an-lesson-field">
@@ -2209,11 +2317,13 @@ function LessonForm({
           </select>
         </label>
       ) : null}
+      {memory && recordAs === "assessment" ? null : (
       <label className="an-lesson-field">
         <span className="an-lbl">{memory && recordAs === "decision" ? "rationale" : "lesson"}</span>
         <textarea rows={2} value={assertion} onChange={(event) => setAssertion(event.target.value)} aria-describedby={blocked ? blockedId : undefined} />
       </label>
-      {memory && recordAs === "decision" ? null : (
+      )}
+      {memory && (recordAs === "decision" || recordAs === "assessment") ? null : (
       <>
       <label className="an-lesson-field">
         <span className="an-lbl">method</span>
@@ -2245,7 +2355,12 @@ function LessonForm({
       </>
       )}
       <span className="mono an-note">
-        cites {receipts.length} receipt{receipts.length === 1 ? "" : "s"} of this card · no judgement · {memory && recordAs === "decision" ? "POST /decisions · stays PROPOSED · accepted on 06 Next" : "POST /observations"}
+        cites {receipts.length} receipt{receipts.length === 1 ? "" : "s"} of this card · no judgement ·{" "}
+        {memory && recordAs === "decision"
+          ? "POST /decisions · stays PROPOSED · accepted on 06 Next"
+          : memory && recordAs === "assessment"
+            ? `POST /assessments · scope ${lane ? `lane ${lane}` : "lane not scoped"} · window not scoped · no fold · your assessment, not a verdict`
+            : "POST /observations"}
       </span>
       {blocked ? (
         <div id={blockedId} className="an-reason mono" role="alert" data-lesson-blocked>
@@ -2258,14 +2373,139 @@ function LessonForm({
           {refusalFacts ? <div data-lesson-refusal-facts>{refusalFacts}</div> : null}
         </div>
       ) : null}
+      {/* S12-P10: the server's own code and sentence, verbatim. */}
+      {assessmentRefusal ? (
+        <div className="an-reason mono" role="alert" data-lesson-refusal data-lesson-refusal-kind="assessment">
+          not saved · {assessmentRefusal}
+        </div>
+      ) : null}
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="submit" className="an-btn primary" disabled={saving} aria-busy={saving || undefined}>
-          {memory && recordAs === "decision" ? "Record decision draft" : "Record observation"}
-        </button>
+        {memory && recordAs === "assessment" ? (
+          <>
+            <button
+              type="submit"
+              className="an-btn primary"
+              disabled={saving || assessmentMissing || memory.assessmentsAffordance === null || !memory.assessmentsAffordance.enabled}
+              aria-busy={saving || undefined}
+              aria-describedby={assessmentMissing ? assessmentNeedsId : undefined}
+              title="assessments.create · POST /assessments · your assessment with its cited observations · RECORDED · not a verdict"
+            >
+              Record assessment
+            </button>
+            {assessmentMissing ? (
+              <span id={assessmentNeedsId} className="an-reason mono" data-reason data-reason-kind="PRECONDITION">
+                {ASSESSMENT_NEEDS}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <button type="submit" className="an-btn primary" disabled={saving} aria-busy={saving || undefined}>
+            {memory && recordAs === "decision" ? "Record decision draft" : "Record observation"}
+          </button>
+        )}
       </div>
     </form>
   );
 }
+
+// S12-P10 (A2 §9.8, QF-BE-11, QE-J08)
+/**
+ * The assessment kind of `Save lesson`: hypothesis, rivals (one per line), the observations of this alpha it cites (checkboxes
+ * named by record id, the assertion as their description), the evidence status (every contract status, none chosen until the
+ * person picks one) and the reasoning. The rule SUPPORTED / CONTRADICTED → a present cited observation is help text only; the
+ * server checks it on save (422 ASSESSMENT_EVIDENCE_INSUFFICIENT).
+ */
+function AssessmentFields({
+  observations,
+  hypothesis,
+  rivals,
+  cited,
+  status,
+  reasoning,
+  ruleId,
+  citeId,
+  onHypothesis,
+  onRivals,
+  onCite,
+  onStatus,
+  onReasoning,
+}: {
+  observations: LessonMemory["observations"];
+  hypothesis: string;
+  rivals: string;
+  cited: readonly string[];
+  status: AiNativeAssessmentEvidenceStatus | "";
+  reasoning: string;
+  ruleId: string;
+  citeId: string;
+  onHypothesis: (value: string) => void;
+  onRivals: (value: string) => void;
+  onCite: (recordId: string, on: boolean) => void;
+  onStatus: (value: AiNativeAssessmentEvidenceStatus | "") => void;
+  onReasoning: (value: string) => void;
+}) {
+  return (
+    <>
+      <label className="an-lesson-field">
+        <span className="an-lbl">hypothesis</span>
+        <textarea rows={2} value={hypothesis} onChange={(event) => onHypothesis(event.target.value)} />
+      </label>
+      <label className="an-lesson-field">
+        <span className="an-lbl">rivals</span>
+        <textarea rows={2} value={rivals} onChange={(event) => onRivals(event.target.value)} aria-describedby={`${citeId}-rivals`} />
+      </label>
+      <span id={`${citeId}-rivals`} className="mono an-note">
+        one rival per line · none typed sends none
+      </span>
+      <fieldset className="an-lesson-cite" data-assessment-cites>
+        <legend className="an-lbl">cited observations</legend>
+        {observations === null ? (
+          <span className="mono an-note">reading the observations of this alpha…</span>
+        ) : observations.items.length === 0 ? (
+          <span className="mono an-note an-absent">no observation recorded for this alpha · record one first</span>
+        ) : (
+          observations.items.map((item) => (
+            <div key={item.record_id} data-assessment-cite={item.record_id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={cited.includes(item.record_id)}
+                  aria-describedby={`${citeId}-${item.record_id}`}
+                  onChange={(event) => onCite(item.record_id, event.target.checked)}
+                />{" "}
+                <span className="mono">{item.record_id}</span>
+              </label>{" "}
+              <span id={`${citeId}-${item.record_id}`} className="an-note">
+                {item.assertion} · {item.value?.state === "PRESENT" ? "present value" : "no present value"}
+                {item.retracted ? " · retracted" : ""}
+              </span>
+            </div>
+          ))
+        )}
+        {observations !== null && !observations.complete ? <span className="mono an-note">first page only · older observations are not listed</span> : null}
+      </fieldset>
+      <label className="an-lesson-field">
+        <span className="an-lbl">evidence status</span>
+        <select className="mono" value={status} onChange={(event) => onStatus(event.target.value as AiNativeAssessmentEvidenceStatus | "")} aria-describedby={ruleId}>
+          <option value="">choose a status</option>
+          {ASSESSMENT_STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span id={ruleId} className="mono an-note">
+        {ASSESSMENT_RULE}
+      </span>
+      <label className="an-lesson-field">
+        <span className="an-lbl">reasoning</span>
+        <textarea rows={2} value={reasoning} onChange={(event) => onReasoning(event.target.value)} />
+      </label>
+    </>
+  );
+}
+// end S12-P10
 
 /** The Actions popover of the composer (spec 05 §8.4): every row labelled, disabled rows say why in text. */
 function ActionsList({

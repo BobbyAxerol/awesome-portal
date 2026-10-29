@@ -107,6 +107,9 @@ export type AiNativeObservation = S["AiNativeObservation"];
 /** `POST observations` body: the observation minus the server fields; `idempotency_key` optional. */
 export type AiNativeObservationCreateRequest = S["AiNativeObservationCreateRequest"];
 export type AiNativeAssessment = S["AiNativeAssessment"];
+/** S12-P10 (A2 §9.8): `POST assessments` body, the person's own assessment; `idempotency_key` optional. */
+export type AiNativeAssessmentCreateRequest = S["AiNativeAssessmentCreateRequest"];
+export type AiNativeAssessmentEvidenceStatus = AiNativeAssessment["evidence_status"];
 export type AiNativeDecision = S["AiNativeDecision"];
 export type AiNativeExposure = S["AiNativeExposure"];
 export type AiNativeAlphaProfile = S["AiNativeAlphaProfile"];

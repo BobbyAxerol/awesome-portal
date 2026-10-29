@@ -166,6 +166,18 @@ export interface Receipt {
   limitation?: string;
 }
 
+const TEMPLATE_NOTIONAL = '"notional": {"kind": "fixed", "value": 1000}';
+
+/**
+ * Finding F10 (S12-P10, DX-342): the p17 route sizes `signal_notional` as a weight (target notional = weight × alloc_per_trade 2 000 USD on
+ * 20 000 capital, leverage 3), so the template's fixed notional 1000 asks for 2 000 000 USD, every order is refused and equity stays flat.
+ * The person's draft in these passes uses weight 1 (one allocation per signal unit); the shipped template is a read-only upstream example.
+ */
+export function unitWeight(source: string): string {
+  if (!source.includes(TEMPLATE_NOTIONAL)) throw new Error("the template's fixed notional line changed; update unitWeight");
+  return source.replace(TEMPLATE_NOTIONAL, '"notional": {"kind": "fixed", "value": 1}');
+}
+
 /** Stable pseudonym of an id: the raw value stays out of the shareable copy (A2 §11.6). */
 export function pseudonym(kind: string, raw: string): string {
   return `${kind}:${createHash("sha256").update(raw).digest("hex").slice(0, 12)}`;

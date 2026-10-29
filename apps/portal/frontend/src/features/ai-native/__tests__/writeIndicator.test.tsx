@@ -943,6 +943,69 @@ describe("02 polling (no SSE for analysis transitions)", () => {
   }, 15000);
 });
 
+// S12-P10 (A2 §9.9, QF-SH-27)
+describe("S12-P10 · 02 timeframe switch: a new binding through market-context/resolve, pinned through context.update", () => {
+  const MKT_4H = `${MKT.slice(0, -1)}4`;
+  const resolveAt = (url: string, method: string) => method === "POST" && url === `${API}/market-context/resolve`;
+
+  it("resolves the pinned binding's source, symbol and range at the chosen timeframe, pins it, and keeps showing 1h until the server's pins change", async () => {
+    await openView("study", (url, method) => (resolveAt(url, method) ? json(201, marketBinding({ binding_ref: MKT_4H, timeframe: "4h", interval_ms: 4 * HOUR })) : undefined));
+    const group = screen.getByRole("group", { name: "Timeframe" });
+    expect(group.getAttribute("data-chart-timeframe")).toBe("1h");
+    fireEvent.change(within(group).getByRole("combobox", { name: "Timeframe" }), { target: { value: "4h" } });
+    fireEvent.click(within(group).getByRole("button", { name: "Switch timeframe" }));
+    await waitFor(() => expect(posts("/context").length).toBe(1));
+    expect(posts("/market-context/resolve")).toHaveLength(1);
+    expect(posts("/market-context/resolve")[0].body).toEqual({
+      source_kind: "FIXTURE",
+      symbol: "BTCUSDT",
+      timeframe: "4h",
+      range: { start_inclusive_utc_ms: ANCHOR, end_exclusive_utc_ms: ANCHOR + 24 * HOUR },
+      idempotency_key: expect.any(String),
+    });
+    expect(posts("/context")[0].body).toMatchObject({ pin: [{ ref_kind: "MARKET", ref: MKT_4H }], unpin: [{ ref_kind: "MARKET", ref: MKT }] });
+    /* The fixture server still pins the 1h binding: the chart says what the server answered, nothing optimistic. */
+    await waitFor(() => expect((within(screen.getByRole("group", { name: "Timeframe" })).getByRole("button", { name: "Switch timeframe" }) as HTMLButtonElement).getAttribute("aria-busy")).toBeNull());
+    expect(screen.getByRole("group", { name: "Timeframe" }).getAttribute("data-chart-timeframe")).toBe("1h");
+  });
+
+  it("a refused resolve is said verbatim in the control, pins nothing, and a resend of the same choice replays the same idempotency key", async () => {
+    await openView("study", (url, method) =>
+      resolveAt(url, method) ? json(409, { error: { code: "MARKET_RANGE_UNAVAILABLE", message: "only part of the range" }, request_id: "req_tf" }) : undefined,
+    );
+    const group = screen.getByRole("group", { name: "Timeframe" });
+    fireEvent.change(within(group).getByRole("combobox", { name: "Timeframe" }), { target: { value: "1m" } });
+    fireEvent.click(within(group).getByRole("button", { name: "Switch timeframe" }));
+    const alert = await within(group).findByRole("alert");
+    expect(alert.getAttribute("data-timeframe-refusal")).toBe("MARKET_RANGE_UNAVAILABLE");
+    expect(alert.textContent).toMatch(/^not switched · MARKET_RANGE_UNAVAILABLE · .+ · request_id req_tf$/);
+    expect(posts("/context")).toHaveLength(0);
+    fireEvent.click(within(group).getByRole("button", { name: "Switch timeframe" }));
+    await waitFor(() => expect(posts("/market-context/resolve")).toHaveLength(2));
+    const [first, second] = posts("/market-context/resolve").map((call) => (call.body as { idempotency_key: string }).idempotency_key);
+    expect(second).toBe(first);
+  });
+
+  it("is gated by the session's context.update affordance: a closed gate is said with its kind and nothing is resolved", async () => {
+    const fixture = writeFixture("study");
+    fixture.snapshot.available_actions = fixture.snapshot.available_actions.map((action) =>
+      action.action_id === "context.update" ? { ...action, enabled: false, reason_code: "AI_NATIVE_REASON_PERMISSION" as const } : action,
+    );
+    serve(fixture);
+    renderAt(WRITE);
+    await waitFor(() => expect(document.querySelector("[data-market-pane]")).not.toBeNull());
+    const group = screen.getByRole("group", { name: "Timeframe" });
+    fireEvent.change(within(group).getByRole("combobox", { name: "Timeframe" }), { target: { value: "4h" } });
+    const send = within(group).getByRole("button", { name: "Switch timeframe" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    const reason = document.getElementById(send.getAttribute("aria-describedby") ?? "") as HTMLElement;
+    expect(reason.textContent).toBe("Switch timeframe · your role cannot do this here");
+    expect(reason.getAttribute("data-reason-kind")).toBe("NOT_PERMITTED");
+    expect(posts("/market-context/resolve")).toHaveLength(0);
+  });
+});
+// end S12-P10
+
 describe("02 data resolver and flags", () => {
   it("resolves a fixture context with no session, draws its bars, and carries it as the first Send's initial context", async () => {
     const fixture = writeFixture("study");

@@ -33,7 +33,8 @@ import { toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal"
 import type { AiNativeMarketBinding, AiNativeMarketResolveRequest, AiNativeMarketTimeframe, AiNativeUtcRange } from "../api/types";
 import { parseUtcInput, rangeText, utcText } from "../state/writeIndicator";
 
-const TIMEFRAMES: readonly AiNativeMarketTimeframe[] = ["1m", "5m", "15m", "30m", "1h", "4h", "1d"];
+/** S12-P10: also the options of the chart's Timeframe switch on 02. */
+export const TIMEFRAMES: readonly AiNativeMarketTimeframe[] = ["1m", "5m", "15m", "30m", "1h", "4h", "1d"];
 const SOURCES = [
   { id: "FIXTURE", label: "fixture · synthetic bars" },
   { id: "VENUE:BINANCE", label: "venue · BINANCE" },

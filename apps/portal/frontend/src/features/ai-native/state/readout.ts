@@ -24,6 +24,8 @@ import type {
   ActionAffordance,
   AiNativeAlphaProfile,
   AiNativeAssessment,
+  AiNativeAssessmentCreateRequest, // S12-P10
+  AiNativeAssessmentEvidenceStatus, // S12-P10
   AiNativeDecisionCreateRequest,
   AiNativeDecisionKind,
   AiNativeDiagnosisRow,
@@ -466,6 +468,56 @@ export function buildDecision(input: {
     body: { alpha_id: input.alphaId, decision: input.kind, rationale, refs: input.refs.slice(0, 16), assessment_ids: [...input.assessmentIds].slice(0, 16) },
   };
 }
+
+// S12-P10 (A2 §9.8, QF-BE-11): the person's assessment from the Save lesson form.
+/* Every status the contract allows, in its order (the Record keeps the list complete against the contract enum). */
+const ASSESSMENT_STATUS_SET: Record<AiNativeAssessmentEvidenceStatus, true> = { PENDING: true, INCONCLUSIVE: true, SUPPORTED_IN_SCOPE: true, CONTRADICTED_IN_SCOPE: true };
+export const ASSESSMENT_STATUSES = Object.keys(ASSESSMENT_STATUS_SET) as AiNativeAssessmentEvidenceStatus[];
+/** `[SUY RA]` the assessment form's words. */
+export const RECORD_AS_ASSESSMENT = "record as assessment";
+export const ASSESSMENT_RULE = "SUPPORTED_IN_SCOPE · CONTRADICTED_IN_SCOPE need at least one cited observation with a present value · the server checks it on save";
+export const ASSESSMENT_NEEDS = "type the hypothesis, choose the evidence status and type the reasoning first";
+export const ASSESSMENT_NO_ALPHA = "no alpha pinned · an assessment belongs to an alpha profile";
+
+/** One rival per non-empty line, trimmed; none typed → none sent. */
+export function rivalLines(text: string): string[] {
+  return text.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+}
+
+/**
+ * The `POST assessments` body as typed, or why it is blocked: hypothesis, status and reasoning are the person's; the cited
+ * observations are sent as checked (the evidence rule is the server's, 422 ASSESSMENT_EVIDENCE_INSUFFICIENT); scope as an
+ * observation of this card (`buildLesson`); refs are the card's receipts.
+ */
+export function buildAssessment(input: {
+  alphaId: string | null;
+  hypothesis: string;
+  rivals: string;
+  observationIds: readonly string[];
+  status: AiNativeAssessmentEvidenceStatus | "";
+  reasoning: string;
+  lane: AiNativeAssessmentCreateRequest["scope"]["lane"];
+  refs: AiNativeProfileRef[];
+}): { kind: "ok"; body: AiNativeAssessmentCreateRequest } | { kind: "blocked"; reason: string } {
+  if (input.alphaId === null) return { kind: "blocked", reason: ASSESSMENT_NO_ALPHA };
+  const hypothesis = input.hypothesis.trim();
+  const reasoning = input.reasoning.trim();
+  if (hypothesis.length === 0 || reasoning.length === 0 || input.status === "") return { kind: "blocked", reason: ASSESSMENT_NEEDS };
+  return {
+    kind: "ok",
+    body: {
+      alpha_id: input.alphaId,
+      hypothesis,
+      rivals: rivalLines(input.rivals),
+      observation_ids: [...input.observationIds],
+      evidence_status: input.status,
+      reasoning_summary: reasoning,
+      scope: { lane: input.lane, window: null, fold: null },
+      refs: input.refs.slice(0, 16),
+    },
+  };
+}
+// end S12-P10
 
 /* --------------------------------------- Propose next experiment (S05:112) */
 

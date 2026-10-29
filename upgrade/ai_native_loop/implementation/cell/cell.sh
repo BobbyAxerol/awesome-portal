@@ -12,6 +12,7 @@
 #   cell.sh adapter fixture|test  provider slot: fixture bridge, or the S12 P3 test adapter (then `up` again)
 #   cell.sh index                publish the research dataset index the New Run setup reads (BTC/ETH 1h/4h)
 #   cell.sh flag <FEATURE_AI_NATIVE_*> true|false  one flag in the cell env (then `up`)
+#   cell.sh ai-native off|on     the no-restart off switch of AI Native (control-api keeps running)
 #   cell.sh identity             re-record the cell identity (after an env change such as a flag toggle)
 #   cell.sh status | down | teardown | compose <args>
 #
@@ -268,6 +269,17 @@ cmd_flag() {
   echo "cell: $name=$value; run cell.sh up to apply"
 }
 
+cmd_runtime() {
+  # The no-restart off switch (DX-344): creating the file turns AI Native off for every route and background pass, removing it turns
+  # it back on; control-api keeps running, so a QuantBT run in flight keeps posting progress (the env flag needs a restart, F12).
+  case "${1:-}" in
+    off) compose exec -T control-api sh -c 'touch /var/lib/ai-native/.runtime-off' ;;
+    on) compose exec -T control-api sh -c 'rm -f /var/lib/ai-native/.runtime-off' ;;
+    *) die "usage: cell.sh ai-native off|on" ;;
+  esac
+  echo "cell: AI Native runtime switch ${1}"
+}
+
 cmd_index() {
   # The New Run setup offers a profile only for a symbol/timeframe whose bars
   # are indexed (SYMBOL_TIMEFRAME_COVERAGE_NOT_PUBLISHED otherwise). The index
@@ -300,10 +312,11 @@ case "${1:-}" in
   adapter) shift; cmd_adapter "$@" ;;
   index) cmd_index ;;
   flag) shift; cmd_flag "$@" ;;
+  ai-native) shift; cmd_runtime "$@" ;;
   status) cmd_status ;;
   identity) record_identity ;;
   down) cmd_down ;;
   teardown) cmd_teardown ;;
   compose) shift; compose "$@" ;;
-  *) sed -n '2,22p' "$0"; exit 2 ;;
+  *) sed -n '2,23p' "$0"; exit 2 ;;
 esac

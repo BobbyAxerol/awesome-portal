@@ -6,6 +6,7 @@
  * `decisions.accept`, `decisions.reject`, `records.retract`,
  * `capsules.prepare_export`, the child `drafts.create` towards 06 Next).
  * S10-B2 (DX-295) adds `records.accept` and `profile_core.approve`.
+ * S12-P10 (A2 §9.8) adds `assessments.create` (the person's assessment, gated like `observations.create`).
  *
  * With `FEATURE_AI_NATIVE_READOUT` off it answers null and the snapshot keeps
  * the S6 shape byte for byte (`axes.review` stays NOT_REQUESTED, no row
@@ -94,6 +95,9 @@ export class AiNativeMemoryAxis implements AiNativeMemoryAxisReader {
             required_inputs: ["alpha_id", "assertion", "refs"] },
           { action_id: "decisions.create", target_ref: alphaId, reason: alphaReason, effect_class: "PROPOSE_CHANGE", approval_requirement: "NONE",
             required_inputs: ["alpha_id", "decision", "rationale"] },
+          // S12-P10 (A2 §9.8): SUPPORTED / CONTRADICTED still need a PRESENT cited observation, checked on write (422 ASSESSMENT_EVIDENCE_INSUFFICIENT).
+          { action_id: "assessments.create", target_ref: alphaId, reason: alphaReason, effect_class: "PROPOSE_CHANGE", approval_requirement: "NONE",
+            required_inputs: ["alpha_id", "hypothesis", "observation_ids", "evidence_status", "reasoning_summary"] },
           { action_id: "decisions.accept", target_ref: proposed, reason: decisionReason, effect_class: "ACCEPT_DECISION", approval_requirement: "CONFIRMATION",
             required_inputs: ["expected_profile_revision", "idempotency_key"] },
           { action_id: "decisions.reject", target_ref: proposed, reason: decisionReason, effect_class: "ACCEPT_DECISION", approval_requirement: "CONFIRMATION",

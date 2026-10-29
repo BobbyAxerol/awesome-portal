@@ -431,6 +431,8 @@ describe("AI Native session contract · responses and events", () => {
       "brief.save",
       // S11-F2 (A 3.4): Find counterexamples, after brief.save and before the S5 block.
       "analysis.find_counterexamples",
+      // S12-P10 (A2 §9.8): the person's assessment on 05, after the S11-F2 action and before the S5 block.
+      "assessments.create",
       // S5-B1 (DX-154): the experiment actions.
       "experiments.prepare", "experiments.approve", "commands.reconcile", "commands.retry_dispatch",
     ]);
