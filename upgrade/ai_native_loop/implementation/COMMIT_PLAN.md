@@ -287,7 +287,7 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S11-26 | `6b1173e4d9d7b2fbb5b22a23f131f5ac7d874915` | `docs(ai-native): S11 wave 5 audit close-out (hand-off, registers, decisions, receipts, bridge candidate)` |
 | S11-27 | this commit (the SHA record; branch head after S11) | `docs(ai-native): S11 record the wave-5 heads` |
 
-## S12 · A2 real E2E qualification (P1…P9)
+## S12 · A2 real E2E qualification (P1…P11)
 
 | # | Full SHA | Subject |
 |---|---|---|
@@ -323,8 +323,15 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-30 | `45b95065aeeb4f4b9f89ff7033dcb55e3513c038` | `feat(ai-native): S12-P10 batch composer, assessment form, chart pan/zoom/timeframe, runtime off switch, F10 cause (DX-342…347)` |
 | S12-31 | `d1ac46d7b4becb45e11261a68b85bcbc4995b8f7` | `test(ai-native): S12-P10 QE-J06 composer comboboxes located by role` (spec only; J06 rerun on the 45b95065 images) |
 | S12-32 | `afcb7d88ddf3807357155321bfbf74135524b7de` | `test(ai-native): S12-P10 QE-J06 asserts the exact-reuse path` (spec only; J06 rerun on the 45b95065 images) |
-| S12-33 | this commit (P10 docs) | `docs(ai-native): S12-P10 registers re-graded on the 45b95065 receipts (DX-348)` |
+| S12-33 | `062fcc1c6531e8027e689bf14017d50388e2902f` | `docs(ai-native): S12-P10 registers re-graded on the 45b95065 receipts (DX-348)` |
+| S12-34 | `cc40ca788904e2c87e5318ed0deb02fc2ff98a0a` | `fix(ai-native): S12-P11 — no cancel on a finished run, text never stalls in the buffer` (DX-354, DX-355) |
+| S12-35 | `232d0c83f48bce4e0973d66e593fd0cfbee16905` | `fix(ai-native-fe): S12-P11 — real-lane defects on 01–05` (DX-349…353) |
+| S12-36 | `ca5dffa754e2e9368bae0c0a408f0286cc7654fd` | `test(ai-native-e2e): S12-P11 — real-lane wave W1–W5, trace redaction, cell worker and hygiene tools` (DX-356, DX-357; this commit alone gives the guard a 15th FAIL, see S12-37) |
+| S12-37 | `d2929169f8fc9c6106773c0e9f1259834f03df08` | `chore(ai-native-cell): S12-P11 — leak scan file name the scope guard accepts` |
+| S12-38 | `232909d61274bc13ef6eca35a03c3371979d4803` | `fix(ai-native-fe): S12-P11 — 03 review names this draft's head when the gate record is another draft's` (DX-358) |
+| S12-39 | `d1113d4a30b8cf18292ef81d601b8055eea6a248` | `chore(ai-native-cell): S12-P11 — sandbox probe reaches the kernel limits; README limits row for the separate worker` |
+| S12-40 | this commit (P11 docs) | `docs(ai-native): S12-P11 registers re-graded on the d1113d4a receipts (DX-358)` |
 
-Code head of the tested cell: `45b95065aeeb4f4b9f89ff7033dcb55e3513c038` (S12-30, with the real specs that wrote the receipts; J06 rerun with the S12-32 spec). Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27) and `e2ef9889` (S12-29) are superseded.
+Code head of the tested cell: `d1113d4a30b8cf18292ef81d601b8055eea6a248` (S12-39, with the real specs that wrote the receipts; analysis in the separate worker). A rehearsal on `d2929169` (S12-37) found the S12-38 fix. Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27), `e2ef9889` (S12-29), `45b95065` (S12-30) and `d2929169` are superseded.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

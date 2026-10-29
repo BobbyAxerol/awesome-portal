@@ -1,7 +1,7 @@
 # BACKUP_RESTORE_DRILL_BR110 · ai_native schema backup / restore drill runbook (S11-C3)
 
 ```text
-status:     RUN on the AI Native cell 2026-10-29 (S12 P8 / P9, §7) · drill PASS · originally PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25) · counts recounted statically by S11-D3 at migration 170
+status:     RUN on the AI Native cell 2026-10-29 (S12 P8 / P9 / P10 / P11, §7) · drill PASS · originally PROPOSED · NOT_RUN · Q-ACCESS (pg_dump / pg_restore / psql absent on the server; no cell DB granted) · S11-C3 (2026-10-25) · counts recounted statically by S11-D3 at migration 170
 authority:  IMPL INTEGRATION_GAPS BR-110 ; A: §7.1 vận hành ; S9-D1 runbook
 schema:     ai_native · 69 tables · 25 functions (all schema-qualified ai_native.*) · 116 triggers = 54 BEFORE INSERT guards + 57 BEFORE UPDATE OR DELETE append-only
             + 2 BEFORE UPDATE (reservation release, command lease) + 3 BEFORE DELETE (no-delete guards)
@@ -96,16 +96,16 @@ pg_restore -d "$DRILL_DSN" --no-owner --no-privileges --disable-triggers --exit-
 
 Run inside the cell PostgreSQL 16.15 (container `portal-postgres`, superuser of the cell only), source `portal_control`, target a disposable `ai_native_drill_<UTC>` database in the same instance, dropped at the end. Script kept outside the branch (scratchpad `j12/br110_drill.sh`); receipt `receipts/br110/summary.txt` in the owner-only cell home (sha256-16 in `REAL_BROWSER_E2E_REPORT.md`).
 
-| Step | Result on the final cell (`45b95065`, migration 180; P10 rerun, receipt sha256-16 `5ee1c0f13f1d522e`; the receipt records the cell commit, the manifest counts and the exported snapshot id) |
+| Step | Result on the final cell (`d1113d4a`, migration 180; P11 run, receipt sha256-16 `f6e707d116654dce`; the receipt records the cell commit, the manifest counts and the exported snapshot id) |
 |---|---|
-| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 20 613 rows (earlier runs: 11 219 on `247c5f18`, 14 127 on `fa03cb8b`, 16 235 on `8d3a4586`, 18 480 on `e2ef9889`); 26 ai-native migrations in `pgmigrations` |
+| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 37 318 rows (earlier runs: 11 219 on `247c5f18`, 14 127 on `fa03cb8b`, 16 235 on `8d3a4586`, 18 480 on `e2ef9889`, 20 613 on `45b95065`, 32 498 on `d2929169`); 26 ai-native migrations in `pgmigrations` |
 | 2 dump | `-n ai_native -Fc --no-owner --no-privileges --snapshot=<id>` (the same exported snapshot the step-1 counts read); 73 TABLE DATA entries; sha256 recorded; public refs (`workspaces`, `portal_users`) dumped separately |
 | 3 restore | public refs, then `portal_research_runtime` role, then the schema with `--disable-triggers --exit-on-error` |
-| 4.1 counts / facts diff | 0 / 0. The first second-recheck attempt read the counts and the dump in two transactions and found 1 table off by one row (`batch_runner_instances` 40 → 41: the cell's runner registered between them). The script now exports one snapshot that both read; the rerun on the same cell gave 0 / 0, and so did the P10 runs on `e2ef9889` and `45b95065` |
+| 4.1 counts / facts diff | 0 / 0. The first second-recheck attempt read the counts and the dump in two transactions and found 1 table off by one row (`batch_runner_instances` 40 → 41: the cell's runner registered between them). The script now exports one snapshot that both read; the rerun on the same cell gave 0 / 0, and so did the P10 runs on `e2ef9889` and `45b95065` and the P11 runs on `d2929169` and `d1113d4a`. Since P11 the script also diffs the content: the md5 of every row of each of the 73 tables, source vs restored, read from the same snapshot → `content_diff_lines=0` |
 | 4.2 constraints | 0 not validated |
 | 4.3 append-only | `UPDATE … WHERE false` → UPDATE 0; a real-row UPDATE on `ai_native.analyses` → `ai_native.analyses is append-only` (rolled back) |
 | 4.4 control-api read check | NOT_RUN (no second control-api pointed at the drill DB) |
 | 4.5 cleanup | drill DB dropped, dump files deleted |
-| Artifacts | 9 `artifact_manifests` rows before and after on `45b95065` (7 on `8d3a4586`) (the earlier "3 manifests" was wrong); artifact bytes on the volume were not checked against the restored refs (`artifact_bytes_checked=no`), so QE-T102 stays NOT_RUN |
+| Artifacts | 17 `artifact_manifests` rows on `d1113d4a` (9 on `45b95065`, 7 on `8d3a4586`), every one with inline content and 0 storage refs (`artifact_manifests_restored_storage="inline=17 storage_refs=0"`), so the artifact bytes are rows inside the content diff (`artifact_bytes_checked=inline_rows_in_content_diff`). Step 4.4 (an API read on the restored DB) is still not run, so QE-T102 stays NOT_RUN |
 
 The header counts (69 / 25 / 116, static at migration 170) are older than the live schema; the live counts above are the ones measured.

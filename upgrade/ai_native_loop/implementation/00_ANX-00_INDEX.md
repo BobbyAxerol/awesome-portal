@@ -200,5 +200,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `phase-reports/S12_P5_P6.md` | the cell (QE-1) and the thin slice QE-J01 / J03 / J04 (QE-2), defects fixed (DX-330), open items |
 | `phase-reports/S12_P7_P8.md` | QE-J02 / J05–J12 on the cell (QE-3 / QE-4), clear-flow walk-through, fault matrix, BR-110 drill, defects fixed (DX-331…DX-336), findings F10–F12 and their requests; §9 the P9 end-to-end recheck (DX-337) and §10 the second recheck (DX-338, registers re-graded, receipts rerun on `8d3a4586`) |
 | `phase-reports/S12_P10.md` | P10 (DX-339…348): receipt evidence, review retry hook, Cancel run, F10 cause, runtime off switch (F12), batch composer, assessment UI, chart pan / zoom / timeframe; receipts rerun on 45b95065; registers re-graded |
-| `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16) and findings F1–F5 |
+| `phase-reports/S12_P11.md` | P11 (DX-349…358): the W1–W5 real-lane wave (14 spec files), the defects it found, the separate analysis worker and its sandbox probe, trace redaction / leak scan / runbook check, the §11.4 checklist map; receipts on d1113d4a; registers re-graded |
+| `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b in the A2 §5.2 form (QE-T107) |
+| `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16), the A2 Pass line per journey, findings F1–F12, fault matrix, walk-through |
 
