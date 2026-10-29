@@ -249,11 +249,11 @@ test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2
 
   /* 5 · Pause / Resume dispatch from Activity. */
   await page.getByRole("tab", { name: "Activity" }).click();
-  const pause = page.locator("[data-action-id='experiments.pause_dispatch'] button");
+  const pause = page.locator("button[data-action-id='experiments.pause_dispatch']") /* the Activity row puts data-action-id on the button itself */;
   if (await pause.isEnabled().catch(() => false)) {
     await pause.click();
     await expect(page.locator("[data-control-ack]")).toContainText("PAUSED", { timeout: 30_000 });
-    await page.locator("[data-action-id='experiments.resume_dispatch'] button").click();
+    await page.locator("button[data-action-id='experiments.resume_dispatch']").click();
     await expect(page.locator("[data-control-ack]")).toContainText(/RESUMED|ACTIVE/, { timeout: 30_000 });
     assertions.push("Activity › Pause → dispatch PAUSED ack; Resume → resumed ack");
   } else {

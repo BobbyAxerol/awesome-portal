@@ -39,9 +39,13 @@ test("QE-J07: actual protocol of a run, fixed windows not folds, search/freeze/s
   const library = await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&status=COMPLETED&limit=50`)).json();
   const items = (library.items ?? []) as { run_id: string; binding?: { alpha_id?: string | null; alpha_version_id?: string | null } | null }[];
   const imported = items.filter((item) => item.binding?.alpha_id?.startsWith("qe-j0"));
-  expect(imported.length, "two imported runs in the admin workspace (QE-J04…J06 leave them)").toBeGreaterThanOrEqual(2);
-  const [runA, runB] = [imported[0]!.run_id, imported[1]!.run_id];
-  const alpha = imported[0]!.binding!.alpha_id!;
+  /* Research Compare is alpha-scoped (S12-P11): both runs come from one imported alpha (QE-J06 leaves a baseline and batch runs). */
+  const byAlpha = new Map<string, typeof imported>();
+  for (const item of imported) byAlpha.set(item.binding!.alpha_id!, [...(byAlpha.get(item.binding!.alpha_id!) ?? []), item]);
+  const pair = [...byAlpha.values()].find((runs) => runs.length >= 2);
+  expect(pair, "an imported alpha with two completed runs in the admin workspace (QE-J06 leaves them)").toBeTruthy();
+  const [runA, runB] = [pair![0]!.run_id, pair![1]!.run_id];
+  const alpha = pair![0]!.binding!.alpha_id!;
 
   /* The protocol the run actually used, from the authority (expected values never from the agent). */
   const spec = (await (await context.request.get(`/api/v1/research/runs/${runA}/requested-spec`)).json()).requested_spec;
@@ -87,10 +91,14 @@ test("QE-J07: actual protocol of a run, fixed windows not folds, search/freeze/s
     await openCompare.click();
     const picker = page.getByRole("group", { name: "Compare with" });
     await expect(picker).toBeVisible({ timeout: 30_000 });
+    await expect(picker.locator("[data-compare-scope]")).toContainText(alpha);
+    const compared = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/v1/research/alphas/${alpha}/compare`, { timeout: 60_000 });
     await picker.locator(`[data-compare-run='${runB}']`).getByRole("button", { name: "Compare with this run" }).click();
     await page.waitForURL(/\/research\/quantbt\/.*compare/i, { timeout: 30_000 });
+    const compareResponse = await compared;
+    expect(compareResponse.status(), "Research Compare reads the pair").toBe(200);
     await expect(page.locator("body")).toContainText(runB.slice(0, 13), { timeout: 60_000 });
-    assertions.push(`Open in Compare → picked ${runB} → ${new URL(page.url()).pathname} (Research Compare, pair mode)`);
+    assertions.push(`Open in Compare lists completed runs of ${alpha} only → picked ${runB} → ${new URL(page.url()).pathname} (Research Compare, pair mode); GET /research/alphas/${alpha}/compare ${compareResponse.status()}`);
     await page.goBack();
   } else {
     assertions.push(`Open in Compare not offered: ${await openCompare.getAttribute("title").catch(() => "no reason")}`);
@@ -101,7 +109,7 @@ test("QE-J07: actual protocol of a run, fixed windows not folds, search/freeze/s
   const created = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: sessionId, question: "QE-J07 mode 4 request", idempotency_key: `j07-x-${NONCE}` } })).json();
   const xpt = created.experiment.experiment_id as string;
   const modeRequest = await context.request.post(`${API}/experiments/${xpt}/plans`, { headers: h, data: { expected_head_plan_revision_id: null, idempotency_key: `j07-p-${NONCE}`,
-    spec: { source: { kind: "REGISTERED_ALPHA_VERSION", alpha_id: alpha, alpha_version_id: imported[0]!.binding!.alpha_version_id, digest: `sha256:${"0".repeat(64)}` },
+    spec: { source: { kind: "REGISTERED_ALPHA_VERSION", alpha_id: alpha, alpha_version_id: pair![0]!.binding!.alpha_version_id, digest: `sha256:${"0".repeat(64)}` },
       data: spec.data, windows: spec.windows, random_seed: 7, baseline_run_id: null, pins: {}, optimization_mode: "mode_4_walk_forward" } } });
   expect(modeRequest.status()).toBe(400);
   const modeCode = (await modeRequest.json()).error?.code;

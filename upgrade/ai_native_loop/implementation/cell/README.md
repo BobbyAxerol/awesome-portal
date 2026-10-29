@@ -18,10 +18,22 @@ A real cell for the A2 real lanes: the branch's own images (control-api, portal-
 | `identities.py` | one-time credential → random password (owner-only store), personal workspace provisioning, `check` |
 | `seed-identities.sql` | labelled identity seed: `cell-researcher` becomes MEMBER of `cell-admin`'s workspace; nothing else |
 
-## Bring-up (on primus-research, as thanhvuong)
+## Bring-up (on the cell host, as the contributor; no sudo)
+
+Every path has a default under `$HOME` and an override, so the runbook names no personal path:
+
+| Variable | Default | What |
+|---|---|---|
+| `AI_NATIVE_CELL_CHECKOUT` | `$HOME/awesome-primus-portal` | the checkout `export` archives from |
+| `AI_NATIVE_CELL_SRC` | `$HOME/s12cell/src` | the build context (replaced by every `export`) |
+| `AI_NATIVE_CELL_HOME` | `$HOME/.config/ai-native-cell` | owner-only env, credentials, identity, receipts |
+| `AI_NATIVE_CELL_SNAPSHOT_DIR` | `$HOME/s12cell/hmd-snapshot` | the bit-exact market-data snapshot |
+| `AI_NATIVE_CELL_HMD_WHEEL` | `$HOME/pool_alpha/wheels/primus_historical_market_data-0.1.0rc3-py3-none-any.whl` | the approved reader wheel (sha-checked) |
+
+`cell/runbook_check.sh` runs the read-only commands below from `/` (any working directory works) and records the result in the cell home (S12-P11, QE-T084 / QE-T104).
 
 ```bash
-CELL=~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell
+CELL="$(git -C "${AI_NATIVE_CELL_CHECKOUT:-$HOME/awesome-primus-portal}" rev-parse --show-toplevel)/upgrade/ai_native_loop/implementation/cell"
 bash $CELL/cell.sh init                 # ~/.config/ai-native-cell/cell.env (600), port 18490
 bash $CELL/cell.sh export <full-sha>    # git archive of the commit under test + approved reader wheel (sha-checked)
 bash $CELL/cell.sh snapshot             # bit-exact manifest + crypto / vn datasets, readable by the containers
@@ -42,7 +54,11 @@ bash $CELL/cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true   # one flag in the ce
 bash $CELL/cell.sh ai-native off        # AI Native answers 404 without a control-api restart; a QuantBT run in flight continues (DX-344)
 bash $CELL/cell.sh ai-native on
 bash $CELL/cell.sh identity             # re-record commit, images, data snapshot, engine release and flags for the receipts
+bash $CELL/cell.sh worker separate      # analysis / preview in the isolated ai-native-worker (no network, read-only root, own limits; DX-357), then `up`
+bash $CELL/cell.sh worker local         # back to the subprocess runner inside control-api, then `up`
 ```
+
+Evidence hygiene (S12-P11): `receipt-reporter.ts` passes every kept trace through `cell/redact_trace.py` (session / CSRF cookies, the CSRF header and the sign-in credential become `<redacted>`; a trace that cannot be redacted is deleted). `python3 -I $CELL/secret_scan.py <commit12>` scans the container logs, receipts, shareable copies, traces and the walk-through folder for the cell's secret values and secret-shaped strings and writes counts only to `receipts/secret-scan/<commit12>.txt`. Run Playwright with `--output` under a directory of mode 700: the raw output keeps the unredacted trace until the reporter copies it.
 
 Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://localhost:18490` (the `__Host-` Secure cookies work on localhost). In `AUTH_MODE=dev` every request of an identity carries `x-dev-access-email: <username>@azdag.com` (the only form `verifyAccessIdentity` accepts); the Playwright real lanes set it per browser context.
 

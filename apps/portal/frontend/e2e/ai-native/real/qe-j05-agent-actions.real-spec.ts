@@ -230,13 +230,16 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
   await patchContext(context, sessionId, { unpin: [{ ref_kind: "RUN", ref: priorRun }, { ref_kind: "ALPHA", ref: priorAlpha }], pin: [{ ref_kind: "RUN", ref: runId }, { ref_kind: "ALPHA", ref: ALPHA_ID }] });
   await page.goto(`${ROOT}/read-results/${sessionId}`);
   await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible();
-  await send(page, "scenario:memory_propose decision=CONTINUE");
+  /* The scripted decision cites no evidence, and without evidence the server accepts only PAUSE / DEPRIORITIZE (DX-207): PAUSE is asked. */
+  await send(page, "scenario:memory_propose decision=PAUSE");
   await expect(page.locator("main")).toContainText("Proposals wait for you; I record nothing.", { timeout: 120_000 });
-  const profile = await (await context.request.get(`${API}/profiles/${ALPHA_ID}`)).json();
-  const profileText = JSON.stringify(profile);
-  expect(profileText).toContain(runId);
-  expect(profileText).toContain("PROPOSED");
-  assertions.push(`memory_propose on 05: observation citing ${runId} + decision CONTINUE, both PROPOSED in the profile of ${ALPHA_ID} (the person accepts or rejects)`);
+  const profile = await (await context.request.get(`${API}/profiles/${ALPHA_ID}`)).json() as {
+    observations: { run_id?: string | null; review_status: string }[]; decisions: { decision: string; state: string }[] };
+  const observation = profile.observations.find((row) => row.run_id === runId && row.review_status === "PROPOSED");
+  const decision = profile.decisions.find((row) => row.decision === "PAUSE" && row.state === "PROPOSED");
+  expect(observation, "the agent's observation citing the run, PROPOSED").toBeTruthy();
+  expect(decision, "the agent's PAUSE decision, PROPOSED").toBeTruthy();
+  assertions.push(`memory_propose on 05: an observation citing ${runId} and a decision PAUSE, each a PROPOSED record in the profile of ${ALPHA_ID} (the person accepts or rejects)`);
 
   /* (h) Review failure → Retry review (S12-P10, DX-340). The cell sets AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX=qe-j05-, so
    * the first review of this alpha is the scripted model failure (review_model_error, PROVIDER_UNAVAILABLE, nothing dispatched); the

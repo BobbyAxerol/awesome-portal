@@ -57,6 +57,28 @@ services:
       # with the flag off and its background passes stop, without recreating control-api.
       AI_NATIVE_RUNTIME_OFF_FILE: /var/lib/ai-native/.runtime-off
       FEATURE_RESEARCH_EVIDENCE: ${CONTROL_API_FEATURE_RESEARCH_EVIDENCE:-false}
+  # S12-P11 (A7, QE-T077 / QE-T078): the separate analysis / preview worker. `cell.sh worker separate` turns
+  # the local runner off (control-api then binds the file staging transport, S11-B3) and starts this service;
+  # `cell.sh worker local` goes back to the subprocess in control-api. The worker shares only the artifact
+  # volume with control-api: no network at all (egress NONE is the container's, not a promise), a read-only
+  # root filesystem, no capabilities, no privilege gain, its own memory and pids limits (this rootless daemon
+  # cannot cap CPU; the job's RLIMIT_CPU does). Jobs still run under the worker's own sandbox profile (rlimits).
+  ai-native-worker:
+    profiles: ["separate-worker"]
+    image: ${PORTAL_IMAGE_PREFIX:-local/ai-native-cell}-control-api-python:${PORTAL_IMAGE_TAG:-cell}
+    entrypoint: ["python3", "-I", "-B", "/apps/portal/backend/src/portal_api/ai_native/transport_worker.py", "--root", "/var/lib/ai-native"]
+    command: []
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 64
+    restart: unless-stopped
+    volumes:
+      - ai-native-artifacts:/var/lib/ai-native
   control-api-bootstrap:
     volumes:
       - ./upgrade/ai_native_loop/implementation/cell/bootstrap-users.cell.yaml:/opt/control-api/bootstrap-users.yaml:ro

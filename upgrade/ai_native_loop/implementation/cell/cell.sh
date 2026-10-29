@@ -13,6 +13,7 @@
 #   cell.sh index                publish the research dataset index the New Run setup reads (BTC/ETH 1h/4h)
 #   cell.sh flag <FEATURE_AI_NATIVE_*> true|false  one flag in the cell env (then `up`)
 #   cell.sh ai-native off|on     the no-restart off switch of AI Native (control-api keeps running)
+#   cell.sh worker local|separate  analysis / preview in control-api, or in the isolated ai-native-worker (then `up`)
 #   cell.sh identity             re-record the cell identity (after an env change such as a flag toggle)
 #   cell.sh status | down | teardown | compose <args>
 #
@@ -31,6 +32,7 @@ IDENTITY_FILE="$CELL_HOME/cell-identity.json"
 ROOT="${AI_NATIVE_CELL_SRC:-$HOME/s12cell/src}"
 CHECKOUT="${AI_NATIVE_CELL_CHECKOUT:-$HOME/awesome-primus-portal}"
 WHEEL_SRC="${AI_NATIVE_CELL_HMD_WHEEL:-$HOME/pool_alpha/wheels/primus_historical_market_data-0.1.0rc3-py3-none-any.whl}"
+SNAPSHOT_ROOT="${AI_NATIVE_CELL_SNAPSHOT_DIR:-$HOME/s12cell/hmd-snapshot}"
 WHEEL_SHA=3b2a41b87ff834912556bb3039bf3e3c148bd859a1ced9ee4f52a3c658ca5663
 RESERVED_PORTS=" 80 443 2000 4317 4318 4319 4320 8080 8081 8090 8095 8096 8098 18081 55432 55437 55438 "
 
@@ -143,7 +145,7 @@ cmd_snapshot() {
   local src=/srv/primus/historical-market-data/storage manifest created dst
   manifest="$src/_primus_metadata/release_manifest.json"
   created="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["created_at"])' "$manifest" | tr -d ':' | cut -c1-15)"
-  dst="$HOME/s12cell/hmd-snapshot/$created/storage"
+  dst="$SNAPSHOT_ROOT/$created/storage"
   mkdir -p "$dst/_primus_metadata"
   nice -n 10 rsync -a --chmod=D755,F644 "$src/crypto" "$src/vn" "$dst/"
   install -m 644 "$manifest" "$dst/_primus_metadata/release_manifest.json"
@@ -269,6 +271,25 @@ cmd_flag() {
   echo "cell: $name=$value; run cell.sh up to apply"
 }
 
+cmd_worker() {
+  # Where analysis / preview jobs run (S12-P11, A7): `local` = the subprocess runner inside control-api (DX-95), `separate` = the
+  # file staging transport (S11-B3) with the `ai-native-worker` service of the overlay (no network, read-only root, own limits).
+  # Apply with `cell.sh up` (control-api is recreated: drain runs first, F12).
+  local mode="${1:?usage: cell.sh worker local|separate}" runner profiles
+  case "$mode" in
+    local) runner=true; profiles="" ;;
+    separate) runner=false; profiles=separate-worker ;;
+    *) die "worker mode must be local or separate" ;;
+  esac
+  [[ -f "$ENV_FILE" ]] || die "run cell.sh init first"
+  local tmp="$ENV_FILE.new"
+  grep -v -E '^(FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER|COMPOSE_PROFILES)=' "$ENV_FILE" > "$tmp" || true
+  printf 'FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=%s\nCOMPOSE_PROFILES=%s\n' "$runner" "$profiles" >> "$tmp"
+  chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
+  if [[ "$mode" == local ]]; then compose --profile separate-worker rm -sf ai-native-worker >/dev/null 2>&1 || true; fi
+  echo "cell: analysis worker $mode; run cell.sh up to apply"
+}
+
 cmd_runtime() {
   # The no-restart off switch (DX-344): creating the file turns AI Native off for every route and background pass, removing it turns
   # it back on; control-api keeps running, so a QuantBT run in flight keeps posting progress (the env flag needs a restart, F12).
@@ -313,10 +334,11 @@ case "${1:-}" in
   index) cmd_index ;;
   flag) shift; cmd_flag "$@" ;;
   ai-native) shift; cmd_runtime "$@" ;;
+  worker) shift; cmd_worker "$@" ;;
   status) cmd_status ;;
   identity) record_identity ;;
   down) cmd_down ;;
   teardown) cmd_teardown ;;
   compose) shift; compose "$@" ;;
-  *) sed -n '2,23p' "$0"; exit 2 ;;
+  *) sed -n '2,24p' "$0"; exit 2 ;;
 esac

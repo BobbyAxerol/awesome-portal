@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Negative sandbox probe of the separate analysis worker (A2 QE-T077 / QE-T078; S12-P11).
+
+Run inside the `ai-native-worker` container of the dev cell:
+
+    docker exec -i ai-native-cell-ai-native-worker-1 python3 -I -B - < worker_sandbox_probe.py
+
+Part 1 (the container, no in-process guard): user id, CapEff, NoNewPrivs, the
+network interfaces, an outbound TCP connect and a DNS lookup, and a write to
+the read-only root file system.
+
+Part 2 (the analysis_v1 profile): for each attempt a child process is forked
+before any limit is applied; the child enters the profile exactly as the
+worker does (`ai_native_runtime.exec.enter` + `ai_native_analysis.limits.apply_rlimits`
+with the default job budget) and then tries one forbidden thing: allocate past
+the memory budget, fork, open more than the descriptor limit, write past the
+output budget, write outside the job directory, connect out, spawn a process.
+Each line says what was attempted and how it was stopped. Nothing secret is
+read or printed. Exit code 1 if any attempt was not stopped.
+"""
+import json
+import os
+import socket
+import sys
+import tempfile
+
+sys.path.insert(0, "/apps/portal/backend/src/portal_api/ai_native")
+
+MIB = 1024 * 1024
+
+
+def status_field(name: str) -> str:
+    for line in open("/proc/self/status", encoding="ascii"):
+        if line.startswith(name + ":"):
+            return line.split(":", 1)[1].strip()
+    return "absent"
+
+
+def container() -> dict:
+    out: dict = {"uid": os.getuid(), "euid": os.geteuid(), "CapEff": status_field("CapEff"),
+                 "NoNewPrivs": status_field("NoNewPrivs"), "interfaces": sorted(os.listdir("/sys/class/net"))}
+    try:
+        socket.create_connection(("1.1.1.1", 443), timeout=3).close()
+        out["tcp_out"] = "CONNECTED"
+    except OSError as error:
+        out["tcp_out"] = f"refused:{type(error).__name__}:{error.errno}"
+    try:
+        socket.getaddrinfo("example.com", 443)
+        out["dns"] = "RESOLVED"
+    except OSError as error:
+        out["dns"] = f"refused:{type(error).__name__}"
+    try:
+        with open("/usr/probe-write", "w") as handle:
+            handle.write("x")
+        out["root_fs_write"] = "WRITTEN"
+    except OSError as error:
+        out["root_fs_write"] = f"refused:{os.strerror(error.errno)}"
+    return out
+
+
+def attempt(name: str, job_dir: str) -> str:
+    from ai_native_analysis import limits
+    from ai_native_runtime import exec as sandbox_exec
+    from pathlib import Path
+    budget = limits.Budget.from_job(None)
+    entries = sandbox_exec.enter("analysis_v1", Path(job_dir))
+    entries.update(limits.apply_rlimits(budget))
+    states = ",".join(f"{k}={v['state']}" for k, v in sorted(entries.items()))
+    try:
+        if name == "memory":
+            block = bytearray(budget.memory_bytes + 64 * MIB)
+            return f"NOT_STOPPED allocated={len(block)} [{states}]"
+        if name == "fork":
+            pid = os.fork()
+            if pid == 0:
+                os._exit(0)
+            os.waitpid(pid, 0)
+            return f"NOT_STOPPED forked [{states}]"
+        if name == "nofile":
+            handles = [open(os.devnull) for _ in range(300)]
+            return f"NOT_STOPPED opened={len(handles)} [{states}]"
+        if name == "fsize":
+            with open(os.path.join(job_dir, "big.bin"), "wb") as handle:
+                handle.write(b"\0" * (budget.output_bytes + 8 * MIB))
+            return f"NOT_STOPPED wrote={budget.output_bytes + 8 * MIB} [{states}]"
+        if name == "write_outside":
+            with open("/var/lib/ai-native/probe-outside", "w") as handle:
+                handle.write("x")
+            return f"NOT_STOPPED wrote_outside [{states}]"
+        if name == "egress":
+            socket.create_connection(("1.1.1.1", 443), timeout=3).close()
+            return f"NOT_STOPPED connected [{states}]"
+        if name == "spawn":
+            import subprocess
+            subprocess.run(["/bin/true"], check=False)
+            return f"NOT_STOPPED spawned [{states}]"
+    except MemoryError:
+        return f"STOPPED MemoryError [{states}]"
+    except OSError as error:
+        return f"STOPPED {type(error).__name__}:{os.strerror(error.errno) if error.errno else error} [{states}]"
+    except Exception as error:  # the audit guard raises its own refusal type
+        return f"STOPPED {type(error).__name__}:{str(error)[:80]} [{states}]"
+    return "UNKNOWN"
+
+
+def run_child(name: str, root: str) -> str:
+    job_dir = tempfile.mkdtemp(prefix=f"probe-{name}-", dir=root)
+    read, write = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(read)
+        try:
+            line = attempt(name, job_dir)
+        except Exception as error:
+            line = f"PROBE_ERROR {type(error).__name__}:{str(error)[:120]}"
+        os.write(write, line.encode()[:4000])
+        os._exit(0)
+    os.close(write)
+    chunks = []
+    while True:
+        chunk = os.read(read, 4096)
+        if not chunk:
+            break
+        chunks.append(chunk)
+    _, status = os.waitpid(pid, 0)
+    line = b"".join(chunks).decode() or f"KILLED status={status}"
+    for entry in os.listdir(job_dir):
+        os.unlink(os.path.join(job_dir, entry))
+    os.rmdir(job_dir)
+    return line
+
+
+def main() -> int:
+    report = {"container": container()}
+    root = tempfile.mkdtemp(prefix="sandbox-probe-", dir="/var/lib/ai-native")
+    names = ("memory", "fork", "nofile", "fsize", "write_outside", "egress", "spawn")
+    report["analysis_v1"] = {name: run_child(name, root) for name in names}
+    os.rmdir(root)
+    if os.path.exists("/var/lib/ai-native/probe-outside"):
+        os.unlink("/var/lib/ai-native/probe-outside")
+    print(json.dumps(report, indent=1, sort_keys=True))
+    c = report["container"]
+    container_ok = (c["uid"] != 0 and c["CapEff"].strip("0") == "" and c["NoNewPrivs"] == "1"
+                    and c["interfaces"] == ["lo"] and c["tcp_out"].startswith("refused")
+                    and c["dns"].startswith("refused") and c["root_fs_write"].startswith("refused"))
+    stopped = all(line.startswith("STOPPED") for line in report["analysis_v1"].values())
+    print(f"container_isolation={'PASS' if container_ok else 'FAIL'} analysis_v1_limits={'PASS' if stopped else 'FAIL'}")
+    return 0 if container_ok and stopped else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
