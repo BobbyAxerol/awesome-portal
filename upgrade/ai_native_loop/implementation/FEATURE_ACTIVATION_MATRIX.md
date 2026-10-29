@@ -288,7 +288,7 @@ UNVERIFIED:
 
 Supersedes the P1 code-read rows where they differ: §5 "`FEATURE_AI_NATIVE_PROVIDER_ADAPTER` must stay OFF" (TEST_ADAPTER needs it ON, `cell.sh adapter test`); D2 / D3 (worker and contracts in the control-api image: solved by `cell/control-api-python.Containerfile`); §6 R1 (tasks.control) and R3 (background runner), delivered by S12 P2A.
 
-Read from the owner-only cell env of the cell built from `247c5f18` (flag names and values only; no secret is recorded).
+Read from the owner-only cell env of the cell built from `247c5f18`; the env is unchanged for the P9 rerun on `fa03cb8b` (flag names and values only; no secret is recorded).
 
 | Group | Effective | Real-lane evidence |
 |---|---|---|

@@ -50,8 +50,9 @@ Shared controls of 01–06 (composer, Activity task controls, chart, provider pa
 | **total** | **24** | **16** | **14** | **180** | **234** |
 
 - required_in_core: 209 rows; of them MISSING 20, NO_OP 7, UNMAPPED 8.
-- real-lane status: happy-path real PASS **0 / 234**; denied/recovery real PASS **0**; every row `NOT_RUN` (A2 §7.3: fixture/unit evidence is reported separately and never counts as real PASS).
-- S12 P6–P8 update (2026-10-29): **54 / 236** rows at real PASS (3 more carry partial real evidence, `blocker_category` `REAL_LANE_PARTIAL`; a real PASS row has `blocker_category` null) on the cell built from `247c5f18`, each row carrying its receipt id and sha256-16 (`REAL_BROWSER_E2E_REPORT.md`); the counts above are the P1 inventory snapshot and are kept as written.
+- real-lane status at P1 (superseded by the S12 lines below): happy-path real PASS **0 / 234**; denied/recovery real PASS **0**; every row `NOT_RUN` (A2 §7.3: fixture/unit evidence is reported separately and never counts as real PASS).
+- S12 P9 recheck (DX-337, 2026-10-29): **38 / 236** rows at real PASS and **19** with partial real evidence, receipts rerun on the cell built from `fa03cb8b` (`REAL_LANE_PARTIAL`, row NOT_RUN): 16 rows the P8 update had at PASS cover only part of their label in the receipt and were downgraded (the missing part is named in each row's notes). The P8 line below is kept as written and is superseded.
+- S12 P6–P8 update (2026-10-29, superseded by the P9 recheck): **54 / 236** rows at real PASS (3 more carry partial real evidence, `blocker_category` `REAL_LANE_PARTIAL`; a real PASS row has `blocker_category` null) on the cell built from `247c5f18`, each row carrying its receipt id and sha256-16 (`REAL_BROWSER_E2E_REPORT.md`); the counts above are the P1 inventory snapshot and are kept as written.
 - rows with at least one denied-actor unit test: 46; with FE test gap: 28.
 - §12.2 agent action groups covered by rows: Analysis 10, Analysis/Authoring/Experiment 1, Authoring 10, Batch 10, Control 7, Diagnose 1, Error protocol 2, Evidence/review 3, Experiment 5, General discussion 2, Memory 16, Question 4, Read context 18, Suggestions 1, Usage 2.
 
@@ -270,7 +271,7 @@ QF-00-06, QF-02-11, QF-04-01
 | QE-T105 | I | PROCESS | Draft PR not opened (no gh); body in tmp/ai-native-impl/pr/ | — |
 | QE-T106 | I+B | NEW | this matrix (P1D) is the mapping; real positive browser paths all NOT_RUN | all |
 | QE-T107 | I | PROCESS | upgrade/ai_native_loop/implementation/UPSTREAM_PROPOSALS.md; upgrade/ai_native_loop/implementation/INTEGRATION_GAPS.md | — |
-| QE-T108 | I | PROCESS | upgrade/ai_native_loop/implementation/HANDOFF_TO_BOBBY_PRE_PROVIDER.md (MODULES_READY_WITH_EXTERNAL_BLOCKERS) | — |
+| QE-T108 | I | PROCESS | upgrade/ai_native_loop/implementation/HANDOFF_TO_BOBBY_PRE_PROVIDER.md (MODULES_READY_WITH_EXTERNAL_BLOCKERS at P1; superseded: §0 says IN_SCOPE_WORK_REMAINS since S12 P9) | — |
 
 Totals: NEW 30 · REUSE_PARTIAL 64 · PROCESS 14 (108).
 

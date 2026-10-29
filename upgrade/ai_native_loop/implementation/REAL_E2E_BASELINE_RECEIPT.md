@@ -73,15 +73,15 @@ Dependency inputs (sha256-16 at HEAD): `apps/control-api/package-lock.json` `81f
 
 | Item | Value |
 |---|---|
-| Code head tested on the cell | `247c5f184dbd5e317342b80bf5a13d785db44438` (DX-336); 21 S12 commits after `adaa3b42` up to it, full SHAs in `COMMIT_PLAN.md` §S12 |
-| Docs heads after it | `ec8bf293…` (P7 / P8 register) and the P9 hand-off commit; they change docs and one real-lane spec wait only |
+| Code head tested on the cell | `fa03cb8ba1b096b1e04d0dd9e2327358d3649c6d` (DX-337, P9 recheck); 24 S12 commits after `adaa3b42` up to it, full SHAs in `COMMIT_PLAN.md` §S12; the P8 / P9 receipts on `247c5f18` (DX-336) are superseded |
+| Docs heads after it | the J10 spec wait commit (rerun on the same images) and the P9 recheck docs commit |
 | Cell | `ai-native-cell`, rootless Docker on primus-research, port 18490, identity file in the cell home (commit, images, last migration `1723680000180`) |
 | Images | control-api `sha256:46dc3769a6e520707af1d03b4cc1e82b38243a0ddcaf5ac96b6c482460283b1d` · portal-api / quant-worker-py `sha256:45ddd0e6631349512dec11643414a8616379d3079812ba91748b58ece59a0b3b` · portal-web `sha256:c978220bcfc7dc3cd5acb976bd4145b42f9a5b00bc38db24546842bc729b7f89` · postgres `sha256:cf78e766…` · nats `sha256:b83efabe…` |
 | Engine | quant-worker-py: quantbt-engine 1.1.1, native 0.4.2 (read in the container) |
 | Market data | bit-exact snapshot of the canonical historical data, manifest sha256-16 `1f16db3544a9fb59`; research dataset index published by `cell.sh index` |
 | Actors | cell-admin (ADMIN, owner), cell-researcher (USER, member), cell-outsider (non-member), cell-revoked (membership removed by J09) |
 | Provider mode | TEST_ADAPTER (scripted adapter, empty egress); fixture runs / evidence forced off |
-| Real-lane receipts | 16 browser + 1 BR-110 drill, all PASS (`REAL_BROWSER_E2E_REPORT.md`, sha256-16 each) |
-| Matrix | 54 / 236 rows at real PASS (+3 partial) (`FEATURE_ACTION_TEST_MATRIX.json`) |
+| Real-lane receipts | 16 browser + 1 BR-110 drill, receipt status PASS on fa03cb8b; 4 of 12 journeys meet their A2 Pass line (`REAL_BROWSER_E2E_REPORT.md`, sha256-16 each) |
+| Matrix | 38 / 236 rows at real PASS (+19 partial) after the P9 recheck (`FEATURE_ACTION_TEST_MATRIX.json`) |
 | Scope guard | 14 FAIL, the same read_only / protected_shared rows (DX-298 review pending) |
-| Draft PR | see `HANDOFF_TO_BOBBY_PRE_PROVIDER.md` §0 (opened by thanhvuong from the compare page) |
+| Draft PR | not opened (no `gh` on the hosts); thanhvuong opens it from the compare page, see `HANDOFF_TO_BOBBY_PRE_PROVIDER.md` §0 |

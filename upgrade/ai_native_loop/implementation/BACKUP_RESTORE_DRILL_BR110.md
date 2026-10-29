@@ -94,9 +94,9 @@ pg_restore -d "$DRILL_DSN" --no-owner --no-privileges --disable-triggers --exit-
 
 Run inside the cell PostgreSQL 16.15 (container `portal-postgres`, superuser of the cell only), source `portal_control`, target a disposable `ai_native_drill_<UTC>` database in the same instance, dropped at the end. Script kept outside the branch (scratchpad `j12/br110_drill.sh`); receipt `receipts/br110/summary.txt` in the owner-only cell home (sha256-16 in `REAL_BROWSER_E2E_REPORT.md`).
 
-| Step | Result on the final cell (`247c5f18`, migration 180) |
+| Step | Result on the final cell (`fa03cb8b`, migration 180; P9 rerun, receipt sha256-16 `f9ba5997aa7e0356`) |
 |---|---|
-| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 11 219 rows; 26 ai-native migrations in `pgmigrations` |
+| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 14 127 rows (the P8 run on `247c5f18`: 11 219); 26 ai-native migrations in `pgmigrations` |
 | 2 dump | `-n ai_native -Fc --no-owner --no-privileges`; 73 TABLE DATA entries; sha256 recorded; public refs (`workspaces`, `portal_users`) dumped separately |
 | 3 restore | public refs, then `portal_research_runtime` role, then the schema with `--disable-triggers --exit-on-error` |
 | 4.1 counts / facts diff | 0 / 0 |

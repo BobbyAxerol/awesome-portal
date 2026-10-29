@@ -90,13 +90,13 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a01.test.tsx:145 :: QF-00-03 Discuss a run lists readable runs, opens 01 with the picked run, and the first Send pins it as a RUN ref  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "A2 §9.2: run picker with ACL carrying context; current path is generic 05 cold entry (no run_ref carried). S12-P4A: Discuss a run picks from the server's ACL-filtered run list; run_ref rides as the first Send's RUN ref (DX-P4A-03). | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): 00 Discuss a run → 01 pending → first Send pins the run server-side."
+  "notes": "A2 §9.2: run picker with ACL carrying context; current path is generic 05 cold entry (no run_ref carried). S12-P4A: Discuss a run picks from the server's ACL-filtered run list; run_ref rides as the first Send's RUN ref (DX-P4A-03). | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): 00 Discuss a run → 01 pending → first Send pins the run server-side."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -302,13 +302,13 @@
    "apps/portal/frontend/e2e/ai-native/fonts-routes.spec.ts:185 :: T096 · an arbitrary or credential URL in a deep link is refused (same origin, no external request, typed absence)  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): /enter resolver with an Evidence Hub origin → 05 with Back to Evidence Hub."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): /enter resolver with an Evidence Hub origin → 05 with Back to Evidence Hub."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -384,13 +384,13 @@
    "apps/control-api/test/ai-native-gateway.spec.ts:949 :: answers 404 AI_NATIVE_NOT_ENABLED with the neutral message when the flag is off"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J02-cold-analysis.json sha256-16 a0c52935447896ee",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J02-cold-analysis.json sha256-16 9bab350e91b4676a",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): cold 01 Send creates the session; reply labelled TEST_ADAPTER."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J02-cold-analysis): cold 01 Send creates the session; reply labelled TEST_ADAPTER."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -803,13 +803,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:705 :: QE-T058 retry reuses receipt, one proposal"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J10-crash-reconnect.json sha256-16 f26a8f3c83d37094",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J10-crash-reconnect.json sha256-16 231bf438833a72a1",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): Retry turn after a typed provider failure and after once_then_fail."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J10-crash-reconnect): Retry turn after a typed provider failure and after once_then_fail. | P9 recheck (DX-337): partial, Retry after a provider failure proven; Retry of a stopped turn not driven; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -852,13 +852,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:263 :: stale tab / other member / new message"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "No hard-coded 'Pin an alpha'/'Yes · switch to Build' controls: server option labels only. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): question card → Send answer → answered; nothing approved or run."
+  "notes": "No hard-coded 'Pin an alpha'/'Yes · switch to Build' controls: server option labels only. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): question card → Send answer → answered; nothing approved or run."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -1501,13 +1501,13 @@
    "apps/control-api/test/ai-native-session.db.spec.ts:94 :: keeps the event sequence gapless under concurrent appends and refuses UPDATE / DELETE on events"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J10-crash-reconnect.json sha256-16 f26a8f3c83d37094",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J10-crash-reconnect.json sha256-16 231bf438833a72a1",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): stream cut → reconnecting banner → resumes; second tab live."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J10-crash-reconnect): stream cut → reconnecting banner → resumes; second tab live."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -1576,13 +1576,13 @@
    "apps/control-api/test/ai-native-flag-off.spec.ts:323 :: refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J12-flag-off-restore.json sha256-16 a7b4ccb313813922",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J12-flag-off-restore.json sha256-16 fb4153e215177093",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J12-flag-off-restore): flag off → module 404, 01 says AI Native is not available; data intact after re-enable."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J12-flag-off-restore): flag off → module 404, 01 says AI Native is not available; data intact after re-enable. | P9 recheck (DX-337): partial, flag-off panel proven; the unknown-session panel not driven; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -1756,13 +1756,13 @@
    "apps/control-api/test/ai-native-usage-v2.spec.ts:377 :: own sessions only: user B's sessions are invisible to A; totals sum per attempt; the body is schema-valid"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J11-long-context.json sha256-16 a290caebb6aecc19",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J11-long-context.json sha256-16 33b5c8ee7894a2b0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): session usage panel lists the tasks; totals scope in J09."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J11-long-context): session usage panel lists the tasks; totals scope in J09."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -1841,13 +1841,13 @@
    "apps/control-api/test/ai-native-s11-e1.spec.ts:109 :: reuses a COMPLETE revision for the same workspace, actor, scope and run; the reused read is the same document"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J09-permissions-multi-user.json sha256-16 ff2420631625deaf",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J09-permissions-multi-user.json sha256-16 d100d4665fb74fc1",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J09-permissions-multi-user): scope CAUSAL → empty reason refused → RETROSPECTIVE with reason, exposure kept."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J09-permissions-multi-user): scope CAUSAL → empty reason refused → RETROSPECTIVE with reason, exposure kept."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -2209,13 +2209,13 @@
    "apps/control-api/test/ai-native-s11-k1.spec.ts:350 :: an ANALYSIS task's model call runs the pipeline on the stored profile: verdicts, failed / contradicting evidence, a profile READ_RECEIPT"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J02-cold-analysis.json sha256-16 a0c52935447896ee",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J02-cold-analysis.json sha256-16 9bab350e91b4676a",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "01 row disabled 'no data bound'; formula analysis without data not reachable from UI on 01 (02 form requires a pinned range). S12-P4A: Analyze this on 01 runs POST analyses FORMULA (binding null) with the server's id/status (DX-P4A-08). | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): FORMULA analysis QUEUED → SUCCEEDED on the python worker, chip REAL."
+  "notes": "01 row disabled 'no data bound'; formula analysis without data not reachable from UI on 01 (02 form requires a pinned range). S12-P4A: Analyze this on 01 runs POST analyses FORMULA (binding null) with the server's id/status (DX-P4A-08). | S12 real lane (cell on fa03cb8ba1b0, QE-J02-cold-analysis): FORMULA analysis QUEUED → SUCCEEDED on the python worker, chip REAL."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -2738,13 +2738,13 @@
    "apps/control-api/test/ai-native-drafts.spec.ts:412 :: derives STALE after a save, refuses to apply it, and dedupes an identical open proposal"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "02 Save checks no affordance. S12-P4A: absent drafts.save_revision = disabled. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Save on 02 (CAS base) → POST revisions 2xx, buffer SAVED."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "02 Save checks no affordance. S12-P4A: absent drafts.save_revision = disabled. | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): Save on 02 (CAS base) → POST revisions 2xx, buffer SAVED. | P9 recheck (DX-337): partial, Save (CAS base) proven; Reload on conflict was not driven in the browser; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -3153,13 +3153,13 @@
    "apps/portal/frontend/e2e/ai-native/vs-a.spec.ts:16 :: VS-A walk at ${width.width}  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J02-cold-analysis.json sha256-16 a0c52935447896ee",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J02-cold-analysis.json sha256-16 9bab350e91b4676a",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): code digest and rendered code shown on the analysis card."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J02-cold-analysis): code digest and rendered code shown on the analysis card. | P9 recheck (DX-337): partial, code digest and code shown; Copy code and the limits line not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -3200,13 +3200,13 @@
    "apps/control-api/test/ai-native-s11-q1.spec.ts:241 :: CA-07 a peer reads the workspace draft but never the cited analysis; neither the peer, another workspace nor the author in another workspace can cite it; nothing is created"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J02-cold-analysis.json sha256-16 a0c52935447896ee",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J02-cold-analysis.json sha256-16 9bab350e91b4676a",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): Draft a source from this → draft origin ANALYSIS citing the analysis."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J02-cold-analysis): Draft a source from this → draft origin ANALYSIS citing the analysis."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -3245,13 +3245,13 @@
    "apps/control-api/test/ai-native-s11-b1.spec.ts:526 :: offers Import source (navigation.resolve → alpha_import) and drafts.create to a member without any session; a non-member gets the neutral 404"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "Ignores cold-entry read and drafts.create affordance. S12-P4A: cold Blank/Template gated by drafts.create row. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Start from template creates the draft."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "Ignores cold-entry read and drafts.create affordance. S12-P4A: cold Blank/Template gated by drafts.create row. | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): Start from template creates the draft. | P9 recheck (DX-337): partial, Start from template proven; Blank study was not driven; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -3806,13 +3806,13 @@
    "apps/control-api/test/ai-native-authoring.spec.ts:787 :: derives the three affordances with closed reasons (Ask, CHART_CURRENT, gates required, stale, expired, registered)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "Enabled even when authoring.validate affordance absent. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Check FAIL at native gate 4 on the contract error, then PASS."
+  "notes": "Enabled even when authoring.validate affordance absent. | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): Check FAIL at native gate 4 on the contract error, then PASS."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -3934,13 +3934,13 @@
    "apps/control-api/test/ai-native-authoring.spec.ts:771 :: lists registered upstream entries and drafts in two sections; an upstream refusal leaves the section UNAVAILABLE"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "S12-P4A: absent alpha.register_draft = disabled. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): Review registration → Register DRAFT with the named alpha id."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "S12-P4A: absent alpha.register_draft = disabled. | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): Review registration → Register DRAFT with the named alpha id. | P9 recheck (DX-337): partial, Register DRAFT proven; Cancel and the exact bytes / revision / label check of the dialog not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -3976,13 +3976,13 @@
    "apps/control-api/test/ai-native-memory.spec.ts:467 :: appends the S7 vocabulary without moving the S3 / S4 / S5 / S6 guards"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): same bytes in a second draft replay the same version."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): same bytes in a second draft replay the same version. | P9 recheck (DX-337): partial, the same-bytes replay was sent through the API in J03, not from the 03 screen; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4016,13 +4016,13 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "No dedicated next action; generic refusal banner + Problems row only. S12-P4A: semver conflict → 'Edit the version in Source' next action. | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): same alpha id + version, other bytes → 409 RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "No dedicated next action; generic refusal banner + Problems row only. S12-P4A: semver conflict → 'Edit the version in Source' next action. | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): same alpha id + version, other bytes → 409 RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT. | P9 recheck (DX-337): partial, the semver conflict was sent through the API in J03, not from the 03 screen (its next action not clicked); the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4103,13 +4103,13 @@
    "apps/control-api/test/ai-native-batch.spec.ts:892 :: fails typed with the batch flag off and keeps batch history readable"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J04-fixed-probe.json sha256-16 024199084558ab90",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J04-fixed-probe.json sha256-16 178919298c73f8b9",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): Prepare experiment opens 04 bound to the DRAFT."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J04-fixed-probe): Prepare experiment opens 04 bound to the DRAFT."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4189,13 +4189,13 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J03-imported-draft.json sha256-16 b68192743084cd63",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J03-imported-draft.json sha256-16 57cc82674736aac8",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J03-imported-draft): full source edit + Save on 03."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J03-imported-draft): full source edit + Save on 03."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4308,13 +4308,13 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a03.test.tsx:258 :: QF-03-13 Reject posts proposal.reject; an absent proposal.apply row disables Apply fix with its NOT_ENABLED reason  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": "REAL_LANE_PARTIAL",
-  "notes": "Next line still says 'Apply fix, re-check' (state/refine.ts:136). S12-P4A: Apply fix / Reject call proposals apply/reject; server checkpoint shown. | S12 real lane, partial (cell on 247c5f184dbd): Apply fix proven (J05: the person's Apply moves the head); Reject not exercised; the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
+  "notes": "Next line still says 'Apply fix, re-check' (state/refine.ts:136). S12-P4A: Apply fix / Reject call proposals apply/reject; server checkpoint shown. | S12 real lane, partial (cell on fa03cb8ba1b0): Apply fix proven (J05: the person's Apply moves the head); Reject not exercised; the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4707,13 +4707,13 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/s12P4a04.test.tsx:257 :: cold picker: no prepare row → Prepare experiment disabled with the reason; a row → one POST /experiments and 04 reads the new experiment  [UI_FIXTURE lane: fetch stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J04-fixed-probe.json sha256-16 024199084558ab90",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J04-fixed-probe.json sha256-16 178919298c73f8b9",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "S12-P2B (BR-64/BR-65, DX-P2B-03): setup options via the Research route handler (no mirror). S12-P4A: cold Prepare gated by its row. | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): plan inputs typed by hand → Check plan READY_TO_APPROVE."
+  "notes": "S12-P2B (BR-64/BR-65, DX-P2B-03): setup options via the Research route handler (no mirror). S12-P4A: cold Prepare gated by its row. | S12 real lane (cell on fa03cb8ba1b0, QE-J04-fixed-probe): plan inputs typed by hand → Check plan READY_TO_APPROVE."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4801,13 +4801,13 @@
    "apps/control-api/test/ai-native-batch-dispatch.spec.ts:785 :: affordances while paused: approve stays enabled and says the first node waits; Run the rest is disabled with the pause reason"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J04-fixed-probe.json sha256-16 024199084558ab90",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J04-fixed-probe.json sha256-16 178919298c73f8b9",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): Approve & run → one canonical p17 run."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J04-fixed-probe): Approve & run → one canonical p17 run."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4929,13 +4929,13 @@
    "apps/control-api/test/ai-native-s12-p2b-consumer.spec.ts:333 :: RUNNING in the poll defers PACING_RUN_ACTIVE, COMPLETED releases the slot; no per-run progress read and no PortalUser"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J06-matched-batch.json sha256-16 8c7833292530382d",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J06-matched-batch.json sha256-16 7afe6ee3c4be0ed0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): Approve batch on a READY 2×2 plan."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J06-matched-batch): Approve batch on a READY 2×2 plan."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -4974,13 +4974,13 @@
    "apps/control-api/test/ai-native-s12-p2b-consumer.spec.ts:353 :: a legacy recorded status, a run the poll did not answer, or a refused poll falls back to the per-run progress read"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J06-matched-batch.json sha256-16 8c7833292530382d",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J06-matched-batch.json sha256-16 7afe6ee3c4be0ed0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): Run the rest admits exactly one node per (double) click."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J06-matched-batch): Run the rest admits exactly one node per (double) click."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5019,13 +5019,13 @@
    "apps/control-api/test/ai-native-experiments.spec.ts:619 :: appends two catalog rows and refuses compile, approve, reconcile, retry and unknown names at the gateway"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J06-matched-batch.json sha256-16 8c7833292530382d",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J06-matched-batch.json sha256-16 7afe6ee3c4be0ed0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): Review remaining work → rev 2 asking a new approval, admitted node kept."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J06-matched-batch): Review remaining work → rev 2 asking a new approval, admitted node kept."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5522,13 +5522,13 @@
    "apps/control-api/test/ai-native-batch-faults.spec.ts:374 :: W2 crash in D4 before the authority commits → DISPATCHING → lease expiry → OUTCOME_UNKNOWN (pacing waits) → reconcile → created_on_reconcile, one run"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J06-matched-batch.json sha256-16 8c7833292530382d",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J06-matched-batch.json sha256-16 7afe6ee3c4be0ed0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J06-matched-batch): approval EXPIRED shown; Run the rest replaced by Review remaining work."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J06-matched-batch): approval EXPIRED shown; Run the rest replaced by Review remaining work. | P9 recheck (DX-337): partial, approval EXPIRED proven; the quota and resource-wait states were not shown on the cell; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5632,13 +5632,13 @@
    "apps/control-api/test/ai-native-batch-faults.spec.ts:231 :: C1…C9: 6 nodes (2 REUSE, 4 EXECUTE) → approve → a.w1 unknown after the commit → replay → expiry → re-approve remaining → one node per request; one run per intent"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J10-crash-reconnect.json sha256-16 f26a8f3c83d37094",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J10-crash-reconnect.json sha256-16 231bf438833a72a1",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": "REAL_LANE_PARTIAL",
-  "notes": " | S12 real lane, partial (cell on 247c5f184dbd): double click proven (J06: one node per click) and control-api restart at approve (J10: one run); a two-tab dispatch was not run; the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
+  "notes": " | S12 real lane, partial (cell on fa03cb8ba1b0): control-api restart at approve (J10: one run, the receipt in happy_path_receipt_ref) and double click (J06: one node per click); a two-tab dispatch was not run; the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5739,13 +5739,13 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/readResults.test.tsx:251 :: historical · sealed run, evidence pending: typed absences, CTA blocked with its reason"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J04-fixed-probe.json sha256-16 024199084558ab90",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J04-fixed-probe.json sha256-16 178919298c73f8b9",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): Open in Evidence Hub → native tiles equal to GET /evidence."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J04-fixed-probe): Open in Evidence Hub → native tiles equal to GET /evidence."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5783,13 +5783,13 @@
    "apps/control-api/test/ai-native-readers-1.spec.ts:408 :: read_evidence_bundle HISTORICAL: C06 cells verbatim (decimals, null, PENDING_SOURCE_CALLBACK), series as facts only"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J04-fixed-probe.json sha256-16 024199084558ab90",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J04-fixed-probe.json sha256-16 178919298c73f8b9",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "Metric cells not clickable; ≥1 available readout with native values required (real lane). | S12 real lane (cell on 247c5f184dbd, QE-J04-fixed-probe): 05 Results dock shows the run's native C06 cells and typed absences."
+  "notes": "Metric cells not clickable; ≥1 available readout with native values required (real lane). | S12 real lane (cell on fa03cb8ba1b0, QE-J04-fixed-probe): 05 Results dock shows the run's native C06 cells and typed absences."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5897,13 +5897,13 @@
    "apps/portal/frontend/src/features/ai-native/__tests__/readResults.test.tsx:462 :: draws every action of this wave that cannot run, disabled with its reason in text"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J07-protocol-readout.json sha256-16 550a38072bf4e87f",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J07-protocol-readout.json sha256-16 957c460a9fe63451",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "No second-run binding path; Compare kept/changed/confounded only inside baseline dialog. S12-P4A: second-run picker → Research Compare pair mode via research_compare target (DX-P4A-20). | S12 real lane (cell on 247c5f184dbd, QE-J07-protocol-readout): Open in Compare → second run picked → Research Compare pair mode."
+  "notes": "No second-run binding path; Compare kept/changed/confounded only inside baseline dialog. S12-P4A: second-run picker → Research Compare pair mode via research_compare target (DX-P4A-20). | S12 real lane (cell on fa03cb8ba1b0, QE-J07-protocol-readout): Open in Compare → second run picked → Research Compare pair mode."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5943,13 +5943,13 @@
    "apps/control-api/test/ai-native-profile.spec.ts:376 :: refuses an observation of another alpha or one that does not exist"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "S12-P4A: defect fixed. | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Save lesson › observation citing the card's receipts."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "S12-P4A: defect fixed. | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): Save lesson › observation citing the card's receipts. | P9 recheck (DX-337): partial, Save lesson proven; the cited C06 value of the observation not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -5987,13 +5987,13 @@
    "apps/control-api/test/ai-native-profile.spec.ts:467 :: refuses an assessment of another alpha in a decision"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "Decision radio enabled when affordance absent. S12-P4A: defect fixed — absent decisions.create = disabled. | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Save lesson › decision draft CONTINUE (PROPOSED)."
+  "notes": "Decision radio enabled when affordance absent. S12-P4A: defect fixed — absent decisions.create = disabled. | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): Save lesson › decision draft CONTINUE (PROPOSED)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -6037,13 +6037,13 @@
    "apps/control-api/test/ai-native-reviews.spec.ts:200 :: refuses 409 REVIEW_EVIDENCE_NOT_READY with the reads and writes nothing when no scoped run has AVAILABLE evidence"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": "REAL_LANE_PARTIAL",
-  "notes": " | S12 real lane, partial (cell on 247c5f184dbd): Request review proven (J05: review READY, zero runs); Retry review in the browser not run (no select hook for review_model_error on the cell); the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
+  "notes": " | S12 real lane, partial (cell on fa03cb8ba1b0): Request review proven (J05: review READY, zero runs); Retry review in the browser not run (no select hook for review_model_error on the cell); the receipt is kept in happy_path_receipt_ref as partial evidence, the row stays NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -6457,13 +6457,13 @@
    "apps/portal/frontend/e2e/ai-native/vs-d.spec.ts:18 :: VS-D walk at ${width.width}  [UI_FIXTURE lane: context.route stubs]"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Review decision → 06 decision card."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): Review decision → 06 decision card."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -6672,13 +6672,13 @@
    "apps/control-api/test/ai-native-authoring.spec.ts:771 :: lists registered upstream entries and drafts in two sections; an upstream refusal leaves the section UNAVAILABLE"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): child registered as a new DRAFT version, parent unchanged."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): child registered as a new DRAFT version, parent unchanged."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -6715,13 +6715,13 @@
    "apps/control-api/test/ai-native-session.contract.spec.ts:408 :: names the retry action turns.retry with effect CHAT, apart from conversation.send (DX-52)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): 06 Check PASS on the child."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): 06 Check PASS on the child."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -6884,13 +6884,13 @@
    "apps/control-api/test/ai-native-profile.spec.ts:394 :: creates PROPOSED, accepts against null, and a second accept against the stale revision is a 409 with the merge view"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): Accept decision → ACCEPTED, records kept separate."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): Accept decision → ACCEPTED, records kept separate. | P9 recheck (DX-337): partial, Accept decision proven; the 409 merge view (Reload and review) was not driven; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -7192,13 +7192,13 @@
    "apps/control-api/test/ai-native-s11-k2-branches.spec.ts:98 :: a newer turn that settles between the access check and the write unit is not the branch point"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J11-long-context.json sha256-16 a290caebb6aecc19",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J11-long-context.json sha256-16 33b5c8ee7894a2b0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "Copy 'pins carried, re-checked for you' conflicts with 'pins not inherited'; e2e only cancels dialog. S12-P4A: Branch copy states what branches.create copies. | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): Branch on 06 → child session with inherited exposure rows."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "Copy 'pins carried, re-checked for you' conflicts with 'pins not inherited'; e2e only cancels dialog. S12-P4A: Branch copy states what branches.create copies. | S12 real lane (cell on fa03cb8ba1b0, QE-J11-long-context): Branch on 06 → child session with inherited exposure rows. | P9 recheck (DX-337): partial, Branch and carried exposure proven; child cursor and pins not inherited not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -7377,13 +7377,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:120 :: read_context (session context, run spec, Search, Freeze, lineage) READ_RECEIPTs"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_session_context receipt card and exposure row."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): research.read_session_context receipt card and exposure row."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -7424,13 +7424,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:617 :: observation + decision PROPOSED, owner-only accept"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_evidence receipt card."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): research.read_evidence receipt card."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -7555,13 +7555,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:151 :: unpinned run refused TOOL_REF_NOT_PINNED"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_run_spec exposure row (researchRunRequestedSpecGetV1)."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): research.read_run_spec exposure row (researchRunRequestedSpecGetV1)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -7783,13 +7783,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:151 :: unpinned run refused TOOL_REF_NOT_PINNED"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_freeze exposure row (researchFreezeDetailGetV1)."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): research.read_freeze exposure row (researchFreezeDetailGetV1)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -7956,13 +7956,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:120 :: read_context (session context, run spec, Search, Freeze, lineage) READ_RECEIPTs"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): research.read_lineage exposure row (researchAttemptLineageGetV1)."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): research.read_lineage exposure row (researchAttemptLineageGetV1)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8392,13 +8392,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:460 :: agent DRAFT plan only, approve refused"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): draft.read before the proposal."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): draft.read before the proposal. | P9 recheck (DX-337): partial, the J05 receipt does not itemize a draft.read tool call; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8444,13 +8444,13 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:226 :: [TEST_DB] revoke before side effect"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): draft.propose_change → one proposal; a repeated call id adds none."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): draft.propose_change → one proposal; a repeated call id adds none."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8574,13 +8574,13 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:153 :: [TEST_DB] approval before dispatch"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): experiments.prepare → DRAFT plan; experiments.approve DENIED (not a tool)."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): experiments.prepare → DRAFT plan; experiments.approve DENIED (not a tool)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8754,13 +8754,13 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:189 :: [TEST_DB] review error -> retry"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): reviews.submit by the scripted review turn."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): reviews.submit by the scripted review turn."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8798,13 +8798,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:658 :: observation unpinned refused"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): observations.propose → PROPOSED observation citing the run."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): observations.propose → PROPOSED observation citing the run."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -8839,13 +8839,13 @@
    "apps/control-api/test/ai-native-s12-p3-groups.spec.ts:617 :: observation + decision PROPOSED, owner-only accept"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J05-agent-actions.json sha256-16 e33fe8ff2c9cd4df",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J05-agent-actions.json sha256-16 1ada081ce5a2b170",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J05-agent-actions): decisions.propose → PROPOSED decision CONTINUE."
+  "notes": "FIXTURE readers in unit tests. S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J05-agent-actions): decisions.propose → PROPOSED decision CONTINUE."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9056,13 +9056,13 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:208 :: [TEST_DB] usage"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J11-long-context.json sha256-16 a290caebb6aecc19",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J11-long-context.json sha256-16 33b5c8ee7894a2b0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): usage receipts missing / cumulative / revisioned / reported zero counted once."
+  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J11-long-context): usage receipts missing / cumulative / revisioned / reported zero counted once."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9103,13 +9103,13 @@
    "apps/control-api/test/ai-native-s12-p3.db.spec.ts:79 :: [IN_PROCESS_TEST_DB, skipped without TEST_DATABASE_URL] QE-T058"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J10-crash-reconnect.json sha256-16 f26a8f3c83d37094",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J10-crash-reconnect.json sha256-16 231bf438833a72a1",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on 247c5f184dbd, QE-J10-crash-reconnect): retry after a committed proposal reuses it: proposals 1 before and after."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": "S12 P3: positive A-lane in process (scripted model via AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER through ValidatingBridge + real gateway/services, memory stores; DB specs written, NOT_RUN locally) — PASS · test adapter / PASS · fixture readers; real lanes NOT_RUN. | S12 real lane (cell on fa03cb8ba1b0, QE-J10-crash-reconnect): retry after a committed proposal reuses it: proposals 1 before and after. | P9 recheck (DX-337): partial, retry after receipt proven; Stop after a tool receipt not driven; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9176,13 +9176,13 @@
    "apps/control-api/test/ai-native-analysis.spec.ts:1046 :: runs an EPISODES job through dispatch, observes RUNNING, and ingests the worker's result with the same counts and events as the TypeScript scan"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J02-cold-analysis.json sha256-16 a0c52935447896ee",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J02-cold-analysis.json sha256-16 9bab350e91b4676a",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J02-cold-analysis): the python worker posts attempt status and the TABLE artifact."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J02-cold-analysis): the python worker posts attempt status and the TABLE artifact."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9260,13 +9260,13 @@
    "apps/control-api/test/ai-native-context.spec.ts:547 :: HF-V11-17: an unresolved tool call among the dropped turns blocks compaction"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J11-long-context.json sha256-16 a290caebb6aecc19",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J11-long-context.json sha256-16 33b5c8ee7894a2b0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): compaction checkpoint read (refs, receipts, exposure closure)."
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J11-long-context): compaction checkpoint read (refs, receipts, exposure closure)."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9460,13 +9460,13 @@
    "apps/control-api/test/ai-native-profile.spec.ts:653 :: writes one EXPOSED row for a complete receipt and reads it back through the exposure service only for the owner"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J11-long-context.json sha256-16 a290caebb6aecc19",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J11-long-context.json sha256-16 33b5c8ee7894a2b0",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J11-long-context): exposures read: earlier rows kept after the checkpoint."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J11-long-context): exposures read: earlier rows kept after the checkpoint. | P9 recheck (DX-337): partial, exposures read proven; the profile read not asserted; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9508,13 +9508,13 @@
    "apps/control-api/test/ai-native-gateway.spec.ts:886 :: creates a session in the Portal session's workspace when none is named, and lists it under that id (DX-28)"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J09-permissions-multi-user.json sha256-16 ff2420631625deaf",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J09-permissions-multi-user.json sha256-16 d100d4665fb74fc1",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
-  "status": "PASS",
+  "status": "NOT_RUN",
   "classification": "OK_UNIT_ONLY",
-  "blocker_category": null,
-  "notes": " | S12 real lane (cell on 247c5f184dbd, QE-J09-permissions-multi-user): member / non-member reads of another workspace 404 without echo; revoke ends the stream."
+  "blocker_category": "REAL_LANE_PARTIAL",
+  "notes": " | S12 real lane (cell on fa03cb8ba1b0, QE-J09-permissions-multi-user): member / non-member reads of another workspace 404 without echo; revoke ends the stream. | P9 recheck (DX-337): partial, cross-workspace reads and revoke proven; CSRF and the ADMIN / researcher / outsider guard on every route were not swept; the receipt stays in happy_path_receipt_ref as partial evidence and the row is NOT_RUN."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
@@ -9547,13 +9547,13 @@
    "apps/control-api/test/ai-native-profile.spec.ts:467 :: refuses an assessment of another alpha in a decision"
   ],
   "fe_test_gap": false,
-  "happy_path_receipt_ref": "cell receipts/247c5f184dbd/QE-J08-evidence-next-version.json sha256-16 aa924cf0d4564133",
+  "happy_path_receipt_ref": "cell receipts/fa03cb8ba1b0/QE-J08-evidence-next-version.json sha256-16 3175763f31223585",
   "failure_recovery_receipt_refs": [],
   "refresh_resume_receipt_ref": null,
   "status": "PASS",
   "classification": "OK_UNIT_ONLY",
   "blocker_category": null,
-  "notes": "No FE consumer and no AiNativeActionId for it; A2 §9.8 'không fake supports/contradicts' — decide whether 05/06 needs an assessment control. | S12 real lane (cell on 247c5f184dbd, QE-J08-evidence-next-version): assessment created by API (INCONCLUSIVE citing the observation); no UI by design."
+  "notes": "No FE consumer and no AiNativeActionId for it; A2 §9.8 'không fake supports/contradicts' — decide whether 05/06 needs an assessment control. | S12 real lane (cell on fa03cb8ba1b0, QE-J08-evidence-next-version): assessment created by API (INCONCLUSIVE citing the observation); no UI by design."
  },
  {
   "schema_version": "ai-native.qualification-action.v1-proposed",
