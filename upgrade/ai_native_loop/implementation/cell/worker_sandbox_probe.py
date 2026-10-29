@@ -14,12 +14,16 @@ before any limit is applied; the child enters the profile exactly as the
 worker does (`ai_native_runtime.exec.enter` + `ai_native_analysis.limits.apply_rlimits`
 with the default job budget) and then tries one forbidden thing: allocate past
 the memory budget, fork, open more than the descriptor limit, write past the
-output budget, write outside the job directory, connect out, spawn a process.
+output budget, write outside the job directory, connect out, spawn a process,
+burn CPU past the budget. Two attempts skip the in-process audit guard so the
+kernel limit itself is what stops them: `fork_kernel` (RLIMIT_NPROC of the
+profile + the job rlimits only) and `cpu` (RLIMIT_CPU backstop, SIGXCPU).
 Each line says what was attempted and how it was stopped. Nothing secret is
 read or printed. Exit code 1 if any attempt was not stopped.
 """
 import json
 import os
+import signal
 import socket
 import sys
 import tempfile
@@ -60,10 +64,14 @@ def container() -> dict:
 
 def attempt(name: str, job_dir: str) -> str:
     from ai_native_analysis import limits
-    from ai_native_runtime import exec as sandbox_exec
+    from ai_native_runtime import exec as sandbox_exec, sandbox
     from pathlib import Path
     budget = limits.Budget.from_job(None)
-    entries = sandbox_exec.enter("analysis_v1", Path(job_dir))
+    if name in ("fork_kernel", "cpu"):
+        profile = sandbox.load_profiles()["analysis_v1"]
+        entries = {"non_root": sandbox.apply_identity(profile), **sandbox.apply_process_limits(profile)}
+    else:
+        entries = sandbox_exec.enter("analysis_v1", Path(job_dir))
     entries.update(limits.apply_rlimits(budget))
     states = ",".join(f"{k}={v['state']}" for k, v in sorted(entries.items()))
     try:
@@ -76,6 +84,18 @@ def attempt(name: str, job_dir: str) -> str:
                 os._exit(0)
             os.waitpid(pid, 0)
             return f"NOT_STOPPED forked [{states}]"
+        if name == "fork_kernel":
+            pid = os.fork()
+            if pid == 0:
+                os._exit(0)
+            os.waitpid(pid, 0)
+            return f"NOT_STOPPED forked [{states}]"
+        if name == "cpu":
+            import time
+            start = time.process_time()
+            while time.process_time() - start < budget.cpu_ms / 1000.0 + 10:
+                pass
+            return f"NOT_STOPPED cpu={time.process_time() - start:.1f}s [{states}]"
         if name == "nofile":
             handles = [open(os.devnull) for _ in range(300)]
             return f"NOT_STOPPED opened={len(handles)} [{states}]"
@@ -98,7 +118,7 @@ def attempt(name: str, job_dir: str) -> str:
         return f"STOPPED MemoryError [{states}]"
     except OSError as error:
         return f"STOPPED {type(error).__name__}:{os.strerror(error.errno) if error.errno else error} [{states}]"
-    except Exception as error:  # the audit guard raises its own refusal type
+    except BaseException as error:  # the audit guard's refusal; CpuTimeout (SIGXCPU) is a BaseException on purpose
         return f"STOPPED {type(error).__name__}:{str(error)[:80]} [{states}]"
     return "UNKNOWN"
 
@@ -123,7 +143,10 @@ def run_child(name: str, root: str) -> str:
             break
         chunks.append(chunk)
     _, status = os.waitpid(pid, 0)
-    line = b"".join(chunks).decode() or f"KILLED status={status}"
+    line = b"".join(chunks).decode()
+    if not line and os.WIFSIGNALED(status):
+        line = f"STOPPED killed by signal {os.WTERMSIG(status)} ({signal.Signals(os.WTERMSIG(status)).name})"
+    line = line or f"NO_ANSWER status={status}"
     for entry in os.listdir(job_dir):
         os.unlink(os.path.join(job_dir, entry))
     os.rmdir(job_dir)
@@ -133,7 +156,7 @@ def run_child(name: str, root: str) -> str:
 def main() -> int:
     report = {"container": container()}
     root = tempfile.mkdtemp(prefix="sandbox-probe-", dir="/var/lib/ai-native")
-    names = ("memory", "fork", "nofile", "fsize", "write_outside", "egress", "spawn")
+    names = ("memory", "fork", "fork_kernel", "nofile", "fsize", "write_outside", "egress", "spawn", "cpu")
     report["analysis_v1"] = {name: run_child(name, root) for name in names}
     os.rmdir(root)
     if os.path.exists("/var/lib/ai-native/probe-outside"):

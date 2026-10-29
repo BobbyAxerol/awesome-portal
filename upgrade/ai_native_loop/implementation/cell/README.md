@@ -66,12 +66,12 @@ Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://l
 
 | Limit | Why | Effect on claims |
 |---|---|---|
-| CPU quotas not enforced | the rootless daemon is delegated only the `memory` and `pids` cgroup controllers | memory / pids limits hold; CPU limits NOT_ENFORCED |
+| CPU quotas not enforced | the rootless daemon is delegated only the `memory` and `pids` cgroup controllers | memory / pids limits hold; container CPU quotas NOT_ENFORCED (a job's own `RLIMIT_CPU` still holds) |
 | No AppArmor on `quant-worker-py` | rootless Docker cannot attach a host AppArmor profile; the reviewed seccomp policy stays | research child confinement NOT_PROVEN here; only trusted test sources run |
 | Market data is a snapshot | canonical storage is readable only via the host group ACL, which rootless containers never carry | snapshot path + manifest digest in `REAL_E2E_BASELINE_RECEIPT.md`; reader still verifies the manifest |
 | MinIO not started | no code path uses object storage; the pinned quay.io digest no longer resolves anonymously | none |
 | Artifact volume owned by `node` (DX-331) | the image creates `/var/lib/ai-native` as `node`; a named volume takes that owner only when first created | a cell created before DX-331: `cell.sh compose stop control-api`, `cell.sh compose rm -f control-api`, `docker volume rm ai-native-cell_ai-native-artifacts`, `cell.sh up` (the volume is empty until an analysis succeeds) |
-| Analysis / preview run in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`) | the config's dev / test-cell runner; the file transport worker has no deployed service | worker isolation stays NOT_PROVEN until the negative sandbox tests (QE-T077/T078) |
+| Analysis / preview: `cell.sh worker local` runs them in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`), `cell.sh worker separate` in the `ai-native-worker` service (DX-357) | the local runner is the config's dev / test-cell runner; the separate worker is the file staging transport with its own container | separate mode, probed with `worker_sandbox_probe.py` on `d2929169` (QE-T077): non-root, no network (only `lo`, TCP / DNS refused), read-only root, CapEff 0, NoNewPrivs; inside `analysis_v1` memory, fork (audit guard and, without the guard, `RLIMIT_NPROC`), descriptors, file size, writes outside the job, egress, spawn and CPU (`RLIMIT_CPU`, SIGXCPU) are all stopped. The wall kill is unit-only; no AppArmor; local mode keeps no container boundary |
 
 ## Teardown
 
