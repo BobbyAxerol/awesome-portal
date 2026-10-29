@@ -124,7 +124,7 @@ async function composeBatchOn04(page: Page, versionId: string): Promise<{ id: st
   return { id, plan };
 }
 
-test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 2×2 batch → approve → run the rest → pause/resume → approval expiry", async ({ browser }) => {
+test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2×2 batch → approve → run the rest → pause/resume → approval expiry", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -191,17 +191,12 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
   expect(mismatchText).toContain("REUSE_NOT_EXACT");
   assertions.push(`reuse declared on b.w1 (pins differ from the baseline run's spec) → plan ${mismatch.plan.compilation_status} with REUSE_NOT_EXACT; nothing approvable`);
 
-  /* The exact-spec reuse of the baseline run is refused while that run's evidence is not COMPLETE (finding F10: p17 runs on this cell stay
-     PARTIAL); the refusal is typed and nothing is approvable. */
+  /* The exact-spec reuse of the baseline run (F10 closed on the thanhvuong side: the drafts size by weight 1, DX-342, so the baseline's
+     evidence is COMPLETE): the plan is approvable and the budget counts one reused run. */
   const reuse = await batchExperiment("reuse", [{ node_key: "a.w1", run_id: baselineRun }]);
-  const reuseText = JSON.stringify(reuse.plan);
-  if (reuse.plan.compilation_status === "READY_TO_APPROVE") {
-    expect(reuse.plan.budget?.reused_runs).toBe(1);
-    assertions.push(`exact reuse of ${baselineRun} on a.w1 VERIFIED: budget new_runs ${reuse.plan.budget.new_runs} · reused_runs ${reuse.plan.budget.reused_runs}`);
-  } else {
-    expect(reuseText).toContain("REUSE_RUN_NOT_COMPLETED");
-    assertions.push(`exact-spec reuse of ${baselineRun} on a.w1 → ${reuse.plan.compilation_status} REUSE_RUN_NOT_COMPLETED (Hub readiness ${baselineHub.readiness}, not COMPLETE): the positive reuse path is not reached (F10)`);
-  }
+  expect(reuse.plan.compilation_status, JSON.stringify(reuse.plan).slice(0, 400)).toBe("READY_TO_APPROVE");
+  expect(reuse.plan.budget?.reused_runs).toBe(1);
+  assertions.push(`exact reuse of ${baselineRun} on a.w1 VERIFIED: budget new_runs ${reuse.plan.budget.new_runs} · reused_runs ${reuse.plan.budget.reused_runs}`);
 
   /* The 2×2 batch is typed by the person in 04's batch composer (S12-P10): no model, no API step; Check batch plan creates the experiment
      and compiles the plan; 04 then shows the server's plan. */
@@ -308,8 +303,8 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
     actors: ["cell-admin"],
     persistence_assertion_refs: ["page.reload() on 04 after Approve batch: node states read from the server", "backend counts from GET /ai-native/experiments/{id} after every admission"],
     expected_source_refs: ["GET /ai-native/experiments/{id} counts (admitted, reused, remaining)", "POST /ai-native/experiments/{id}/plans responses (compilation_status, budget)"],
-    blocked_by: "F10 · p17 flat equity, exact reuse not reachable (thanhvuong first, then research owner)", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
-    limitation: "exact reuse VERIFIED needs the baseline run's evidence COMPLETE (F10's cause is found and the drafts now use weight 1, DX-342; the receipt says which branch ran); sent through the API, not the screen: the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the expiry experiment and its +20 s approval (the UI never sends a validity), and the context pins; the 2×2 batch plan is typed in 04's batch composer; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
+    limitation: "sent through the API, not the screen: the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the expiry experiment and its +20 s approval (the UI never sends a validity), and the context pins; the 2×2 batch plan is typed in 04's batch composer; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
   await context.close();
 });
