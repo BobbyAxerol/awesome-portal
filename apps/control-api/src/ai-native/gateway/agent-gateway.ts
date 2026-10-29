@@ -142,6 +142,9 @@ interface LiveRun {
   results: Map<string, ToolResult>;
   interactionByBridgeRef: Map<string, string>;
   buffer: { text: string; blockIndex: number; stepIndex: number; firstAt: number; lastSequence: number } | null;
+  /** S12-P11 (D2): the timer that flushes a buffer the stream stopped feeding, and the chain that keeps flushes in order. */
+  idleFlush?: ReturnType<typeof setTimeout> | null;
+  flushChain?: Promise<void>;
   /** S8-B1 (DX-237): the attempt's provider binding and egress rules (provider flag on only). */
   provider?: PreparedProvider;
   /** S11-C2 (BR-97): the tool name behind each pending result, for the class re-check before submission. */
@@ -226,6 +229,9 @@ export class AgentGateway {
     let outcome: unknown = null;
     if (run) {
       run.abort.abort();
+      // S12-P11 (D2): what was streamed before Stop is persisted before turn.cancelled, never dropped.
+      const ctx = run.buffer ? await this.load(attemptId) : null;
+      if (ctx) await this.flush(ctx, run);
       if (run.handle) outcome = await this.bridge.cancelModelTurn(run.handle, "USER").catch(() => null);
     } else {
       const ctx = await this.load(attemptId);
@@ -924,13 +930,35 @@ export class AgentGateway {
       run.buffer = { text, blockIndex, stepIndex, firstAt: now, lastSequence: sequence };
     }
     run.seen = sequence;
-    if (run.buffer.text.length >= TEXT_FLUSH_CHARS || now - run.buffer.firstAt >= TEXT_FLUSH_MS) await this.flush(ctx, run);
+    if (run.buffer.text.length >= TEXT_FLUSH_CHARS || now - run.buffer.firstAt >= TEXT_FLUSH_MS) {
+      await this.flush(ctx, run);
+    } else if (!run.idleFlush) {
+      // S12-P11 (D2): the 150 ms limit also holds while the stream is stalled (no next delta to check it); the flush is chained.
+      const buffer = run.buffer;
+      run.idleFlush = setTimeout(() => {
+        run.idleFlush = null;
+        if (run.buffer === buffer && !run.abort.signal.aborted) void this.flush(ctx, run).catch(() => undefined);
+      }, TEXT_FLUSH_MS);
+      run.idleFlush.unref?.();
+    }
   }
 
-  private async flush(ctx: AttemptContext, run: LiveRun): Promise<void> {
+  /** Persists the buffered text; flushes run one after another in call order (the drive loop and the idle timer share it). */
+  private flush(ctx: AttemptContext, run: LiveRun): Promise<void> {
+    if (run.idleFlush) {
+      clearTimeout(run.idleFlush);
+      run.idleFlush = null;
+    }
     const buffer = run.buffer;
-    if (!buffer) return;
     run.buffer = null;
+    const previous = run.flushChain ?? Promise.resolve();
+    if (!buffer) return previous;
+    const next = previous.then(() => this.commitText(ctx, buffer));
+    run.flushChain = next.catch(() => undefined);
+    return next;
+  }
+
+  private async commitText(ctx: AttemptContext, buffer: NonNullable<LiveRun["buffer"]>): Promise<void> {
     const chunks: string[] = [];
     for (let index = 0; index < buffer.text.length; index += TEXT_EVENT_MAX_CHARS) chunks.push(buffer.text.slice(index, index + TEXT_EVENT_MAX_CHARS));
     await this.commit(ctx, chunks.map((chunk) => this.draft(ctx, "text.delta", {

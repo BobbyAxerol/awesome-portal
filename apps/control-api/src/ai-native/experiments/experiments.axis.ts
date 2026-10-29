@@ -35,7 +35,7 @@
  * the same derived continuation the experiment read publishes.
  */
 
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import { AiNativeClock } from "../clock";
 import type { AiNativeActionAffordance, AiNativeApprovalAxis, AiNativeCommandState, AiNativePlanCompilationStatus } from "../session.contract";
@@ -56,6 +56,7 @@ import type { AiNativePlanAxis } from "../session.contract"; // S10-B1 (F10-03)
 import { CONTINUATION_ROWS_READ, continuationOf } from "./continuation.logic";
 import type { AiNativeBatchContinuation } from "./experiments.contract";
 import type { BatchContinuationRow } from "./experiments.store";
+import { AiNativeRunStatusProjector } from "./dispatch/run-status.projection";
 
 /**
  * S10-B1 (F10-03, DX-S10-B1-7): the head plan's first REGISTERED_ALPHA_VERSION
@@ -266,6 +267,16 @@ export function batchAffordances(input: BatchAffordanceInput): AiNativeActionAff
   return rows;
 }
 
+/**
+ * S12-P11: a run the stored projection already reads terminal (COMPLETED / FAILED / CANCELLED never revert, BR-80) is not
+ * offered for cancel; the row stays, disabled with the native status. The projection is the command read's own record (route 7),
+ * never run authority, so an unobserved or non-terminal run keeps the row as the command state gives it.
+ */
+export function withTerminalRun(action: AiNativeActionAffordance, projection: { native_status: string; terminal: boolean } | undefined): AiNativeActionAffordance {
+  if (action.action_id !== "research.cancel_run" || !action.enabled || !projection?.terminal) return action;
+  return { ...action, enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: `run ${projection.native_status} · a finished run cannot be cancelled` };
+}
+
 /** DX-180: the cancel row (S5 copy when the flag is off or the runtime is FIXTURE). */
 export function cancelAffordance(input: Pick<BatchAffordanceInput, "contextRevision" | "cancelEnabled" | "runtime" | "selectedCommand">): AiNativeActionAffordance {
   const command = input.selectedCommand;
@@ -288,7 +299,16 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
       "enabled" | "dispatchEnabled" | "missingDependencyFlags" | "probeAllowanceLimit" | "runtime">
       /* S6-B1 */ & Partial<Pick<AiNativeExperimentsService, "batchEnabled" | "cancelEnabled" | "runBudgetLimit">>,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
+    /* S12-P11 */ @Optional() @Inject(AiNativeRunStatusProjector) private readonly runStatus?: Pick<AiNativeRunStatusProjector, "latestOf">,
   ) {}
+
+  /** S12-P11: the enabled cancel row of a run whose stored status is terminal is turned off (see `withTerminalRun`). */
+  private async finishedRunsOff<T extends { actions: AiNativeActionAffordance[] }>(workspaceId: string, result: T): Promise<T> {
+    const cancel = result.actions.find((row) => row.action_id === "research.cancel_run" && row.enabled && row.target_ref !== null);
+    if (!cancel || !this.runStatus) return result;
+    const projection = (await this.runStatus.latestOf(workspaceId, [cancel.target_ref!])).get(cancel.target_ref!);
+    return { ...result, actions: result.actions.map((row) => withTerminalRun(row, projection)) };
+  }
 
   async read(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number, selection: AiNativeExperimentSelection = {}) {
     if (!this.experiments.enabled()) return null;
@@ -346,7 +366,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
         return { axes: PLACEHOLDER, actions, ...(batchOn || explicitAsked ? { selected: { selection_absence: facts.absence } } : {}) };
       }
       const { experiment, head, nodes, approval, batch } = facts;
-      if (batch && head) return this.readBatch({ facts: { ...facts, head, batch }, common, allowance, now, batchOn, cancelOn, runBudgetLimit, actorUserId, explicitAsked });
+      if (batch && head) return await this.finishedRunsOff(workspaceId, this.readBatch({ facts: { ...facts, head, batch }, common, allowance, now, batchOn, cancelOn, runBudgetLimit, actorUserId, explicitAsked }));
       const { command, states, reconciles } = facts;
       const latest = command ? latestStateOf(command.command_id, states) : null;
       // B1-F1 (FND-1): one rule with routes 7–9 — state, run id and link_verified come from toCommandSummary (reconcile receipts included).
@@ -405,7 +425,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
         experiment_id: experiment.experiment_id, ...(head ? { plan_revision_id: head.plan_revision_id } : {}), ...(node ? { node_id: node.node_id } : {}),
         selection_source: facts.explicit ? "EXPLICIT" : "LATEST_EXPERIMENT", selection_absence: facts.absence,
       } : undefined;
-      return { axes, actions, ...(selected ? { selected } : {}) };
+      return await this.finishedRunsOff(workspaceId, { axes, actions, ...(selected ? { selected } : {}) });
     } catch {
       // The snapshot never fails because the experiments store is unavailable; the placeholders stay.
       return null;

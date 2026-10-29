@@ -42,7 +42,7 @@ import { deriveBatchNodes, windowSpanMs } from "../src/ai-native/experiments/bat
 import { countsOfNodes, experimentTaskState } from "../src/ai-native/experiments/batch.logic";
 import type { ReuseVerificationResult } from "../src/ai-native/experiments/compile.service";
 import type { CompileFacts } from "../src/ai-native/experiments/compiler";
-import { AiNativeExperimentAxis, batchAffordances, cancelAffordance } from "../src/ai-native/experiments/experiments.axis";
+import { AiNativeExperimentAxis, batchAffordances, cancelAffordance, withTerminalRun } from "../src/ai-native/experiments/experiments.axis";
 import * as x from "../src/ai-native/experiments/experiments.contract";
 import { experimentsErrorDetails } from "../src/ai-native/experiments/experiments.errors";
 import { AiNativeExperimentsMemoryStore } from "../src/ai-native/experiments/experiments.memory-store";
@@ -830,6 +830,28 @@ describe("S6-B1 · snapshot selection and affordances (DX-184, DX-186)", () => {
     expect(rows({ inFlight: true })["experiments.dispatch_remaining"]).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_PACING_RUN_ACTIVE" });
     expect(cancelAffordance({ contextRevision: 1, cancelEnabled: true, runtime: "REAL", selectedCommand: { command_id: newAiNativeId("cmd"), state: "ADMITTED", run_id: RUN_ADMITTED } }))
       .toMatchObject({ enabled: true, effect_class: "RUN_CONTROL" });
+  });
+
+
+  it("S12-P11: a cancel row whose run the stored projection reads terminal is off with the native status; unobserved or running runs keep it", async () => {
+    const commandId = newAiNativeId("cmd");
+    const row = cancelAffordance({ contextRevision: 1, cancelEnabled: true, runtime: "REAL", selectedCommand: { command_id: commandId, state: "ADMITTED", run_id: RUN_ADMITTED } });
+    expect(withTerminalRun(row, { native_status: "COMPLETED", terminal: true }))
+      .toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "run COMPLETED · a finished run cannot be cancelled" });
+    expect(withTerminalRun(row, { native_status: "RUNNING", terminal: false })).toMatchObject({ enabled: true });
+    expect(withTerminalRun(row, undefined)).toMatchObject({ enabled: true });
+    const off = cancelAffordance({ contextRevision: 1, cancelEnabled: false, runtime: "REAL", selectedCommand: null });
+    expect(withTerminalRun(off, { native_status: "FAILED", terminal: true })).toEqual(off);
+    // The axis asks the projection for the offered command only and maps the read through the same rule.
+    const h = harness();
+    const asked: string[][] = [];
+    const axis = new AiNativeExperimentAxis(h.store, h.service, h.clock, { latestOf: async (_ws: string, ids: readonly string[]) => {
+      asked.push([...ids]);
+      return new Map([[commandId, { authority: "PROJECTION" as const, run_id: RUN_ADMITTED, native_status: "CANCELLED", terminal: true, seq: 2, source: "COMMAND_READ" as const, observed_at_utc_ms: 1 }]]);
+    } });
+    const result = await (axis as unknown as { finishedRunsOff: (ws: string, r: { actions: typeof row[] }) => Promise<{ actions: typeof row[] }> }).finishedRunsOff(WS, { actions: [row] });
+    expect(asked).toEqual([[commandId]]);
+    expect(result.actions[0]).toMatchObject({ enabled: false, reason_detail: "run CANCELLED · a finished run cannot be cancelled" });
   });
 });
 
