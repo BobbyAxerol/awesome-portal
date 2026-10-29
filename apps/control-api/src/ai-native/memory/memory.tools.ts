@@ -168,6 +168,8 @@ async function readProfile(args: Record<string, unknown>, context: ToolExecution
       complete: !truncated,
       continuation: null,
       truncated,
+      // S12-P12 (QE-T063): the records the model read, drawn as "rows" on the receipt card (the summary's count).
+      row_count: read.records.length,
       indirect_evidence: read.present_values,
     }),
     summary: `Read the profile of ${request.alpha_id} (${read.records.length} record(s)${read.present_values ? ", with present values" : ""})`,

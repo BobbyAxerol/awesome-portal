@@ -284,15 +284,18 @@ export class AiNativeAnalysisIngestService {
     if (!root) return notPersisted("ARTIFACT_ROOT_NOT_CONFIGURED");
     const { artifactDir } = stagingDirectory(root, result.analysis_id, result.attempt_id);
     const staged = join(artifactDir, artifact.staged_ref ?? "");
-    if (!artifact.staged_ref || !existsSync(staged)) return notPersisted("STAGED_FILE_MISSING");
-    const stat = statSync(staged);
-    if (!stat.isFile() || stat.size !== artifact.size_bytes || stat.size > AI_NATIVE_ANALYSIS_LIMITS.outputBytes) return notPersisted("STAGED_FILE_SIZE_MISMATCH");
-    const digest = `sha256:${createHash("sha256").update(readFileSync(staged)).digest("hex")}`;
-    if (digest !== artifact.digest) return notPersisted("ARTIFACT_DIGEST_MISMATCH");
-    const storageRef = `${base.workspace_id}/${base.analysis_id}/${base.artifact_id}.jsonl`.replace(/[^A-Za-z0-9._/-]/g, "_");
+    // S12-P12: the target is named by attempt and artifact key, so an ingest retried after a failure that came after the move
+    // (the file transport keeps the result for the next poll) finds the file it already moved instead of STAGED_FILE_MISSING.
+    const storageRef = `${base.workspace_id}/${base.analysis_id}/${base.attempt_id}.${base.artifact_key}.jsonl`.replace(/[^A-Za-z0-9._/-]/g, "_");
     const target = join(root, storageRef);
+    const source = artifact.staged_ref && existsSync(staged) ? staged : artifact.staged_ref && existsSync(target) ? target : null;
+    if (source === null) return notPersisted("STAGED_FILE_MISSING");
+    const stat = statSync(source);
+    if (!stat.isFile() || stat.size !== artifact.size_bytes || stat.size > AI_NATIVE_ANALYSIS_LIMITS.outputBytes) return notPersisted("STAGED_FILE_SIZE_MISMATCH");
+    const digest = `sha256:${createHash("sha256").update(readFileSync(source)).digest("hex")}`;
+    if (digest !== artifact.digest) return notPersisted("ARTIFACT_DIGEST_MISMATCH");
     mkdirSync(join(target, ".."), { recursive: true });
-    renameSync(staged, target);
+    if (source === staged) renameSync(staged, target);
     account(stat.size);
     const preview = artifact.inline_rows === null ? null : artifact.inline_rows.slice(0, AI_NATIVE_ANALYSIS_LIMITS.inlineRowsMax);
     const previewFits = preview === null || Buffer.byteLength(canonicalJson(preview), "utf8") <= AI_NATIVE_ANALYSIS_LIMITS.inlineBytesMax;

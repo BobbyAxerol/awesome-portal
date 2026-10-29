@@ -735,6 +735,42 @@ describe("S3-B1 · result ingestion, artifacts and rerun", () => {
     openApiValidator(DOCUMENT, "AiNativeAnalysis").assert(view);
   });
 
+  // S12-P12 (QE-P12-worker-limits on the d1113d4a cell): the file transport keeps a result whose ingest failed for the next
+  // poll; the first try had already moved the staged file, so the retry recorded STAGED_FILE_MISSING and the rows were orphaned.
+  it("keeps a staged artifact when the first ingest of the result fails after the move and the next poll ingests it again", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ai-native-artifacts-"));
+    const { h, job, analysis } = await dispatched({ root });
+    const lines = Array.from({ length: 2_500 }, (_, index) => JSON.stringify({ index, value: `${index}.5` })).join("\n") + "\n";
+    const { artifactDir } = stagingDirectory(root, job.analysis_id, job.attempt_id);
+    mkdirSync(artifactDir, { recursive: true });
+    writeFileSync(join(artifactDir, "features.jsonl"), lines);
+    const digest = `sha256:${createHash("sha256").update(lines).digest("hex")}`;
+    const partial = sample("result.partial.truncated.json") as unknown as AiNativeAnalysisResultIngest;
+    const result: AiNativeAnalysisResultIngest = {
+      ...partial, analysis_id: job.analysis_id, attempt_id: job.attempt_id, fencing_token: job.fencing_token,
+      artifacts: [{ ...partial.artifacts[0]!, rows_count: 2_500, inline_rows: [{ index: 0, value: "0.5" }], digest, size_bytes: Buffer.byteLength(lines) }],
+    };
+    const original = h.store.withSystem.bind(h.store);
+    let failNext = true;
+    h.store.withSystem = <T>(work: Parameters<typeof original<T>>[0]) => original<T>((tx) => work(!failNext ? tx : new Proxy(tx, {
+      get(target, property, receiver) {
+        if (property === "insertArtifact") {
+          return async () => { failNext = false; throw new AiNativeError("AI_NATIVE_UNAVAILABLE", "AI Native is temporarily unavailable; retry shortly.", 503); };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    })));
+    expect(await rejection(h.ingest.ingest(result))).toMatchObject({ status: 503 });
+    expect(await h.ingest.ingest(result)).toMatchObject({ status: "PARTIAL", replayed: false });
+    const view = await h.service.get(h.actor, analysis.analysis_id);
+    expect(view.artifacts).toHaveLength(1);
+    expect(view.artifacts[0]).toMatchObject({ state: "READY", rows_count: 2_500, not_persisted_reason: null });
+    const page = await h.service.rows(h.actor, analysis.analysis_id, view.cursor!);
+    expect(page).toMatchObject({ offset: 1, rows_count: 2_500 });
+    expect(page.rows[0]).toEqual({ index: 1, value: "1.5" });
+  });
+
   it("finalizes a staged file (hash, size, move) and serves its rows by cursor; tells a truncated PARTIAL from a TIMED_OUT", async () => {
     const root = mkdtempSync(join(tmpdir(), "ai-native-artifacts-"));
     const { h, job, analysis } = await dispatched({ root });

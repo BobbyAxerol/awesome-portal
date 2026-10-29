@@ -856,6 +856,10 @@ describe("S7-B1 · agent memory tools (DX-206, HF-V1-09)", () => {
     // A read that carried a PRESENT value requires review in the ledger (BR-31).
     const read = await executor(h).execute("profiles.read", { alpha_id: ALPHA_ID }, context(sessionId, pins));
     expect(read.card).toMatchObject({ kind: "READ_RECEIPT", group: "workspace_profile", indirect_evidence: true });
+    // S12-P12 (QE-T063): the card counts the records the model read (05 draws "rows"), the same count as the tool summary.
+    const counted = (read.card as contract.AiNativeReadReceipt).row_count;
+    expect(counted).toBeGreaterThan(0);
+    expect(read.summary).toContain(`(${counted} record(s)`);
     const rows = exposureRowsFor({ session_id: sessionId, workspace_id: WS }, [{ type: "tool.call.completed", task_id: null, turn_id: null,
       payload: { tool_call_id: "tc_memory01", card: read.card } } as never], 1);
     expect(rows.length).toBeGreaterThan(0);

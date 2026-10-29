@@ -86,7 +86,7 @@ const MIGRATION_FILES = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWi
 const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, ""));
 // S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
 // S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162; S11-C1 163; S11-F1 167; 165 left unused so a database at 166 still accepts it); the regex takes the 16x files too.
-// S11-K3: 170 (tighter guards) is the first 17x file; the regex takes 17x too. S12-P2B: 180 (user preferences) is the first 18x file.
+// S11-K3: 170 (tighter guards) is the first 17x file; the regex takes 17x too. S12-P2B: 180 (user preferences) is the first 18x file; S12-P12: 181 (storage_ref CHECK).
 const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9]|17[0-9]|18[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
 /**
@@ -142,14 +142,19 @@ const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_f
   "constraint ai_native.interactions interactions_expiry_shape_check ", "index ai_native_interactions_expirable_idx ",
   /* S12-P2A (171): the cancel columns' CHECKs on interactions, the widened checkpoint kind CHECK (+ CONTROL). */
   "constraint ai_native.interactions interactions_cancel_shape_check ", "constraint ai_native.interactions interactions_cancelled_by_check ",
-  "constraint ai_native.checkpoints checkpoints_kind_v2_check "] as const;
+  "constraint ai_native.checkpoints checkpoints_kind_v2_check ",
+  /* S12-P12 (181): the storage_ref CHECK without a repetition bound past PostgreSQL's 255 (DX-359). */
+  "constraint ai_native.artifact_manifests artifact_manifests_storage_ref_shape_check "] as const;
 /* S11-B1 (159, DX-S11-B1-3): the one 145…154 object replaced, not dropped in effect: the 149 inline CHECK `drafts_origin_kind_check` gives way to
    `drafts_origin_kind_shape_check`, which admits every value it admitted plus ANALYSIS (BR-115). */
 const REPLACED_ON_EXISTING = ["constraint ai_native.drafts drafts_origin_kind_check ",
   /* S11-K2 (169): the 145 inline status CHECK gives way to interactions_status_v2_check (every old value plus EXPIRED). */
   "constraint ai_native.interactions interactions_status_check ",
   /* S12-P2A (171): the 145 inline kind CHECK gives way to checkpoints_kind_v2_check (every old value plus CONTROL). */
-  "constraint ai_native.checkpoints checkpoints_kind_check "] as const;
+  "constraint ai_native.checkpoints checkpoints_kind_check ",
+  /* S12-P12 (181): the 148 inline storage_ref CHECK (bound {0,511}, refused by PostgreSQL with 2201B on every non-null value) gives way to
+     artifact_manifests_storage_ref_shape_check (the same rule, the length by char_length). */
+  "constraint ai_native.artifact_manifests artifact_manifests_storage_ref_check "] as const;
 /** Purpose-named CHECK / UNIQUE constraints of 155 … 158 (DX-192: never `<table>_<column>_check` for a table constraint). */
 const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_events_facts_shape_check", "lexical_observed_terms_term_shape_check",
   "profile_core_entries_refs_shape_check", "profile_core_revisions_invariants_shape_check", "provider_attempt_bindings_consents_shape_check",
@@ -162,7 +167,8 @@ const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_
   /* S11-F1 (167) */ "session_briefs_fields_not_blank_check", "session_briefs_seq_unique",
   /* S11-K2 (169; status v2 → v3 in 171) */ "interactions_status_v3_check", "interactions_expiry_shape_check",
   /* S12-P2A (171) */ "interactions_cancel_shape_check", "checkpoints_kind_v2_check", "task_steer_notes_delivery_shape_check",
-  "batch_runner_instances_heartbeat_order_check", "batch_runner_leases_step_shape_check"] as const;
+  "batch_runner_instances_heartbeat_order_check", "batch_runner_leases_step_shape_check",
+  /* S12-P12 (181) */ "artifact_manifests_storage_ref_shape_check"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";
