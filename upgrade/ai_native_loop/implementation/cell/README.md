@@ -5,18 +5,21 @@ status:    first bring-up 2026-10-28 on primus-research (rootless Docker 29.7.2,
 authority: A2 §6.1–§6.4, §11.2 · decision of thanhvuong 2026-10-28 (self-hosted, no wait on BR-66)
 ```
 
-A real cell for the A2 real lanes: the branch's own images (control-api, portal-api / quant-worker-py, portal-web), its own PostgreSQL and NATS, the real QuantBT engine pinned by `constraints/portal.txt`, a bit-exact snapshot of the canonical historical market data, four test identities and every AI Native core flag. Only model inference is replaced: the provider slot is the fixture bridge or the S12 P3 scripted test adapter (`cell.sh adapter fixture|test`, DX-325), never a native provider, so no AI lane PASS comes from this cell. Fixture runs and fixture evidence are forced off by the overlay.
+A real cell for the A2 real lanes: the branch's own images (control-api, portal-api / quant-worker-py, portal-web), its own PostgreSQL and NATS, the real QuantBT engine pinned by `constraints/portal.txt`, a bit-exact snapshot of the canonical historical market data, four test identities and every AI Native core flag. Only model inference is replaced: the provider slot is the fixture bridge or the S12 P3 scripted test adapter (`cell.sh adapter fixture|test`, DX-325; `off` turns both off for the provider-OFF check, S12-P13), never a native provider, so no AI lane PASS comes from this cell. Fixture runs and fixture evidence are forced off by the overlay.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `cell.sh` | lifecycle: `init`, `export <commit>`, `snapshot`, `build`, `up`, `activate`, `seed`, `adapter fixture\|test`, `index`, `status`, `down`, `teardown`, `compose …` |
+| `cell.sh` | lifecycle: `init`, `export <commit>`, `snapshot`, `build`, `up`, `activate`, `seed`, `adapter fixture\|test\|off`, `index`, `status`, `down`, `teardown`, `compose …` |
 | `compose.ai-native-cell.yaml` | last overlay on `compose.yaml` + `deploy/compose.research-progress.yaml` + `deploy/research-preview/compose.research-preview.yaml` (all used read-only) |
 | `control-api-python.Containerfile` | control-api image of the same build + `python3`, the AI Native worker package and the contract files the module resolves at runtime |
 | `bootstrap-users.cell.yaml` | `cell-admin` (ADMIN, owner), `cell-researcher`, `cell-outsider`, `cell-revoked` (USER) |
 | `identities.py` | one-time credential → random password (owner-only store), personal workspace provisioning, `check` |
 | `seed-identities.sql` | labelled identity seed: `cell-researcher` becomes MEMBER of `cell-admin`'s workspace; nothing else |
+| `worker_sandbox_probe.py` | piped into `ai-native-worker`: container isolation, `analysis_v1` limits, and (S12-P13) the transport loop's hard wall kill on a private `/tmp` root |
+| `restore_read_check.cjs` | piped into control-api by the BR-110 drill (step 4.4, S12-P13): the analysis repository reads the restored drill DB; staged artifact bytes on the volume vs the restored manifest |
+| `retention_probe.py`, `ops_check.sh` | S12-P13 (QE-T103): staging cleanup dry runs on the live root (`--apply` only on a `/tmp` copy), lexical prune dry run and ACL, readiness, log ACL; `ops_check.sh --db-pause` adds the readiness fault (pauses the cell PostgreSQL a few seconds) |
 
 ## Bring-up (on the cell host, as the contributor; no sudo)
 
@@ -71,7 +74,7 @@ Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://l
 | Market data is a snapshot | canonical storage is readable only via the host group ACL, which rootless containers never carry | snapshot path + manifest digest in `REAL_E2E_BASELINE_RECEIPT.md`; reader still verifies the manifest |
 | MinIO not started | no code path uses object storage; the pinned quay.io digest no longer resolves anonymously | none |
 | Artifact volume owned by `node` (DX-331) | the image creates `/var/lib/ai-native` as `node`; a named volume takes that owner only when first created | a cell created before DX-331: `cell.sh compose stop control-api`, `cell.sh compose rm -f control-api`, `docker volume rm ai-native-cell_ai-native-artifacts`, `cell.sh up` (the volume is empty until an analysis succeeds) |
-| Analysis / preview: `cell.sh worker local` runs them in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`), `cell.sh worker separate` in the `ai-native-worker` service (DX-357) | the local runner is the config's dev / test-cell runner; the separate worker is the file staging transport with its own container | separate mode, probed with `worker_sandbox_probe.py` on `d2929169` (QE-T077): non-root, no network (only `lo`, TCP / DNS refused), read-only root, CapEff 0, NoNewPrivs; inside `analysis_v1` memory, fork (audit guard and, without the guard, `RLIMIT_NPROC`), descriptors, file size, writes outside the job, egress, spawn and CPU (`RLIMIT_CPU`, SIGXCPU) are all stopped. The wall kill is unit-only; no AppArmor; local mode keeps no container boundary |
+| Analysis / preview: `cell.sh worker local` runs them in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`), `cell.sh worker separate` in the `ai-native-worker` service (DX-357) | the local runner is the config's dev / test-cell runner; the separate worker is the file staging transport with its own container | separate mode, probed with `worker_sandbox_probe.py` on `d2929169` and `5efe9df5` (QE-T077): non-root, no network (only `lo`, TCP / DNS refused), read-only root, CapEff 0, NoNewPrivs; inside `analysis_v1` memory, fork (audit guard and, without the guard, `RLIMIT_NPROC`), descriptors, file size, writes outside the job, egress, spawn and CPU (`RLIMIT_CPU`, SIGXCPU) are all stopped; on `5efe9df5` the worker's transport loop also killed a SIGTERM-ignoring child at wall + grace (S12-P13). The worker container itself (PID 1) does not act on SIGTERM, so `docker stop` waits the 10 s grace; no AppArmor; local mode keeps no container boundary |
 
 ## Teardown
 

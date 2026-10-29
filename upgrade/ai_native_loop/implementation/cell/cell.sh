@@ -51,6 +51,11 @@ compose() {
   local port; port="$(port_of)"
   [[ "$port" =~ ^[0-9]{4,5}$ ]] || die "PORTAL_HTTP_PORT is not a port"
   case "$RESERVED_PORTS" in *" $port "*) die "port $port is reserved by another stack";; esac
+  # S12-P13 (QE-T103): a later recreate (flag, ttl, worker) keeps the build stamp healthz reports instead of "unknown".
+  if [[ -z "${PORTAL_BUILD_COMMIT:-}" && -f "$IDENTITY_FILE" ]]; then
+    PORTAL_BUILD_COMMIT="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["git_commit"])' "$IDENTITY_FILE")"
+    export PORTAL_BUILD_COMMIT
+  fi
   docker compose -p "$PROJECT" --project-directory "$ROOT" --env-file "$ENV_FILE" \
     -f "$ROOT/compose.yaml" \
     -f "$ROOT/deploy/compose.research-progress.yaml" \
@@ -243,11 +248,13 @@ cmd_adapter() {
   # scripted test adapter behind the validating boundary (DX-325). Neither is
   # a native provider, so no AI lane PASS comes from this cell (DX-322).
   # In test mode the review fail-first hook (DX-340) names the QE-J05 alphas; it is boot-refused outside TEST_ADAPTER, so fixture clears it.
-  local mode="${1:?usage: cell.sh adapter fixture|test}" bridge adapter slot hook
+  # S12-P13 (QE-T076): `off` turns both paths off (no provider at all), for the provider-OFF check.
+  local mode="${1:?usage: cell.sh adapter fixture|test|off}" bridge adapter slot hook
   case "$mode" in
     fixture) bridge=true; adapter=false; slot=NATIVE; hook="" ;;
     test) bridge=false; adapter=true; slot=TEST_ADAPTER; hook=qe-j05- ;;
-    *) die "adapter mode must be fixture or test" ;;
+    off) bridge=false; adapter=false; slot=NATIVE; hook="" ;;
+    *) die "adapter mode must be fixture, test or off" ;;
   esac
   [[ -f "$ENV_FILE" ]] || die "run cell.sh init first"
   local tmp="$ENV_FILE.new"

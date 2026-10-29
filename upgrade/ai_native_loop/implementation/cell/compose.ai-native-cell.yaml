@@ -4,8 +4,16 @@
 # contributor's rootless Docker with its own compose project, network, volumes
 # and one loopback port (cell.sh refuses the reserved ports). It changes no
 # tracked deploy file. Values come from the owner-only env file cell.sh writes.
+# S12-P13 (QE-T103): every cell container keeps at most 3 × 10 MB of json-file
+# log (the daemon default keeps logs without bound).
+x-cell-logging: &cell-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
 services:
   control-api:
+    logging: *cell-logging
     build:
       context: .
       dockerfile: upgrade/ai_native_loop/implementation/cell/control-api-python.Containerfile
@@ -66,6 +74,7 @@ services:
   # root filesystem, no capabilities, no privilege gain, its own memory and pids limits (this rootless daemon
   # cannot cap CPU; the job's RLIMIT_CPU does). Jobs still run under the worker's own sandbox profile (rlimits).
   ai-native-worker:
+    logging: *cell-logging
     profiles: ["separate-worker"]
     image: ${PORTAL_IMAGE_PREFIX:-local/ai-native-cell}-control-api-python:${PORTAL_IMAGE_TAG:-cell}
     entrypoint: ["python3", "-I", "-B", "/apps/portal/backend/src/portal_api/ai_native/transport_worker.py", "--root", "/var/lib/ai-native"]
@@ -82,9 +91,11 @@ services:
     volumes:
       - ai-native-artifacts:/var/lib/ai-native
   control-api-bootstrap:
+    logging: *cell-logging
     volumes:
       - ./upgrade/ai_native_loop/implementation/cell/bootstrap-users.cell.yaml:/opt/control-api/bootstrap-users.yaml:ro
   quant-worker-py:
+    logging: *cell-logging
     # Rootless Docker cannot attach a host AppArmor profile, so the cell keeps
     # the reviewed seccomp policy and drops only the AppArmor entry. The child
     # confinement claim of deploy/research-preview stays NOT_PROVEN in this
@@ -95,15 +106,22 @@ services:
     mem_limit: 3g
     pids_limit: 512
   portal-api:
+    logging: *cell-logging
     mem_limit: 1536m
   # The rootless daemon is delegated only the memory and pids cgroup
   # controllers (no cpu), so CPU quotas cannot be applied: the preview's
   # `cpus: 2` is reset and CPU limits stay NOT_ENFORCED in this cell; memory
   # and pids limits are enforced.
   portal-postgres:
+    logging: *cell-logging
     cpus: !reset null
   roadmap-task-board-api:
+    logging: *cell-logging
     mem_limit: 256m
+  portal-web:
+    logging: *cell-logging
+  portal-nats:
+    logging: *cell-logging
   # No code path uses object storage (artifacts are filesystem only,
   # QUANTBT_E2E_READINESS Q1) and the pinned quay.io digest no longer resolves
   # anonymously, so the cell does not start it.

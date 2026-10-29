@@ -217,7 +217,7 @@ function featureSnapshot(): Record<string, boolean> {
 function failedAttempts(dir: string, testId: string): string[] {
   const attempts = join(dir, "attempts");
   if (!existsSync(attempts)) return [];
-  const prefix = /^(Q[EF]-[A-Z0-9]+(?:-\d+)?)/.exec(testId)?.[1] ?? testId;
+  const prefix = /^(Q[EF]-P\d+[a-z]?-[^:\s]+|Q[EF]-[A-Z0-9]+(?:-\d+)?)/.exec(testId)?.[1] ?? testId; // S12-P13: as receipt-reporter.ts
   const refs: string[] = [];
   for (const name of readdirSync(attempts).sort()) {
     const file = join(attempts, name, "attempt.json");

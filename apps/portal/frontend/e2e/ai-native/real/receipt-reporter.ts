@@ -43,7 +43,8 @@ function sha16(file: string): string {
 
 export default class ReceiptReporter implements Reporter {
   onTestEnd(test: TestCase, result: TestResult): void {
-    const prefix = /^(Q[EF]-[A-Z0-9]+(?:-\d+)?)/.exec(test.title)?.[1] ?? "UNMAPPED";
+    // S12-P13: a wave test (QE-P<n>…) is its own id up to the colon; a journey (QE-J01…) groups its attempts.
+    const prefix = /^(Q[EF]-P\d+[a-z]?-[^:\s]+|Q[EF]-[A-Z0-9]+(?:-\d+)?)/.exec(test.title)?.[1] ?? "UNMAPPED";
     const annotations = [...(result.annotations ?? []), ...test.annotations];
     const ids = annotations.filter((entry) => entry.type === "qualification_id").map((entry) => entry.description ?? "");
     const name = ids[0] || `${prefix}-attempt-${result.startTime.toISOString().replace(/[:.]/g, "")}`;

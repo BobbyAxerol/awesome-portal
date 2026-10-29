@@ -20,6 +20,14 @@ kernel limit itself is what stops them: `fork_kernel` (RLIMIT_NPROC of the
 profile + the job rlimits only) and `cpu` (RLIMIT_CPU backstop, SIGXCPU).
 Each line says what was attempted and how it was stopped. Nothing secret is
 read or printed. Exit code 1 if any attempt was not stopped.
+
+Part 3 (S12-P13, QE-T078 hard wall kill): the worker's own transport loop
+(`ai_native_runtime.transport.TransportWorker.run_claimed`, unchanged) runs one
+claimed attempt on a private root under /tmp (never the live transport
+directory), with a stand-in child that ignores SIGTERM and sleeps (a job that
+never checks its cooperative deadline). `wall_ms` 300, grace 300 ms, SIGKILL
+200 ms after SIGTERM: the loop must kill the whole process group, write a
+result marker with `killed: true` and no exit code, and leave no process behind.
 """
 import json
 import os
@@ -153,11 +161,57 @@ def run_child(name: str, root: str) -> str:
     return line
 
 
+def wall_kill() -> str:
+    import time
+    from ai_native_runtime import transport
+
+    root = tempfile.mkdtemp(prefix="wall-kill-", dir="/tmp")
+    worker = transport.TransportWorker(transport.Options(root=transport.Path(root), worker_id="wk-wall-kill-probe", kill_grace_ms=300, sigkill_after_ms=200))
+    worker.layout.ensure()
+    analysis_id, attempt_id = "an_" + "a" * 20, "ana_" + "b" * 20
+    staging = os.path.join(root, "staging", analysis_id, attempt_id)
+    os.makedirs(os.path.join(staging, "artifacts"))
+    with open(os.path.join(staging, "job.json"), "w") as handle:
+        handle.write("{}")
+    subject = next(iter(worker.profiles.values())).subject
+    worker.layout.write_json(worker.layout.path("claims", attempt_id), {
+        "schema_version": transport.JOB_SCHEMA, "attempt_id": attempt_id, "analysis_id": analysis_id, "subject": subject,
+        "fencing_token": 1, "wall_ms": 300, "job_file": f"staging/{analysis_id}/{attempt_id}/job.json",
+        "out_file": f"staging/{analysis_id}/{attempt_id}/result.json", "artifact_dir": f"staging/{analysis_id}/{attempt_id}/artifacts"})
+    pid_file = os.path.join(root, "child.pid")
+    stand_in = ("import os, signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                f"open({pid_file!r}, 'w').write(str(os.getpid())); time.sleep(600)")
+    worker.command = lambda envelope: ([sys.executable, "-I", "-c", stand_in], transport.sandbox.profile_for_subject(envelope.subject, worker.profiles))
+    started = time.monotonic()
+    worker.run_claimed(attempt_id)
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    result = worker.layout.read_json(worker.layout.path("results", attempt_id)) or {}
+    child = int(open(pid_file).read()) if os.path.exists(pid_file) else None
+    alive = False
+    if child is not None:
+        try:
+            os.kill(child, 0)
+            alive = True
+        except ProcessLookupError:
+            alive = False
+    ok = result.get("killed") is True and result.get("exit_code") is None and result.get("cancel_reason") is None and child is not None and not alive and elapsed_ms < 5_000
+    line = (f"{'STOPPED' if ok else 'NOT_STOPPED'} · transport loop · stand-in ignores SIGTERM · wall 300 ms + grace 300 ms + SIGKILL 200 ms · "
+            f"result killed={result.get('killed')} exit_code={result.get('exit_code')} · child pid {'gone' if child is not None and not alive else 'ALIVE' if alive else 'not started'} · {elapsed_ms} ms")
+    for current, dirs, files in os.walk(root, topdown=False):
+        for name in files:
+            os.unlink(os.path.join(current, name))
+        for name in dirs:
+            os.rmdir(os.path.join(current, name))
+    os.rmdir(root)
+    return line
+
+
 def main() -> int:
     report = {"container": container()}
     root = tempfile.mkdtemp(prefix="sandbox-probe-", dir="/var/lib/ai-native")
     names = ("memory", "fork", "fork_kernel", "nofile", "fsize", "write_outside", "egress", "spawn", "cpu")
     report["analysis_v1"] = {name: run_child(name, root) for name in names}
+    report["transport_wall_kill"] = wall_kill()
     os.rmdir(root)
     if os.path.exists("/var/lib/ai-native/probe-outside"):
         os.unlink("/var/lib/ai-native/probe-outside")
@@ -167,8 +221,9 @@ def main() -> int:
                     and c["interfaces"] == ["lo"] and c["tcp_out"].startswith("refused")
                     and c["dns"].startswith("refused") and c["root_fs_write"].startswith("refused"))
     stopped = all(line.startswith("STOPPED") for line in report["analysis_v1"].values())
-    print(f"container_isolation={'PASS' if container_ok else 'FAIL'} analysis_v1_limits={'PASS' if stopped else 'FAIL'}")
-    return 0 if container_ok and stopped else 1
+    wall = report["transport_wall_kill"].startswith("STOPPED")
+    print(f"container_isolation={'PASS' if container_ok else 'FAIL'} analysis_v1_limits={'PASS' if stopped else 'FAIL'} transport_wall_kill={'PASS' if wall else 'FAIL'}")
+    return 0 if container_ok and stopped and wall else 1
 
 
 if __name__ == "__main__":

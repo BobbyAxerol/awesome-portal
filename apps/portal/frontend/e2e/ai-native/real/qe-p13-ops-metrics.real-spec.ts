@@ -1,0 +1,54 @@
+/**
+ * QE-T103 · metrics read ACL on the cell (A2 §17; S12-P13). Lane DOMAIN_API_REAL.
+ *
+ * `GET ops/metrics` through the gateway, signed in as each cell actor: the Portal ADMIN reads the in-process registry
+ * (PERMITTED, lane IN_PROCESS, typed absence: a measure never observed has a null count, never 0); a workspace USER and a
+ * user outside the workspace read `access.state NOT_PERMITTED` with `metrics: null`. The rest of QE-T103 (staging and
+ * lexical retention, readiness dependency, log ACL) is `cell/ops_check.sh`.
+ */
+import { expect, test } from "@playwright/test";
+
+import { observe, signedIn, writeReceipt, type Actor } from "./cell";
+
+const URL = "/api/v1/quantbt/ai-native/ops/metrics";
+
+test("QE-P13-ops-metrics: ops metrics answer the Portal ADMIN only; everyone else reads NOT_PERMITTED with no values", async ({ browser }) => {
+  const assertions: string[] = [];
+  const entries: ReturnType<typeof observe>["entries"] = [];
+  const actors: Actor[] = ["cell-admin", "cell-researcher", "cell-outsider"];
+  for (const actor of actors) {
+    const context = await signedIn(browser, actor);
+    const page = await context.newPage();
+    const network = observe(page);
+    const response = await page.request.get(URL);
+    expect(response.status(), actor).toBe(200);
+    const body = await response.json();
+    if (actor === "cell-admin") {
+      expect(body.access).toEqual({ state: "PERMITTED", reason_code: null });
+      expect(body.metrics).not.toBeNull();
+      const measures = body.metrics.measures as { measure: string; state: string; count: number | null }[];
+      for (const measure of measures) {
+        if (measure.state !== "MEASURED") expect(measure.count, `${measure.measure} ${measure.state}`).toBeNull();
+      }
+      const states = measures.reduce<Record<string, number>>((all, m) => ({ ...all, [m.state]: (all[m.state] ?? 0) + 1 }), {});
+      assertions.push(`cell-admin (ADMIN) → 200 PERMITTED · ${measures.length} measures ${JSON.stringify(states)} · ${body.metrics.series.length} series · ${body.metrics.counters.length} counters · every measure not MEASURED has count null`);
+    } else {
+      expect(body.access).toEqual({ state: "NOT_PERMITTED", reason_code: "PORTAL_ADMIN_REQUIRED" });
+      expect(body.metrics).toBeNull();
+      assertions.push(`${actor} → 200 NOT_PERMITTED (PORTAL_ADMIN_REQUIRED), metrics null`);
+    }
+    entries.push(...network.entries);
+    await context.close();
+  }
+  writeReceipt({
+    test_id: "QE-P13-ops-metrics",
+    mapped_requirement_ids: ["QE-T103"],
+    lane: "DOMAIN_API_REAL",
+    status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    actors, actor_roles: ["ADMIN", "USER", "USER"], provider_mode: "OFF",
+    assertions, network: entries, canonical_run_refs: [],
+    persistence_assertion_refs: ["the registry is in-process: values are those of the running control-api, not a deployment metric"],
+    expected_source_refs: ["GET /ai-native/ops/metrics per signed-in actor"],
+    limitation: "the read is a request through the gateway, not a screen (no 00–06 screen shows ops metrics); a metrics export pipeline is not part of the cell and is not checked",
+  });
+});
