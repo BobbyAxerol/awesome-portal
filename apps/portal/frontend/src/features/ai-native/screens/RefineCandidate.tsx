@@ -1329,7 +1329,16 @@ export function RefineCandidate() {
             </div>
           }
         >
-          <Kv k="bytes" v={`${validation.revision_id} · ${digest8(validation.source_digest)}`} title={validation.source_digest} width={64} />
+          {/* S12-P11 (QE-T023 on the cell): a record of another draft on the same bytes (the axis is per digest) is never shown as this
+           * draft's revision; the review names this draft's head and says where those bytes were checked. */}
+          {validation.draft_id === draft.draft_id ? (
+            <Kv k="bytes" v={`${validation.revision_id} · ${digest8(validation.source_digest)}`} title={validation.source_digest} width={64} />
+          ) : (
+            <>
+              <Kv k="bytes" v={`${draft.head.revision_id} · ${digest8(draft.head.source_digest)}`} title={draft.head.source_digest} width={64} />
+              <Kv k="checked" v={`${validation.validation_id} · same bytes checked in ${validation.draft_id}`} width={64} />
+            </>
+          )}
           {draft.alpha_id === null ? (
             <label className="an-lesson-field" data-register-alpha-id>
               <span className="an-lbl">alpha id</span>

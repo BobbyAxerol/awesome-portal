@@ -873,6 +873,30 @@ describe("S11-B1 · BR-61 the latest validation after a reload, F7-18 gate lines
     expect(ctaReason()).not.toContain("reading the gate receipt");
   });
 
+  // S12-P11 (QE-W1-03-duplicate-bytes on d2929169): the other draft's record sits on that draft's revision; the review names this
+  // draft's head as the bytes it registers and says where the same bytes were checked, never the other draft's revision as its own.
+  it("Review registration shows this draft's head bytes and names the other draft whose record checked the same bytes", async () => {
+    const OTHER = `dft_${"b".repeat(19)}q`;
+    const OTHER_REV = `dr_${"c".repeat(20)}`;
+    const foreign = r3Validation("PASS", { draft_id: OTHER, revision_id: OTHER_REV });
+    const state = baseServer("PASS");
+    state.validations[foreign.validation_id] = foreign;
+    state.snapshot = r3Snapshot("PASS", { validationId: foreign.validation_id });
+    await openWith(state, latestDoc(foreign), contractDoc([]));
+    await waitFor(() => expect(cta().disabled).toBe(false));
+    fireEvent.click(cta());
+    const review = await waitFor(() => {
+      const card = document.querySelector("[data-refine-card='review']");
+      if (!card) throw new Error("no review card");
+      return card as HTMLElement;
+    });
+    const kv = (key: string) => [...review.querySelectorAll(".an-kv")].find((row) => row.querySelector(".k")?.textContent === key)?.querySelector(".v")?.textContent ?? "";
+    const bytes = kv("bytes");
+    expect(bytes).toContain(DR(2));
+    expect(bytes).not.toContain(OTHER_REV);
+    expect(kv("checked")).toBe(`${foreign.validation_id} · same bytes checked in ${OTHER}`);
+  });
+
   it("draws Inputs from the head's contract read with fixed / default / user / agent kept apart", async () => {
     const contract = contractDoc([rangeParameter("fast", 5, 20, { user_selected: userSelected(9, 2), suggested: { value: 12, preview_id: R3_VT } }), NOTIONAL]);
     await openWith(baseServer("NOT_CHECKED"), latestDoc(null), contract);
