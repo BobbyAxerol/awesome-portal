@@ -149,7 +149,11 @@ test("QE-J12: flag off → 404, manual Research unchanged, admitted run left to 
   await expect(page.locator("[data-result='run_id'] .v")).toHaveText(runId, { timeout: 60_000 });
   assertions.push(`re-enabled: snapshot 200, AI Native rows ${JSON.stringify(ownedAfter)} (= before), draft readable, 01 shows the first message, 04 still binds ${runId}`);
 
-  writeReceipt({ test_id: "QE-J12-flag-off-restore", mapped_requirement_ids: ["QE-J12"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+  writeReceipt({ test_id: "QE-J12-flag-off-restore",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["after the flag returns ON: AI Native rows counted again from the cell DB equal the counts before", "Run Library still lists every earlier run while the flag is OFF"],
+    expected_source_refs: ["AI Native row counts before / after (cell DB)", "GET /quantbt/runs?alpha=… (the admitted run and its owner state)"],
+    blocked_by: "research worker owner · resilience (F12: a run executing at the toggle aborts)", mapped_requirement_ids: ["QE-J12"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
     limitation: "the flag is an env var, so the runbook recreates control-api; the QuantBT worker posts run progress to control-api, so a run executing at the toggle aborts on the refused post and the Research owner fails it after its lease (F12, drain before toggling); flag toggled on the dev cell only (owner-only env file, control-api recreated); the BR-110 backup / restore drill is a separate scripted receipt (receipts/br110); producer field-addition compatibility is covered by the contract lane, a native-provider smoke after upgrade is BLOCKED (no native provider)" });
   await context.close();

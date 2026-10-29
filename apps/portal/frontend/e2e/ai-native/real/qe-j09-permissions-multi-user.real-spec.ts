@@ -217,7 +217,11 @@ test("QE-J09: cross-workspace reads, usage scope, non-ADMIN compute refused, mid
   assertions.push(`late reply → ${late.status()} ${(await late.json()).error?.code}; next message → ${next.status()} ${(await next.json()).error?.code}; nothing dispatched`);
   expect(vNetwork.entries.filter((e) => e.method === "POST" && /\/approvals$|\/research\/runs$/.test(e.path))).toHaveLength(0);
 
-  writeReceipt({ test_id: "QE-J09-permissions-multi-user", mapped_requirement_ids: ["QE-J09"], lane: "BROWSER_DOMAIN_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J09-permissions-multi-user",
+    actors: ["cell-admin", "cell-researcher", "cell-outsider", "cell-revoked"],
+    persistence_assertion_refs: ["the scope switch re-read from GET /ai-native/sessions/{id}/snapshot (seq advanced, exposure kept)", "after the revoke, late reply and next message refused by the server (403 / 404)"],
+    expected_source_refs: ["usage totals policy (scope_applied, scope_reason)", "plan admission: RESEARCH_RUN_CREATE_FORBIDDEN for role USER", "neutral 404 for non-members"],
+    blocked_by: "R5 · the causal cutoff refusal needs bars", mapped_requirement_ids: ["QE-J09"], lane: "BROWSER_DOMAIN_REAL", status: "PASS",
     actor_roles: ["ADMIN", "USER", "NONE"], provider_mode: "TEST_ADAPTER", assertions, network: [...rNetwork.entries, ...vNetwork.entries],
     limitation: "causal cutoff refusal (AI_NATIVE_ANALYSIS_CUTOFF_REFUSED) needs readable bars and the market.* tools: BLOCKED on this cell (request R5); the membership revoke is SQL on the cell DB (no member-removal route) and acts on the disposable cell-revoked identity; no read-only workspace role exists in Portal" });
   for (const ctx of [admin, researcher, outsider, revoked]) await ctx.close();

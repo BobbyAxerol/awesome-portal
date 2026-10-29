@@ -29,13 +29,14 @@ export default defineConfig({
   retries: 0,
   timeout: 300_000,
   expect: { timeout: 20_000 },
-  reporter: [["list"], ["json", { outputFile: `${home}/receipts/playwright-real-report.json` }]],
+  // receipt-reporter.ts keeps every attempt's trace and screenshots in the owner-only cell home (A2 §11.6).
+  reporter: [["list"], ["json", { outputFile: `${home}/receipts/playwright-real-report.json` }], ["./receipt-reporter.ts"]],
   use: {
     baseURL: process.env.AI_NATIVE_CELL_ORIGIN ?? "http://localhost:18490",
     headless: true,
     viewport: { width: 1440, height: 900 },
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
+    trace: "on",
+    screenshot: "on",
     actionTimeout: 20_000,
   },
 });

@@ -287,6 +287,30 @@ describe("S12 P3 · the scenario library (A2 §12.2)", () => {
     expect(await select("scenario:does_not_exist")).toMatchObject({ scenario: "general", via: "DEFAULT" });
   });
 
+  // S12-P10 (DX-340): the cell's review-retry hook, read from the pinned ALPHA only (what the adapter pulled), never from a private channel.
+  it("review fail-first hook: the first review of a pinned ALPHA with the configured prefix plays review_model_error; Retry review and other alphas play review_submit", async () => {
+    const select = async (text: string, alpha: string, prefix: string) => {
+      const pinnedManifest = { ref: "context_manifest:r2", kind: "UNTRUSTED_REFERENCE_DATA", stability: "PINNED_REVISION", digest: `sha256:${"a".repeat(64)}`, data_class: "WORKSPACE_REFERENCE",
+        content: JSON.stringify({ manifest: {}, pinned_refs: [{ ref_kind: "RUN", ref: "rrun_x" }, { ref_kind: "ALPHA", ref: alpha }], mode: "ASK" }), token_estimate: 10, estimate: true };
+      const adapter = createScriptedTestAdapter(() => ({ materialize: async () => materialization(text, { blocks: [pinnedManifest] } as never) }), { reviewFailFirstAlphaPrefix: prefix });
+      await adapter.startTurn({ request_key: "trn_r:att_r", turn_id: "trn_r", attempt_id: "att_r", task_id: "tsk_r", actor_context_ref: "acx_r" } as BridgeRequest);
+      return adapter.selections[0];
+    };
+    expect(await select("Request review · runs rrun_x", "qe-j05-abc", "qe-j05-")).toMatchObject({ scenario: "review_model_error", via: "SELECT_HOOK" });
+    expect(await select("Retry review (attempt 2) · runs rrun_x", "qe-j05-abc", "qe-j05-")).toMatchObject({ scenario: "review_submit", via: "REVIEW_TEXT" });
+    expect(await select("Request review · runs rrun_x", "other-alpha", "qe-j05-")).toMatchObject({ scenario: "review_submit", via: "REVIEW_TEXT" });
+    expect(await select("Request review · runs rrun_x", "qe-j05-abc", "")).toMatchObject({ scenario: "review_submit", via: "REVIEW_TEXT" });
+    expect(await select("scenario:question", "qe-j05-abc", "qe-j05-")).toMatchObject({ scenario: "question", via: "DIRECTIVE" });
+  });
+
+  it("review fail-first prefix: empty by default, only with TEST_ADAPTER, a lowercase id prefix", () => {
+    expect(testConfig().AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX).toBe("");
+    expect(testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER", AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: "qe-j05-" })
+      .AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX).toBe("qe-j05-");
+    expect(() => testConfig({ ...ADAPTER_ON, AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: "qe-j05-" })).toThrow("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER");
+    expect(() => testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER", AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: "Bad Prefix" })).toThrow();
+  });
+
   it("a refused pull ends the turn with the mapped bridge error and plays nothing (CI-13); a missing pull port ends it typed too", async () => {
     const refusing: AiNativeContentPullPort = { materialize: async () => { throw new AiNativeMaterializeRefusalError("CONTEXT_TOO_LARGE", "too large"); } };
     for (const pull of [() => refusing, () => null]) {

@@ -206,7 +206,10 @@ test("QE-J10: offline SSE → reconnect; second tab; restart while a question wa
   expect(proposalsAfterRetry).toBe(1);
   assertions.push("once_then_fail: the model failed after the committed proposal (PROVIDER_UNAVAILABLE) → Retry turn → \"Retried; the proposal exists once.\"; proposals 1 before and after the retry");
 
-  writeReceipt({ test_id: "QE-J10-crash-reconnect", mapped_requirement_ids: ["QE-J10"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+  writeReceipt({ test_id: "QE-J10-crash-reconnect",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["page.reload() after each control-api restart: the waiting card, the admitted run and the failed turn are read from the server", "Run Library filtered by alpha: exactly one run (no blind resubmit)"],
+    expected_source_refs: ["GET /quantbt/runs?alpha=… (run count)", "GET /ai-native/sessions/{id}/snapshot (interaction and task state)"], mapped_requirement_ids: ["QE-J10"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
     limitation: "faults injected on the dev cell only and labelled: browser offline (setOffline), control-api restart (cell.sh compose restart); the worker-crash / stale-writer fence and create-timeout OUTCOME_UNKNOWN paths are proven in the unit / DB fault suites, the browser sees their recovery markers only when the restart lands inside the create call" });
   await context.close();

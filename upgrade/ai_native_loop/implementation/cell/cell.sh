@@ -11,6 +11,8 @@
 #   (identities: python3 -I identities.py setup | check — between activate and seed)
 #   cell.sh adapter fixture|test  provider slot: fixture bridge, or the S12 P3 test adapter (then `up` again)
 #   cell.sh index                publish the research dataset index the New Run setup reads (BTC/ETH 1h/4h)
+#   cell.sh flag <FEATURE_AI_NATIVE_*> true|false  one flag in the cell env (then `up`)
+#   cell.sh identity             re-record the cell identity (after an env change such as a flag toggle)
 #   cell.sh status | down | teardown | compose <args>
 #
 # Guarantees:
@@ -157,18 +159,38 @@ cmd_build() {
 }
 
 record_identity() {
-  local commit; commit="$(cat "$ROOT/.cell-commit")"
-  {
-    printf '{\n  "project": "%s",\n  "git_commit": "%s",\n  "recorded_at_utc": "%s",\n  "images": {\n' \
-      "$PROJECT" "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    local first=1 service id image
-    for service in control-api portal-api quant-worker-py portal-web roadmap-task-board-api portal-postgres portal-nats; do
-      id="$(compose ps -q "$service" | head -n1)"; [[ -n "$id" ]] || continue
-      image="$(docker inspect -f '{{.Image}}' "$id")"
-      [[ $first -eq 1 ]] || printf ',\n'; printf '    "%s": "%s"' "$service" "$image"; first=0
-    done
-    printf '\n  },\n  "last_migration": "%s"\n}\n' "$(ls "$ROOT/apps/control-api/migrations" | tail -n1)"
-  } >"$IDENTITY_FILE"
+  # Identity of the tested cell (A2 §11.6, §16.2): commit, images, migration, the
+  # market-data snapshot digest, the QuantBT engine release and the FEATURE_*
+  # flags (boolean values only; nothing else is read from the env file).
+  local commit images="" service id image data_dir manifest manifest_sha engine native hmd features
+  commit="$(cat "$ROOT/.cell-commit")"
+  for service in control-api portal-api quant-worker-py portal-web roadmap-task-board-api portal-postgres portal-nats; do
+    id="$(compose ps -q "$service" | head -n1)"; [[ -n "$id" ]] || continue
+    image="$(docker inspect -f '{{.Image}}' "$id")"
+    images+="$service=$image;"
+  done
+  data_dir="$(sed -n 's/^PORTAL_HISTORICAL_DATA_DIR=//p' "$ENV_FILE")"
+  manifest="$data_dir/_primus_metadata/release_manifest.json"
+  manifest_sha="$( [[ -f "$manifest" ]] && sha256sum "$manifest" | cut -c1-64 || echo "")"
+  read -r engine native hmd < <(compose exec -T quant-worker-py python -I -c \
+    'import importlib.metadata as m; print(*(m.version(p) for p in ("quantbt-engine", "quantbt-native", "primus-historical-market-data")))' 2>/dev/null || echo "- - -")
+  features="$(grep -E '^FEATURE_[A-Z0-9_]+=(true|false)$' "$ENV_FILE" | tr '\n' ';')"
+  python3 -I - "$IDENTITY_FILE" "$PROJECT" "$commit" "$images" "$(ls "$ROOT/apps/control-api/migrations" | tail -n1)" \
+    "$(basename "$(dirname "$data_dir")")" "$manifest_sha" "$engine" "$native" "$hmd" "$features" <<'PY'
+import json, sys, datetime
+out, project, commit, images, migration, snapshot, manifest_sha, engine, native, hmd, features = sys.argv[1:]
+pairs = lambda text: dict(item.split("=", 1) for item in text.split(";") if item)
+ident = {
+    "project": project, "git_commit": commit,
+    "recorded_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "images": pairs(images), "last_migration": migration,
+    "data_snapshot": {"label": snapshot, "release_manifest_sha256": manifest_sha or None},
+    "engine_release": {"quantbt-engine": engine, "quantbt-native": native, "primus-historical-market-data": hmd},
+    "features": {key: value == "true" for key, value in pairs(features).items()},
+}
+with open(out, "w") as handle:
+    json.dump(ident, handle, indent=2); handle.write("\n")
+PY
   chmod 600 "$IDENTITY_FILE"
   echo "cell: identity recorded in $IDENTITY_FILE"
 }
@@ -216,18 +238,34 @@ cmd_adapter() {
   # Exactly one provider path is on: the fixture bridge (default) or the
   # scripted test adapter behind the validating boundary (DX-325). Neither is
   # a native provider, so no AI lane PASS comes from this cell (DX-322).
-  local mode="${1:?usage: cell.sh adapter fixture|test}" bridge adapter slot
+  # In test mode the review fail-first hook (DX-340) names the QE-J05 alphas; it is boot-refused outside TEST_ADAPTER, so fixture clears it.
+  local mode="${1:?usage: cell.sh adapter fixture|test}" bridge adapter slot hook
   case "$mode" in
-    fixture) bridge=true; adapter=false; slot=NATIVE ;;
-    test) bridge=false; adapter=true; slot=TEST_ADAPTER ;;
+    fixture) bridge=true; adapter=false; slot=NATIVE; hook="" ;;
+    test) bridge=false; adapter=true; slot=TEST_ADAPTER; hook=qe-j05- ;;
     *) die "adapter mode must be fixture or test" ;;
   esac
   [[ -f "$ENV_FILE" ]] || die "run cell.sh init first"
   local tmp="$ENV_FILE.new"
-  grep -v -E '^(FEATURE_AI_NATIVE_FIXTURE_BRIDGE|FEATURE_AI_NATIVE_PROVIDER_ADAPTER|AI_NATIVE_PROVIDER_ADAPTER_MODE)=' "$ENV_FILE" > "$tmp" || true
-  printf 'FEATURE_AI_NATIVE_FIXTURE_BRIDGE=%s\nFEATURE_AI_NATIVE_PROVIDER_ADAPTER=%s\nAI_NATIVE_PROVIDER_ADAPTER_MODE=%s\n' "$bridge" "$adapter" "$slot" >> "$tmp"
+  grep -v -E '^(FEATURE_AI_NATIVE_FIXTURE_BRIDGE|FEATURE_AI_NATIVE_PROVIDER_ADAPTER|AI_NATIVE_PROVIDER_ADAPTER_MODE|AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX)=' "$ENV_FILE" > "$tmp" || true
+  printf 'FEATURE_AI_NATIVE_FIXTURE_BRIDGE=%s\nFEATURE_AI_NATIVE_PROVIDER_ADAPTER=%s\nAI_NATIVE_PROVIDER_ADAPTER_MODE=%s\nAI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX=%s\n' "$bridge" "$adapter" "$slot" "$hook" >> "$tmp"
   chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
   echo "cell: provider slot $slot (fixture bridge $bridge); run cell.sh up to apply"
+}
+
+cmd_flag() {
+  # One AI Native flag in the owner-only env of this dev cell (e.g. RUN_CANCEL
+  # for QF-04-15). A deployment's flags stay an owner decision; this edits the
+  # cell only. Apply with `cell.sh up` (control-api is recreated: drain runs first, F12).
+  local name="${1:?usage: cell.sh flag FEATURE_AI_NATIVE_<NAME> true|false}" value="${2:?usage: cell.sh flag <name> true|false}"
+  [[ "$name" =~ ^FEATURE_AI_NATIVE_[A-Z0-9_]+$ ]] || die "only FEATURE_AI_NATIVE_* flags"
+  [[ "$value" == true || "$value" == false ]] || die "value must be true or false"
+  [[ -f "$ENV_FILE" ]] || die "run cell.sh init first"
+  local tmp="$ENV_FILE.new"
+  grep -v -E "^$name=" "$ENV_FILE" > "$tmp" || true
+  printf '%s=%s\n' "$name" "$value" >> "$tmp"
+  chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
+  echo "cell: $name=$value; run cell.sh up to apply"
 }
 
 cmd_index() {
@@ -261,9 +299,11 @@ case "${1:-}" in
   seed) cmd_seed ;;
   adapter) shift; cmd_adapter "$@" ;;
   index) cmd_index ;;
+  flag) shift; cmd_flag "$@" ;;
   status) cmd_status ;;
+  identity) record_identity ;;
   down) cmd_down ;;
   teardown) cmd_teardown ;;
   compose) shift; compose "$@" ;;
-  *) sed -n '2,21p' "$0"; exit 2 ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac

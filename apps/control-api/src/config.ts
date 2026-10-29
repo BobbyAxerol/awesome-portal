@@ -377,6 +377,9 @@ const EnvSchema = z.object({
   // NATIVE (default) = the native adapter module's registration (none → typed PROVIDER_ADAPTER_NOT_REGISTERED); TEST_ADAPTER = the scripted
   // test adapter (inference replaced, no egress; boot-refused without the adapter flag, in paper / live and with an egress policy set).
   AI_NATIVE_PROVIDER_ADAPTER_MODE: z.enum(["NATIVE", "TEST_ADAPTER"]).default("NATIVE"),
+  // S12-P10 (DX-340): a dev-cell hook of the test adapter only: the first review of a pinned ALPHA whose id starts with this prefix plays the
+  // scripted model failure (review_model_error), so the browser lane can drive Retry review. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: z.string().regex(/^([a-z0-9][a-z0-9-]{0,39})?$/).default(""),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -657,6 +660,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   }
   // S12 P3 (A2 §12.1, QE-T076): the test adapter mode rides the adapter slot, only in an isolated local cell (S12-P9, DX-337: not
   // research / sandbox / paper / live), never with an egress policy.
+  if (config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
   if (config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER") {
     if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER !== "true") {
       throw new Error("AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER requires FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true");

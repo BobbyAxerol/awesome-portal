@@ -255,7 +255,11 @@ test("QE-J06: probe baseline → reuse refusals (not exact / not completed) → 
     assertions.push("Review remaining work not offered on the expired head: recorded");
   }
 
-  writeReceipt({ test_id: "QE-J06-matched-batch", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+  writeReceipt({ test_id: "QE-J06-matched-batch",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["page.reload() on 04 after Approve batch: node states read from the server", "backend counts from GET /ai-native/experiments/{id} after every admission"],
+    expected_source_refs: ["GET /ai-native/experiments/{id} counts (admitted, reused, remaining)", "POST /ai-native/experiments/{id}/plans responses (compilation_status, budget)"],
+    blocked_by: "F10 · p17 flat equity, exact reuse not reachable (thanhvuong first, then research owner)", mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
     limitation: "exact reuse VERIFIED is NOT_RUN: p17 imported runs stay Hub PARTIAL (flat equity, F10, cause unverified) and reuse needs COMPLETE; sent through the API, not the screen (04 has no batch composer): the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the 2×2 batch plan, the expiry experiment and its +20 s approval, and the context pins; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
   await context.close();

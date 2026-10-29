@@ -47,6 +47,9 @@ services:
       FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false"
       FEATURE_AI_NATIVE_PROVIDER_ADAPTER: ${FEATURE_AI_NATIVE_PROVIDER_ADAPTER:-false}
       AI_NATIVE_PROVIDER_ADAPTER_MODE: ${AI_NATIVE_PROVIDER_ADAPTER_MODE:-NATIVE}
+      # S12-P10 (DX-340): test-adapter hook only (boot-refused outside TEST_ADAPTER): the first review of
+      # a pinned ALPHA with this id prefix plays the scripted model failure, so QE-J05 drives Retry review.
+      AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: ${AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX:-}
       FEATURE_AI_NATIVE_RUN_CANCEL: ${FEATURE_AI_NATIVE_RUN_CANCEL:-false}
       AI_NATIVE_EGRESS_POLICY: ""
       AI_NATIVE_ARTIFACT_ROOT: /var/lib/ai-native

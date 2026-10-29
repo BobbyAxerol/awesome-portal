@@ -172,7 +172,11 @@ test("QE-J03: template source → controlled contract error → fix → native g
   const conflictCode = conflict.body?.error?.code ?? "?";
   assertions.push(`same alpha id + version ${VERSION} with other bytes: registration HTTP ${conflict.status} ${conflictCode}${conflict.body?.details?.native_code ? ` (native ${conflict.body.details.native_code})` : ""}; no version created`);
 
-  writeReceipt({ test_id: "QE-J03-imported-draft", mapped_requirement_ids: ["QE-J03"], lane: "BROWSER_DOMAIN_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J03-imported-draft",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["page.reload() after Register: 03 reads the registered DRAFT from the server", "the duplicate draft's registration replays the same alpha_version_id from the alpha registry"],
+    expected_source_refs: ["POST /authoring/validations responses (gate outcomes, native codes)", "POST registration response (alpha_version_id, replayed)"],
+    blocked_by: "R5 · preview and target check need bars", mapped_requirement_ids: ["QE-J03"], lane: "BROWSER_DOMAIN_REAL", status: "PASS",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     limitation: "the first Send's agent reply comes from the scripted test adapter and is not used by any step" });
 });
@@ -334,6 +338,9 @@ test("QE-J04: the DRAFT → 04 manual fixed probe → one real run → evidence 
   await expect(page.locator("main")).toContainText(`derived_from_source ${alphaVersionId}`);
   assertions.push(`06 Create next draft → POST drafts 2xx → ${childId}; derived_from_source ${alphaVersionId}; the live status says no run · no evidence carried`);
 
-  writeReceipt({ test_id: "QE-J04-fixed-probe", mapped_requirement_ids: ["QE-J04"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J04-fixed-probe",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["page.reload() on 04 after Approve & run: 04 reads the admitted run from the server", "GET /research/runs/{id}/progress binds the registered DRAFT and p17"],
+    expected_source_refs: ["GET /research/runs/{id}/progress (alpha_version_id, execution_profile_id)", "GET /quantbt/runs/{id}/evidence (05 readout values)"], mapped_requirement_ids: ["QE-J04"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId] });
 });

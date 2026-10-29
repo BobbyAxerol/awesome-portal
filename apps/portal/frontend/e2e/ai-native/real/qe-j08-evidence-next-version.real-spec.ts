@@ -232,7 +232,11 @@ test("QE-J08: Discuss a run / evidence entry → sourced finding → decision �
   assertions.push("Back to Evidence Hub → the run's Evidence Hub (AI Native unmounted); browser Back → 05 of the same session with the return link restored; Forward → Evidence Hub");
   expect(network.entries.slice(navStart).filter((e) => e.method !== "GET" && e.path.includes("/ai-native/"))).toHaveLength(0);
 
-  writeReceipt({ test_id: "QE-J08-evidence-next-version", mapped_requirement_ids: ["QE-J08"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J08-evidence-next-version",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["page.reload() on 05 after the /enter resolver: the pinned RUN is the server's initial_context", "page.reload() on 06 after Accept and after Create next draft: decision and child draft read from the server"],
+    expected_source_refs: ["POST observations / assessments / decisions responses", "alpha profile read (separate records)", "POST registration of the child (new alpha_version_id, parent unchanged)"],
+    blocked_by: "Bobby · protected Research entry hooks (BR-09 / BR-86)", mapped_requirement_ids: ["QE-J08"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
     limitation: "Research-side entry hooks (Run Library / Evidence Hub / Compare / Lineage → AI Native) are not built (BR-09 / BR-86): the entries exercised are 00 Discuss a run and the /enter resolver with an Evidence Hub origin; the direct entry does not replace full navigation acceptance" });
   await context.close();

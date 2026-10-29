@@ -109,7 +109,11 @@ test("QE-J07: actual protocol of a run, fixed windows not folds, search/freeze/s
   assertions.push(`plan request naming optimization_mode mode_4_walk_forward → ${modeRequest.status()} ${modeCode}; modes 4 / 5, walk-forward and per-fold causal are not in the AI Native contract (fixed profile p17)`);
   expect(network.entries.filter((e) => e.method === "POST" && /\/research\/runs$/.test(e.path))).toHaveLength(0);
 
-  writeReceipt({ test_id: "QE-J07-protocol-readout", mapped_requirement_ids: ["QE-J07"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL", // a soft expectation that failed makes the receipt FAIL
+  writeReceipt({ test_id: "QE-J07-protocol-readout",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["05 readout of a persisted run: GET /research/runs/{id}/requested-spec and the read_context receipts"],
+    expected_source_refs: ["GET /research/runs/{id}/requested-spec (protocol, optimization mode, schedule, trials)", "POST /ai-native/experiments/{id}/plans refusal for mode_4_walk_forward"],
+    blocked_by: "consumer gap · modes 4 / 5 and walk-forward not in the AI Native experiment contract (decision DX-339)", mapped_requirement_ids: ["QE-J07"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL", // a soft expectation that failed makes the receipt FAIL
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runA, runB],
     limitation: "AI Native plans admit one fixed profile (p17 three_window_decay · mode_1_decay · 1 trial): search trials, raw best vs selected, folds and modes 4 / 5 are refused by the AI Native contract (a consumer gap, not NOT_APPLICABLE); Search / Freeze / Split render only as agent tool receipts on 05, not as screens (Research owns those screens)" });
   await context.close();

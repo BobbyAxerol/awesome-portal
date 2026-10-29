@@ -131,7 +131,10 @@ test("QE-J01: Delta baseline from Research New Run → COMPLETED → Evidence Hu
   assertions.push("no AI Native request was made on the manual path");
 
   writeReceipt({
-    test_id: `QE-J01-manual-delta-ai-native-${AI_NATIVE_FLAG}`, mapped_requirement_ids: ["QE-J01", "QE-T001", "QE-T002"],
+    test_id: `QE-J01-manual-delta-ai-native-${AI_NATIVE_FLAG}`,
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["Run Progress re-read by GET /research/runs/{id}/progress until COMPLETED", "Evidence Hub and Report opened by URL after completion read the persisted run (GET /quantbt/runs/{id}/evidence, /report)"],
+    expected_source_refs: ["GET /quantbt/runs/{id}/evidence (each Hub tile's exact value)", "GET /quantbt/runs/{id}/report (headline values)", "GET /research/runs/{id}/progress (profile and alpha binding)"], mapped_requirement_ids: ["QE-J01", "QE-T001", "QE-T002"],
     lane: "BROWSER_QUANTBT_REAL", status: "PASS", actor_roles: ["ADMIN"], provider_mode: "OFF",
     assertions, network: network.entries, canonical_run_refs: [runId],
   });

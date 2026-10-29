@@ -238,24 +238,44 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
   expect(profileText).toContain("PROPOSED");
   assertions.push(`memory_propose on 05: observation citing ${runId} + decision CONTINUE, both PROPOSED in the profile of ${ALPHA_ID} (the person accepts or rejects)`);
 
+  /* (h) Review failure → Retry review (S12-P10, DX-340). The cell sets AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX=qe-j05-, so
+   * the first review of this alpha is the scripted model failure (review_model_error, PROVIDER_UNAVAILABLE, nothing dispatched); the
+   * person's Retry review opens attempt 2, scripted as review_submit. Neither attempt reruns QuantBT. */
   const memoryCard = page.locator("[data-memory-readout]").first();
+  const reviewOf = async (id: string) => (await (await context.request.get(`${API}/reviews/${id}`)).json()) as { state?: string; review?: { state?: string } };
+  const stateOf = (body: { state?: string; review?: { state?: string } }) => body.state ?? body.review?.state ?? "";
+  const runsBeforeReview = ((await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&alpha=${encodeURIComponent(ALPHA_ID)}&limit=50`)).json()).items ?? []).length;
   const requestReview = memoryCard.getByRole("button", { name: "Request review" });
-  if (await requestReview.count()) {
-    const reviewed = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/reviews"));
-    await requestReview.click();
-    const reviewResponse = await reviewed;
-    expect(reviewResponse.status()).toBeLessThan(300);
-    const review = await reviewResponse.json();
-    const reviewId = (review.review_id ?? review.review?.review_id) as string;
-    await expect.poll(async () => (await (await context.request.get(`${API}/reviews/${reviewId}`)).json()).state ?? "", { timeout: 180_000 }).toMatch(/READY|SUBMITTED|FAILED/);
-    const final = await (await context.request.get(`${API}/reviews/${reviewId}`)).json();
-    assertions.push(`Request review on the memory card → ${reviewId} ${final.state}; the review turn is the scripted review_submit (TEST_ADAPTER), not inference`);
-  } else {
-    assertions.push("Request review not offered on this memory card (needs ALPHA + run with evidence pinned): recorded as not exercised");
-  }
+  await expect(requestReview).toBeEnabled({ timeout: 60_000 });
+  const firstPost = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/reviews"));
+  await requestReview.click();
+  const firstResponse = await firstPost;
+  expect(firstResponse.status()).toBeLessThan(300);
+  const first = await firstResponse.json();
+  const firstId = (first.review_id ?? first.review?.review_id) as string;
+  await expect.poll(async () => stateOf(await reviewOf(firstId)), { timeout: 180_000 }).toBe("FAILED_PROVIDER");
+  await page.reload();
+  await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible();
+  const retry = page.locator("[data-memory-readout]").first().getByRole("button", { name: "Retry review" });
+  await expect(retry).toBeEnabled({ timeout: 60_000 });
+  const retryPost = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/reviews"));
+  await retry.click();
+  const retryResponse = await retryPost;
+  expect(retryResponse.status()).toBeLessThan(300);
+  const second = await retryResponse.json();
+  const secondId = (second.review_id ?? second.review?.review_id) as string;
+  await expect.poll(async () => stateOf(await reviewOf(secondId)), { timeout: 180_000 }).toBe("READY");
+  const runsAfterReview = ((await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&alpha=${encodeURIComponent(ALPHA_ID)}&limit=50`)).json()).items ?? []).length;
+  expect(runsAfterReview).toBe(runsBeforeReview);
+  await page.reload();
+  await expect(page.locator("[data-memory-readout]").first()).toContainText("review ready", { timeout: 60_000 });
+  assertions.push(`Request review on the memory card → ${firstId} FAILED_PROVIDER (scripted review_model_error, cell hook DX-340) → reload → Retry review → ${secondId} READY (scripted review_submit); runs of ${ALPHA_ID} ${runsBeforeReview} before and ${runsAfterReview} after (a review never reruns QuantBT); after reload the card reads "review ready"`);
   await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("TEST_ADAPTER");
 
-  writeReceipt({ test_id: "QE-J05-agent-actions", mapped_requirement_ids: ["QE-J05"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J05-agent-actions",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["page.reload() on 04 after experiment_prepare: the prepared experiment is read from the server", "page.reload() on 05 after the failed review and after the retry: the card reads the review state from the server", "proposal / memory rows re-read through GET /ai-native/drafts/{id} and the alpha profile after each action"],
+    expected_source_refs: ["scripted adapter scenario files (the tool calls the adapter emits)", "gateway tool receipts and exposure rows (GET /ai-native/sessions/{id}/exposures)", "GET /quantbt/runs/{id}/evidence", "GET /ai-native/reviews/{id} (FAILED_PROVIDER, then READY)", "GET /quantbt/runs?alpha=… (run count unchanged by the reviews)"], mapped_requirement_ids: ["QE-J05", "QE-J11"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runsCreated,
     limitation: "model inference is the scripted test adapter (labelled TEST_ADAPTER); it proves the gateway, services and the person's actions, never how a real model chooses actions" });
   await context.close();

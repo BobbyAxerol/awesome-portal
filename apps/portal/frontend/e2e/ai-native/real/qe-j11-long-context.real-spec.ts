@@ -157,8 +157,11 @@ test("QE-J11: compaction keeps refs / receipts / exposure, reads after it resolv
   await expect(page.locator("main")).toContainText(`QE-J11 ${NONCE}: long session over the pinned runs.`, { timeout: 60_000 });
   assertions.push("back on the parent session after the branch: the first message, the long turns and the receipts are still listed");
 
-  writeReceipt({ test_id: "QE-J11-long-context", mapped_requirement_ids: ["QE-J11"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+  writeReceipt({ test_id: "QE-J11-long-context",
+    actors: ["cell-admin"],
+    persistence_assertion_refs: ["checkpoint read back from the server after the long turns (covers, pinned refs, receipts)", "parent session reopened after the branch: first message, long turns and receipts listed"],
+    expected_source_refs: ["scripted usage receipts (expected counter values)", "GET /ai-native/sessions/{id}/exposures (rows kept across the checkpoint and the branch)"], mapped_requirement_ids: ["QE-J11"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: pins.filter((p) => p.ref_kind === "RUN").map((p) => p.ref),
-    limitation: "review failure → retry review is NOT_RUN: scenario review_model_error needs a select hook in the cell overlay, not built yet (thanhvuong); reasoning quality is not judged from scripted answers" });
+    limitation: "review failure → retry review runs in QE-J05 (cell hook DX-340: the first review of a qe-j05- alpha is the scripted model failure); reasoning quality is not judged from scripted answers" });
   await context.close();
 });

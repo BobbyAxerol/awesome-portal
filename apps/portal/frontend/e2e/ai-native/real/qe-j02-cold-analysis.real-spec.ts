@@ -124,7 +124,11 @@ test("QE-J02: cold 01 → FORMULA analysis on the worker → code/table/receipt 
     await ctx.close();
   }
 
-  writeReceipt({ test_id: "QE-J02-cold-analysis", mapped_requirement_ids: ["QE-J02"], lane: "BROWSER_DOMAIN_REAL", status: "PASS",
+  writeReceipt({ test_id: "QE-J02-cold-analysis",
+    actors: ["cell-researcher", "cell-outsider"],
+    persistence_assertion_refs: ["GET /ai-native/analyses/{id} after the card turned SUCCEEDED", "page.reload() after Save: 02 shows the saved draft bytes from GET /ai-native/drafts/{id}"],
+    expected_source_refs: ["GET /ai-native/analyses/{id} (status, code digest, artifact)", "POST /drafts response (origin ANALYSIS citing the analysis)"],
+    blocked_by: "R5 · market bars (fixture / venue candles off; dataset bars a protected producer)", mapped_requirement_ids: ["QE-J02"], lane: "BROWSER_DOMAIN_REAL", status: "PASS",
     actor_roles: ["USER"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     limitation: "CANDLE analysis BLOCKED on this cell: no readable bars (no fixture, venue candles off, DATASET metadata only — request R5); counterexamples need an episode analysis on bars" });
   await context.close();

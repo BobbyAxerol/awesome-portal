@@ -31,7 +31,7 @@ import { CONTROL_API_CONFIG } from "../../tokens";
 import type { AgentBridgePort } from "../bridge/contract";
 import type { AiNativeContentPullPort } from "../provider/content-port";
 import { AI_NATIVE_CONTEXT_MATERIALIZER } from "../provider/provider.tokens";
-import { ScriptedTestAdapter } from "./scripted-adapter";
+import { ScriptedTestAdapter, type ScenarioSelectionInput } from "./scripted-adapter";
 import { TEST_ADAPTER_SCENARIOS } from "./scenarios";
 
 export { ScriptedTestAdapter, AGENT_ACTION_GROUPS, parseScenarioDirective, pinnedRefsOf, toolResultsOf, DEFAULT_SCENARIO, REVIEW_SCENARIO } from "./scripted-adapter";
@@ -47,6 +47,22 @@ export type AiNativeProviderAdapterMode = (typeof AI_NATIVE_PROVIDER_ADAPTER_MOD
 
 type ModeConfig = Partial<Pick<ControlApiConfig, "AI_NATIVE_PROVIDER_ADAPTER_MODE">>;
 
+/** Dev-cell hooks of the test adapter (config, TEST_ADAPTER only). */
+export interface ScriptedTestAdapterHooks {
+  /** The first review of a pinned ALPHA with this id prefix plays review_model_error (S12-P10, DX-340); "" = off. */
+  reviewFailFirstAlphaPrefix?: string;
+}
+
+const FIRST_REVIEW = /^Request review(?: · |$)/;
+
+/** The select hook the hooks describe, read from what the adapter pulled (the user text and the pinned refs); null when no hook is set. */
+export function hookSelect(hooks: ScriptedTestAdapterHooks): ((input: ScenarioSelectionInput) => string | null) | undefined {
+  const prefix = hooks.reviewFailFirstAlphaPrefix ?? "";
+  if (prefix === "") return undefined;
+  return (input) =>
+    FIRST_REVIEW.test(input.userText) && input.pinned.some((ref) => ref.ref_kind === "ALPHA" && ref.ref.startsWith(prefix)) ? "review_model_error" : null;
+}
+
 /** The configured mode (absent → NATIVE, the default of every deployment). */
 export function providerAdapterMode(config: ModeConfig): AiNativeProviderAdapterMode {
   return config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER" ? "TEST_ADAPTER" : "NATIVE";
@@ -58,8 +74,8 @@ export function providerAdapterFor(config: ModeConfig, native: AgentBridgePort |
 }
 
 /** A test adapter over a pull port getter and the scenario library (the module's factory; tests use it too). */
-export function createScriptedTestAdapter(pull: () => AiNativeContentPullPort | null): ScriptedTestAdapter {
-  return new ScriptedTestAdapter({ pull, scenarios: TEST_ADAPTER_SCENARIOS });
+export function createScriptedTestAdapter(pull: () => AiNativeContentPullPort | null, hooks: ScriptedTestAdapterHooks = {}): ScriptedTestAdapter {
+  return new ScriptedTestAdapter({ pull, scenarios: TEST_ADAPTER_SCENARIOS, select: hookSelect(hooks) });
 }
 
 /** The Nest providers the module spreads: the test adapter in TEST_ADAPTER mode, null otherwise. */
@@ -68,7 +84,8 @@ export const AI_NATIVE_PROVIDER_TEST_ADAPTER_PROVIDERS: Provider[] = [
     provide: AI_NATIVE_PROVIDER_TEST_ADAPTER,
     useFactory: (config: ControlApiConfig, moduleRef: ModuleRef): AgentBridgePort | null =>
       providerAdapterMode(config) === "TEST_ADAPTER"
-        ? createScriptedTestAdapter(() => moduleRef.get<AiNativeContentPullPort>(AI_NATIVE_CONTEXT_MATERIALIZER, { strict: false }))
+        ? createScriptedTestAdapter(() => moduleRef.get<AiNativeContentPullPort>(AI_NATIVE_CONTEXT_MATERIALIZER, { strict: false }),
+          { reviewFailFirstAlphaPrefix: config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX })
         : null,
     inject: [CONTROL_API_CONFIG, ModuleRef],
   },
