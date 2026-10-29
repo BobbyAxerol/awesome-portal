@@ -101,8 +101,9 @@ async function composeBatchOn04(page: Page, versionId: string): Promise<{ id: st
   for (const [index, [key, label, pins]] of configs.entries()) {
     await form.getByLabel(`config ${index + 1} key`, { exact: true }).fill(key);
     await form.getByLabel(`config ${index + 1} label`, { exact: true }).fill(label);
-    const select = form.getByLabel(`config ${key} source`, { exact: true });
-    const value = await select.locator("option", { hasText: versionId }).first().getAttribute("value");
+    const select = form.getByRole("combobox", { name: `config ${key} source`, exact: true }); // the <label> wraps the select, so its text holds every option
+    await expect(select.locator("option")).not.toHaveCount(1, { timeout: 60_000 }); // the sources read answered (more than the empty choice)
+    const value = await select.evaluate((element, version) => [...(element as HTMLSelectElement).options].find((option) => option.text.includes(version))?.value ?? null, versionId);
     expect(value, `registered version ${versionId} offered as a source`).toBeTruthy();
     await select.selectOption(value!);
     for (const [at, [name, pinValue]] of Object.entries(pins).entries()) {
@@ -111,7 +112,7 @@ async function composeBatchOn04(page: Page, versionId: string): Promise<{ id: st
       await form.getByLabel(`config ${key} pin ${at + 1} value`, { exact: true }).fill(pinValue);
     }
   }
-  await form.getByLabel("baseline config", { exact: true }).selectOption("a");
+  await form.getByRole("combobox", { name: "baseline config", exact: true }).selectOption("a");
   const compiled = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/experiments\/[^/]+\/plans$/.test(new URL(r.url()).pathname), { timeout: 120_000 });
   const check = form.getByRole("button", { name: "Check batch plan" });
   await expect(check).toBeEnabled();
