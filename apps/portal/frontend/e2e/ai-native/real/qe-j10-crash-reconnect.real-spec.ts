@@ -186,10 +186,15 @@ test("QE-J10: offline SSE → reconnect; second tab; restart while a question wa
   const plain = await (await context.request.post(`${API}/drafts`, { headers: h, data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: `j10-plain-${NONCE}` } })).json();
   await patchContext(context, sessionId, { unpin: [{ ref_kind: "DRAFT", ref: made.draft_id }], pin: [{ ref_kind: "DRAFT", ref: plain.draft_id }] });
   await page.goto(`${ROOT}/s/${sessionId}`);
+  /* An earlier step may have left a failed card (F11): wait for this turn's own failure. The draft is new, so a proposal on it is this
+     turn's; the task is RUNNING while it commits and leaves RUNNING once the model fails after it (WAITING_INPUT · retry available, or FAILED). */
   await send(page, "scenario:once_then_fail");
+  const proposalCount = async () => ((await (await context.request.get(`${API}/drafts/${plain.draft_id}/proposals`)).json()).items ?? []).length;
+  await expect.poll(proposalCount, { timeout: 120_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json()).axes.task, { timeout: 120_000 }).toMatch(/^(FAILED|WAITING_INPUT)$/);
   const recover = page.locator("[data-recover='failed']").or(page.locator("[data-recover-retry-owner]")).first();
-  await expect(recover).toBeVisible({ timeout: 120_000 });
-  const proposalsAfterFail = ((await (await context.request.get(`${API}/drafts/${plain.draft_id}/proposals`)).json()).items ?? []).length;
+  await expect(recover).toBeVisible({ timeout: 60_000 });
+  const proposalsAfterFail = await proposalCount();
   const retried = page.waitForResponse((r) => r.request().method() === "POST" && /\/turns\/[^/]+\/retry$/.test(new URL(r.url()).pathname));
   await page.getByRole("button", { name: "Retry turn" }).first().click();
   expect((await retried).status()).toBeLessThan(300);
