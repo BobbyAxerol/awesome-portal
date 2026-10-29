@@ -32,7 +32,7 @@ The adapter never writes a row and never calls a domain service: `test/ai-native
 
 ## 3. Scenario table (A2 §12.2, fourteen groups)
 
-Lane: **A** = scripted model through the real gateway. **D** = real domain services and stores (memory). **DB** = PostgreSQL repositories (written, NOT_RUN locally). **F** = fault / refusal. Test refs: `G` = `test/ai-native-s12-p3-groups.spec.ts`, `K` = `test/ai-native-s12-p3-kit.spec.ts`, `B` = `test/ai-native-s12-p3.db.spec.ts`, `AD` = `test/ai-native-s12-p3-adapter.spec.ts`.
+Lane: **A** = scripted model through the real gateway. **D** = real domain services and stores (memory). **DB** = PostgreSQL repositories (NOT_RUN locally at P3; run on the server test DB since S12 P2–P4). **F** = fault / refusal. Test refs: `G` = `test/ai-native-s12-p3-groups.spec.ts`, `K` = `test/ai-native-s12-p3-kit.spec.ts`, `B` = `test/ai-native-s12-p3.db.spec.ts`, `AD` = `test/ai-native-s12-p3-adapter.spec.ts`.
 
 | # | Group | Script(s) | Expected server effects (asserted) | Test refs | Lane |
 |---|---|---|---|---|---|
@@ -83,7 +83,7 @@ AI_NATIVE_SMOKE_ADAPTER=bridge AI_NATIVE_SMOKE_BRIDGE_MODULE=<built adapter modu
 
 - No claim about model quality, tool choice or reasoning. Every action sequence is scripted.
 - Research pages, run authority, compile facts and review readiness are FIXTURE or scripted doubles. No QuantBT run happens here (the Q / B lanes are separate).
-- The DB spec (`B`) skips without `TEST_DATABASE_URL`. It was not run on the Mac (no local PostgreSQL; no listeners allowed). It is NOT_RUN until the lead runs it on the server test DB.
+- The DB spec (`B`) skips without `TEST_DATABASE_URL`. It was not run on the Mac (no local PostgreSQL; no listeners allowed). It was NOT_RUN at P3; since S12 P2–P4 it runs in the server AI Native + DB lane (`ai-native-s12-p3.db.spec.ts`, `S12_P2_P4.md` §3).
 - PAUSE / RESUME / STEER and the explicit interaction cancel (`G:281`, `G:761`, `G:780`) are written against `P2A_CONTRACT_DELTA.md`. They run only when the P2A contract is in the tree (`AiNativeInteractionCancelRequestSchema` exported), and are pending until then.
 - Not scripted in P3: `market.resolve_context`, `market.read_bars`, `market.find_episodes`, `preview.request`, `authoring.read_validation` (QF-GW-20/21/22/26/27). Their existing unit refs are unchanged.
 - Native authentication, model, protocol and network checks remain NOT_RUN (Bobby, BR-10 / BR-102).
@@ -104,6 +104,6 @@ On the cell the readers, the run authority and the review readiness are **real**
 | `memory_propose`, `review_submit` (MEMORY, EVIDENCE_REVIEW) | J05 / J08 | PROPOSED records for the person; review READY with zero runs |
 | `once_then_fail` (CONTROL) | J10 | model fails after the committed proposal; Retry turn reuses it (1 proposal before and after) |
 | `usage_missing`, `usage_cumulative`, `usage_revisioned`, `usage_reported_zero` (USAGE) | J11 | FINAL counted once, higher revision replaces, reported zero ≠ unknown, missing stays null |
-| `review_model_error` (EVIDENCE_REVIEW) | BLOCKED on the cell | needs a select hook the cell does not expose; covered by `ai-native-reviews.spec.ts` |
+| `review_model_error` (EVIDENCE_REVIEW) | NOT_RUN on the cell | needs a select hook in the cell overlay, not built yet (thanhvuong); covered by `ai-native-reviews.spec.ts` |
 
 The remaining scenarios of §3 are covered in the unit / DB lanes only (labelled there); none is counted as a real-lane PASS.

@@ -1,21 +1,21 @@
 # AI Native · real browser E2E report (A2 §11, §16.2)
 
 ```text
-status:   running register · last update 2026-10-29 (S12 P7 + P8 + P9 recheck DX-337, gates QE-3 / QE-4 PARTIAL)
-cell:     ai-native-cell on primus-research (DX-319, DX-328), tested commit fa03cb8ba1b096b1e04d0dd9e2327358d3649c6d, last migration 1723680000180
+status:   running register · last update 2026-10-29 (S12 P7 + P8 + P9 recheck DX-337 + second recheck DX-338, gates QE-3 / QE-4 PARTIAL)
+cell:     ai-native-cell on primus-research (DX-319, DX-328), tested commit 8d3a45868f6e6d6a01333e5d36237601868ca4e6, last migration 1723680000180
 provider: TEST_ADAPTER (server-side scripted adapter, DX-325); no native provider; no AI lane PASS is claimed (DX-322)
-receipts: owner-only files in the cell home (~/.config/ai-native-cell/receipts/fa03cb8ba1b0/<test_id>.json, mode 600), never in Git; this table carries their sha256-16
+receipts: owner-only files in the cell home (~/.config/ai-native-cell/receipts/8d3a45868f6e/<test_id>.json, mode 600), never in Git; this table carries their sha256-16
 ```
 
-Every row below ran in a real browser (Playwright, headless Chromium) against the cell's real BFF, Control API, portal-api, QuantBT worker and PostgreSQL. No `route.fulfill`, no HAR, no stub. Fault rows (J10, J12) inject labelled dev-cell faults only: browser offline, `cell.sh compose restart control-api`, the flag env toggle. Specs: `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts`, config `playwright.real.config.ts`.
+Fourteen rows below ran in a real browser (Playwright, headless Chromium) against the cell's real BFF, Control API, portal-api, QuantBT worker and PostgreSQL; the two QE-T004 rows are API checks sent from the browser context (lane DOMAIN_API_REAL, empty network log) and BR-110 is a scripted drill. No `route.fulfill`, no HAR, no stub. Fault rows (J10, J12) inject labelled dev-cell faults only: browser offline, `cell.sh compose restart control-api`, the flag env toggle. Specs: `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts`, config `playwright.real.config.ts`.
 
 ## Images of the tested commit
 
 | Service | Image id |
 |---|---|
-| control-api (+ python worker) | `sha256:75234ca6dfc7b32b1d094cb7e2722e522a2e820642662277b14453149a797c09` |
+| control-api (+ python worker) | `sha256:1c7791cd7d8ea8b35a2a86872b720a07c33228c82e04fdb093a349b436910231` |
 | portal-api / quant-worker-py | `sha256:45ddd0e6631349512dec11643414a8616379d3079812ba91748b58ece59a0b3b` |
-| portal-web | `sha256:a5651c6a0a071a8e1e921d09fff3b524ba49b22808d9adcd1f6bfdc4910ed810` |
+| portal-web | `sha256:a9c37d98460b61184f7f1d08f34521db9f35f90b10367df4af18a7daebe0db2a` |
 | portal-postgres | `sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685` |
 | portal-nats | `sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927` |
 
@@ -23,39 +23,39 @@ Every row below ran in a real browser (Playwright, headless Chromium) against th
 
 | Receipt (`test_id`) | Requirement | Lane | Actor | Receipt status | Canonical run | sha256-16 |
 |---|---|---|---|---|---|---|
-| `QE-T003-admin-shell` | QE-T003, QE-T097 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `bafedb1eee7e994e` |
-| `QE-T004-researcher-negatives` | QE-T004, QE-T074 | BROWSER_DOMAIN_REAL | USER (member) | PASS | none | `59a08167c8d1655c` |
-| `QE-T004-outsider-session` | QE-T004, QE-T073 | BROWSER_DOMAIN_REAL | USER (non-member) | PASS | none | `d435bb06cdedba0e` |
-| `QE-J01-manual-delta-ai-native-ON` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_c98da77e3c7311293ccbb3aca421b5bf` | `0a992a187dcfbe2d` |
-| `QE-J01-manual-delta-ai-native-OFF` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_0fae34386ab1050fa9b4308ee61aac7b` | `41655cfcfd6ced90` |
-| `QE-J02-cold-analysis` | QE-J02 | BROWSER_DOMAIN_REAL | USER (cell-researcher) + non-owner negatives | PASS | none | `9bab350e91b4676a` |
-| `QE-J03-imported-draft` | QE-J03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `57cc82674736aac8` |
-| `QE-J04-fixed-probe` | QE-J04 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_91ba1162fc33d07593c15b7782b132a2` | `178919298c73f8b9` |
-| `QE-J05-agent-actions` | QE-J05 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_b6238f65436da75c6b1590902fe3b42f` | `1ada081ce5a2b170` |
-| `QE-J06-matched-batch` | QE-J06 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8d7f097fb9e4ed43221196786bc24092` | `7afe6ee3c4be0ed0` |
-| `QE-J07-protocol-readout` | QE-J07 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_885d51fbcf91529e6bd66cf6212c7caa`, `rrun_c70332021b27849ca98dfc351918d5ca` | `957c460a9fe63451` |
-| `QE-J08-evidence-next-version` | QE-J08 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_b6238f65436da75c6b1590902fe3b42f` | `3175763f31223585` |
-| `QE-J09-permissions-multi-user` | QE-J09 | BROWSER_DOMAIN_REAL | ADMIN, member, outsider, revoked | PASS | none | `d100d4665fb74fc1` |
-| `QE-J10-crash-reconnect` | QE-J10 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_ee858b8846028c493b020a70624284eb` | `231bf438833a72a1` |
-| `QE-J11-long-context` | QE-J11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_885d51fbcf91529e6bd66cf6212c7caa`, `rrun_c70332021b27849ca98dfc351918d5ca` +1 | `33b5c8ee7894a2b0` |
-| `QE-J12-flag-off-restore` | QE-J12 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_7418ed228bd538baf5cfc1ce9f030286` | `fb4153e215177093` |
-| `BR-110-drill` (scripted, `receipts/br110/summary.txt`) | QE-J12, BR-110 | OPS_DRILL | operator | PASS | none | `f9ba5997aa7e0356` |
+| `QE-T003-admin-shell` | QE-T003, QE-T097 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `abdd5e2b607fb4b3` |
+| `QE-T004-researcher-negatives` | QE-T004, QE-T074 | DOMAIN_API_REAL | USER (member) | PASS | none | `f62fbeed6bab7304` |
+| `QE-T004-outsider-session` | QE-T004, QE-T073 | DOMAIN_API_REAL | ADMIN (setup) + USER (non-member) | PASS | none | `d1ae1263b4fb75a6` |
+| `QE-J01-manual-delta-ai-native-ON` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_80b0707765718b859df57db63788d939` | `039511ae3de8b546` |
+| `QE-J01-manual-delta-ai-native-OFF` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_094a60fb9dd13c1f96acd3d36994c9a6` | `cd94627a7b1b4914` |
+| `QE-J02-cold-analysis` | QE-J02 | BROWSER_DOMAIN_REAL | USER (cell-researcher) + non-owner negatives | PASS | none | `e16f2a850a265efd` |
+| `QE-J03-imported-draft` | QE-J03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e109318e0117c52a` |
+| `QE-J04-fixed-probe` | QE-J04 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4d9867f7c4f0610d597c54ea84954c8d` | `57988accc25d397a` |
+| `QE-J05-agent-actions` | QE-J05 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_85ceb71b896cc1e90599d124eceb532d` | `382ede8f6961dc84` |
+| `QE-J06-matched-batch` | QE-J06 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_f7fe966ac9099188c3163714a8069443` | `47fa6db3161c3bd7` |
+| `QE-J07-protocol-readout` | QE-J07 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7280f0d93ca3a172117b492b07c0752a`, `rrun_bf9f897151b4ff12676ac4233fb87fd0` | `badad00ceaee30d7` |
+| `QE-J08-evidence-next-version` | QE-J08 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_85ceb71b896cc1e90599d124eceb532d` | `95072c170d997973` |
+| `QE-J09-permissions-multi-user` | QE-J09 | BROWSER_DOMAIN_REAL | ADMIN, member, outsider, revoked | PASS | none | `c7df4ce8851ef27c` |
+| `QE-J10-crash-reconnect` | QE-J10 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_6ca245cbb7d278c03a1a082da16e31f5` | `2f23ea0b47db6178` |
+| `QE-J11-long-context` | QE-J11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7280f0d93ca3a172117b492b07c0752a`, `rrun_bf9f897151b4ff12676ac4233fb87fd0` +1 | `64d609cb6d4614aa` |
+| `QE-J12-flag-off-restore` | QE-J12 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_f9cc4913122e2d0dede0213e0d4dd431` | `9dc4d0b35173a2ad` |
+| `BR-110-drill` (scripted, `receipts/br110/summary.txt`) | QE-J12, BR-110 | OPS_DRILL | operator | PASS | none | `92b5a57b625e4d6d` |
 
 All receipts were written on the images above, built from the committed head by `cell.sh export`. Later commits change documentation and the J10 spec wait; J10 was rerun with that spec on these images.
 
 A receipt status PASS means every assertion the spec makes held on the cell; it is not the A2 journey verdict. Where a step was driven through the API instead of the screen, or not driven, the journey text below says so, and the A2 Pass line is judged in the next table.
 
-Receipt fields (A2 §16.2): each receipt carries `tested_head_sha`, `app_build_digests`, `cell_id`, `last_migration`, `test_id`, `mapped_requirement_ids`, `lane`, `status`, `actor_roles`, `provider_mode`, `assertions`, `network` (request ids; the two QE-T004 receipts have an empty network log, their checks are API reads) and `canonical_run_refs`; J01 ON, J04, T003 and T004 carry no `limitation`. Not written: `qualification_id`, `workspace_ref`, `data_snapshot_refs`, `engine_release_ref`, `command_ids`, `persistence_assertion_refs`, `expected_source_refs`, `failed_attempt_refs`, `blocked_by`. A receipt keeps the last attempt only; failed attempts of a spec are not kept (they are named in the phase reports). These gaps are an open item.
+Receipt fields (A2 §16.2): every receipt carries `tested_head_sha`, `app_build_digests`, `cell_id`, `last_migration`, `test_id`, `mapped_requirement_ids`, `lane`, `status`, `actor_roles`, `provider_mode`, `assertions` and `network`. `canonical_run_refs` is absent where no run is made (QE-J02-cold-analysis, QE-J03-imported-draft, QE-J09-permissions-multi-user, QE-T003-admin-shell, QE-T004-outsider-session, QE-T004-researcher-negatives); `limitation` is absent in QE-J01-manual-delta-ai-native-OFF, QE-J01-manual-delta-ai-native-ON, QE-J04-fixed-probe, QE-T003-admin-shell, QE-T004-outsider-session, QE-T004-researcher-negatives; the network log is empty in QE-T004-outsider-session, QE-T004-researcher-negatives (API checks). Not written: `qualification_id`, `workspace_ref`, `data_snapshot_refs`, `engine_release_ref`, `command_ids`, `persistence_assertion_refs`, `expected_source_refs`, `failed_attempt_refs`, `blocked_by`. A receipt keeps the last attempt only; failed attempts of a spec are not kept (they are named in the phase reports). These gaps are an open item.
 
 ## A2 Pass line per journey (A2 §10)
 
 | Journey | A2 Pass line | Verdict | Why |
 |---|---|---|---|
-| QE-J01 | canonical result, binding right, UI metrics = source, no model, no regression from AI Native | MET | Hub tiles and report values = API; flag OFF and ON give the same result |
+| QE-J01 | canonical result, binding right, UI metrics = source, no model, no regression from AI Native | NOT MET (partial) | each run's Hub tiles and report values = its API; the OFF and ON runs are not compared and the other manual screens were not smoke-tested OFF / ON |
 | QE-J02 | real worker / DB / artifacts, no fake run or registry, origin / ACL / exposure kept, other workspace cannot read the artifact | NOT MET (partial) | formula half met; candle analysis, its plot and counterexamples not run (R5) |
-| QE-J03 | native receipts and a real registered version, defaults not invented, a failed gate does not register, DRAFT needs no performance evidence | MET | duplicate and semver conflict sent through the API; preview and target check not run (R5) |
-| QE-J04 | run created by the real authority, requested spec = approved manifest, no fake completion, run and evidence apart, child inherits no result | MET | |
-| QE-J05 | no result inserted by the adapter, answering a question runs nothing, a duplicate tool event has no second effect, scripted inference labelled | MET | the context pin is set through the API |
+| QE-J03 | native receipts and a real registered version, defaults not invented, a failed gate does not register, DRAFT needs no performance evidence | NOT MET (partial) | gates, DRAFT and no evidence asked met; "defaults not invented" is not asserted; duplicate and semver conflict sent through the API; preview and target check not run (R5) |
+| QE-J04 | run created by the real authority, requested spec = approved manifest, no fake completion, run and evidence apart, child inherits no result | NOT MET (partial) | all met except the requested spec vs approved manifest comparison, which nothing checks |
+| QE-J05 | no result inserted by the adapter, answering a question runs nothing, a duplicate tool event has no second effect, scripted inference labelled | MET | setup (probe draft, Check, Register, pins) went through the API |
 | QE-J06 | reuse not counted as compute, remaining plan never reruns admitted nodes, backend counts, background continuation meets the core contract or reports a real blocker | NOT MET | no exact reuse reached (F10); the durable runner is DB-tested but was not driven from the browser; batch plan and short validity set through the API; concurrent manual job not checked |
 | QE-J07 | actual protocol / schedule / cutoff shown, raw best ≠ selected, fixed windows never folds, Mode 5 never independent OOS, unadmitted modes refused | NOT MET | fixed windows and the refusal met; Search / Freeze not opened, two reads FAILED READ_UNAVAILABLE, modes 4 / 5 a consumer gap |
 | QE-J08 | no model-built URL, child / parent and evidence authority apart, no dead `release-v1.1` link; direct entry does not replace the protected entry hook | NOT MET | direct entry met; the Research entry hooks are protected (R7, BR-09 / BR-86) |
@@ -64,7 +64,9 @@ Receipt fields (A2 §16.2): each receipt carries `tested_head_sha`, `app_build_d
 | QE-J11 | scope / coverage checkable, refs right after summary, exposure kept, review retry does not rerun the backtest, usage counted once | NOT MET (partial) | all met except review failure → retry review (no select hook yet) |
 | QE-J12 | rollback deletes no canonical run, no execution side effect, nothing uncontrolled while off, the admitted run continues under its owner | NOT MET | the run executing at the toggle was lost and failed by Research (F12) |
 
-Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 are PARTIAL and the hand-off status is `IN_SCOPE_WORK_REMAINS`.
+One of twelve journeys meets its A2 Pass line (J05; the second recheck, DX-338, found J01, J03 and J04 rested on checks no receipt contains). This is why gates QE-2, QE-3 and QE-4 are PARTIAL and the hand-off status is `IN_SCOPE_WORK_REMAINS`.
+
+Not in the receipts at all (A2 §11.6, disclosed): trace / video / screenshot refs, a console and failed-network summary, the OS and browser version, a redacted shareable copy (receipts are owner-only in the cell home), and per-run dataset / params / lane / revision with a request → domain → DB → engine correlation. Every positive QuantBT run was made by ADMIN (run creation needs ADMIN). Analysis and preview code run in the control-api container (LOCAL_RUNNER, `cell/README.md`), so their isolation is NOT_PROVEN.
 
 ## What each journey proved
 
@@ -73,7 +75,7 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 - Evidence Hub: 8 tiles, each exact server string found in `GET /evidence`, with unit words present.
 - Report: 6 headline values match `GET /report`; 1 is withheld with its reason code.
 - The page made no AI Native request.
-- The same pass ran with the cell's AI Native flag OFF (module `404`) and ON (`200`), with the same result.
+- The same pass ran with the cell's AI Native flag OFF (module `404`) and ON (`200`); each run matched its own API. The two runs are different runs and are not compared value by value, so "no regression" is not proven.
 
 **QE-J03 · imported source → native gates → DRAFT.** In a BUILD session, 02 "Start from template" created a draft with no alpha id.
 - Saving a controlled contract error (`fast` low 30 > high 20) made Check FAIL on native gate 4 (gates 5–7 SKIPPED). No registration happened.
@@ -84,7 +86,7 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 - Same alpha id and version with other bytes (through the API): `409 RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT`, nothing created.
 - Not driven: preview and the target check (no readable bars, R5).
 
-**QE-J04 · AI Native manual fixed probe.** From that DRAFT, Prepare experiment opened 04.
+**QE-J04 · AI Native manual fixed probe.** From that DRAFT, Prepare experiment opened 04. (Its receipt's network log starts with J03's requests: the two share a session, and logs are not scoped per receipt.)
 - The plan inputs were typed by hand: data, four end-exclusive bounds, seed. The compiler asked for the range pins and they started empty. No default was invented.
 - Check plan → `READY_TO_APPROVE`. Approve & run → `202`, with dispatch inside the request.
 - The research authority admitted one canonical run (`p17.imported-signal-notional.v1`, binding = the J03 version), with no FIXTURE label. A reload mid-run kept the same run.
@@ -102,7 +104,7 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 - The non-owner and the other identities read `404 ANALYSIS_NOT_READABLE` / `DRAFT_NOT_READABLE`.
 - CANDLE half BLOCKED: FIXTURE and VENUE contexts answer `422 MARKET_BINDING_NOT_RESOLVABLE` on this cell (no readable bars, R5).
 
-**QE-J05 · agent actions (scripted adapter).** A run and an alpha pinned to the session context through the API (`PATCH` context, setup, no UI step).
+**QE-J05 · agent actions (scripted adapter).** Setup through the API, no UI step: the probe draft, its Check and Register, and the run and alpha pins (`PATCH` context).
 - `read_context` / `read_evidence` on 05: REAL receipt cards and exposure rows from gateway tool calls (evidence hub, lineage, freeze, requested spec, session context).
 - Question card → the person's Send answer → closed `answered`; the continued turn says nothing was approved or run; no approval POST, Run Library unchanged.
 - `authoring_propose` on 03: one proposal under Problems › Proposed fix; the person's Apply fix moves the draft head (receipt names the checkpoint). `err_repeated_ids`: one proposal for a repeated call id.
@@ -112,8 +114,8 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 **QE-J06 · matched batch.** Setup registers an always-exposed test rule (not an alpha) through the API.
 - Baseline probe approved on 04 → COMPLETED, Hub readiness PARTIAL (flat equity, F10).
 - Reuse on a node whose pins differ → INCOMPLETE `REUSE_NOT_EXACT`. Exact-spec reuse → INCOMPLETE `REUSE_RUN_NOT_COMPLETED` (readiness PARTIAL, not COMPLETE): positive reuse BLOCKED by F10.
-- 2×2 batch without reuse → READY_TO_APPROVE (new_runs 4, reused 0) → Approve batch → 202; the approval's own dispatch admits the first node. Run the rest, each a double click, admits one node per click with one dispatch request, 1 → 4; while a node's run was active Run the rest answered `409 DISPATCH_PACING_ACTIVE` on 04 (serial on one heavy slot, nothing sent); backend counts planned 4 · admitted 4.
-- Set through the API, not the screen (04 has no batch composer): the 2×2 batch plan and the +20 s approval validity; every other step is the person's click.
+- 2×2 batch without reuse → READY_TO_APPROVE (new_runs 4, reused 0) → Approve batch → 202; right after it the counts read admitted 0 · unresolved 1, and the first node reads admitted before the first Run the rest click lands. Run the rest, each a double click, admits one node per click with one dispatch request, 1 → 4; while a node's run was active Run the rest answered `409 DISPATCH_PACING_ACTIVE` on 04 (serial on one heavy slot, nothing sent); backend counts planned 4 · admitted 4.
+- Set through the API, not the screen (04 has no batch composer): the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API and never shown on 04), the 2×2 batch plan, the expiry experiment and its +20 s approval, and the context pins. The person clicked Approve, Run the rest and Review remaining work and read 04.
 - Pause dispatch is not offered once every node is admitted (recorded, no reason shown).
 - An approval valid +20 s lapses: 04 shows EXPIRED, Run the rest is replaced by "Review remaining work", the node admitted under it is kept; Review remaining work → rev 2 READY_TO_APPROVE for the node not started, the admitted node not rerun. The new approval is gated by the session's probe allowance: 04 reads `Approve batch` disabled · "probe allowance used for this session · nothing dispatched" (the server's reason).
 
@@ -129,12 +131,12 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 - 06 Create next draft → child `REGISTERED_VERSION` origin, no run or evidence inherited; edited on 02 → 06 Check PASS → Register DRAFT → a new version, parent unchanged.
 - Back to Evidence Hub leaves the module; browser Back / Forward restore 05 and the return link.
 
-**QE-J09 · permissions, causal scope, revoke.** Member and non-member read the admin's session, draft and save as `404` with no id or count echoed; Run Library outsider `404`; usage totals WORKSPACE only for ADMIN (member gets ACTOR with the reason).
-- A member (role USER) registers a DRAFT in the personal workspace; Check plan → INCOMPLETE `RESEARCH_RUN_CREATE_FORBIDDEN` (the receipt records the code; the `refused ·` wording of DX-335 is proven by unit test); a forced approval → `409 PLAN_DIGEST_MISMATCH`; no run.
+**QE-J09 · permissions, causal scope, revoke.** Through the API: member and non-member read the admin's session, draft and save as `404` with no id or count echoed; Run Library outsider `404`; usage totals WORKSPACE only for ADMIN (member gets ACTOR with the reason). On the second-recheck rerun J09 failed once before any assertion: the researcher's page could not load a lazy chunk (`net::ERR_NETWORK_CHANGED`, a host network change; the trace shows a blank page), and it passed on rerun on the same images.
+- A member (role USER) gets a registered DRAFT in the personal workspace (draft, Check and Register sent through the API as setup); Check plan → INCOMPLETE `RESEARCH_RUN_CREATE_FORBIDDEN` (the receipt records the code; the `refused ·` wording of DX-335 is proven by unit test); a forced approval → `409 PLAN_DIGEST_MISMATCH`; no run.
 - Scope CAUSAL → empty reason refused client-side → RETROSPECTIVE with a reason (seq 0 → 1); the session had no exposure rows at that point (0 kept), so exposure carry is shown by J11, not here. The causal refusal of future data needs bars (R5) and was not run.
 - cell-revoked's membership removed by SQL while its question waits: the open stream ends the session (`auth.expired`, "Portal session expired"), the card and data are gone; late reply `404 AI_NATIVE_INTERACTION_NOT_FOUND`, next message `404`, nothing dispatched.
 
-**QE-J10 · crash, reconnect, restart (labelled dev-cell faults).** On the P9 rerun J10 failed once: an earlier failed card (F11) was read as the `once_then_fail` turn's failure, so the proposal count was taken too early. The spec now waits for a proposal on the new draft and for the task to leave RUNNING; it then passed on the same images (spec-only change).
+**QE-J10 · crash, reconnect, restart (labelled dev-cell faults).** Setup drafts, registration and the probe experiment are sent through the API. On the P9 rerun J10 failed once: an earlier failed card (F11) was read as the `once_then_fail` turn's failure, so the proposal count was taken too early. The spec now waits for a proposal on the new draft and for the task to leave RUNNING, reloads before Retry, and counts runs through the Run Library `alpha` filter; on the second-recheck rerun (`8d3a4586`) it passed at the first attempt.
 - Offline plus a control-api restart cut the open stream: 01 shows "reconnecting · events after cursor N · nothing is replayed"; back online the stream resumes and the next reply arrives live. (Playwright offline alone does not cut an open EventSource.)
 - A second tab on the same session shows the reply to a message sent in the first, without reload.
 - Restart while a question waits: after reload the same card takes the answer (revision 1, CONTEXT_ONLY); the scripted adapter lost its in-memory turn, so the gateway reports `PROVIDER_UNAVAILABLE` typed, nothing dispatched (F11); Retry turn → 202, a new attempt.
@@ -148,12 +150,12 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 - 06 Details lists the checkpoint; Branch → child session, 50 exposure rows inherited from the parent (carried, never reset); back on the parent the first message and receipts are listed.
 - Review failure → retry review NOT_RUN: the cell has no select hook for `review_model_error` yet (thanhvuong's to add).
 
-**QE-J12 · flag-off, re-enable, restore.** A probe admitted through 04, then `FEATURE_AI_NATIVE=false` by the runbook path (env + recreate control-api).
+**QE-J12 · flag-off, re-enable, restore.** Setup (draft, registration, experiment) through the API; a probe admitted through 04, then `FEATURE_AI_NATIVE=false` by the runbook path (env + recreate control-api).
 - The module answers 404; 01 reads "AI Native is not available in your current workspace."; `/research/quantbt` loads; the Run Library still lists every earlier run.
 - No AI Native row moved while off (analysis attempts, outbox, job outbox, dispatch attempts, turn attempts, review attempts, provider bindings, events).
-- The admitted run belongs to Research: it stopped at its last heartbeat when control-api was recreated and Research failed it after the lease; AI Native did not resubmit it: the Run Library holds exactly one run of this alpha — F12. A2's Pass line (the admitted run continues under its owner's lifecycle) is therefore not met for in-flight work.
+- The admitted run belongs to Research: while control-api was being recreated the QuantBT worker's progress post was refused, the attempt aborted and Research failed the run after the lease; AI Native did not resubmit it: the Run Library holds exactly one run of this alpha — F12. A2's Pass line (the admitted run continues under its owner's lifecycle) is therefore not met for in-flight work.
 - Re-enabled: snapshot 200, session / draft / revision counts equal to before, 01 shows the first message, 04 still binds the run.
-- BR-110 drill (scripted, `receipts/br110/summary.txt`): 73 tables · 14 127 rows (P9 rerun; the P8 run had 11 219) · 28 functions · 122 triggers dumped and restored into a disposable DB of the cell PostgreSQL; row-count diff 0, facts diff 0, 0 unvalidated constraints; append-only refuses an UPDATE on the copy; the drill DB dropped and the dump deleted. The 3 artifact manifests are inline rows (no bytes on the volume).
+- BR-110 drill (scripted, `receipts/br110/summary.txt`, cell commit `8d3a45868f6e` recorded in the receipt): 73 tables · 16 235 rows (earlier runs: 11 219 on `247c5f18`, 14 127 on `fa03cb8b`) · 28 functions · 122 triggers dumped and restored into a disposable DB of the cell PostgreSQL; row-count diff 0, facts diff 0, 0 unvalidated constraints; append-only refuses an UPDATE on the copy; the drill DB dropped and the dump deleted. The counts and both dumps read one exported snapshot (`pg_export_snapshot`, `pg_dump --snapshot`): the first second-recheck attempt read them in two transactions and found `batch_runner_instances` one row off, because the cell's runner registered in between. 7 `artifact_manifests` rows before and after; artifact bytes on the volume were not checked (`artifact_bytes_checked=no`) and no API read ran on the restored copy, so QE-T102 stays NOT_RUN.
 
 ## Findings
 
@@ -166,11 +168,11 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 | F5 | Research admits at most 8 unregistered import sources per actor (TTL 600 s; `503 RESEARCH_ADMISSION_SATURATED`); back-to-back J03 reruns hit it | research limit (correct behaviour) | reruns spaced; recorded |
 | F6 | An analysis stayed QUEUED: the governor re-inserted a released reservation (23505) and the cell artifact volume was root-owned | AI Native BE defect + cell | fixed (DX-331), failing-first tests; volume owned by `node` in the cell image |
 | F7 | 05 drew no card for an agent question; 06 accepted a stale decision target; an unedited child draft was read-only | AI Native FE defects | fixed (DX-332, DX-333, DX-334), failing-first tests |
-| F8 | Eight clear-flow correctness defects from the walk-through (#1, #3, #7, #10/#16, #12, #18, #19) and J07 (#28, window chip ignored `requested_spec.windows`) | AI Native FE defects | fixed (DX-335), failing-first tests |
+| F8 | Nine correctness defects: eight from the walk-through (#1, #3, #7, #10, #12, #16, #18, #19) and one from J07 (#28, window chip ignored `requested_spec.windows`) | AI Native FE defects | fixed (DX-335), failing-first tests |
 | F9 | DX-335 #7 restored a stale buffer when the editor remounted around a successful Save ("Save will be refused (CAS)"), caught by J02 / J03 / J08 on the first rebuilt cell | AI Native FE regression | fixed (DX-336), failing-first tests; receipts above are on the fixed images |
 | F10 | p17 imported-signal-notional runs keep flat equity (the J06 baseline: 20 000 → 20 000, net return 0); Hub readiness PARTIAL, so exact reuse (needs COMPLETE) cannot be shown positive. The cause is not established (research question, unverified) | research runtime (protected) | Research request filed (S12_P7_P8.md §6); J06 records `REUSE_RUN_NOT_COMPLETED` |
 | F11 | The scripted adapter keeps a turn in process memory: after a control-api restart it no longer knows a waiting turn, so the gateway reports `PROVIDER_UNAVAILABLE` typed ("nothing was dispatched"); the answer stays stored and Retry turn starts a new attempt | test adapter limitation (correct platform behaviour) | recorded; native resume semantics are a provider question |
-| F12 | The flag is an env var, so the runbook recreates control-api; the Research run executor runs in that process, so a run executing at the toggle stops at its last heartbeat and Research fails it after the lease (not resubmitted) | platform / runbook | Platform request filed; runbook rule: drain in-flight runs before a toggle |
+| F12 | The flag is an env var, so the runbook recreates control-api; the QuantBT worker posts run progress and retained receipts to control-api, the post is refused during the restart, the attempt aborts and Research fails the run after the lease (not resubmitted) | research worker (resilience) + AI Native (the restart is our flag design) | research request filed (S12_P7_P8.md §6); thanhvuong mitigation open: a flag path without the restart; runbook rule: drain in-flight runs before a toggle |
 
 ## Fault matrix (A2 §15.1)
 
@@ -192,7 +194,7 @@ Four of twelve journeys meet their A2 Pass line. This is why gates QE-3 / QE-4 a
 | Provider unavailable / review failure | J10 `once_then_fail` → Retry reuses the proposal; `ai-native-reviews.spec.ts` FAILED_PROVIDER keeps the readout, retry ordinal 2; browser review failure NOT_RUN (no select hook on the cell yet) | REAL + UNIT; review browser NOT_RUN |
 | Large / truncated output | J07 `read_more` "one page is not the whole ledger"; J11 compaction with typed closure policy; `ai-native-readers-1.spec.ts` truncated exactly when something was left out | REAL + UNIT |
 | Identity / alpha change while streaming | J09 revoke ends the stream; `ai-native-s11-c1.spec.ts` alpha switch rebases and keeps the exposure closure; `ai-native-s11-c2.spec.ts` identity change refused | REAL + UNIT |
-| Flag off / rollback | J01 OFF, J12: new work refused (404), data intact; the run executing at the toggle was lost and failed by Research (F12) | REAL, in-flight run NOT MET (F12) |
+| Flag off / rollback | J01 OFF, J12: new work refused (404), data intact; the run executing at the toggle was lost and failed by Research (F12) | REAL, FAIL for in-flight work (F12) |
 
 ## Clear-flow walk-through (A2 §11.4)
 

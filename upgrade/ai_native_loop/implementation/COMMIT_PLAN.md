@@ -312,12 +312,14 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-19 | `34e4f3fe790f69dcf0f5682b1bda1c9922816764` | `fix(ai-native): S12-P7 clear-flow walk-through defects (DX-335)` |
 | S12-20 | `b5db8325a19b53a5f3a24ec0d1e307db36faeb5d` | `test(ai-native): real-lane specs QE-J06 / J07 (P7) and QE-J10 / J11 / J12 (P8)` |
 | S12-21 | `247c5f184dbd5e317342b80bf5a13d785db44438` | `fix(ai-native): a save during an editor remount leaves no stale source buffer (DX-336)` |
-| S12-22 | `ec8bf2935e5a6d474368f403ae1182d076b7c3b1` | `docs(ai-native): S12 P7 + P8 real-lane register, matrix and phase report` (it also carries real-lane spec changes to J06 and J12, despite the `docs` type) |
-| S12-23 | `b51a5ce767efe32171812f33c53cec646e5d0caf` | `docs(ai-native): S12 P9 hand-off — A2 §18.2 answers, QE-T register, QR layers, baseline receipt` |
+| S12-22 | `ec8bf2935e5a6d474368f403ae1182d076b7c3b1` | `docs(ai-native): S12 P7 + P8 real-lane register, matrix and phase report` (it also carries a real-lane spec change to J06, despite the `docs` type) |
+| S12-23 | `b51a5ce767efe32171812f33c53cec646e5d0caf` | `docs(ai-native): S12 P9 hand-off — A2 §18.2 answers, QE-T register, QR layers, baseline receipt` (it also carries the J12 spec change to a DB count, despite the `docs` type) |
 | S12-24 | `fa03cb8ba1b096b1e04d0dd9e2327358d3649c6d` | `fix(ai-native): P9 recheck code review defects (DX-337)` (also the J12 spec count) |
 | S12-25 | `d40ca041f4b633a7556bc22ee46aa112e0baea17` | `test(ai-native/e2e): QE-J10 waits for the once_then_fail turn's own failure` (spec only; J10 rerun on the fa03cb8b images) |
-| S12-26 | this commit (P9 recheck docs) | `docs(ai-native): S12 P9 end-to-end recheck — registers corrected, receipts rerun on fa03cb8b` |
+| S12-26 | `ac45e36529d0925f81644db1d8635e6e82fee7b2` | `docs(ai-native): S12 P9 end-to-end recheck — registers corrected, receipts rerun on fa03cb8b` |
+| S12-27 | `8d3a45868f6e6d6a01333e5d36237601868ca4e6` | `fix(ai-native): the read model names the registration lock; second recheck fixes (DX-338)` (contract field, FE, real specs) |
+| S12-28 | this commit (second recheck docs) | `docs(ai-native): S12 P9 second recheck — registers re-graded, receipts rerun on 8d3a4586` |
 
-Code head of the tested cell: `fa03cb8ba1b096b1e04d0dd9e2327358d3649c6d` (S12-24). The P8 / P9 receipts were on `247c5f18` (S12-21) and are superseded.
+Code head of the tested cell: `8d3a45868f6e6d6a01333e5d36237601868ca4e6` (S12-27, with the real specs that wrote the receipts). Receipts on `247c5f18` (S12-21) and `fa03cb8b` (S12-24) are superseded.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

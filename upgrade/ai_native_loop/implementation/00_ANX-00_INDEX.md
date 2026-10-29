@@ -198,6 +198,6 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `cell/` | the self-hosted dev cell (DX-319, DX-328): `cell.sh`, compose overlay, control-api + python Containerfile, identities, seed, Delta probe, runbook |
 | `apps/portal/frontend/e2e/ai-native/real/` | the real browser lane (`*.real-spec.ts`, `playwright.real.config.ts`): no `route.fulfill`, receipts bound to the cell identity |
 | `phase-reports/S12_P5_P6.md` | the cell (QE-1) and the thin slice QE-J01 / J03 / J04 (QE-2), defects fixed (DX-330), open items |
-| `phase-reports/S12_P7_P8.md` | QE-J02 / J05–J12 on the cell (QE-3 / QE-4), clear-flow walk-through, fault matrix, BR-110 drill, defects fixed (DX-331…DX-336), findings F10–F12 and their requests; §9 the P9 end-to-end recheck (DX-337, registers corrected, receipts rerun on `fa03cb8b`) |
+| `phase-reports/S12_P7_P8.md` | QE-J02 / J05–J12 on the cell (QE-3 / QE-4), clear-flow walk-through, fault matrix, BR-110 drill, defects fixed (DX-331…DX-336), findings F10–F12 and their requests; §9 the P9 end-to-end recheck (DX-337) and §10 the second recheck (DX-338, registers re-graded, receipts rerun on `8d3a4586`) |
 | `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16) and findings F1–F5 |
 

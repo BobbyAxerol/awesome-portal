@@ -23,7 +23,9 @@ This is a drill: dump the schema, restore it into a **disposable** database, and
 ## 1. Snapshot facts before the dump (source, read only)
 
 ```sql
--- one row per table: exact row counts (run in a REPEATABLE READ transaction so they match the dump's snapshot as closely as possible)
+-- one row per table: exact row counts. On a source that is still being written, a separate transaction does not match the dump
+-- (S12: the batch runner added a row in between). Hold one session open with BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+-- SELECT pg_export_snapshot(); and run these counts after SET TRANSACTION SNAPSHOT '<id>', then pass --snapshot=<id> to both pg_dump calls.
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT format('SELECT %L AS t, count(*) FROM ai_native.%I', tablename, tablename) FROM pg_tables WHERE schemaname = 'ai_native' ORDER BY 1 \gexec
 COMMIT;
@@ -94,16 +96,16 @@ pg_restore -d "$DRILL_DSN" --no-owner --no-privileges --disable-triggers --exit-
 
 Run inside the cell PostgreSQL 16.15 (container `portal-postgres`, superuser of the cell only), source `portal_control`, target a disposable `ai_native_drill_<UTC>` database in the same instance, dropped at the end. Script kept outside the branch (scratchpad `j12/br110_drill.sh`); receipt `receipts/br110/summary.txt` in the owner-only cell home (sha256-16 in `REAL_BROWSER_E2E_REPORT.md`).
 
-| Step | Result on the final cell (`fa03cb8b`, migration 180; P9 rerun, receipt sha256-16 `f9ba5997aa7e0356`) |
+| Step | Result on the final cell (`8d3a4586`, migration 180; second-recheck rerun, receipt sha256-16 `92b5a57b625e4d6d`; the receipt now records the cell commit and the manifest counts) |
 |---|---|
-| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 14 127 rows (the P8 run on `247c5f18`: 11 219); 26 ai-native migrations in `pgmigrations` |
-| 2 dump | `-n ai_native -Fc --no-owner --no-privileges`; 73 TABLE DATA entries; sha256 recorded; public refs (`workspaces`, `portal_users`) dumped separately |
+| 1 facts before | 73 tables · 28 functions · 122 triggers · 0 unvalidated constraints · 16 235 rows (earlier runs: 11 219 on `247c5f18`, 14 127 on `fa03cb8b`); 26 ai-native migrations in `pgmigrations` |
+| 2 dump | `-n ai_native -Fc --no-owner --no-privileges --snapshot=<id>` (the same exported snapshot the step-1 counts read); 73 TABLE DATA entries; sha256 recorded; public refs (`workspaces`, `portal_users`) dumped separately |
 | 3 restore | public refs, then `portal_research_runtime` role, then the schema with `--disable-triggers --exit-on-error` |
-| 4.1 counts / facts diff | 0 / 0 |
+| 4.1 counts / facts diff | 0 / 0. The first second-recheck attempt read the counts and the dump in two transactions and found 1 table off by one row (`batch_runner_instances` 40 → 41: the cell's runner registered between them). The script now exports one snapshot that both read; the rerun on the same cell gave 0 / 0 |
 | 4.2 constraints | 0 not validated |
 | 4.3 append-only | `UPDATE … WHERE false` → UPDATE 0; a real-row UPDATE on `ai_native.analyses` → `ai_native.analyses is append-only` (rolled back) |
 | 4.4 control-api read check | NOT_RUN (no second control-api pointed at the drill DB) |
 | 4.5 cleanup | drill DB dropped, dump files deleted |
-| Artifacts | 3 manifests, all inline rows; no bytes on the volume, so the restore carries them |
+| Artifacts | 7 `artifact_manifests` rows before and after (the earlier "3 manifests" was wrong); artifact bytes on the volume were not checked against the restored refs (`artifact_bytes_checked=no`), so QE-T102 stays NOT_RUN |
 
 The header counts (69 / 25 / 116, static at migration 170) are older than the live schema; the live counts above are the ones measured.
