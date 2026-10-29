@@ -96,9 +96,14 @@ export interface ConversationTurn {
   order: number;
 }
 
+/** S12-P13: the identity of one tool call in a session (the event's task, then the call id; a task-less event keeps the id alone). */
+export function callKeyOf(taskId: string | null | undefined, toolCallId: string): string {
+  return taskId ? `${taskId}/${toolCallId}` : toolCallId;
+}
+
 /** One evidence card of the conversation, at the sequence of the `tool.call.completed` that carried it. */
 export interface EvidenceEntry {
-  /** `evidence:<tool_call_id>`. */
+  /** `evidence:<task_id>/<tool_call_id>` (S12-P13: a call id is unique within its task only). */
   key: string;
   toolCallId: string;
   card: AiNativeEvidenceCard;
@@ -108,7 +113,7 @@ export interface EvidenceEntry {
 
 /** One read receipt of the conversation (S2), at the sequence of the `tool.call.completed` that carried it. */
 export interface ReceiptEntry {
-  /** `receipt:<tool_call_id>`. */
+  /** `receipt:<task_id>/<tool_call_id>` (S12-P13: a call id is unique within its task only). */
   key: string;
   toolCallId: string;
   /** The tool's name as the event published it (`research.read_evidence`…). */
@@ -123,7 +128,7 @@ export interface ReceiptEntry {
 
 /** One analysis receipt of the conversation (S3), at the sequence of the `tool.call.completed` that carried it. */
 export interface AnalysisReceiptEntry {
-  /** `analysis:<tool_call_id>`. */
+  /** `analysis:<task_id>/<tool_call_id>` (S12-P13: a call id is unique within its task only). */
   key: string;
   toolCallId: string;
   toolName: string;
@@ -136,7 +141,7 @@ export interface AnalysisReceiptEntry {
 // S4-A1: the authoring cards of draft.propose_change (PROPOSAL) and preview.request (PREVIEW_RECEIPT).
 /** One authoring card (S4), at the sequence of the `tool.call.completed` that carried it. */
 export interface AuthoringCardEntry {
-  /** `authoring:<tool_call_id>`. */
+  /** `authoring:<task_id>/<tool_call_id>` (S12-P13: a call id is unique within its task only). */
   key: string;
   toolCallId: string;
   toolName: string;
@@ -149,7 +154,7 @@ export interface AuthoringCardEntry {
 // S10-A1 (F8-06): the agent's experiment plan cards (`experiments.prepare` / steer tools), drawn on 04 beside the plan read.
 /** One EXPERIMENT_PLAN card, at the sequence of the `tool.call.completed` that carried it. */
 export interface PlanCardEntry {
-  /** `plan:<tool_call_id>`. */
+  /** `plan:<task_id>/<tool_call_id>` (S12-P13: a call id is unique within its task only). */
   key: string;
   toolCallId: string;
   toolName: string;
@@ -488,25 +493,28 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
     }
     case "tool.call.completed": {
       const payload = event.payload as ToolCallCompletedPayload;
+      /* S12-P13: a call is its task plus its id (ids repeat across tasks, e.g. the scripted adapter's per-step ids):
+         a second read in a later task draws its own card; a second event naming the same call in the same task never does. */
+      const call = callKeyOf(event.task_id, payload.tool_call_id);
       const card = evidenceCardOf(payload);
       /* One card per tool call: a second event naming the same call never draws it twice. */
-      if (card !== null && !next.evidence.some((entry) => entry.toolCallId === payload.tool_call_id)) {
+      if (card !== null && !next.evidence.some((entry) => entry.key === `evidence:${call}`)) {
         next = {
           ...next,
           evidence: [
             ...next.evidence,
-            { key: `evidence:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, card, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
+            { key: `evidence:${call}`, toolCallId: payload.tool_call_id, card, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
           ],
         };
       }
       const receipt = readReceiptOf(payload);
-      if (receipt !== null && !next.receipts.some((entry) => entry.toolCallId === payload.tool_call_id)) {
+      if (receipt !== null && !next.receipts.some((entry) => entry.key === `receipt:${call}`)) {
         next = {
           ...next,
           receipts: [
             ...next.receipts,
             {
-              key: `receipt:${payload.tool_call_id}`,
+              key: `receipt:${call}`,
               toolCallId: payload.tool_call_id,
               toolName: payload.name,
               outcome: payload.outcome,
@@ -520,13 +528,13 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
         };
       }
       const analysis = analysisReceiptOf(payload);
-      if (analysis !== null && !next.analysisReceipts.some((entry) => entry.toolCallId === payload.tool_call_id)) {
+      if (analysis !== null && !next.analysisReceipts.some((entry) => entry.key === `analysis:${call}`)) {
         next = {
           ...next,
           analysisReceipts: [
             ...next.analysisReceipts,
             {
-              key: `analysis:${payload.tool_call_id}`,
+              key: `analysis:${call}`,
               toolCallId: payload.tool_call_id,
               toolName: payload.name,
               outcome: payload.outcome,
@@ -539,22 +547,22 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
       }
       // S4-A1
       const authoring = authoringCardOf(payload);
-      if (authoring !== null && !(next.authoringCards ?? []).some((entry) => entry.toolCallId === payload.tool_call_id)) {
+      if (authoring !== null && !(next.authoringCards ?? []).some((entry) => entry.key === `authoring:${call}`)) {
         next = {
           ...next,
           authoringCards: [
             ...(next.authoringCards ?? []),
-            { key: `authoring:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, toolName: payload.name, card: authoring, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
+            { key: `authoring:${call}`, toolCallId: payload.tool_call_id, toolName: payload.name, card: authoring, sequence: event.sequence, atUtcMs: event.created_at_utc_ms },
           ],
         };
       }
       // end S4-A1
       // S10-A1 (F8-06)
       const plan = planCardOf(payload);
-      if (plan !== null && !(next.planCards ?? []).some((entry) => entry.toolCallId === payload.tool_call_id)) {
+      if (plan !== null && !(next.planCards ?? []).some((entry) => entry.key === `plan:${call}`)) {
         next = {
           ...next,
-          planCards: [...(next.planCards ?? []), { key: `plan:${payload.tool_call_id}`, toolCallId: payload.tool_call_id, toolName: payload.name, card: plan, sequence: event.sequence, atUtcMs: event.created_at_utc_ms }],
+          planCards: [...(next.planCards ?? []), { key: `plan:${call}`, toolCallId: payload.tool_call_id, toolName: payload.name, card: plan, sequence: event.sequence, atUtcMs: event.created_at_utc_ms }],
         };
       }
       // end S10-A1

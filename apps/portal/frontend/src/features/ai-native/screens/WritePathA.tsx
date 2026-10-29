@@ -134,6 +134,17 @@ export function writeState(affordance: ActionAffordance | null, notOffered: stri
   return actionState(affordance, notOffered, localReason);
 }
 
+/**
+ * S12-P13: right after `Start from template` / `Blank study` the editor shows the new draft while the snapshot read
+ * before the create still answers NO_DRAFT (for about one refetch); that sentence would contradict the screen, so the
+ * control reads a pending line until the snapshot catches up. Still disabled: nothing is enabled ahead of the server.
+ */
+export function snapshotBehind(affordance: ActionAffordance | null, draftId: string | null): string | null {
+  return affordance !== null && !affordance.enabled && affordance.reason_code === "AI_NATIVE_REASON_NO_DRAFT" && draftId !== null
+    ? LOCAL_DISABLED_REASON.snapshotBehind
+    : null;
+}
+
 export interface PathA {
   view: PathAView;
   draft: AiNativeDraft | null;
@@ -706,7 +717,7 @@ export function usePathA(ctx: PathAContext): PathA {
             onSave={save}
             onReloadHead={() => void refetchDraft()}
             onBranch={headId ? () => void createDraft({ kind: "PARENT_REVISION", parent_revision_id: headId }, "Branch to edit") : undefined}
-            saveBlockedReason={writeState(saveAffordance, NOT_OFFERED.save).reason /* S12-P4A */}
+            saveBlockedReason={writeState(saveAffordance, NOT_OFFERED.save, snapshotBehind(saveAffordance, draftId)).reason /* S12-P4A, S12-P13 */}
             branchBlockedReason={writeState(createAffordance, NOT_OFFERED.create).reason /* S12-P4A */}
           />
         )}

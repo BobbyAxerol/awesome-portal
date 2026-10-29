@@ -1700,6 +1700,15 @@ a.an-btn:hover {
   flex: 1 1 auto;
   min-height: 68px;
 }
+/* S12-P13: at 1280 × 800 the 160 px dock (F7-21) hid Save below its 67 px body. While the 02 source editor is open
+   the dock takes 220 px there (300 from 880 px tall; the chart keeps 580), and Save's reason sits beside the button
+   instead of under it: Save and Check stay in view, the editor itself scrolls into the dock below them. */
+.an-root .an-dock:has([data-path-a-dock]) {
+  max-height: clamp(220px, calc(100vh - 580px), 300px);
+}
+.an-src-bar .an-action > .an-reason {
+  flex-basis: auto;
+}
 .an-diff {
   display: flex;
   flex-direction: column;

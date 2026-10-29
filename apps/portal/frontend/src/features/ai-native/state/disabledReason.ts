@@ -15,6 +15,8 @@ export const LOCAL_DISABLED_REASON = {
   noCursor: "no bar selected · nothing to clear",
   firstHunk: "this is the first hunk",
   lastHunk: "this is the last hunk",
+  /** S12-P13: the draft is on screen but the snapshot read before it was created still says there is none. */
+  snapshotBehind: "updating · the session has not read this draft yet",
 } as const;
 
 // S12-P4A (A2 §2.1, QE-T048): two kinds of "disabled", never mixed.

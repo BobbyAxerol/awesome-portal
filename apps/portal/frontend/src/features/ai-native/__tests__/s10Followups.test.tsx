@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiNativeModule } from "../AiNativeModule";
 import type { AiNativeCommandRead, AiNativeDispatchAttempt, AiNativeEvent, AiNativeExperimentPlanCard, AiNativeNodeView } from "../api/types";
 import { reviewAxisText } from "../state/axes";
-import { applyEvent, EMPTY_PROJECTION } from "../state/conversation";
+import { applyEvent, callKeyOf, EMPTY_PROJECTION } from "../state/conversation";
 import { experimentLabel, preflightFactsText, runStatus, UNSUPPORTED_COMMAND } from "../state/verify";
 import { announcedState, nodeAnnouncement } from "../state/verifyBatch";
 import { DRAFT_FROM_ANALYSIS, draftFromAnalysisNotCitable } from "../state/writeIndicator"; // S11-B1: DRAFTS_IN_S4 replaced (BR-115)
@@ -170,10 +170,12 @@ describe("S10-A1 · F7-15, F7-19, F8-06: Path B wording and the conversation pro
     };
     const completed = (sequence: number, card: unknown, toolCallId: string) =>
       agent(ev("tool.call.completed", { tool_call_id: toolCallId, name: "experiments.prepare", outcome: "SUCCEEDED", operation_receipt_ref: null, truncated: false, failure_code: null, summary: "x", card }, sequence));
-    let projection = applyEvent(EMPTY_PROJECTION, completed(1, plan, "tc_plan_1"));
+    const firstPlan = completed(1, plan, "tc_plan_1");
+    let projection = applyEvent(EMPTY_PROJECTION, firstPlan);
     projection = applyEvent(projection, completed(2, plan, "tc_plan_1"));
     expect(projection.planCards).toHaveLength(1);
-    expect(projection.planCards?.[0]).toMatchObject({ key: "plan:tc_plan_1", toolName: "experiments.prepare", card: plan });
+    /* S12-P13: the key is the call's task plus its id. */
+    expect(projection.planCards?.[0]).toMatchObject({ key: `plan:${callKeyOf(firstPlan.task_id, "tc_plan_1")}`, toolName: "experiments.prepare", card: plan });
     const preview = { kind: "PREVIEW_RECEIPT", preview_id: "vt_s10aaaaaaaaaaaaaaaaa", draft_id: "dft_s10aaaaaaaaaaaaaaaa", mode: "REFACTOR_PARITY", status: "QUEUED", current: false, source_digest: `sha256:${"ab".repeat(32)}`, label: "Preview — not a QuantBT result" };
     projection = applyEvent(projection, completed(3, preview, "tc_preview_1"));
     expect(projection.authoringCards.map((item) => item.card.kind)).toEqual(["PREVIEW_RECEIPT"]);
