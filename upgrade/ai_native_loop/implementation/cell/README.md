@@ -34,6 +34,16 @@ bash $CELL/cell.sh index                # research dataset index (BTC/ETH 1h/4h)
 python3 -I $CELL/identities.py check
 ```
 
+Real-lane switches (S12-P10, dev cell only):
+
+```bash
+bash $CELL/cell.sh adapter test         # scripted test adapter; also sets the review select hook for `qe-j05-` alphas (DX-340)
+bash $CELL/cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true   # one flag in the cell env, then `cell.sh up` (QF-04-15, DX-339)
+bash $CELL/cell.sh ai-native off        # AI Native answers 404 without a control-api restart; a QuantBT run in flight continues (DX-344)
+bash $CELL/cell.sh ai-native on
+bash $CELL/cell.sh identity             # re-record commit, images, data snapshot, engine release and flags for the receipts
+```
+
 Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://localhost:18490` (the `__Host-` Secure cookies work on localhost). In `AUTH_MODE=dev` every request of an identity carries `x-dev-access-email: <username>@azdag.com` (the only form `verifyAccessIdentity` accepts); the Playwright real lanes set it per browser context.
 
 ## Limits of this cell (kept, not hidden)

@@ -104,6 +104,6 @@ On the cell the readers, the run authority and the review readiness are **real**
 | `memory_propose`, `review_submit` (MEMORY, EVIDENCE_REVIEW) | J05 / J08 | PROPOSED records for the person; review READY with zero runs |
 | `once_then_fail` (CONTROL) | J10 | model fails after the committed proposal; Retry turn reuses it (1 proposal before and after) |
 | `usage_missing`, `usage_cumulative`, `usage_revisioned`, `usage_reported_zero` (USAGE) | J11 | FINAL counted once, higher revision replaces, reported zero ≠ unknown, missing stays null |
-| `review_model_error` (EVIDENCE_REVIEW) | NOT_RUN on the cell | needs a select hook in the cell overlay, not built yet (thanhvuong); covered by `ai-native-reviews.spec.ts` |
+| `review_model_error` (EVIDENCE_REVIEW) | REAL PASS on the cell (`QE-J05-agent-actions` `e036d67c14abd2f8`) | the cell's select hook (`AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX=qe-j05-`, TEST_ADAPTER only, DX-340) fails the first review → FAILED_PROVIDER → reload → Retry review → READY, runs unchanged; also `ai-native-reviews.spec.ts`, `ai-native-s12-p3-adapter.spec.ts` |
 
 The remaining scenarios of §3 are covered in the unit / DB lanes only (labelled there); none is counted as a real-lane PASS.

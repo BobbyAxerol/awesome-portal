@@ -288,14 +288,14 @@ UNVERIFIED:
 
 Supersedes the P1 code-read rows where they differ: §5 "`FEATURE_AI_NATIVE_PROVIDER_ADAPTER` must stay OFF" (TEST_ADAPTER needs it ON, `cell.sh adapter test`); D2 / D3 (worker and contracts in the control-api image: solved by `cell/control-api-python.Containerfile`); §6 R1 (tasks.control) and R3 (background runner), delivered by S12 P2A.
 
-Read from the owner-only cell env of the cell built from `247c5f18`; the env is unchanged for the reruns on `fa03cb8b` and `8d3a4586` (flag names and values only; no secret is recorded).
+Read from the owner-only cell env of the cell built from `247c5f18`; the env is unchanged for the reruns on `fa03cb8b` and `8d3a4586`; on `e2ef9889` and `45b95065` `cell.sh flag` sets `FEATURE_AI_NATIVE_RUN_CANCEL=true` and `cell.sh adapter test` adds the review select hook (DX-339, DX-340); the identity file now records every `FEATURE_AI_NATIVE_*` value (flag names and values only; no secret is recorded).
 
 | Group | Effective | Real-lane evidence |
 |---|---|---|
 | AI Native REQUIRED_CORE (16) | all `true`: AI_NATIVE, ANALYSIS (+ LOCAL_RUNNER), DRAFTS, PREVIEW, AUTHORING, EXPERIMENTS, DISPATCH, BATCH, READOUT, REVIEWS, CONTEXT_V1, CAPSULES, PROVIDER, USAGE_V2, BRANCHES, CAPSULE_IMPORT | J01–J12 (`REAL_BROWSER_E2E_REPORT.md`) |
 | Provider slot | `FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true`, `AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER`, `FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false`, empty egress | every agent turn labelled TEST_ADAPTER |
 | Fixture data | `FEATURE_AI_NATIVE_FIXTURE_RUNS=false`, `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false` (forced by the cell overlay) | no FIXTURE label on any run or card |
-| Run cancel | `FEATURE_AI_NATIVE_RUN_CANCEL=false` (owner decision, CFG:296-300, NOT_ENABLED_BY_CONTRACT) | 04 shows the server's disabled reason; not exercised |
+| Run cancel | `FEATURE_AI_NATIVE_RUN_CANCEL=true` in the dev cell only (`cell.sh flag`, DX-339); the config default stays false and a deployment's flag stays an owner decision (CFG:296-300) | QF-04-15 REAL PASS: Cancel run on 04 → confirm → 202 → CANCELLED at the research authority |
 | Research producers (control-api, 17) | all `true` (run producer, progress, library, evidence, split, search, freeze, current source, retained artifacts, WFO profile, replay, reports, lineage, compare, imported execution, artifact byte verify, what-if) | J01 / J04 / J07 |
 | Research producers (portal-api / quant-worker-py, 6) | all `true` (run producer, progress, retained artifacts, WFO profile, imported execution, what-if) | J01 / J04 |
 | Market candles | fixture bars and venue candles off; research datasets are metadata only | J02 CANDLE half and J09 cutoff BLOCKED (R5) |

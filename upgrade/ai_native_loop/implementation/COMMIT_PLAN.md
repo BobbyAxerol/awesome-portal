@@ -318,8 +318,13 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-25 | `d40ca041f4b633a7556bc22ee46aa112e0baea17` | `test(ai-native/e2e): QE-J10 waits for the once_then_fail turn's own failure` (spec only; J10 rerun on the fa03cb8b images) |
 | S12-26 | `ac45e36529d0925f81644db1d8635e6e82fee7b2` | `docs(ai-native): S12 P9 end-to-end recheck — registers corrected, receipts rerun on fa03cb8b` |
 | S12-27 | `8d3a45868f6e6d6a01333e5d36237601868ca4e6` | `fix(ai-native): the read model names the registration lock; second recheck fixes (DX-338)` (contract field, FE, real specs) |
-| S12-28 | this commit (second recheck docs) | `docs(ai-native): S12 P9 second recheck — registers re-graded, receipts rerun on 8d3a4586` |
+| S12-28 | `fac36687` | `docs(ai-native): S12 P9 second recheck — registers re-graded, receipts rerun on 8d3a4586` |
+| S12-29 | `e2ef9889aca3a64b4de4fb40a31bc4c1f353c09a` | `feat(ai-native): S12-P10 receipt evidence, review retry hook, run cancel lane (DX-339…341)` |
+| S12-30 | `45b95065aeeb4f4b9f89ff7033dcb55e3513c038` | `feat(ai-native): S12-P10 batch composer, assessment form, chart pan/zoom/timeframe, runtime off switch, F10 cause (DX-342…347)` |
+| S12-31 | `d1ac46d7b4becb45e11261a68b85bcbc4995b8f7` | `test(ai-native): S12-P10 QE-J06 composer comboboxes located by role` (spec only; J06 rerun on the 45b95065 images) |
+| S12-32 | `afcb7d88ddf3807357155321bfbf74135524b7de` | `test(ai-native): S12-P10 QE-J06 asserts the exact-reuse path` (spec only; J06 rerun on the 45b95065 images) |
+| S12-33 | this commit (P10 docs) | `docs(ai-native): S12-P10 registers re-graded on the 45b95065 receipts (DX-348)` |
 
-Code head of the tested cell: `8d3a45868f6e6d6a01333e5d36237601868ca4e6` (S12-27, with the real specs that wrote the receipts). Receipts on `247c5f18` (S12-21) and `fa03cb8b` (S12-24) are superseded.
+Code head of the tested cell: `45b95065aeeb4f4b9f89ff7033dcb55e3513c038` (S12-30, with the real specs that wrote the receipts; J06 rerun with the S12-32 spec). Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27) and `e2ef9889` (S12-29) are superseded.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

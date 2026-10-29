@@ -25,7 +25,7 @@ continues:   ANX / CL / CA / UXB / HF ids unchanged; S12 = the A2 qualification 
 | Item | Value |
 |---|---|
 | Code head | `322f13085b1aa6bb37368382c086c061f2966936` (tree `005ab962a05dd7fbdd334e8cfa9a59c96c74de49`) |
-| Docs heads after it | the second-recheck docs commit (docs only) |
+| Docs heads after it | the P10 docs commit (docs only) |
 | Files changed code head → HEAD | 133, all under `upgrade/ai_native_loop/implementation/**` (docs, evidence, as-built notes, commit plans); no file under `apps/`, `packages/`, `services/`, `deploy/`, `compose*.yaml`. HEAD is code-identical to `322f1308`. |
 
 ## 3. Builds (wave-5 tree, code-identical to HEAD)
@@ -65,23 +65,23 @@ Dependency inputs (sha256-16 at HEAD): `apps/control-api/package-lock.json` `81f
 |---|---|
 | Test runs | none real yet; S11 lanes (fixture, test DB, in-process) stay as reported and are not relabelled (A2 §11.1) |
 | Clock | UTC for every instant; UI local time is display only |
-| Scope guard | 1 250 rows, 14 FAIL, the same read_only / protected_shared rows (DX-298 review pending) |
+| Scope guard | 1 258 rows, 14 FAIL, the same read_only / protected_shared rows (DX-298 review pending) |
 | Protected diff | 0 in protected areas; approved hunks only (`packages/contracts/tooling/snapshot.py`, `verify-generated.sh`) |
 | Draft PR | not opened yet (QE-T105): thanhvuong opens it into `dev` from the compare page |
 
-## 7. Final values (S12 P9, second recheck DX-338, 2026-10-29)
+## 7. Final values (S12 P10, DX-339…347, 2026-10-29)
 
 | Item | Value |
 |---|---|
-| Code head tested on the cell | `8d3a45868f6e6d6a01333e5d36237601868ca4e6` (DX-338, second recheck; it carries the real specs that wrote the receipts); full SHAs of every S12 commit in `COMMIT_PLAN.md` §S12; the receipts on `247c5f18` and `fa03cb8b` are superseded |
-| Docs heads after it | the second-recheck docs commit (docs only) |
+| Code head tested on the cell | `45b95065aeeb4f4b9f89ff7033dcb55e3513c038` (P10; it carries the real specs that wrote the receipts), then two J06 spec-only commits `d1ac46d7`, `afcb7d88` (J06 rerun on the same images); full SHAs of every S12 commit in `COMMIT_PLAN.md` §S12; the receipts on `247c5f18`, `fa03cb8b`, `8d3a4586` and `e2ef9889` are superseded |
+| Docs heads after it | the P10 docs commit (docs only) |
 | Cell | `ai-native-cell`, rootless Docker on primus-research, port 18490, identity file in the cell home (commit, images, last migration `1723680000180`) |
-| Images | control-api `sha256:1c7791cd7d8ea8b35a2a86872b720a07c33228c82e04fdb093a349b436910231` · portal-api / quant-worker-py `sha256:45ddd0e6631349512dec11643414a8616379d3079812ba91748b58ece59a0b3b` · portal-web `sha256:a9c37d98460b61184f7f1d08f34521db9f35f90b10367df4af18a7daebe0db2a` · postgres `sha256:cf78e766…` · nats `sha256:b83efabe…` |
+| Images | control-api `sha256:0f7e4be9b5eaef7041a146a67c2757d7e68131e7328a86904bd101118534ebe2` · portal-api / quant-worker-py `sha256:45ddd0e6631349512dec11643414a8616379d3079812ba91748b58ece59a0b3b` · portal-web `sha256:d8f523ea2323d2bd4776753640090569ca5105ce7b7ae0f61f77b18a6e29d481` · postgres `sha256:cf78e766…` · nats `sha256:b83efabe…` |
 | Engine | quant-worker-py: quantbt-engine 1.1.1, native 0.4.2 (read in the container) |
 | Market data | bit-exact snapshot of the canonical historical data, manifest sha256-16 `1f16db3544a9fb59`; research dataset index published by `cell.sh index` |
 | Actors | cell-admin (ADMIN, owner), cell-researcher (USER, member), cell-outsider (non-member), cell-revoked (membership removed by J09) |
-| Provider mode | TEST_ADAPTER (scripted adapter, empty egress); fixture runs / evidence forced off |
-| Real-lane receipts | 14 browser + 2 API-check (QE-T004, lane DOMAIN_API_REAL) + 1 BR-110 drill, receipt status PASS on 8d3a4586; 1 of 12 journeys meets its A2 Pass line (`REAL_BROWSER_E2E_REPORT.md`, sha256-16 each) |
-| Matrix | 32 / 236 rows at real PASS (+25 partial) after the second recheck (`FEATURE_ACTION_TEST_MATRIX.json`) |
-| Scope guard | 1 250 rows, 14 FAIL, the same read_only / protected_shared rows (DX-298 review pending) |
+| Provider mode | TEST_ADAPTER (scripted adapter, empty egress, review select hook for `qe-j05-` alphas); fixture runs / evidence forced off; `FEATURE_AI_NATIVE_RUN_CANCEL` on in the cell only |
+| Real-lane receipts | 15 browser + 2 API-check (QE-T004, lane DOMAIN_API_REAL) + 1 BR-110 drill, receipt status PASS on 45b95065; 3 of 12 journeys meet their A2 Pass line (`REAL_BROWSER_E2E_REPORT.md`, sha256-16 each) |
+| Matrix | 34 / 236 rows at real PASS (+24 partial) after P10 (`FEATURE_ACTION_TEST_MATRIX.json`) |
+| Scope guard | 1 258 rows, 14 FAIL, the same read_only / protected_shared rows (DX-298 review pending) |
 | Draft PR | not opened (no `gh` on the hosts); thanhvuong opens it from the compare page, see `HANDOFF_TO_BOBBY_PRE_PROVIDER.md` §0 |
