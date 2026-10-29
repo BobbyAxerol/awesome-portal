@@ -6,10 +6,10 @@
 #   O  health: control-api /api/control/healthz and /readyz read inside its container (no host port), with the dependency
 #      the readiness answer names; log ACL: owner and mode of every cell container log file and of the Docker data root,
 #      and the log driver's rotation options.
-#   O  readiness dependency (only with --db-pause, a labelled dev-cell fault): the cell's PostgreSQL container is paused for
-#      a few seconds; /readyz must answer 503 naming postgres unavailable, then ready again after the unpause.
+#   O  readiness dependency (only with --db-pause or --db-stop, a labelled dev-cell fault): the cell's PostgreSQL container is
+#      paused (stalled) or stopped; /readyz must answer 503 naming postgres unavailable within 20 s, then 200 ready after it.
 # Prints `name=value` lines and a last line `ops_check=PASS|FAIL`. No log or row content is printed.
-# Usage: bash ops_check.sh [--db-pause]   (from any directory, as the cell owner)
+# Usage: bash ops_check.sh [--db-pause|--db-stop]   (from any directory, as the cell owner)
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 C="$HERE/cell.sh"
@@ -37,15 +37,20 @@ echo "healthz=$(printf '%s' "$health" | python3 -c 'import json,sys; d=json.load
 echo "readyz=$(printf '%s' "$ready" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], json.dumps(d.get("dependencies"), separators=(",", ":")))' 2>&1)"
 [[ "$ready" == *'"postgres":"ready"'* ]] && check readiness_names_postgres PASS || check readiness_names_postgres FAIL
 
-if [[ "${1:-}" == "--db-pause" ]]; then
+# readyz as control-api answers it inside its container: "<status> <body>" or "no answer" after 20 s (node fetch keeps the 503 body).
+readyz() { docker exec ai-native-cell-control-api-1 node -e 'fetch("http://127.0.0.1:4000/api/control/readyz", { signal: AbortSignal.timeout(20000) }).then(async (r) => console.log(r.status, await r.text()), () => console.log("no answer"))' 2>&1; }
+db_fault() {  # $1 = pause | stop: a labelled dev-cell fault on the cell PostgreSQL, then readyz while it lasts and after it
+  local db t0 t1 down back
   db="$(docker ps -q --filter label=com.docker.compose.project=ai-native-cell --filter label=com.docker.compose.service=portal-postgres)"
-  docker pause "$db" >/dev/null
-  down="$(timeout 20 docker exec ai-native-cell-control-api-1 wget -S -qO- http://127.0.0.1:4000/api/control/readyz 2>&1 | grep -o -E 'HTTP/1.1 [0-9]+|"postgres":"[a-z_]+"' | tr '\n' ' ')"
-  docker unpause "$db" >/dev/null
-  back=""; for _ in $(seq 1 30); do back="$(docker exec ai-native-cell-control-api-1 wget -qO- http://127.0.0.1:4000/api/control/readyz 2>/dev/null)"; [[ "$back" == *'"postgres":"ready"'* ]] && break; sleep 2; done
-  echo "readyz_db_paused=${down:-no answer} · after unpause: $(printf '%s' "$back" | grep -o '"postgres":"[a-z_]*"')"
-  [[ "$down" == *503* && "$down" == *'"postgres":"unavailable"'* && "$back" == *'"postgres":"ready"'* ]] && check readiness_follows_postgres PASS || check readiness_follows_postgres FAIL
-fi
+  if [[ "$1" == pause ]]; then docker pause "$db" >/dev/null; else docker stop -t 10 "$db" >/dev/null; fi
+  t0=$(date +%s.%N); down="$(readyz)"; t1=$(date +%s.%N)
+  if [[ "$1" == pause ]]; then docker unpause "$db" >/dev/null; else docker start "$db" >/dev/null; fi
+  back=""; for _ in $(seq 1 40); do back="$(readyz)"; [[ "$back" == "200 "*'"postgres":"ready"'* ]] && break; sleep 3; done
+  echo "readyz_db_${1}_body=$(printf '%s' "$down" | head -c 300)"
+  echo "readyz_db_${1}=$(printf '%s' "$down" | grep -o -E '^(no answer|[0-9]{3})')$(printf '%s' "$down" | grep -o '"postgres":"[a-z_]*"' | sed 's/^/ /') after $(echo "$t1-$t0" | bc) s · after the fault: $(printf '%s' "$back" | grep -o -E '^[0-9]{3}') $(printf '%s' "$back" | grep -o '"postgres":"[a-z_]*"')"
+  [[ "$down" == "503 "*'"postgres":"unavailable"'* && "$back" == "200 "*'"postgres":"ready"'* ]] && check "readiness_db_${1}" PASS || check "readiness_db_${1}" FAIL
+}
+case "${1:-}" in --db-pause) db_fault pause ;; --db-stop) db_fault stop ;; esac
 
 root="$(docker info -f '{{.DockerRootDir}}')"
 echo "docker_root=$(stat -c '%U %a' "$root") containers_dir=$(stat -c '%U %a' "$root/containers")"

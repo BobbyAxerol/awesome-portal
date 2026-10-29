@@ -19,7 +19,7 @@ A real cell for the A2 real lanes: the branch's own images (control-api, portal-
 | `seed-identities.sql` | labelled identity seed: `cell-researcher` becomes MEMBER of `cell-admin`'s workspace; nothing else |
 | `worker_sandbox_probe.py` | piped into `ai-native-worker`: container isolation, `analysis_v1` limits, and (S12-P13) the transport loop's hard wall kill on a private `/tmp` root |
 | `restore_read_check.cjs` | piped into control-api by the BR-110 drill (step 4.4, S12-P13): the analysis repository reads the restored drill DB; staged artifact bytes on the volume vs the restored manifest |
-| `retention_probe.py`, `ops_check.sh` | S12-P13 (QE-T103): staging cleanup dry runs on the live root (`--apply` only on a `/tmp` copy), lexical prune dry run and ACL, readiness, log ACL; `ops_check.sh --db-pause` adds the readiness fault (pauses the cell PostgreSQL a few seconds) |
+| `retention_probe.py`, `ops_check.sh` | S12-P13 (QE-T103): staging cleanup dry runs on the live root (`--apply` only on a `/tmp` copy), lexical prune dry run and ACL, readiness, log ACL; `ops_check.sh --db-pause` / `--db-stop` add the readiness fault (the cell PostgreSQL paused or stopped) |
 
 ## Bring-up (on the cell host, as the contributor; no sudo)
 

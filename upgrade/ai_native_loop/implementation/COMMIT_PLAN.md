@@ -334,8 +334,11 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-41 | `afd48dcd674a5ccfb7b068b6f7ef0287436bcd82` | `fix(ai-native): staged artifacts become READY — storage_ref CHECK (migration 181), retry-safe ingest, profile read count` (DX-359, DX-360, DX-362) |
 | S12-42 | `2088c7d546dc3eddcf0773585fed0afcfe85bd16` | `fix(ai-native-fe): long sources scroll inside the editor, 04 names a pacing wait, oversize save says why` (DX-361) |
 | S12-43 | `5efe9df5dae9292de8b6fcb3ca8b6c1230044705` | `test(ai-native): S12-P12 real-browser specs and the cell's question card TTL switch` |
-| S12-44 | this commit (P12 docs + one spec fix) | `docs(ai-native): S12-P12 registers re-graded on the 5efe9df5 receipts (DX-363)` |
+| S12-44 | `199ea84edfa19833455f6c898c4278c1fcb34d02` | `docs(ai-native): S12-P12 registers re-graded on the 5efe9df5 receipts (DX-363)` |
+| S12-45 | `5bb5c0d78853f216cca8898a1cc73d5a3233ff25` | `fix(ai-native): 02 dock keeps Save and Check in view at 1280 × 800; Save reason follows the open draft; one card per call per task` (DX-364, DX-365, DX-366) |
+| S12-46 | `a4d0f0fc29b0812c9a4d8788baaa74b66a6984c0` | `test(ai-native): S12-P13 real specs and cell probes — effective flags, cancel, worker faults, retention, restore read` (DX-367, DX-370) |
+| S12-47 | this commit (P13 docs, the provider-OFF spec, the ops_check readiness output) | `docs(ai-native): S12-P13 registers re-graded on the a4d0f0fc receipts (DX-368…370)` |
 
-Code head of the tested cell: `5efe9df5dae9292de8b6fcb3ca8b6c1230044705` (S12-43, with the real specs that wrote the receipts; analysis in the separate worker). S12-44 changes one spec (`qe-w4-next-capsule-child` reloads after an API pin; rerun on the 5efe9df5 images) and docs. Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27), `e2ef9889` (S12-29), `45b95065` (S12-30), `d2929169` and `d1113d4a` (S12-39) are superseded.
+Code head of the tested cell: `a4d0f0fc29b0812c9a4d8788baaa74b66a6984c0` (S12-46, with the real specs that wrote the receipts; analysis in the separate worker). S12-47 adds the provider-OFF spec (run on the a4d0f0fc images with the provider slot off, DX-370), the body capture of `cell/ops_check.sh --db-pause` / `--db-stop` and docs. Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27), `e2ef9889` (S12-29), `45b95065` (S12-30), `d2929169`, `d1113d4a` (S12-39) and `5efe9df5` (S12-43) are superseded.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

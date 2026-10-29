@@ -37,6 +37,7 @@ This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md
 | F10a | Example template: fixed `notional` 1000 → weight 1 | F10 (DX-342) | OPTIONAL_ENHANCEMENT (docs); correctness risk on the template path | owner of `upgrade/ai_native_loop/examples/` (Bobby or named) | none (real specs size by weight 1) | J06@8d3a4586 `47fa6db3161c3bd7` (flat), J06 `e6eb0ad7860e51a2` (weight 1) | test-only rewrite `unitWeight` |
 | F10b | Publish the unit of `signal_notional`; type an all-refused run | F10 (DX-342) | PRODUCER_DATA_GAP (non-blocking) | Research owner (Bobby or named) | none | J06@8d3a4586 `47fa6db3161c3bd7` | Hub readiness PARTIAL on a flat run |
 | C1 | Record refs on the profiles.read READ_RECEIPT | DX-362 (QE-T063) | OPTIONAL_ENHANCEMENT (contract field; visibility) | codex (AI Native contract) | none: QE-T063 is graded on the profile revision and the record count | QE-P12-retrieval-prior-evidence (S12-P12 run, `phase-reports/S12_P12.md` §2) | the card shows the profile revision and, since DX-362, the record count |
+| C2 | Bounded readiness answer that names its dependency | DX-368 (QE-T103, F18) | PLATFORM_DEFECT (operations proof) | codex (control-api platform) | QE-T103 health-dependency clause (FAIL) | `cell/ops_check.sh --db-pause` / `--db-stop` on `a4d0f0fc` (`receipts/ops-check/a4d0f0fc29b0-db-pause.txt`, `-db-stop.txt`) | the compose healthcheck times out on its own; status 503 already follows a stopped database |
 
 Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and stays with thanhvuong until the actor-resolver decision; the formula.v1 function list (`S12_P7_P8.md` §6, optional, impact none) is a codex question, not a protected-producer request.
 
@@ -262,3 +263,33 @@ Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and
 | Interim safety | the revision on the card equals GET /profiles, so the person can open 05 at that revision |
 | Continues | everything |
 | Missing | — |
+
+## C2 · codex: a bounded `/api/control/readyz` that names its dependency (QE-T103)
+
+```text
+Backend request
+- Endpoint/field cần: GET /api/control/readyz (apps/control-api/src/health/health.controller.ts) answers within a bound
+  (the pool query with a statement / connect timeout no longer than the probe interval, e.g. 2–3 s), and its 503 body
+  reaches the client as the controller writes it: {"status":"not_ready","dependencies":{"postgres":"unavailable"}}.
+- Lý do UI / ops: A2 QE-T103 asks for proof that health follows its dependency. On the cell the database paused (stalled)
+  leaves readyz unanswered after 20 s; stopped, it answers 503 within 5 s but the global error filter rewrites the body to
+  {"error":{"code":"REQUEST_REJECTED","message":"Invalid request."},"request_id":"unknown"}: a 503 that says "invalid
+  request" and names no dependency.
+- Ảnh hưởng hiện tại: QE-T103 FAIL for this clause (retention, ACL, metrics parts PASS); no AI Native route affected.
+- Đề xuất schema: none new; keep the controller's object for ServiceUnavailableException from /api/control/readyz (or
+  exempt the health controller from the filter) and add the bound. Re-check: bash cell/ops_check.sh --db-pause, --db-stop.
+```
+
+| Field | Content |
+|---|---|
+| Category · owner | PLATFORM_DEFECT (operations proof; no AI Native action blocked) · codex (control-api platform, outside this branch's scope guard) |
+| Head · cell · contract | `a4d0f0fc` on the cell; `health.controller.ts` `ready()` runs `pool.query("SELECT 1")` with no timeout; the app-wide error filter reshapes the 503 |
+| Protected path | outside the AI Native scope manifest (control-api platform) |
+| Expected | 503 within the bound naming `postgres: unavailable` while the database is stopped or stalled; 200 `ready` after |
+| Observed | stalled: no answer within 20 s; stopped: 503 in 5 s with `REQUEST_REJECTED` "Invalid request.", request_id `unknown`; 200 `ready` again once the database is back |
+| Repro (redacted) | on the cell: `bash cell/ops_check.sh --db-pause` (docker pause of the cell PostgreSQL for the probe) and `--db-stop` (docker stop / start) |
+| Receipts / logs | `receipts/ops-check/a4d0f0fc29b0-db-pause.txt`, `a4d0f0fc29b0-db-stop.txt` (owner-only, cell home) |
+| Core action / test blocked | QE-T103 health-dependency clause |
+| Interim safety | the compose healthcheck has its own timeout, so a stalled database still marks control-api unhealthy; nothing in AI Native reads readyz |
+| Continues | everything |
+
