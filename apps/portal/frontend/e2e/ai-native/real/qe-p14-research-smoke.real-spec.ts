@@ -25,7 +25,8 @@ const DELTA_ALPHA = "delta-rsi-polynomial-alpha";
 
 test.setTimeout(20 * 60_000);
 
-type Screen = { name: string; path: (run: string) => string; root: string };
+/* `alpha`: the screen lists every run of the alpha, so runs made between the passes (QE-J01 OFF and the specs between) add rows. */
+type Screen = { name: string; path: (run: string) => string; root: string; alpha?: true };
 const SCREENS: Screen[] = [
   { name: "New Run (setup)", path: () => "/research/quantbt/runs/new", root: "new-run" },
   { name: "Alpha Import", path: () => "/research/quantbt/alpha-import", root: "alpha-import" },
@@ -36,12 +37,12 @@ const SCREENS: Screen[] = [
   { name: "Search", path: (run) => `/research/quantbt/runs/${run}/search`, root: "search-detail" },
   { name: "Freeze", path: (run) => `/research/quantbt/runs/${run}/freeze`, root: "freeze-detail" },
   { name: "Replay", path: (run) => `/research/quantbt/runs/${run}/execute`, root: "execute-replay" },
-  { name: "Compare", path: () => `/research/quantbt/alphas/${DELTA_ALPHA}/compare`, root: "compare" },
-  { name: "Lineage", path: () => `/research/quantbt/alphas/${DELTA_ALPHA}/lineage`, root: "attempt-lineage" },
+  { name: "Compare", path: () => `/research/quantbt/alphas/${DELTA_ALPHA}/compare`, root: "compare", alpha: true },
+  { name: "Lineage", path: () => `/research/quantbt/alphas/${DELTA_ALPHA}/lineage`, root: "attempt-lineage", alpha: true },
 ];
 
 type Seen = { name: string; url: string; root_visible: boolean; reads: string[]; ai_native_calls: number; exact: string[]; page_errors: string[]; text_digest: string };
-type Observation = { flag: "ON" | "OFF"; reference_run: string; screens: Seen[] };
+type Observation = { flag: "ON" | "OFF"; reference_run: string; screens: Seen[]; alpha_runs?: number };
 
 const smokeDir = () => join(HOME, "receipts", cellIdentity().git_commit.slice(0, 12), "smoke");
 const smokeFile = (flag: string) => join(smokeDir(), `research-smoke-${flag}.json`);
@@ -106,13 +107,22 @@ test(`QE-P14-research-smoke-${FLAG}: manual Research screens with the AI Native 
 
   if (FLAG === "ON") {
     mkdirSync(smokeDir(), { recursive: true, mode: 0o700 });
-    writeFileSync(smokeFile("ON"), JSON.stringify({ flag: "ON", reference_run: run, screens } satisfies Observation, null, 1), { mode: 0o600 });
+    writeFileSync(smokeFile("ON"), JSON.stringify({ flag: "ON", reference_run: run, screens, alpha_runs: runs.length } satisfies Observation, null, 1), { mode: 0o600 });
     assertions.push(`reference run ${run} (newest COMPLETED ${DELTA_ALPHA} run); observation kept for the OFF pass (receipts/<commit>/smoke, owner-only)`);
   } else {
     for (const off of screens) {
       const on = reference!.screens.find((item) => item.name === off.name)!;
-      const same = on.root_visible === off.root_visible && JSON.stringify(on.reads) === JSON.stringify(off.reads) && JSON.stringify(on.exact) === JSON.stringify(off.exact);
-      assertions.push(`ON vs OFF · ${off.name}: root ${on.root_visible}/${off.root_visible}; reads ${JSON.stringify(on.reads) === JSON.stringify(off.reads) ? "identical" : `ON [${on.reads.join(", ")}] OFF [${off.reads.join(", ")}]`}; exact strings ${JSON.stringify(on.exact) === JSON.stringify(off.exact) ? `identical (${off.exact.length})` : "DIFFER"}; text ${on.text_digest}/${off.text_digest}; AI Native calls ${on.ai_native_calls}/${off.ai_native_calls}`);
+      const identical = JSON.stringify(on.exact) === JSON.stringify(off.exact);
+      /* An alpha-wide screen keeps every value the ON pass read; rows of runs made since may be added (S12-P14 closing run). */
+      const left = [...off.exact];
+      const kept = on.exact.every((value) => { const at = left.indexOf(value); if (at < 0) return false; left.splice(at, 1); return true; });
+      const alphaScreen = SCREENS.find((item) => item.name === off.name)?.alpha === true;
+      const exactOk = identical || (alphaScreen && kept);
+      const same = on.root_visible === off.root_visible && JSON.stringify(on.reads) === JSON.stringify(off.reads) && exactOk;
+      const exactWords = identical ? `identical (${off.exact.length})`
+        : alphaScreen ? `${kept ? "every ON value kept" : "ON values MISSING"} (ON ${on.exact.length} · OFF ${off.exact.length}; Delta runs ${reference!.alpha_runs ?? "not recorded"} → ${runs.length})`
+          : "DIFFER";
+      assertions.push(`ON vs OFF · ${off.name}: root ${on.root_visible}/${off.root_visible}; reads ${JSON.stringify(on.reads) === JSON.stringify(off.reads) ? "identical" : `ON [${on.reads.join(", ")}] OFF [${off.reads.join(", ")}]`}; exact strings ${exactWords}; text ${on.text_digest}/${off.text_digest}; AI Native calls ${on.ai_native_calls}/${off.ai_native_calls}`);
       expect.soft(same, `${off.name}: the same screen, reads and exact values with the flag ON and OFF`).toBe(true);
     }
     /* The Delta run QE-J01 OFF just made against the reference run made with the flag ON. */
@@ -140,7 +150,7 @@ test(`QE-P14-research-smoke-${FLAG}: manual Research screens with the AI Native 
     assertions, network: network.entries, canonical_run_refs: [run],
     persistence_assertion_refs: ["each screen opened by URL (a fresh read of the server)", FLAG === "OFF" ? "compared with the ON observation of the same commit" : "observation kept for the OFF pass"],
     expected_source_refs: ["the screens' own API reads (method, path, status)", "GET /quantbt/runs/{id}/evidence and /research/runs/{id}/progress (Delta ON vs OFF)", "GET /ai-native/sessions (200 ON / 404 OFF)"],
-    limitation: "a smoke of each manual screen (root, reads, exact strings), not every control on it; the flag is switched by recreating control-api with FEATURE_AI_NATIVE false, as QE-J01 OFF",
+    limitation: "a smoke of each manual screen (root, reads, exact strings), not every control on it; the alpha-wide screens (Compare, Lineage) list every run of the alpha, so the OFF pass must keep every ON value and may add rows of runs made since; the flag is switched by recreating control-api with FEATURE_AI_NATIVE false, as QE-J01 OFF",
   });
   await context.close();
 });
