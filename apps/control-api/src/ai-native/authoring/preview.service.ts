@@ -44,6 +44,7 @@ import { CONTROL_API_CONFIG } from "../../tokens";
 import { AiNativeError } from "../ai-native.error";
 import { AiNativeClock } from "../clock";
 import { sha256Digest } from "../context/canonical";
+import type { TaskKind } from "../session.store";
 import { newAiNativeId } from "../ids";
 import { AI_NATIVE_ANALYSIS_LIMITS, AI_NATIVE_PREVIEW_LABEL, type AiNativePreviewAxis, type AiNativePreviewMode } from "../session.contract";
 import { resolveFromRepository, AiNativeAnalysisWakeup } from "../analysis/analysis.ingest";
@@ -53,7 +54,7 @@ import {
   AI_NATIVE_PREVIEW_SUBJECT,
   type AiNativeAnalysisTransport,
 } from "../analysis/analysis.ports";
-import { AnalysisResourceUnavailable, DEFAULT_ANALYSIS_BUDGET } from "../analysis/analysis.service";
+import { AiNativeAnalysisService, AnalysisResourceUnavailable, DEFAULT_ANALYSIS_BUDGET } from "../analysis/analysis.service";
 import { TERMINAL_ANALYSIS_STATUSES, type AiNativeAnalysisTx, type AnalysisRow, type ArtifactManifestRow, type JobOutboxRow } from "../analysis/analysis.store";
 import { AiNativeAnalysisGovernor, latestStates } from "../analysis/governor.service";
 import { AiNativeMarketContextService } from "../analysis/market-context.service";
@@ -113,6 +114,8 @@ export interface PreviewActor {
 export interface PreviewOrigin {
   origin: "USER" | "AGENT" | "VALIDATION";
   taskId: string | null;
+  /* S12-P16 (F29): the task kind of an agent's preview, for the causal cutoff (absent → none). */
+  taskKind?: TaskKind | null;
 }
 
 /** 409 beyond the preview allowance; no approval interaction is opened (spec 02 §5 "approval none"). */
@@ -171,6 +174,8 @@ export class AiNativePreviewService {
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Inject(CONTROL_API_CONFIG) private readonly config: PreviewConfig,
     @Optional() @Inject(AiNativeAuthoringInvalidation) private readonly drafts: Pick<AiNativeAuthoringInvalidation, "invalidate"> | null = null,
+    /* S12-P16 (F29): the causal cutoff of a task's preview windows; absent → no check. */
+    @Optional() @Inject(AiNativeAnalysisService) private readonly cutoff: Pick<AiNativeAnalysisService, "assertCausalCutoff"> | null = null,
   ) {}
 
   enabled(): boolean {
@@ -230,6 +235,10 @@ export class AiNativePreviewService {
     }
     if (!this.transport.available()) {
       throw new AnalysisResourceUnavailable("No preview runner is configured in this deployment; nothing was queued.", 60_000);
+    }
+    // S12-P16 (F29): a preview's windows are bars: a causal task's preview stops at the cutoff like market.read_bars, before anything is read or queued.
+    for (const item of [request.window, request.second_window]) {
+      if (item) await this.cutoff?.assertCausalCutoff(actor, read.sessionId, origin.taskKind ?? null, read.binding, item.cursor_from, item.max_bars, null);
     }
     const window = await readPreviewWindow(this.market, read.binding, request.window);
     const second = request.second_window ? await readPreviewWindow(this.market, read.binding, request.second_window) : null;

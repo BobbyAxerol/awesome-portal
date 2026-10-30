@@ -226,7 +226,9 @@ describe("S11-E1 · the evidence cache on the evidence read path (C1 leftover, A
     await tools.execute("research.read_evidence", { run_id: RUN }, context({ taskKind: "AUTHORING" }));
     expect(inner.calls.at(-1)!.cache).toMatchObject({ causal: true });
     expect(evaluationScopeOfPlan({ evaluation_scope: { mode: "RETROSPECTIVE", scope_id: null, seq: 2, cutoff_rule: "T_OPEN_PLUS_INTERVAL_LE_CUTOFF", causal: false } }))
-      .toEqual({ mode: "RETROSPECTIVE", causal: false });
+      .toEqual({ mode: "RETROSPECTIVE", causal: false, cutoffUtcMs: null });
+    expect(evaluationScopeOfPlan({ evaluation_scope: { mode: "CAUSAL", scope_id: null, seq: 0, cutoff_rule: "T_OPEN_PLUS_INTERVAL_LE_CUTOFF", causal: true, cutoff_utc_ms: 1_700_000_000_000 } }))
+      .toEqual({ mode: "CAUSAL", causal: true, cutoffUtcMs: 1_700_000_000_000 }); // S12-P16 (F29)
     expect(evaluationScopeOfPlan({ evaluation_scope: { mode: "SIDEWAYS" } })).toBeNull();
     expect(evaluationScopeOfPlan(null)).toBeNull();
   });

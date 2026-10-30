@@ -76,7 +76,7 @@ export interface ToolExecutionContext {
   attemptId?: string;
   toolCallId?: string;
   /* S11-E1 (C1 leftover): the evaluation scope the attempt's plan recorded (S11-B4); absent → CAUSAL, causal by the task kind. */
-  evaluationScope?: { mode: EvaluationScopeMode; causal: boolean } | null;
+  evaluationScope?: { mode: EvaluationScopeMode; causal: boolean; cutoffUtcMs?: number | null } | null;
 }
 
 export interface ToolExecutionOutput {

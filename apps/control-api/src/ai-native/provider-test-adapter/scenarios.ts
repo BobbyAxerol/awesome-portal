@@ -254,6 +254,20 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       return close(input, `I read each lane on its own; I never join them. ${outcomeLine(input)}`);
     },
   },
+  {
+    // S12-P16 (QE-T067): the causal paths in one turn (send it as `authoring.request`); every verdict is the gateway's.
+    name: "causal_read", group: "READ_CONTEXT",
+    summary: "market.read_bars of the pinned (or named) binding `inside=` bars from its start, then `past=` bars, then profiles.read of the pinned alpha.",
+    step: (input) => {
+      const binding = input.args.binding ?? pinned(input, "MARKET");
+      const alpha = pinned(input, "ALPHA");
+      if (!binding) return close(input, "Nothing pinned to read.");
+      const bars = (name: string, fallback: number) => Math.min(2048, Math.max(1, Number.parseInt(input.args[name] ?? String(fallback), 10) || fallback));
+      const calls: Array<[string, Record<string, unknown>]> = [["market.read_bars", { binding_ref: binding, limit: bars("inside", 24) }],
+        ["market.read_bars", { binding_ref: binding, limit: bars("past", 96) }], ...(alpha ? [["profiles.read", { alpha_id: alpha }] as [string, Record<string, unknown>]] : [])];
+      return sequence(input, calls, () => `The cutoff decides each read. ${outcomeLine(input)}`);
+    },
+  },
   // ------------------------------------------------ DIAGNOSE
   {
     name: "diagnose", group: "DIAGNOSE",

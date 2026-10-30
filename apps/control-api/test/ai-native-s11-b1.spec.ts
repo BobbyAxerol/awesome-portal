@@ -177,7 +177,7 @@ function harness(options: { config?: Partial<Record<string, string>>; analyses?:
   const analyses = new AiNativeAnalysisService(analysisStore, sessions, market, governor, clock, cfg, wakeup, transport, fanout);
   const jobs = new AiNativePreviewJobs(store, market, clock);
   const outbox = new AiNativeAnalysisOutboxService(analysisStore, governor, market, transport, ingest, clock, cfg, new AiNativeAnalysisWakeup(), jobs);
-  const previews = new AiNativePreviewService(store, market, governor, wakeup, transport, clock, cfg, null);
+  const previews = new AiNativePreviewService(store, market, governor, wakeup, transport, clock, cfg, null, analyses);
   const imports = new FakeImports(clock);
   const validations = new AiNativeValidationService(store, imports as never, fakeResearch() as never, previews, clock, cfg, null);
   const registrations = new AiNativeRegistrationService(store, imports as never, fakeResearch() as never, clock, cfg, null);
@@ -372,6 +372,24 @@ describe("S11-B1 · BR-60 per-revision contract read, value sources and required
     const projected = await h.drafts.contract(actor, blank.draft_id, invalid.revision_id);
     expect(projected.declaration).toMatchObject({ state: "INVALID" });
     expect(projected.parameters).toEqual([]);
+  });
+
+  it("S12-P16 (F29): a causal task's preview past the binding cutoff is refused before anything is read or queued, both windows; inside it, a USER preview and a retrospective session run", async () => {
+    const h = harness({ config: { FEATURE_AI_NATIVE_CONTEXT_V1: "true" } });
+    const cutoff = START + 24 * 3_600_000;
+    const { binding } = await h.market.resolve(actor, { source_kind: "FIXTURE", symbol: "BTCUSDT", timeframe: "1h", range: { start_inclusive_utc_ms: START, end_exclusive_utc_ms: END },
+      cutoff_utc_ms: cutoff, idempotency_key: key() }, null);
+    const draft = await templateDraft(h);
+    const authoring = { origin: "AGENT" as const, taskId: null, taskKind: "AUTHORING" as const };
+    const request = (patch: Partial<authoringContract.AiNativePreviewCreateRequest> = {}) => previewRequest(draft.draft_id, draft.head.revision_id, binding.binding_ref, patch);
+    const queued = () => h.analysisStore.state.outbox.length;
+    const before = queued();
+    expect(await rejection(h.previews.create(actor, request(), authoring))).toMatchObject({ code: "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED", status: 409 });
+    expect(await rejection(h.previews.create(actor, request({ window: { cursor_from: null, max_bars: 24, lead_in_bars: 0 }, second_window: { cursor_from: null, max_bars: 48, lead_in_bars: 0 } }), authoring)))
+      .toMatchObject({ code: "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" });
+    expect(queued()).toBe(before);
+    await expect(h.previews.create(actor, request({ window: { cursor_from: null, max_bars: 24, lead_in_bars: 0 } }), authoring)).resolves.toMatchObject({ replayed: false });
+    await expect(h.previews.create(actor, request(), { origin: "USER", taskId: null })).resolves.toMatchObject({ replayed: false });
   });
 
   it("refuses a preview that misses a declared pin or moves a fixed one, typed, before anything is queued (route, E2 and the agent tool)", async () => {

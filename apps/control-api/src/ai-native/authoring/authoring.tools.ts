@@ -28,6 +28,7 @@
  */
 
 import { sha256Digest } from "../context/canonical";
+import { AiNativeCutoffRefused } from "../context/cutoff"; // S12-P16 (F29)
 import { AiNativeError } from "../ai-native.error";
 import type { AiNativePreviewReceiptCard, AiNativeReadReceipt } from "../session.contract";
 import { AI_NATIVE_PREVIEW_LABEL, AiNativePreviewReceiptCardSchema, AiNativeReadReceiptSchema } from "../session.contract";
@@ -74,6 +75,7 @@ function idempotencyKeyOf(context: ToolExecutionContext, tool: string): string {
 /** A typed service error becomes a typed tool failure with the same code; 403/404 keep their one neutral message. */
 function asToolFailure(error: unknown): never {
   if (error instanceof ToolOutcomeError) throw error;
+  if (error instanceof AiNativeCutoffRefused) throw new ToolRefusal(error.code, error.message.slice(0, 500)); // S12-P16 (F29): as market.read_bars
   if (error instanceof AiNativeError && (error.status < 500 || error.status === 503)) throw new ToolFailure(error.code, error.message.slice(0, 500));
   throw error;
 }
@@ -103,7 +105,7 @@ async function requestPreview(args: Record<string, unknown>, context: ToolExecut
   let replayed: boolean;
   try {
     const created = await previews.create(actorOf(context), { ...request, session_id: context.sessionId, idempotency_key: idempotencyKeyOf(context, "preview.request") },
-      { origin: "AGENT", taskId: context.taskId ?? null });
+      { origin: "AGENT", taskId: context.taskId ?? null, taskKind: context.taskKind ?? null });
     replayed = created.replayed;
     preview = await previews.awaitSettled(actorOf(context), created.preview.preview_id, PREVIEW_REQUEST_MAX_WAIT_MS, context.signal);
   } catch (error) {

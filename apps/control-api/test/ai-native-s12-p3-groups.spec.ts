@@ -176,6 +176,14 @@ describe("A2 §12.2 · Read context (scenarios read_context, read_evidence) · P
     expect(cards.at(-1)![2]).toMatchObject({ complete: true, continuation: null });
   });
 
+  it("S12-P16 (QE-T067): scenario causal_read reads inside, reads past, then reads the notes, and closes on the last outcome", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK", [{ ref_kind: "MARKET", ref: `mkt_${"a".repeat(20)}` }, { ref_kind: "ALPHA", ref: ALPHA }]);
+    const { receipt, events } = await turn(cell, A, session, "scenario:causal_read inside=12 past=48");
+    expect(tools(events).map((read) => read.name)).toEqual(["market.read_bars", "market.read_bars", "profiles.read"]);
+    expect(attempt(cell, receipt.attempt.attempt_id).status).toBe("COMPLETED");
+  });
+
   it("S12-P15 (QE-T089): scenario read_lanes reads each lane on its own; a continuation of one lane is refused in the other", async () => {
     const cell = await boot();
     const session = await cell.openSession(A, "ASK", [{ ref_kind: "RUN", ref: RUN }, { ref_kind: "ALPHA", ref: ALPHA }]);

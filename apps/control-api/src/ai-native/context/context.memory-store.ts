@@ -63,6 +63,8 @@ export function contextMemoryStatements(sessions: SessionMemoryStore): AiNativeC
     return newestFirst(s().checkpoints.filter((row) => row.kind === "COMPACTION" && tasks.has(row.task_id)));
   };
   return {
+    marketCutoffs: async (workspaceId, bindingRefs) => clone((s().market_cutoffs ?? []).filter((row) => row.workspace_id === workspaceId && bindingRefs.includes(row.binding_ref))
+      .map(({ binding_ref, cutoff_utc_ms }) => ({ binding_ref, cutoff_utc_ms }))),
     latestCompaction: async (sessionId) => clone(compactions(sessionId)[0] ?? null),
     compactionsOf: async (sessionId, before, limit) => clone(compactions(sessionId)
       .filter((row) => !before || row.created_at < before.createdAt || (row.created_at === before.createdAt && row.checkpoint_id < before.checkpointId))

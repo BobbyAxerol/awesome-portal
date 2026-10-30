@@ -23,6 +23,7 @@
  */
 
 import { AiNativeError } from "../ai-native.error";
+import { causalAdmission } from "../context/context-ledger"; // S12-P16 (F29)
 import { writeBoundedSections, type ToolReaderResolver, type ToolRegistryEntry } from "../gateway/tool-registry";
 // Used inside functions only (tools.ts → tool-registry.ts → this file → tools.ts, the read-tools-N pattern).
 import { ToolFailure, ToolOutcomeError, ToolRefusal, type ToolExecutionContext, type ToolExecutionOutput } from "../gateway/tools";
@@ -56,6 +57,7 @@ export const MEMORY_NEVER_TOOLS = Object.freeze([
 
 const UNAVAILABLE_MESSAGE = "The memory service is not available here; nothing was read or saved.";
 const NOT_ENABLED_MESSAGE = "The readout and agent proposals are not enabled in this deployment; nothing was read or saved.";
+const PROFILE_CUTOFF_REFUSED_MESSAGE = "Profile records have no data time, so a causal task under a market cutoff does not read them; nothing was read. Switch the session to retrospective to read them.";
 
 function services(readers: ToolReaderResolver): AiNativeMemoryToolServices {
   const bound = readers.get<AiNativeMemoryToolServices>(AI_NATIVE_MEMORY_TOOL_SERVICES);
@@ -143,6 +145,12 @@ async function proposeDecision(args: Record<string, unknown>, context: ToolExecu
 async function readProfile(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const { profiles } = services(readers);
   const request = args as ProfilesReadArguments;
+  // S12-P16 (F29): the records are notes without a data time: under a bound cutoff the one causal rule refuses them before anything is read.
+  const scope = context.evaluationScope;
+  if (scope && !causalAdmission({ kind: "NOTE", ref: `profile:${request.alpha_id}`, data_through_utc_ms: null, ids_only: false },
+    { mode: scope.mode, causalTask: scope.causal, cutoffUtcMs: scope.cutoffUtcMs ?? null }).admitted) {
+    throw new ToolRefusal("AI_NATIVE_ANALYSIS_CUTOFF_REFUSED", PROFILE_CUTOFF_REFUSED_MESSAGE);
+  }
   let read: Awaited<ReturnType<AiNativeProfileService["readForTool"]>>;
   try {
     read = await profiles.readForTool({ actorUserId: context.actorUserId }, context.workspaceId, request.alpha_id);

@@ -114,6 +114,22 @@ export function causalCutoffRefusal(input: CutoffCheckInput): CutoffRefusalFacts
   };
 }
 
+/**
+ * S12-P16 (F29): the cutoff a task's context answers to: the earliest bound
+ * cutoff of its pinned MARKET bindings, null when none binds one. A pinned
+ * binding that cannot be read counts as cutoff 0 (fail closed, as the label
+ * gate of the analysis ingest does).
+ */
+export function pinnedCutoffUtcMs(marketRefs: readonly string[], rows: ReadonlyArray<{ binding_ref: string; cutoff_utc_ms: number | null }>): number | null {
+  let earliest: number | null = null;
+  for (const ref of marketRefs) {
+    const row = rows.find((item) => item.binding_ref === ref);
+    const cutoff = row ? row.cutoff_utc_ms : 0;
+    if (cutoff !== null && (earliest === null || cutoff < earliest)) earliest = cutoff;
+  }
+  return earliest;
+}
+
 /** The bar window a scan or page asks for: [start, min(range end, start + bars × interval)). */
 export function requestedWindow(range: { start_inclusive_utc_ms: number; end_exclusive_utc_ms: number }, intervalMs: number, startUtcMs: number, bars: number): { start: number; end: number } {
   return { start: startUtcMs, end: Math.min(range.end_exclusive_utc_ms, startUtcMs + bars * intervalMs) };

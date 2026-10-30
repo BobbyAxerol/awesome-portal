@@ -88,10 +88,10 @@ export function hubDataThroughUtcMs(hub: ResearchEvidenceHubResponse): number | 
 }
 
 /** The evaluation scope an attempt's plan recorded (`context_plan.evaluation_scope`, S11-B4); null when absent or malformed. */
-export function evaluationScopeOfPlan(contextPlan: unknown): { mode: EvaluationScopeMode; causal: boolean } | null {
-  const scope = (contextPlan as { evaluation_scope?: { mode?: unknown; causal?: unknown } } | null)?.evaluation_scope;
+export function evaluationScopeOfPlan(contextPlan: unknown): { mode: EvaluationScopeMode; causal: boolean; cutoffUtcMs: number | null } | null {
+  const scope = (contextPlan as { evaluation_scope?: { mode?: unknown; causal?: unknown; cutoff_utc_ms?: unknown } } | null)?.evaluation_scope;
   if (!scope || (scope.mode !== "CAUSAL" && scope.mode !== "RETROSPECTIVE") || typeof scope.causal !== "boolean") return null;
-  return { mode: scope.mode, causal: scope.causal };
+  return { mode: scope.mode, causal: scope.causal, cutoffUtcMs: typeof scope.cutoff_utc_ms === "number" ? scope.cutoff_utc_ms : null }; // S12-P16 (F29)
 }
 
 export class CachedEvidenceReader implements AiNativeEvidenceReader {

@@ -54,7 +54,7 @@ import { exposureFactsOf, exposurePurposeOf, type ExposurePurpose } from "../pro
 import type { AiNativeContextRef, AiNativeProfileRefTarget, AiNativeReadGroup } from "../session.contract";
 // S11-B4 (BR-85, BR-112)
 import { scopeIn } from "../branches/branches.read";
-import { AI_NATIVE_CUTOFF_RULE, CAUSAL_TASK_KINDS } from "./cutoff";
+import { AI_NATIVE_CUTOFF_RULE, CAUSAL_TASK_KINDS, pinnedCutoffUtcMs } from "./cutoff";
 // S11-C1 (A: §4.3-§4.5, F15-02, F15-03)
 import { AI_NATIVE_CONTEXT_BUDGET_TOKENS, alphaSwitched, contextLedger } from "./context-ledger";
 import { composePacks } from "./packs/loader";
@@ -233,8 +233,12 @@ export class AiNativeContextPlanner {
     // S11-C1 (F15-02, F15-03): read before the packs (the scope selects a scope pack) and before compaction (a branch child inherits its parent's).
     const branch = unit.session.branchOfSession ? await unit.session.branchOfSession(session.session_id) : null;
     const scope = await scopeIn(unit.session, session.session_id);
+    // S12-P16 (F29): the cutoff of the pinned MARKET bindings; a causal task's notes, items and note-reading tools answer to it (recorded with the plan only when bound).
+    const marketRefs = context.pinned_refs.filter((pin) => pin.ref_kind === "MARKET").map((pin) => pin.ref);
+    const cutoffUtcMs = unit.context?.marketCutoffs && marketRefs.length > 0 ? pinnedCutoffUtcMs(marketRefs, await unit.context.marketCutoffs(workspaceId, marketRefs)) : null;
     const evaluationScope = CAUSAL_TASK_KINDS.has(input.taskKind) || scope.mode === "RETROSPECTIVE"
-      ? { mode: scope.mode, scope_id: scope.scope_id, seq: scope.seq, cutoff_rule: AI_NATIVE_CUTOFF_RULE, causal: CAUSAL_TASK_KINDS.has(input.taskKind) && scope.mode === "CAUSAL" }
+      ? { mode: scope.mode, scope_id: scope.scope_id, seq: scope.seq, cutoff_rule: AI_NATIVE_CUTOFF_RULE, causal: CAUSAL_TASK_KINDS.has(input.taskKind) && scope.mode === "CAUSAL",
+        ...(cutoffUtcMs !== null ? { cutoff_utc_ms: cutoffUtcMs } : {}) }
       : null;
     const route = runtimeRouteOf(context.pinned_refs);
     const packs = selectPacks({ contextV1: true, taskKind: input.taskKind, route, hasOutcomeUnknownCommand, evaluationScope: scope.mode /* S11-C1 (F15-02) */ });
@@ -335,13 +339,13 @@ export class AiNativeContextPlanner {
 
     // S11-E1 (C1 leftover, A: §4.4): the task's context items, admitted by the one causal rule, labelled UNTRUSTED_DATA, ids only in V1.
     const contextItems = admitContextItems(attachmentItems(input.attachments, context.pinned_refs),
-      { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs: null });
+      { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs });
 
     // S11-K1 (A: §4.3, R3): the versioned alpha / branch context (brief, approved core, accepted decisions, open hypotheses, branch, scope).
     const alphaContext = await readAlphaContext(unit, {
       session: { session_id: session.session_id, workspace_id: workspaceId, owner_user_id: session.owner_user_id },
       pins: context.pinned_refs, manifest: context.manifest, scope, branch,
-      causal: { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs: null },
+      causal: { mode: scope.mode, causalTask: CAUSAL_TASK_KINDS.has(input.taskKind), cutoffUtcMs },
       profileEnabled: this.config.FEATURE_AI_NATIVE_READOUT === "true",
     });
     // S12-P2A (QF-SH-07): the person's STEER notes not yet delivered, as user guidance in the current task block.

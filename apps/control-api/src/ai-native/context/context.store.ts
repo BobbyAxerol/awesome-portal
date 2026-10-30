@@ -33,6 +33,8 @@ export interface AttemptPlanRow {
 }
 
 export interface AiNativeContextTx {
+  /** S12-P16 (F29): the bound cutoff of each named MARKET binding of the workspace (a binding not listed is not readable). */
+  marketCutoffs?(workspaceId: string, bindingRefs: readonly string[]): Promise<Array<{ binding_ref: string; cutoff_utc_ms: number | null }>>;
   /** The newest COMPACTION checkpoint of any task of the session, or null. */
   latestCompaction(sessionId: string): Promise<CheckpointRow | null>;
   /** COMPACTION checkpoints of the session, newest first, strictly after `before`. */

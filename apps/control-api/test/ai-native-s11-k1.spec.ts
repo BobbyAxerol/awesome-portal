@@ -31,6 +31,7 @@ import { ALPHA_CONTEXT_REF_PREFIX, alphaContextBlock, alphaContextOfPlan, readAl
 import { ANX01_BUDGET_REF, budgetAuthorityOf, budgetRefOf, resolveBudgetRef } from "../src/ai-native/context/budget-ref";
 import { AiNativeContextMemoryStore } from "../src/ai-native/context/context.memory-store";
 import type { ContextLedger } from "../src/ai-native/context/context-ledger";
+import type { ToolExecutionContext } from "../src/ai-native/gateway/tools";
 import { AiNativeContextPlanner } from "../src/ai-native/context/context-planner";
 import { contextEvidence, diagnose, diagnoseHypothesis } from "../src/ai-native/context/diagnose";
 import { AI_NATIVE_EVIDENCE_CACHE_LIMITS, CachedEvidenceReader, hubVersionOf, reusableHub } from "../src/ai-native/context/evidence-cache-reader";
@@ -555,6 +556,54 @@ describe("S11-K1 · R3 the versioned alpha / branch context block (A: §4.3, §4
     const noProfile = (await read({ mode: "CAUSAL", causalTask: false, cutoffUtcMs: null }, false))!;
     expect(noProfile.payload.alphas).toEqual([]);
     expect(noProfile.payload.brief).toMatchObject({ question: "q" });
+  });
+
+  it("S12-P16 (F29): the plan binds the earliest cutoff of the pinned MARKET bindings; a causal task's notes go, ids stay; other kinds and an unbound pin are untouched", async () => {
+    const h = harness();
+    await seedCore(h);
+    const early = `mkt_${"b".repeat(20)}`;
+    const late = `mkt_${"c".repeat(20)}`;
+    const open = `mkt_${"d".repeat(20)}`;
+    const missing = `mkt_${"e".repeat(20)}`;
+    h.store.state.market_cutoffs = [{ workspace_id: WS, binding_ref: early, cutoff_utc_ms: 1_700_000_000_000 }, { workspace_id: WS, binding_ref: late, cutoff_utc_ms: 1_800_000_000_000 },
+      { workspace_id: WS, binding_ref: open, cutoff_utc_ms: null }, { workspace_id: "ws_other", binding_ref: missing, cutoff_utc_ms: 1_900_000_000_000 }];
+    const pins = (...refs: string[]): AiNativeContextRef[] => [{ ref_kind: "ALPHA", ref: ALPHA }, ...refs.map((ref) => ({ ref_kind: "MARKET" as const, ref }))];
+    const plan = async (sessionPins: AiNativeContextRef[], taskKind: TaskKind) => {
+      const sessionId = await h.session(sessionPins);
+      await h.brief(sessionId, { question: "q" });
+      const { extra } = (await h.prepare(sessionId, taskKind)).precompiled;
+      return { payload: alphaContextOfPlan(extra)!, scope: extra.evaluation_scope as { cutoff_utc_ms?: number } | undefined,
+        exclusions: (extra.context_ledger as ContextLedger).exclusions.filter((row) => row.source === "ITEM").map((row) => row.reason) };
+    };
+    const bound = await plan(pins(late, early, open), "AUTHORING");
+    expect(bound.scope?.cutoff_utc_ms).toBe(1_700_000_000_000);
+    expect(bound.payload.brief).toMatchObject({ text: "NOT_ADMITTED", question: null });
+    expect(bound.payload.alphas[0]!.core.core_idea).toMatchObject({ text: null });
+    expect(bound.exclusions).toEqual(["CUTOFF_UNKNOWN", "CUTOFF_UNKNOWN", "CUTOFF_UNKNOWN"]);
+    // ANALYSIS is not a causal kind; a binding without a cutoff binds nothing; no MARKET pin plans byte for byte what it did.
+    expect((await plan(pins(early), "ANALYSIS")).payload.brief).toMatchObject({ text: "ADMITTED", question: "q" });
+    const unbound = await plan(pins(open), "AUTHORING");
+    expect(unbound.payload.brief).toMatchObject({ text: "ADMITTED", question: "q" });
+    expect(unbound.scope).not.toHaveProperty("cutoff_utc_ms");
+    expect((await plan(pins(), "AUTHORING")).scope).not.toHaveProperty("cutoff_utc_ms");
+    // A pinned binding this workspace cannot read is a cutoff of 0, never an open one (fail closed).
+    const unreadable = await plan(pins(open, missing), "AUTHORING");
+    expect(unreadable.scope?.cutoff_utc_ms).toBe(0);
+    expect(unreadable.payload.brief).toMatchObject({ text: "NOT_ADMITTED", question: null });
+  });
+
+  it("S12-P16 (F29): profiles.read under a bound cutoff is a typed DENIED refusal in a causal task; a retrospective scope, an open binding and other kinds still read", async () => {
+    const h = harness();
+    await seedCore(h);
+    const context = (scope: ToolExecutionContext["evaluationScope"]): ToolExecutionContext => ({ contextRevision: 1, manifest: {} as never, pinnedRefs: [{ ref_kind: "ALPHA", ref: ALPHA }],
+      actorUserId: USER.actorUserId, workspaceId: WS, nowUtcMs: Date.now(), sessionId: `ses_${"a".repeat(20)}`, attemptId: "att_abcdefghijklmnopqrst", toolCallId: `tc_${h.key("t")}`,
+      taskKind: "AUTHORING", evaluationScope: scope });
+    await expect(h.tools.execute("profiles.read", { alpha_id: ALPHA }, context({ mode: "CAUSAL", causal: true, cutoffUtcMs: 1_700_000_000_000 })))
+      .rejects.toMatchObject({ outcome: "DENIED", failureCode: "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" });
+    for (const scope of [{ mode: "RETROSPECTIVE" as const, causal: false, cutoffUtcMs: 1_700_000_000_000 }, { mode: "CAUSAL" as const, causal: true, cutoffUtcMs: null },
+      { mode: "CAUSAL" as const, causal: false, cutoffUtcMs: 1_700_000_000_000 }, null]) {
+      expect((await h.tools.execute("profiles.read", { alpha_id: ALPHA }, context(scope))).summary).toContain("Read the profile of");
+    }
   });
 
   it("a branch child carries its branch and reads the same open hypotheses (inherited, nothing reset)", async () => {

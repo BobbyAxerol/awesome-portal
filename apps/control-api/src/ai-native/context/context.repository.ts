@@ -63,6 +63,9 @@ export function contextStatements(client: PoolClient): AiNativeContextTx {
   const COMPACTIONS = `SELECT c.* FROM ai_native.checkpoints c JOIN ai_native.tasks t ON t.task_id = c.task_id
     WHERE t.session_id = $1 AND c.kind = 'COMPACTION'`;
   return {
+    marketCutoffs: async (workspaceId, bindingRefs) => (bindingRefs.length === 0 ? [] : await many(
+      `SELECT binding_ref, body->>'cutoff_utc_ms' AS cutoff_utc_ms FROM ai_native.market_bindings WHERE workspace_id = $1 AND binding_ref = ANY($2::text[])`,
+      [workspaceId, [...bindingRefs]])).map((row) => ({ binding_ref: String(row.binding_ref), cutoff_utc_ms: row.cutoff_utc_ms === null ? null : Number(row.cutoff_utc_ms) })),
     latestCompaction: async (sessionId) => {
       const [row] = await many(`${COMPACTIONS} ORDER BY c.created_at DESC, c.checkpoint_id DESC LIMIT 1`, [sessionId]);
       return row ? checkpointFromDb(row) : null;

@@ -64,6 +64,8 @@ interface MemoryState {
   /** S11-B4 research branches and evaluation scope revisions (append-only, migration 161). */
   branches?: BranchRow[];
   evaluation_scopes?: EvaluationScopeRow[];
+  /* S12-P16 (F29): the MARKET binding cutoffs the context statements read (the bindings themselves live in the analysis store). */
+  market_cutoffs?: Array<{ workspace_id: string; binding_ref: string; cutoff_utc_ms: number | null }>;
   /** S11-F1 session brief revisions (append-only, migration 167). */
   brief_revisions?: BriefRevisionRow[];
   /** S12-P2A STEER notes (migration 171: only the two delivery columns move, once). */
