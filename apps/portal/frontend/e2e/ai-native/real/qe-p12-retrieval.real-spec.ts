@@ -141,8 +141,18 @@ test("QE-P12-retrieval-prior-evidence: a new session's agent reads retrieve the 
   await expect(cta).toHaveText("Approve & run", { timeout: 60_000 });
   await cta.click();
   const runCell = page.locator("[data-result='run_id'] .v");
-  await expect(runCell).toHaveText(/^rrun_[0-9a-f]{32}$/, { timeout: 15 * 60_000 });
+  /* A probe deferred by pacing behind another spec's run of this actor is not sent by itself (DX-171): the person presses
+     Retry dispatch once that run has ended. Not under test here (QE-P12-pacing-reason owns it); counted in the receipt. */
+  const retry = page.getByRole("button", { name: "Retry dispatch" });
+  let retries = 0;
+  const until = Date.now() + 15 * 60_000;
+  while (!/^rrun_[0-9a-f]{32}$/.test(((await runCell.textContent().catch(() => "")) ?? "").trim()) && Date.now() < until) {
+    if (await retry.isEnabled().catch(() => false)) { await page.waitForTimeout(20_000); await retry.click().catch(() => undefined); retries += 1; }
+    await page.waitForTimeout(5_000);
+  }
+  await expect(runCell).toHaveText(/^rrun_[0-9a-f]{32}$/, { timeout: 30_000 });
   const runId = (await runCell.textContent())!.trim();
+  if (retries > 0) assertions.push(`setup (not under test): the probe waited on pacing behind another run of this actor; Retry dispatch pressed ${retries} time(s)`);
   await expect.poll(async () => (await (await context.request.get(`/api/v1/research/runs/${runId}/progress`)).json()).current?.effective_status ?? "", { timeout: 20 * 60_000, intervals: [5_000] }).toBe("COMPLETED");
   assertions.push(`04 Approve & run → ${runId} admitted and COMPLETED (research progress)`);
 

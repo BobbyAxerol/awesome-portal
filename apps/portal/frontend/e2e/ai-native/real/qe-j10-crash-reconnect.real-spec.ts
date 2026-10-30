@@ -44,6 +44,13 @@ async function patchContext(context: BrowserContext, sessionId: string, body: { 
 }
 
 async function send(page: Page, text: string) {
+  /* S12-P14: the reply row can draw while the server still holds the task (a send then is a typed 409 TASK_BUSY, seen once
+     on the closing run); wait until the session's task axis has settled, as the other session specs do. */
+  const session = /\/s\/(ses_[a-z2-7]{20})/.exec(page.url())?.[1];
+  if (session) {
+    await expect.poll(async () => (await (await page.context().request.get(`${API}/sessions/${session}/snapshot`)).json()).axes.task, { timeout: 300_000, intervals: [1_000] })
+      .toMatch(/^(IDLE|COMPLETED|FAILED|STOPPED|WAITING_INPUT)$/);
+  }
   await page.getByRole("textbox", { name: "Message" }).fill(text);
   const posted = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/sessions(\/[^/]+\/messages)?$/.test(new URL(r.url()).pathname));
   await page.getByRole("button", { name: "Send", exact: true }).click();
