@@ -76,6 +76,17 @@ Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://l
 | Artifact volume owned by `node` (DX-331) | the image creates `/var/lib/ai-native` as `node`; a named volume takes that owner only when first created | a cell created before DX-331: `cell.sh compose stop control-api`, `cell.sh compose rm -f control-api`, `docker volume rm ai-native-cell_ai-native-artifacts`, `cell.sh up` (the volume is empty until an analysis succeeds) |
 | Analysis / preview: `cell.sh worker local` runs them in the control-api container (`FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER`), `cell.sh worker separate` in the `ai-native-worker` service (DX-357) | the local runner is the config's dev / test-cell runner; the separate worker is the file staging transport with its own container | separate mode, probed with `worker_sandbox_probe.py` on `d2929169` and `5efe9df5` (QE-T077): non-root, no network (only `lo`, TCP / DNS refused), read-only root, CapEff 0, NoNewPrivs; inside `analysis_v1` memory, fork (audit guard and, without the guard, `RLIMIT_NPROC`), descriptors, file size, writes outside the job, egress, spawn and CPU (`RLIMIT_CPU`, SIGXCPU) are all stopped; on `5efe9df5` the worker's transport loop also killed a SIGTERM-ignoring child at wall + grace (S12-P13). The worker container itself (PID 1) does not act on SIGTERM, so `docker stop` waits the 10 s grace; no AppArmor; local mode keeps no container boundary |
 
+## Load envelope (BR-111, DX-378)
+
+Approved for this cell under Vuong's delegation of the S12-P15 decisions; written before any load ran, never tuned after. Bobby may withdraw it; no product setting depends on it.
+
+| Lane | Envelope | SLOs (fail = the run fails) |
+|---|---|---|
+| DB (`apps/control-api/test/ai-native-load.db.spec.ts`, opt-in `AI_NATIVE_LOAD_DB_ENVELOPE=BR-111`) | Q-18: ≤ 20 sessions, ≤ 2 Python workers, ≤ 15 min, the test database only (its own disposable database, dropped after), no port | the nine DX-267 invariants; no error that is not a typed shed; every typed 503 "saturated; retry shortly" served on a client retry and counted (DX-377) |
+| Cell (`qe-p15-load.real-spec.ts`) | three actors, 10 sessions (admin 4, researcher 4, outsider 2), 3 scripted turns each (TEST_ADAPTER); 6 FORMULA analyses (2 per actor) into the governor (`AI_NATIVE_ANALYSIS_MAX_ACTIVE` 1) with one cancel; 2 built-in Delta runs at once | 0 failed turns; turn completion p95 ≤ 20 s; every analysis terminal ≤ 6 min, the cancelled one CANCELLED ≤ 15 s after its cancel; each actor's first analysis starts before any actor's second ends; no 5xx; both runs COMPLETED; analysis worker below its memory limit; 0 non-terminal attempts and 0 lock waits at the end |
+
+Measured and kept raw in the receipt: turn latency per actor, analysis queue wait and run time, cancel latency, `docker stats` every 2 s (CPU %, memory per container), PostgreSQL connections and lock waits, run time of the heavy jobs. CPU quotas stay NOT_ENFORCED (see Limits), so CPU numbers are observations, not limits. The shared capacity of manual and AI work is Research's (R4, BR-12 / BR-74); the cell lane measures only the aggregate the two make together.
+
 ## Teardown
 
 `bash $CELL/cell.sh teardown` removes only the `ai-native-cell` containers and volumes. The snapshot directory and `~/.config/ai-native-cell` are removed by hand.

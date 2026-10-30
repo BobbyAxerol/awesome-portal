@@ -152,7 +152,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | File | Author | Content | Check |
 |---|---|---|---|
 | `patches/s9-over-7fa9910b.patch` | Opus 5.5 (S9-L1, S9-Q2, S9-A1, S9-F12-B, S9-F12-A, S9-D1, lead DX-285…290) | 75 files over `7fa9910b`, +10488 −104; sha256-16 `156a1f3a9093079f` | scope guard 75 rows PASS |
-| control-api `test/ai-native-load.*` | S9-L1 | in-process load harness, profiles, 9 invariants | Mac 24 runs PASS · fixture; test-DB load NOT_RUN · BR-111 |
+| control-api `test/ai-native-load.*` | S9-L1 | in-process load harness, profiles, 9 invariants | Mac 24 runs PASS · fixture; test-DB load 8 of 8 on the server (S12-P15, DX-376…378) |
 | control-api `test/ai-native-{flag-off,upgrade}*` | S9-Q2 | flag-off / rollback, migration fresh + 154 → 156 | server test DB 19 passed |
 | frontend `e2e/ai-native/**`, `__tests__/unknownEnum.test.tsx` | S9-A1 (+ lead DX-286) | Playwright lane, system Chrome over a pipe | strict 71 / 71 |
 | control-api `context/reader-ref-access.ts`, `gateway/turn-worker.ts`, profile / contract / error hunks | S9-F12-B | BR-29, BR-32, F5-36, BR-58, F12-L1-01 | server DB lane 848 passed |
@@ -204,6 +204,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `phase-reports/S12_P12.md` | P12 (DX-359…363): six real spec files (worker limits, concurrent manual job, retrieval of prior evidence, long source and pacing, runner restart, question expiry), migration 181 (staged artifacts READY), three FE fixes, `cell.sh ttl`; receipts on 5efe9df5; registers re-graded |
 | `phase-reports/S12_P13.md` | P13 (DX-364…370): eleven real spec files (effective flags per actor, analysis cancel, worker stop / kill, ops metrics, 02 dock, provider OFF, p13a / p13b / p13c rows), the hard wall kill probe, BR-110 step 4.4, retention / ACL / readiness checks, three FE fixes, `cell.sh adapter off`; receipts on a4d0f0fc; registers re-graded |
 | `phase-reports/S12_P14.md` | P14 (DX-371…374): worker result admission, owner-only artifact directories, checkpoint records re-read, `read_history` scenario; six real spec files (worker result, finalize crash, history paging, checkpoint records, manual OFF / ON smoke) and J05 review recovery; New Run registry paging found (Research FE, request C3); closing run on fresh volumes of 9e9b66fc; registers re-graded |
+| `phase-reports/S12_P15.md` | P15 (DX-375…381): the race of two approvals of one actor fixed (F28, found by the first run of the DB load lane), load envelope approved under delegation with SLOs fixed before the runs, `read_lanes` scenario, eight real spec files (gateway lanes, report read-only, dispatch 5xx, field manifest, additive fields, load, quality / cost, dataset metadata), closing run on fresh volumes of `f73fdb09` |
 | `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b in the A2 §5.2 form (QE-T107) |
 | `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16), the A2 Pass line per journey, findings F1–F12, fault matrix, walk-through |
 

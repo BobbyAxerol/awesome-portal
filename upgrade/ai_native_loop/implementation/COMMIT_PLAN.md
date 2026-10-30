@@ -344,8 +344,13 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-51 | `9c4d2dcdcdcc6cbe857ff8d8dbb8fb768db327b1` | `test(ai-native): S12-P14 — real specs for worker result, finalize crash, history paging, checkpoint records, manual OFF/ON smoke, review recovery` (the review-recovery checks landed inside `qe-j05-agent-actions.real-spec.ts`; no separate review-recovery file is in the commit) |
 | S12-52 | `9e9b66fcdfe83a6cea2545064e50445745ed4ce4` | `test(ai-native): S12-P14 — two real specs wait as the person would (closing run)` (DX-374) |
 | S12-53 | `5048d5fa60eed5c5b39a213311b558088ae5dc24` | `test(ai-native): S12-P14 — the research smoke compares alpha-wide screens by kept values` (DX-374) |
-| S12-54 | this commit (P14 docs) | `docs(ai-native): S12-P14 registers re-graded on the 9e9b66fc receipts (DX-371…374)` |
+| S12-54 | `184c3d3a081b832835ce7970a95eae5356b06b38` | `docs(ai-native): S12-P14 registers re-graded on the 9e9b66fc receipts (DX-371…374)` |
+| S12-55 | `e98d7a5deecb2afe065cc1a1ec63ab733b4281c4` | `feat(ai-native): S12-P15 — test adapter reads each lane on its own` (DX-381) |
+| S12-56 | `144488494b7a80d4eebad8ff16bc3d1fc5e6caf8` | `fix(ai-native): S12-P15 F28 — one active AI run per actor holds under concurrent approvals on PostgreSQL` (DX-376, DX-377) |
+| S12-57 | `f73fdb09cf72bbd9cb4adf9e65d4c9b7f1af4621` | `test(ai-native): S12-P15 real specs — gateway lanes, report read-only, dispatch 5xx, field manifest, additive fields, load, quality / cost` |
+| S12-58 | this commit series | `test(ai-native): S12-P15 — dataset metadata real spec (QE-T005 metadata half)` |
+| S12-59 | this commit (P15 docs) | `docs(ai-native): S12-P15 registers re-graded on the f73fdb09 receipts (DX-375…381)` |
 
-Code head of the tested cell: `9e9b66fcdfe83a6cea2545064e50445745ed4ce4` (S12-52; product code equal to S12-51 `9c4d2dcd`, two real specs differ). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags; DX-374), analysis in the separate worker. The first closing run on `9c4d2dcd` over the accumulated cell is kept as the record of DX-374. S12-53 changes the research smoke's comparison of alpha-wide screens (its OFF pass ran again on the 9e9b66fc images); S12-54 is docs only. Receipts on `247c5f18` (S12-21), `fa03cb8b` (S12-24), `8d3a4586` (S12-27), `e2ef9889` (S12-29), `45b95065` (S12-30), `d2929169`, `d1113d4a` (S12-39), `5efe9df5` (S12-43) and `a4d0f0fc` (S12-46) are superseded, except where a register row names one.
+Code head of the tested cell: `f73fdb09cf72bbd9cb4adf9e65d4c9b7f1af4621` (S12-57). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; `qe-p15-dataset-metadata` (S12-58) ran after it on the same images. The record of the P14 closing runs is in `phase-reports/S12_P14.md` §3.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

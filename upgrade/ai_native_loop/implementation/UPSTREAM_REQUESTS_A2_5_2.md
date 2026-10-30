@@ -39,6 +39,7 @@ This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md
 | C1 | Record refs on the profiles.read READ_RECEIPT | DX-362 (QE-T063) | OPTIONAL_ENHANCEMENT (contract field; visibility) | codex (AI Native contract) | none: QE-T063 is graded on the profile revision and the record count | QE-P12-retrieval-prior-evidence (S12-P12 run, `phase-reports/S12_P12.md` §2) | the card shows the profile revision and, since DX-362, the record count |
 | C2 | Bounded readiness answer that names its dependency | DX-368 (QE-T103, F18) | PLATFORM_DEFECT (operations proof) | codex (control-api platform) | QE-T103 health-dependency clause (FAIL) | `cell/ops_check.sh --db-pause` / `--db-stop` on `a4d0f0fc` (`receipts/ops-check/a4d0f0fc29b0-db-pause.txt`, `-db-stop.txt`) | the compose healthcheck times out on its own; status 503 already follows a stopped database |
 | C3 | New Run lists every registry page | DX-374 (S12-P14 closing run) | PLATFORM_DEFECT (Research frontend; a built-in alpha disappears from New Run once a workspace holds more than 200 registered versions) | Research frontend owner (Bobby or named) | QE-J01 / QE-P12-concurrent-manual / QE-P14-research-smoke on a cell whose registry passed one page (they PASS on a cell under one page) | 9c4d2dcd closing run: `qe-p12-concurrent-manual`, `qe-j01` OFF, smoke OFF FAIL; trace `GET /research/alphas` 200 entries, `next_cursor` set, no `delta-rsi-polynomial-alpha` | none in product; the cell is reset to fresh volumes for the closing run (`phase-reports/S12_P14.md`) |
+| C4 | Additive Evidence Hub fields without blanking the consumer | DX-375 (QE-T093, F27) | OPTIONAL_ENHANCEMENT (compatibility) | Research contract owner via codex | none now; a later additive Research release would blank AI Native's evidence reads until a rebuild | `QE-P15-additive` `e31e7b0ba59847fd` | fail closed: READ_UNAVAILABLE, typed; pacing keeps an unknown status's slot held |
 
 Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and stays with thanhvuong until the actor-resolver decision; the formula.v1 function list (`S12_P7_P8.md` §6, optional, impact none) is a codex question, not a protected-producer request.
 
@@ -322,3 +323,32 @@ Frontend request (Research, outside this branch's scope guard)
 | Interim safety | none in product; the closing run is repeated on fresh cell volumes; the defect stays listed until the owner lands the hunk |
 | Continues | every other New Run path; Alpha Import lists every page with "load more" |
 
+## C4 · Research / codex: additive Evidence Hub fields without blanking the consumer (DX-375, F27)
+
+```text
+Backend request (Research contract, outside this branch's scope guard) — @codex
+- Endpoint/field: GET /api/v1/quantbt/runs/{run}/evidence, validated in process by ResearchEvidenceHubResponseSchema
+  (CA/evidence.contract.ts), which AI Native's evidence reader imports.
+- Why: the schema is strict. One additive field (root, metric or availability) gives `unrecognized_keys`, one new metric
+  availability or hub readiness value gives `invalid_enum_value`; the reader then answers READ_UNAVAILABLE for the whole hub.
+  Nothing is misread (fail closed), but a later additive Research release would blank every AI Native evidence read until
+  AI Native is rebuilt against it.
+- Effect now: none on the cell (producer and consumer are the same build). Proven with edited copies of a real hub body in
+  qe-p15-additive (control-api dist in the cell container).
+- Proposal (only a proposal; codex decides): either a consumer read schema that strips unknown keys (passthrough of the
+  documented fields) and maps an unknown state to a typed UNKNOWN_STATE cell, or a versioned additive rule on the hub
+  (schema_version bump for any new enum value).
+```
+
+| Field | Content |
+|---|---|
+| Category · owner | OPTIONAL_ENHANCEMENT (compatibility) · Research contract owner via codex; `CA/**` is protected |
+| Head · cell · contract | f73fdb09 on the cell; `research.evidence-hub` contract unchanged |
+| Minimum hunk (where) | none proposed on this branch; the consumer side would only follow the producer's rule |
+| Expected | an additive producer field leaves the C06 projection unchanged; an unknown state is carried typed, never read as a known one |
+| Observed | additive key → `unrecognized_keys metrics.0.availability`; unknown metric state / readiness → `invalid_enum_value`; READ_UNAVAILABLE |
+| Repro | `qe-p15-additive.real-spec.ts` on the cell |
+| Receipts / logs | `QE-P15-additive` `e31e7b0ba59847fd` (f73fdb09 cell) |
+| Core action / test blocked | none now; future additive Research releases |
+| Interim safety | fail closed (READ_UNAVAILABLE, typed); pacing carries an unknown run status verbatim and keeps the slot held |
+| Continues | every evidence read on the same build |
