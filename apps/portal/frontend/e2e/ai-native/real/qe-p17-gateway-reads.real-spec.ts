@@ -143,6 +143,21 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
   expect(listed.map((row) => row.run_id)).toContain(runId);
   assertions.push(`the person's own reads answer the same: split revision ${split.revision}, replay ${replay.revision}, compare ${compare.revision}, journey ${journey.descriptor.revision}, Run Library ${listed.length} rows including ${runId}`);
 
+  /* The two reads QE-P15 only saw succeed, with their values next to the source. */
+  const progress = byName.get("research.read_run_progress");
+  const readout = byName.get("readouts.read");
+  expect(progress?.outcome, `research.read_run_progress ${progress?.failure_code ?? ""}`).toBe("SUCCEEDED");
+  expect(readout?.outcome, `readouts.read ${readout?.failure_code ?? ""}`).toBe("SUCCEEDED");
+  const sparkline = await getJson(context, `/api/v1/quantbt/runs/${runId}/sparkline?workspace_id=${workspaceOf("cell-admin")}`);
+  const readoutSource = await getJson(context, `${API}/sessions/${sessionId}/readout?run_id=${runId}`);
+  expect(progress!.card?.ref?.run_id).toBe(runId);
+  expect(progress!.card?.source_kind).toBe("REAL");
+  expect(progress!.card?.row_count ?? 0).toBe(sparkline.values.length);
+  expect(readout!.card?.ref?.run_id).toBe(runId);
+  expect(readoutSource.scope.run_ids).toEqual([runId]);
+  expect(readout!.summary).toContain(`review ${readoutSource.review.state}`);
+  assertions.push(`research.read_run_progress: ${JSON.stringify(progress!.card?.ref)} rows ${progress!.card?.row_count ?? 0} = GET /quantbt/runs/{id}/sparkline ${sparkline.values.length} values (availability ${JSON.stringify(sparkline.availability)}); readouts.read: "${readout!.summary}" = GET /sessions/{id}/readout scope ${runId}, review ${readoutSource.review.state}`);
+
   const second = await sendApi(`scenario:read_resolve_validation dataset=crypto-binance-1m from=${START} to=${END}`);
   expect(second.map((call) => [call.name, call.outcome, call.failure_code ?? null])).toEqual([["market.resolve_context", "FAILED", "MARKET_BINDING_NOT_RESOLVABLE"], ["authoring.read_validation", "SUCCEEDED", null]]);
   expect(second[0]!.card, "a refused resolve draws no card").toBeUndefined();
@@ -170,7 +185,7 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
 
   writeReceipt({
     test_id: "QE-P17-gateway-reads",
-    mapped_requirement_ids: ["QF-GW-03", "QF-GW-04", "QF-GW-06", "QF-GW-08", "QF-GW-11", "QF-GW-13", "QF-GW-17", "QF-GW-20", "QF-GW-27"],
+    mapped_requirement_ids: ["QF-GW-03", "QF-GW-04", "QF-GW-06", "QF-GW-08", "QF-GW-11", "QF-GW-13", "QF-GW-17", "QF-GW-18", "QF-GW-20", "QF-GW-27", "QF-GW-36"],
     lane: "BROWSER_QUANTBT_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin", "cell-outsider"], actor_roles: ["ADMIN", "outsider"], provider_mode: "TEST_ADAPTER",

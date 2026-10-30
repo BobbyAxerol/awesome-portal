@@ -502,6 +502,27 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     },
   },
   {
+    // S12-P17 (QF-GW-40): Stop after the committed receipt; the retry asks for the same calls and closes.
+    name: "receipt_then_stop", group: "CONTROL",
+    summary: "draft.read, draft.propose_change, then a `streaming` marker and the stream hangs until Stop; the retry asks for the same call, reuses the receipt and closes.",
+    step: (input) => {
+      const draft = pinned(input, "DRAFT");
+      if (!draft) return close(input, "No draft is pinned; nothing was proposed.");
+      if (input.step === 0) return sequence(input, [["draft.read", { draft_id: draft }]], () => "");
+      if (input.step === 1) {
+        const head = idFromLastResult(input, "head_revision_id", "dr_[a-z2-7]{20}");
+        if (!head) return close(input, `I could not read the draft head. ${outcomeLine(input)}`);
+        const id = callId(input);
+        return [started(), tool(id, "draft.propose_change", { draft_id: draft, base_revision_id: head,
+          edits: [{ start_line: 1, end_line: 1, replacement: "line_1 = 103\n" }], summary: { title: "Propose once, then stop", adds: ["constant"], keeps: ["entrypoint"] } }),
+        awaitTools([id])];
+      }
+      return input.attempt === 0
+        ? [started(), text("The proposal is written"), { marker: "streaming" }, { hang: true }]
+        : close(input, `Retried; the proposal exists once. ${outcomeLine(input)}`);
+    },
+  },
+  {
     name: "revoke_before_side_effect", group: "CONTROL",
     summary: "draft.read, then a `revoke` marker immediately before draft.propose_change: the gateway re-checks membership right before the side effect.",
     step: (input) => {

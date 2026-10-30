@@ -727,7 +727,7 @@ describe("A2 §12.2 · Memory (scenario memory_propose)", () => {
 
 // ====================================================================== 12 · Control
 
-describe("A2 §12.2 · Control (scenarios long_stream, late_events, once_then_fail, revoke_before_side_effect) · A2 §12.4", () => {
+describe("A2 §12.2 · Control (scenarios long_stream, late_events, once_then_fail, receipt_then_stop, revoke_before_side_effect) · A2 §12.4", () => {
   it("Stop mid-stream cancels the model turn only; delayed events after Stop are not applied; Retry is a new attempt", async () => {
     // The send kicks the worker at once (as in production), so the marker names the task itself: the person's Stop route for that task.
     let holder: P3Cell | null = null;
@@ -778,6 +778,33 @@ describe("A2 §12.2 · Control (scenarios long_stream, late_events, once_then_fa
     expect(cell.draftsStore.state.proposals).toHaveLength(1);
     const reused = cell.sessionStore.state.checkpoints.filter((row) => row.kind === "TOOL_RESULT" && row.attempt_id === retryAttempt.attempt_id
       && row.tool_call_id === "tc_once_then_fail_1_0");
+    expect(reused.map((row) => (row.payload as { dispatched?: boolean }).dispatched)).toEqual([false]);
+  });
+
+  it("S12-P17 (QF-GW-40): Stop after the committed receipt, then Retry: the retry asks for the same call and reuses the receipt — one proposal", async () => {
+    let holder: P3Cell | null = null;
+    const stops: number[] = [];
+    const cell = await boot({ hooks: { onMarker: async (name, at) => {
+      if (name === "streaming") stops.push((await holder!.call(A, "POST", `/tasks/${at.taskId}/control`, { control: "STOP", idempotency_key: holder!.key("stop") })).status);
+    } } });
+    holder = cell;
+    const session = await cell.openSession(A, "BUILD");
+    const draft = await cell.draft(A, session);
+    await cell.pin(A, session, [{ ref_kind: "DRAFT", ref: draft.draftId }]);
+    const sent = await cell.send(A, session, "scenario:receipt_then_stop", { mode: "BUILD", action: "authoring.request" });
+    const receipt = sent.json<{ task: { task_id: string }; attempt: { attempt_id: string; turn_id: string } }>();
+    await cell.drain();
+    expect(stops).toEqual([200]);
+    expect(task(cell, receipt.task.task_id)).toMatchObject({ state: "STOPPED", state_reason: "USER_STOP" });
+    expect(cell.draftsStore.state.proposals).toHaveLength(1);
+    const retried = await cell.call(A, "POST", `/turns/${receipt.attempt.turn_id}/retry`, { idempotency_key: cell.key("retry") });
+    expect(retried.status, retried.body.slice(0, 300)).toBe(202);
+    const retryAttempt = retried.json<{ attempt: { attempt_id: string; ordinal: number } }>().attempt;
+    await cell.drain();
+    expect([retryAttempt.ordinal, attempt(cell, retryAttempt.attempt_id).status]).toEqual([2, "COMPLETED"]);
+    expect(cell.draftsStore.state.proposals).toHaveLength(1);
+    const reused = cell.sessionStore.state.checkpoints.filter((row) => row.kind === "TOOL_RESULT" && row.attempt_id === retryAttempt.attempt_id
+      && row.tool_call_id === "tc_receipt_then_stop_1_0");
     expect(reused.map((row) => (row.payload as { dispatched?: boolean }).dispatched)).toEqual([false]);
   });
 
