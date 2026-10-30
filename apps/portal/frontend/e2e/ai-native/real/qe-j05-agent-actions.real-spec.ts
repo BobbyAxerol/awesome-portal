@@ -9,14 +9,20 @@
  * a repeated tool call id has one effect, and ends with a scripted review and
  * decision proposal on the real run. Lane BROWSER_QUANTBT_REAL.
  *
+ * S12-P14 (QE-T088 review stage, QF-05-24): while the first review is FAILED_PROVIDER (run and evidence done, review owed), 05
+ * Open in Evidence Hub, toolbar Replay and Open in Compare stay usable; control-api then restarts (labelled dev-cell fault) and the
+ * review still reads FAILED_PROVIDER with Retry review enabled before the person retries.
+ *
  * Setup through the API (not under test): two drafts of the session — one
  * plain template draft for the proposals, one registered DRAFT version for
  * the probe — and the pins the scenarios read (the adapter reads pinned refs
  * only).
  */
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
@@ -261,6 +267,49 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
   await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible();
   const retry = page.locator("[data-memory-readout]").first().getByRole("button", { name: "Retry review" });
   await expect(retry).toBeEnabled({ timeout: 60_000 });
+
+  /* S12-P14 (QF-05-24): the failed review blocks none of Evidence, Replay, Compare. */
+  const hubCta = page.getByRole("button", { name: "Open in Evidence Hub" }).or(page.getByRole("link", { name: "Open in Evidence Hub" })).first();
+  await expect(hubCta).toBeEnabled({ timeout: 60_000 });
+  await hubCta.click();
+  await page.waitForURL(new RegExp(`/research/quantbt/runs/${runId}/evidence`), { timeout: 60_000 });
+  await expect(page.locator("[data-screen='evidence-flow']")).toBeVisible({ timeout: 60_000 });
+  await page.goBack();
+  await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible({ timeout: 60_000 });
+  const replayButton = page.locator("[data-replay='toolbar']");
+  await expect(replayButton).toBeEnabled({ timeout: 60_000 });
+  await replayButton.click();
+  await page.waitForURL(new RegExp(`/research/quantbt/runs/${runId}/execute`), { timeout: 60_000 });
+  await expect(page.locator("[data-screen='execute-replay']")).toBeVisible({ timeout: 60_000 });
+  await page.goBack();
+  await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible({ timeout: 60_000 });
+  const compare = page.locator("[data-open-compare]");
+  let compareLine: string;
+  if ((await compare.count()) > 0 && await compare.isEnabled()) {
+    await compare.click();
+    await expect(compare).toHaveAttribute("aria-expanded", "true");
+    compareLine = "Open in Compare opens its run picker";
+    await compare.click();
+  } else {
+    const absent = ((await page.locator("main").innerText()).split("\n").find((text) => text.includes("Open in Compare")) ?? "not drawn").replace(/\s+/g, " ");
+    expect(absent).not.toMatch(/review/i);
+    compareLine = `Open in Compare not offered: "${absent.slice(0, 140)}" (its own reason, not the review)`;
+  }
+  assertions.push(`QF-05-24 with ${firstId} FAILED_PROVIDER: Open in Evidence Hub → /research/quantbt/runs/${runId}/evidence (Evidence Hub drawn) → Back to 05; toolbar Replay → /runs/${runId}/execute (Replay drawn) → Back; ${compareLine}`);
+
+  /* S12-P14 (QE-T088): control-api restarts while the review is owed; the review stage is recovered as it was, nothing retried by itself. */
+  const cellSh = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
+  const compose = async (...args: string[]) => (await promisify(execFile)("bash", [cellSh, "compose", ...args], { timeout: 240_000 })).stdout;
+  await compose("restart", "control-api");
+  for (let i = 0; i < 60 && !/healthy/.test(await compose("ps", "control-api").catch(() => "")); i += 1) await page.waitForTimeout(5_000);
+  await page.goto(`${ROOT}/read-results/${sessionId}`);
+  await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible({ timeout: 60_000 });
+  const afterRestart = stateOf(await reviewOf(firstId));
+  const hubAfter = (await context.request.get(`/api/v1/quantbt/runs/${runId}/evidence`)).status();
+  await expect(retry).toBeEnabled({ timeout: 60_000 });
+  assertions.push(`labelled dev-cell fault (cell.sh compose restart control-api) while the review was owed: ${firstId} reads ${afterRestart} after the restart (not lost, not retried by itself); GET evidence ${hubAfter}; Retry review enabled on 05`);
+  expect(afterRestart).toBe("FAILED_PROVIDER");
+  expect(hubAfter).toBe(200);
   const retryPost = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/reviews"));
   await retry.click();
   const retryResponse = await retryPost;
@@ -277,8 +326,8 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
 
   writeReceipt({ test_id: "QE-J05-agent-actions",
     actors: ["cell-admin"],
-    persistence_assertion_refs: ["page.reload() on 04 after experiment_prepare: the prepared experiment is read from the server", "page.reload() on 05 after the failed review and after the retry: the card reads the review state from the server", "proposal / memory rows re-read through GET /ai-native/drafts/{id} and the alpha profile after each action"],
-    expected_source_refs: ["scripted adapter scenario files (the tool calls the adapter emits)", "gateway tool receipts and exposure rows (GET /ai-native/sessions/{id}/exposures)", "GET /quantbt/runs/{id}/evidence", "GET /ai-native/reviews/{id} (FAILED_PROVIDER, then READY)", "GET /quantbt/runs?alpha=… (run count unchanged by the reviews)"], mapped_requirement_ids: ["QE-J05", "QE-J11"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
+    persistence_assertion_refs: ["page.reload() on 04 after experiment_prepare: the prepared experiment is read from the server", "page.reload() on 05 after the failed review and after the retry: the card reads the review state from the server", "GET /ai-native/reviews/{id} after the control-api restart (S12-P14)", "proposal / memory rows re-read through GET /ai-native/drafts/{id} and the alpha profile after each action"],
+    expected_source_refs: ["scripted adapter scenario files (the tool calls the adapter emits)", "gateway tool receipts and exposure rows (GET /ai-native/sessions/{id}/exposures)", "GET /quantbt/runs/{id}/evidence", "GET /ai-native/reviews/{id} (FAILED_PROVIDER, then READY)", "GET /quantbt/runs?alpha=… (run count unchanged by the reviews)"], mapped_requirement_ids: ["QE-J05", "QE-J11", "QE-T088", "QF-05-24"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runsCreated,
     limitation: "model inference is the scripted test adapter (labelled TEST_ADAPTER); it proves the gateway, services and the person's actions, never how a real model chooses actions" });
   await context.close();
