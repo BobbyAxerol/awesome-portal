@@ -9,7 +9,7 @@
  * - Notes: the brief leaves the plan (NOT_ADMITTED, excluded CUTOFF_UNKNOWN) and profiles.read is refused before it reads (finding F29).
  * - Attachments: V1 attachments are ids only; they travel as IDS_ONLY items and carry no value.
  * - Summary: a checkpoint written after a turn naming a future note holds neither that turn's text nor the brief.
- * - Retrospective: an explicit switch admits the same reads and the brief with the label, and the exposure already recorded stays.
+ * - Retrospective: an explicit switch admits the same reads and the brief with the label, an analysis runs and writes new exposure, and the exposure already recorded stays.
  *
  * Setup through the API (not under test): the built-in run, the market context, the pins, the brief, the attachment send, the long turns, the switch.
  * The plan rows are read with read-only SQL on the cell's database.
@@ -209,6 +209,14 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
   const switched = await context.request.post(`${API}/sessions/${sessionId}/evaluation-scope/retrospective`, { headers: await headers(context),
     data: { expected_seq: scope.seq ?? 0, reason: `QE-P16 ${NONCE}: study past the cutoff, exposure stays recorded.`, idempotency_key: `p16-scope-${randomUUID()}` } });
   expect(switched.status(), await switched.text()).toBeLessThan(300);
+  /* J09: after the switch an analysis runs and new exposure is written. */
+  const exposureRows = async () => Number(await psql(`SELECT count(*) FROM ai_native.exposure_events e JOIN ai_native.turns t ON t.turn_id = e.turn_id WHERE t.session_id = '${sessionId}'`));
+  const beforeAnalysis = await exposureRows();
+  const analysed = await sendApi("scenario:analysis_formula", "analysis.request");
+  expect((await toolCalls(analysed)).map((call) => [call.name, call.outcome])).toEqual([["analysis.execute", "SUCCEEDED"]]);
+  const afterAnalysis = await exposureRows();
+  expect(afterAnalysis, "the analysis wrote exposure rows").toBeGreaterThan(beforeAnalysis);
+  assertions.push(`after the switch: scenario:analysis_formula as analysis.request (task ${analysed}) → ${(await reads(analysed)).join("; ")}; exposure_events of the session ${beforeAnalysis} → ${afterAnalysis}, nothing removed`);
   const retro = await sendApi("scenario:causal_read inside=24 past=96", "authoring.request");
   expect((await toolCalls(retro)).map((call) => [call.name, call.outcome])).toEqual([["market.read_bars", "SUCCEEDED"], ["market.read_bars", "SUCCEEDED"], ["profiles.read", "SUCCEEDED"]]);
   const retroPlan = await planOf(retro);
