@@ -288,7 +288,12 @@ export class AiNativeContextPlanner {
         facts: {
           pinned_refs: normalizePins(context.pinned_refs),
           ...(await this.workFacts(unit, session)),
-          records: await this.recordFacts(unit, workspaceId, proposedRecordIds(facts)),
+          // S12-P14 (DX-373, QE-T069): the records carried from the previous checkpoint are read again with the covered turns'
+          // proposals, so a checkpoint never delivers a state the profile no longer has (a decision the person rejected stays PROPOSED).
+          records: await this.recordFacts(unit, workspaceId, [...new Set([
+            ...(alphaSwitch ? [] : (latest?.payload.working_state.records ?? []).map((record) => record.record_id)),
+            ...proposedRecordIds(facts),
+          ])]),
           tool_checkpoints: facts,
           exposures: sources,
         },

@@ -637,6 +637,45 @@ describe("AI Native S7-B2 · deterministic compaction and SUMMARY closure (DX-21
       basis: (fresh.payload as { basis: never }).basis })).toMatchObject({ kind: "NONE", reason: "NOTHING_DROPPED" });
     expect(toolOperationId("experiments.prepare")).toBe("aiNativeToolExperimentsPrepare");
   });
+
+  it("S12-P14 (DX-373, QE-T069): a rebased checkpoint reads the carried records again — a decision the person rejected and an observation retracted since are the profile's state, not the stale one", async () => {
+    const h = harness();
+    const session = await h.createSession();
+    await h.pin(session.session_id, [{ ref_kind: "RUN", ref: RUN_1 }]);
+    const turns = await h.seed(session.session_id, 12);
+    const proposer = turns[1];
+    const observationId = newAiNativeId("obs");
+    const decisionId = newAiNativeId("dcn");
+    h.profiles.state.records.push(
+      { record_id: observationId, workspace_id: WS, alpha_id: "a-context", kind: "OBSERVATION", run_id: RUN_1, session_id: session.session_id,
+        body: { review_status: "PROPOSED", assertion: "x" }, author_user_id: USER.actorUserId, author_source: "AGENT", created_at_utc_ms: 1 },
+      { record_id: decisionId, workspace_id: WS, alpha_id: "a-context", kind: "DECISION", run_id: null, session_id: session.session_id,
+        body: { review_status: "PROPOSED", decision: "PAUSE" }, author_user_id: USER.actorUserId, author_source: "AGENT", created_at_utc_ms: 1 });
+    await h.store.withSystem(async (tx) => {
+      await tx.insertCheckpoint({ checkpoint_id: newAiNativeId("chk"), task_id: proposer.task_id, turn_id: proposer.turn_id, attempt_id: null, kind: "TOOL_RESULT",
+        tool_call_id: "tc_propose_01", payload: { result: { outcome: "SUCCEEDED", operation_receipt_ref: null }, dispatched: true,
+          card: { kind: "MEMORY_PROPOSAL", records: [{ record_id: observationId }, { record_id: decisionId }] } }, created_at: 1_780_000_000_003 });
+    });
+    const first = await h.send(session.session_id, "long history");
+    const stale = h.store.state.checkpoints.find((row) => row.kind === "COMPACTION")!;
+    expect((stale.payload as { working_state: { records: unknown[] } }).working_state.records).toEqual([
+      { record_id: observationId, kind: "OBSERVATION", state: null, review_status: "PROPOSED", retracted: false },
+      { record_id: decisionId, kind: "DECISION", state: "PROPOSED", review_status: "PROPOSED", retracted: false },
+    ]);
+    await h.settle(first.task.task_id, first.attempt.attempt_id);
+    // The person rejects the decision and retracts the observation (profile routes; no turn covers either).
+    h.profiles.state.states.push({ decision_id: decisionId, state: "REJECTED", profile_revision: null, actor: USER.actorUserId, at_utc_ms: 5, reason: "not now" });
+    (h.profiles.state.retractions ??= []).push({ retraction_id: newAiNativeId("rtr"), workspace_id: WS, record_id: observationId, actor_user_id: USER.actorUserId, reason: "wrong", at_utc_ms: 6 });
+    await h.pin(session.session_id, [{ ref_kind: "RUN", ref: RUN_2 }]);
+    const second = await h.send(session.session_id, "after a new pin");
+    const fresh = h.store.state.checkpoints.filter((row) => row.kind === "COMPACTION").find((row) => row.checkpoint_id !== stale.checkpoint_id)!;
+    expect(fresh.payload).toMatchObject({ previous_compaction_id: stale.checkpoint_id, reason: "DEPENDENCY_CHANGED" });
+    expect((fresh.payload as { working_state: { records: unknown[] } }).working_state.records).toEqual([
+      { record_id: observationId, kind: "OBSERVATION", state: null, review_status: null, retracted: true },
+      { record_id: decisionId, kind: "DECISION", state: "REJECTED", review_status: "PROPOSED", retracted: false },
+    ]);
+    expect(h.facts(second.attempt.attempt_id).compaction_checkpoint_id).toBe(fresh.checkpoint_id);
+  });
 });
 
 // ------------------------------------------------------------------ reads, usage, no warm-up
