@@ -2,7 +2,7 @@
  * QE-T067 (the causal cutoff refuses the future through data, notes, attachments and summary) and the causal half of QE-J09, on the cell (A2 §13.5; S12-P16).
  * Lane BROWSER_DOMAIN_REAL. The model is the scripted TEST_ADAPTER; every tool call goes through the real gateway.
  *
- * A DATASET market context resolved with a cutoff is pinned next to the built-in alpha and a saved brief. The refusal needs no bar: the
+ * A DATASET market context resolved with a cutoff is pinned next to the built-in alpha (with a run, so its profile is readable) and a saved brief. The refusal needs no bar: the
  * gateway checks the window before it reads, so this does not wait for R5.
  * - Contrast: the same scenario in a CHAT task reads everything, and its plan carries the brief (the marker test below is not vacuous).
  * - Data: in an AUTHORING task from 03 a read inside the cutoff passes, a read past it is DENIED AI_NATIVE_ANALYSIS_CUTOFF_REFUSED with no card.
@@ -11,7 +11,7 @@
  * - Summary: a checkpoint written after a turn naming a future note holds neither that turn's text nor the brief.
  * - Retrospective: an explicit switch admits the same reads and the brief with the label, and the exposure already recorded stays.
  *
- * Setup through the API (not under test): the market context, the pins, the brief, the attachment send, the long turns, the switch.
+ * Setup through the API (not under test): the built-in run, the market context, the pins, the brief, the attachment send, the long turns, the switch.
  * The plan rows are read with read-only SQL on the cell's database.
  * The preview path (bars, needs a readable binding, R5) and the fail-closed unreadable pin are unit-tested: `ai-native-s11-b1.spec.ts`, `ai-native-s11-k1.spec.ts` "S12-P16".
  */
@@ -27,7 +27,6 @@ import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
-const ALPHA = "delta-rsi-polynomial-alpha";
 const HOUR = 3_600_000;
 const START = Date.UTC(2026, 6, 1);
 const END = Date.UTC(2026, 6, 8);
@@ -66,11 +65,42 @@ async function getJson<T = any>(context: BrowserContext, path: string): Promise<
   return (await response.json()) as T;
 }
 
+/** Setup (not under test): one built-in Delta fixed run through Research's own routes, followed to COMPLETED; a profile answers for an alpha with a run in the workspace. */
+async function deltaRun(context: BrowserContext): Promise<{ alpha: string; runId: string }> {
+  const h = await headers(context);
+  const install = await context.request.post("/api/v1/research/run-producer/p04-delta/install", { headers: h, data: {} });
+  expect(install.status(), await install.text()).toBeLessThan(300);
+  const installed = await install.json();
+  const release = (await getJson(context, "/api/v1/research/quantbt/atlas")).atlas.current_release;
+  const requested_spec = {
+    schema_version: "research.requested-spec.v1",
+    alpha_binding: { alpha_id: installed.alpha_id, alpha_version_id: installed.alpha_version_id },
+    not_publishable: false, strategy_id: installed.alpha_id, execution_route: "signal_notional", route_params: {},
+    data: { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" },
+    protocol: "three_window_decay",
+    windows: { is: { start: "2026-05-01T00:00", end_exclusive: "2026-07-01T00:00" }, oos: { start: "2026-07-01T00:00", end_exclusive: "2026-08-01T00:00" },
+      holdout: { start: "2026-08-01T00:00", end_exclusive: "2026-08-15T00:00" } },
+    optimization_mode: "mode_1_decay", optimization_schedule: "global", parameter_space_overrides: [], optuna_trials: 1, early_stopping: null,
+    random_seed: null, optimization_config: {}, client: { engine_release_id: release.release_id, config_digest: release.config_digest },
+  };
+  const preflight = await context.request.post("/api/v1/research/preflights", { headers: h, data: { requested_spec } });
+  expect(preflight.status(), await preflight.text()).toBeLessThan(300);
+  const created = await context.request.post("/api/v1/research/runs", { headers: h,
+    data: { schema_version: "research.run-create.v1", client_intent_id: `qe-p16-${randomUUID()}`, preflight_token: (await preflight.json()).preflight_token, requested_spec } });
+  expect(created.status(), await created.text()).toBeLessThan(300);
+  const body = await created.json();
+  const runId = (body.run_id ?? body.run?.run_id) as string;
+  await expect.poll(async () => (await getJson(context, `/api/v1/research/runs/${runId}/progress`)).current?.effective_status, { timeout: 15 * 60_000, intervals: [5_000] }).toBe("COMPLETED");
+  return { alpha: installed.alpha_id as string, runId };
+}
+
 test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the future through data, notes, attachments and summary; a retrospective switch admits it with the label and keeps the exposure", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
   const assertions: string[] = [];
+
+  const { alpha, runId } = await deltaRun(context);
 
   /* Setup: the market context with its cutoff. */
   const resolved = await context.request.post(`${API}/market-context/resolve`, { headers: await headers(context),
@@ -92,12 +122,12 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
   const settled = () => expect.poll(async () => (await snapshot()).axes.task, { timeout: 300_000, intervals: [1_000] }).toMatch(/^(IDLE|COMPLETED|FAILED|STOPPED|WAITING_INPUT)$/);
   await settled();
   const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context),
-    data: { expected_revision: (await snapshot()).context.revision, pin: [{ ref_kind: "MARKET", ref: binding.binding_ref }, { ref_kind: "ALPHA", ref: ALPHA }] } });
+    data: { expected_revision: (await snapshot()).context.revision, pin: [{ ref_kind: "MARKET", ref: binding.binding_ref }, { ref_kind: "ALPHA", ref: alpha }] } });
   expect(pinned.status(), await pinned.text()).toBeLessThan(300);
   const brief = await context.request.post(`${API}/sessions/${sessionId}/brief/revisions`, { headers: await headers(context),
     data: { expected_seq: 0, fields: { question: `Does the signal survive? ${BRIEF_MARK}`, data: null, keep_unchanged: null, scope: null }, idempotency_key: `p16-brief-${randomUUID()}` } });
   expect(brief.status(), await brief.text()).toBeLessThan(300);
-  assertions.push(`setup (API): session ${sessionId} pins MARKET ${binding.binding_ref} + ALPHA ${ALPHA}; the brief saved with a marker that appears nowhere else`);
+  assertions.push(`setup (API): session ${sessionId} pins MARKET ${binding.binding_ref} + ALPHA ${alpha} (built-in, run ${runId} COMPLETED); the brief saved with a marker that appears nowhere else`);
 
   const sendApi = async (text: string, action: string | null, attachments?: { ref_kind: string; ref: string }[]) => {
     const response = await context.request.post(`${API}/sessions/${sessionId}/messages`, { headers: await headers(context),
@@ -123,7 +153,7 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
   assertions.push(`contrast: scenario:causal_read in a CHAT task (${chat}) → ${(await reads(chat)).join("; ")}; its plan carries the brief marker (ADMITTED), so the marker test below is not vacuous`);
 
   /* Data and notes: an AUTHORING task sent from 03 through the composer. */
-  const exposuresBefore = ((await getJson(context, `${API}/sessions/${sessionId}/exposures?limit=200`)).items ?? []) as unknown[];
+  const exposuresBefore = ((await getJson(context, `${API}/sessions/${sessionId}/exposures`)).items ?? []) as unknown[];
   await page.goto(`${ROOT}/refine/${sessionId}`);
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled({ timeout: 120_000 });
   await page.getByRole("textbox", { name: "Message" }).fill("scenario:causal_read inside=24 past=96");
@@ -150,7 +180,7 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
   assertions.push(`data and notes: 03's composer sent authoring.request (task ${causal}): ${(await reads(causal)).join("; ")}; refused reads draw no card; the stored plan records evaluation_scope CAUSAL with cutoff ${CUTOFF}, the brief NOT_ADMITTED and absent from the plan text, the ledger excludes it ${excluded.map((row) => `${row.ref} ${row.reason}`).join(", ")}`);
 
   /* Attachments: ids only, whatever the cutoff. */
-  const attachments = [{ ref_kind: "MARKET", ref: binding.binding_ref }, { ref_kind: "ALPHA", ref: ALPHA }];
+  const attachments = [{ ref_kind: "MARKET", ref: binding.binding_ref }, { ref_kind: "ALPHA", ref: alpha }];
   const attached = await sendApi("scenario:general", "authoring.request", attachments);
   const items = (await planOf(attached)).plan.context_items ?? [];
   expect(items.map((item) => [item.kind, item.ref, item.admission, item.data_through_utc_ms])).toEqual(attachments.map((item) => ["ATTACHMENT", item.ref, "IDS_ONLY", null]));
@@ -185,16 +215,17 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
   const retroPlan = await planOf(retro);
   expect(retroPlan.plan.evaluation_scope).toMatchObject({ mode: "RETROSPECTIVE", causal: false, cutoff_utc_ms: CUTOFF });
   expect(retroPlan.text).toContain(BRIEF_MARK);
-  const exposuresAfter = ((await getJson(context, `${API}/sessions/${sessionId}/exposures?limit=200`)).items ?? []) as unknown[];
+  const exposuresAfter = ((await getJson(context, `${API}/sessions/${sessionId}/exposures`)).items ?? []) as unknown[];
   expect(exposuresAfter.length, "the switch removes no exposure row").toBeGreaterThanOrEqual(exposuresBefore.length);
   const scopeAfter = await getJson(context, `${API}/sessions/${sessionId}/evaluation-scope`);
   expect(scopeAfter).toMatchObject({ mode: "RETROSPECTIVE", exposure: "KEPT" });
   assertions.push(`retrospective: POST /evaluation-scope/retrospective with a reason, then the same scenario as authoring.request (task ${retro}) → ${(await reads(retro)).join("; ")}; the plan records RETROSPECTIVE, the same cutoff, causal false and carries the brief; exposure rows ${exposuresBefore.length} → ${exposuresAfter.length}, scope exposure KEPT`);
 
-  await page.goto(`${ROOT}/s/${sessionId}`);
+  await page.goto(`${ROOT}/write/${sessionId}`);
   await expect(page.locator("[data-scope-banner='RETROSPECTIVE']")).toBeVisible({ timeout: 60_000 });
+  await page.goto(`${ROOT}/s/${sessionId}`);
   await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("The cutoff decides each read.", { timeout: 60_000 });
-  assertions.push("after a fresh load 01 shows the RETROSPECTIVE banner and the agent's closing line comes back from the server");
+  assertions.push("after a fresh load 02 shows the RETROSPECTIVE banner and 01 the agent's closing line, from the server");
 
   writeReceipt({
     test_id: "QE-P16-causal-cutoff",
@@ -202,8 +233,8 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
     lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
-    assertions, network: network.entries,
-    persistence_assertion_refs: ["ai_native.turn_attempts.context_plan of each task (cell psql, read-only)", "GET /sessions/{id}/activity", "GET /sessions/{id}/compactions", "GET /sessions/{id}/exposures", "GET /sessions/{id}/evaluation-scope", "01 after a fresh load"],
+    assertions, network: network.entries, canonical_run_refs: [runId],
+    persistence_assertion_refs: ["ai_native.turn_attempts.context_plan of each task (cell psql, read-only)", "GET /sessions/{id}/activity", "GET /sessions/{id}/compactions", "GET /sessions/{id}/exposures", "GET /sessions/{id}/evaluation-scope", "02 and 01 after a fresh load"],
     expected_source_refs: ["POST /market-context/resolve (the binding's cutoff_utc_ms)", "the brief marker this test wrote"],
     limitation: "the DATASET binding reads no bars (R5), so the reads inside the cutoff and past it after the switch return an empty typed page: the refusal is what is proven, not a bar value; a preview past the cutoff needs a readable binding and is unit-tested; evidence and readout reads carry no data time and stay live by decision (DX-311), so a causal task can still read a run's evidence; V1 has no file or screenshot attachment",
   });
