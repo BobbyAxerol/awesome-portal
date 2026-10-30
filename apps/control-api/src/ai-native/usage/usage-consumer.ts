@@ -95,6 +95,16 @@ const requestKey = (receipt: ReceiptLike) =>
 
 const add = (left: number | null, right: number | null) => (left === null || right === null ? null : left + right);
 
+/**
+ * S12-P16 (DX-369 b, QE-T071): a total over receipts says nothing about an attempt that reported none, so with such an attempt a
+ * REPORTED total is a lower bound and reads PARTIAL. The counters stay the sum of what was reported.
+ */
+export function coveredAvailability(total: AiNativeUsageAvailability, attemptIds: readonly string[], receipts: ReadonlyArray<{ attempt_id?: string }>): AiNativeUsageAvailability {
+  if (total !== "REPORTED") return total;
+  const reported = new Set(receipts.map((receipt) => receipt.attempt_id));
+  return attemptIds.every((id) => reported.has(id)) ? total : "PARTIAL";
+}
+
 export function aggregateUsage(receipts: readonly ReceiptLike[]): AggregatedUsage {
   if (receipts.length === 0) {
     return {

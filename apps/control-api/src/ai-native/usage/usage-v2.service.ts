@@ -37,7 +37,7 @@ import {
 } from "../session.store";
 import { type MetricRequest, usageMetrics } from "./metrics";
 import { type AiNativePricingSource, AI_NATIVE_PRICING_SNAPSHOT, aggregateCost, attemptCost, type AttemptPrice, priceAttempt, priceReceipt, PRICING_ABSENT } from "./pricing";
-import { aggregateUsage } from "./usage-consumer";
+import { aggregateUsage, coveredAvailability } from "./usage-consumer";
 import type { AiNativeActorUsageSummary, AiNativeUsageTotals } from "./usage-v2.contract";
 import type { AiNativeUsageV2Reader, UsageV2SessionFacts } from "./usage-v2.tokens";
 
@@ -267,7 +267,7 @@ export class AiNativeUsageV2Service implements AiNativeUsageV2Reader {
       attemptUsageV2({ attempt_id: row.attempt_id, started: row.bridge_version !== null, model_profile_ref: null }, receiptsByAttempt.get(row.attempt_id) ?? [], factsById, source));
     const total = countersByAttempt(read.receipts);
     return {
-      availability: total.availability,
+      availability: coveredAvailability(total.availability, read.attempts.filter(inWindow).map((row) => row.attempt_id), read.receipts), // S12-P16 (DX-369 b)
       counters: total.counters,
       cost: aggregateCost(usages.map((usage) => usage.price), source),
       metrics: usageMetrics(usages.flatMap((usage) => usage.requests)),

@@ -947,6 +947,21 @@ describe("A2 §12.2 · Usage (usage_* scenarios): normalization; UNKNOWN is neve
     expect(body.tasks[0]!.attempts[0]!.cost).toMatchObject({ state: "UNKNOWN", amount: null });
   });
 
+  it("S12-P16 (QE-T071): a session with a task that reported nothing reads PARTIAL, on the usage read and the snapshot; the counters stay the sum of what was reported", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A);
+    await turn(cell, A, session, "scenario:usage_cumulative");
+    const usage = () => cell.call(A, "GET", `/sessions/${session}/usage`).then((read) => read.json<{ availability: string; counters: Record<string, number | null>; tasks: Array<{ availability: string }> }>());
+    const line = () => cell.call(A, "GET", `/sessions/${session}/snapshot`).then((read) => read.json<{ usage_summary: { availability: string; output_tokens: number | null } }>().usage_summary);
+    expect((await usage()).availability).toBe("REPORTED");
+    expect((await line()).availability).toBe("REPORTED");
+    await turn(cell, A, session, "scenario:usage_missing");
+    const body = await usage();
+    expect(body).toMatchObject({ availability: "PARTIAL", counters: { ordinary_input_tokens: 300, output_tokens: 20 } });
+    expect(body.tasks.map((task) => task.availability)).toEqual(["REPORTED", "UNKNOWN"]);
+    expect(await line()).toMatchObject({ availability: "PARTIAL", output_tokens: 20 });
+  });
+
   it("cumulative: snapshots with unknown cache counters stay null; the FINAL revision counts once (300, not 600)", async () => {
     const { cell, body } = await usageOf("usage_cumulative");
     expect(body).toMatchObject({ availability: "REPORTED", counters: { ordinary_input_tokens: 300, output_tokens: 20 } });

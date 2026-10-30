@@ -349,15 +349,17 @@ test("QE-P13a-T069-T071-checkpoints: several COMPACTION checkpoints keep refs / 
   const reported = usage.tasks.filter((task) => task.counters.ordinary_input_tokens !== null);
   const sum = reported.reduce((total, task) => total + (task.counters.ordinary_input_tokens ?? 0), 0);
   expect(usage.counters.ordinary_input_tokens).toBe(sum);
-  /* Recorded, not asserted (reported as a finding): the session line aggregates receipt rows only, so a task without any receipt does not lower it. */
+  /* S12-P16 (DX-369 b): a task without any receipt lowers the session line: the counters are a lower bound, so never REPORTED. */
   const sessionAvailability = usage.availability;
+  expect(sessionAvailability).toBe("PARTIAL");
+  expect((await snapshotOf(context, sessionId)).usage_summary.availability).toBe("PARTIAL");
   const contexts = usage.tasks.flatMap((task) => task.attempts.map((attempt) => attempt.context)).filter((ctx): ctx is AttemptContext => Boolean(ctx));
   const maxEstimate = Math.max(...contexts.map((ctx) => ctx.token_estimate_total));
   expect(maxEstimate).toBeLessThanOrEqual(CONTEXT_BUDGET_TOKENS);
   for (const ctx of contexts) expect(ctx.estimate).toBe(true);
   const named = new Set(contexts.map((ctx) => ctx.compaction_checkpoint_id).filter(Boolean));
   for (const checkpoint of checkpoints) expect(named.has(checkpoint.checkpoint_id), `an attempt names ${checkpoint.checkpoint_id}`).toBe(true);
-  assertions.push(`usage: usage_cumulative task ${cumulativeTask} counted once 300/20 (FINAL); usage_missing task ${missingTask} → ${byTask.get(missingTask)?.availability}, counter null (never 0); session ordinary input ${usage.counters.ordinary_input_tokens} = sum of ${reported.length} reported tasks, session availability ${sessionAvailability} (the usage_missing task has no receipt row; the session line aggregates rows only); ${contexts.length} attempts, max token estimate ${maxEstimate} ≤ budget ${CONTEXT_BUDGET_TOKENS} after ${longTasks.length + moreTasks.length} long turns; every checkpoint named by an attempt`);
+  assertions.push(`usage: usage_cumulative task ${cumulativeTask} counted once 300/20 (FINAL); usage_missing task ${missingTask} → ${byTask.get(missingTask)?.availability}, counter null (never 0); session ordinary input ${usage.counters.ordinary_input_tokens} = sum of ${reported.length} reported tasks, session availability ${sessionAvailability} (the usage_missing task has no receipt row, so the total is a lower bound; the snapshot line reads the same); ${contexts.length} attempts, max token estimate ${maxEstimate} ≤ budget ${CONTEXT_BUDGET_TOKENS} after ${longTasks.length + moreTasks.length} long turns; every checkpoint named by an attempt`);
 
   /* Persistence: reload; the checkpoints and ledger re-read the same; 06 Details lists the checkpoints. */
   await page.reload();

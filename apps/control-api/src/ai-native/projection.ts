@@ -42,7 +42,7 @@ import type {
   TaskRow,
   TurnRow,
 } from "./session.store";
-import { aggregateUsage } from "./usage/usage-consumer";
+import { aggregateUsage, coveredAvailability } from "./usage/usage-consumer";
 
 export function toPublicSession(row: SessionRow, tallies: SessionTallies, taskState: AiNativeTask["state"] | null): AiNativeSession {
   return {
@@ -195,6 +195,8 @@ export interface SnapshotFacts {
   latestAttempt: AttemptRow | null;
   awaiting: InteractionRow[];
   usage: SessionUsageRow[];
+  /* S12-P16 (DX-369 b): the session's attempts, so a total never reads REPORTED past one that reported nothing (absent → receipts only). */
+  attempts?: ReadonlyArray<{ attempt_id: string }>;
   viewContextId: string | null;
   now: number;
   /** NA-05: the kind of the bound evidence reader; null/absent when none is bound. */
@@ -260,7 +262,7 @@ export function buildSnapshot(facts: SnapshotFacts): AiNativeSessionSnapshot {
     pending_attention: attention.slice(0, 32),
     artifact_refs: [],
     usage_summary: {
-      availability: usage.availability,
+      availability: coveredAvailability(usage.availability, (facts.attempts ?? []).map((attempt) => attempt.attempt_id), facts.usage),
       input_total_tokens: usage.counters.input_total_tokens,
       output_tokens: usage.counters.output_tokens,
     },

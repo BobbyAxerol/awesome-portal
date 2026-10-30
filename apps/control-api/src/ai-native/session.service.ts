@@ -62,7 +62,7 @@ import type { AiNativeStore, SessionListBoundary, SessionRow } from "./session.s
 import type { TaskKind } from "./session.store"; // S11-F1
 // S7-B1 (DX-213)
 import { AI_NATIVE_MEMORY_AXIS, type AiNativeMemoryAxisReader } from "./memory/memory.axis";
-import { aggregateUsage } from "./usage/usage-consumer";
+import { aggregateUsage, coveredAvailability } from "./usage/usage-consumer";
 // S8-B1 (DX-241)
 import type { AiNativeProviderAxisReader } from "./provider/provider.axis";
 import { AI_NATIVE_PROVIDER_AXIS } from "./provider/provider.tokens";
@@ -267,6 +267,7 @@ export class AiNativeSessionService {
         latestAttempt: latestTask ? await tx.latestAttemptOfTask(latestTask.task_id) : null,
         awaiting: await tx.awaitingInteractions(sessionId),
         usage: await tx.sessionUsage(sessionId),
+        attempts: await tx.sessionAttempts(sessionId), // S12-P16 (DX-369 b)
         viewContextId,
         now: this.clock.now(),
         evidenceSource: this.evidenceSource,
@@ -483,14 +484,14 @@ export class AiNativeSessionService {
     const body: AiNativeUsageSummary = {
       schema_version: "ai_native.usage_summary.v1",
       session_id: sessionId,
-      availability: total.availability,
+      availability: coveredAvailability(total.availability, attempts.map((attempt) => attempt.attempt_id), rows), // S12-P16 (DX-369 b)
       counters: total.counters,
       tasks: taskOrder.slice(0, 200).map((taskId) => {
         const taskRows = rows.filter((row) => row.task_id === taskId);
         const taskTotal = aggregateUsage(taskRows);
         return {
           task_id: taskId,
-          availability: taskTotal.availability,
+          availability: coveredAvailability(taskTotal.availability, byTask.get(taskId)!.map((attempt) => attempt.attempt_id), taskRows), // S12-P16 (DX-369 b)
           counters: taskTotal.counters,
           attempts: byTask.get(taskId)!.slice(0, 200).map((attempt) => {
             const attemptTotal = aggregateUsage(taskRows.filter((row) => row.attempt_id === attempt.attempt_id));
