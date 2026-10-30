@@ -210,6 +210,29 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       return sequence(input, calls, (done) => `I read the pinned refs page by page. ${outcomeLine(done)}`);
     },
   },
+  {
+    // S12-P14 (QE-T062): a full history read page by page, the continuation read from each result as untrusted text.
+    name: "read_history", group: "READ_CONTEXT",
+    summary: "One paged read to its end: the first page of `tool=` series (default: EQUITY_OOS of the pinned run) | search | lineage (pinned alpha), then the same read with the previous result's continuation until a page is complete, a page fails or 40 pages.",
+    step: (input) => {
+      const run = input.args.run ?? pinned(input, "RUN");
+      const alpha = input.args.alpha ?? pinned(input, "ALPHA");
+      const limit = Math.min(200, Math.max(1, Number.parseInt(input.args.limit ?? "50", 10) || 50));
+      const which = input.args.tool ?? "series";
+      const base: [string, Record<string, unknown>] | null = which === "lineage" ? (alpha ? ["research.read_lineage", { alpha_id: alpha }] : null)
+        : which === "search" ? (run ? ["research.read_search", { run_id: run, lane: "HISTORICAL" }] : null)
+        : run ? ["research.read_series", { run_id: run, lane: "HISTORICAL", kind: input.args.kind ?? "EQUITY_OOS" }] : null;
+      if (!base) return close(input, "Nothing pinned to page through.");
+      const last = lastResult(input);
+      const continuation = idFromLastResult(input, "continuation", "[^\"\\\\]{6,2048}");
+      if (input.step === 0) return [started(), tool(callId(input), base[0], { ...base[1], limit }), awaitTools([callId(input)])];
+      if (last?.outcome === "SUCCEEDED" && continuation && input.step < 40) {
+        return [started(), tool(callId(input), base[0], { ...base[1], limit, continuation }), awaitTools([callId(input)])];
+      }
+      const pages = input.toolResults.length;
+      return close(input, `I paged ${base[0]} ${pages} time(s); ${last?.outcome === "SUCCEEDED" && !continuation ? "the last page is complete." : `I stopped before the end (${last?.outcome ?? "no result"}${last?.failure_code ? ` ${last.failure_code}` : ""}${continuation ? ", more pages left" : ""}).`} ${outcomeLine(input)}`);
+    },
+  },
   // ------------------------------------------------ DIAGNOSE
   {
     name: "diagnose", group: "DIAGNOSE",

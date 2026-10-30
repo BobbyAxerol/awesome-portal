@@ -14,9 +14,9 @@
  */
 
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -142,6 +142,8 @@ describe.skipIf(!baseUrl)("AI Native S12-P12 · a staged artifact on disposable 
     const stored = await database.query<{ state: string; storage_ref: string }>("SELECT state, storage_ref FROM ai_native.artifact_manifests WHERE analysis_id = $1", [analysis.analysis_id]);
     expect(stored.rows).toEqual([{ state: "READY", storage_ref: `${actor.workspaceId}/${job.analysis_id}/${job.attempt_id}.spread.jsonl` }]);
     expect(readFileSync(join(ROOT, stored.rows[0]!.storage_ref), "utf8")).toBe(lines);
+    // S12-P14 (DX-372): the directories made for the stored file are owner-only.
+    expect(statSync(dirname(join(ROOT, stored.rows[0]!.storage_ref))).mode & 0o777).toBe(0o700);
     expect(existsSync(join(staged, "spread.jsonl"))).toBe(false);
   });
 

@@ -313,7 +313,9 @@ export class AiNativeAnalysisIngestService {
     if (!stat.isFile() || stat.size !== artifact.size_bytes || stat.size > AI_NATIVE_ANALYSIS_LIMITS.outputBytes) return notPersisted("STAGED_FILE_SIZE_MISMATCH");
     const digest = `sha256:${createHash("sha256").update(readFileSync(source)).digest("hex")}`;
     if (digest !== artifact.digest) return notPersisted("ARTIFACT_DIGEST_MISMATCH");
-    mkdirSync(join(target, ".."), { recursive: true });
+    // S12-P14 (DX-372, QE-T080): the stored file is owner-only (0600, written by the worker) and so are the directories made for it,
+    // so another user of the volume cannot list workspace / analysis / attempt ids either.
+    mkdirSync(join(target, ".."), { recursive: true, mode: 0o700 });
     if (source === staged) renameSync(staged, target);
     account(stat.size);
     const preview = artifact.inline_rows === null ? null : artifact.inline_rows.slice(0, AI_NATIVE_ANALYSIS_LIMITS.inlineRowsMax);

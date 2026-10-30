@@ -148,6 +148,24 @@ describe("A2 §12.2 · Read context (scenarios read_context, read_evidence) · P
     expect(attempt(cell, receipt.attempt.attempt_id).status).toBe("COMPLETED");
   });
 
+  it("S12-P14 (QE-T062): scenario read_history pages one read with each previous page's continuation until a page is complete", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK", [{ ref_kind: "RUN", ref: RUN }, { ref_kind: "ALPHA", ref: ALPHA }]);
+    for (const [directive, name] of [["scenario:read_history", "research.read_series"], ["scenario:read_history tool=search limit=1", "research.read_search"],
+      ["scenario:read_history tool=lineage limit=1", "research.read_lineage"]] as const) {
+      const { receipt, events } = await turn(cell, A, session, directive);
+      const pages = tools(events);
+      expect(pages.length, directive).toBeGreaterThan(0);
+      expect(pages.every((page) => page.name === name && page.outcome === "SUCCEEDED"), directive).toBe(true);
+      const cards = pages.map((page) => page.card as { complete: boolean; continuation: string | null; ref: Record<string, string> });
+      // Every page but the last carries a continuation; the last is complete without one; all name the same ref.
+      cards.slice(0, -1).forEach((card) => expect(card.continuation, directive).not.toBeNull());
+      expect(cards.at(-1), directive).toMatchObject({ complete: true, continuation: null });
+      expect(new Set(cards.map((card) => JSON.stringify({ run_id: card.ref.run_id, alpha_id: card.ref.alpha_id, lane: card.ref.lane }))).size, directive).toBe(1);
+      expect(attempt(cell, receipt.attempt.attempt_id).status).toBe("COMPLETED");
+    }
+  });
+
   it("the same reads of a run that is not pinned are refused typed (TOOL_REF_NOT_PINNED) — the lineage of the pinned alpha still reads", async () => {
     const cell = await boot();
     const session = await cell.openSession(A, "ASK", [{ ref_kind: "RUN", ref: RUN }, { ref_kind: "ALPHA", ref: ALPHA }]);
