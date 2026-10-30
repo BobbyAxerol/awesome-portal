@@ -255,6 +255,23 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     },
   },
   {
+    // S12-P17 (QF-GW-20, QF-GW-27): the two reads no other scenario reaches; every verdict is the gateway's.
+    name: "read_resolve_validation", group: "READ_CONTEXT",
+    summary: "market.resolve_context of `dataset=` `symbol=` `timeframe=` and `from=` / `to=` (UTC ms), then authoring.read_validation of the pinned draft.",
+    step: (input) => {
+      const from = Number.parseInt(input.args.from ?? "", 10);
+      const to = Number.parseInt(input.args.to ?? "", 10);
+      const draft = pinned(input, "DRAFT");
+      const calls: Array<[string, Record<string, unknown>]> = [];
+      if (input.args.dataset && Number.isFinite(from) && Number.isFinite(to)) {
+        calls.push(["market.resolve_context", { source_kind: "DATASET", dataset_id: input.args.dataset, symbol: input.args.symbol ?? "BTCUSDT", timeframe: input.args.timeframe ?? "1h",
+          range: { start_inclusive_utc_ms: from, end_exclusive_utc_ms: to } }]);
+      }
+      if (draft) calls.push(["authoring.read_validation", { draft_id: draft }]);
+      return sequence(input, calls, (done) => `I read what was asked. ${outcomeLine(done)}`);
+    },
+  },
+  {
     // S12-P16 (QE-T067): the causal paths in one turn (send it as `authoring.request`); every verdict is the gateway's.
     name: "causal_read", group: "READ_CONTEXT",
     summary: "market.read_bars of the pinned (or named) binding `inside=` bars from its start, then `past=` bars, then profiles.read of the pinned alpha.",

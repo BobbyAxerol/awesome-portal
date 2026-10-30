@@ -9,8 +9,9 @@
  * (`research.list_runs`); an ALPHA through the alpha registry reader
  * (`AI_NATIVE_ALPHA_READER`) or, when the registry is not read in process
  * (BR-20) or lists no version of it, through the Run Library reader with an
- * `alpha` filter. Unknown, unreadable, another workspace's, or not
- * confirmable → denied, and every caller keeps its existing neutral answer
+ * `alpha` filter; a DRAFT through the drafts store, the read the drafts
+ * service answers with (S12-P17, DX-369 a). Unknown, unreadable, another
+ * workspace's, or not confirmable → denied, and every caller keeps its existing neutral answer
  * (404 `AI_NATIVE_NOT_READABLE` on a read, 422 `PROFILE_REF_NOT_RESOLVABLE`
  * on a record write, a `DENIED` component on a pin). Other ref kinds are not
  * judged here and keep the S8 behaviour (admitted as opaque refs).
@@ -29,6 +30,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { ControlApiConfig } from "../../config";
 import { WorkspacesRepository } from "../../repos/workspaces";
 import { AiNativeClock } from "../clock";
+import { AI_NATIVE_DRAFTS_STORE, type AiNativeDraftsStore } from "../drafts/drafts.store";
 import type { AiNativeContextRef } from "../session.contract";
 import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./evidence-reader";
 import { refKey } from "./manifest";
@@ -38,7 +40,7 @@ import { AI_NATIVE_RUN_LIBRARY_READER, type AiNativeRunLibraryReader, type RunLi
 import { AdmitAllRefAccess, type AiNativeRefAccess } from "./ref-access";
 
 /** The ref kinds a reader can confirm; every other kind is passed through unjudged. */
-export const READER_JUDGED_REF_KINDS: ReadonlySet<AiNativeContextRef["ref_kind"]> = new Set(["RUN", "ALPHA"]);
+export const READER_JUDGED_REF_KINDS: ReadonlySet<AiNativeContextRef["ref_kind"]> = new Set(["RUN", "ALPHA", "DRAFT"]);
 
 /** At most this many reads at once per call (pins are ≤ 32, record refs ≤ 18). */
 const READ_CONCURRENCY = 4;
@@ -53,6 +55,8 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     @Optional() @Inject(AI_NATIVE_EVIDENCE_READER) private readonly evidence: Pick<AiNativeEvidenceReader, "read"> | null = null,
     @Optional() @Inject(AI_NATIVE_RUN_LIBRARY_READER) private readonly library: Pick<AiNativeRunLibraryReader, "read"> | null = null,
     @Optional() @Inject(AI_NATIVE_ALPHA_READER) private readonly alphas: Pick<AiNativeAlphaReader, "read"> | null = null,
+    /* S12-P17 (F19, DX-369 a): the DRAFT judge; absent → a DRAFT ref stays admitted as an opaque ref. */
+    @Optional() @Inject(AI_NATIVE_DRAFTS_STORE) private readonly drafts: Pick<AiNativeDraftsStore, "withActor"> | null = null,
   ) {}
 
   async deniedRefs(input: { actorUserId: string; workspaceId: string; refs: readonly AiNativeContextRef[] }): Promise<ReadonlySet<string>> {
@@ -64,7 +68,8 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     const denied = new Set<string>();
     for (let start = 0; start < judged.length; start += READ_CONCURRENCY) {
       const slice = judged.slice(start, start + READ_CONCURRENCY);
-      const readable = await Promise.all(slice.map((ref) => (ref.ref_kind === "RUN" ? this.runReadable(scope, ref.ref) : this.alphaReadable(scope, ref.ref))));
+      const readable = await Promise.all(slice.map((ref) => (ref.ref_kind === "RUN" ? this.runReadable(scope, ref.ref)
+        : ref.ref_kind === "DRAFT" ? this.draftReadable(scope, ref.ref) : this.alphaReadable(scope, ref.ref))));
       slice.forEach((ref, index) => { if (!readable[index]) denied.add(refKey(ref)); });
     }
     return denied;
@@ -95,6 +100,17 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     }
     // The upstream applies the alpha filter; any row of the page is a run of this alpha in this workspace.
     return this.listed(scope, { alpha: [alphaId], limit: 1 }, () => true);
+  }
+
+  /** A draft of this workspace; a read that fails is not a confirmation. */
+  private async draftReadable(scope: Scope, draftId: string): Promise<boolean> {
+    if (!this.drafts) return true;
+    try {
+      const draft = await this.drafts.withActor(scope, "read", (tx) => tx.getDraft(draftId));
+      return draft?.workspace_id === scope.workspaceId;
+    } catch {
+      return false;
+    }
   }
 
   private async listed(scope: Scope, filters: RunLibraryFilters, match: (item: { run_id?: unknown }) => boolean): Promise<boolean> {

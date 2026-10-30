@@ -175,7 +175,22 @@ describe("S9-F12 · BR-29 / F5-29 reader-backed ref access (memory store)", () =
     }
   });
 
-  it("judges only RUN / ALPHA refs, denies everything to a non-member, falls back to the Run Library when the Hub is down, and never passes a PortalUser", async () => {
+  it("S12-P17 (F19, DX-369 a): a DRAFT ref is judged by the drafts store: this workspace's reads, another workspace's, an unknown one and a failed read are denied; no store → opaque", async () => {
+    const rows = new Map([["drf_own", { workspace_id: WS }], ["drf_foreign", { workspace_id: OTHER_WS }]]);
+    const scopes: unknown[] = [];
+    const store = { withActor: async (scope: unknown, _mode: string, work: (tx: { getDraft(id: string): Promise<unknown> }) => Promise<unknown>) => {
+      scopes.push(scope);
+      return work({ getDraft: async (id) => { if (id === "drf_broken") throw new Error("store down"); return rows.get(id) ?? null; } });
+    } };
+    const workspaces = { isMember: async () => true };
+    const refs = ["drf_own", "drf_foreign", "drf_missing", "drf_broken"].map((ref) => ({ ref_kind: "DRAFT" as const, ref }));
+    const denied = await new ReaderRefAccess(workspaces, new StepClock(), null, null, null, store as never).deniedRefs({ actorUserId: USER, workspaceId: WS, refs });
+    expect([...denied].sort()).toEqual(["drf_broken", "drf_foreign", "drf_missing"].map((ref) => `DRAFT\u0000${ref}`));
+    expect(scopes.every((scope) => JSON.stringify(scope) === JSON.stringify({ actorUserId: USER, workspaceId: WS }))).toBe(true);
+    expect(await new ReaderRefAccess(workspaces, new StepClock(), null, null, null, null).deniedRefs({ actorUserId: USER, workspaceId: WS, refs })).toEqual(new Set());
+  });
+
+  it("judges only RUN / ALPHA / DRAFT refs, denies everything to a non-member, falls back to the Run Library when the Hub is down, and never passes a PortalUser", async () => {
     const { access, inputs } = readers({ hubDown: true });
     const refs: AiNativeContextRef[] = [
       { ref_kind: "RUN", ref: RUN_READABLE }, { ref_kind: "RUN", ref: RUN_HIDDEN }, { ref_kind: "ALPHA", ref: ALPHA }, { ref_kind: "ALPHA", ref: ALPHA_HIDDEN },
@@ -183,7 +198,7 @@ describe("S9-F12 · BR-29 / F5-29 reader-backed ref access (memory store)", () =
     ];
     const denied = await access.deniedRefs({ actorUserId: USER, workspaceId: WS, refs });
     expect([...denied].sort()).toEqual([`RUN\u0000${RUN_HIDDEN}`, `ALPHA\u0000${ALPHA_HIDDEN}`].sort());
-    expect([...READER_JUDGED_REF_KINDS].sort()).toEqual(["ALPHA", "RUN"]);
+    expect([...READER_JUDGED_REF_KINDS].sort()).toEqual(["ALPHA", "DRAFT", "RUN"]);
     const outsider = await access.deniedRefs({ actorUserId: OTHER_USER, workspaceId: WS, refs });
     expect(outsider.size).toBe(refs.length);
     expect(await access.deniedRefs({ actorUserId: USER, workspaceId: WS, refs: [{ ref_kind: "DATASET", ref: "ds_any" }] })).toEqual(new Set());

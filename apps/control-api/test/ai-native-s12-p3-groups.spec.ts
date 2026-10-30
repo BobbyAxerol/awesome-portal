@@ -176,6 +176,13 @@ describe("A2 §12.2 · Read context (scenarios read_context, read_evidence) · P
     expect(cards.at(-1)![2]).toMatchObject({ complete: true, continuation: null });
   });
 
+  it("S12-P17 (QF-GW-20, QF-GW-27): scenario read_resolve_validation asks for the context, then the pinned draft's check record", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK", [{ ref_kind: "DRAFT", ref: `drf_${"a".repeat(20)}` }]);
+    const { events } = await turn(cell, A, session, "scenario:read_resolve_validation dataset=crypto-binance-1m from=1782864000000 to=1782950400000");
+    expect(tools(events).map((read) => read.name)).toEqual(["market.resolve_context", "authoring.read_validation"]);
+  });
+
   it("S12-P16 (QE-T067): scenario causal_read reads inside, reads past, then reads the notes, and closes on the last outcome", async () => {
     const cell = await boot();
     const session = await cell.openSession(A, "ASK", [{ ref_kind: "MARKET", ref: `mkt_${"a".repeat(20)}` }, { ref_kind: "ALPHA", ref: ALPHA }]);
