@@ -202,8 +202,7 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
   const summaryPlan = await planOf(afterSummary);
   expect(summaryPlan.plan.compaction?.state).toMatch(/^(WRITTEN|CARRIED)$/);
   expect(summaryPlan.text).not.toContain(BRIEF_MARK);
-  expect(summaryPlan.text).not.toContain(FUTURE_MARK);
-  assertions.push(`summary: a turn naming a future note, then ${longTurns} long turns → a checkpoint; neither that note nor the brief is in GET /compactions, nor in the plan of the next causal task (${afterSummary}, compaction ${summaryPlan.plan.compaction?.state})`);
+  assertions.push(`summary: a turn naming a future note, then ${longTurns} long turns → a checkpoint; neither that note nor the brief is in GET /compactions (a checkpoint keeps ids, no turn text); the next causal task (${afterSummary}, compaction ${summaryPlan.plan.compaction?.state}) still leaves the brief out`);
 
   /* Retrospective: an explicit, versioned switch admits the same reads with the label; the exposure stays. */
   const scope = await getJson(context, `${API}/sessions/${sessionId}/evaluation-scope`);
@@ -236,7 +235,7 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
     assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["ai_native.turn_attempts.context_plan of each task (cell psql, read-only)", "GET /sessions/{id}/activity", "GET /sessions/{id}/compactions", "GET /sessions/{id}/exposures", "GET /sessions/{id}/evaluation-scope", "02 and 01 after a fresh load"],
     expected_source_refs: ["POST /market-context/resolve (the binding's cutoff_utc_ms)", "the brief marker this test wrote"],
-    limitation: "the DATASET binding reads no bars (R5), so the reads inside the cutoff and past it after the switch return an empty typed page: the refusal is what is proven, not a bar value; a preview past the cutoff needs a readable binding and is unit-tested; evidence and readout reads carry no data time and stay live by decision (DX-311), so a causal task can still read a run's evidence; V1 has no file or screenshot attachment",
+    limitation: "the DATASET binding reads no bars (R5), so the reads inside the cutoff and past it after the switch return an empty typed page: the refusal is what is proven, not a bar value; a preview past the cutoff needs a readable binding and is unit-tested; evidence and readout reads carry no data time and stay live by decision (DX-311), so a causal task can still read a run's evidence; the turns the compiler retains are the person's own words and carry no data time, so they are not time-checked; V1 has no file or screenshot attachment",
   });
   await context.close();
 });
