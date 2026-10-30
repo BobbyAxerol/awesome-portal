@@ -348,9 +348,15 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-55 | `e98d7a5deecb2afe065cc1a1ec63ab733b4281c4` | `feat(ai-native): S12-P15 — test adapter reads each lane on its own` (DX-381) |
 | S12-56 | `144488494b7a80d4eebad8ff16bc3d1fc5e6caf8` | `fix(ai-native): S12-P15 F28 — one active AI run per actor holds under concurrent approvals on PostgreSQL` (DX-376, DX-377) |
 | S12-57 | `f73fdb09cf72bbd9cb4adf9e65d4c9b7f1af4621` | `test(ai-native): S12-P15 real specs — gateway lanes, report read-only, dispatch 5xx, field manifest, additive fields, load, quality / cost` |
-| S12-58 | this commit series | `test(ai-native): S12-P15 — dataset metadata real spec (QE-T005 metadata half)` |
-| S12-59 | this commit (P15 docs) | `docs(ai-native): S12-P15 registers re-graded on the f73fdb09 receipts (DX-375…381)` |
+| S12-58 | `a0d68ffa` | `test(ai-native): S12-P15 — dataset metadata real spec (QE-T005 metadata half)` |
+| S12-59 | `cffa3e755f515fe72bb14b360f37156feb2744ce` | `docs(ai-native): S12-P15 registers re-graded on the f73fdb09 receipts (DX-375…381)` |
+| S12-60 | `750b26c7` | `fix(ai-native): S12-P16 F29 — the causal cutoff of the pinned MARKET bindings reaches the plan and the note and preview paths` (DX-382) |
+| S12-61 | `731361ab` · `ffd6c0a0` · `a74bba24` | `test(ai-native): S12-P16 — causal cutoff real spec (QE-T067, causal half of QE-J09)` and its two corrections |
+| S12-62 | `3c47b1408cbc3bdae3bba6246cf9284a3a85de2b` | `fix(ai-native): S12-P16 — a session total never reads REPORTED past an attempt that reported nothing (DX-369 b, QE-T071)` (DX-384) |
+| S12-63 | `d4015111` | `test(ai-native): S12-P16 — the concurrent manual spec waits past a HELD continuation` |
+| S12-64 | `c795afa3` | `test(ai-native): S12-P16 — the causal cutoff spec runs the analysis half of QE-J09` |
+| S12-65 | this commit (P16 docs) | `docs(ai-native): S12-P16 registers re-graded on the 3c47b140 receipts (DX-382…384)` |
 
-Code head of the tested cell: `f73fdb09cf72bbd9cb4adf9e65d4c9b7f1af4621` (S12-57). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; `qe-p15-dataset-metadata` (S12-58) ran after it on the same images. The record of the P14 closing runs is in `phase-reports/S12_P14.md` §3.
+Code head of the tested cell: `3c47b1408cbc3bdae3bba6246cf9284a3a85de2b` (S12-62). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-63 and S12-64 change specs only and were rerun on those images; S12-65 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

@@ -298,6 +298,6 @@ Read from the owner-only cell env of the cell built from `247c5f18`; the env is 
 | Run cancel | `FEATURE_AI_NATIVE_RUN_CANCEL=true` in the dev cell only (`cell.sh flag`, DX-339); the config default stays false and a deployment's flag stays an owner decision (CFG:296-300) | QF-04-15 REAL PASS: Cancel run on 04 → confirm → 202 → CANCELLED at the research authority |
 | Research producers (control-api, 17) | all `true` (run producer, progress, library, evidence, split, search, freeze, current source, retained artifacts, WFO profile, replay, reports, lineage, compare, imported execution, artifact byte verify, what-if) | J01 / J04 / J07 |
 | Research producers (portal-api / quant-worker-py, 6) | all `true` (run producer, progress, retained artifacts, WFO profile, imported execution, what-if) | J01 / J04 |
-| Market candles | fixture bars and venue candles off; research datasets are metadata only | J02 CANDLE half and J09 cutoff BLOCKED (R5) |
+| Market candles | fixture bars and venue candles off; research datasets are metadata only | J02 CANDLE half BLOCKED (R5); the cutoff refusal needs no bar and is proven (QE-P16-causal-cutoff) |
 
 Flag-off was exercised by the runbook path (`FEATURE_AI_NATIVE=false` + recreate control-api): J01 OFF and J12 (module 404, manual Research unchanged, data intact after re-enable; F12 for a run executing at the toggle).
