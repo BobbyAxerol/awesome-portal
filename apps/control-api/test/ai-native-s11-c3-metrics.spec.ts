@@ -216,7 +216,8 @@ describe("S11-C3 · BR-108 observation points", () => {
     const text = canonicalJson(rows);
     const succeeded = { ...base, status: "SUCCEEDED", terminal_reason: null, stdout_tail: "", stderr_tail: "", failure: null, coverage: null, episode_set: null,
       usage: { elapsed_ms: 12, cpu_ms: 9, rss_peak_bytes: 33_554_432, io_read_bytes: null, io_write_bytes: null },
-      reproducibility: sample("result.failed.formula.json").reproducibility,
+      // S12-P14 (DX-371): the sample's reproducibility with the code digest of the job it answers
+      reproducibility: { ...sample("result.failed.formula.json").reproducibility, code_digest: (job as unknown as { code: { digest: string } }).code.digest },
       artifacts: [{ artifact_key: "spread", kind: "SERIES", schema_version: "ai_native.artifact.series.v1", title: "Spread", storage: "INLINE", columns: ["value"],
         rows_count: rows.length, inline_rows: rows, staged_ref: null, digest: sha256Digest(text), size_bytes: Buffer.byteLength(text, "utf8"),
         coverage: "COMPLETE", truncated: false, not_persisted_reason: null }] };

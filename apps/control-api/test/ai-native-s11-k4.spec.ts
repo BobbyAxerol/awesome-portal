@@ -17,8 +17,9 @@
  * Memory stores, FIXTURE bars, no database, no network.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -148,7 +149,7 @@ function resultOf(job: AiNativeAnalysisJob, workerVersion: string, patch: Partia
     ...EPISODES_RESULT,
     analysis_id: job.analysis_id, attempt_id: job.attempt_id, fencing_token: job.fencing_token,
     artifacts: [INLINE],
-    reproducibility: { ...EPISODES_RESULT.reproducibility!, worker_package: "ai_native_analysis", worker_version: workerVersion },
+    reproducibility: { ...EPISODES_RESULT.reproducibility!, worker_package: "ai_native_analysis", worker_version: workerVersion, code_digest: job.code.digest },
     ...patch,
   };
 }
@@ -234,6 +235,89 @@ describe("S11-K4 · item 1 worker version admission at ingest (K1 leftover)", ()
     await expect(h.ingest.ingest(resultOf(noCutoff.job, "0.1.0"))).resolves.toMatchObject({ status: "SUCCEEDED" });
     const formula = await queued(h, sessionId, contract.AiNativeAnalysisSpecSchema.parse({ ...FORMULA_SPEC, labels_allowed: true, cutoff_utc_ms: CUTOFF }));
     await expect(h.ingest.ingest(resultOf(formula.job, "0.1.0", { episode_set: null }))).resolves.toMatchObject({ status: "SUCCEEDED" });
+  });
+});
+
+// ================================================================ S12-P14 (DX-371, A2 QE-T079)
+
+describe("S12-P14 · the result must be the job's: package, code digest, staged job digest (DX-371)", () => {
+  it("pure rule: only a result that admits something is judged; package by subject, code digest for analyses, job digest when staged", async () => {
+    const { resultMismatch, mismatchedWorkerResult, WORKER_RESULT_MISMATCH } = await admission();
+    const code = `sha256:${"c".repeat(64)}`;
+    const jobDigest = `sha256:${"b".repeat(64)}`;
+    const base = { ...EPISODES_RESULT, artifacts: [INLINE], episode_set: null,
+      reproducibility: { ...EPISODES_RESULT.reproducibility!, worker_package: "ai_native_analysis", code_digest: code, job_digest: jobDigest } };
+    const formula = { kind: "FORMULA", codeDigest: code, jobDigest };
+    expect(resultMismatch(base, formula)).toBeNull();
+    expect(resultMismatch(base, { ...formula, jobDigest: null })).toBeNull();
+    expect(resultMismatch({ ...base, reproducibility: { ...base.reproducibility, worker_package: "ai-native-analysis-py" } }, formula)).toBeNull();
+    expect(resultMismatch({ ...base, reproducibility: { ...base.reproducibility, worker_package: "other_worker" } }, formula)).toContain("package other_worker");
+    expect(resultMismatch({ ...base, reproducibility: { ...base.reproducibility, worker_package: "ai_native_preview" } }, formula)).toContain("not the analysis worker");
+    expect(resultMismatch(base, { ...formula, codeDigest: `sha256:${"d".repeat(64)}` })).toContain("code digest");
+    expect(resultMismatch(base, { ...formula, jobDigest: `sha256:${"e".repeat(64)}` })).toContain("job digest");
+    // Nothing admitted (no artifact, no episode set): judged as reported (a FAILED result without a job keeps its own reason).
+    expect(resultMismatch({ ...base, artifacts: [] }, { ...formula, codeDigest: `sha256:${"d".repeat(64)}` })).toBeNull();
+    // A preview: its package, its candidate's source digest as code digest (not compared to the row's), the job digest still compared.
+    const preview = { ...base, reproducibility: { ...base.reproducibility, worker_package: "ai_native_preview", code_digest: `sha256:${"f".repeat(64)}` } };
+    expect(resultMismatch(preview, { kind: "ALPHA_PREVIEW", codeDigest: code, jobDigest })).toBeNull();
+    expect(resultMismatch(preview, { kind: "ALPHA_PREVIEW", codeDigest: code, jobDigest: `sha256:${"e".repeat(64)}` })).toContain("job digest");
+    expect(resultMismatch(base, { kind: "ALPHA_PREVIEW", codeDigest: code, jobDigest })).toContain("not the preview worker");
+    const refused = mismatchedWorkerResult(base, "code digest x is not the analysis's y");
+    expect(refused).toMatchObject({ status: "FAILED", terminal_reason: WORKER_RESULT_MISMATCH, artifacts: [], episode_set: null,
+      failure: { code: WORKER_RESULT_MISMATCH }, reproducibility: base.reproducibility, usage: base.usage });
+    expect(refused.failure!.detail).toContain("not this job's");
+    expect(contract.AiNativeReasonCodeSchema.safeParse(WORKER_RESULT_MISMATCH).success).toBe(true);
+    expect(mismatchedWorkerResult({ ...base, status: "CANCELLED", terminal_reason: "USER_CANCELLED", failure: null }, "x"))
+      .toMatchObject({ status: "CANCELLED", terminal_reason: "USER_CANCELLED", artifacts: [], episode_set: null });
+  });
+
+  it("a FORMULA result with another code digest or another package ends FAILED WORKER_RESULT_MISMATCH with nothing stored; a resend replays; the job's own is admitted", async () => {
+    const h = harness();
+    const sessionId = await session(h);
+    for (const [label, patch] of [
+      ["code", { code_digest: `sha256:${"d".repeat(64)}` }],
+      ["package", { worker_package: "other_worker" }],
+    ] as const) {
+      const { analysisId, job } = await queued(h, sessionId, FORMULA_SPEC);
+      const base = resultOf(job, "0.1.1", { episode_set: null });
+      const result = { ...base, reproducibility: { ...base.reproducibility!, ...patch } };
+      await expect(h.ingest.ingest(result), label).resolves.toMatchObject({ status: "FAILED", replayed: false });
+      const view = await h.analyses.get(ACTOR, analysisId);
+      expect(contract.AiNativeAnalysisSchema.safeParse(view).success).toBe(true);
+      expect(view.attempts.at(-1)).toMatchObject({ status: "FAILED", terminal_reason: "WORKER_RESULT_MISMATCH", reproducibility: patch });
+      expect(view.artifacts).toEqual([]);
+      expect(h.store.state.artifacts.filter((row) => row.analysis_id === analysisId)).toEqual([]);
+      expect(h.store.state.reservations.find((row) => row.attempt_id === job.attempt_id)?.state).not.toBe("ACTIVE");
+      await expect(h.ingest.ingest(result)).resolves.toMatchObject({ status: "FAILED", replayed: true });
+    }
+    const { analysisId, job } = await queued(h, sessionId, FORMULA_SPEC);
+    await expect(h.ingest.ingest(resultOf(job, "0.1.1", { episode_set: null }))).resolves.toMatchObject({ status: "SUCCEEDED" });
+    expect((await h.analyses.get(ACTOR, analysisId)).artifacts.map((item) => item.state)).toEqual(["READY"]);
+  });
+
+  it("with a staged job document the job digest must be that document's (canonical, as the worker computes it)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "s12p14-"));
+    const h = harness({ AI_NATIVE_ARTIFACT_ROOT: root });
+    const sessionId = await session(h);
+    const stage = (job: AiNativeAnalysisJob) => {
+      const dir = join(root, "staging", job.analysis_id, job.attempt_id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "job.json"), JSON.stringify(job));
+    };
+    const staged = await queued(h, sessionId, FORMULA_SPEC);
+    stage(staged.job);
+    const own = resultOf(staged.job, "0.1.1", { episode_set: null });
+    await expect(h.ingest.ingest({ ...own, reproducibility: { ...own.reproducibility!, job_digest: sha256Digest(staged.job) } }))
+      .resolves.toMatchObject({ status: "SUCCEEDED" });
+    const other = await queued(h, sessionId, FORMULA_SPEC);
+    stage(other.job);
+    const wrong = resultOf(other.job, "0.1.1", { episode_set: null });
+    await expect(h.ingest.ingest({ ...wrong, reproducibility: { ...wrong.reproducibility!, job_digest: sha256Digest(staged.job) } }))
+      .resolves.toMatchObject({ status: "FAILED" });
+    const view = await h.analyses.get(ACTOR, other.analysisId);
+    expect(view.attempts.at(-1)).toMatchObject({ terminal_reason: "WORKER_RESULT_MISMATCH" });
+    const terminal = h.store.state.states.filter((row) => row.attempt_id === other.job.attempt_id).at(-1)!;
+    expect((terminal.detail as { failure: { detail: string } }).failure.detail).toContain("job digest");
   });
 });
 

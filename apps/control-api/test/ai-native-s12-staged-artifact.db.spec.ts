@@ -132,7 +132,7 @@ describe.skipIf(!baseUrl)("AI Native S12-P12 · a staged artifact on disposable 
       status: "SUCCEEDED", terminal_reason: null, stdout_tail: "", stderr_tail: "", coverage: null, episode_set: null, failure: null,
       usage: { elapsed_ms: 3, cpu_ms: 2, rss_peak_bytes: 1, io_read_bytes: null, io_write_bytes: null },
       reproducibility: { worker_package: "ai_native_analysis", worker_version: "1.0.0", worker_digest: `sha256:${"a".repeat(64)}`, job_digest: `sha256:${"b".repeat(64)}`,
-        code_digest: `sha256:${"c".repeat(64)}`, definitions_version: "v1", seed: null, python_version: "3.12.0", numpy: null },
+        code_digest: job.code.digest /* S12-P14 (DX-371): the job's */, definitions_version: "v1", seed: null, python_version: "3.12.0", numpy: null },
       artifacts: [{ artifact_key: "spread", kind: "SERIES", schema_version: "ai_native.artifact.series.v1", title: "spread", storage: "STAGED", columns: ["i", "spread"],
         rows_count: 3_000, inline_rows: null, staged_ref: "spread.jsonl", digest: `sha256:${createHash("sha256").update(lines).digest("hex")}`,
         size_bytes: Buffer.byteLength(lines), coverage: "COMPLETE", truncated: false, not_persisted_reason: null, rows_dropped: null }] });

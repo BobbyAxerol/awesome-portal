@@ -207,7 +207,7 @@ describe.skipIf(!baseUrl)("AI Native S11-B3 · migration 160 on disposable Postg
       status: "PARTIAL", terminal_reason: "OUTPUT_CAP", stdout_tail: "", stderr_tail: "", coverage: null, episode_set: null, failure: null,
       usage: { elapsed_ms: 3, cpu_ms: 2, rss_peak_bytes: 1, io_read_bytes: null, io_write_bytes: null },
       reproducibility: { worker_package: "ai_native_analysis", worker_version: "1.0.0", worker_digest: `sha256:${"a".repeat(64)}`, job_digest: `sha256:${"b".repeat(64)}`,
-        code_digest: `sha256:${"c".repeat(64)}`, definitions_version: "v1", seed: null, python_version: "3.12.0", numpy: null },
+        code_digest: job.code.digest /* S12-P14 (DX-371): the job's */, definitions_version: "v1", seed: null, python_version: "3.12.0", numpy: null },
       artifacts: [{ artifact_key: "events", kind: "TABLE", schema_version: "ai_native.artifact.table.v1", title: "Events", storage: "INLINE", columns: ["t"], rows_count: 8,
         inline_rows: rows, staged_ref: null, digest: sha256Digest(canonicalJson(rows)), size_bytes: Buffer.byteLength(canonicalJson(rows)), coverage: "PARTIAL", truncated: true,
         not_persisted_reason: null, rows_dropped: 7 }] });

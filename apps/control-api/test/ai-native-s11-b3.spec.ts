@@ -168,7 +168,8 @@ describe("S11-B3 · F14-01 rows_dropped on the public artifact manifest (migrati
       not_persisted_reason: "OUTPUT_CAP_EXCEEDED" };
     // A STAGED artifact with no artifact root here: the ingest records NOT_PERSISTED and drops the worker's count with it.
     const staged = { ...inline, artifact_key: "staged", storage: "STAGED" as const, inline_rows: null, staged_ref: "staged.jsonl", rows_dropped: 3 };
-    await h.ingest.ingest({ ...running(job), status: "PARTIAL", terminal_reason: "OUTPUT_CAP", artifacts: [inline, dropped, staged], usage, reproducibility });
+    await h.ingest.ingest({ ...running(job), status: "PARTIAL", terminal_reason: "OUTPUT_CAP", artifacts: [inline, dropped, staged], usage,
+      reproducibility: { ...reproducibility, code_digest: job.code.digest } }); // S12-P14 (DX-371): the job's code digest
     const view = await h.service.get(h.actor, analysis.analysis_id);
     expect(contract.AiNativeAnalysisSchema.safeParse(view).success).toBe(true);
     const byKey = new Map(view.artifacts.map((artifact) => [artifact.artifact_key, artifact]));

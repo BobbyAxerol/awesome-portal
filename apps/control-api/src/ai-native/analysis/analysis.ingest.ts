@@ -35,7 +35,7 @@ import { AiNativeClock } from "../clock";
 import { canonicalJson, sha256Digest } from "../context/canonical";
 import { newAiNativeId } from "../ids";
 import { AI_NATIVE_OPS_METRICS, observeAnalysisTerminal } from "../metrics/ops-metrics"; // S11-C3 (BR-108)
-import { AI_NATIVE_ANALYSIS_LIMITS, AiNativePlotSpecRowSchema, type AiNativeAnalysisStatus } from "../session.contract";
+import { AI_NATIVE_ANALYSIS_LIMITS, AiNativePlotSpecRowSchema, type AiNativeAnalysisKind, type AiNativeAnalysisStatus } from "../session.contract";
 import type { AiNativeAnalysisArtifactOut, AiNativeAnalysisResultIngest } from "./analysis.contract";
 import {
   AI_NATIVE_ANALYSIS_STORE,
@@ -47,7 +47,7 @@ import {
 } from "./analysis.store";
 import { AiNativeAnalysisEvents } from "./analysis.events"; // S10-B1 (BR-40)
 import { AiNativeAnalysisGovernor } from "./governor.service";
-import { labelCutoffGated, nonconformingWorker, refusedWorkerResult } from "./worker-admission"; // S11-K4 (DX-S11-K4-1)
+import { labelCutoffGated, mismatchedWorkerResult, nonconformingWorker, refusedWorkerResult, resultMismatch } from "./worker-admission"; // S11-K4 (DX-S11-K4-1), S12-P14 (DX-371)
 
 /** Repository root (same depth from src/ and dist/), for relative worker / artifact paths. */
 export const REPOSITORY_ROOT = resolve(__dirname, "../../../../..");
@@ -165,21 +165,40 @@ export class AiNativeAnalysisIngestService {
    * label-gated EPISODES / EVENT_STUDY job with a cutoff (the analysis's own cutoff, else its binding's, as the job
    * carried it) — FAILED `WORKER_VERSION_UNSUPPORTED` with no artifact and no episode set. A binding that is no longer
    * readable counts as a cutoff (fail closed).
+   * S12-P14 (DX-371): then a result that admits anything must be the job's (package, code digest, staged job digest),
+   * else FAILED `WORKER_RESULT_MISMATCH` with nothing admitted.
    */
   private async admitWorker(result: AiNativeAnalysisResultIngest): Promise<AiNativeAnalysisResultIngest> {
-    if (!nonconformingWorker(result.reproducibility)) return result;
-    const kind = await this.store.withSystem(async (tx) => {
+    const judged = await this.store.withSystem(async (tx) => {
       const analysis = await tx.getAnalysis(result.analysis_id);
       if (!analysis) return null;
-      let cutoff = analysis.spec.cutoff_utc_ms;
-      const bindingRef = analysis.spec.inputs.binding_ref;
-      if (cutoff === null && bindingRef !== null) {
-        const binding = await tx.getBinding(bindingRef);
-        cutoff = binding ? binding.body.cutoff_utc_ms : Number.MAX_SAFE_INTEGER;
+      let gated: AiNativeAnalysisKind | null = null;
+      if (nonconformingWorker(result.reproducibility)) {
+        let cutoff = analysis.spec.cutoff_utc_ms;
+        const bindingRef = analysis.spec.inputs.binding_ref;
+        if (cutoff === null && bindingRef !== null) {
+          const binding = await tx.getBinding(bindingRef);
+          cutoff = binding ? binding.body.cutoff_utc_ms : Number.MAX_SAFE_INTEGER;
+        }
+        if (labelCutoffGated(analysis.spec.kind, analysis.labels_allowed, cutoff)) gated = analysis.spec.kind;
       }
-      return labelCutoffGated(analysis.spec.kind, analysis.labels_allowed, cutoff) ? analysis.spec.kind : null;
+      return { gated, mismatch: resultMismatch(result, { kind: analysis.spec.kind, codeDigest: analysis.code_digest, jobDigest: this.stagedJobDigest(result) }) };
     });
-    return kind === null ? result : refusedWorkerResult(result, kind);
+    if (judged?.gated) return refusedWorkerResult(result, judged.gated);
+    return judged?.mismatch ? mismatchedWorkerResult(result, judged.mismatch) : result;
+  }
+
+  /** S12-P14 (DX-371): the digest of the job document staged for this attempt, or null when none is staged (in-memory harness). */
+  private stagedJobDigest(result: AiNativeAnalysisResultIngest): string | null {
+    if (!this.config.AI_NATIVE_ARTIFACT_ROOT) return null;
+    const { attemptDir } = stagingDirectory(resolveFromRepository(this.config.AI_NATIVE_ARTIFACT_ROOT), result.analysis_id, result.attempt_id);
+    const jobFile = join(attemptDir, "job.json");
+    if (!existsSync(jobFile)) return null;
+    try {
+      return sha256Digest(JSON.parse(readFileSync(jobFile, "utf8")) as unknown);
+    } catch {
+      return "sha256:unreadable-staged-job"; // a staged job that cannot be read matches no reported digest (fail closed)
+    }
   }
 
   /**

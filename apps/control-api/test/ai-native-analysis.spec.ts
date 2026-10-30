@@ -216,7 +216,12 @@ function runningOf(job: { analysis_id: string; attempt_id: string; fencing_token
 
 const REPRODUCIBILITY = (sample("result.failed.formula.json") as { reproducibility: AiNativeAnalysisResultIngest["reproducibility"] }).reproducibility;
 
-function succeededOf(job: { analysis_id: string; attempt_id: string; fencing_token: number }, rows: Record<string, string>[], patch: Partial<AiNativeAnalysisResultIngest> = {}): AiNativeAnalysisResultIngest {
+/** S12-P14 (DX-371): the sample's reproducibility, carrying the code digest of the job it answers (the ingest checks it). */
+function reproducibilityOf(job: { code?: { digest: string } }): AiNativeAnalysisResultIngest["reproducibility"] {
+  return job.code ? { ...REPRODUCIBILITY!, code_digest: job.code.digest } : REPRODUCIBILITY;
+}
+
+function succeededOf(job: { analysis_id: string; attempt_id: string; fencing_token: number; code?: { digest: string } }, rows: Record<string, string>[], patch: Partial<AiNativeAnalysisResultIngest> = {}): AiNativeAnalysisResultIngest {
   const text = canonicalJson(rows);
   return {
     ...runningOf(job),
@@ -227,7 +232,7 @@ function succeededOf(job: { analysis_id: string; attempt_id: string; fencing_tok
       coverage: "COMPLETE", truncated: false, not_persisted_reason: null,
     }],
     usage: { elapsed_ms: 3, cpu_ms: 2, rss_peak_bytes: 18_874_368, io_read_bytes: null, io_write_bytes: null },
-    reproducibility: REPRODUCIBILITY,
+    reproducibility: reproducibilityOf(job),
     ...patch,
   };
 }
@@ -749,6 +754,7 @@ describe("S3-B1 · result ingestion, artifacts and rerun", () => {
     const result: AiNativeAnalysisResultIngest = {
       ...partial, analysis_id: job.analysis_id, attempt_id: job.attempt_id, fencing_token: job.fencing_token,
       artifacts: [{ ...partial.artifacts[0]!, rows_count: 2_500, inline_rows: [{ index: 0, value: "0.5" }], digest, size_bytes: Buffer.byteLength(lines) }],
+      reproducibility: { ...partial.reproducibility!, code_digest: job.code.digest }, // S12-P14 (DX-371): the job's code digest
     };
     const original = h.store.withSystem.bind(h.store);
     let failNext = true;
@@ -783,6 +789,7 @@ describe("S3-B1 · result ingestion, artifacts and rerun", () => {
     await h.ingest.ingest({
       ...partial, analysis_id: job.analysis_id, attempt_id: job.attempt_id, fencing_token: job.fencing_token,
       artifacts: [{ ...partial.artifacts[0]!, rows_count: 2_500, inline_rows: [{ index: 0, value: "0.5" }], digest, size_bytes: Buffer.byteLength(lines) }],
+      reproducibility: { ...partial.reproducibility!, code_digest: job.code.digest }, // S12-P14 (DX-371): the job's code digest
     });
     const view = await h.service.get(h.actor, analysis.analysis_id);
     expect(view.status).toBe("PARTIAL");
@@ -805,7 +812,8 @@ describe("S3-B1 · result ingestion, artifacts and rerun", () => {
     // A timeout is its own terminal status, never "truncated".
     const timedOut = await dispatched();
     const sampleTimedOut = sample("result.timed_out.json") as unknown as AiNativeAnalysisResultIngest;
-    await timedOut.h.ingest.ingest({ ...sampleTimedOut, analysis_id: timedOut.job.analysis_id, attempt_id: timedOut.job.attempt_id, fencing_token: timedOut.job.fencing_token });
+    await timedOut.h.ingest.ingest({ ...sampleTimedOut, analysis_id: timedOut.job.analysis_id, attempt_id: timedOut.job.attempt_id, fencing_token: timedOut.job.fencing_token,
+      reproducibility: { ...sampleTimedOut.reproducibility!, code_digest: timedOut.job.code.digest } }); // S12-P14 (DX-371)
     const late = await timedOut.h.service.get(timedOut.h.actor, timedOut.analysis.analysis_id);
     expect(late.attempts[0]).toMatchObject({ status: "TIMED_OUT", terminal_reason: "WALL_TIME_LIMIT" });
     expect(analysisReceiptOf(late, 1)).toMatchObject({ status: "TIMED_OUT", truncated: false });

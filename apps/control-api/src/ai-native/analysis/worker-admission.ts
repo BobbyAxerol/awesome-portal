@@ -65,3 +65,51 @@ export function refusedWorkerResult(result: AiNativeAnalysisResultIngest, kind: 
     failure: { code: WORKER_VERSION_UNSUPPORTED, detail: detail.slice(0, 500) },
   };
 }
+
+/*
+ * S12-P14 (DX-371, A2 QE-T079) · the result must be the job's: a result that admits anything (artifacts or an episode
+ * set) is refused FAILED `WORKER_RESULT_MISMATCH` when the reported package is not the worker of the job's subject, or
+ * (an analysis job) its code digest is not the analysis's, or its job digest is not the digest of the job document
+ * staged for that attempt. A preview reports its candidate's source digest as code digest, which the staged job
+ * carries, so the job digest covers it. Nothing it reported is admitted; its tails, usage and reproducibility stay
+ * on the attempt so the mismatch is visible.
+ */
+
+/** The typed reason of a result that is not the job's (an `AiNativeReasonCode`, no contract change). */
+export const WORKER_RESULT_MISMATCH = "WORKER_RESULT_MISMATCH";
+
+/** The packages that answer an analysis job: the module name the worker reports and its distribution name (one package). */
+export const ANALYSIS_WORKER_PACKAGES: ReadonlySet<string> = new Set(["ai_native_analysis", "ai-native-analysis-py"]);
+/** The package that answers a preview job (`ALPHA_PREVIEW` rows, subject `ai_native.preview.v1`). */
+export const PREVIEW_WORKER_PACKAGES: ReadonlySet<string> = new Set(["ai_native_preview"]);
+
+/** What the attempt's job was: its kind, the analysis row's code digest and the staged job's digest (null = none staged, in-memory harness). */
+export interface ExpectedJob { kind: string; codeDigest: string; jobDigest: string | null }
+
+/** Why the result is not the job's, or null. */
+export function resultMismatch(result: AiNativeAnalysisResultIngest, expected: ExpectedJob): string | null {
+  const reproducibility = result.reproducibility;
+  if (reproducibility === null || (result.artifacts.length === 0 && result.episode_set === null)) return null;
+  const preview = expected.kind === "ALPHA_PREVIEW";
+  if (!(preview ? PREVIEW_WORKER_PACKAGES : ANALYSIS_WORKER_PACKAGES).has(reproducibility.worker_package)) {
+    return `package ${reproducibility.worker_package} is not the ${preview ? "preview" : "analysis"} worker`;
+  }
+  if (!preview && reproducibility.code_digest !== expected.codeDigest) return `code digest ${reproducibility.code_digest} is not the analysis's ${expected.codeDigest}`;
+  if (expected.jobDigest !== null && reproducibility.job_digest !== expected.jobDigest) return `job digest ${reproducibility.job_digest} is not the staged job's ${expected.jobDigest}`;
+  return null;
+}
+
+/** The result the ingest records instead: FAILED (CANCELLED kept) with nothing admitted. */
+export function mismatchedWorkerResult(result: AiNativeAnalysisResultIngest, why: string): AiNativeAnalysisResultIngest {
+  if (result.status === "CANCELLED") return { ...result, artifacts: [], episode_set: null };
+  const reported = `${result.status}${result.terminal_reason ? ` (${result.terminal_reason})` : ""}`;
+  const detail = `The result is not this job's: ${why}. Reported ${reported}; no artifact or label was stored. Rerun on a current worker.`;
+  return {
+    ...result,
+    status: "FAILED",
+    terminal_reason: WORKER_RESULT_MISMATCH,
+    artifacts: [],
+    episode_set: null,
+    failure: { code: WORKER_RESULT_MISMATCH, detail: detail.slice(0, 500) },
+  };
+}
