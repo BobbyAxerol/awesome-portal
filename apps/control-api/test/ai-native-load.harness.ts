@@ -441,6 +441,8 @@ export class Recorder {
   readonly ttfts: number[] = [];
   readonly turnTotals: number[] = [];
   readonly errors: string[] = [];
+  /** S12-P15: typed saturation answers (503 `*_UNAVAILABLE`, "retry shortly") of a bounded store, retried by the client; counted, never hidden. */
+  readonly sheds: Array<{ route: string; code: string; retries: number; served: boolean }> = [];
   record(route: string, ms: number, status: number): void {
     this.routes.push({ route, ms, status });
   }
@@ -466,11 +468,34 @@ function headersFor(actor: Actor, method: string, etag?: string | null): Record<
   return headers;
 }
 
+/** S12-P15 (DB load lane): the retryable typed refusal of a bounded store admission (`BoundedResearchReadAdmission`). */
+const SHED_RETRIES = 6;
+function shedCode(statusCode: number, body: string): string | null {
+  if (statusCode !== 503) return null;
+  try {
+    const error = (JSON.parse(body) as { error?: { code?: string; message?: string } }).error;
+    return error?.code?.endsWith("_UNAVAILABLE") && /saturated; retry shortly/.test(error.message ?? "") ? error.code : null;
+  } catch { return null; }
+}
+
+/**
+ * One request; a typed saturation answer is retried like a client honouring "retry shortly" (backoff 100 ms × 2^k, at most
+ * SHED_RETRIES), the same request with the same idempotency key. Every shed is recorded with whether a retry was served.
+ */
 async function call(cell: Cell, recorder: Recorder, actor: Actor, method: "GET" | "POST", url: string, options: CallOptions) {
-  const started = performance.now();
-  const response = await cell.app.inject({ method, url: `${BASE}${url}`, headers: headersFor(actor, method, options.etag), payload: options.body as never });
-  recorder.record(options.route, performance.now() - started, response.statusCode);
-  return response;
+  let shed: { route: string; code: string; retries: number; served: boolean } | null = null;
+  for (let attempt = 0; ; attempt += 1) {
+    const started = performance.now();
+    const response = await cell.app.inject({ method, url: `${BASE}${url}`, headers: headersFor(actor, method, options.etag), payload: options.body as never });
+    recorder.record(options.route, performance.now() - started, response.statusCode);
+    const code = shedCode(response.statusCode, response.body);
+    if (code === null || attempt >= SHED_RETRIES) {
+      if (shed) { shed.served = code === null; recorder.sheds.push(shed); }
+      return response;
+    }
+    shed = { route: options.route, code, retries: attempt + 1, served: false };
+    await sleep(100 * 2 ** attempt);
+  }
 }
 
 // ================================================================ SSE viewer
@@ -852,6 +877,13 @@ export function quantiles(values: readonly number[]): { count: number; p50: numb
 
 // ================================================================ drivers
 
+/** S12-P15: after a shed retry the same key may answer a committed create as its replay (200, replayed true), never a second row. */
+function createdOrReplayed(response: { statusCode: number; json(): unknown }, expected: number): boolean {
+  if (response.statusCode === expected) return true;
+  if (response.statusCode !== 200) return false;
+  try { return (response.json() as { replayed?: boolean }).replayed === true; } catch { return false; }
+}
+
 const sleep = (ms: number) => new Promise<void>((resolveSleep) => setTimeout(resolveSleep, ms));
 
 interface Ctx {
@@ -875,7 +907,7 @@ const keyOf = (ctx: Ctx, kind: string) => `load-${ctx.runTag}-${kind}-${String(+
 async function openSession(ctx: Ctx, actor: Actor, mode: "ASK" | "BUILD" = "ASK"): Promise<string> {
   const response = await call(ctx.cell, ctx.recorder, actor, "POST", "/sessions", { route: "POST /sessions",
     body: { workspace_id: actor.workspaceId, mode, idempotency_key: keyOf(ctx, "session") } });
-  if (response.statusCode !== 201) throw new Error(`session create ${response.statusCode} ${response.body}`);
+  if (!createdOrReplayed(response, 201)) throw new Error(`session create ${response.statusCode} ${response.body}`);
   const sessionId = (response.json() as { session: { session_id: string } }).session.session_id;
   ctx.cell.registerSession(sessionId, actor);
   return sessionId;
@@ -945,6 +977,7 @@ async function streamDriver(ctx: Ctx, actor: Actor, sessionId: string, streams: 
     if (seenBeforeReconnect >= profile.reconnect_after_events) resolveReconnect();
   });
   const snapshot = await snapshotOf(ctx, actor, sessionId);
+  if (snapshot.statusCode !== 200) throw new Error(`snapshot ${snapshot.statusCode} ${snapshot.body.slice(0, 200)}`);
   const revision = (snapshot.json() as { context: { revision: number } }).context.revision;
   const body = { client_message_id: keyOf(ctx, "msg"), idempotency_key: keyOf(ctx, "send"), text: "Explain the gate timing in two lines.", mode: "ASK", context_revision: revision };
   sentAt = performance.now();
@@ -987,7 +1020,7 @@ async function analysisDriver(ctx: Ctx, actor: Actor, sessionId: string): Promis
     parameters: { predicate: { feature: "body_ratio", op: ">", value: "0.8" }, overlap_policy: "NON_OVERLAPPING_FIRST_WINS", horizon_bars: 4 },
   };
   const created = await call(ctx.cell, ctx.recorder, actor, "POST", "/analyses", { route: "POST /analyses", body: { session_id: sessionId, spec, idempotency_key: keyOf(ctx, "analysis") } });
-  if (created.statusCode !== 202) throw new Error(`analysis create ${created.statusCode} ${created.body}`);
+  if (!createdOrReplayed(created, 202)) throw new Error(`analysis create ${created.statusCode} ${created.body}`);
   const analysisId = (created.json() as { analysis_id: string }).analysis_id;
   ctx.analysisIds.set(sessionId, analysisId);
   const deadline = performance.now() + ctx.profiles.profiles.ANALYSIS.timeout_ms;
@@ -1011,7 +1044,7 @@ async function probeDriver(ctx: Ctx, actor: Actor, sessionId: string): Promise<v
   for (let i = 0; i < profile.approvals_per_session; i += 1) {
     const created = await call(ctx.cell, ctx.recorder, actor, "POST", "/experiments", { route: "POST /experiments", body: {
       question: "Does the pinned RSI keep an OOS edge?", spec: probeSpec(7 + i), idempotency_key: keyOf(ctx, "xpt"), session_id: sessionId } });
-    if (created.statusCode !== 201) throw new Error(`experiment create ${created.statusCode} ${created.body}`);
+    if (!createdOrReplayed(created, 201)) throw new Error(`experiment create ${created.statusCode} ${created.body}`);
     const result = created.json() as { experiment: { experiment_id: string }; plan_revision: { plan_revision_id: string; execution_manifest_digest: string; nodes: Array<{ node_id: string }> } };
     ready.push({ experimentId: result.experiment.experiment_id, plan: result.plan_revision });
     ctx.experimentIds.push(result.experiment.experiment_id);
@@ -1276,6 +1309,9 @@ function buildResult(input: {
       ttft_ms: { ...quantiles(recorder.ttfts), label: `${lane} · SCRIPTED_LATENCY ttft 800 ms + queueing behind the turn worker` },
       turn_total_ms: { ...quantiles(recorder.turnTotals), label: `${lane} · SCRIPTED_LATENCY send to reconnect close` },
       analysis_queue_wait_ms: { ...quantiles(recorder.queueWaits), label: `${lane} · QUEUED to RUNNING per attempt (cap ${input.cap})` },
+      sheds: { label: `${lane} · typed 503 "saturated; retry shortly" of a bounded store, retried by the client (S12-P15)`, total: recorder.sheds.length,
+        served_on_retry: recorder.sheds.filter((row) => row.served).length, max_retries: Math.max(0, ...recorder.sheds.map((row) => row.retries)),
+        by_route: Object.fromEntries([...new Set(recorder.sheds.map((row) => `${row.route} ${row.code}`))].map((k) => [k, recorder.sheds.filter((row) => `${row.route} ${row.code}` === k).length])) },
       heap: {
         label: lane,
         baseline_heap_used_bytes: record.samples[0]?.heap_used ?? null,

@@ -439,6 +439,10 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
       lockCommand: async (commandId) => {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 151))", [`ai_native.command:${commandId}`]);
       },
+      // S12-P15 (F28): the actor's pacing slot, last lock of the unit.
+      lockActorPacing: async (workspaceId, actorUserId) => {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 151))", [`ai_native.actor_pacing:${workspaceId}:${actorUserId}`]);
+      },
 
       insertExperiment: async (row) => {
         await client.query(

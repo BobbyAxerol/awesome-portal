@@ -138,6 +138,8 @@ export class AiNativeDispatchRemainingService {
         const now = this.clock.now();
         if (fence) await fence(tx, now); // S12-P2A (QF-04-14): a runner whose lease moved on writes nothing
         const eligible = await this.eligible(tx, actor, experimentId, body.plan_revision_id, now, body.continuation_id /* S11-B5 */);
+        // S12-P15 (F28): lock order experiment → command → actor pacing, as in reconcile (the later lockCommand re-enters).
+        if (eligible.command !== null) await tx.lockCommand(eligible.command.command_id);
         await this.recheckPacing(tx, actor, verdict);
         const lease = { lease_owner: `dispatch:${requestId}`.slice(0, 200), lease_expires_at_utc_ms: now + this.dispatcher.leaseMs() };
         let commandId: string;
@@ -245,8 +247,10 @@ export class AiNativeDispatchRemainingService {
 
   /** DX-172: the transaction re-reads the candidate set; a candidate the verdict never observed defers (nothing written). */
   private async recheckPacing(tx: AiNativeExperimentsTx, actor: DispatchActor, verdict: AiNativePacingVerdict): Promise<void> {
-    const active = [...await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId),
-      /* S6-B2-F1 (BR-79) */ ...await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, this.clock.now())];
+    await tx.lockActorPacing?.(actor.workspaceId, actor.actorUserId); // S12-P15 (F28)
+    // S12-P15 (F28): leased READY first, then the sent states (one forward move between the two reads is still seen).
+    const leased = /* S6-B2-F1 (BR-79) */ await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, this.clock.now());
+    const active = [...await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId), ...leased];
     if (active.some((row) => !verdict.observed_command_ids.includes(row.command_id))) throw pacingDeferred({ active: verdict.active, reason_code: "PACING_RUN_ACTIVE" });
   }
 

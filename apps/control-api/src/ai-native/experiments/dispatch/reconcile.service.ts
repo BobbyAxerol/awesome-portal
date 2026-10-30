@@ -439,8 +439,10 @@ export class AiNativeCommandsService {
       const gated = dispatchGateRefusal(await readGateFacts(tx, owned.approval), now);
       if (gated) throw gated === "APPROVAL_EXPIRED" ? approvalExpired() : gateError(gated);
       if (pacing) {
-        const active = [...await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId),
-          /* S6-B2-F1 (BR-79) */ ...await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, now)];
+        await tx.lockActorPacing?.(actor.workspaceId, actor.actorUserId); // S12-P15 (F28)
+        // S12-P15 (F28): leased READY first, then the sent states (one forward move between the two reads is still seen).
+        const leased = /* S6-B2-F1 (BR-79) */ await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, now);
+        const active = [...await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId), ...leased];
         if (active.some((row) => !pacing.observed_command_ids.includes(row.command_id))) throw pacingDeferred({ active: pacing.active, reason_code: "PACING_RUN_ACTIVE" });
         const node = owned.node;
         await tx.insertPacingReceipt(pacingReceiptRow({ actor, experimentId: owned.approval.experiment_id, planRevisionId: node.plan_revision_id, nodeId: node.node_id,

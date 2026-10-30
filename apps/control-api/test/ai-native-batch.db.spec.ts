@@ -392,4 +392,30 @@ describe.skipIf(!baseUrl)("AI Native S6-B2 · Run the rest, pacing, controls, D3
       .toEqual([{ lease_owner: null }]);
     expect(authority.creates()).toHaveLength(creates);
   });
+
+  // S12-P15 (F28): found by the DB load lane (PROBE, INV-06): the approve transaction held only the experiment lock, so two approvals
+  // of one actor on two experiments re-read "nothing active" side by side under READ COMMITTED and both leased (15 of 15 pairs on the
+  // server without the lock; 1 of 15 with the lock alone, when a command left READY between the two re-reads). The actor pacing lock and
+  // the leased-first re-read: 80 of 80 pairs. Eight pairs here.
+  it("S12-P15 (F28): two approvals of one actor on two experiments at once dispatch one run; the other waits READY · PACING_RUN_ACTIVE (8 pairs)", async () => {
+    for (let pair = 0; pair < 8; pair += 1) {
+      for (const intent of authority.intents.values()) authority.completed.add(intent.runId);
+      const plans = [];
+      for (const seed of [16 + 2 * pair, 17 + 2 * pair]) {
+        const { result } = await services.experiments.create(user, a, { question: `Concurrent approve ${seed}?`, idempotency_key: key() });
+        const { plan } = await services.experiments.compile(user, a, result.experiment.experiment_id, { expected_head_plan_revision_id: null, spec: batchSpec(seed), idempotency_key: key() });
+        expect(plan.compilation_status).toBe("READY_TO_APPROVE");
+        plans.push({ experimentId: result.experiment.experiment_id, plan });
+      }
+      const creates = authority.creates().length;
+      const receipts = await Promise.all(plans.map(({ experimentId, plan }) => services.experiments.approve(user, a, experimentId, {
+        plan_revision_id: plan.plan_revision_id, execution_manifest_digest: plan.execution_manifest_digest!,
+        node_ids: plan.nodes.filter((node) => node.disposition === "EXECUTE").map((node) => node.node_id),
+        consent: { execute_exact_plan: true, automatic_new_experiment: false, new_provider_egress: false }, idempotency_key: key(),
+      } as x.AiNativeApprovalCreateRequest, `req-b2-${key()}`)));
+      const states = receipts.map(({ receipt }) => `${receipt.command.state}${receipt.command.reason_code ? ` ${receipt.command.reason_code}` : ""}`).sort();
+      expect(states, `pair ${pair}`).toEqual(["ADMITTED", "READY PACING_RUN_ACTIVE"]);
+      expect(authority.creates()).toHaveLength(creates + 1);
+    }
+  }, 240_000);
 });

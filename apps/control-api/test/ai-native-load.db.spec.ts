@@ -66,7 +66,8 @@ describe.skipIf(!baseUrl || !envelopeApproved)("S9-L1 · IN_PROCESS_FIXTURE_TEST
     it.skipIf(needsPython && !PYTHON)(`${run.profile} N=${run.n}${run.cap ? ` cap=${run.cap}` : ""} keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)`, async () => {
       const { result } = await runLoad({ store: "test-db", profile: run.profile, n: run.n, cap: run.cap, databaseUrl: databaseUrlFor(databaseName), write: true });
       console.log(`[${result.lane} · ${result.machine.label}] ${result.profile} N=${result.n} cap=${result.cap} run=${result.durations.run_ms}ms `
-        + `db=${JSON.stringify((result.distributions as Record<string, unknown>).db)} written=${result.written_to ?? "no"}`);
+        + `db=${JSON.stringify((result.distributions as Record<string, unknown>).db)} sheds=${JSON.stringify((result.distributions as Record<string, unknown>).sheds)} `
+        + `written=${result.written_to ?? "no"}`);
       expect(result.labels).toEqual(expect.arrayContaining(["IN_PROCESS_FIXTURE_TEST_DB", "TEST_DB"]));
       expect(result.errors).toEqual([]);
       for (const invariant of result.invariants) expect(invariant.violations, `${invariant.id} ${invariant.text}`).toEqual([]);

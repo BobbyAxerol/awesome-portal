@@ -332,6 +332,12 @@ export interface AiNativeExperimentsTx {
   lockExperiment(experimentId: string): Promise<void>;
   /** Serializes lease moves and state appends of one command for the rest of the transaction (S5-B2). */
   lockCommand(commandId: string): Promise<void>;
+  /**
+   * S12-P15 (F28): serializes the pacing re-check and the dispatch write of one actor in one workspace for the rest of the
+   * transaction, taken after the experiment / command locks, so two approvals of the actor on different experiments cannot both
+   * read "nothing active" and both lease. Optional (absent = a store whose transactions are already serial).
+   */
+  lockActorPacing?(workspaceId: string, actorUserId: string): Promise<void>;
 
   insertExperiment(row: ExperimentRow): Promise<void>;
   getExperiment(experimentId: string): Promise<ExperimentRow | null>;

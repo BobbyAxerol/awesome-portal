@@ -674,9 +674,12 @@ export class AiNativeExperimentsService {
       // DX-172: the transaction re-reads the candidate set; a command the verdict never observed defers.
       let deferReason = verdict && verdict.decision === "DEFER" ? verdict.reason_code ?? "PACING_RUN_ACTIVE" : null;
       if (verdict && deferReason === null) {
-        const active = await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId);
+        await tx.lockActorPacing?.(actor.workspaceId, actor.actorUserId); // S12-P15 (F28)
         // S6-B2-F1 (BR-79): READY commands of the actor under a live lease (a dispatch before its D3) are active too.
+        // S12-P15 (F28): leased READY first, then the sent states: each read is its own READ COMMITTED snapshot and a command only
+        // moves forward (READY → DISPATCHING → ADMITTED / OUTCOME_UNKNOWN), so one that leaves READY between the reads is still seen.
         const leased = await tx.leasedReadyAiCommandsOfActor(actor.workspaceId, actor.actorUserId, now);
+        const active = await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId);
         if ([...active, ...leased].some((row) => !verdict.observed_command_ids.includes(row.command_id))) deferReason = "PACING_RUN_ACTIVE";
       }
       // S6-B2-F1 (DX-S6-B2-10): dispatch of this experiment is paused: the approval is recorded, the first node waits READY (no lease) until resume.
