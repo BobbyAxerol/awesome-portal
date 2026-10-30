@@ -213,15 +213,16 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
   {
     // S12-P14 (QE-T062): a full history read page by page, the continuation read from each result as untrusted text.
     name: "read_history", group: "READ_CONTEXT",
-    summary: "One paged read to its end: the first page of `tool=` series (default: EQUITY_OOS of the pinned run) | search | lineage (pinned alpha), then the same read with the previous result's continuation until a page is complete, a page fails or 40 pages.",
+    summary: "One paged read to its end: the first page of `tool=` series (default: EQUITY_OOS of the pinned run) | search | lineage (pinned alpha), in `lane=` HISTORICAL (default) or CURRENT_SOURCE for series and search, then the same read with the previous result's continuation until a page is complete, a page fails or 40 pages.",
     step: (input) => {
       const run = input.args.run ?? pinned(input, "RUN");
       const alpha = input.args.alpha ?? pinned(input, "ALPHA");
       const limit = Math.min(200, Math.max(1, Number.parseInt(input.args.limit ?? "50", 10) || 50));
       const which = input.args.tool ?? "series";
+      const lane = input.args.lane === "CURRENT_SOURCE" ? "CURRENT_SOURCE" : "HISTORICAL";
       const base: [string, Record<string, unknown>] | null = which === "lineage" ? (alpha ? ["research.read_lineage", { alpha_id: alpha }] : null)
-        : which === "search" ? (run ? ["research.read_search", { run_id: run, lane: "HISTORICAL" }] : null)
-        : run ? ["research.read_series", { run_id: run, lane: "HISTORICAL", kind: input.args.kind ?? "EQUITY_OOS" }] : null;
+        : which === "search" ? (run ? ["research.read_search", { run_id: run, lane }] : null)
+        : run ? ["research.read_series", { run_id: run, lane, kind: input.args.kind ?? (lane === "CURRENT_SOURCE" ? "EQUITY" : "EQUITY_OOS") }] : null;
       if (!base) return close(input, "Nothing pinned to page through.");
       const last = lastResult(input);
       const continuation = idFromLastResult(input, "continuation", "[^\"\\\\]{6,2048}");
@@ -231,6 +232,26 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       }
       const pages = input.toolResults.length;
       return close(input, `I paged ${base[0]} ${pages} time(s); ${last?.outcome === "SUCCEEDED" && !continuation ? "the last page is complete." : `I stopped before the end (${last?.outcome ?? "no result"}${last?.failure_code ? ` ${last.failure_code}` : ""}${continuation ? ", more pages left" : ""}).`} ${outcomeLine(input)}`);
+    },
+  },
+  {
+    // S12-P15 (QE-T089): each lane is its own read with its own receipt; a continuation minted in one lane is refused in the other.
+    name: "read_lanes", group: "READ_CONTEXT",
+    summary: "Evidence bundle of the pinned (or named) run in HISTORICAL, then in CURRENT_SOURCE, then the first trial page of research.read_search in the `from=` lane (default CURRENT_SOURCE) at `limit=` (default 1); when that page has a continuation, the same search in the other lane with it (it belongs to the first lane, so the gateway refuses it).",
+    step: (input) => {
+      const run = input.args.run ?? pinned(input, "RUN");
+      if (!run) return close(input, "Nothing pinned to read.");
+      const limit = Math.min(200, Math.max(1, Number.parseInt(input.args.limit ?? "1", 10) || 1));
+      const from = input.args.from === "HISTORICAL" ? "HISTORICAL" : "CURRENT_SOURCE";
+      const other = from === "HISTORICAL" ? "CURRENT_SOURCE" : "HISTORICAL";
+      const calls: Array<[string, Record<string, unknown>]> = [["research.read_evidence_bundle", { run_id: run, lane: "HISTORICAL" }],
+        ["research.read_evidence_bundle", { run_id: run, lane: "CURRENT_SOURCE" }], ["research.read_search", { run_id: run, lane: from, limit }]];
+      if (input.step < calls.length) return sequence(input, calls, () => "");
+      const continuation = idFromLastResult(input, "continuation", "[^\"\\\\]{6,2048}");
+      if (input.step === calls.length && lastResult(input)?.outcome === "SUCCEEDED" && continuation) {
+        return [started(), tool(callId(input), "research.read_search", { run_id: run, lane: other, limit, continuation }), awaitTools([callId(input)])];
+      }
+      return close(input, `I read each lane on its own; I never join them. ${outcomeLine(input)}`);
     },
   },
   // ------------------------------------------------ DIAGNOSE

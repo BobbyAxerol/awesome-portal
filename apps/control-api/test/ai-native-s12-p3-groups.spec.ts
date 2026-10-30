@@ -166,6 +166,33 @@ describe("A2 §12.2 · Read context (scenarios read_context, read_evidence) · P
     }
   });
 
+  it("S12-P15 (QE-T051): read_history lane=CURRENT_SOURCE pages the current-source search to its complete last page", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK", [{ ref_kind: "RUN", ref: RUN }]);
+    const { events } = await turn(cell, A, session, "scenario:read_history tool=search lane=CURRENT_SOURCE limit=1");
+    const cards = tools(events).map((read) => [read.name, read.outcome, read.card as { complete: boolean; continuation: string | null; ref: Record<string, string> }] as const);
+    expect(cards.length).toBeGreaterThan(1);
+    expect(cards.every(([name, outcome, card]) => name === "research.read_search" && outcome === "SUCCEEDED" && card.ref.lane === "CURRENT_SOURCE")).toBe(true);
+    expect(cards.at(-1)![2]).toMatchObject({ complete: true, continuation: null });
+  });
+
+  it("S12-P15 (QE-T089): scenario read_lanes reads each lane on its own; a continuation of one lane is refused in the other", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK", [{ ref_kind: "RUN", ref: RUN }, { ref_kind: "ALPHA", ref: ALPHA }]);
+    const { receipt, events } = await turn(cell, A, session, "scenario:read_lanes");
+    const reads = tools(events);
+    expect(reads.map((read) => [read.name, read.outcome, read.failure_code ?? null, (read.card as { ref?: { lane?: string } } | undefined)?.ref?.lane ?? null])).toEqual([
+      ["research.read_evidence_bundle", "SUCCEEDED", null, "HISTORICAL"], ["research.read_evidence_bundle", "SUCCEEDED", null, "CURRENT_SOURCE"],
+      ["research.read_search", "SUCCEEDED", null, "CURRENT_SOURCE"], ["research.read_search", "FAILED", "READ_CONTINUATION_INVALID", null]]);
+    // Two lanes, two receipts: the historical bundle's etag is not the current-source page's revision.
+    const [historical, , current] = reads.map((read) => read.card as { ref: Record<string, string>; continuation: string | null } | undefined);
+    expect(current?.continuation).toMatch(/^anc[12]\./);
+    expect(historical?.ref.revision ?? historical?.ref.etag).not.toBe(current?.ref.revision);
+    // The refused page drew no card and read nothing.
+    expect(reads[3]!.card).toBeUndefined();
+    expect(attempt(cell, receipt.attempt.attempt_id).status).toBe("COMPLETED");
+  });
+
   it("the same reads of a run that is not pinned are refused typed (TOOL_REF_NOT_PINNED) — the lineage of the pinned alpha still reads", async () => {
     const cell = await boot();
     const session = await cell.openSession(A, "ASK", [{ ref_kind: "RUN", ref: RUN }, { ref_kind: "ALPHA", ref: ALPHA }]);
