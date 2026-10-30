@@ -553,7 +553,7 @@ Locators: `S3W1:` = the branch after `patches/s3w1-over-f17ab8e4.patch` (sha256-
   requested_upstream_change: "[ĐỀ XUẤT] T: filter the catalog by config at compile time of the context"
   affected_actions: [agent tool choice]
   safety_behavior_until_resolved: the executor fails typed AI_NATIVE_ANALYSIS_NOT_ENABLED
-  acceptance_test_ref: BT/ai-native-analysis.spec.ts:840
+  acceptance_test_ref: BT/ai-native-analysis.spec.ts:848
 - gap_id: BR-42
   status: OPEN
   partially_resolved_at: 2026-10-23

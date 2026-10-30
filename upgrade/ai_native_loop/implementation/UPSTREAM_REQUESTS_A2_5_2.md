@@ -38,6 +38,7 @@ This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md
 | F10b | Publish the unit of `signal_notional`; type an all-refused run | F10 (DX-342) | PRODUCER_DATA_GAP (non-blocking) | Research owner (Bobby or named) | none | J06@8d3a4586 `47fa6db3161c3bd7` | Hub readiness PARTIAL on a flat run |
 | C1 | Record refs on the profiles.read READ_RECEIPT | DX-362 (QE-T063) | OPTIONAL_ENHANCEMENT (contract field; visibility) | codex (AI Native contract) | none: QE-T063 is graded on the profile revision and the record count | QE-P12-retrieval-prior-evidence (S12-P12 run, `phase-reports/S12_P12.md` §2) | the card shows the profile revision and, since DX-362, the record count |
 | C2 | Bounded readiness answer that names its dependency | DX-368 (QE-T103, F18) | PLATFORM_DEFECT (operations proof) | codex (control-api platform) | QE-T103 health-dependency clause (FAIL) | `cell/ops_check.sh --db-pause` / `--db-stop` on `a4d0f0fc` (`receipts/ops-check/a4d0f0fc29b0-db-pause.txt`, `-db-stop.txt`) | the compose healthcheck times out on its own; status 503 already follows a stopped database |
+| C3 | New Run lists every registry page | DX-374 (S12-P14 closing run) | PLATFORM_DEFECT (Research frontend; a built-in alpha disappears from New Run once a workspace holds more than 200 registered versions) | Research frontend owner (Bobby or named) | QE-J01 / QE-P12-concurrent-manual / QE-P14-research-smoke on a cell whose registry passed one page (they PASS on a cell under one page) | 9c4d2dcd closing run: `qe-p12-concurrent-manual`, `qe-j01` OFF, smoke OFF FAIL; trace `GET /research/alphas` 200 entries, `next_cursor` set, no `delta-rsi-polynomial-alpha` | none in product; the cell is reset to fresh volumes for the closing run (`phase-reports/S12_P14.md`) |
 
 Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and stays with thanhvuong until the actor-resolver decision; the formula.v1 function list (`S12_P7_P8.md` §6, optional, impact none) is a codex question, not a protected-producer request.
 
@@ -292,4 +293,32 @@ Backend request
 | Core action / test blocked | QE-T103 health-dependency clause |
 | Interim safety | the compose healthcheck has its own timeout, so a stalled database still marks control-api unhealthy; nothing in AI Native reads readyz |
 | Continues | everything |
+
+## C3 · Research frontend: New Run lists every registry page (DX-374)
+
+```text
+Frontend request (Research, outside this branch's scope guard)
+- Where: FE/research/NewRunRoute.tsx (registry read, line 229 on 9c4d2dcd) and FE/research/alphaImportClient.ts (alphaImportApi).
+- Why: New Run reads only the first page of GET /api/v1/research/alphas (200 rows, newest first) and never follows next_cursor.
+  Once a workspace holds more than 200 registered versions, older ones, the built-in delta-rsi-polynomial-alpha first, are not
+  offered in the Alpha list (the select reads "No registry entry is available for the bound declaration" until the page lands,
+  then has no such option). Alpha Import already pages (useAlphaImport "load more"); New Run needs the whole list for its select.
+- Effect now: on the cell after three days of real lanes (232 versions in the admin's workspace) qe-p12-concurrent-manual,
+  qe-j01 (flag OFF) and the research smoke OFF failed at the Alpha select; no AI Native route is affected.
+- Proposal (only a proposal): alphaImportApi.registryAll(workspaceId, maxPages = 25) follows the served next_cursor verbatim until
+  it is null; NewRunRoute uses it and declares the list unavailable past the bound instead of calling it complete.
+```
+
+| Field | Content |
+|---|---|
+| Category · owner | PLATFORM_DEFECT (Research frontend) · Research frontend owner (Bobby or named); `apps/portal/frontend/src/research/**` is `read_only` in the AI Native scope manifest, so the fix is not committed on this branch |
+| Head · cell · contract | 9c4d2dcd on the cell; registry contract unchanged (`RegistryListResponse.next_cursor` already served) |
+| Minimum hunk (where) | `alphaImportClient.ts`: `registryAll(workspaceId?, maxPages = 25)` loops `registry(workspaceId, undefined, cursor)` and returns `{ entries, complete }`; `NewRunRoute.tsx` line 229: `.registryAll(workspaceId)`, `setRegistry(response.entries)`, `declaredUnavailable: response.complete ? [] : ["registry pages past the first 25"]`. Written and tested during S12-P14 (unit test: page-2 alpha listed, cursor sent back verbatim, bound reports incomplete; `newRun.test.tsx` + `newRun.f1.test.tsx` unchanged and passing, 118 tests), then withdrawn by the scope guard (`read_only path`, 3 rows) |
+| Expected | the Alpha list offers every version the registry serves for the workspace, whatever its size |
+| Observed | 200 entries, `next_cursor` set, the built-in alpha absent; New Run setup cannot bind it |
+| Repro (redacted) | register more than 200 versions in one workspace (the real lanes do this over time), open `/research/quantbt/runs/new`, pick Alpha |
+| Receipts / logs | 9c4d2dcd closing run: `qe-p12-concurrent-manual`, `qe-j01` OFF, QE-P14-research-smoke OFF (trace of the first: the registry response above) |
+| Core action / test blocked | New Run of the built-in alpha in a large workspace |
+| Interim safety | none in product; the closing run is repeated on fresh cell volumes; the defect stays listed until the owner lands the hunk |
+| Continues | every other New Run path; Alpha Import lists every page with "load more" |
 
