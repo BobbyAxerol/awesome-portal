@@ -355,8 +355,14 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-62 | `3c47b1408cbc3bdae3bba6246cf9284a3a85de2b` | `fix(ai-native): S12-P16 — a session total never reads REPORTED past an attempt that reported nothing (DX-369 b, QE-T071)` (DX-384) |
 | S12-63 | `d4015111` | `test(ai-native): S12-P16 — the concurrent manual spec waits past a HELD continuation` |
 | S12-64 | `c795afa3` | `test(ai-native): S12-P16 — the causal cutoff spec runs the analysis half of QE-J09` |
-| S12-65 | this commit (P16 docs) | `docs(ai-native): S12-P16 registers re-graded on the 3c47b140 receipts (DX-382…384)` |
+| S12-65 | `fcb11dbc` | `docs(ai-native): S12-P16 registers re-graded on the 3c47b140 receipts (DX-382…384)` |
+| S12-66 | `461beabc` | `fix(ai-native): S12-P17 F19 — a DRAFT ref is judged, and the scripted adapter reaches the last two read tools` (DX-385, DX-386) |
+| S12-67 | `63912887` | `test(ai-native): S12-P17 gateway read and batch tools on the cell` |
+| S12-68 | `267c4869d36cdbeb588e202c1f581967ace0f6ac` | `test(ai-native): S12-P17 Stop after a tool receipt, run progress and readout values` (scenario `receipt_then_stop`, DX-386) |
+| S12-69 | `1a900757` | `test(ai-native): S12-P18 — entries of 00, read routes and task controls on the cell; J06 reads its first node from what pacing allowed` |
+| S12-70 | `8e3200eb` | `test(ai-native): S12-P18 — Open 05 Read and the event cursor of Resume on the cell` |
+| S12-71 | this commit (P17 docs) | `docs(ai-native): S12-P17 registers re-graded on the 267c4869 receipts (DX-385…387)` |
 
-Code head of the tested cell: `3c47b1408cbc3bdae3bba6246cf9284a3a85de2b` (S12-62). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-63 and S12-64 change specs only and were rerun on those images; S12-65 is documentation.
+Code head of the tested cell: `267c4869d36cdbeb588e202c1f581967ace0f6ac` (S12-68). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-69 and S12-70 change specs only and were rerun on those images; S12-71 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
