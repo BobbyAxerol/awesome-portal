@@ -4,7 +4,7 @@
  *
  * Settings from the Loop Map head and the shell header opens one dialog. Every group of the label is changed by the person and saved: layout, chart view, default model profile, budget
  * defaults, display. The save is compared with GET preferences, field by field, also after a reload. A second tab that read the older revision is refused (409), says the revision now
- * current and shows it. A budget above today's limit stops at the input's own max, and the server refuses it, nothing stored. Two applied preferences are watched on the screen: `landing` and
+ * current and shows it. A budget above today's limit reaches the server, which refuses it, nothing stored. Two applied preferences are watched on the screen: `landing` and
  * `context panel`. Chart view changes the chart's initial display: no chart without bars (R5), so that half is the saved value only.
  *
  * Setup through the API (not under test): one session of this person, and the cleanup revision at the end.
@@ -209,14 +209,12 @@ test("QE-P20A-preferences: Settings reads and saves every group of the reader's 
     const limit = head.budget_limits.batch_max_nodes!;
     const nodesInput = staleDialog.locator("[data-budget-field='batch_max_nodes'] input");
     await nodesInput.fill(String(limit + 1));
-    const postsBefore = staleEntries.filter((entry) => entry.method === "POST").length;
-    await staleDialog.getByRole("button", { name: "Save preferences" }).click();
-    const validity = await nodesInput.evaluate((node) => { const input = node as HTMLInputElement; return { overflow: input.validity.rangeOverflow, message: input.validationMessage }; });
-    expect(validity.overflow).toBe(true);
-    expect(validity.message.length).toBeGreaterThan(0);
-    await expect(staleDialog.locator("[data-preferences-outcome='refused']")).toHaveCount(0);
-    expect(staleEntries.filter((entry) => entry.method === "POST").length, "the browser stopped the submit").toBe(postsBefore);
-    assertions.push(`batch_max_nodes ${limit + 1} (limit ${limit}) on the screen: the input's own max stops the submit ("${validity.message}"), no POST; the dialog's 422 line is not reachable from the screen (DEFECTS.md D2)`);
+    const over = await save(stale, staleDialog);
+    expect([400, 422], "the server decides the limit").toContain(over.status());
+    const overLine = staleDialog.locator("[data-preferences-outcome='refused']");
+    await expect(overLine).toContainText(`budget_defaults.batch_max_nodes · today's limit ${limit}`, { timeout: 30_000 });
+    expect((await getJson<Preferences>(context, URL_)).seq, "nothing stored").toBe(head.seq);
+    assertions.push(`batch_max_nodes ${limit + 1} (limit ${limit}) on the screen: Save → POST revisions ${over.status()}; "${((await overLine.textContent()) ?? "").trim()}"; GET preferences still revision ${head.seq}`);
     /* Labelled API probe: a limit below the schema's hard ceiling answers 422 with the field; a limit at the ceiling is refused by the schema first (400). The branch is said. */
     const probes: string[] = [];
     let named = false;

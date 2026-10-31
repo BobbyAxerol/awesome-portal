@@ -136,7 +136,8 @@ test("QE-P20A-library: Indicators and Alphas open one dialog listing the session
   const pins = (await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).context.pinned_refs as Ref[];
   const expectPins = async (where: string) => {
     await expect(dialog.locator("[data-library-ref='DRAFT']")).toHaveText(`draft · ${draftId}`, { timeout: 30_000 });
-    await expect(dialog.locator("[data-library-ref='ALPHA']")).toHaveText(`alpha · ${alphaId}`);
+    await expect(dialog.locator(`[data-library-ref='ALPHA'][data-library-alpha='${alphaId}'] .v`)).toHaveText(alphaId);
+    await expect(dialog.locator(`[data-library-alpha='${alphaId}']`).getByRole("button", { name: "Unpin" })).toBeVisible();
     await expect(dialog.locator("[data-library-ref='RUN']")).toHaveText(`run · ${run!.run_id}`);
     assertions.push(`${where}: the dialog lists draft ${draftId}, alpha ${alphaId}, run ${run!.run_id} = GET snapshot pinned_refs`);
   };

@@ -342,14 +342,15 @@ test("QE-P20A-ask-follow-up: Ask follow-up moves focus to the composer and sends
   await expect(follow).toBeVisible({ timeout: 60_000 });
   await expect(composer).not.toBeFocused();
   const messagesBefore = network.entries.filter((entry) => entry.method === "POST" && entry.path.endsWith("/messages")).length;
-  const activityOf = async () => (await getJson<{ items: { sequence: number; type: string }[] }>(context, `${API}/sessions/${s.sessionId}/activity?limit=200`)).items.length;
+  /* The setup's experiment keeps moving on its own (EXPERIMENT_CHANGED on its command); those events are not the click's. */
+  const activityOf = async () => (await getJson<{ items: { sequence: number; type: string; payload?: { reason_code?: string } }[] }>(context, `${API}/sessions/${s.sessionId}/activity?limit=200`)).items.filter((item) => item.payload?.reason_code !== "EXPERIMENT_CHANGED").length;
   const activityBefore = await activityOf();
   await follow.click();
   await expect(composer).toBeFocused();
   await expect(composer).toHaveValue("");
   expect(network.entries.filter((entry) => entry.method === "POST" && entry.path.endsWith("/messages")).length).toBe(messagesBefore);
   expect(await activityOf(), "no event written by the click").toBe(activityBefore);
-  assertions.push(`Ask follow-up on the experiment card of ${s.experimentId}: the composer takes the focus, stays empty; no POST messages, GET activity still ${activityBefore} events`);
+  assertions.push(`Ask follow-up on the experiment card of ${s.experimentId}: the composer takes the focus, stays empty; no POST messages, GET activity still ${activityBefore} events other than the setup's EXPERIMENT_CHANGED`);
 
   const text = `QE-P20A ${NONCE}: a follow-up on this plan.`;
   await page.keyboard.type(text);
