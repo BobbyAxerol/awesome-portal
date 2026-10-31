@@ -58,6 +58,10 @@ test("QE-P18-loop-map: each entry of 00 does what it says from the server's own 
     expect(created.status(), await created.text()).toBeLessThan(300);
   }
 
+  const coldCreated = await context.request.post(`${API}/sessions`, { headers: await headers(context), data: { title: `QE-P18 ${NONCE} cold`, mode: "ASK", idempotency_key: `p18-map-${NONCE}-cold` } });
+  expect(coldCreated.status(), await coldCreated.text()).toBeLessThan(300);
+  const coldSession = (await coldCreated.json()).session.session_id as string;
+
   /* Start a conversation. */
   const read = lastReads(page);
   const firstList = page.waitForResponse((r) => r.request().method() === "GET" && pathOf(r.url()) === `${API}/sessions`, { timeout: 60_000 });
@@ -95,6 +99,18 @@ test("QE-P18-loop-map: each entry of 00 does what it says from the server's own 
   expect(writes()).toBe(writesBefore);
   assertions.push(`Explore capabilities: GET atlas (release ${atlas.atlas.current_release.release_id}, manifest ${atlas.atlas.manifest_revision}) and GET catalog-v2 (${catalog.datasets.length} datasets) drawn as read; no write`);
 
+  /* Open 05 Read: the cold entry asks for a session, then a run, and pins nothing. */
+  await page.locator("[data-discuss-read]").click();
+  await page.waitForURL(/\/read-results$/, { timeout: 30_000 });
+  await page.locator(`[data-session-picker] [data-session-pick='${coldSession}']`).click();
+  await page.waitForURL(new RegExp(`/read-results/${coldSession}$`), { timeout: 30_000 });
+  await expect(page.locator("[data-run-row]").first()).toBeVisible({ timeout: 60_000 });
+  const coldPins = (await getJson(context, `${API}/sessions/${coldSession}/snapshot`)).context.pinned_refs as unknown[];
+  expect(coldPins).toEqual([]);
+  assertions.push(`Open 05 Read: the session picker on 05 → ${coldSession} → the Choose run card lists runs; the snapshot pins nothing`);
+  await page.goto(ROOT);
+  await expect(page.locator("[data-screen='00 Loop Map']")).toBeVisible({ timeout: 60_000 });
+
   /* Discuss a run: the picker lists what the page's own run read answers. */
   await page.locator("[data-discuss-run]").click();
   const picker = page.locator("[data-discuss-picker]");
@@ -131,7 +147,8 @@ test("QE-P18-loop-map: each entry of 00 does what it says from the server's own 
   expect(JSON.stringify((await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).context.pinned_refs)).toContain(runId);
   assertions.push(`Discuss ${runId} → 01 pending → the first Send created ${sessionId} with the run pinned by the server`);
 
-  /* Resume: this tab's view context travels; a new tab has none. */
+  /* Resume: this tab's view context and the event cursor travel; a new tab has no view context. */
+  await expect.poll(async () => (await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).axes.task, { timeout: 300_000, intervals: [1_000] }).toMatch(/^(IDLE|COMPLETED|FAILED|STOPPED|WAITING_INPUT)$/);
   await page.goto(ROOT);
   const resume = page.locator(`[data-resume] tr[data-session='${sessionId}'] [data-resume-view]`);
   await expect(resume).toBeVisible({ timeout: 60_000 });
@@ -142,10 +159,14 @@ test("QE-P18-loop-map: each entry of 00 does what it says from the server's own 
   await expect(other.locator(`[data-resume] tr[data-session='${sessionId}'] [data-resume-view]`)).toHaveAttribute("data-resume-view", "new", { timeout: 60_000 });
   await other.close();
   const carried = page.waitForRequest((request) => pathOf(request.url()) === `${API}/sessions/${sessionId}/snapshot` && new URL(request.url()).searchParams.get("view_context_id") === view, { timeout: 30_000 });
+  const activity = (await getJson(context, `${API}/sessions/${sessionId}/activity?after_seq=0&limit=200`)).items as { sequence: number }[];
+  const cursor = activity[activity.length - 1]!.sequence;
+  const streamed = page.waitForRequest((request) => pathOf(request.url()) === `${API}/sessions/${sessionId}/events` && new URL(request.url()).searchParams.get("after_seq") === String(cursor), { timeout: 30_000 });
   await resume.click();
   await carried;
+  await streamed;
   await page.waitForURL(new RegExp(`/s/${sessionId}$`), { timeout: 30_000 });
-  assertions.push(`Resume of ${sessionId}: the row carries this tab's view context ${view} and the snapshot read names it; a second tab's row reads new`);
+  assertions.push(`Resume of ${sessionId}: the row carries this tab's view context ${view} and the snapshot read names it; the stream opens after_seq ${cursor}, the last sequence of GET activity; a second tab's row reads new`);
 
   writeReceipt({
     test_id: "QE-P18-loop-map",
