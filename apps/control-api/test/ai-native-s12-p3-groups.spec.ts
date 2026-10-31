@@ -27,6 +27,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import * as contract from "../src/ai-native/session.contract";
 import type { AiNativeEvent } from "../src/ai-native/session.contract";
+import { TEST_ADAPTER_SCENARIOS, type ScenarioStepInput } from "../src/ai-native/provider-test-adapter";
 import { bootP3Cell, CELL_ALPHA, eventsOf, P3Clock, p3Actor, payloadOf, type P3Actor, type P3Cell, type P3CellOptions } from "./ai-native-s12-p3.harness";
 
 const RUN = "rrun_0a05000000000000000000000000beef";
@@ -963,6 +964,14 @@ describe("A2 §12.2 · Error protocol (err_* scenarios) · lane F", () => {
     expect(cell.draftsStore.state.proposals).toHaveLength(1);
     expect(cell.sessionStore.state.checkpoints.filter((row) => row.kind === "TOOL_RESULT" && row.tool_call_id === "tc_err_repeated_ids_1_0"
       && row.attempt_id === receipt.attempt.attempt_id)).toHaveLength(1);
+  });
+
+  it("err_repeated_ids: the scripted stream itself sends one id twice in that step, so the single proposal above is a dropped repeat", () => {
+    const scenario = TEST_ADAPTER_SCENARIOS.get("err_repeated_ids")!;
+    const input = { scenario: scenario.name, args: {}, step: 1, attempt: 0, turnId: "trn", attemptId: "att", taskId: "tsk", userText: "", pinned: [{ ref_kind: "DRAFT", ref: "dft_a" }], offeredTools: [], toolResults: [], interaction: null } as unknown as ScenarioStepInput;
+    const calls = (scenario.step(input) as Array<{ event: string; payload?: { tool_call_id?: string; name?: string } }>).filter((item) => item.event === "tool.call.completed");
+    expect(calls.map((item) => item.payload?.name)).toEqual(["draft.propose_change", "draft.propose_change"]);
+    expect(new Set(calls.map((item) => item.payload?.tool_call_id)).size).toBe(1);
   });
 
   it("err_provider_unavailable: typed PROVIDER_UNAVAILABLE (nothing dispatched, retryable), then Retry completes on the same provider (no fallback)", async () => {

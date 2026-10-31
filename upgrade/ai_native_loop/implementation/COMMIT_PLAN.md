@@ -373,8 +373,14 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-80 | `5737e24096f323ea3947c97d3afa293e4b7b1d5d` | `test(ai-native): S12-P20 — 22 specs through the rows left` |
 | S12-81 | `104e1665` | `test(ai-native): S12-P20 — closing run corrections on the same images` (DX-395) |
 | S12-82 | `431353cc` | `test(ai-native): S12-P20 — checks an independent grade found empty` (DX-395) |
-| S12-83 | this commit (P20 docs) | `docs(ai-native): S12-P20 registers re-graded on the 5737e240 receipts (DX-392…395)` |
+| S12-83 | `94969135` | `docs(ai-native): S12-P20 registers re-graded on the 5737e240 receipts (DX-392…395)` |
+| S12-84 | `b63f3c85` | `fix(ai-native): S12-P22 — what the short rows lacked` (DX-396) |
+| S12-85 | `3db89365` | `test(ai-native): S12-P22 — specs through the rows, retired specs` |
+| S12-86 | `b21dcbaa1780c511719d45154d9690fb3f3613ed` | `fix(ai-native): S12-P22 — Drawer keyboard, read_progress scenario, two spec corrections` (DX-399) |
+| S12-87 | `4a1b6817` | `test(ai-native): S12-P22 — closing run corrections on the same images` (DX-402) |
+| S12-88 | `1bcb518a` | `test(ai-native): S12-P22 — checks an independent grade found empty, stale limitations` (DX-402) |
+| S12-89 | this commit (P22 docs) | `docs(ai-native): S12-P22 registers re-graded on the b21dcbaa receipts (DX-396…403)`; carries one in-process test of the repeated id |
 
-Code head of the tested cell: `5737e24096f323ea3947c97d3afa293e4b7b1d5d` (S12-80). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-81 and S12-82 change specs only and were rerun on those images; S12-83 is documentation.
+Code head of the tested cell: `b21dcbaa1780c511719d45154d9690fb3f3613ed` (S12-86). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-87 and S12-88 change specs only and were rerun on those images; S12-89 is documentation and one in-process test.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

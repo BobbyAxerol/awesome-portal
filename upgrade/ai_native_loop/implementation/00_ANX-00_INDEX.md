@@ -209,6 +209,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `phase-reports/S12_P17.md` | P17 + P18 (DX-385…387): a DRAFT ref is judged (F19 closed), gateway tools, the entries of 00, the read routes and the task controls on the cell, matrix 104 / 236 real PASS, closing run on `267c4869` |
 | `phase-reports/S12_P19.md` | P19 (DX-388…391): attachments judged, the alpha half of F20 closed, defects on 01–06, the rest of the matrix graded independently, 167 / 236 real PASS, closing run on `86450f04` |
 | `phase-reports/S12_P20.md` | P20 (DX-392…395): the 34 rows left that the cell can reach, defects on 00–06 and the gateway, F36…F43, 190 / 236 real PASS, closing run on `5737e240` |
+| `phase-reports/S12_P22.md` | P22 (DX-396…403): what the short rows lacked, F44…F48, 194 / 236 real PASS, 8 decided, closing run on `b21dcbaa` |
 | `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b in the A2 §5.2 form (QE-T107) |
 | `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16), the A2 Pass line per journey, findings F1–F12, fault matrix, walk-through |
 
