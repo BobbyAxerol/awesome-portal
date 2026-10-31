@@ -58,6 +58,8 @@ async function expectForm(dialog: Locator, values: Values) {
   await expect(field(dialog, "volume pane")).toHaveValue(values.chart_view.volume_pane ?? "");
   await expect(field(dialog, "default model profile")).toHaveValue(values.model_profile_ref ?? "");
   await expect(dialog.locator("[data-budget-field='analysis_cpu_ms'] input")).toHaveValue(values.budget_defaults.analysis_cpu_ms === null ? "" : String(values.budget_defaults.analysis_cpu_ms));
+  await expect(dialog.locator("[data-budget-field='analysis_wall_ms'] input")).toHaveValue(values.budget_defaults.analysis_wall_ms === null ? "" : String(values.budget_defaults.analysis_wall_ms));
+  await expect(dialog.locator("[data-budget-field='analysis_max_bars'] input")).toHaveValue(values.budget_defaults.analysis_max_bars === null ? "" : String(values.budget_defaults.analysis_max_bars));
   await expect(dialog.locator("[data-budget-field='batch_max_nodes'] input")).toHaveValue(values.budget_defaults.batch_max_nodes === null ? "" : String(values.budget_defaults.batch_max_nodes));
   await expect(field(dialog, "theme")).toHaveValue(values.display.theme ?? "");
   await expect(field(dialog, "density")).toHaveValue(values.display.density ?? "");

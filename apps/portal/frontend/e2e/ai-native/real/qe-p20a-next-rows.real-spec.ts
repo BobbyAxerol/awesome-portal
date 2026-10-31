@@ -302,7 +302,7 @@ test("QE-P20A-next-actions: each composer row of 06 routes with the session or r
   await page.waitForURL(new RegExp(`/verify/${sessionId}$`), { timeout: 30_000 });
   await expect(page.locator("[data-screen='04 Verify with QuantBT']")).toBeVisible({ timeout: 30_000 });
   const experiment = await getJson(context, `${API}/experiments/${body.experiment.experiment_id}`);
-  expect(experiment.experiment.session_id ?? sessionId).toBe(sessionId);
+  expect(experiment.experiment.session_id).toBe(sessionId);
   await page.reload();
   await expect(page.locator("[data-screen='04 Verify with QuantBT']")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("main")).toContainText(version!.alpha_version_id, { timeout: 60_000 });

@@ -153,8 +153,9 @@ test("QE-P20A-library: Indicators and Alphas open one dialog listing the session
   await open("Alphas");
   await dialog.getByRole("button", { name: "Open Alpha Import" }).click();
   await page.waitForURL((url) => url.pathname === "/research/quantbt/alpha-import", { timeout: 30_000 });
+  await expect(page.locator("[data-screen='alpha-import']")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("[data-screen='01 Start Research']")).toHaveCount(0);
-  assertions.push("Open Alpha Import → /research/quantbt/alpha-import, nothing carried in the address");
+  assertions.push("Open Alpha Import → /research/quantbt/alpha-import, the Alpha Import screen drawn, nothing carried in the address");
   expect(new URL(page.url()).search).toBe("");
 
   await page.goto(`${ROOT}/s/${sessionId}`);

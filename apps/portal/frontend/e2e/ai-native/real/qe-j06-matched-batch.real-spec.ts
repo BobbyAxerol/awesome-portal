@@ -281,8 +281,20 @@ test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2
   /* An expired approval replaces Run the rest by "Review remaining work"; the node admitted under it stays. */
   await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
   await expect(page.locator("[data-run-rest]")).toHaveCount(0);
-  const keptRun = /rrun_[0-9a-f]{32}/.exec((await page.locator("main").textContent()) ?? "")?.[0] ?? null;
-  assertions.push(`approval with validity +20 s (API approve) → after it lapsed 04 shows approval EXPIRED, Run the rest is gone ("review remaining work first · a new revision asks a new approval"); the node admitted under it is kept: ${keptRun ?? "none admitted"}`);
+  const expiredRead = await (await context.request.get(`${API}/experiments/${short.id}`, { headers: h })).json();
+  const expiredApproval = (expiredRead.approvals as { effective: string; expires_at_utc_ms: number }[])[0]!;
+  expect(expiredApproval.effective, "the server's own reading of the approval").toBe("EXPIRED");
+  expect(expiredApproval.expires_at_utc_ms).toBeLessThan(Date.now());
+  const keptRuns = (expiredRead.commands as { run_id: string | null }[]).map((command) => command.run_id).filter((run): run is string => run !== null);
+  expect(keptRuns.length).toBeLessThan(2);
+  const keptRun = keptRuns[0] ?? null;
+  if (keptRun) await expect(page.locator("main")).toContainText(keptRun);
+  assertions.push(`approval with validity +20 s (API approve) → after it lapsed 04 shows approval EXPIRED = GET experiments/{id} approvals[0].effective EXPIRED, Run the rest is gone ("review remaining work first · a new revision asks a new approval"); the node admitted under it is kept, read from GET experiments/{id} commands: ${keptRun ?? "none admitted"}`);
+  await page.reload();
+  await expect(page.locator("[data-result='approval']")).toContainText("EXPIRED", { timeout: 60_000 });
+  await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
+  await expect(page.locator("[data-run-rest]")).toHaveCount(0);
+  assertions.push("after page.reload(): 04 still shows approval EXPIRED and no Run the rest");
   const review = page.getByRole("button", { name: "Review remaining work" }).first();
   if (await review.isEnabled().catch(() => false)) {
     const derived = page.waitForResponse((r) => r.request().method() === "POST" && /\/remaining-plan$/.test(new URL(r.url()).pathname));

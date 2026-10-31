@@ -259,6 +259,7 @@ test("QE-P20B-attach-cutoff: from the 03 composer under a bound cutoff the chips
   /* Size: eight on the control; the ninth pin (the ALPHA here) cannot be pressed. */
   for (const ref of runRefs) await chip(page, ref).click();
   await expect(attachRow(page).locator("[data-attach-count]")).toContainText("8/8 refs");
+  await expect(attachRow(page)).toContainText("files · NOT_ENABLED · refs only");
   await expect(chip(page, alphaRef)).toBeDisabled();
   const posted = page.waitForResponse(isMessagePost);
   await composer(page).fill(`QE-P20B cutoff ${NONCE}: eight refs.`);
@@ -271,7 +272,7 @@ test("QE-P20B-attach-cutoff: from the 03 composer under a bound cutoff the chips
   expect(eightItems).toHaveLength(8);
   expect(eightItems.every((row) => row.kind === "ATTACHMENT" && row.admission === "IDS_ONLY" && row.trust === "UNTRUSTED_DATA")).toBe(true);
   await expect(attachRow(page).locator("[data-attach-count]")).toContainText("0/8 refs", { timeout: 30_000 });
-  assertions.push(`size: 8/8 on the control with the ninth pin disabled; Send → POST ${eight.status()} with the eight refs; the stored plan delivers eight items, all IDS_ONLY and UNTRUSTED_DATA; the count is back to 0/8`);
+  assertions.push(`size: 8/8 on the control, files typed "files · NOT_ENABLED · refs only", with the ninth pin disabled; Send → POST ${eight.status()} with the eight refs; the stored plan delivers eight items, all IDS_ONLY and UNTRUSTED_DATA; the count is back to 0/8`);
 
   const nine = await context.request.post(`${API}/sessions/${sessionId}/messages`, { headers: await headers(context),
     data: { client_message_id: randomUUID(), idempotency_key: randomUUID(), text: `QE-P20B ${NONCE} nine refs`, mode: "ASK", context_revision: (await snapshotOf(context, sessionId)).context.revision, attachments: [...runRefs, alphaRef] } });

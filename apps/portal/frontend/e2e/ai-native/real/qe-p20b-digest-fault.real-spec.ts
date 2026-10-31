@@ -91,6 +91,12 @@ test("QE-P20B-digest-fault: Check and Register DRAFT with a wrong digest (labell
   await expect(cta).toHaveText("Check candidate", { timeout: 30_000 });
   await expect(cta).toBeEnabled({ timeout: 30_000 });
 
+  /* The order the browser saw: a refused POST's answer, then the GET of the draft that answer caused. */
+  const order: string[] = [];
+  page.on("response", (r) => { if (r.request().method() === "POST" && r.status() === 409) order.push("409"); });
+  page.on("request", (r) => { if (r.method() === "GET" && new URL(r.url()).pathname.endsWith(`/ai-native/drafts/${draftId}`)) order.push("GET"); });
+  const headReadAfterRefusal = () => order.indexOf("GET", order.lastIndexOf("409") + 1) > order.lastIndexOf("409");
+
   /* 1 · VALIDATION_DIGEST_MISMATCH from Check candidate. */
   const checkFault = await rewriteOnce(page, "/ai-native/authoring/validations", "expected_source_digest", earlier.source_digest);
   let answer: Promise<Response> = posted(page, "/ai-native/authoring/validations");
@@ -107,6 +113,8 @@ test("QE-P20B-digest-fault: Check and Register DRAFT with a wrong digest (labell
   await expect(checkBanner).toContainText("not done");
   const checkNext = checkBanner.locator("[data-next-action='bytes-moved']");
   await expect(checkNext).toContainText("the checked bytes and the head differ · the head was read again · check the current head before registering");
+  await expect.poll(headReadAfterRefusal, { timeout: 30_000 }).toBe(true);
+  assertions.push("after VALIDATION_DIGEST_MISMATCH the screen asked GET drafts/{id} after the 409 answered (order of the browser's own events)");
   expect((await getJson(context, `${API}/authoring/validations?draft_id=${draftId}&revision_id=${head.revision_id}`)).validation ?? null, "the refused Check stored nothing").toBeNull();
   await expect(cta).toHaveText("Check candidate");
   assertions.push(`labelled browser-side fault, Check candidate: the screen's body carried the head digest, the rewritten one the earlier revision's → real 409 VALIDATION_DIGEST_MISMATCH "${refusedBody.error.message}"; 03's banner names the code, "not done" and the next action; GET validations of the head holds nothing; the CTA is still Check candidate`);
@@ -116,7 +124,7 @@ test("QE-P20B-digest-fault: Check and Register DRAFT with a wrong digest (labell
   await checkNext.getByRole("button", { name: "Check again" }).click();
   const recovered = await answer;
   expect(recovered.request().postDataJSON().expected_source_digest).toBe(head.source_digest);
-  const check = await recovered.json();
+  let check = await recovered.json();
   expect(check.outcome, JSON.stringify(check).slice(0, 300)).toBe("PASS");
   await expect(cta).toHaveText("Review registration", { timeout: 30_000 });
   await expect(page.locator("[data-refusal-action='authoring.validate']")).toHaveCount(0);
@@ -141,11 +149,22 @@ test("QE-P20B-digest-fault: Check and Register DRAFT with a wrong digest (labell
   await expect(banner).toContainText("not done");
   const next = banner.locator("[data-next-action='bytes-moved']");
   await expect(next).toContainText("the checked bytes and the head differ · the head was read again · check the current head before registering");
+  await expect.poll(headReadAfterRefusal, { timeout: 30_000 }).toBe(true);
   await expect(page.locator("[data-refine-card='review']")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator("[data-refine-card='registered']")).toHaveCount(0);
   const unregistered = await getJson(context, `${API}/drafts/${draftId}`);
   expect(unregistered.registration.registration_id).toBeNull();
   assertions.push(`labelled browser-side fault, Register DRAFT: the screen's body carried the digest the card showed, the rewritten one the earlier revision's → real 409 REGISTRATION_ACK_MISMATCH "${ackBody.error.message}"; 03's banner names it with the next action, the review closed, GET draft registration_id null`);
+
+  /* The banner's Check again, now after the refused registration: it checks the head. */
+  answer = posted(page, "/ai-native/authoring/validations");
+  await next.getByRole("button", { name: "Check again" }).click();
+  const rechecked = await answer;
+  expect(rechecked.request().postDataJSON().expected_source_digest).toBe(head.source_digest);
+  check = await rechecked.json();
+  expect(check.outcome, JSON.stringify(check).slice(0, 300)).toBe("PASS");
+  await expect(cta).toHaveText("Review registration", { timeout: 30_000 });
+  assertions.push(`after REGISTRATION_ACK_MISMATCH the screen asked GET drafts/{id} after the 409 answered; the banner's Check again → POST validations with the head digest → PASS ${check.validation_id}; CTA Review registration`);
 
   /* Persistence: the refusal wrote nothing, the check stands after a reload. */
   await page.reload();

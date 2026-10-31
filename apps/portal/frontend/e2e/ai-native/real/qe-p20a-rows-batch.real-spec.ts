@@ -298,8 +298,8 @@ test("QE-P20A-write-actions: the routed Actions rows of 02 say their reason in a
   const runTotal = async () => {
     let count = 0; let cursor: string | null = null;
     do {
-      const body: { items: unknown[]; next_cursor?: string | null } = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
-      count += body.items.length; cursor = body.next_cursor ?? null;
+      const body: { items: unknown[]; page: { next_cursor: string | null } } = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+      count += body.items.length; cursor = body.page.next_cursor;
     } while (cursor);
     return count;
   };
@@ -392,7 +392,7 @@ test("QE-P20A-verify-actions: on 04 Quick probe is gone, Find counterexamples sa
   const counter = list.getByRole("button", { name: "Find counterexamples" });
   await expect(counter).toBeDisabled();
   const counterSaid = await reasonOf(page, counter);
-  expect(counterSaid.length).toBeGreaterThan(0);
+  expect(counterSaid).toContain("no finished episode analysis yet");
   assertions.push(`04 Actions: Find counterexamples disabled, "${counterSaid}" (GET snapshot row disabled, ${counterRow!.reason_code}); its positive run needs a finished episode analysis, which needs bars (R5)`);
 
   const send = list.getByRole("button", { name: "Send to full verification" });
