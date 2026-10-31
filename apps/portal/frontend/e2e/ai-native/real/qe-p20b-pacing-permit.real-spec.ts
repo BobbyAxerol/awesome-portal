@@ -190,18 +190,27 @@ test("QE-P20B-pacing-permit: a probe deferred behind an active run shows the wai
     persistence.push(`page.reload() on C's 04: the wait rows are read again from GET experiments/{id}`);
     /* Nothing of C may run: its approval is revoked by nobody and its nodes stay unsent; only the probe is retried below. */
 
-    /* Run A ends: the person cancels it on A's 04. */
+    /* Run A ends: the person cancels it on A's 04, unless the short run has already ended by itself. */
     await page.goto(`${ROOT}/verify/${sessionA}`);
     await expect(page.locator("[data-result='run_id'] .v")).toHaveText(runA, { timeout: 60_000 });
     const cancel = page.locator("[data-cancel-run]");
-    await expect(cancel).toBeVisible({ timeout: 60_000 });
-    await cancel.click();
-    const cancelled = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/commands\/[^/]+\/cancel-run$/.test(new URL(r.url()).pathname));
-    await page.getByRole("dialog").getByRole("button", { name: "cancel run" }).click();
-    expect((await cancelled).status()).toBe(202);
+    await expect.poll(async () => (await cancel.count()) > 0 || TERMINAL.has(await effective(context, runA)), { timeout: 60_000, intervals: [1_000] }).toBe(true);
+    let cancelStatus: number | null = null;
+    if (!TERMINAL.has(await effective(context, runA))) {
+      const cancelled = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/commands\/[^/]+\/cancel-run$/.test(new URL(r.url()).pathname), { timeout: 30_000 });
+      try {
+        await cancel.click({ timeout: 10_000 });
+        await page.getByRole("dialog").getByRole("button", { name: "cancel run" }).click({ timeout: 10_000 });
+        cancelStatus = (await cancelled).status();
+        expect(cancelStatus).toBe(202);
+      } catch (error) {
+        void cancelled.catch(() => undefined);
+        if (!TERMINAL.has(await effective(context, runA))) throw error;
+      }
+    }
     await expect.poll(async () => TERMINAL.has(await effective(context, runA)), { timeout: 15 * 60_000, intervals: [3_000] }).toBe(true);
     toCancel.delete(commandA);
-    assertions.push(`session A: the person presses cancel run on ${runA} (202); research ends ${await effective(context, runA)}, so the slot is free`);
+    assertions.push(`session A: ${cancelStatus === null ? `${runA} ended by itself before cancel run could be pressed` : `the person presses cancel run on ${runA} (${cancelStatus})`}; research ends ${await effective(context, runA)}, so the slot is free`);
 
     /* Retry dispatch: the same permit. The baseline is read before the click. */
     await page.goto(`${ROOT}/verify/${sessionB}`);

@@ -109,8 +109,8 @@ test("QE-P19B-stale-regenerate: a proposal behind the head reads STALE, Apply cl
   await settled();
   const turns = page.locator("[data-turn][data-role='USER']");
   await expect(turns.last()).toContainText(expectedText, { timeout: 60_000 });
-  await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("TEST_ADAPTER", { timeout: 60_000 });
-  assertions.push(`Regenerate on the head → POST messages ${response.status()} with "${expectedText}"; body keys ${Object.keys(sent).join(", ")}; the person's turn is drawn and the adapter answers, labelled`);
+  await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText(`A new proposal on the head waits for you; ${proposalId} stays closed.`, { timeout: 60_000 });
+  assertions.push(`Regenerate on the head → POST messages ${response.status()} with "${expectedText}"; body keys ${Object.keys(sent).join(", ")}; the person's turn is drawn and the scripted turn answers that a new proposal waits and ${proposalId} stays closed`);
 
   await page.reload();
   await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible();
