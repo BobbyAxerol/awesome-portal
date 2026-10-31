@@ -48,6 +48,8 @@ export interface WorkspaceValue {
   conflict: AiNativeRefusal | null;
   reportConflict: (refusal: AiNativeRefusal) => void;
   reloadAfterConflict: () => void;
+  /** S12-P19: counts Reload session; the refusal lines of the conflict it answered clear on it. */
+  conflictReloads: number;
   selection: DataSelection | null;
   setSelection: (selection: DataSelection | null) => void;
   /**
@@ -241,8 +243,10 @@ export function WorkspaceProvider({
     if (state?.fetchStatus === "fetching" && state.data === undefined) await snapshotQuery.refetch();
     return snapshotQuery.refetch();
   }, [client, snapshotKey, snapshotQuery]);
+  const [conflictReloads, setConflictReloads] = useState(0);
   const reloadAfterConflict = useCallback(() => {
     setConflict(null);
+    setConflictReloads((count) => count + 1);
     void snapshotQuery.refetch();
   }, [snapshotQuery]);
 
@@ -259,6 +263,7 @@ export function WorkspaceProvider({
     conflict,
     reportConflict: setConflict,
     reloadAfterConflict,
+    conflictReloads,
     selection,
     setSelection,
     selectionRefs: [

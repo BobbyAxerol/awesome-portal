@@ -140,7 +140,7 @@ import {
   type RefineRefusal,
   type RefineView,
 } from "../state/refine";
-import { pinnedMarketOf } from "../state/writeIndicator";
+import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
@@ -980,6 +980,7 @@ export function RefineCandidate() {
   else if (draftId === null || pickerOpen) chartBody = picker;
   else if (draftRefusal) chartBody = <div className="an-data-card-wrap"><StateNotice title="Draft" state={aiNativeRefusalState(draftRefusal)} /></div>;
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · pin a market context on 02 to draw previews · checks need no data</div>;
+  else if (binding?.source_kind === "DATASET") chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
   else chartBody = <div className="an-chart" data-refine-chart>{svgChartAdapter.render(scene, handlers)}</div>;
 
@@ -1077,6 +1078,9 @@ export function RefineCandidate() {
             <DiffView before={parent.source_text} after={head.source_text} beforeLabel={parent.revision_id} afterLabel={head.revision_id} />
           ) : parentId === null ? (
             <span className="mono an-note">{dr} is the first checkpoint · no parent revision to diff</span>
+          ) : parentQuery.error ? (
+            /* S12-P19 (p19c-D3): a child's parent revision lives in the parent draft; this draft's read answers 404. */
+            <span className="mono an-absent" data-parent-absent>{`parent ${parentId} · not in this draft · no diff here`}</span>
           ) : (
             <span className="mono an-note">reading the parent revision…</span>
           )}

@@ -129,6 +129,8 @@ export interface AiNativeAuthoringTx {
   getRegistration(registrationId: string): Promise<RegistrationRow | null>;
   registrationByDigest(workspaceId: string, sourceDigest: string): Promise<RegistrationRow | null>;
   registrationByAlphaVersion(workspaceId: string, alphaVersionId: string): Promise<RegistrationRow | null>;
+  /** S12-P19 (F20, DX-388): the first registration of this alpha in this workspace. */
+  registrationOfAlpha(workspaceId: string, alphaId: string): Promise<RegistrationRow | null>;
 
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<AuthoringCommandReceiptRow | null>;
   insertCommandReceipt(row: AuthoringCommandReceiptRow): Promise<void>;
@@ -262,6 +264,8 @@ export class AiNativeAuthoringMemoryStore implements AiNativeAuthoringStore {
         clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.source_digest === digest) ?? null),
       registrationByAlphaVersion: async (workspaceId, versionId) =>
         clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.alpha_version_id === versionId) ?? null),
+      registrationOfAlpha: async (workspaceId, alphaId) =>
+        clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId) ?? null),
       findCommandReceipt: (workspaceId, key) => atx.findCommandReceipt(workspaceId, key),
       insertCommandReceipt: async (row) => {
         try {

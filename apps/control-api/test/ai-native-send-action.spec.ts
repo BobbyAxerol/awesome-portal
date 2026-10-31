@@ -18,6 +18,9 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { refKey } from "../src/ai-native/context/manifest";
+import type { AiNativeRefAccess } from "../src/ai-native/context/ref-access";
+import type { AiNativeContextRef } from "../src/ai-native/session.contract";
 import { AiNativeError } from "../src/ai-native/ai-native.error";
 import { FixtureBridge } from "../src/ai-native/bridge/fixture-bridge";
 import { AiNativeClock } from "../src/ai-native/clock";
@@ -54,7 +57,7 @@ class StepClock extends AiNativeClock {
   }
 }
 
-function harness(over: Flags = {}) {
+function harness(over: Flags = {}, refAccess: AiNativeRefAccess | null = null) {
   const config: Flags = { ...ON, ...over };
   const store = new AiNativeMemoryStore();
   const profiles = new AiNativeProfileMemoryStore();
@@ -68,14 +71,15 @@ function harness(over: Flags = {}) {
   const gateway = new AgentGateway(store, new FixtureBridge({}), fanout, clock, new AiNativeToolExecutor(null));
   const worker = new AiNativeTurnWorker(store, gateway, clock, { FEATURE_AI_NATIVE: "false" });
   const sessions = new AiNativeSessionService(store, fanout, clock);
-  const messages = new AiNativeMessageService(store, fanout, clock, gateway, worker, { FEATURE_AI_NATIVE_FIXTURE_BRIDGE: "true", ...config } as never, null, planner);
+  const messages = new AiNativeMessageService(store, fanout, clock, gateway, worker, { FEATURE_AI_NATIVE_FIXTURE_BRIDGE: "true", ...config } as never, null, planner, null, refAccess);
   let n = 0;
   const key = (prefix: string) => `${prefix}-${String(++n).padStart(8, "0")}`;
   const session = async () => (await sessions.create(USER, { workspace_id: WS, mode: "ASK", idempotency_key: key("create") }, WS)).session.session_id;
-  const send = async (sessionId: string, action?: string) => messages.send(USER, sessionId, {
+  const send = async (sessionId: string, action?: string, attachments?: AiNativeContextRef[]) => messages.send(USER, sessionId, {
     client_message_id: key("msg"), idempotency_key: key("send"), text: "Find wide candles on the pinned context", mode: "ASK",
     context_revision: (await sessions.snapshot(USER, sessionId, null)).body.context.revision,
     ...(action ? { action_id: action as never } : {}),
+    ...(attachments ? { attachments } : {}),
   });
   const attempt = (attemptId: string) => store.state.attempts[attemptId] as AttemptRow;
   return { config, store, messages, session, send, attempt };
@@ -86,6 +90,27 @@ async function rejection(promise: Promise<unknown>): Promise<AiNativeError> {
   if (!(caught instanceof AiNativeError)) throw new Error(`expected an AiNativeError, got ${String(caught)}`);
   return caught;
 }
+
+describe("S12-P19 (A2 §9.3, DX-388) · a send's attachments are judged", () => {
+  const RUN = "rrun_00000000000000000000000000000000";
+  const denied = (...keys: string[]): AiNativeRefAccess => ({ deniedRefs: async ({ refs }) => new Set(refs.map(refKey).filter((key) => keys.includes(key))) });
+
+  it("an attachment the actor cannot read refuses the send with the neutral answer, writes nothing, and a readable one rides", async () => {
+    const ref = { ref_kind: "RUN" as const, ref: RUN };
+    const h = harness({}, denied(refKey(ref)));
+    const sessionId = await h.session();
+    const tasks = Object.keys(h.store.state.tasks).length;
+    expect(await rejection(h.send(sessionId, undefined, [ref]))).toMatchObject({ code: "AI_NATIVE_NOT_READABLE", status: 404 });
+    expect(Object.keys(h.store.state.tasks)).toHaveLength(tasks);
+    const open = harness({}, denied());
+    await expect(open.send(await open.session(), undefined, [ref])).resolves.toMatchObject({ replayed: false });
+  });
+
+  it("no ref judge bound: attachments ride as ids, as before", async () => {
+    const h = harness();
+    await expect(h.send(await h.session(), undefined, [{ ref_kind: "RUN", ref: RUN }])).resolves.toMatchObject({ replayed: false });
+  });
+});
 
 describe("S10-C1 · send action → task kind (BR-94)", () => {
   it("is an explicit table of the user action; CHAT is the default", () => {

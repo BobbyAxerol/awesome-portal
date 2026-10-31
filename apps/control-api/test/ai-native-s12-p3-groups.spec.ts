@@ -183,6 +183,13 @@ describe("A2 §12.2 · Read context (scenarios read_context, read_evidence) · P
     expect(tools(events).map((read) => read.name)).toEqual(["market.resolve_context", "authoring.read_validation"]);
   });
 
+  it("S12-P19 (QF-GW-22, QF-GW-26): scenario bars_tools asks for the tool its `only=` names on the pinned binding", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK", [{ ref_kind: "MARKET", ref: `mb_${"a".repeat(20)}` }, { ref_kind: "DRAFT", ref: `drf_${"a".repeat(20)}` }]);
+    const { events } = await turn(cell, A, session, "scenario:bars_tools only=episodes");
+    expect(tools(events).map((read) => read.name)).toEqual(["market.find_episodes"]);
+  });
+
   it("S12-P16 (QE-T067): scenario causal_read reads inside, reads past, then reads the notes, and closes on the last outcome", async () => {
     const cell = await boot();
     const session = await cell.openSession(A, "ASK", [{ ref_kind: "MARKET", ref: `mkt_${"a".repeat(20)}` }, { ref_kind: "ALPHA", ref: ALPHA }]);

@@ -23,6 +23,7 @@ import { AI_NATIVE_PROVIDERS } from "../src/ai-native/ai-native.module";
 import { AiNativeError } from "../src/ai-native/ai-native.error";
 import { AiNativeClock } from "../src/ai-native/clock";
 import { AiNativeEvidenceReadError } from "../src/ai-native/context/evidence-reader";
+import { refKey } from "../src/ai-native/context/manifest";
 import { ReaderRefAccess, READER_JUDGED_REF_KINDS, refAccessFor } from "../src/ai-native/context/reader-ref-access";
 import { makeReadReceipt } from "../src/ai-native/context/readers/receipt";
 import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "../src/ai-native/context/ref-access";
@@ -48,6 +49,7 @@ const RUN_HIDDEN = "rrun_0a050000000000000000000000000003";
 const RUN_OTHER_WS = "rrun_0a050000000000000000000000000004";
 const RUN_LIBRARY_ONLY = "rrun_0a050000000000000000000000000005";
 const SESSION = "ses_refaccaaaaaaaaaaaaaa";
+const SECOND_PINNED = "ses_refaccpinnedaaaaaaa";
 const SECOND_SESSION = "ses_refaccbbbbbbbbbbbbbb";
 const REV = `p13r1_${"c".repeat(64)}`;
 const READ_AT = 1_790_500_000_000;
@@ -147,6 +149,39 @@ const receiptCard = (runId = RUN_READABLE, readAt = READ_AT) => makeReadReceipt(
   source_kind: "FIXTURE", ref: { run_id: runId, lane: "HISTORICAL", revision: REV }, read_at_utc_ms: readAt, complete: true });
 
 // ------------------------------------------------------------------ BR-29
+
+describe("S12-P19 (F20, A2 §9.3, DX-388) · an alpha registered here, a record's own alpha, an attachment", () => {
+  const clock = new StepClock();
+  const members = { isMember: async () => true };
+  const noRegistry = { read: async () => ({ receipt: {} as never, data: { registry: null } as never }) };
+  const noRuns = { read: async () => ({ receipt: {} as never, data: { items: [] } as never }) };
+  const registrations = (rows: Array<[string, string]>, broken = false) => ({
+    withActor: async (_scope: unknown, _mode: unknown, work: (tx: never) => Promise<unknown>) => {
+      if (broken) throw new Error("read failed");
+      return work({ registrationOfAlpha: async (workspaceId: string, alphaId: string) => rows.some((row) => row[0] === workspaceId && row[1] === alphaId) ? { alpha_id: alphaId } : null } as never);
+    },
+  });
+  const judge = (authoring: ReturnType<typeof registrations> | null) =>
+    new ReaderRefAccess(members, clock, null, noRuns, noRegistry, null, authoring as never);
+  const alphaRef = { ref_kind: "ALPHA" as const, ref: ALPHA };
+
+  it("an alpha this workspace registered reads before its first run; another workspace's registration, none and a failed read do not", async () => {
+    const asked = (authoring: ReturnType<typeof registrations> | null) => judge(authoring).deniedRefs({ actorUserId: USER, workspaceId: WS, refs: [alphaRef] });
+    expect((await asked(registrations([[WS, ALPHA]]))).size).toBe(0);
+    expect((await asked(registrations([[OTHER_WS, ALPHA]]))).size).toBe(1);
+    expect((await asked(registrations([]))).size).toBe(1);
+    expect((await asked(registrations([[WS, ALPHA]], true))).size).toBe(1);
+    expect((await asked(null)).size).toBe(1);
+  });
+
+  it("a record on a pinned alpha the profile read refuses is not written, so Save lesson never reports a record it cannot read back", async () => {
+    const denyAlpha: AiNativeRefAccess = { deniedRefs: async ({ refs }) => new Set(refs.filter((ref) => ref.ref_kind === "ALPHA").map(refKey)) };
+    const { store, service } = harness(denyAlpha);
+    store.addSession({ session_id: SECOND_PINNED, workspace_id: WS, owner_user_id: USER, pinned_refs: [{ ref_kind: "ALPHA", ref: ALPHA }, { ref_kind: "RUN", ref: RUN_PINNED }] });
+    expect(await rejection(service.createObservation(actor, WS, note(RUN_PINNED, SECOND_PINNED)))).toMatchObject({ code: "PROFILE_REF_NOT_RESOLVABLE", status: 422 });
+    expect(store.state.records).toHaveLength(0);
+  });
+});
 
 describe("S9-F12 · BR-29 / F5-29 reader-backed ref access (memory store)", () => {
   it("own pinned ref resolves without a read; a readable unpinned ref resolves; unreadable or another workspace's ref is the neutral refusal", async () => {

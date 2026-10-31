@@ -82,6 +82,7 @@ import { conversationEntries, type ConversationTurn } from "../state/conversatio
 import { selectionRefsOf, useWorkspace } from "../state/WorkspaceStore";
 import { ChooseDataCard } from "./ChooseDataCard";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
+import { pinnedAlphaOf } from "../state/readResults"; // S12-P19
 import { EvidenceCard, EvidenceSourceNotice } from "./EvidenceCard";
 import { SessionInteractionCard } from "./InteractionCard";
 import type { DiscussRunState } from "./LoopMap"; // S12-P4A (QF-00-03)
@@ -190,6 +191,7 @@ export function StartResearch() {
   // S12-P4A (QF-01-01, QF-01-05): a context change waits for the server; a refusal is said in the card, never swallowed.
   const [contextPending, setContextPending] = useState(false);
   const [contextRefusal, setContextRefusal] = useState<string | null>(null);
+  useEffect(() => setContextRefusal(null), [workspace.conflictReloads]); // S12-P19: Reload session answered it
   // S12-P4A (QF-00-03): a run picked on 00 `Discuss a run` rides on the first Send (request input, the server checks it).
   const location = useLocation();
   const carriedRun = (location.state as Partial<DiscussRunState> | null)?.discuss_run_ref ?? null;
@@ -215,7 +217,8 @@ export function StartResearch() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const catalogState = catalogQuery.error
+  /* S12-P19: a failed refetch keeps the rows it holds; the refusal is for a catalog never read. */
+  const catalogState = catalogQuery.error && !catalogQuery.data
     ? catalogFailureState(catalogQuery.error)
     : catalogQuery.data
       ? researchState({ kind: "ok", rowCount: Math.max(catalogQuery.data.datasets.length, 1) })
@@ -374,8 +377,13 @@ export function StartResearch() {
   const dataLabel = selectionLabel(selection);
   /* S12-P7 (DX-335, walk-through #19): the local pick speaks first (it is what the next pin sends); otherwise the pinned MARKET state. */
   const dataText = dataLabel ?? (market.state !== "NONE" ? market.text : null);
-  const identityHead = snapshotLoading ? "loading · session identity not read yet" : "new alpha · no draft · no version";
-  const identityRest = snapshotLoading ? "· reading the session snapshot" : `· source UNBOUND · ${dataText ?? "data not selected"} · inputs none declared`;
+  /* S12-P19 (DX-388): what the session pins speaks; the "new alpha" words are for a session without an alpha or a draft. */
+  const pins = snapshot?.context.pinned_refs ?? [];
+  const pinnedAlpha = pinnedAlphaOf(pins);
+  const pinnedRun = pinnedRunOf(pins);
+  const pinnedSource = pinnedAlpha ?? pins.find((pin) => pin.ref_kind === "DRAFT")?.ref ?? null;
+  const identityHead = snapshotLoading ? "loading · session identity not read yet" : pinnedSource !== null ? `${pinnedAlpha !== null ? "alpha" : "draft"} ${pinnedSource}` : "new alpha · no draft · no version";
+  const identityRest = snapshotLoading ? "· reading the session snapshot" : `· source ${pinnedSource ?? "UNBOUND"} · ${dataText ?? "data not selected"} · inputs none declared`;
   const headerSelected = snapshotLoading
     ? "selected · loading the session snapshot"
     : selection === null && market.state !== "NONE"
@@ -409,10 +417,10 @@ export function StartResearch() {
         <LayerRow none name="none" meta="alpha" />
       </LayerGroup>
       <LayerGroup name="QuantBT">
-        <LayerRow none name="none" meta="run · NOT_APPLICABLE" />
+        {pinnedRun !== null ? <LayerRow name={pinnedRun} meta="run · pinned" /> : <LayerRow none name="none" meta="run · NOT_APPLICABLE" />}
       </LayerGroup>
       <LayerGroup name="Alpha">
-        <LayerRow name={identityHead} meta="UNBOUND" />
+        <LayerRow name={identityHead} meta={pinnedSource !== null ? "pinned" : "UNBOUND"} />
       </LayerGroup>
     </>
   );
@@ -578,7 +586,6 @@ export function StartResearch() {
     if (!row.enabled) return reasonText(row.reason_code);
     return precondition;
   };
-  const pins = snapshot?.context.pinned_refs ?? [];
   const runPinned = pinnedRunOf(pins) !== null;
   const sourcePinned = pins.some((ref) => ref.ref_kind === "DRAFT" || ref.ref_kind === "ALPHA_VERSION");
   const noRegistered = reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION");
@@ -701,7 +708,7 @@ export function StartResearch() {
         <div className="an-banner" role="status" data-reconnect>
           <span className="an-chip gold">{conversation.transport === "reconnecting" ? "reconnecting" : "stream closed"}</span>
           <span className="mono" style={{ fontSize: 10.5 }}>
-            events after cursor {projection.lastSeq} · nothing is replayed · the snapshot is read again
+            events after cursor {projection.lastSeq} · the stream replays them · no action is re-run · the snapshot is read again
           </span>
           <button type="button" className="an-btn accent" onClick={conversation.reconnect}>
             Reconnect
@@ -925,7 +932,7 @@ export function StartResearch() {
 
   /* ------------------------------------------------------------- context */
   /* DX-46: the hi-fi's curated rows first; the manifest, axis chips and runtime behind `manifest`. */
-  const onChips = CHIPS.filter((chip) => chip.on(dataLabel)).map((chip) => chip.label);
+  const onChips = CHIPS.filter((chip) => chip.on(dataLabel, snapshot?.context.pinned_refs ?? [])).map((chip) => chip.label);
   const curated = curatedContextRows({
     manifest: snapshot?.context.manifest ?? null,
     dataLabel,
@@ -1027,7 +1034,7 @@ export function StartResearch() {
       identityRest={identityRest}
       routeChip={
         <ResolveLink target="ai_native_capability" targetRef={null} className="an-chip grey" style={{ flex: "none" }} title="capability view: AI Native 00 Loop Map">
-          route · UNBOUND · no alpha pinned
+          {pinnedAlpha !== null ? "route · not read on 01" : "route · UNBOUND · no alpha pinned"}
         </ResolveLink>
       }
       layers={layers}
@@ -1150,18 +1157,21 @@ export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; ru
 /** One composer context chip (`@run`, `@window`…): teal when it resolves, grey when not applicable. */
 export interface ComposerChip {
   label: string;
-  title: (data: string | null) => string;
-  on: (data: string | null) => boolean;
+  title: (data: string | null, pins: readonly ContextRef[]) => string;
+  on: (data: string | null, pins: readonly ContextRef[]) => boolean;
   /** S10-A1 (F5-23): false → the chip is drawn disabled, its title is the reason; absent → always pressable (the S1 chips). */
   offered?: (data: string | null) => boolean;
 }
 
+/** S12-P19 (DX-388): what `@source` names: the pinned alpha, else the pinned draft. */
+const chipSource = (pins: readonly ContextRef[]): string | null => pinnedAlphaOf(pins) ?? pins.find((pin) => pin.ref_kind === "DRAFT")?.ref ?? null;
+
 const CHIPS: ComposerChip[] = [
-  { label: "@chart", title: (data) => (data ? `@chart → ${data} · binding resolved at send` : "@chart · UNBOUND · no data picked · optional, chat works without it"), on: (data) => data !== null },
-  { label: "@source", title: () => "@source · UNBOUND · no source pinned", on: () => false },
-  { label: "@indicator", title: () => "@indicator · UNBOUND · no source pinned", on: () => false },
+  { label: "@chart", title: (data) => (data ? `@chart → ${data} · adds the word · the data pick travels as its pin` : "@chart · UNBOUND · no data picked · optional, chat works without it"), on: (data) => data !== null },
+  { label: "@source", title: (_data, pins) => { const source = chipSource(pins); return source ? `@source → ${source} · adds the word · the pin is what the server reads` : "@source · UNBOUND · no source pinned"; }, on: (_data, pins) => chipSource(pins) !== null },
+  { label: "@indicator", title: () => "@indicator · UNBOUND · no indicator selected", on: () => false },
   { label: "@selected-range", title: () => "@selected-range · UNBOUND · no chart selection", on: () => false },
-  { label: "@run", title: () => "@run · UNBOUND · no run selected", on: () => false },
+  { label: "@run", title: (_data, pins) => { const run = pinnedRunOf(pins); return run ? `@run → ${run} · adds the word · the pin is what the server reads` : "@run · UNBOUND · no run selected"; }, on: (_data, pins) => pinnedRunOf(pins) !== null },
   { label: "@window", title: () => "@window · UNBOUND · no evaluation window selected", on: () => false },
 ];
 
@@ -1207,7 +1217,8 @@ export function Composer({
     }
   };
   // S12-P4A (QF-SH-17): the session's own pins may ride on the next message as attachments (refs only; the server checks ACL, trust, cutoff and size).
-  const attachable = workspace.sessionId !== null ? (workspace.snapshot?.context.pinned_refs ?? []).filter((ref) => ATTACHABLE_KINDS.includes(ref.ref_kind)) : [];
+  const composerPins = workspace.snapshot?.context.pinned_refs ?? [];
+  const attachable = workspace.sessionId !== null ? composerPins.filter((ref) => ATTACHABLE_KINDS.includes(ref.ref_kind)) : [];
   const attached = (ref: ContextRef) => conversation.attachments.some((item) => item.ref_kind === ref.ref_kind && item.ref === ref.ref);
   /* S12-P4A: `+` exists only where the screen passes an Actions list (all of 01–06 do); never an always-disabled `+`. */
   const lead: RowControl[] = actions
@@ -1286,8 +1297,8 @@ export function Composer({
           <button
             key={chip.label}
             type="button"
-            className={`an-chip an-chip-btn ${chip.on(dataLabel) ? "teal" : "grey"}`}
-            title={chip.title(dataLabel)}
+            className={`an-chip an-chip-btn ${chip.on(dataLabel, composerPins) ? "teal" : "grey"}`}
+            title={chip.title(dataLabel, composerPins)}
             disabled={chip.offered ? !chip.offered(dataLabel) : undefined /* S10-A1 (F5-23) */}
             onClick={() => conversation.setDraft(conversation.draft.length > 0 ? `${conversation.draft.replace(/\s+$/, "")} ${chip.label} ` : `${chip.label} `)}
           >

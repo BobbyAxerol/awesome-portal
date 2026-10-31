@@ -494,3 +494,41 @@ describe("S12-P4A · session end (auth expired, logout)", () => {
     expect(window.sessionStorage.getItem("other:key")).toBe("kept");
   });
 });
+
+describe("S12-P19 · 01 says what the session holds (DX-388)", () => {
+  const pinned = (refs: SessionSnapshot["context"]["pinned_refs"]) =>
+    snapshot({ available_actions: [affordance(), affordance({ action_id: "context.update", effect_class: "CONTEXT_ONLY" })], context: { ...snapshot().context, pinned_refs: refs } });
+  const chip = (label: string) => screen.getByRole("button", { name: label });
+
+  it("the header and the chips name the pinned alpha and run, not new alpha and UNBOUND", async () => {
+    await openSession(pinned([{ ref_kind: "ALPHA", ref: "qe-alpha" }, { ref_kind: "RUN", ref: RUN_A }]));
+    expect(screen.queryByText(/new alpha · no draft/)).toBeNull();
+    expect(screen.queryByText("route · UNBOUND · no alpha pinned")).toBeNull();
+    expect(screen.getAllByText(/alpha qe-alpha/).length).toBeGreaterThan(0);
+    expect(chip("@run").getAttribute("title")).toBe(`@run → ${RUN_A} · adds the word · the pin is what the server reads`);
+    expect(chip("@source").getAttribute("title")).toBe("@source → qe-alpha · adds the word · the pin is what the server reads");
+    expect(chip("@run").className).toContain("teal");
+  });
+
+  it("without a pin the words stay the typed absence", async () => {
+    await openSession(pinned([]));
+    expect(screen.getAllByText(/new alpha · no draft/).length).toBeGreaterThan(0);
+    expect(chip("@run").getAttribute("title")).toBe("@run · UNBOUND · no run selected");
+    expect(chip("@run").className).toContain("grey");
+  });
+
+  it("a chip does not promise a binding at send: it adds a word", async () => {
+    await openSession(pinned([{ ref_kind: "DATASET", ref: "crypto-binance-1m" }]));
+    expect(document.body.innerHTML).not.toContain("binding resolved at send");
+  });
+
+  it("Reload session clears the refusal lines of the conflict it answered", async () => {
+    await openSession(pinned([{ ref_kind: "RUN", ref: RUN_A }]), (url, method) =>
+      url.endsWith("/context") && method === "PATCH" ? json(409, { error: { code: "AI_NATIVE_REVISION_CONFLICT", message: "x" }, request_id: "r" }) : undefined,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build" }));
+    expect(await screen.findByText(/^mode not saved/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Reload session/ }));
+    await waitFor(() => expect(screen.queryByText(/^mode not saved/)).toBeNull());
+  });
+});

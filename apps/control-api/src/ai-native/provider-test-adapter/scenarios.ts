@@ -199,7 +199,7 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       const run = input.args.run ?? pinned(input, "RUN");
       const alpha = input.args.alpha ?? pinned(input, "ALPHA");
       const calls: Array<[string, Record<string, unknown>]> = [["research.read_capabilities", {}], ["research.list_runs", { limit: 5 }],
-        ["research.search_lexical", { query: "rsi window", limit: 5 }]];
+        ["research.search_lexical", { query: "rsi", limit: 5 }]];
       if (alpha) calls.push(["research.read_alpha", { alpha_id: alpha }], ["research.read_compare", { alpha_id: alpha, mode: "attempts" }], ["profiles.read", { alpha_id: alpha }]);
       if (run) {
         calls.push(["research.read_evidence_bundle", { run_id: run }], ["research.read_split", { run_id: run, lane: "HISTORICAL" }],
@@ -283,6 +283,20 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       const calls: Array<[string, Record<string, unknown>]> = [["market.read_bars", { binding_ref: binding, limit: bars("inside", 24) }],
         ["market.read_bars", { binding_ref: binding, limit: bars("past", 96) }], ...(alpha ? [["profiles.read", { alpha_id: alpha }] as [string, Record<string, unknown>]] : [])];
       return sequence(input, calls, () => `The cutoff decides each read. ${outcomeLine(input)}`);
+    },
+  },
+  {
+    // S12-P19 (QF-GW-22, QF-GW-26): the two bar tools through the gateway, one per task kind; `only=episodes` for analysis.request, `only=preview` for authoring.request.
+    name: "bars_tools", group: "READ_CONTEXT",
+    summary: "market.find_episodes (`only=episodes`) of the pinned binding, or preview.request (`only=preview`) of the pinned draft's `rev=` on it; a binding without readable bars answers typed.",
+    step: (input) => {
+      const binding = pinned(input, "MARKET");
+      const draft = pinned(input, "DRAFT");
+      if (!binding) return close(input, "No market context is pinned.");
+      const episodes: [string, Record<string, unknown>] = ["market.find_episodes", { binding_ref: binding, predicate: { feature: "body_ratio", op: ">", value: "0.8" } }];
+      const preview: [string, Record<string, unknown>] = ["preview.request", { draft_id: draft, target: { kind: "WORKSPACE_REVISION", revision_id: input.args.rev }, mode: "TARGET", pins: {}, binding_ref: binding,
+        window: { cursor_from: null, max_bars: 24, lead_in_bars: 0 } }];
+      return sequence(input, [input.args.only === "preview" ? preview : episodes], (done) => `The bars decide this. ${outcomeLine(done)}`);
     },
   },
   // ------------------------------------------------ DIAGNOSE

@@ -204,7 +204,7 @@ import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
-import { pinnedMarketOf } from "../state/writeIndicator";
+import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { CheckCandidateRow } from "./CheckCandidate"; // S11-A1 (F10-05)
 import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
 import { SessionInteractionCard } from "./InteractionCard";
@@ -600,7 +600,7 @@ export function NextVersion() {
   /* A decision accepted or rejected in this view stays in focus after the profile moves. */
   const [stickyDecision, setStickyDecision] = useState<string | null>(null);
   useEffect(() => setStickyDecision(null), [alphaId]);
-  const focus = focusDecision(profile, entryDecision ?? stickyDecision);
+  const focus = focusDecision(profile, stickyDecision ?? entryDecision); // S12-P19 (D1): what this view just did outranks the decision it was opened on
   const focused = focus.decision;
   const [accepted, setAccepted] = useState<Accepted | null>(null);
   const motivating = (entryDecision !== null && !focus.entryMissing ? entryDecision : null) ?? accepted?.decision.record_id ?? null;
@@ -781,6 +781,7 @@ export function NextVersion() {
       async (key) => {
         const record = await memoryApi.createDecision({ alpha_id: alphaId, decision: kind, rationale: reason, refs: [], assessment_ids: [], idempotency_key: key });
         setRefusal("decisions.create", null);
+        setStickyDecision(record.record_id); // S12-P19 (D1): the proposal just recorded gets its card, not the decision rejected a moment ago
         setNoteKind(null);
         setNoteReason("");
         const line = `decision ${record.record_id} · ${record.decision} · ${record.state} · ${NOTE_RECORDED}`;
@@ -1194,6 +1195,7 @@ export function NextVersion() {
   else if (draftId === null) chartBody = <div className="an-chart-empty" data-next-no-draft>no child draft yet · Create child draft from the exact parent, or Switch to pick one</div>; // S7-A-F1 B3 [SUY RA]
   else if (draftRefusal) chartBody = <div className="an-data-card-wrap"><StateNotice title="Draft" state={aiNativeRefusalState(draftRefusal)} /></div>;
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · pin a market context on 02 to draw previews · registering needs no data</div>;
+  else if (binding?.source_kind === "DATASET") chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
   else chartBody = <div className="an-chart" data-next-chart>{svgChartAdapter.render(scene, handlers)}</div>;
   const centre = (
@@ -1487,7 +1489,7 @@ export function NextVersion() {
             {MEMORY_OFF}
           </div>
         ) : null}
-        {focus.entryMissing && entryDecision !== null ? (
+        {focus.entryMissing && entryDecision !== null && stickyDecision === null ? (
           <div className="an-line mono an-absent" data-entry-missing>
             decision {entryDecision} is not in this alpha&apos;s profile · showing {focused?.record_id ?? "nothing"}
           </div>

@@ -657,7 +657,7 @@ export function curatedContextRows(input: {
             key: "data",
             value: input.hasSession ? input.dataLabel : `selected · ${input.dataLabel} · sent at the first Send`,
             absent: false,
-            title: "data selection · binding resolved at send",
+            title: "data selection · pinned at the first send",
           }
         : { key: "data", value: "UNBOUND", absent: true, title: UNBOUND_TITLE.data, state: "UNBOUND" };
   const rows: ContextRowView[] = [

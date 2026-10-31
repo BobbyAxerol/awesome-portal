@@ -9,7 +9,8 @@
  * (`research.list_runs`); an ALPHA through the alpha registry reader
  * (`AI_NATIVE_ALPHA_READER`) or, when the registry is not read in process
  * (BR-20) or lists no version of it, through the Run Library reader with an
- * `alpha` filter; a DRAFT through the drafts store, the read the drafts
+ * `alpha` filter, or, with no run yet, through this workspace's own AI Native
+ * registration of it (S12-P19, F20); a DRAFT through the drafts store, the read the drafts
  * service answers with (S12-P17, DX-369 a). Unknown, unreadable, another
  * workspace's, or not confirmable → denied, and every caller keeps its existing neutral answer
  * (404 `AI_NATIVE_NOT_READABLE` on a read, 422 `PROFILE_REF_NOT_RESOLVABLE`
@@ -30,6 +31,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import type { ControlApiConfig } from "../../config";
 import { WorkspacesRepository } from "../../repos/workspaces";
 import { AiNativeClock } from "../clock";
+import { AI_NATIVE_AUTHORING_STORE, type AiNativeAuthoringStore } from "../authoring/authoring.store";
 import { AI_NATIVE_DRAFTS_STORE, type AiNativeDraftsStore } from "../drafts/drafts.store";
 import type { AiNativeContextRef } from "../session.contract";
 import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./evidence-reader";
@@ -57,6 +59,8 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     @Optional() @Inject(AI_NATIVE_ALPHA_READER) private readonly alphas: Pick<AiNativeAlphaReader, "read"> | null = null,
     /* S12-P17 (F19, DX-369 a): the DRAFT judge; absent → a DRAFT ref stays admitted as an opaque ref. */
     @Optional() @Inject(AI_NATIVE_DRAFTS_STORE) private readonly drafts: Pick<AiNativeDraftsStore, "withActor"> | null = null,
+    /* S12-P19 (F20, DX-388): the alpha a workspace registered itself, before its first run. */
+    @Optional() @Inject(AI_NATIVE_AUTHORING_STORE) private readonly authoring: Pick<AiNativeAuthoringStore, "withActor"> | null = null,
   ) {}
 
   async deniedRefs(input: { actorUserId: string; workspaceId: string; refs: readonly AiNativeContextRef[] }): Promise<ReadonlySet<string>> {
@@ -99,7 +103,17 @@ export class ReaderRefAccess implements AiNativeRefAccess {
       }
     }
     // The upstream applies the alpha filter; any row of the page is a run of this alpha in this workspace.
-    return this.listed(scope, { alpha: [alphaId], limit: 1 }, () => true);
+    return await this.listed(scope, { alpha: [alphaId], limit: 1 }, () => true) || await this.registeredHere(scope, alphaId);
+  }
+
+  /** This workspace's own registration of the alpha (F20): the registry is not read in process (BR-20) and a new alpha has no run. */
+  private async registeredHere(scope: Scope, alphaId: string): Promise<boolean> {
+    if (!this.authoring) return false;
+    try {
+      return await this.authoring.withActor(scope, "read", (tx) => tx.registrationOfAlpha(scope.workspaceId, alphaId)) !== null;
+    } catch {
+      return false;
+    }
   }
 
   /** A draft of this workspace; a read that fails is not a confirmation. */

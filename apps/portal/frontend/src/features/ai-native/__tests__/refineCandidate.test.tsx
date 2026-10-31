@@ -380,6 +380,16 @@ describe("03 Refine candidate", () => {
     expect(posts("/authoring/registrations")[0].body).not.toHaveProperty("alpha_id");
   });
 
+  it("S12-P19 (p19c-D3): a child's parent revision lives in the parent draft: a typed absence, never `reading` for ever", async () => {
+    const state = baseServer();
+    const headId = state.draft.head.revision_id;
+    state.revisions = state.revisions.filter((item) => item.revision_id === headId);
+    await openRefine(state);
+    const absent = await found("[data-parent-absent]");
+    expect(absent.textContent).toContain(state.draft.head.parent_revision_id as string);
+    expect(document.body.textContent).not.toContain("reading the parent revision");
+  });
+
   it("clean → Check candidate → PASS → Review registration → Register DRAFT → registered", async () => {
     await openRefine(baseServer());
     expect(cta().textContent).toBe("Check candidate");

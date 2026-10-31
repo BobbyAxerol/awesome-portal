@@ -37,6 +37,7 @@ import {
   s5ReadyPlan,
   s5Receipt,
   s5Snapshot,
+  s5Summary,
   s6Detail,
   s6PlanOf,
   s6Read,
@@ -343,7 +344,7 @@ describe("S12-P4A · QF-04-21/-22 New Run carries the registered version; no dec
   it("a workspace-draft source: Send to full verification and Review setup say why (SOURCE_INVALID), nothing opens", async () => {
     const state = reviewServer();
     const plan = s5ReadyPlan();
-    const draftSourced: AiNativePlanRevision = { ...plan, spec: { ...plan.spec, source: { kind: "WORKSPACE_REVISION", draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", revision_id: "rev_aaaaaaaaaaaaaaaaaaaa", digest: probeSource(plan).digest } } as AiNativePlanRevision["spec"] };
+    const draftSourced: AiNativePlanRevision = { ...plan, compilation_status: "INCOMPLETE", nodes: [], execution_manifest_digest: null /* S12-P19: an unregistered source compiles no node */, spec: { ...plan.spec, source: { kind: "WORKSPACE_REVISION", draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", revision_id: "rev_aaaaaaaaaaaaaaaaaaaa", digest: probeSource(plan).digest } } as AiNativePlanRevision["spec"] };
     state.plans = { [S5_PL]: draftSourced };
     await openProbe(state, cardReady);
     const setup = screen.getByRole("button", { name: "Review setup" }) as HTMLButtonElement;
@@ -376,7 +377,7 @@ describe("S12-P4A · QF-04-06 register stage of a workspace draft opens 03 on th
     const state = reviewServer();
     const plan = s5ReadyPlan();
     const digest = probeSource(plan).digest;
-    const draftSourced: AiNativePlanRevision = { ...plan, spec: { ...plan.spec, source: { kind: "WORKSPACE_REVISION", draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", revision_id: "rev_aaaaaaaaaaaaaaaaaaaa", digest } } as AiNativePlanRevision["spec"] };
+    const draftSourced: AiNativePlanRevision = { ...plan, compilation_status: "INCOMPLETE", nodes: [], execution_manifest_digest: null /* S12-P19: an unregistered source compiles no node */, spec: { ...plan.spec, source: { kind: "WORKSPACE_REVISION", draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", revision_id: "rev_aaaaaaaaaaaaaaaaaaaa", digest } } as AiNativePlanRevision["spec"] };
     state.plans = { [S5_PL]: draftSourced };
     await openProbe(state, () => expect(document.querySelector("[data-stage='register']")).not.toBeNull());
     expect(document.querySelector("[data-stage-register]")).toBeNull();
@@ -387,6 +388,55 @@ describe("S12-P4A · QF-04-06 register stage of a workspace draft opens 03 on th
     await waitFor(() => expect(where()).toBe(refinePath(SID)), WAIT);
     expect(whereState()).toEqual({ source_ref: { kind: "WORKSPACE_REVISION", draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", revision_id: "rev_aaaaaaaaaaaaaaaaaaaa", digest } });
     expect(posts("/registrations")).toHaveLength(0);
+  });
+});
+
+/* --------------------------------------------- S12-P19 (p19c, real-lane defects) */
+
+describe("S12-P19 · 04 on what the server really publishes", () => {
+  const VERSION = "av_p19c_bound_1_0_0";
+  const ALPHA = "p19c-bound";
+  /** A compiled plan of a workspace draft: the compiler binds the registered version in the node's requested spec. */
+  function boundPlan(): AiNativePlanRevision {
+    const plan = s5ReadyPlan();
+    return {
+      ...plan,
+      nodes: plan.nodes.map((node) => ({ ...node, requested_spec: { ...node.requested_spec, alpha_binding: { alpha_id: ALPHA, alpha_version_id: VERSION } } as never })),
+      spec: { ...plan.spec, source: { kind: "WORKSPACE_REVISION", draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", revision_id: "rev_aaaaaaaaaaaaaaaaaaaa", digest: probeSource(plan).digest } } as AiNativeProbeSpec,
+    };
+  }
+
+  it("QF-04-06: a plan compiled on registered bytes never reads NOT_REGISTERED; no Register on 03; Review setup opens on the bound version", async () => {
+    const state = reviewServer();
+    state.plans = { [S5_PL]: boundPlan() };
+    await openProbe(state, cardReady);
+    const chip = document.querySelector("[data-stage='register']") as HTMLButtonElement;
+    expect(chip.textContent).toBe("register");
+    fireEvent.click(chip);
+    expect(document.querySelector("[data-stage-detail]")?.textContent).toContain(VERSION);
+    expect(document.querySelector("[data-stage-register]")).toBeNull();
+    expect(document.body.textContent).not.toContain("workspace draft · not registered");
+    const review = document.querySelector("[data-review-setup]") as HTMLButtonElement;
+    expect(review.disabled).toBe(false);
+    fireEvent.click(review);
+    await waitFor(() => expect(where()).toContain(`alpha=${ALPHA}&av=${VERSION}`), WAIT);
+  });
+
+  it("QF-04-21: open › reads the run's own navigation row when the server's untargeted navigation row comes first", async () => {
+    const state = reviewServer();
+    state.detail = s5ApprovedDetail("admitted");
+    state.command = s5Command("admitted");
+    const snapshot = s5Snapshot({ approval: "VALID", command: s5Summary(s5Command("admitted")), approve: { enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_VALID" } });
+    /* gateway/policy.ts publishes `ai_native_loop` first, target_ref null, on every snapshot. */
+    state.snapshot = { ...snapshot, available_actions: [affordance({ action_id: "navigation.resolve", target_ref: null, effect_class: "READ_AUTHORIZED", navigation_target: { target_key: "ai_native_loop", ref: null } }), ...snapshot.available_actions] };
+    await openProbe(state, () => expect(document.querySelector("[data-result='run_id'] .v")?.textContent).toContain("rrun_"));
+    const open = await waitFor(() => {
+      const button = document.querySelector("[data-open-progress]") as HTMLButtonElement | null;
+      expect(button).not.toBeNull();
+      return button as HTMLButtonElement;
+    }, WAIT);
+    expect(open.disabled).toBe(false);
+    expect(document.body.textContent).not.toContain("run_progress not offered for this run");
   });
 });
 

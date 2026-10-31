@@ -157,6 +157,7 @@ import {
   REASON_COMPILING, // S11-B5 (BR-71)
   CTA_CHECK_PLAN, // S11-B5 (BR-71)
   SCREEN_TITLE,
+  planBoundVersion, // S12-P19 (p19c)
   stageChips,
   STOP_DOES,
   STOP_NOTE,
@@ -259,7 +260,7 @@ import { useReuseCandidates } from "../state/verifyReuseCandidates"; // S12-P11 
 import { BatchComposer, CTA_CHECK_BATCH } from "./BatchComposer"; // S12-P10
 // end S11-B5
 // end S6-A1
-import { pinnedMarketOf } from "../state/writeIndicator";
+import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
@@ -1315,13 +1316,16 @@ export function VerifyProbe() {
   const source = plan ? specSource(plan.spec) : null;
   const sourceLabel = source ? (source.kind === "REGISTERED_ALPHA_VERSION" ? source.alpha_version_id : `${source.revision_id} · workspace draft`) : null;
   // S12-P4A: New Run binds to the registered version (QF-04-21); a workspace draft opens 03 on its exact revision (QF-04-06).
-  const newRunBinding: NewRunBinding | null = source && source.kind === "REGISTERED_ALPHA_VERSION" ? { alpha_id: source.alpha_id, alpha_version_id: source.alpha_version_id } : null;
+  // S12-P19 (p19c, QF-04-06): a workspace-draft plan compiled on registered bytes binds that version; its source stays WORKSPACE_REVISION.
+  const boundVersion = source && source.kind === "WORKSPACE_REVISION" ? planBoundVersion(plan) : null;
+  const newRunBinding: NewRunBinding | null = source && source.kind === "REGISTERED_ALPHA_VERSION" ? { alpha_id: source.alpha_id, alpha_version_id: source.alpha_version_id } : boundVersion;
   const refineEntry: RefineEntryState | null = source && source.kind === "WORKSPACE_REVISION" ? { source_ref: { kind: "WORKSPACE_REVISION", draft_id: source.draft_id, revision_id: source.revision_id, digest: source.digest } } : null;
   const facts = attemptFacts(read?.attempts ?? []);
   const approvedAt = approval ? utcTime(approval.issued_at_utc_ms) : null;
   const usage = usageLine(snapshot?.usage_summary ?? null);
   const registrationMissing = plan?.missing.some((row) => row.field_path.join(".") === "source.registration") ?? false;
-  const runProgress = resultsRun ? affordanceFor(actions, "navigation.resolve", resultsRun) : runId ? affordanceFor(actions, "navigation.resolve", runId) : null;
+  /* S12-P19 (p19c, QF-04-21): the run's own row, by target; `affordanceFor` reads the first navigation row, which on the server is the untargeted `ai_native_loop`. */
+  const runProgress = resultsRun ? findAffordance(actions, "navigation.resolve", resultsRun) : runId ? findAffordance(actions, "navigation.resolve", runId) : null;
   const progressRun = resultsRun ?? runId;
   const runProgressPath = progressRun && runProgress?.navigation_target?.target_key === "run_progress" ? NAVIGATION_TARGETS.run_progress(progressRun) : null;
   /* S6-A1: batch controls from their affordances; inline reasons in the §8.4 words. */
@@ -1507,7 +1511,7 @@ export function VerifyProbe() {
   const identityRest = plan
     ? [
         sourceLabel,
-        source?.kind === "REGISTERED_ALPHA_VERSION" ? "registered version" : "workspace draft · not registered",
+        source?.kind === "REGISTERED_ALPHA_VERSION" || boundVersion ? "registered version" : "workspace draft · not registered", // S12-P19 (p19c)
         plan.spec.data ? `${plan.spec.data.dataset_id} · ${plan.spec.data.symbol} ${plan.spec.data.timeframe}` : "data NOT_RESOLVED",
         lines?.changes ?? "pins not read",
         `${plan.plan_revision_id} · ${plan.compilation_status}`,
@@ -1635,7 +1639,7 @@ export function VerifyProbe() {
       <div className="mono an-verify-stage-detail" title={stage.detail} data-stage-detail>
         {stage.detail}
       </div>
-      {stage.key === "register" && refineEntry ? (
+      {stage.key === "register" && refineEntry && !boundVersion ? (
         <div className="an-verify-actions" data-stage-register>
           <NavButton label={REGISTER_ON_03} target="ai_native_refine" refId={sessionId} state={refineEntry} title={REGISTER_ON_03_TITLE} />
         </div>
@@ -1653,6 +1657,7 @@ export function VerifyProbe() {
   else if (readDenied) chartBody = <div className="an-data-card-wrap"><StateNotice title="Experiment" state={aiNativeRefusalState(readDenied)} /></div>;
   else if (view === "cold" && (experimentId === null || detail !== null || detailQuery.error)) chartBody = picker;
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · no market context pinned · the probe reads its data from the plan</div>;
+  else if (binding?.source_kind === "DATASET") chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
   else chartBody = <div className="an-chart" data-verify-chart>{svgChartAdapter.render(scene, { onCursor: (index: number | null) => setCursor(index), onBrush: () => undefined, onLegendAction: () => undefined })}</div>;
 

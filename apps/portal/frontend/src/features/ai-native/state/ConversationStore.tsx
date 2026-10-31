@@ -254,6 +254,7 @@ export function ConversationProvider({
   const [draftMode, setDraftMode] = useState<SessionMode>("ASK");
   const [pendingMode, setPendingMode] = useState<SessionMode | null>(null);
   const [modeRefusal, setModeRefusal] = useState<AiNativeRefusal | null>(null);
+  useEffect(() => setModeRefusal(null), [workspace.conflictReloads]); // S12-P19: Reload session answered it
   /* S12-P4A (QF-SH-04): never optimistic — with a session the composer shows the snapshot's mode; a switch in flight only marks itself busy. */
   const mode: SessionMode = snapshot?.context.mode ?? draftMode;
   const [attachments, setAttachments] = useState<ContextRef[]>([]); // S12-P4A (QF-SH-17)
@@ -341,15 +342,18 @@ export function ConversationProvider({
         if (recovering.current || sessionId === null) return;
         recovering.current = true;
         void refetchRef.current();
-        readActivityAfter(sessionId, projectionRef.current.lastSeq)
+        let reached = projectionRef.current.lastSeq;
+        readActivityAfter(sessionId, reached)
           .then(({ items, truncated }) => {
             setProjection((current) => items.reduce(applyActivityItem, current));
             if (truncated) setActivityTruncated(true);
+            /* S12-P19: the ref follows the render, so the cursor comes from the items just read. */
+            if (items.length > 0) reached = items[items.length - 1].sequence;
           })
           .catch(() => undefined)
           .finally(() => {
             recovering.current = false;
-            setCursorAt({ sessionId, seq: projectionRef.current.lastSeq });
+            setCursorAt({ sessionId, seq: reached });
             stream.reconnect();
           });
       },

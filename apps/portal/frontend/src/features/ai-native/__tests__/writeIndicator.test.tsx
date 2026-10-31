@@ -291,6 +291,9 @@ describe("02 selectors", () => {
     expect(buildSpec({ ...EMPTY_FORM, question: "q", value: "abc" }, binding, null)).toEqual({ kind: "blocked", reason: "the threshold is not a decimal number" });
     expect(buildSpec({ ...EMPTY_FORM, question: "q", value: "1" }, null, null)).toEqual({ kind: "blocked", reason: "no market context · resolve data first" });
     /* FORMULA needs no data (02-A04). */
+    const onDataset = buildSpec({ ...EMPTY_FORM, question: "q", kind: "FORMULA", expression: "sqrt(2)" }, { ...binding, source_kind: "DATASET" } as typeof binding, ASKED);
+    expect(onDataset.kind === "ok" && onDataset.spec.inputs).toMatchObject({ binding_ref: null, cursor_from: null, max_bars: null });
+    expect(onDataset.kind === "ok" && onDataset.spec.cutoff_utc_ms).toBeNull();
     const formula = buildSpec({ ...EMPTY_FORM, question: "q", kind: "FORMULA", expression: "1 + 2" }, null, null);
     expect(formula.kind === "ok" && formula.spec.inputs.binding_ref).toBeNull();
   });

@@ -738,6 +738,18 @@ describe("05 Propose next experiment", () => {
     await waitFor(() => expect(screen.getByTestId("verify-screen")).toBeTruthy());
   });
 
+  it("S12-P19 D4: the snapshot lists the session-wide drafts.create row first; the row naming the registered version still opens both prepare rows", async () => {
+    /* As session.service.ts assembles it: the authoring axis (target_ref null) comes before the memory axis. */
+    const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => {
+      const row = snap.available_actions.find((item) => item.action_id === "drafts.create")!;
+      return { available_actions: [{ ...row, target_ref: null }, ...snap.available_actions] };
+    });
+    await open(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect((screen.getByRole("button", { name: "Test this claim" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Quick QuantBT probe" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("without a registered version the S05:112 reasons stand, verbatim", async () => {
     await open(s7Fixture("recover"));
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
@@ -830,6 +842,36 @@ describe("S10-A1 · 05 Prepare reads the registered source from the plan axis (F
 });
 
 describe("S10-A1 · 05 Run this batch (F10-02)", () => {
+  it("S12-P19 D7: a batch waiting for its approval is not `batch finished`: the closed row says the server's reason", async () => {
+    const dispatch = { ...affordance({ action_id: "experiments.dispatch_remaining", target_ref: S10_PLAN, effect_class: "RUN_CONTROL" }), enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_EXPIRED" as const, reason_detail: "approval NONE · not approved yet" };
+    const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(S10_SOURCE) }, available_actions: [...snap.available_actions, dispatch] }));
+    await open(fixture);
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect((screen.getByRole("button", { name: "Run this batch" }) as HTMLButtonElement).disabled).toBe(true);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Run this batch · approval NONE · not approved yet");
+    expect(text).not.toContain("Run this batch · batch finished");
+  });
+
+  it("S12-P19 D6: the popover closes on the pick, so a refused dispatch is said once and its row keeps the reason for the next open", async () => {
+    const dispatch = affordance({ action_id: "experiments.dispatch_remaining", target_ref: S10_PLAN, effect_class: "RUN_CONTROL" });
+    const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(S10_SOURCE) }, available_actions: [...snap.available_actions, dispatch] }));
+    await open(fixture, (url, method) => {
+      if (url.endsWith(`/experiments/${S10_XPT}/dispatch`) && method === "POST") return json(409, { error: { code: "DISPATCH_PACING_ACTIVE", message: "Another AI run of yours is still active." }, request_id: "r".repeat(32), details: { active_run_ids: [] } });
+      return undefined;
+    });
+    const live = recordLive();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run this batch" }));
+    await waitFor(() => expect(posts(`/experiments/${S10_XPT}/dispatch`)).toHaveLength(1));
+    const line = "not prepared · another AI run is still active · one node per request · nothing was sent";
+    await waitFor(() => expect(live.texts.filter((text) => text.includes(line))).toHaveLength(1));
+    live.stop();
+    expect(screen.queryByRole("button", { name: "Run this batch" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(document.querySelector("[data-prepare-refusal]")?.textContent).toContain(line);
+  });
+
   it("offered only with the snapshot's `experiments.dispatch_remaining` for this scope's plan: one route-12 POST, the receipt said once, then 04", async () => {
     const dispatch = affordance({ action_id: "experiments.dispatch_remaining", target_ref: S10_PLAN, effect_class: "RUN_CONTROL" });
     const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(S10_SOURCE) }, available_actions: [...snap.available_actions, dispatch] }));

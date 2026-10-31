@@ -256,6 +256,23 @@ describe("02 proposal (PROPOSED on dr_1, preview of the proposal digest)", () =>
     expect(within(region).getByText(`${DR(1)} → ${PP}`)).toBeTruthy();
   });
 
+  it("Review diff and Review changes bring the Source tab into view from another dock tab (QF-02-03)", async () => {
+    await open(stateOf("proposal"));
+    const card = await proposalCardEl();
+    await waitFor(() => expect(within(card).getByRole("button", { name: "Review diff" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "Inputs" }));
+    expect(screen.queryByRole("region", { name: "Source diff" })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Review diff" }));
+    await screen.findByRole("region", { name: "Source diff" });
+    expect(screen.getByRole("tab", { name: "Source" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to source" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Inputs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+    await screen.findByRole("region", { name: "Source diff" });
+    expect(screen.getByRole("tab", { name: "Source" }).getAttribute("aria-selected")).toBe("true");
+  });
+
   it("Apply → preview running with the last good layer kept → current; dr_2 only from the apply receipt", async () => {
     const state = stateOf("proposal");
     const dr2 = draftRevision({ revision_id: DR(2), seq: 2, kind: "APPLY", parent_revision_id: DR(1), proposal_id: PP, author: "AGENT_PROPOSAL" }, S4_SOURCE_CANDIDATE);
@@ -495,6 +512,21 @@ describe("02 registered head and cold entry", () => {
     });
     await waitFor(() => expect(posts(`${API}/drafts`).filter((call) => call.url === `${API}/drafts`).length).toBe(1));
     expect(posts(`${API}/drafts`)[0].body).toMatchObject({ origin: { kind: "PARENT_REVISION", parent_revision_id: DR(2) }, session_id: SID });
+  });
+
+  it("Branch to edit moves a pinned parent's session onto the child: the child takes the DRAFT pin (QF-02-33)", async () => {
+    const child = `dft_${"b".repeat(20)}`;
+    const state = stateOf("applied");
+    state.draft = { ...state.draft, registration: { state: "DRAFT", alpha_version_id: "av_sma-regime-example_1.1.0", registration_id: null } };
+    state.snapshot = { ...state.snapshot, context: { ...state.snapshot.context, pinned_refs: [...state.snapshot.context.pinned_refs.filter((pin) => pin.ref_kind !== "DRAFT"), { ref_kind: "DRAFT", ref: DFT }] },
+      axes: { ...state.snapshot.axes, draft: { ...state.snapshot.axes.draft!, registration: { state: "DRAFT", alpha_version_id: "av_sma-regime-example_1.1.0" } } } };
+    await open(state, (url, method) => (method === "POST" && url === `${API}/drafts` ? json(201, draftDoc(revisionHeader(), { draft_id: child })) : undefined));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Branch to edit" })).toBeTruthy());
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Branch to edit" }));
+    });
+    await waitFor(() => expect(calls.filter((call) => call.method === "PATCH" && call.url.includes("/context")).length).toBe(1));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ pin: [{ ref_kind: "DRAFT", ref: child }], unpin: [{ ref_kind: "DRAFT", ref: DFT }] });
   });
 
   it("Blank study and Start from template create a workspace draft through drafts.create", async () => {

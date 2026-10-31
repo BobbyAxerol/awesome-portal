@@ -53,6 +53,8 @@ import { openAgentTurn } from "./commands";
 import { AI_NATIVE_CONTEXT_PLANNER, type AiNativeContextPlanner } from "./context/context-planner";
 // S11-E1 (C1 leftover): the attachments a stored plan delivered (retry).
 import { attachmentsOfPlan } from "./context/context-items";
+import { refKey } from "./context/manifest"; // S12-P19
+import { AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access"; // S12-P19
 import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
@@ -119,6 +121,8 @@ export class AiNativeMessageService {
     @Optional() @Inject(AI_NATIVE_CONTEXT_PLANNER) private readonly planner: AiNativeContextPlanner | null = null,
     /** S10-B1 (BR-43, DX-294): cancels the stopped task's live analyses after the STOP commits; absent → Stop ends the model attempt only. */
     @Optional() @Inject(AI_NATIVE_TASK_STOP_HOOK) private readonly taskStop: AiNativeTaskStopHook | null = null,
+    /** S12-P19 (A2 §9.3, DX-388): the judge of a send's attachments; absent → they ride as ids, as before. */
+    @Optional() @Inject(AI_NATIVE_REF_ACCESS) private readonly refAccess: AiNativeRefAccess | null = null,
   ) {}
 
   /** S7-B2: one write unit — the context unit (v1) or the session store (ANX-01), same body. */
@@ -157,6 +161,13 @@ export class AiNativeMessageService {
       }
       if (request.context_revision !== session.context_revision) {
         throw new AiNativeError("AI_NATIVE_REVISION_CONFLICT", "The context changed in another tab; reload the current revision.", 409);
+      }
+      // S12-P19 (A2 §9.3, DX-388): an attachment the actor cannot read refuses the send with the neutral answer of a read; denied and missing stay one answer.
+      if (request.attachments?.length && this.refAccess) {
+        const denied = await this.refAccess.deniedRefs({ actorUserId: actor.actorUserId, workspaceId: session.workspace_id, refs: request.attachments });
+        if (request.attachments.some((ref) => denied.has(refKey(ref)))) {
+          throw new AiNativeError("AI_NATIVE_NOT_READABLE", "An attachment on this message cannot be read here; remove it and send again.", 404);
+        }
       }
       const now = this.clock.now();
       const drafts: EventDraft[] = [];

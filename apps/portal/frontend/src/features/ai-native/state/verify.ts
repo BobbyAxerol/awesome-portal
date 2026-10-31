@@ -569,6 +569,17 @@ export function preflightFactsText(attempts: readonly AiNativeDispatchAttempt[])
 }
 // end S10-A1
 
+/**
+ * S12-P19 (p19c, QF-04-06): the version a compiled plan binds, from the node's requested spec (the compiler writes it from the registry).
+ * A plan of a workspace draft keeps `WORKSPACE_REVISION` as its source after the bytes are registered; this is what says they are.
+ */
+export function planBoundVersion(plan: Pick<AiNativePlanRevision, "nodes"> | null): { alpha_id: string; alpha_version_id: string } | null {
+  const spec = plan?.nodes[0]?.requested_spec ?? null;
+  const alphaId = nativeField(spec, ["alpha_binding", "alpha_id"]);
+  const versionId = nativeField(spec, ["alpha_binding", "alpha_version_id"]);
+  return alphaId !== null && versionId !== null ? { alpha_id: alphaId, alpha_version_id: versionId } : null;
+}
+
 export function stageChips(input: {
   view: VerifyView;
   plan: AiNativePlanRevision | null;
@@ -581,6 +592,7 @@ export function stageChips(input: {
   /* S5-A1 F2: no plan yet → one typed absence, no register / run steps of a plan that does not exist. */
   if (plan === null) return [{ key: "plan", label: "no plan yet", tone: "grey", endpoint: "no plan · nothing to call", detail: "no plan yet · pick a registered version or Prepare experiment on 03" }];
   const source = plan ? specSource(plan.spec) : null; // S6-A1: a batch reads its baseline config's source
+  const bound = source?.kind === "WORKSPACE_REVISION" ? planBoundVersion(plan) : null; // S12-P19 (p19c)
   const attempts = command && "attempts" in command ? command.attempts : [];
   const facts = attemptFacts(attempts);
   const quota = quotaFacts(command);
@@ -615,7 +627,15 @@ export function stageChips(input: {
             endpoint: "POST /research/alphas/import/register",
             detail: `register · ${source.alpha_version_id} · registered version · lifecycle not carried to 04`,
           }
-        : {
+        : bound
+          ? {
+              key: "register",
+              label: "register",
+              tone: "plain",
+              endpoint: "POST /research/alphas/import/register",
+              detail: `register · ${bound.alpha_version_id} · registered version · the plan compiled on these bytes · lifecycle not carried to 04`,
+            }
+          : {
             key: "register",
             label: "register NOT_REGISTERED",
             tone: "gold",

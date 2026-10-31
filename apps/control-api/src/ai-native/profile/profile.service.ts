@@ -945,7 +945,9 @@ export class AiNativeProfileService {
       if (runId !== undefined) needed.push({ ref_kind: "RUN", ref: runId });
     }
     const pinnedKeys = new Set(pinned.map(refKey));
-    const open = [...new Map(needed.map((ref) => [refKey(ref), ref])).values()].filter((ref) => !pinnedKeys.has(refKey(ref)));
+    /* S12-P19 (DX-388): the record's own alpha is always judged, pinned or not: the profile read judges it, so a record it refuses is never written. */
+    const alphaKey = refKey(needed[0]!);
+    const open = [...new Map(needed.map((ref) => [refKey(ref), ref])).values()].filter((ref) => refKey(ref) === alphaKey || !pinnedKeys.has(refKey(ref)));
     if (open.length === 0) return;
     const denied = await this.refAccess.deniedRefs({ actorUserId, workspaceId, refs: open });
     if (open.some((ref) => denied.has(refKey(ref)))) throw unresolvable();

@@ -121,6 +121,8 @@ export interface PathAContext {
   binding: AiNativeMarketBinding | null;
   page: AiNativeBarsPage | null;
   interactionPending: boolean;
+  /** The dock's Source tab: the diff draws only there, so Review diff brings it into view (QF-02-03). */
+  sourceDock?: { open: boolean; show: () => void };
   refetchSnapshot: () => Promise<unknown>;
   sendMessage: (text: string, refs: ContextRef[]) => Promise<void>;
   patchPins: (patch: { pin: ContextRef[]; unpin: ContextRef[] } | null) => Promise<boolean>;
@@ -245,7 +247,7 @@ function refusalLine(prefix: string, refusal: AiNativeRefusal): string {
 export function usePathA(ctx: PathAContext): PathA {
   const client = useQueryClient();
   const keys = useIntentKeys();
-  const { actor, workspaceKey, snapshot, sessionId, binding } = ctx;
+  const { actor, workspaceKey, snapshot, sessionId, binding, sourceDock } = ctx;
   const axes = snapshot?.axes ?? null;
   const [createdDraftId, setCreatedDraftId] = useState<string | null>(null);
   const draftId = axes?.draft?.draft_id ?? createdDraftId;
@@ -320,6 +322,10 @@ export function usePathA(ctx: PathAContext): PathA {
   const [note, setNote] = useState<{ scope: string; text: string } | null>(null);
   const [staleFromServer, setStaleFromServer] = useState<string | null>(null);
   const [showDiff, setShowDiff] = useState(false);
+  const reviewDiff = () => {
+    setShowDiff(true);
+    sourceDock?.show();
+  };
   const [busy, setBusy] = useState<string | null>(null);
 
   const applyAffordance = snapshot ? findAffordance(snapshot.available_actions, "proposal.apply") : null;
@@ -380,6 +386,9 @@ export function usePathA(ctx: PathAContext): PathA {
         client.setQueryData(draftKeys.draft(actor, workspaceKey, written.body.draft_id), asPolled(written.body));
         setCreatedDraftId(written.body.draft_id);
         setPickerOpen(false);
+        /* A pinned DRAFT wins the draft axis, so the new draft takes its pin or the screen stays on the old one (QF-02-33). */
+        const pinnedDrafts = ctx.pins.filter((pin) => pin.ref_kind === "DRAFT");
+        if (sessionId !== null && pinnedDrafts.length > 0) await ctx.patchPins({ pin: [{ ref_kind: "DRAFT", ref: written.body.draft_id }], unpin: pinnedDrafts });
         void ctx.refetchSnapshot();
       } catch (error) {
         if (!isTransit(error)) keys.settle(intent);
@@ -839,7 +848,10 @@ export function usePathA(ctx: PathAContext): PathA {
         label="Review changes"
         enabled={reviewEnabled}
         title={reviewEnabled ? REVIEW_DIFF_TITLE : draftId === null ? "no source · no changes" : "no proposal · no changes"}
-        onClick={() => setShowDiff((open) => !open)}
+        onClick={() => {
+          if (sourceDock?.open === false) reviewDiff();
+          else setShowDiff((open) => !open);
+        }}
       />
       <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does="opens 04 Verify · runs go through an approved plan there" />
     </div>
@@ -900,7 +912,7 @@ export function usePathA(ctx: PathAContext): PathA {
     applyKind,
     rejectState: writeState(rejectAffordance, NOT_OFFERED.reject, busy !== null ? LOCAL_DISABLED_REASON.pending : null), // S12-P4A
     undoState: writeState(restoreAffordance, NOT_OFFERED.restore, busy !== null ? LOCAL_DISABLED_REASON.pending : null), // S12-P4A
-    onReview: () => setShowDiff(true),
+    onReview: reviewDiff,
     onRegenerate: () => void regenerate(),
   };
   const renderCard = (entry: AuthoringCardEntry): ReactNode => {

@@ -827,6 +827,16 @@ describe("S11-A1 · 05 Read results", () => {
     expect(readPlotRows({ binding: null, bindingRef: null, runId: null, lane: "HISTORICAL", conflict: false }).map((row) => row.absent)).toEqual([true, true, true]);
   });
 
+  it("S12-P19 D2: a DATASET binding has no bars to read: the chip says metadata only, never a read in flight", async () => {
+    const fixture = readFixture("historical");
+    const withMarket = { ...fixture, snapshot: { ...fixture.snapshot, context: { ...fixture.snapshot.context, pinned_refs: [...fixture.snapshot.context.pinned_refs, { ref_kind: "MARKET" as const, ref: MKT }] } } };
+    serve(withMarket, (url) => (url.includes(`/market-context/${MKT}`) ? json(200, marketBinding({ source_kind: "DATASET", dataset_id: "crypto-binance-1m" })) : undefined));
+    renderAt(READ);
+    await waitFor(() => expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart · dataset metadata only · bars are not read here"));
+    expect(document.querySelector("[data-chart-status]")?.textContent).not.toContain("reading bars");
+    expect(document.querySelector("[data-read-chart]")).toBeNull();
+  });
+
   it("C4 BR-34: with a selected lane from the server the lane switch sends `{ lane }`, never a pin edit", async () => {
     const fixture = readFixture("available");
     const selected = { ...fixture, snapshot: { ...fixture.snapshot, selected: { ...fixture.snapshot.selected, run_ref: RUN_A, lane: "HISTORICAL" as const, revision: REVISION } } };

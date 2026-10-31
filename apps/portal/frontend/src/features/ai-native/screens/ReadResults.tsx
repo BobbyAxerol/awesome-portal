@@ -124,7 +124,7 @@ import type {
 } from "../api/types";
 import { isTransit, useIntentKeys } from "../state/drafts";
 import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
-import { pinnedMarketOf } from "../state/writeIndicator"; // S10-A1 (F5-23)
+import { DATASET_ONLY_CHIP, pinnedMarketOf } from "../state/writeIndicator"; // S10-A1 (F5-23)
 import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S10-A1 (F10-02)
 import {
   AGENT_TEXT,
@@ -564,10 +564,19 @@ export function ReadResults() {
 
   /* Propose next experiment (S05:112): the S5 prepare wiring, from the registered version the head plan names. */
   const prepareAffordance = memory ? findAffordance(snapshot?.available_actions, "experiments.prepare") : null;
-  const registeredVersion = memory ? findAffordance(snapshot?.available_actions, "drafts.create") : null;
+  // S12-P19 (D4): two rows carry this action; the authoring axis's session-wide row (target_ref null) comes first, the memory axis's names the head plan's version.
+  const registeredVersion = memory ? snapshot?.available_actions.find((row) => row.action_id === "drafts.create" && row.target_ref !== null) ?? null : null;
   const canPrepare = memory && prepareAffordance?.enabled === true && registeredVersion?.enabled === true && registeredVersion.target_ref !== null && readout?.scope.plan_revision_id != null;
   const [preparing, setPreparing] = useState(false);
   const [prepareRefusal, setPrepareRefusal] = useState<string | null>(null);
+  // S12-P19 (D6): the popover closes on the pick, so a refusal kept only in its row went unseen; said once here, the row keeps it for the next open (as Compare does).
+  const refusePrepare = useCallback(
+    (line: string) => {
+      setPrepareRefusal(line);
+      announce(`not prepared · ${line}`);
+    },
+    [announce],
+  );
   const prepare = useCallback(
     async (which: "test" | "probe") => {
       if (!canPrepare || readout === null || sessionId === null || preparing || registeredVersion?.target_ref == null || readout.scope.plan_revision_id === null) return;
@@ -591,7 +600,7 @@ export function ReadResults() {
         }
         // end S10-A1
         if (source === null || source.kind !== "REGISTERED_ALPHA_VERSION") {
-          setPrepareRefusal(reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"));
+          refusePrepare(reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"));
           return;
         }
         const output = readout.review.output;
@@ -610,12 +619,12 @@ export function ReadResults() {
         void navigateTo("ai_native_verify", sessionId, { state }); // S12-P4A
       } catch (error) {
         if (!isTransit(error)) intentKeys.settle(intent);
-        setPrepareRefusal(toAiNativeRefusal(error).message);
+        refusePrepare(toAiNativeRefusal(error).message);
       } finally {
         setPreparing(false);
       }
     },
-    [canPrepare, intentKeys, navigateTo, preparing, readout, registeredVersion, sessionId, snapshot],
+    [canPrepare, intentKeys, navigateTo, preparing, readout, refusePrepare, registeredVersion, sessionId, snapshot],
   );
   // end S7-A2
   // S11-B5 (F5-27): with the readout off, `Quick QuantBT probe` still goes through `experiments.prepare` when the snapshot offers it
@@ -642,11 +651,11 @@ export function ReadResults() {
       void navigateTo("ai_native_verify", sessionId, { state }); // S12-P4A
     } catch (error) {
       if (!isTransit(error)) intentKeys.settle(intent);
-      setPrepareRefusal(toAiNativeRefusal(error).message);
+      refusePrepare(toAiNativeRefusal(error).message);
     } finally {
       setPreparing(false);
     }
-  }, [intentKeys, navigateTo, plainPrepareReason, plainSource, preparing, sessionId, snapshot]);
+  }, [intentKeys, navigateTo, plainPrepareReason, plainSource, preparing, refusePrepare, sessionId, snapshot]);
   // end S11-B5
 
   // S10-A1 (F10-02): `Run this batch` is the 04 route-12 path, offered only when the snapshot offers it for this scope's plan.
@@ -654,6 +663,9 @@ export function ReadResults() {
   const batchPlan = snapshot?.axes.plan ?? null;
   const batchOffered =
     batchAffordance !== null && batchAffordance.enabled && batchPlan !== null && batchAffordance.target_ref === batchPlan.plan_revision_id && readout?.scope.plan_revision_id === batchPlan.plan_revision_id;
+  // S12-P19 (D7): `batch finished` is true only of a batch with nothing left; any other closed row says the server's reason.
+  const batchClosedReason = batchAffordance !== null && !batchAffordance.enabled && batchAffordance.reason_code !== "AI_NATIVE_REASON_NOTHING_REMAINING"
+    ? batchAffordance.reason_detail ?? reasonText(batchAffordance.reason_code) : null;
   const [batchRunning, setBatchRunning] = useState(false);
   const runBatch = useCallback(async () => {
     if (!batchOffered || batchPlan === null || sessionId === null || batchRunning) return;
@@ -668,11 +680,11 @@ export function ReadResults() {
       void navigateTo("ai_native_verify", sessionId, { state }); // S12-P4A
     } catch (error) {
       if (!isTransit(error)) intentKeys.settle(intent);
-      setPrepareRefusal(toAiNativeRefusal(error).message);
+      refusePrepare(toAiNativeRefusal(error).message);
     } finally {
       setBatchRunning(false);
     }
-  }, [announce, batchOffered, batchPlan, batchRunning, intentKeys, navigateTo, sessionId]);
+  }, [announce, batchOffered, batchPlan, batchRunning, intentKeys, navigateTo, refusePrepare, sessionId]);
   // end S10-A1
 
   // S10-A1 (DX-295): accept an agent proposal, draft and approve the core idea / invariants (user routes; one live region).
@@ -824,7 +836,7 @@ export function ReadResults() {
           </span>
         ) : (
           <span className="an-chip grey" title={bindingRef ? "market-context read pending or refused" : "no market context pinned in this session · pin data on 01 or 02"}>
-            {bindingRef ? (barsQuery.error || bindingQuery.error ? "chart · market context not readable" : "chart · reading bars…") : "chart UNBOUND · no bars read"}
+            {bindingRef ? (barsQuery.error || bindingQuery.error ? "chart · market context not readable" : binding?.source_kind === "DATASET" ? DATASET_ONLY_CHIP /* S12-P19 (D2) */ : "chart · reading bars…") : "chart UNBOUND · no bars read"}
           </span>
         )}
         {conflict ? (
@@ -1635,7 +1647,7 @@ export function ReadResults() {
           ? {
               enabled: canPrepare,
               pending: preparing,
-              reasons: prepareReasons(readout, readable),
+              reasons: batchClosedReason === null ? prepareReasons(readout, readable) : { ...prepareReasons(readout, readable), batch: batchClosedReason },
               refusal: prepareRefusal,
               onTest: () => void prepare("test"),
               onProbe: () => void prepare("probe"),

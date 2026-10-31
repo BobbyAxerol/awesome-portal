@@ -33,6 +33,7 @@ import {
   REGISTER_GO,
   REGISTER_STEPS,
   REJECT,
+  STOP_HERE,
   RELOAD_REVIEW,
   registryRows,
 } from "../state/nextVersion";
@@ -486,6 +487,41 @@ describe("06 decision strand", () => {
     expect(within(decisionCard(proposed.record_id)).queryByRole("button", { name: ACCEPT })).toBeNull();
   });
 
+  it("S12-P19 D1: a note recorded right after a Reject gets its own card, not the rejected decision still in focus", async () => {
+    const proposed = s7aProposed();
+    const rejected = { ...s7Sample<AiNativeDecision>("decision-rejected", "aiNativeDecisionRejectV1"), record_id: proposed.record_id };
+    const note: AiNativeDecision = { ...s7aProposed(), record_id: "dcn_noteaaaaaaaaaaaaaaaaa", decision: "PAUSE", rationale: "Stop here for now.", refs: [], assessment_ids: [],
+      proposed_by: { actor_user_id: S7_ACTOR, source: "USER" }, would_supersede_decision_id: null };
+    const snap = s7aSnapshot({ decision: proposed.record_id });
+    await open({
+      snapshot: { ...snap, context: { ...snap.context, pinned_refs: snap.context.pinned_refs.filter((ref) => ref.ref_kind !== "RUN") } },
+      profile: { ...s7Profile({ decisions: [proposed] }), profile_revision: S7_PROFILE_REVISION },
+      extra: (url, method) => {
+        if (url.endsWith(`/decisions/${proposed.record_id}/reject`) && method === "POST") {
+          server.profile = { ...s7Profile({ decisions: [rejected] }), profile_revision: S7_PROFILE_REVISION };
+          return json(200, rejected);
+        }
+        if (url === `${API}/decisions` && method === "POST") {
+          server.profile = { ...s7Profile({ decisions: [note, rejected] }), profile_revision: S7_PROFILE_REVISION };
+          server.snapshot = s7aSnapshot({ decision: note.record_id });
+          return json(201, note);
+        }
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(decisionCard(proposed.record_id)).not.toBeNull());
+    fireEvent.click(within(decisionCard(proposed.record_id)).getByRole("button", { name: REJECT }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Reject decision" })).getByRole("button", { name: REJECT }));
+    await waitFor(() => expect(decisionCard(proposed.record_id).querySelector("[data-card-status]")?.textContent).toBe("REJECTED"));
+    await waitFor(() => expect(document.querySelector('[data-next-card="no-evidence"]')).not.toBeNull());
+    fireEvent.click(within(card("no-evidence")).getByRole("button", { name: STOP_HERE }));
+    const form = screen.getByRole("form", { name: STOP_HERE });
+    fireEvent.change(within(form).getByLabelText("reason"), { target: { value: "Stop here for now." } });
+    fireEvent.click(within(form).getByRole("button", { name: "Record PAUSE" }));
+    await waitFor(() => expect(posts("/decisions").filter((call) => call.url === `${API}/decisions`)).toHaveLength(1));
+    await waitFor(() => expect(within(decisionCard(note.record_id)).getByRole("button", { name: ACCEPT })).toBeTruthy());
+  });
+
   it("offers only note-based decisions without evidence: reason required, created PROPOSED, then accepted on its card; DEPRIORITIZE keeps the hypothesis (D-17, 06-A08, UXB-T070)", async () => {
     const note: AiNativeDecision = {
       ...s7aProposed(),
@@ -751,6 +787,17 @@ describe("S10-A1 · 06 closeout items", () => {
     await open();
     fireEvent.click(screen.getByRole("tab", { name: "Context" }));
     await waitFor(() => expect(document.querySelector("[data-context-panel]")?.textContent).toContain("NOT_RECORDED · BR-84"));
+  });
+
+  it("S12-P19 D2: a DATASET binding says metadata only on 06; it never reads as bars in flight, and no bars are asked for", async () => {
+    const snap = s7aSnapshot();
+    await open({
+      snapshot: { ...snap, context: { ...snap.context, pinned_refs: [...snap.context.pinned_refs, { ref_kind: "MARKET", ref: MKT }] } },
+      extra: (url) => (url.startsWith(`${API}/market-context/${MKT}`) ? json(200, marketBinding({ source_kind: "DATASET", dataset_id: "crypto-binance-1m" })) : undefined),
+    });
+    await waitFor(() => expect(document.querySelector("[data-dataset-binding]")?.textContent).toBe("dataset metadata only · crypto-binance-1m · bars are not read here"));
+    expect(document.querySelector(".an-chart-empty")?.textContent).not.toContain("reading bars");
+    expect(gets("/bars")).toHaveLength(0);
   });
 
   it("F10-07: with a parity preview the chart draws the parent solid and the child dashed, as the layer rows and the chip say", async () => {

@@ -257,6 +257,13 @@ export function bindingSourceText(binding: AiNativeMarketBinding): string {
   return binding.dataset_id ?? "dataset not published";
 }
 
+// S12-P19 (D2): a DATASET binding has no bars query at all, so "reading bars…" would never end; every chart surface says this instead.
+export const DATASET_ONLY_CHIP = "chart · dataset metadata only · bars are not read here";
+export function datasetOnlyText(datasetId: string | null | undefined): string {
+  return `dataset metadata only · ${datasetId ?? "dataset not published"} · bars are not read here`;
+}
+// end S12-P19
+
 /** `fixture bars` / `venue bars` / `dataset metadata only` (DATASET bindings carry no bars here, S3-B1). */
 export function barsKindText(binding: AiNativeMarketBinding): string {
   return binding.source_kind === "FIXTURE" ? "fixture bars" : binding.source_kind === "VENUE" ? "venue bars" : "dataset metadata only";
@@ -887,16 +894,18 @@ export function buildSpec(form: AnalyzeForm, binding: AiNativeMarketBinding | nu
   if (question.length === 0) return { kind: "blocked", reason: "write the question first" };
   if (form.kind !== "FORMULA" && binding === null) return { kind: "blocked", reason: "no market context · resolve data first" };
   if (form.kind !== "FORMULA" && binding?.source_kind === "DATASET") return { kind: "blocked", reason: "dataset bindings are metadata only here · choose a VENUE or FIXTURE context" };
+  /* A formula declares no inputs on a dataset context (formulaHelp), so it does not name a context whose bars cannot be read. */
+  const input = binding?.source_kind === "DATASET" ? null : binding;
   const scan =
-    binding !== null && range !== null
-      ? { cursor_from: `t:${range.start_inclusive_utc_ms}`, max_bars: Math.max(1, Math.floor((range.end_exclusive_utc_ms - range.start_inclusive_utc_ms) / binding.interval_ms)) }
+    input !== null && range !== null
+      ? { cursor_from: `t:${range.start_inclusive_utc_ms}`, max_bars: Math.max(1, Math.floor((range.end_exclusive_utc_ms - range.start_inclusive_utc_ms) / input.interval_ms)) }
       : { cursor_from: null, max_bars: null };
   const common = {
     question,
-    inputs: { binding_ref: binding?.binding_ref ?? null, ...scan, series: {}, scalars: {} },
+    inputs: { binding_ref: input?.binding_ref ?? null, ...scan, series: {}, scalars: {} },
     budget: { ...DEFAULT_BUDGET },
     seed: null,
-    cutoff_utc_ms: binding?.cutoff_utc_ms ?? null,
+    cutoff_utc_ms: input?.cutoff_utc_ms ?? null,
     labels_allowed: form.labels,
   };
   const predicate = (): AiNativeEpisodePredicate | string => {

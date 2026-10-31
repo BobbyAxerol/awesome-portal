@@ -295,6 +295,12 @@ export class AiNativeAuthoringRepository implements AiNativeAuthoringStore {
         return row ? registrationFromDb(row) : null;
       },
 
+      registrationOfAlpha: async (workspaceId, alphaId) => {
+        const [row] = await many(`SELECT * FROM ${T.registrations} WHERE workspace_id = $1 AND alpha_id = $2 ORDER BY created_at_utc_ms LIMIT 1`,
+          [workspaceId, alphaId]);
+        return row ? registrationFromDb(row) : null;
+      },
+
       findCommandReceipt: (workspaceId, key) => analysis.findCommandReceipt(workspaceId, key),
       insertCommandReceipt: (row) => analysis.insertCommandReceipt(row),
       insertAudit: (row) => analysis.insertAudit(row),

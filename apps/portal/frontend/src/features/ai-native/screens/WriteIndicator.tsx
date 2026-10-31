@@ -373,6 +373,7 @@ export function WriteIndicator() {
     binding,
     page,
     interactionPending,
+    sourceDock: { open: view.dockTab === "source", show: () => update({ dockTab: "source" }) },
     refetchSnapshot: workspace.refetchSnapshot,
     sendMessage: conversation.sendMessage,
     patchPins,
