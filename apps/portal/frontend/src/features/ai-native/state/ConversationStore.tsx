@@ -64,7 +64,7 @@ import type {
   TaskControlResult,
 } from "../api/types";
 import { sessionPath } from "../routes";
-import { offeredSendAction, screenSendAction } from "./sendAction"; // S11-B2 (BR-114)
+import { offeredSendAction, screenSendAction, type ScreenSendAction } from "./sendAction"; // S11-B2 (BR-114)
 import {
   adoptInteraction,
   adoptReceipt,
@@ -185,7 +185,8 @@ export interface ConversationValue {
    * Send (one turn per click, `SENDING` until the receipt, refusals kept);
    * the composer draft is left as it is.
    */
-  sendMessage: (text: string, attachments: ContextRef[]) => Promise<void>;
+  /** `kind` names the request when the control knows it better than the screen does (S12-P20: Regenerate on 02 is authoring, not analysis). */
+  sendMessage: (text: string, attachments: ContextRef[], kind?: ScreenSendAction) => Promise<void>;
   /** The failed or stopped agent turn `Retry turn` asks a new attempt of (DX-30, DX-39), or null. */
   retryTurnId: string | null;
   /** The snapshot's `turns.retry` affordance (DX-52), or null when it offers none. */
@@ -391,7 +392,7 @@ export function ConversationProvider({
   }, [snapshot]);
 
   const sendText = useCallback(
-    async (text: string, fromDraft: boolean, attachments: ContextRef[] = []) => {
+    async (text: string, fromDraft: boolean, attachments: ContextRef[] = [], kind?: ScreenSendAction) => {
       const body = text.trim();
       if (!body || sendingRef.current) return;
       sendingRef.current = true;
@@ -421,7 +422,7 @@ export function ConversationProvider({
         }
         const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
         // S11-B2 (BR-114): a session created by this Send has no snapshot yet, so its first message is a plain one.
-        const sendAction = offeredSendAction(snapshot?.available_actions, screenAction);
+        const sendAction = offeredSendAction(snapshot?.available_actions, kind ?? screenAction);
         const outcome = await dispatcher.dispatch(
           affordance,
           {
@@ -500,7 +501,7 @@ export function ConversationProvider({
           : [...current, { ref_kind: ref.ref_kind, ref: ref.ref }],
     );
   }, []);
-  const sendMessage = useCallback((text: string, attachments: ContextRef[]) => sendText(text, false, attachments), [sendText]);
+  const sendMessage = useCallback((text: string, attachments: ContextRef[], kind?: ScreenSendAction) => sendText(text, false, attachments, kind), [sendText]);
   const retryText = failedTurnText(projection);
   /* The view's own failed / stopped attempt first; else the turn the server names (history cut). */
   const listedRetry = snapshot ? findAffordance(snapshot.available_actions, "turns.retry") : null;

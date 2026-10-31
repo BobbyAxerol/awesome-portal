@@ -373,6 +373,35 @@ describe("02 proposal (PROPOSED on dr_1, preview of the proposal digest)", () =>
     expect(posts("/apply").length).toBe(1);
   });
 
+  it("Regenerate on the head asks for authoring help, whichever screen's Send the composer would carry (an analysis task offers no draft tool)", async () => {
+    const state = stateOf("proposal");
+    state.snapshot = { ...state.snapshot, available_actions: [...state.snapshot.available_actions, { ...findAffordance(state.snapshot.available_actions, "conversation.send")!, action_id: "authoring.request" as never, enabled: true }, { ...findAffordance(state.snapshot.available_actions, "conversation.send")!, action_id: "analysis.request" as never, enabled: true }] };
+    await open(state, (url, method) => {
+      if (method === "POST" && url === `${API}/proposals/${PP}/apply`) {
+        return json(409, { error: { code: "PROPOSAL_BASE_STALE", message: "x" }, request_id: "r", details: { current_head_revision_id: DR(3), proposal_base_revision_id: DR(1) } });
+      }
+      if (method === "POST" && url.endsWith("/messages")) return json(202, {
+  schema_version: "ai_native.turn_receipt.v1",
+  replayed: false,
+  turn: { turn_id: "trn_cccccccccccccccccccc", task_id: "tsk_regenerate", session_id: SID, role: "USER", client_message_id: "cm-p4a-00001", text: "x", context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", status: "COMPLETED", created_at_utc_ms: 1760000000000, completed_at_utc_ms: 1760000000000 },
+  task: { task_id: "tsk_regenerate", session_id: SID, kind: "CHAT", state: "RUNNING", state_reason: null, binding: { context_revision: 1, context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", mode: "ASK", pinned_refs: [] }, created_at_utc_ms: 1, updated_at_utc_ms: 1, stopped_at_utc_ms: null },
+  attempt: { attempt_id: "att_cccccccccccccccccccc", turn_id: "trn_cccccccccccccccccccc", ordinal: 1, bridge_version: null, status: "PENDING", terminal_reason: null, prefix_fingerprint: null, started_at_utc_ms: null, ended_at_utc_ms: null },
+});
+      return undefined;
+    });
+    const apply = within(headerCta()).getByRole("button", { name: "Apply change" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    await act(async () => {
+      fireEvent.click(apply);
+    });
+    const card = await proposalCardEl();
+    await act(async () => {
+      fireEvent.click(await within(card).findByRole("button", { name: "Regenerate on the head" }));
+    });
+    await waitFor(() => expect(posts("/messages").length).toBe(1));
+    expect((posts("/messages")[0]!.body as { action_id?: string }).action_id).toBe("authoring.request");
+  });
+
   it("a CAS conflict on Save keeps the buffer and names the current head", async () => {
     await open(stateOf("proposal"), (url, method) => {
       if (method === "POST" && url === `${API}/drafts/${DFT}/revisions`) {

@@ -101,6 +101,7 @@ import {
   type PathAView,
 } from "../state/drafts";
 import type { RefineEntryState } from "../routes";
+import type { ScreenSendAction } from "../state/sendAction"; // S12-P20
 import { asPolled } from "../state/useAnalysis";
 import { COLD_TITLES, CONSOLE_HEAD, CONSOLE_PARSE, CONSOLE_PREVIEW, DRAFT_FROM_ANALYSIS, INPUTS_NA, PLOTS_NA } from "../state/writeIndicator";
 import { DiffView } from "./DiffView";
@@ -124,7 +125,7 @@ export interface PathAContext {
   /** The dock's Source tab: the diff draws only there, so Review diff brings it into view (QF-02-03). */
   sourceDock?: { open: boolean; show: () => void };
   refetchSnapshot: () => Promise<unknown>;
-  sendMessage: (text: string, refs: ContextRef[]) => Promise<void>;
+  sendMessage: (text: string, refs: ContextRef[], kind?: ScreenSendAction) => Promise<void>;
   patchPins: (patch: { pin: ContextRef[]; unpin: ContextRef[] } | null) => Promise<boolean>;
   pins: readonly ContextRef[];
   /** S12-P4A: without a session, the cold-entry read's session-less affordances (`drafts.create`); the snapshot's otherwise. */
@@ -556,7 +557,7 @@ export function usePathA(ctx: PathAContext): PathA {
 
   const regenerate = useCallback(async () => {
     if (proposal === null || draftId === null) return;
-    await ctx.sendMessage(`Regenerate the source change ${proposal.proposal_id} on the current head ${headId ?? "of the draft"}.`, [{ ref_kind: "DRAFT", ref: draftId }]);
+    await ctx.sendMessage(`Regenerate the source change ${proposal.proposal_id} on the current head ${headId ?? "of the draft"}.`, [{ ref_kind: "DRAFT", ref: draftId }], "authoring.request");
   }, [ctx, draftId, headId, proposal]);
 
   const save = useCallback(
@@ -1091,7 +1092,7 @@ export function ProposalCard({ card, detail, actions }: { card: AuthoringCard; d
             <button
               type="button"
               className="an-btn"
-              title={`conversation.send · asks Build for a new proposal on ${actions.headId ?? "the head"} · never forces ${card.proposal_id}`}
+              title={`authoring.request · asks Build for a new proposal on ${actions.headId ?? "the head"} · never forces ${card.proposal_id}`}
               onClick={actions.onRegenerate}
             >
               Regenerate on the head
