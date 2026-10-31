@@ -332,6 +332,16 @@ describe("S12-P4A · 02 navigations go through navigation.resolve", () => {
     await waitFor(() => expect(where()).toBe(`/research/quantbt/ai-native/verify/${SID}`));
   });
 
+  it("QF-02-30 a first version names its alpha at registration: the draft row keeps none, New Run binds the receipt's", async () => {
+    const registered = pathA("applied");
+    registered.draft = { ...registered.draft, alpha_id: null, registration: { state: "DRAFT", alpha_version_id: "av_s12p20_1_0_0", registration_id: "reg_s12p20" } };
+    await openPathA(registered, (url) => (url.includes("/authoring/registrations/reg_s12p20") ? json(200, { registration_id: "reg_s12p20", alpha_id: "s12p20", alpha_version_id: "av_s12p20_1_0_0" }) : undefined));
+    const list = openActions();
+    fireEvent.click(await within(list).findByRole("button", { name: "Send to full verification" }));
+    await waitFor(() => expect(where()).toBe("/research/quantbt/runs/new?alpha=s12p20&av=av_s12p20_1_0_0"));
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
   it("QF-02-30 removes the Indicators and Snapshot decorations from the chart toolbar", async () => {
     await openStudy(writeFixture("study"));
     const toolbar = document.querySelector("[data-chart-toolbar]") as HTMLElement;

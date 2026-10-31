@@ -2440,6 +2440,13 @@ export function VerifyProbe() {
     if (revocation) localRows.push({ key: `rvk-${revocation.revocation_id}`, at: revocation.at_utc_ms, label: "approval revoked", tone: "gold", detail: `${revocation.revocation_id} · ${notStartedText(notStarted)} · review remaining work · revoke is not cancel` }); // S11-F2
     if (controlReceipt) localRows.push({ key: `ctl-${controlReceipt.control.control_id}`, at: controlReceipt.control.at_utc_ms, label: controlReceipt.effective === "PAUSED" ? "dispatch paused" : "approved", tone: "gold", detail: controlAck(controlReceipt) });
   }
+  /* S12-P20: a probe's pacing receipts read as a batch's do (the batch rows are drawn above). */
+  if (!batch) {
+    for (const item of detail?.pacing ?? []) {
+      if (item.decision !== "DEFER") continue;
+      localRows.push({ key: `pcr-${item.pacing_id}`, at: item.at_utc_ms, label: "waiting for resource", tone: "gold", detail: `${item.reason_code ?? "DEFER"} · ${item.active.map((run) => `${run.run_id ? runLabel(run.run_id, runtime) : run.command_id} ${run.native_status ?? run.state}`).join(" · ") || "no active run listed"} · nothing submitted` });
+    }
+  }
   for (const item of reconciles) {
     localRows.push({
       key: `rcl-${item.reconcile_id}`,

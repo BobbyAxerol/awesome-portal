@@ -712,9 +712,11 @@ describe("AI Native services · isolation, idempotency, CAS", () => {
     expect(AiNativeSessionListPageSchema.safeParse(first).success).toBe(true);
     expect(first.items.map((item) => item.session_id)).toEqual([created[2].session_id, created[1].session_id]);
     expect(first.next_cursor).not.toBeNull();
+    expect(first.coverage).toBe("PARTIAL"); // S12-P20: a cursor means more sessions exist
     const second = await h.sessions.list(USER_A, "ws_a", { limit: 2, cursor: first.next_cursor! });
     expect(second.items.map((item) => item.session_id)).toEqual([created[0].session_id]);
     expect(second.next_cursor).toBeNull();
+    expect(second.coverage).toBe("COMPLETE");
     await expectAiNativeError(h.sessions.list(USER_A, "ws_a", { limit: 2, cursor: "not-a-cursor" }), "AI_NATIVE_SESSION_INVALID", 400);
   });
 });

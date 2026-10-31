@@ -368,6 +368,16 @@ describe("S12-P4A · 01 Start research", () => {
     expect(document.querySelector("[data-chart-status]")).toBeNull();
   });
 
+  it("QF-01-01 a pick while the session's snapshot is on its way is said and not drawn: no context revision can carry it yet", async () => {
+    serve((url) => (url.includes("/snapshot") ? new Promise<Response>(() => undefined) : undefined));
+    renderAt(sessionPath(SID));
+    const radio = await screen.findByRole("radio", { name: "crypto-binance-1m" });
+    fireEvent.click(radio);
+    await waitFor(() => expect(document.querySelector("[data-context-refusal]")?.textContent).toBe("the session is still loading · nothing was picked · pick again"));
+    expect(screen.getByRole("radio", { name: "crypto-binance-1m" }).getAttribute("aria-checked")).toBe("false");
+    expect(of("/context", "PATCH")).toHaveLength(0);
+  });
+
   it("QF-01-03 the clock buttons pin a CLOCK ref through context.update (server-confirmed) and Clear unpins the data", async () => {
     const pinned = [{ ref_kind: "DATASET" as const, ref: "crypto-binance-1m" }];
     await openSession(withContext({ context: { ...snapshot().context, pinned_refs: pinned } }), (url, method) => (url.endsWith("/context") && method === "PATCH" ? json(200, { context_revision: 2, applied: true }) : undefined));

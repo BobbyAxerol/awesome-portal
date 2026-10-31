@@ -332,7 +332,9 @@ export function readoutRows(readout: AiNativeReadout, context: ReadoutContext): 
   rows.push(
     output && output.keep.length > 0
       ? row("keep", output.keep.map((item) => item.text).join(" · "), false, AGENT_TEXT, true)
-      : row("keep", "NOT_EVALUATED · no ready review", true, "what to keep comes from a READY review"),
+      : output
+        ? row("keep", "NOT_RECORDED · the review kept nothing", true, "a READY review with no keep item")
+        : row("keep", "NOT_EVALUATED · no ready review", true, "what to keep comes from a READY review"),
   );
   rows.push(row("limits", readout.limits.length > 0 ? limitsText(readout) : "NOT_RECORDED · no limit code", readout.limits.length === 0, `deterministic limit codes · ${readout.limits.join(" ") || "none"}`));
   if (output && output.limits.length > 0) {
@@ -348,7 +350,9 @@ export function readoutRows(readout: AiNativeReadout, context: ReadoutContext): 
   rows.push(
     output?.next_test
       ? row("next", `${output.next_test.question} · ${output.next_test.reason}`, false, AGENT_TEXT, true)
-      : row("next", "NOT_EVALUATED · no ready review", true, "the next test comes from a READY review"),
+      : output
+        ? row("next", "NOT_RECORDED · the review named no next test", true, "a READY review with no next test")
+        : row("next", "NOT_EVALUATED · no ready review", true, "the next test comes from a READY review"),
   );
   rows.push(
     assessment

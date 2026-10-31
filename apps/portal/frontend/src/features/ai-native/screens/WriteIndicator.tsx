@@ -52,6 +52,7 @@ import { applyPresentation, buildScene, inspectAt, withCursor, withSelection } f
 import { svgChartAdapter } from "../chart/SvgChartRenderer"; // S4-A1
 import { reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
 import { navigationAffordance as navigationRow, navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
+import { useRegistrationReceipt } from "../state/refine"; // S12-P20
 import { resolveNavigationTarget } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
@@ -150,6 +151,7 @@ export const WRITE_PRECONDITIONS = {
   batch: "no plan yet · Quick QuantBT probe or Prepare experiment on 03 creates one",
   verify: "needs a registered version · register the draft on 03 first",
   verifyNoAlpha: "the registered draft names no alpha id · New Run cannot bind it",
+  verifyReading: "reading the registration · New Run waits for its alpha id",
 } as const;
 const NO_SESSION = reasonText("AI_NATIVE_REASON_NO_SESSION");
 export const ANALYSIS_OFF_REASON = "analysis not available here";
@@ -492,6 +494,11 @@ export function WriteIndicator() {
   }, [binding, go, probeKeys, probeRegistration, sessionId]);
   // end S5-A1
 
+  /* S12-P20: a first version names its alpha at registration, and the draft row keeps no alpha id: the registration receipt holds it. */
+  const registeredDraft = registeredDraftOf(pathA.draft); // S12-P9 (DX-338)
+  const registrationOfAlpha = registeredDraft !== null && !registeredDraft.alpha_id ? registeredDraft.registration.registration_id : null;
+  const registrationAlphaQuery = useRegistrationReceipt(actor, workspaceKey, registrationOfAlpha);
+
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
     return <NeutralUnavailable refusal={workspace.snapshotRefusal} title="AI Native session" />;
   }
@@ -796,7 +803,8 @@ export function WriteIndicator() {
     {
       name: "Import source",
       label: "Import source",
-      state: actionState(importAffordance, "navigation.resolve is not offered yet"),
+      // S12-P20: in a session a target with no row opens through the allowlist, as Open Alpha Import does; the session-less read stays server truth.
+      state: snapshot !== null && importAffordance === null ? { enabled: true, reason: null, detail: null, kind: null } : actionState(importAffordance, "navigation.resolve is not offered yet"),
       does: COLD_TITLES.import,
       actionId: "navigation.resolve",
       onClick: () => void importSource(),
@@ -1198,14 +1206,14 @@ export function WriteIndicator() {
     if (row !== null && !row.enabled) return { reason: reasonText(row.reason_code), kind: reasonKindOf(row.reason_code) };
     return precondition === null ? null : { reason: precondition, kind: "PRECONDITION" };
   };
-  const registeredDraft = registeredDraftOf(pathA.draft); // S12-P9 (DX-338)
-  const verifyBinding = registeredDraft && registeredDraft.alpha_id && registeredDraft.registration.alpha_version_id ? { alpha_id: registeredDraft.alpha_id, alpha_version_id: registeredDraft.registration.alpha_version_id } : null;
+  const registeredAlphaId = registeredDraft?.alpha_id || registrationAlphaQuery.data?.body.alpha_id || null;
+  const verifyBinding = registeredDraft && registeredAlphaId && registeredDraft.registration.alpha_version_id ? { alpha_id: registeredAlphaId, alpha_version_id: registeredDraft.registration.alpha_version_id } : null;
   const newRunGate = navigationState(snapshot?.available_actions, "new_run");
   const verifyGate: { reason: string; kind: DisabledKind } | null =
     registeredDraft === null
       ? { reason: WRITE_PRECONDITIONS.verify, kind: "SOURCE_INVALID" }
       : verifyBinding === null
-        ? { reason: WRITE_PRECONDITIONS.verifyNoAlpha, kind: "SOURCE_INVALID" }
+        ? { reason: registrationOfAlpha !== null && registrationAlphaQuery.isPending ? WRITE_PRECONDITIONS.verifyReading : WRITE_PRECONDITIONS.verifyNoAlpha, kind: "SOURCE_INVALID" }
         : newRunGate.enabled
           ? null
           : { reason: newRunGate.reason ?? "not offered", kind: reasonKindOf(newRunGate.reasonCode) };

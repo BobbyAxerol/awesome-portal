@@ -442,6 +442,18 @@ describe("A2 §12.2 · Authoring (scenario authoring_propose)", () => {
     return { session, draft, done, proposalId: (done.card as { proposal_id?: string } | undefined)?.proposal_id ?? /pp_[a-z2-7]{20}/.exec(String(done.summary))?.[0] ?? "" };
   }
 
+  it("S12-P20 (QF-02-26): the sentence of Regenerate on the head selects authoring_regenerate: one new proposal on the head; a head that moved proposes nothing", async () => {
+    const cell = await boot();
+    const { session, draft, proposalId } = await proposed(cell);
+    const before = cell.draftsStore.state.proposals.length;
+    const moved = `dr_${"a".repeat(20)}`;
+    await turn(cell, A, session, `Regenerate the source change ${proposalId} on the current head ${moved}.`, { mode: "BUILD", action: "authoring.request" });
+    expect(cell.draftsStore.state.proposals).toHaveLength(before);
+    const { events } = await turn(cell, A, session, `Regenerate the source change ${proposalId} on the current head ${draft.revisionId}.`, { mode: "BUILD", action: "authoring.request" });
+    expect(tools(events, "draft.propose_change")[0]!.outcome).toBe("SUCCEEDED");
+    expect(cell.draftsStore.state.proposals).toHaveLength(before + 1);
+  });
+
   it("the model reads the head, proposes on it; the proposal is the AGENT's PROPOSAL card and the head does not move", async () => {
     const cell = await boot();
     const { draft, done, proposalId } = await proposed(cell);

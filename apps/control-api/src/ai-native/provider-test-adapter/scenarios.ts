@@ -353,6 +353,25 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       return close(input, `A proposal waits for you to Apply or Reject it. ${outcomeLine(input)}`);
     },
   },
+  {
+    name: "authoring_regenerate", group: "AUTHORING",
+    summary: "Selected by the sentence of 02's Regenerate on the head: draft.read, then a new draft.propose_change on that head; the stale proposal is never touched, and a head that moved again proposes nothing.",
+    step: (input) => {
+      const draft = pinned(input, "DRAFT");
+      if (!draft) return close(input, "No draft is pinned; nothing was proposed.");
+      if (input.step === 0) return sequence(input, [["draft.read", { draft_id: draft }]], () => "");
+      if (input.step === 1) {
+        const head = idFromLastResult(input, "head_revision_id", "dr_[a-z2-7]{20}");
+        if (!head) return close(input, `I could not read the draft head. ${outcomeLine(input)}`);
+        if (head !== input.args.base) return close(input, "The head moved again; nothing was proposed.");
+        const id = callId(input);
+        return [started(), tool(id, "draft.propose_change", { draft_id: draft, base_revision_id: head,
+          edits: [{ start_line: 1, end_line: 1, replacement: "line_1 = 104\n" }],
+          summary: { title: "Regenerated on the head", adds: ["constant"], keeps: ["entrypoint"] } }), awaitTools([id])];
+      }
+      return close(input, `A new proposal on the head waits for you; ${input.args.proposal} stays closed. ${outcomeLine(input)}`);
+    },
+  },
   // ------------------------------------------------ EXPERIMENT
   {
     name: "experiment_prepare", group: "EXPERIMENT",

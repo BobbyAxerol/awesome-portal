@@ -154,6 +154,9 @@ export interface ScriptedTestAdapterOptions {
 /** `scenario:<name>` then optional `key=value` tokens, anywhere in the user message. */
 const DIRECTIVE = /(?:^|\s)scenario:([a-z][a-z0-9_]{1,47})((?:[ \t]+[a-z][a-z0-9_]{0,31}=[A-Za-z0-9_.:@-]{1,200})*)/;
 const REVIEW_TEXT = /^(Request review|Retry review \(attempt \d+\))(?: · |$)/;
+/* S12-P20 (QF-02-26): the sentence 02's Regenerate on the head sends; it carries no directive, so the text selects the scenario. */
+const REGENERATE_TEXT = /^Regenerate the source change (pp_[a-z2-7]{20}) on the current head (dr_[a-z2-7]{20})\.$/;
+export const REGENERATE_SCENARIO = "authoring_regenerate";
 export const DEFAULT_SCENARIO = "general";
 export const REVIEW_SCENARIO = "review_submit";
 const TERMINAL_OPEN = new Set(["AWAITING_TOOL_RESULTS", "AWAITING_INTERACTION"]);
@@ -236,7 +239,7 @@ interface TurnState {
 export interface ScenarioSelection {
   request_key: string;
   scenario: string;
-  via: "SELECT_HOOK" | "DIRECTIVE" | "REVIEW_TEXT" | "DEFAULT" | "PULL_REFUSED";
+  via: "SELECT_HOOK" | "DIRECTIVE" | "REVIEW_TEXT" | "REGENERATE_TEXT" | "DEFAULT" | "PULL_REFUSED";
   attempt: number;
 }
 
@@ -283,11 +286,12 @@ export class ScriptedTestAdapter implements AgentBridgePort {
       const hookedDirective = hookedText ? parseScenarioDirective(`scenario:${hookedText}`) : null;
       const hooked = hookedDirective?.name ?? hookedText;
       const directive = parseScenarioDirective(userText);
+      const regenerate = REGENERATE_TEXT.exec(userText);
       const name = hooked ?? (directive && this.options.scenarios.has(directive.name) ? directive.name : null)
-        ?? (REVIEW_TEXT.test(userText) ? REVIEW_SCENARIO : DEFAULT_SCENARIO);
-      via = hooked ? "SELECT_HOOK" : directive && name === directive.name ? "DIRECTIVE" : name === REVIEW_SCENARIO ? "REVIEW_TEXT" : "DEFAULT";
+        ?? (REVIEW_TEXT.test(userText) ? REVIEW_SCENARIO : regenerate && this.options.scenarios.has(REGENERATE_SCENARIO) ? REGENERATE_SCENARIO : DEFAULT_SCENARIO);
+      via = hooked ? "SELECT_HOOK" : directive && name === directive.name ? "DIRECTIVE" : name === REVIEW_SCENARIO ? "REVIEW_TEXT" : name === REGENERATE_SCENARIO ? "REGENERATE_TEXT" : "DEFAULT";
       scenario = this.options.scenarios.get(name) ?? this.options.scenarios.get(DEFAULT_SCENARIO) ?? failed;
-      args = hooked ? hookedDirective?.args ?? {} : directive && name === directive.name ? directive.args : {};
+      args = hooked ? hookedDirective?.args ?? {} : directive && name === directive.name ? directive.args : via === "REGENERATE_TEXT" && regenerate ? { proposal: regenerate[1]!, base: regenerate[2]! } : {};
     }
     this.selections.push({ request_key: request.request_key, scenario: scenario.name, via, attempt });
     if (pulled.ok && scenario.unavailable?.(attempt)) {

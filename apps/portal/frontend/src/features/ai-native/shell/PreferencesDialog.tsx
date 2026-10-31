@@ -71,6 +71,8 @@ function outcomeLine(outcome: PreferencesSaveOutcome): { tone: "ok" | "alert"; t
       text: `${outcome.refusal.message} · revision now ${outcome.reread?.seq ?? outcome.currentSeq ?? "not published"} · the form shows it · your unsaved choices were not applied`,
     };
   }
+  /* S12-P20: nothing was admitted before and no switch was asked: the provider panel's sentence does not fit a save. */
+  if (outcome.refusal.code === "PROVIDER_PROFILE_NOT_ADMITTED") return { tone: "alert", text: "PROVIDER_PROFILE_NOT_ADMITTED · this model profile is not admitted for you in this workspace · nothing was saved" };
   const where = outcome.fieldPath ? ` · ${outcome.fieldPath}${outcome.limit !== null ? ` · today's limit ${outcome.limit}` : ""}` : "";
   return { tone: "alert", text: `${outcome.refusal.code ?? "refused"} · ${outcome.refusal.message}${where}` };
 }

@@ -236,7 +236,7 @@ export class AiNativeSessionService {
       workspace_id: workspaceId,
       items,
       next_cursor,
-      coverage: "COMPLETE",
+      coverage: next_cursor === null ? "COMPLETE" : "PARTIAL", // S12-P20: a page with a cursor has more sessions behind it
       etag: etagOf("list", {
         workspaceId,
         actor: actor.actorUserId,

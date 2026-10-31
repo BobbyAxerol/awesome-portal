@@ -380,6 +380,13 @@ describe("02 study (cold entry, source UNBOUND, E1 analysis)", () => {
   });
   // end S9-F12
 
+  it("in a session with no alpha_import row, Import source opens through the allowlist as Open Alpha Import does", async () => {
+    await openView("study");
+    fireEvent.click(screen.getByRole("button", { name: "Import source" }));
+    await screen.findByTestId("alpha-import");
+    expect(calls.filter((call) => call.method !== "GET")).toEqual([]);
+  });
+
   it("navigates Import source to Alpha Import through navigation.resolve and nothing else", async () => {
     // S12-P4A: Import source reads the server's alpha_import navigation row only (the row drafts.service publishes); another target's row never gates it.
     const study = writeFixture("study");

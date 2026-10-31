@@ -713,6 +713,19 @@ describe("S12-P4B · user preferences (QF-BE-12)", () => {
     expect(line.textContent).toBe(`AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · a budget default is above today's limit · nothing was saved · budget_defaults.analysis_cpu_ms · today's limit 20000`);
   });
 
+  it("a model profile never admitted says so: no switch was asked and nothing was admitted before", async () => {
+    prefServer({
+      prefs: preferences({ seq: 1 }),
+      save: () => json(422, { error: { code: "PROVIDER_PROFILE_NOT_ADMITTED", message: "not admitted" }, request_id: "r" }),
+    });
+    renderAt(sessionPath(SID));
+    await screen.findByText(/snapshot 4/);
+    const dialog = await openSettings();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save preferences" }));
+    const line = await within(dialog).findByRole("alert");
+    expect(line.textContent).toBe("PROVIDER_PROFILE_NOT_ADMITTED · this model profile is not admitted for you in this workspace · nothing was saved");
+  });
+
   it("a refused preferences read is a typed state in the dialog, never an empty form", async () => {
     serve((url) => (url === `${API}/preferences` ? json(503, { error: { code: "AI_NATIVE_SESSION_UNAVAILABLE", message: "x" }, request_id: "r" }) : undefined));
     renderAt(sessionPath(SID));

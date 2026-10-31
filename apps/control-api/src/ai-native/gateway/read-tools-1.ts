@@ -56,6 +56,8 @@ import {
   type ReadRunSpecArguments,
   type ReadSplitArguments,
 } from "./read-tools-1.args";
+import { refKey } from "../context/manifest"; // S12-P20
+import { AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "../context/ref-access"; // S12-P20
 import { writeBoundedRows, writeBoundedSections, type ToolReaderResolver, type ToolRegistryEntry } from "./tool-registry";
 import { ToolFailure, ToolReadFailure, type ToolExecutionContext, type ToolExecutionOutput } from "./tools";
 
@@ -135,6 +137,10 @@ function absenceNote(receipt: AiNativeReadReceipt): string {
 
 async function readAlpha(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const { alpha_id } = args as ReadAlphaArguments;
+  /* S12-P20: a pin is the actor's own act, so it proves nothing about the alpha: the same judge as the context manifest answers first. */
+  const ref = { ref_kind: "ALPHA" as const, ref: alpha_id };
+  const denied = await readers.get<AiNativeRefAccess>(AI_NATIVE_REF_ACCESS)?.deniedRefs({ actorUserId: context.actorUserId, workspaceId: context.workspaceId, refs: [ref] });
+  if (denied?.has(refKey(ref))) throw new ToolFailure("READ_NOT_READABLE", READ_NOT_READABLE_MESSAGE);
   const read = await readThrough<AiNativeAlphaReader, Awaited<ReturnType<AiNativeAlphaReader["read"]>>["data"]>(
     readers, AI_NATIVE_ALPHA_READER, context,
     { operation_id: "researchAlphaRegistryListV1", group: "alpha_source_version", source_kind: "REAL", ref: { alpha_id } },

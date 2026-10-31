@@ -245,6 +245,14 @@ describe("05 readout card from the server's readout", () => {
     expect(readoutRow("counts").textContent).toBe("planned 6 · reused 2 · admitted 3 · not started 0 · skipped 1");
   });
 
+  it("a READY review that named nothing reads as that, never as no ready review", async () => {
+    const fixture = s7Fixture("available");
+    const review = fixture.readout!.review;
+    await open({ ...fixture, readout: { ...fixture.readout!, review: { ...review, output: { ...review.output!, keep: [], next_test: null } } } });
+    expect(card().querySelector('[data-readout-row="keep"] .v')?.textContent).toBe("NOT_RECORDED · the review kept nothing");
+    expect(card().querySelector('[data-readout-row="next"] .v')?.textContent).toBe("NOT_RECORDED · the review named no next test");
+  });
+
   it("says no fold or OOS result from fixed windows outside the user's own question (05-A01)", async () => {
     await open(s7Fixture("available"));
     const question = readoutRow("question").textContent ?? "";

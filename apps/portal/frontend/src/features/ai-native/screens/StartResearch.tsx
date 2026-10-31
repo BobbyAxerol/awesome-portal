@@ -230,8 +230,13 @@ export function StartResearch() {
     async (next: DataSelection | null) => {
       const previous = workspace.selection;
       /* S12-P4A (QF-01-01): before a session the pick is a request input; with a session it shows only once the server accepted it. */
-      if (sessionId === null || snapshot === null) {
+      if (sessionId === null) {
         workspace.setSelection(next);
+        return;
+      }
+      /* S12-P20: a session whose snapshot has not arrived cannot take a context revision; nothing is drawn as picked that the server did not accept. */
+      if (snapshot === null) {
+        setContextRefusal("the session is still loading · nothing was picked · pick again");
         return;
       }
       setContextRefusal(null);

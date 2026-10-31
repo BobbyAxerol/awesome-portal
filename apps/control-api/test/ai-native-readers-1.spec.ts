@@ -21,7 +21,8 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_FIXTURE_DIR, FixtureBridge } from "../src/ai-native/bridge/fixture-bridge";
 import { AiNativeClock } from "../src/ai-native/clock";
 import { FixtureEvidenceReader, ResearchEvidenceReader } from "../src/ai-native/context/evidence-reader";
-import { buildManifest } from "../src/ai-native/context/manifest";
+import { buildManifest, refKey } from "../src/ai-native/context/manifest";
+import { AI_NATIVE_REF_ACCESS } from "../src/ai-native/context/ref-access";
 import { AI_NATIVE_ALPHA_READER, FixtureAlphaReader, ResearchAlphaReader } from "../src/ai-native/context/readers/alpha";
 import { AI_NATIVE_CAPABILITIES_READER, FixtureCapabilitiesReader, ResearchCapabilitiesReader } from "../src/ai-native/context/readers/capabilities";
 import {
@@ -320,6 +321,17 @@ describe("S2-B1 · pin gates (DX-62 extended)", () => {
 
   it("answers READ_UNAVAILABLE when no reader is bound for a registry tool", async () => {
     await expect(new AiNativeToolExecutor().execute("research.list_runs", {}, context())).rejects.toMatchObject({ outcome: "FAILED", failureCode: "READ_UNAVAILABLE" });
+  });
+});
+
+describe("S12-P20 · research.read_alpha asks the ref judge before it answers", () => {
+  it("a pinned alpha the judge denies is READ_NOT_READABLE, not a SUCCEEDED card with an empty body; an admitted one reads", async () => {
+    const member = { isMember: vi.fn(async () => true) };
+    const judge = (denied: string[]) => ({ deniedRefs: async () => new Set(denied) });
+    await expect(executor([[AI_NATIVE_ALPHA_READER, new ResearchAlphaReader(member)], [AI_NATIVE_REF_ACCESS, judge([refKey({ ref_kind: "ALPHA", ref: ALPHA })])]]).execute("research.read_alpha", { alpha_id: ALPHA }, context()))
+      .rejects.toMatchObject({ outcome: "FAILED", failureCode: "READ_NOT_READABLE" });
+    const out = await executor([[AI_NATIVE_ALPHA_READER, new ResearchAlphaReader(member)], [AI_NATIVE_REF_ACCESS, judge([])]]).execute("research.read_alpha", { alpha_id: ALPHA }, context());
+    expect(JSON.parse(out.content)).toMatchObject({ alpha_id: ALPHA });
   });
 });
 

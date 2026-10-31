@@ -78,7 +78,7 @@ export class AiNativeMemoryAxis implements AiNativeMemoryAxisReader {
         const reviewReason = !reviewsOn
           ? { reason_code: "AI_NATIVE_REASON_FLAG_OFF" as const, reason_detail: "reviews are not enabled" }
           : readout.scope.run_ids.length === 0 || review.state === "WAITING_EVIDENCE"
-            ? { reason_code: "AI_NATIVE_REASON_EVIDENCE_NOT_READY" as const, reason_detail: readout.scope.run_ids.length === 0 ? "no run in this scope yet" : "no scoped run has evidence available yet" }
+            ? { reason_code: "AI_NATIVE_REASON_EVIDENCE_NOT_READY" as const, reason_detail: readout.scope.run_ids.length === 0 ? "no run in this scope yet" : "no scoped run has evidence read in this session yet · ask the agent to read it" }
             : review.state === "GENERATING"
               ? { reason_code: "AI_NATIVE_REASON_REVIEW_IN_PROGRESS" as const }
               : review.budget.used >= review.budget.limit
