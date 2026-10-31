@@ -58,7 +58,7 @@ test("QE-P22B-tool-flag-off: with its flag off the scripted model's call to rese
   await page.goto(`${ROOT}/start`);
   const send = page.getByRole("button", { name: "Send", exact: true });
   await expect(send).toBeEnabled({ timeout: 120_000 });
-  await page.getByRole("textbox", { name: "Message" }).fill(`QE-P22B ${NONCE} scenario:read_more run=${runId}`);
+  await page.getByRole("textbox", { name: "Message" }).fill(`QE-P22B ${NONCE} scenario:read_progress run=${runId}`);
   await send.click();
   await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
   const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;

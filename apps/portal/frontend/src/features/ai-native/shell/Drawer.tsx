@@ -39,6 +39,20 @@ export function Drawer({
     };
   }, []);
 
+  useEffect(() => {
+    /* S12-P22: a focused control that turns disabled leaves focus on the body, where the panel's handler hears nothing. */
+    const stranded = (event: globalThis.KeyboardEvent) => {
+      if (document.activeElement !== document.body) return;
+      if (event.key === "Escape") onClose();
+      if (event.key === "Tab") {
+        event.preventDefault();
+        close.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", stranded);
+    return () => document.removeEventListener("keydown", stranded);
+  }, [onClose]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       event.stopPropagation();

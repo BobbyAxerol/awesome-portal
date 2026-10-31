@@ -60,7 +60,7 @@ test("QE-P22A-capsule-selection: Details lists the capsules; a selected row draw
   const workspace = workspaceOf("cell-admin");
 
   const items = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspace}&status=COMPLETED&limit=50`)).items as { run_id: string; binding?: { alpha_id?: string | null } | null }[];
-  const run = items.find((item) => /^qe-p1[2-8]/.test(item.binding?.alpha_id ?? ""));
+  const run = items.find((item) => /^qe-(?!p20b)/.test(item.binding?.alpha_id ?? ""));
   expect(run, "a COMPLETED qe- run with an alpha").toBeTruthy();
   const alphaId = run!.binding!.alpha_id!;
   const session = await postJson(context, "/sessions", { title: `QE-P22A ${NONCE} capsules`, mode: "ASK", idempotency_key: `p22a-cap-${NONCE}` });

@@ -211,6 +211,17 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     },
   },
   {
+    // S12-P22 (QF-GW-37): one flagged read after one that always runs, so a flag-off refusal is the turn's own second call.
+    name: "read_progress", group: "READ_CONTEXT",
+    summary: "research.read_capabilities, then research.read_run_progress of `run=` or the pinned run.",
+    step: (input) => {
+      const run = input.args.run ?? pinned(input, "RUN");
+      const calls: Array<[string, Record<string, unknown>]> = [["research.read_capabilities", {}]];
+      if (run) calls.push(["research.read_run_progress", { run_id: run, view: "SPARKLINE" }]);
+      return sequence(input, calls, (done) => `I read the run's progress. ${outcomeLine(done)}`);
+    },
+  },
+  {
     // S12-P14 (QE-T062): a full history read page by page, the continuation read from each result as untrusted text.
     name: "read_history", group: "READ_CONTEXT",
     summary: "One paged read to its end: the first page of `tool=` series (default: EQUITY_OOS of the pinned run) | search | lineage (pinned alpha), in `lane=` HISTORICAL (default) or CURRENT_SOURCE for series and search, then the same read with the previous result's continuation until a page is complete, a page fails or 40 pages.",

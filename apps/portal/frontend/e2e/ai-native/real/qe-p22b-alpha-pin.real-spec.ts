@@ -76,7 +76,7 @@ async function handedNextTurn(page: Page, context: BrowserContext, sessionId: st
   await expect.poll(async () => (await activity(context, sessionId)).some((event) => event.task_id === task && /^turn\.(completed|failed)$/.test(event.type)), { timeout: 180_000, intervals: [1_000] }).toBe(true);
   const call = (await activity(context, sessionId)).find((event) => event.task_id === task && event.type === "tool.call.completed" && event.payload.name === "research.read_session_context");
   expect(call?.payload.outcome).toBe("SUCCEEDED");
-  const stored = await psql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = 'TOOL_RESULT' AND c.tool_call_id = '${call!.payload.tool_call_id}' ORDER BY c.created_at_utc_ms DESC LIMIT 1`);
+  const stored = await psql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = 'TOOL_RESULT' AND c.tool_call_id = '${call!.payload.tool_call_id}' ORDER BY c.created_at DESC LIMIT 1`);
   expect(stored.length).toBeGreaterThan(0);
   return (JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content;
 }
