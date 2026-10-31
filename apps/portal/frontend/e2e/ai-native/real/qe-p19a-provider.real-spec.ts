@@ -164,6 +164,8 @@ test("QE-P19A-provider: the drawer shows the one admitted profile and says why n
   page.on("response", (r) => { if (r.request().method() === "GET" && r.ok() && /\/ai-native\/provider\//.test(pathOf(r.url()))) reads.push({ path: `${pathOf(r.url())}${new URL(r.url()).search}`, response: r }); });
 
   const sessionId = await openSession(page, context, `QE-P19A provider ${NONCE}: a session.`);
+  /* The first turn may still run: a busy task reads AI_NATIVE_REASON_TASK_BUSY first, so read the row once it has ended. */
+  await settled(context, sessionId);
   const snapshot = await snapshotOf(context, sessionId);
   const row = (id: string) => (snapshot.available_actions as { action_id: string; enabled: boolean; reason_code: string }[]).find((item) => item.action_id === id)!;
   expect(row("provider.select").enabled).toBe(false);

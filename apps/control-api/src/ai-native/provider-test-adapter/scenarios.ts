@@ -199,7 +199,7 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       const run = input.args.run ?? pinned(input, "RUN");
       const alpha = input.args.alpha ?? pinned(input, "ALPHA");
       const calls: Array<[string, Record<string, unknown>]> = [["research.read_capabilities", {}], ["research.list_runs", { limit: 5 }],
-        ["research.search_lexical", { query: "rsi", limit: 5 }]];
+        ["research.search_lexical", { query: "delta", limit: 5 }]];
       if (alpha) calls.push(["research.read_alpha", { alpha_id: alpha }], ["research.read_compare", { alpha_id: alpha, mode: "attempts" }], ["profiles.read", { alpha_id: alpha }]);
       if (run) {
         calls.push(["research.read_evidence_bundle", { run_id: run }], ["research.read_split", { run_id: run, lane: "HISTORICAL" }],

@@ -100,15 +100,23 @@ test("QE-P19B-fe-review-diff-dock: Review diff and Review changes bring the Sour
   await expect(page.getByRole("tab", { name: "Source", exact: true })).toHaveAttribute("aria-selected", "true");
   assertions.push("the dock on Inputs · the toolbar's Review changes → the same");
 
+  await page.reload();
+  await page.getByRole("tab", { name: "Inputs", exact: true }).click();
+  await expect(diff).toHaveCount(0);
+  await page.getByRole("button", { name: "Review changes", exact: true }).click();
+  await expect(diff).toBeVisible({ timeout: 10_000 });
+  await expect(diff.locator("[data-diff-sides]")).toHaveText(`${base} → ${proposalId}`);
+  assertions.push(`after a reload the same control on Inputs draws the same diff ${base} → ${proposalId}: the proposal is the server's, the open dock is not kept`);
+
   writeReceipt({
     test_id: "QE-P19B-fe-review-diff-dock",
     mapped_requirement_ids: ["QF-02-03"],
     lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
-    assertions, network: network.entries, persistence_assertion_refs: [],
+    assertions, network: network.entries, persistence_assertion_refs: [`after a reload Review changes draws ${base} → ${proposalId}`],
     expected_source_refs: [`GET ${API}/drafts/{id}/proposals`],
-    limitation: `a view switch, nothing is stored, so a reload proves nothing (session ${sessionId})`,
+    limitation: `the tab and the open diff are view state and are not kept across a reload (session ${sessionId})`,
   });
   await context.close();
 });

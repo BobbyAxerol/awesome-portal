@@ -155,10 +155,10 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const lexicalContent = (await handed(lexical.tool_call_id)).result.output!.content;
   const lexicalBody = JSON.parse(lexicalContent);
   const library = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=5`);
-  assertions.push(`research.search_lexical "rsi": handed ${lexicalContent.slice(0, 300)}; card rows ${lexical.card?.row_count ?? "none"}; Run Library total ${library.page?.total_rows}`);
+  assertions.push(`research.search_lexical "delta": handed ${lexicalContent.slice(0, 300)}; card rows ${lexical.card?.row_count ?? "none"}; Run Library total ${library.page?.total_rows}`);
   expect(lexicalBody.matched ?? 0).toBe(lexical.card?.row_count ?? 0);
   expect(lexicalBody.build?.entry_count ?? 0, "the index was built from the Run Library").toBeGreaterThan(0);
-  expect(lexicalBody.matched ?? 0, "the Delta RSI run is in the index, so the token matches it").toBeGreaterThan(0);
+  expect(lexicalBody.matched ?? 0, "delta is a prefix of delta-rsi-polynomial-alpha, the alpha of the run this spec made (matching is token prefix; an inner word such as rsi matches nothing)").toBeGreaterThan(0);
 
   /* market.resolve_context and market.read_bars. */
   const resolveTask = await send(page, `scenario:read_resolve_validation dataset=crypto-binance-1m from=${START} to=${END}`);
