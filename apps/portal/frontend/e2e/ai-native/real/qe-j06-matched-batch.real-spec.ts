@@ -289,12 +289,13 @@ test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2
     await review.click();
     expect((await derived).status()).toBeLessThan(300);
     await expect(page.getByRole("status").filter({ hasText: "a new revision asks a new approval" })).toContainText("rev 2", { timeout: 30_000 });
-    await expect(page.locator("[data-result='counts'] .v")).toContainText("admitted 1 · not started 1");
+    /* The first node is admitted only if the actor's pacing slot was free before the approval lapsed (the batch above may still hold it). */
+    await expect(page.locator("[data-result='counts'] .v")).toContainText(keptRun ? "admitted 1 · not started 1" : "admitted 0 · not started 2");
     /* The header follows the next snapshot read (until then the approve row of the old head reads "not offered"); then it carries the server's gate for rev 2. */
     const reason = page.locator("#an-verify-cta-reason");
     await expect(reason).not.toContainText("not offered", { timeout: 60_000 });
     const gate = `${((await page.locator("[data-header-cta] button").first().textContent()) ?? "").trim()} · ${(await page.locator("[data-header-cta] button").first().isEnabled()) ? "enabled" : "disabled"} · ${((await reason.textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120)}`;
-    assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the node not started (the admitted one is not rerun); it asks a new approval: header "${gate}"`);
+    assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the ${keptRun ? "node not started (the admitted one is not rerun)" : "2 nodes not started (none was admitted before the approval lapsed)"}; it asks a new approval: header "${gate}"`);
   } else {
     assertions.push("Review remaining work not offered on the expired head: recorded");
   }
