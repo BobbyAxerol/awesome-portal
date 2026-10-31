@@ -54,14 +54,22 @@ test("QE-P23-one-orchestrator: a bridge declaring its own SDK loop is refused be
   expect(events.filter((event) => event.type === "text.delta")).toHaveLength(0);
   assertions.push(`Send on 01 (${sessionId}): turn.failed ${failed.code}, side effects ${failed.side_effect_state}; no turn.started, no tool call, no text`);
 
-  const recover = page.locator("[data-recover]").first();
-  await expect(recover).toBeVisible({ timeout: 60_000 });
-  const words = ((await recover.textContent()) ?? "").trim();
-  await expect(recover).toContainText(failed.message_safe);
-  assertions.push(`the failure card reads the server's sentence: "${failed.message_safe}"`);
+  /* A provider failure is drawn by the provider card, once, in its own words: the screen's recover card stays silent (S8-A-F1). */
+  const card = page.locator(`[data-provider-failure='${failed.code}']`);
+  const line = "provider contract not supported · nothing was sent to a provider";
+  await expect(card).toContainText(line, { timeout: 60_000 });
+  await expect(page.locator("[data-recover='failed']")).toHaveCount(0);
+  const retry = card.getByRole("button", { name: "Retry turn" });
+  await expect(retry).toBeDisabled();
+  await expect(card).toContainText("the provider marked this turn as not retryable");
+  await expect(page.getByText("Next: pin an alpha to open its profile · or discuss generally")).toBeVisible();
+  await expect(page.getByText("Next: retry the turn")).toHaveCount(0);
+  const words = ((await card.textContent()) ?? "").trim();
+  assertions.push(`the provider card reads "${line}"; failed retryable ${failed.retryable}, consumer_action ${failed.consumer_action}; Retry turn closed with the reason "the provider marked this turn as not retryable"; 01's next line names no retry; no recover card`);
 
   await page.reload();
-  await expect(page.locator("[data-recover]").first()).toContainText(failed.message_safe, { timeout: 60_000 });
+  await expect(card).toContainText(line, { timeout: 60_000 });
+  await expect(card.getByRole("button", { name: "Retry turn" })).toBeDisabled();
   expect((await activity(context, sessionId)).filter((event) => event.type === "turn.started")).toHaveLength(0);
   assertions.push("page.reload(): the same card, still no turn.started");
 

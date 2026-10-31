@@ -316,7 +316,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
 
   /* O1 one orchestrator: a config hook, so a cell of its own. */
   expect(KIT.includes("SDK_LOOP_WITH_GATEWAY_CALLBACK"), "the kit forces this mode with a capabilities hook").toBe(true);
-  lines.set(id("O1"), "driven in QE-P23-one-orchestrator, on the cell switched to AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE for that run");
+  driven(id("O1"), "in QE-P23-one-orchestrator, on the cell switched to AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE for that run");
 
   /* The order half of O2. */
   gap(id("O2"), "the order as the kit reads it, at the instant of each call (onStart, tools.execute, onSubmitTools): the cell offers only the stored rows; QE-P23-kit-order compares those, and the store has no row for the submit call");
