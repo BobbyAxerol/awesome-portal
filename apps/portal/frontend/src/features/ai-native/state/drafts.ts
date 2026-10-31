@@ -60,6 +60,9 @@ import { reasonText } from "./axes";
 import type { Polled } from "./useAnalysis";
 import { pollDelay } from "./writeIndicator";
 
+/** The one template of V1 (`packages/contracts/ai-native/templates/index.json`, spec 02 cold entry `sma-regime-example 1.0.0`). */
+export const TEMPLATE_ID = "sma-regime-example@1.0.0"; // S12-P24: here so 01 and 02 name one template
+
 /* ------------------------------------------------- spec 02 §8.4 verbatim */
 
 export const APPLY_LABEL = "Apply change";

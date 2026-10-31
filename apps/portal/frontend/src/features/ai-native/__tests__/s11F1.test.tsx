@@ -73,7 +73,7 @@ function Row({ k, v, absent, title }: { k: string; v: string; absent?: boolean; 
 
 function Card({ sessionId, announce }: { sessionId: string | null; announce: (line: string) => void }) {
   const read = useSessionBrief("usr_memory_a", "ws1", sessionId);
-  return <BriefCard dataLabel={null} sessionId={sessionId} read={read} announce={announce} Row={Row} />;
+  return <BriefCard dataLabel={null} sessionId={sessionId} read={read} announce={announce} Row={Row} draftEntries={{ template: null, blank: null }} />;
 }
 
 function renderCard(sessionId: string | null = SID) {

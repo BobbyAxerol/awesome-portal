@@ -15,6 +15,11 @@
  * Words marked `[SUY RA]` are inferred (no hi-fi string exists for that
  * state); the others are spec 05 §8.4 verbatim.
  *
+ * S12-P24 (QF-05-12, F40): four rows come from the pinned run's own reads, not
+ * from the readout document: params (requested spec), modelled events and
+ * fold (the Hub) and sampling (the series). Fold says what the Hub publishes,
+ * in words that make no out-of-sample claim.
+ *
  * What this module never does: count, sum or compare numbers, parse a
  * decimal, call a review "verified", say "supports" before a READY review,
  * or claim a fold / OOS result from fixed windows.
@@ -39,9 +44,12 @@ import type {
   AiNativeReadoutNode,
   AiNativeReviewAttemptReceipt,
   AiNativeReviewState,
+  ReadLane, // S12-P24
 } from "../api/types";
+import type { EvidenceHub } from "../../../research/evidenceClient"; // S12-P24
 import { c06Text } from "./researchEvidence";
 import { reviewAxisText } from "./axes"; // S10 lead (F13-03)
+import type { ReadSlot, RunWindow, SeriesSampleRead } from "./useRunEvidence"; // S12-P24
 import { runLabel } from "./verify";
 
 /* ------------------------------------------------------------ the flags */
@@ -113,6 +121,8 @@ export interface ReadoutRow {
   title: string;
   /** True for model prose: rendered with `agent text · not machine-checked`. */
   prose?: boolean;
+  /** S12-P24 (QF-05-13): the records this row cites that name a run; each opens that run's source context. */
+  sources?: readonly { record_id: string; run_id: string }[];
 }
 
 function row(key: string, value: string, absent: boolean, why: string, prose = false): ReadoutRow {
@@ -243,7 +253,96 @@ export interface ReadoutContext {
   /** The review state on screen: a polled attempt may be newer than the readout. */
   review: AiNativeReviewState;
   profile: AiNativeAlphaProfile | null;
+  /** S12-P24 (QF-05-12): the pinned run's own reads; absent in a caller that has none. */
+  run?: RunFacts;
 }
+
+// S12-P24 (QF-05-12, F40)
+/** What the screen already read of the pinned run, in the lane it shows. */
+export interface RunFacts {
+  runId: string | null;
+  lane: ReadLane;
+  hub: ReadSlot<EvidenceHub>;
+  window: ReadSlot<RunWindow>;
+  equitySample: ReadSlot<SeriesSampleRead>;
+}
+
+const NO_RUN = "UNBOUND · no run selected";
+const OTHER_LANE = "NOT_READ · historical lane fact · this view reads current-source";
+export const MODELLED_ON_REPLAY = "ON_REPLAY · modelled events are read on Replay";
+
+/** The pins the run was admitted with, or why none is shown. */
+function paramsRow(run: RunFacts): ReadoutRow {
+  const why = "the pins of the admitted requested spec · parameter_space_overrides · a plan's pins become these at compile · a searched value is read on Freeze";
+  if (run.runId === null) return row("params", NO_RUN, true, why);
+  if (run.window.state === "refused") return row("params", "NOT_READ · requested spec not readable", true, run.window.refusal.message);
+  if (run.window.state !== "ready") return row("params", "reading the requested spec", true, why);
+  const { pins } = run.window.value;
+  return pins.length > 0 ? row("params", pins.map((pin) => `${pin.name} ${pin.value}`).join(" · "), false, why) : row("params", "NOT_RECORDED · no pin in the requested spec", true, why);
+}
+
+/** The Hub's native execution facts when it publishes them (never broker events); else the typed `on Replay` absence. */
+function modelledRow(run: RunFacts): ReadoutRow {
+  const entry = (value: string, absent: boolean, why: string): ReadoutRow => ({ ...row("modelled", value, absent, why), label: "modelled events" });
+  const why = "core.native_execution of the Evidence Hub · modelled, not broker state · Open replay reads the events";
+  if (run.runId === null) return entry(NO_RUN, true, why);
+  if (run.lane !== "HISTORICAL") return entry(OTHER_LANE, true, why);
+  if (run.hub.state === "refused") return entry("NOT_READ · Evidence Hub not readable", true, run.hub.refusal.message);
+  if (run.hub.state !== "ready") return entry("reading the Evidence Hub", true, why);
+  const native = run.hub.value.core.native_execution;
+  if (!native) return entry(MODELLED_ON_REPLAY, true, "this Hub publishes no native_execution · Open replay reads the modelled events · nothing is rebuilt here");
+  return entry(`fills ${native.fills_count} · orders ${native.orders_count ?? "not published"} · modelled · ${native.replay_authority}`, false, why);
+}
+
+/**
+ * The Hub's `core.fold_navigation` as published: its availability, count and observed set. An observed set is
+ * neither a fold plan nor an out-of-sample claim: with the fixed-window limit on the readout the row says so.
+ */
+function foldRow(readout: AiNativeReadout, run: RunFacts): ReadoutRow {
+  const why = "core.fold_navigation of the Evidence Hub · an observed set, not a fold plan";
+  if (run.runId === null) return row("fold", NO_RUN, true, why);
+  if (run.lane !== "HISTORICAL") return row("fold", OTHER_LANE, true, why);
+  if (run.hub.state === "refused") return row("fold", "NOT_READ · Evidence Hub not readable", true, run.hub.refusal.message);
+  if (run.hub.state !== "ready") return row("fold", "reading the Evidence Hub", true, why);
+  const folds = run.hub.value.core.fold_navigation;
+  if (!folds) return row("fold", "NOT_PUBLISHED · core.fold_navigation not in this Hub", true, why);
+  if (folds.availability.state !== "AVAILABLE") return row("fold", `${folds.availability.state} · ${folds.availability.reason_code ?? "no reason published"}`, true, why);
+  const fixed = readout.limits.includes("FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM");
+  const count = folds.published_fold_count === null ? "count not published" : `${folds.published_fold_count} published`;
+  const observed = folds.observed_folds.length > 0 ? `observed ${folds.observed_folds.join(" ")}` : "none observed";
+  return row("fold", `AVAILABLE · ${count} · ${observed}${fixed ? " · Hub navigation entry · fixed windows · no OOS claim" : ""}`, false, fixed ? `${why} · FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM` : why);
+}
+
+/** How the EQUITY_OOS series was sampled, as the series itself publishes it; a series the Hub does not offer keeps its reason. */
+function samplingRow(run: RunFacts): ReadoutRow {
+  const why = "source_sample of GET evidence/series · EQUITY_OOS · render only, never recomputed from a sampled series";
+  if (run.runId === null) return row("sampling", NO_RUN, true, why);
+  if (run.lane !== "HISTORICAL") return row("sampling", OTHER_LANE, true, why);
+  if (run.hub.state === "refused") return row("sampling", "NOT_READ · Evidence Hub not readable", true, run.hub.refusal.message);
+  if (run.hub.state !== "ready") return row("sampling", "reading the Evidence Hub", true, why);
+  const link = run.hub.value.series.find((item) => item.kind === "EQUITY_OOS") ?? null;
+  if (link === null) return row("sampling", "NOT_PUBLISHED · no EQUITY_OOS series in this Hub", true, why);
+  if (link.availability.state !== "AVAILABLE") return row("sampling", `${link.availability.state} · ${link.availability.reason_code ?? "no reason published"}`, true, why);
+  if (run.equitySample.state === "refused") return row("sampling", "NOT_READ · the sampled series is not readable", true, run.equitySample.refusal.message);
+  if (run.equitySample.state !== "ready") return row("sampling", "reading the series", true, why);
+  const answer = run.equitySample.value;
+  if (answer.kind === "other-revision") return row("sampling", "NOT_READ · the series answered at another revision", true, why);
+  if (answer.sample === null) return row("sampling", "NOT_PUBLISHED · no source_sample on this series", true, why);
+  const { sampling, emitted_point_count, source_observation_count } = answer.sample;
+  return row("sampling", `EQUITY_OOS · ${sampling ?? "sampling not published"} · ${emitted_point_count} of ${source_observation_count ?? "count not published"} points`, false, why);
+}
+
+/** The four rows; each title names the run, and a batch readout, which covers many runs, says in the value that these are the pinned run's. */
+function runFactRows(readout: AiNativeReadout, run: RunFacts): ReadoutRow[] {
+  const rows = [paramsRow(run), modelledRow(run), foldRow(readout, run), samplingRow(run)];
+  if (run.runId === null) return rows;
+  const label = runLabel(run.runId, readout.source_kind);
+  return rows.map((item) => {
+    const value = isBatch(readout) && !item.absent ? `${item.value} · pinned run ${label}` : item.value;
+    return { ...item, value, title: `${value}${item.title.slice(item.value.length)} · ${label}` };
+  });
+}
+// end S12-P24
 
 /** The assessment the review produced, when the profile holds it. */
 export function reviewAssessment(readout: AiNativeReadout, profile: AiNativeAlphaProfile | null): AiNativeAssessment | null {
@@ -308,16 +407,20 @@ export function readoutRows(readout: AiNativeReadout, context: ReadoutContext): 
 
   rows.push(
     readout.sourced.length > 0
-      ? row(
-          "sourced",
-          readout.sourced.map((entry) => `${entry.value.metric_id} · ${c06Text(entry.value)}`).join(" | "),
-          false,
-          readout.sourced.map((entry) => `${entry.record_id} · ${entry.check.method}${entry.check.revision ? ` ${entry.check.revision}` : ""} · ${entry.author_source} ${entry.review_status}`).join(" | "),
-        )
+      ? {
+          ...row(
+            "sourced",
+            readout.sourced.map((entry) => `${entry.value.metric_id} · ${c06Text(entry.value)}`).join(" | "),
+            false,
+            readout.sourced.map((entry) => `${entry.record_id} · ${entry.check.method}${entry.check.revision ? ` ${entry.check.revision}` : ""} · ${entry.author_source} ${entry.review_status}`).join(" | "),
+          ),
+          sources: readout.sourced.flatMap((entry) => (entry.run_id ? [{ record_id: entry.record_id, run_id: entry.run_id }] : [])), // S12-P24 (QF-05-13)
+        }
       : readout.limits.includes("EVIDENCE_PENDING") || context.review === "WAITING_EVIDENCE"
         ? row("sourced", PENDING_RUN_EVIDENCE, true, "no checked value · evidence pending · nothing is a verdict")
         : row("sourced", "NOT_RECORDED · no checked value in this scope", true, "a value enters only through a checked observation"),
   );
+  if (context.run) rows.push(...runFactRows(readout, context.run)); // S12-P24 (QF-05-12)
 
   const pairs = comparisonLines(readout);
   if ("absence" in pairs) rows.push(row("pair", pairs.absence, true, "no comparator in this scope"));

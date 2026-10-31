@@ -349,7 +349,7 @@ describe("S11-F2 · S11 dialogs keep focus inside and Esc returns it (CA-23)", (
     }
     function Card() {
       const read = useSessionBrief("usr_memory_a", "ws1", SID);
-      return <BriefCard dataLabel={null} sessionId={SID} read={read} announce={() => undefined} Row={Row} />;
+      return <BriefCard dataLabel={null} sessionId={SID} read={read} announce={() => undefined} Row={Row} draftEntries={{ template: null, blank: null }} />;
     }
     render(
       <QueryClientProvider client={client()}>

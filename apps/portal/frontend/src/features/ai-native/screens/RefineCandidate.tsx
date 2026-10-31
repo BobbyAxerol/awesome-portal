@@ -48,9 +48,10 @@ import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
 import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
-import { ProviderContext } from "../shell/ProviderPanel";
+import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P22B: RecoverRetry
 // end S8-A1
-import { reasonText } from "../state/axes";
+import { providerOwnsFailure } from "../state/provider"; // S12-P22B
+import { failureLabel, reasonText } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
 import {
@@ -85,6 +86,7 @@ import {
   BRANCH_LABEL,
   BRANCH_TITLE,
   BYTES_MOVED_CODES, // S12-P4A
+  refusalsAfterCheck, // S12-P22B
   BYTES_MOVED_NEXT, // S12-P4A
   fixMessage, // S12-P4A
   smallerQuestion, // S12-P4A
@@ -151,7 +153,7 @@ import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SourceEditor } from "./SourceEditor";
 import { PreviewReceiptCard } from "./WritePathA"; // S10-A1 (F7-19)
-import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // S5-A1 · `Prepare experiment` (experiments.prepare → 04 Verify)
 import { experimentsApi } from "../api/experimentsClient";
@@ -424,7 +426,7 @@ export function RefineCandidate() {
       client.setQueryData(refineKeys.validation(actor, workspaceKey, record.validation_id), heldCopy(record));
       setCheckByDraft((prev) => ({ ...prev, [draft.draft_id]: record.validation_id }));
       setSelectedGate(null);
-      clearRefusal("authoring.validate");
+      setRefusals(refusalsAfterCheck); // S12-P22B (F43)
       if (sessionDraft) void workspace.refetchSnapshot();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
@@ -1227,6 +1229,7 @@ export function RefineCandidate() {
 
   /* ---------------------------------------------------------- conversation */
   const entries = conversationEntries(projection);
+  const failure = projection.lastFailure; // S12-P22B (F39)
   const receiptEntries = projection.receipts;
   const checkpointCard = draft ? (
     <Card
@@ -1452,6 +1455,34 @@ export function RefineCandidate() {
             </div>
           );
         }
+        if (entry.kind === "recover" && entry.recover === "FAILED" && failure && !providerOwnsFailure(snapshot?.axes.provider, failure.payload) /* S12-P22B (F39): the provider card draws its own */) {
+          return (
+            <div key="recover" className="an-msg" data-recover="failed">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip red">{failureLabel(failure.payload.code)}</span>
+              </div>
+              <div className="txt">{failure.payload.message_safe}</div>
+              <span className="mono an-note">
+                what ran · the tool receipts already persisted · what did not · the model turn · nothing rerun
+                {failure.payload.retry_after_seconds !== null ? ` · retry after ${failure.payload.retry_after_seconds} s` : ""}
+              </span>
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
+            </div>
+          );
+        }
         return null;
       })}
       {/* S10-A1 (F7-19): the agent's preview.request cards of this draft, from the conversation (the status at request; the list says which one is current). */}
@@ -1466,6 +1497,12 @@ export function RefineCandidate() {
             <PreviewReceiptCard card={item.card} current={item.card.kind === "PREVIEW_RECEIPT" && item.card.preview_id === facts.currentId} running={item.card.kind === "PREVIEW_RECEIPT" && item.card.preview_id === facts.runningId} />
           </div>
         ))}
+      {conversation.actionRefusal ? ( // S12-P22: a refused Stop or Pause is drawn here too
+        <div className="an-banner" role="alert">
+          <span className="an-chip red">{conversation.actionRefusal.state}</span>
+          <span>{conversation.actionRefusal.message}</span>
+        </div>
+      ) : null}
       {receiptEntries.map((item) => (
         <div key={item.key} className="an-msg" data-entry="receipt">
           <div className="who">

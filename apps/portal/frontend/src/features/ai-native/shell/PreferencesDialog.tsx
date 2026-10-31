@@ -63,7 +63,7 @@ function EnumField<T extends string>({ label, value, options, onChange }: { labe
   );
 }
 
-function outcomeLine(outcome: PreferencesSaveOutcome): { tone: "ok" | "alert"; text: string } {
+function outcomeLine(outcome: PreferencesSaveOutcome, overLimit: { fieldPath: string; limit: number } | null): { tone: "ok" | "alert"; text: string } {
   if (outcome.kind === "saved") return { tone: "ok", text: `saved · revision ${outcome.preferences.seq}${outcome.replayed ? " · replayed (the same save was already stored)" : ""}` };
   if (outcome.kind === "conflict") {
     return {
@@ -73,8 +73,13 @@ function outcomeLine(outcome: PreferencesSaveOutcome): { tone: "ok" | "alert"; t
   }
   /* S12-P20: nothing was admitted before and no switch was asked: the provider panel's sentence does not fit a save. */
   if (outcome.refusal.code === "PROVIDER_PROFILE_NOT_ADMITTED") return { tone: "alert", text: "PROVIDER_PROFILE_NOT_ADMITTED · this model profile is not admitted for you in this workspace · nothing was saved" };
-  const where = outcome.fieldPath ? ` · ${outcome.fieldPath}${outcome.limit !== null ? ` · today's limit ${outcome.limit}` : ""}` : "";
-  return { tone: "alert", text: `${outcome.refusal.code ?? "refused"} · ${outcome.refusal.message}${where}` };
+  /* S12-P22B (QF-BE-12): the 400 above a schema ceiling names no field, so the field and limit are the ones this form read; the 422 names its own. */
+  const fieldPath = outcome.fieldPath ?? (outcome.refusal.code === "AI_NATIVE_PREFERENCES_INVALID" ? overLimit?.fieldPath ?? null : null);
+  const limit = outcome.fieldPath ? outcome.limit : overLimit?.limit ?? null;
+  const where = fieldPath ? ` · ${fieldPath}${limit !== null ? ` · today's limit ${limit}` : ""}` : "";
+  /* The refusal copy of these codes already opens with the code. */
+  const code = outcome.refusal.code ?? "refused";
+  return { tone: "alert", text: `${outcome.refusal.message.startsWith(code) ? outcome.refusal.message : `${code} · ${outcome.refusal.message}`}${where}` };
 }
 
 export function PreferencesDialog({ onClose }: { onClose: () => void }) {
@@ -138,7 +143,7 @@ export function PreferencesDialog({ onClose }: { onClose: () => void }) {
   } else if (preferences === null || draft === null) {
     body = <StateNotice title="Preferences" state={researchState({ kind: "in-flight", hasAcceptedResponse: false })} />;
   } else {
-    const line = outcome ? outcomeLine(outcome) : null;
+    const line = outcome ? outcomeLine(outcome, overLimitOf(budgetText, preferences.budget_limits)) : null;
     body = (
       <form
         aria-label="Preferences"
@@ -246,7 +251,8 @@ function BudgetInput({ field, text, limit, effective, clamped, onChange }: { fie
       <label className="k" style={{ width: 150 }} htmlFor={id}>
         {field}
       </label>
-      <input id={id} type="number" className="mono" min={1} max={limit} step={1} placeholder="not set" value={text} onChange={(event) => onChange(event.target.value)} />
+      {/* S12-P22B (QF-BE-12): no `max`: the browser would stop the submit, and the limit is the server's to refuse (the note shows it). */}
+      <input id={id} type="number" className="mono" min={1} step={1} placeholder="not set" value={text} onChange={(event) => onChange(event.target.value)} />
       <span className="mono an-note">
         limit {limit} · in use {effective ?? "not set"}
         {clamped ? " · clamped to today's limit" : ""}
@@ -261,6 +267,12 @@ function budgetTextOf(values: AiNativeUserPreferenceValues): Record<BudgetField,
 
 function budgetValuesOf(text: Record<BudgetField, string>): AiNativeUserPreferenceValues["budget_defaults"] {
   return Object.fromEntries(BUDGET_FIELDS.map((field) => [field, text[field].trim() === "" ? null : Number(text[field])])) as AiNativeUserPreferenceValues["budget_defaults"];
+}
+
+/** S12-P22B (QF-BE-12): the first value above the limit the form read, spelled as the 422 spells it; null when none is. */
+function overLimitOf(text: Record<BudgetField, string>, limits: AiNativeUserPreferences["budget_limits"]): { fieldPath: string; limit: number } | null {
+  const field = BUDGET_FIELDS.find((name) => text[name].trim() !== "" && Number(text[name]) > limits[name]);
+  return field ? { fieldPath: `budget_defaults.${field}`, limit: limits[field] } : null;
 }
 
 /** A local check only for the shape (a whole number ≥ 1); the limit itself is the server's (422 names it). */

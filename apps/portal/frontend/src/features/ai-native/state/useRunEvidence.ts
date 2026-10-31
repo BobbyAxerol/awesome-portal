@@ -16,7 +16,11 @@
  *    S12-P7 (DX-335, walk-through #28): an AI Native run's protocol
  *    `three_window_decay` publishes `requested_spec.windows.{is,oos,holdout}`
  *    instead of `walk_forward`, read here by `fixedWindowsOf` (the Research
- *    helper stays as it is).
+ *    helper stays as it is); S12-P24 (QF-05-12): its pins, read by `pinsOf`.
+ *
+ * S12-P24 (QF-05-12): one read more, the Hub's EQUITY_OOS series, for its
+ * `source_sample` only (how the series was sampled, as the source says); the
+ * points are never used here.
  *
  * Why not the hooks themselves: `useEvidence` needs a run id at mount and
  * keeps its copy in component state, and `useRunIdentity` caches in a module
@@ -34,9 +38,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   evidenceApi,
   NOT_MODIFIED as EVIDENCE_NOT_MODIFIED,
+  seriesMatchesHub, // S12-P24
   type CurrentSourceEvidence,
   type CurrentSourceNotApplicable,
   type EvidenceHub,
+  type EvidenceSeries, // S12-P24
 } from "../../../research/evidenceClient";
 import { progressApi, type RunRequestedSpec } from "../../../research/progressClient";
 import { walkForwardOf, type WalkForwardWindow } from "../../../research/retainedLane";
@@ -64,6 +70,24 @@ export interface FixedWindow {
 /** The walk-forward fields plus the fixed IS / OOS / holdout windows, when the requested spec publishes all three. */
 export interface RunWindow extends WalkForwardWindow {
   fixed: { is: FixedWindow; oos: FixedWindow; holdout: FixedWindow } | null;
+  /** S12-P24 (QF-05-12): the pins the run was admitted with. */
+  pins: RunPin[];
+}
+
+/** S12-P24 (QF-05-12): one `kind: "pin"` entry of `requested_spec.parameter_space_overrides`, its value as published. */
+export interface RunPin {
+  name: string;
+  value: string;
+}
+
+/** S12-P24: the pins of the admitted requested spec, in the order it publishes them (a plan's pins become these at compile); a sweep is not a pin. */
+export function pinsOf(requested: RunRequestedSpec | null): RunPin[] {
+  const spec = (requested?.requested_spec ?? null) as Record<string, unknown> | null;
+  const overrides = Array.isArray(spec?.parameter_space_overrides) ? (spec.parameter_space_overrides as Record<string, unknown>[]) : [];
+  return overrides.flatMap((entry) => {
+    const { kind, name, value } = entry;
+    return kind === "pin" && typeof name === "string" && (typeof value === "string" || typeof value === "number") ? [{ name, value: String(value) }] : [];
+  });
 }
 
 /** `requested_spec.windows.{is,oos,holdout}.{start,end_exclusive}` as published, or null when any part is missing. */
@@ -83,10 +107,14 @@ export function fixedWindowsOf(requested: RunRequestedSpec | null): RunWindow["f
 }
 // end S12-P7
 
+/** S12-P24 (QF-05-12): the EQUITY_OOS series as far as this screen reads it, or that it answered at another revision than the Hub. */
+export type SeriesSampleRead = { kind: "sample"; sample: EvidenceSeries["source_sample"] | null } | { kind: "other-revision" };
+
 export interface RunEvidenceReads {
   hub: ReadSlot<EvidenceHub>;
   currentSource: ReadSlot<CurrentSourceRead>;
   window: ReadSlot<RunWindow>; // S12-P7 (DX-335): walk-forward fields plus the fixed windows
+  equitySample: ReadSlot<SeriesSampleRead>; // S12-P24
 }
 
 function slot<T>(enabled: boolean, query: { data?: T; error: unknown; isPending: boolean }): ReadSlot<T> {
@@ -103,8 +131,10 @@ export function useRunEvidence(input: {
   workspaceId: string | null;
   runId: string | null;
   lane: ReadLane;
+  /** S12-P24 (QF-05-12): the readout card draws sampling; with the readout off nothing asks for the series. */
+  readSample: boolean;
 }): RunEvidenceReads {
-  const { actor, workspaceKey, runId, lane } = input;
+  const { actor, workspaceKey, runId, lane, readSample } = input;
   const workspaceId = input.workspaceId ?? undefined;
   const client = useQueryClient();
   const run = runId ?? "@none";
@@ -152,7 +182,22 @@ export function useRunEvidence(input: {
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }): Promise<RunWindow> => {
       const requested: RunRequestedSpec = await progressApi.requestedSpec(runId as string, workspaceId, signal);
-      return { ...walkForwardOf(requested), fixed: fixedWindowsOf(requested) }; // S12-P7 (DX-335)
+      return { ...walkForwardOf(requested), fixed: fixedWindowsOf(requested), pins: pinsOf(requested) }; // S12-P7 (DX-335); S12-P24: pins
+    },
+  });
+
+  // S12-P24 (QF-05-12): asked only when the Hub says the series exists; a read per Hub revision, never polled.
+  const heldHub = hubQuery.data ?? null;
+  const equityOffered = readSample && lane === "HISTORICAL" && heldHub?.series.find((link) => link.kind === "EQUITY_OOS")?.availability.state === "AVAILABLE";
+  const sampleQuery = useQuery({
+    queryKey: [...aiNativeKeys.research(actor, workspaceKey, "equity-sample", run), heldHub?.revision ?? "@none"],
+    enabled: heldHub !== null && equityOffered,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<SeriesSampleRead> => {
+      const answer = await evidenceApi.series(runId as string, "EQUITY_OOS", { workspaceId, signal });
+      if (answer === EVIDENCE_NOT_MODIFIED) throw new Error("The series read answered 304 without a validator.");
+      return seriesMatchesHub(heldHub as EvidenceHub, answer) ? { kind: "sample", sample: answer.source_sample ?? null } : { kind: "other-revision" };
     },
   });
 
@@ -160,5 +205,6 @@ export function useRunEvidence(input: {
     hub: slot(runId !== null, hubQuery),
     currentSource: slot(currentEnabled, currentQuery),
     window: slot(runId !== null, specQuery),
+    equitySample: slot(heldHub !== null && equityOffered, sampleQuery),
   };
 }

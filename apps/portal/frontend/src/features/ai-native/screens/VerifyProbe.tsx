@@ -78,7 +78,7 @@ import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import { buildScene, withCursor } from "../chart/scene";
 import { NAVIGATION_TARGETS, type NewRunBinding, type RefineEntryState, type VerifyEntryState } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
-import { AbsentAction, ActionRow, actionState, blocked, reasonWords, type ActionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionButton, ActionRow, actionState, blocked, reasonWords, type ActionState, type RowControl } from "../shell/ActionButton";
 // S12-P4A
 import { reasonKindOf, type DisabledKind } from "../state/disabledReason";
 import { navigationState, useResolveNavigation } from "../state/navigation";
@@ -87,9 +87,10 @@ import { COUNTER_DOES, COUNTER_NOT_OFFERED, useCounterexamples } from "../state/
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
-import { ProviderContext } from "../shell/ProviderPanel";
+import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P22B: RecoverRetry
 // end S8-A1
-import { reasonText, usageLine } from "../state/axes";
+import { providerOwnsFailure } from "../state/provider"; // S12-P22B
+import { failureLabel, reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
 import { isTransit, useAuthoringSources, useIntentKeys } from "../state/drafts";
@@ -266,7 +267,7 @@ import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
 import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
-import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, RETRY_ABSENT, retryBlockedReason, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
 import { pageDriver, RUNNER_BACKEND_COPY, RUNNER_FALLBACK_COPY, runnerChips, runnerLastStepLine, useRunnerStatus } from "../state/verifyRunner"; // S12-P4B (QF-04-14)
@@ -1820,6 +1821,7 @@ export function VerifyProbe() {
 
   /* ---------------------------------------------------------- conversation */
   const entries = conversationEntries(projection);
+  const failure = projection.lastFailure; // S12-P22B (F39)
   /* S5-A1 F2 #1: `allowance refunded` only when the server's allowance shows it (fewer counted than this experiment's approvals in the session). */
   const sessionApprovals = sessionId ? detail?.approvals.filter((item) => item.session_id === sessionId).length ?? 0 : 0;
   const refunded = view === "expired" && command !== null && expiredUnsent(command) && allowance !== null && allowance.used < sessionApprovals;
@@ -2271,8 +2273,42 @@ export function VerifyProbe() {
             </div>
           );
         }
+        if (item.kind === "recover" && item.recover === "FAILED" && failure && !providerOwnsFailure(snapshot?.axes.provider, failure.payload) /* S12-P22B (F39): the provider card draws its own */) {
+          return (
+            <div key="recover" className="an-msg" data-recover="failed">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip red">{failureLabel(failure.payload.code)}</span>
+              </div>
+              <div className="txt">{failure.payload.message_safe}</div>
+              <span className="mono an-note">
+                what ran · the tool receipts already persisted · what did not · the model turn · nothing rerun
+                {failure.payload.retry_after_seconds !== null ? ` · retry after ${failure.payload.retry_after_seconds} s` : ""}
+              </span>
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
+            </div>
+          );
+        }
         return null;
       })}
+      {conversation.actionRefusal ? ( // S12-P22: a refused Stop or Pause is drawn here too
+        <div className="an-banner" role="alert">
+          <span className="an-chip red">{conversation.actionRefusal.state}</span>
+          <span>{conversation.actionRefusal.message}</span>
+        </div>
+      ) : null}
       {projection.receipts.map((item) => (
         <div key={item.key} className="an-msg" data-entry="receipt">
           <div className="who">

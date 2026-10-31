@@ -25,7 +25,7 @@ import { AiNativeModule } from "../AiNativeModule";
 import type { AiNativeEvent } from "../api/types";
 import { refinePath } from "../routes";
 import { NOT_OFFERED } from "../state/drafts";
-import { BYTES_MOVED_NEXT, fixMessage, smallerQuestion, VERSION_CONFLICT_NEXT } from "../state/refine";
+import { BYTES_MOVED_NEXT, fixMessage, refusalsAfterCheck, smallerQuestion, VERSION_CONFLICT_NEXT, type RefineRefusal } from "../state/refine";
 import { ALIGN_LABEL, SMALLER_LABEL } from "../screens/RefineCandidate";
 import {
   barsPage,
@@ -340,6 +340,41 @@ describe("S12-P4A · 03 recover and register refusals", () => {
       fireEvent.click(within(next).getByRole("button", { name: "Check again" }));
     });
     await waitFor(() => expect(validations).toBe(2));
+    /* S12-P22B (F43): the check the refusal asked for ran on the head, so the refusal is over. */
+    await waitFor(() => expect(document.querySelector("[data-refusal-action='alpha.register_draft']")).toBeNull());
+    expect(document.querySelector("[data-refine-refusal]")).toBeNull();
+  });
+
+  it("S12-P22B F43 a Check again the server refused leaves the register refusal on screen", async () => {
+    const state = baseServer();
+    let validations = 0;
+    await openRefine(state, (url, method, body) => {
+      if (url === `${API}/authoring/validations` && method === "POST") {
+        validations += 1;
+        if (validations === 2) return json(503, { error: { code: "AUTHORING_UNAVAILABLE", message: "The check did not run." }, request_id: "r9" });
+      }
+      return (
+        validateAs(state, "PASS")(url, method, body) ??
+        (url === `${API}/authoring/registrations` && method === "POST" ? json(409, { error: { code: "REGISTRATION_ACK_MISMATCH", message: "The reviewed bytes are not the checked bytes." }, request_id: "r8" }) : undefined)
+      );
+    });
+    await runCheck(state, "PASS");
+    await waitFor(() => expect(cta().textContent).toBe("Review registration"));
+    fireEvent.click(cta());
+    fireEvent.click(await screen.findByRole("button", { name: "Register DRAFT" }));
+    const next = await found("[data-next-action='bytes-moved']");
+    await act(async () => {
+      fireEvent.click(within(next).getByRole("button", { name: "Check again" }));
+    });
+    await found("[data-refusal-action='authoring.validate']");
+    expect(document.querySelector("[data-refusal-action='alpha.register_draft']")).not.toBeNull();
+  });
+
+  it("S12-P22B F43 a Check ends its own refusal and a register refused on moved bytes, nothing else", () => {
+    const refusal = (action: string, code: string, native: string | null = null) => ({ action, code, details: native ? { native_code: native } : null }) as unknown as RefineRefusal;
+    const kept = [refusal("alpha.register_draft", "REGISTRATION_UPSTREAM_REFUSED", "RESEARCH_ALPHA_IMPORT_VERSION_CONFLICT"), refusal("drafts.create", "AI_NATIVE_DRAFTS_NOT_ENABLED")];
+    expect(refusalsAfterCheck([refusal("authoring.validate", "AUTHORING_UNAVAILABLE"), refusal("alpha.register_draft", "REGISTRATION_ACK_MISMATCH"), ...kept])).toEqual(kept);
+    expect(refusalsAfterCheck([refusal("alpha.register_draft", "REGISTRATION_UPSTREAM_REFUSED", "RESEARCH_ALPHA_IMPORT_DIGEST_MISMATCH")])).toEqual([]);
   });
 
   it("QF-03-04 with no alpha.register_draft row, Review registration is disabled with the NOT_ENABLED reason", async () => {

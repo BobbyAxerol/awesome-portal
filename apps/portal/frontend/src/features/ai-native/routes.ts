@@ -102,6 +102,11 @@ export interface NextBranchEntryState {
 }
 // end S7-A1
 
+/** S12-P24 (QF-01-07): the draft a Start entry of 01 created or picked; 02 opens on it. History state, never in the URL. */
+export interface WriteEntryState {
+  start_draft_id: string;
+}
+
 /** 00 opened on its capability card (01's route chip links here). */
 export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
 

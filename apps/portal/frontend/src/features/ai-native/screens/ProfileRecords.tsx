@@ -108,7 +108,13 @@ function scopeText(scope: AiNativeObservation["scope"]): string {
 
 export function ObservationCard({ record, actions }: { record: AiNativeObservation; actions?: RecordActions }) {
   return (
-    <div className="an-acard" data-record={record.record_id} data-record-kind="OBSERVATION">
+    <div
+      className="an-acard"
+      data-record={record.record_id}
+      data-record-kind="OBSERVATION"
+      aria-current={actions?.focusedRecord === record.record_id ? "true" : undefined}
+      data-focused={actions?.focusedRecord === record.record_id ? "" : undefined}
+    >
       <div className="ah">
         <span className="an-chip green">Evidence finding</span>
         <span className="t mono">{record.record_id}</span>
@@ -129,6 +135,19 @@ export function ObservationCard({ record, actions }: { record: AiNativeObservati
         <Kv k="method" v={record.method ?? "no method stated"} absent={record.method === null} width={104} />
         <Kv k="scope" v={scopeText(record.scope)} width={104} />
         <Kv k="run" v={record.run_id ?? "no run cited"} absent={record.run_id === null} width={104} />
+        {/* S12-P24 (QF-05-13): the finding opens the run it cites; only where the caller reads a run (05). */}
+        {actions?.onOpenSource && record.run_id ? (
+          <button
+            type="button"
+            className="an-btn quiet mono an-drawer-link"
+            aria-label={`open source of ${record.record_id}`}
+            title={`${record.record_id} · cites ${record.run_id} · opens the Evidence Hub of that run · Back returns here with this finding marked`}
+            onClick={() => actions.onOpenSource?.(record.record_id, record.run_id as string)}
+            data-record-source={record.record_id}
+          >
+            open ›
+          </button>
+        ) : null}
         <Refs refs={record.refs} />
         <Kv k="author" v={`${record.author.source} · ${timestampText(record.created_at_utc_ms)}`} width={104} />
         {/* S7-A2 */}
@@ -259,6 +278,9 @@ export interface RecordActions {
   onReviewDecision?: (decisionId: string) => void;
   /** Extra decision controls a screen adds (06: Accept / Reject); 05 passes none. */
   decisionActions?: (record: AiNativeDecision) => ReactNode;
+  /** S12-P24 (QF-05-13): an observation opens the run it cites (05 only); `focusedRecord` is the one a Back returned to. */
+  onOpenSource?: (recordId: string, runId: string) => void;
+  focusedRecord?: string | null;
 }
 
 function effectsText(effects: AiNativeDecisionProposedEffects): string {

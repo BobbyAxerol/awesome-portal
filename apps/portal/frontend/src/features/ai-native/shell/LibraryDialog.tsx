@@ -9,19 +9,29 @@
  * worked on (02 Write for studies and drafts, 03 Refine for a draft, Alpha
  * Import). Every link goes through the module's allowlisted route builders.
  *
- * What this never does: list a library the server does not publish, pick a
- * ref for the reader, or read anything.
+ * S12-P22B (QF-01-05): the alphas section also pins. It reads the registered
+ * alphas (`GET authoring/sources`) while the dialog is open, one row per
+ * alpha, with `Pin to session` or `Unpin` (`context.update` at the snapshot's
+ * revision). A row changes only when the snapshot read says so.
+ *
+ * What this never does: list a library the server does not publish, or pick a
+ * ref for the reader.
  */
 
-import { useId, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { ContextRef } from "../api/types";
-import { HELPER_NOT_COMPUTED } from "../state/drafts";
+import { HELPER_NOT_COMPUTED, useAuthoringSources } from "../state/drafts";
 import { resolveNavigationTarget, type NavigationTargetKey } from "../routes";
 import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
 import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
+import { findAffordance } from "../api/actionDispatcher"; // S12-P22B
+import { probeSources } from "../state/verify"; // S12-P22B
 import { useOptionalWorkspace } from "../state/WorkspaceStore"; // S12-P4A
+import { ActionButton } from "./ActionButton"; // S12-P22B
 import { Drawer, DrawerSection } from "./Drawer";
+import { StateNotice } from "./StateNotice"; // S12-P22B
 
 export const LIBRARY_DIALOG = "Indicators, helpers and alphas";
 export const LIBRARY_NOT_PUBLISHED = "portal library · NOT_PUBLISHED · no library read exists for AI Native";
@@ -142,6 +152,79 @@ function refsOf(pins: readonly ContextRef[], kinds: readonly ContextRef["ref_kin
   return pins.filter((pin) => kinds.includes(pin.ref_kind));
 }
 
+/** S12-P22B (QF-01-05): the session's alpha pins and the registered alphas, each with its pin control. */
+function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId: string | null }) {
+  const workspace = useOptionalWorkspace();
+  const snapshot = workspace?.snapshot ?? null;
+  const sources = useAuthoringSources(workspace?.actor ?? "", workspace?.workspaceKey ?? "", workspace !== null && sessionId !== null);
+  const [pending, setPending] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const body = sources.data?.body ?? null;
+  const pinned = refsOf(pins, ["ALPHA", "ALPHA_VERSION"]);
+  const registered = useMemo(() => [...new Set(probeSources(body).map((row) => row.alphaId))], [body]);
+  const rows: ContextRef[] = [...pinned, ...registered.filter((alphaId) => !pinned.some((pin) => pin.ref_kind === "ALPHA" && pin.ref === alphaId)).map((alphaId) => ({ ref_kind: "ALPHA" as const, ref: alphaId }))];
+  const affordance = snapshot ? findAffordance(snapshot.available_actions, "context.update") : null;
+  const write = async (patch: { pin: ContextRef[] } | { unpin: ContextRef[] }) => {
+    if (workspace === null || sessionId === null || snapshot === null || pending) return;
+    setRefusal(null);
+    setPending(true);
+    try {
+      const outcome = await workspace.dispatcher.dispatch(affordance, { action_id: "context.update", sessionId, ...patch });
+      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+      if (outcome.kind === "ok") {
+        void workspace.refetchSnapshot();
+        return;
+      }
+      setRefusal(`context not changed · ${outcome.kind === "refused" || outcome.kind === "conflict" ? outcome.refusal.message : "context.update is not offered here"}`);
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <>
+      {rows.map((ref) => {
+        const isPinned = pinned.includes(ref);
+        const label = isPinned ? "Unpin" : "Pin to session";
+        return (
+          <div key={`${ref.ref_kind}:${ref.ref}`} className="an-kv" data-library-alpha={ref.ref} data-library-ref={ref.ref_kind}>
+            <span className="k mono" style={{ width: 96 }}>
+              {ref.ref_kind.toLowerCase()}
+            </span>
+            <span className="v mono">{ref.ref}</span>
+            <ActionButton
+              affordance={affordance}
+              label={label}
+              reasonLabel={`${label} ${ref.ref}`}
+              absentReason="context.update not offered in this session"
+              does={`context.update · ${isPinned ? "unpins" : "pins"} ${ref.ref_kind} ${ref.ref} · the next turn ${isPinned ? "no longer reads it" : "reads it"} · nothing runs`}
+              variant="quiet"
+              pending={pending}
+              onClick={() => void write(isPinned ? { unpin: [{ ref_kind: ref.ref_kind, ref: ref.ref }] } : { pin: [ref] })}
+            />
+          </div>
+        );
+      })}
+      {pinned.length === 0 ? <div className="mono an-absent">no alpha pinned in this session</div> : null}
+      {sessionId === null ? (
+        <div className="mono an-absent">no session yet · a pin belongs to a session</div>
+      ) : (
+        <div data-library-registered>
+          {sources.error ? <StateNotice title="Registered alphas" state={aiNativeRefusalState(toAiNativeRefusal(sources.error))} /> : null}
+          {!sources.error && body === null ? <span className="mono an-note">reading the registered alphas…</span> : null}
+          {body?.registered.availability === "UNAVAILABLE" ? <span className="mono an-absent">registered alphas · {body.registered.absence?.code ?? "UNAVAILABLE"}</span> : null}
+          {body?.registered.availability === "AVAILABLE" && body.registered.entries.length === 0 ? <span className="mono an-absent">no registered alpha yet · register one on 03</span> : null}
+          {body?.registered.next_cursor ? <span className="mono an-note">first page · {body.registered.entries.length} of {body.registered.total ?? "a total not published"} registered versions</span> : null}
+        </div>
+      )}
+      {refusal ? (
+        <span className="an-reason mono" role="alert" data-library-pin-refusal>
+          {refusal}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /** The toolbar button and its dialog. */
 export function LibraryButton({
   label,
@@ -160,7 +243,6 @@ export function LibraryButton({
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const alphas = refsOf(pins, ["ALPHA", "ALPHA_VERSION"]);
   const drafts = refsOf(pins, ["DRAFT"]);
   const runs = refsOf(pins, ["RUN"]);
   const line = (pin: ContextRef) => (
@@ -184,7 +266,7 @@ export function LibraryButton({
       {open ? (
         <Drawer label={LIBRARY_DIALOG} title={LIBRARY_DIALOG} onClose={() => setOpen(false)}>
           <DrawerSection title="alphas">
-            {alphas.length > 0 ? alphas.map(line) : <div className="mono an-absent">no alpha pinned in this session</div>}
+            <AlphaPins pins={pins} sessionId={sessionId} />
             <OpenFocusButton label="Open Alpha Import" target="alpha_import" sessionRef={null} does="opens Alpha Import · nothing is carried" />
           </DrawerSection>
           <DrawerSection title="drafts">

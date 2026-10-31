@@ -40,6 +40,7 @@ import type {
   ReadLane,
 } from "../api/types";
 import type { SessionSnapshot } from "../api/types"; // S11-C4 (BR-34, F5-30)
+import type { NewRunBinding } from "../routes"; // S12-P24 (QF-05-16)
 import type { ConversationProjection, EvidenceEntry, ReceiptEntry } from "./conversation";
 import { currentSourceRows, HUB_CELLS, hubRows, type ResultRow } from "./researchEvidence";
 import type { CurrentSourceRead, ReadSlot } from "./useRunEvidence";
@@ -260,6 +261,25 @@ export function mergeReadiness(view: EvidenceView, read: LaneRead): EvidenceView
   if (!upgrade) return view;
   return { ...view, readiness: read.readiness, code: read.code, laneState: null, revision: read.revision ?? view.revision };
 }
+
+// S12-P24 (QF-05-16, F33)
+export const NO_BINDING = "no alpha version to bind";
+export const BINDING_READING = "reading the alpha version of this run from the Evidence Hub";
+
+/**
+ * The alpha and version New Run binds to (`?alpha=&av=`): the Hub's `core.run_identity.binding` of the run this
+ * screen reads, both opaque, or why there is none. A run the Hub binds to nothing never opens New Run empty.
+ */
+export function newRunBindingOf(slot: ReadSlot<EvidenceHub>): { binding: NewRunBinding | null; reason: string | null } {
+  if (slot.state === "idle" || slot.state === "loading") return { binding: null, reason: BINDING_READING };
+  if (slot.state === "refused") return { binding: null, reason: `${NO_BINDING} · Evidence Hub not readable · ${slot.refusal.message}` };
+  const published = slot.value.core.run_identity?.binding ?? null;
+  if (published === null) return { binding: null, reason: `${NO_BINDING} · run_identity not published by this Hub` };
+  const { alpha_id, alpha_version_id, availability } = published;
+  if (availability.state === "AVAILABLE" && alpha_id && alpha_version_id) return { binding: { alpha_id, alpha_version_id }, reason: null };
+  return { binding: null, reason: `${NO_BINDING} · ${availability.reason_code ?? availability.state}` };
+}
+// end S12-P24
 
 /** The dock's `QuantBT Results` rows for one run and lane (spec 05 §6, §8.4). */
 export function resultRows(input: {

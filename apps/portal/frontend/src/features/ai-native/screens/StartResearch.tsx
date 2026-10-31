@@ -14,8 +14,10 @@
  *                the input and offers `Retry turn`, a new attempt of the same
  *                agent turn (DX-30); a dropped stream shows a reconnect banner
  *                with its cursor;
- *  - `template` is ANX-04 (drafts): the card is drawn with its typed reason,
- *                not hidden.
+ *  - `template` is ANX-04 (drafts). S12-P24 (QF-01-07): the Start entries are
+ *                `drafts.create` on the click and open 02 on that draft;
+ *                `Open existing alpha` is a picker on this screen
+ *                (`state/startDraft.ts`).
  *
  * Every chip belongs to one axis (01_IA §17.5); every number and id is mono;
  * a missing value is a typed absence (`UNBOUND`, `NOT_CHECKED`,
@@ -51,7 +53,7 @@ import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S12-P4A
 import { aiNativeApi, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClient";
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
-import type { ContextRef, UsageSummary, UsageSummaryLine } from "../api/types";
+import type { AiNativeDraftOriginRequest, ContextRef, UsageSummary, UsageSummaryLine } from "../api/types"; // S12-P24: AiNativeDraftOriginRequest
 import { AiNativeShell, useExpandClose } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, reasonWords, type RowControl } from "../shell/ActionButton";
 import { reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
@@ -101,16 +103,21 @@ import type { ActionId } from "../api/types";
 import { experimentsApi } from "../api/experimentsClient";
 import { type VerifyEntryState } from "../routes";
 import { COUNTER_DOES, useCounterexamples } from "../state/counterexamples";
-import { isTransit, useIntentKeys } from "../state/drafts";
+import { draftPickHead, draftPickIds, isTransit, lockedByRegistration, NOT_OFFERED, TEMPLATE_ID, useAuthoringSources, useIntentKeys } from "../state/drafts"; // S12-P24: the Start entries and picker
+import { BLANK_FILE, OPEN_EXISTING, START_BLANK, START_TEMPLATE, USE_TEMPLATE, useStartDraft, type StartDraft } from "../state/startDraft"; // S12-P24
+import { COLD_TITLES } from "../state/writeIndicator"; // S12-P24
 import { probeQuestion } from "../state/verify";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // end S11-F2
 
-/* S11-A1 (sweep): drafts exist (02 Write cold entry, `drafts.create` under its server affordance); 01's draft controls open 02 there.
+/* S11-A1 (sweep): drafts exist (02 Write cold entry, `drafts.create` under its server affordance).
    `DRAFTS_REASON` stays exported for older imports only; no control on 01 shows it. */
 export const DRAFTS_REASON = "drafts are created on 02 Write · drafts.create";
-/** What each 01 draft control does (it opens 02 Write; the create itself is 02's server-gated action). */
-export const OPEN_WRITE_DOES = "opens 02 Write · Blank study, Start from template, Pick a source and Import source are drafts.create there · nothing is created here";
+/** S12-P24 (QF-01-07): what the Start entries do: the click is `drafts.create`, 02 opens on that draft. */
+export const START_DOES = {
+  template: `drafts.create · ${COLD_TITLES.template} · opens 02 Write on it`,
+  blank: `drafts.create · ${COLD_TITLES.blank} · opens 02 Write on it`,
+} as const;
 /** Range bar presets; a pick pins a RANGE ref through `context.update` (DX-32). No bar is read. */
 const RANGES = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"] as const;
 /** DX-40: the presets' inline reason until a DATASET ref is bound. */
@@ -153,6 +160,11 @@ export const ATTACHABLE_KINDS: readonly ContextRef["ref_kind"][] = ["RUN", "DATA
 export const ATTACH_FILES_NOT_ENABLED = "files · NOT_ENABLED · refs only";
 /** DX-52: `Retry turn` when the snapshot offers no `turns.retry` (yet). */
 export const RETRY_ABSENT = "the session has not offered a retry for this turn yet";
+/** S12-P22B (F39): why `Retry turn` stays disabled on a failed turn although the session may offer it, or null (one wording on every screen). */
+export function retryBlockedReason(retryTurnId: string | null, failure: { payload: { retryable: boolean } } | null): string | null {
+  if (retryTurnId === null) return "the turn to retry is not named in this view · reload the session";
+  return failure && !failure.payload.retryable ? "the provider marked this turn as not retryable" : null;
+}
 
 function time(at: number | null): string | null {
   return at === null ? null : iso(at).slice(11);
@@ -180,6 +192,85 @@ export const START_DOCK_OPENS = {
   run: "opens 04 Verify on this session · Run with QuantBT approves a plan there",
 } as const;
 
+// S12-P24 (QF-01-07)
+const TEMPLATE_ORIGIN: AiNativeDraftOriginRequest = { kind: "TEMPLATE", template_id: TEMPLATE_ID };
+const BLANK_ORIGIN: AiNativeDraftOriginRequest = { kind: "BLANK" };
+
+/** `Open existing alpha`: the workspace's drafts and registered versions (`GET authoring/sources`), as 02's picker lists them. */
+function StartSourcePicker({ start }: { start: StartDraft }) {
+  const { actor, workspaceKey } = useWorkspace();
+  const query = useAuthoringSources(actor, workspaceKey, true);
+  const sources = query.data?.body ?? null;
+  const createState = actionState(start.affordance, NOT_OFFERED.create, start.busy !== null ? LOCAL_DISABLED_REASON.pending : null);
+  return (
+    <div className="an-picker" role="group" aria-label="Source picker" data-source-picker>
+      <div className="an-lbl">{OPEN_EXISTING}</div>
+      {query.error ? (
+        <span className="mono an-reason" role="alert">
+          sources not read · {toAiNativeRefusal(query.error).message}
+        </span>
+      ) : sources === null ? (
+        <span className="mono an-note">reading sources…</span>
+      ) : (
+        <>
+          <div className="an-picker-section" data-picker-section="drafts">
+            <span className="mono an-note">this workspace · drafts</span>
+            {sources.drafts.entries.length === 0 ? <span className="mono an-absent">no workspace draft yet</span> : null}
+            {sources.drafts.entries.map((entry) => (
+              <button
+                key={entry.draft_id}
+                type="button"
+                className="an-btn quiet mono an-picker-row"
+                disabled={start.busy !== null}
+                title={`opens ${entry.draft_id} on 02 Write · nothing is written to the draft`}
+                onClick={() => void start.openDraft(entry)}
+              >
+                <span data-pick-head>{`${draftPickHead(entry)} · ${lockedByRegistration(entry.registration, entry.origin) ? "opens read-only" : "editable"}`}</span>
+                <span className="an-note" data-pick-ids>{` · ${draftPickIds(entry)}`}</span>
+              </button>
+            ))}
+          </div>
+          <div className="an-picker-section" data-picker-section="registered">
+            <span className="mono an-note">registered · read-only · opens a child draft</span>
+            {createState.reason ? (
+              <span className="mono an-reason" data-reason data-reason-kind={createState.kind ?? "NOT_ENABLED"}>
+                opens a child draft · {createState.reason}
+              </span>
+            ) : null}
+            {sources.registered.availability === "UNAVAILABLE" ? (
+              <span className="mono an-absent">{`registered versions not read · ${sources.registered.absence?.code ?? "UNAVAILABLE"}`}</span>
+            ) : sources.registered.entries.length === 0 ? (
+              <span className="mono an-absent">no registered version in this workspace</span>
+            ) : (
+              sources.registered.entries.map((entry, index) => {
+                const versionId = typeof entry.alpha_version_id === "string" ? entry.alpha_version_id : null;
+                const label = [entry.alpha_id, entry.version ?? entry.version_label, entry.lifecycle_state].filter((part): part is string => typeof part === "string").join(" · ");
+                return versionId ? (
+                  <button
+                    key={versionId}
+                    type="button"
+                    className="an-btn quiet mono an-picker-row"
+                    disabled={!createState.enabled}
+                    title={createState.reason ? `opens a child draft · ${createState.reason}` : "opens a child draft · registered bytes stay immutable"}
+                    onClick={() => void start.create({ kind: "REGISTERED_VERSION", alpha_version_id: versionId }, OPEN_EXISTING)}
+                  >
+                    {`${label || versionId} · registered · read-only`}
+                  </button>
+                ) : (
+                  <span key={index} className="mono an-absent">
+                    {`${label || "entry"} · no version id published`}
+                  </span>
+                );
+              })
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+// end S12-P24
+
 export function StartResearch() {
   const workspace = useWorkspace();
   const conversation = useConversation();
@@ -206,6 +297,22 @@ export function StartResearch() {
   useActivityAnnouncement(projection.activity, sessionId, conversation.activityState.state, setLiveText);
   // end S10-A1
   const briefRead = useSessionBrief(workspace.actor, workspace.workspaceKey, sessionId); // S11-F1
+  // S12-P24 (QF-01-07, F32): one hook for the five Start entries, so the card and the dock are one request at a time.
+  const startDraft = useStartDraft();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const startEntry = (label: string, does: string, origin: AiNativeDraftOriginRequest, variant: "accent" | "quiet" | "default" = "default") => (
+    <ActionButton
+      affordance={startDraft.affordance}
+      label={label}
+      reasonLabel={label}
+      absentReason={NOT_OFFERED.create}
+      does={does}
+      variant={variant}
+      pending={startDraft.busy === label}
+      localReason={startDraft.busy !== null && startDraft.busy !== label ? LOCAL_DISABLED_REASON.pending : null}
+      onClick={() => void startDraft.create(origin, label)}
+    />
+  );
   // S12-P7 (DX-335, walk-through #19): the pinned MARKET ref is read once; the header, the source bar and Layers all say this one state.
   const marketRef = pinnedMarketOf(snapshot?.context.pinned_refs);
   const marketQuery = useMarketBinding(workspace.actor, workspace.workspaceKey, marketRef);
@@ -656,11 +763,19 @@ export function StartResearch() {
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 260 }}>
           <span className="an-lbl">Start a draft</span>
-          {/* S11-A1 (sweep): each opens 02 Write, where the create is its server-gated `drafts.create`. */}
-          <OpenFocusButton label="Start from template · SMA regime" target="ai_native_write" sessionRef={sessionId} variant="accent" does={`${OPEN_WRITE_DOES} · template sma-regime-example 1.0.0`} />
-          <OpenFocusButton label="Blank file" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · blank`} />
-          <OpenFocusButton label="Open existing alpha" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · Pick a source lists registered versions and workspace drafts`} />
+          {/* S12-P24 (QF-01-07): the click is the server-gated `drafts.create`; 02 opens on that draft. `Open existing alpha` is a picker here. */}
+          {startEntry(START_TEMPLATE, START_DOES.template, TEMPLATE_ORIGIN, "accent")}
+          {startEntry(BLANK_FILE, START_DOES.blank, BLANK_ORIGIN)}
+          <button type="button" className="an-btn" title={COLD_TITLES.pick} aria-expanded={pickerOpen} onClick={() => setPickerOpen((open) => !open)}>
+            {OPEN_EXISTING}
+          </button>
+          {startDraft.refusal ? (
+            <span className="mono an-reason" role="alert" data-start-draft-refusal>
+              {startDraft.refusal}
+            </span>
+          ) : null}
         </div>
+        {pickerOpen ? <StartSourcePicker start={startDraft} /> : null}
         <div style={{ flex: 1, minWidth: 0 }}>
           <span className="an-lbl">Source</span>
           <div className="mono an-absent" style={{ fontSize: 10.5 }}>
@@ -698,12 +813,7 @@ export function StartResearch() {
     : selection
       ? "Next: ask about the data · Analyze this · start a draft → 02 Write"
       : "Next: ask · pick data to analyse candles · start a draft → 02 Write";
-  const retryLocalReason =
-    conversation.retryTurnId === null
-      ? "the turn to retry is not named in this view · reload the session"
-      : failure && !failure.payload.retryable
-        ? "the provider marked this turn as not retryable"
-        : null;
+  const retryLocalReason = retryBlockedReason(conversation.retryTurnId, failure);
 
   const conversationPanel = (
     <>
@@ -752,7 +862,14 @@ export function StartResearch() {
           </div>
           {/* S11-F1: the card reads the server's brief; after the first turn it stays while the brief is readable (Edit brief writes a revision on the session). */}
           {projection.turns.length === 0 || briefRead.brief !== null ? (
-            <BriefCard dataLabel={dataLabel} sessionId={sessionId} read={briefRead} announce={setLiveText} Row={Kv} />
+            <BriefCard
+              dataLabel={dataLabel}
+              sessionId={sessionId}
+              read={briefRead}
+              announce={setLiveText}
+              Row={Kv}
+              draftEntries={{ template: startEntry(USE_TEMPLATE, START_DOES.template, TEMPLATE_ORIGIN, "accent"), blank: startEntry(START_BLANK, START_DOES.blank, BLANK_ORIGIN, "quiet") }}
+            />
           ) : null}
         </div>
       )}

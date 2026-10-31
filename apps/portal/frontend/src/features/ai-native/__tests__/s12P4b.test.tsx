@@ -710,7 +710,56 @@ describe("S12-P4B · user preferences (QF-BE-12)", () => {
     expect((dialog.querySelector('[data-budget-field="analysis_cpu_ms"]') as HTMLElement).textContent).toContain("in use 20000 · clamped to today's limit");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save preferences" }));
     const line = await within(dialog).findByRole("alert");
-    expect(line.textContent).toBe(`AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · a budget default is above today's limit · nothing was saved · budget_defaults.analysis_cpu_ms · today's limit 20000`);
+    expect(line.textContent).toBe(`AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · a budget default is above today's limit · nothing was saved · budget_defaults.analysis_cpu_ms · today's limit 20000`);
+  });
+
+  it("S12-P22B a value above the shown limit reaches the server: the input does not stop the submit, and the 422 line names the field and the limit", async () => {
+    const posted: Body[] = [];
+    prefServer({
+      prefs: preferences({ seq: 1, budget_limits: { analysis_cpu_ms: 20000, analysis_wall_ms: 30000, analysis_max_bars: 8192, batch_max_nodes: 5 } }),
+      save: (body) => {
+        posted.push(body);
+        return json(422, { error: { code: "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT", message: "too big" }, request_id: "r", details: { field_path: "budget_defaults.batch_max_nodes", limit: 5 } });
+      },
+    });
+    renderAt(sessionPath(SID));
+    await screen.findByText(/snapshot 4/);
+    const dialog = await openSettings();
+    fireEvent.change(dialog.querySelector('[data-budget-field="batch_max_nodes"] input') as HTMLInputElement, { target: { value: "7" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save preferences" }));
+    const line = await within(dialog).findByRole("alert");
+    expect(posted).toHaveLength(1);
+    expect((posted[0]?.values as { budget_defaults: { batch_max_nodes: number } }).budget_defaults.batch_max_nodes).toBe(7);
+    expect(line.textContent).toBe(`AI_NATIVE_PREFERENCE_OUT_OF_LIMIT · a budget default is above today's limit · nothing was saved · budget_defaults.batch_max_nodes · today's limit 5`);
+  });
+
+  it("S12-P22B the 400 above the schema ceiling carries no field: the line names the code once, and the field and limit the form read", async () => {
+    prefServer({
+      prefs: preferences({ seq: 1, budget_limits: { analysis_cpu_ms: 20000, analysis_wall_ms: 30000, analysis_max_bars: 8192, batch_max_nodes: 9 } }),
+      save: () => json(400, { error: { code: "AI_NATIVE_PREFERENCES_INVALID", message: "Invalid AI Native request." }, request_id: "r" }),
+    });
+    renderAt(sessionPath(SID));
+    await screen.findByText(/snapshot 4/);
+    const dialog = await openSettings();
+    fireEvent.change(dialog.querySelector('[data-budget-field="batch_max_nodes"] input') as HTMLInputElement, { target: { value: "10" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save preferences" }));
+    const line = await within(dialog).findByRole("alert");
+    expect(line.textContent).toBe(`AI_NATIVE_PREFERENCES_INVALID · the preferences were refused as sent · nothing was saved · budget_defaults.batch_max_nodes · today's limit 9`);
+    fireEvent.change(dialog.querySelector('[data-budget-field="batch_max_nodes"] input') as HTMLInputElement, { target: { value: "9" } });
+    await waitFor(() => expect(within(dialog).queryByRole("alert")).toBeNull());
+  });
+
+  it("S12-P22B a 400 with every value inside its limit names no field", async () => {
+    prefServer({
+      prefs: preferences({ seq: 1 }),
+      save: () => json(400, { error: { code: "AI_NATIVE_PREFERENCES_INVALID", message: "Invalid AI Native request." }, request_id: "r" }),
+    });
+    renderAt(sessionPath(SID));
+    await screen.findByText(/snapshot 4/);
+    const dialog = await openSettings();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save preferences" }));
+    const line = await within(dialog).findByRole("alert");
+    expect(line.textContent).toBe("AI_NATIVE_PREFERENCES_INVALID · the preferences were refused as sent · nothing was saved");
   });
 
   it("a model profile never admitted says so: no switch was asked and nothing was admitted before", async () => {

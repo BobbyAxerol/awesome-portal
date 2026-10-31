@@ -1338,6 +1338,14 @@ a.an-btn:hover {
   font-size: 10px;
   padding: 0 6px;
 }
+/* S12-P24 (QF-05-13, QF-06-11): the row, finding or capsule the reader left from or selected. */
+.an-kv[data-focused],
+.an-acard[data-focused],
+.an-drawer-link[data-focused],
+[data-capsule-row][data-focused] {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
 
 /* ------------------------------------------------------------------------
  * S3-A1 · 02 Write indicator, Path B (analysis). Tokens only.

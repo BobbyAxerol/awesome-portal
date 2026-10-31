@@ -26,6 +26,7 @@
 import { LOCAL_DISABLED_REASON, reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom"; // S12-P24
 
 import { draftsApi, draftsDetails } from "../api/draftsClient";
 import { toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
@@ -78,6 +79,7 @@ import {
   pathAActivityRows,
   pathAView,
   PLOTS_HEAD,
+  TEMPLATE_ID, // S12-P24
   PREVIEW_LABEL,
   previewFacts,
   previewLiveSubjects,
@@ -100,7 +102,7 @@ import {
   type LiveSubject,
   type PathAView,
 } from "../state/drafts";
-import type { RefineEntryState } from "../routes";
+import type { RefineEntryState, WriteEntryState } from "../routes"; // S12-P24: WriteEntryState
 import type { ScreenSendAction } from "../state/sendAction"; // S12-P20
 import { asPolled } from "../state/useAnalysis";
 import { COLD_TITLES, CONSOLE_HEAD, CONSOLE_PARSE, CONSOLE_PREVIEW, DRAFT_FROM_ANALYSIS, INPUTS_NA, PLOTS_NA } from "../state/writeIndicator";
@@ -109,8 +111,7 @@ import { SourceEditor, type SourceSaveOutcome } from "./SourceEditor";
 import { Kv, ToolbarAbsent } from "./StartResearch";
 import { OpenFocusButton } from "../shell/LibraryDialog"; // S11-A1 (sweep)
 
-/** The one template of V1 (`packages/contracts/ai-native/templates/index.json`, spec 02 cold entry `sma-regime-example 1.0.0`). */
-export const TEMPLATE_ID = "sma-regime-example@1.0.0";
+export { TEMPLATE_ID }; // S12-P24: moved to state/drafts.ts
 /** Preview window when no earlier preview names one: the binding start, at most one bars page (≤ 2048, G:1340). */
 const WINDOW_MAX = 2048;
 
@@ -250,7 +251,9 @@ export function usePathA(ctx: PathAContext): PathA {
   const keys = useIntentKeys();
   const { actor, workspaceKey, snapshot, sessionId, binding, sourceDock } = ctx;
   const axes = snapshot?.axes ?? null;
-  const [createdDraftId, setCreatedDraftId] = useState<string | null>(null);
+  // S12-P24 (QF-01-07): a Start entry of 01 opens 02 on its draft; the id is history state, so a reload reads the same draft.
+  const carriedDraft = (useLocation().state as Partial<WriteEntryState> | null)?.start_draft_id;
+  const [createdDraftId, setCreatedDraftId] = useState<string | null>(typeof carriedDraft === "string" && carriedDraft.length > 0 && carriedDraft.length <= 200 ? carriedDraft : null);
   const draftId = axes?.draft?.draft_id ?? createdDraftId;
 
   const draftQuery = useDraft(actor, workspaceKey, draftId);

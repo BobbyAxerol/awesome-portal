@@ -82,13 +82,14 @@ import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayer
 import { type NextEntryState, type VerifyEntryState } from "../routes";
 import type { NextBranchEntryState } from "../routes"; // S11-F2 (C-L4)
 import { AiNativeShell, trapTab } from "../shell/AiNativeShell";
-import { AbsentAction, ActionRow, actionState, type ActionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionButton, ActionRow, actionState, type ActionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
-import { ProviderContext } from "../shell/ProviderPanel";
+import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P22B: RecoverRetry
 // end S8-A1
-import { headerActivity, reasonText, type ActivityRow, type ChipTone } from "../state/axes";
+import { providerOwnsFailure } from "../state/provider"; // S12-P22B
+import { failureLabel, headerActivity, reasonText, type ActivityRow, type ChipTone } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries } from "../state/conversation";
 import { digestHead, draftKeys, draftPickHead, draftPickIds /* S12-P7 (DX-335) */, isTransit, lockedByRegistration, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
@@ -181,6 +182,8 @@ import {
   BRANCH_TITLE,
   branchedFromLine,
   capsuleHistoryLine,
+  capsuleManifestLine, // S12-P24 (QF-06-11)
+  CAPSULE_SELECT_TITLE,
   CAPSULES_MORE,
   egressGateLine,
   IMPORT_CAPSULE,
@@ -211,7 +214,7 @@ import { SessionInteractionCard } from "./InteractionCard";
 import { DockHead, LineageList, SourceDiff } from "./LineageDock";
 import { ProfileRecords, RecordFoot, type ProfileRecord, type RecordActions } from "./ProfileRecords";
 import { ReceiptCard } from "./ReceiptCard";
-import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, TurnMessage, type ComposerChip } from "./StartResearch";
+import { Composer, Kv, LayerGroup, LayerRow, ModelUsage, RETRY_ABSENT, retryBlockedReason, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // S12-P4A
 import { LibraryButton } from "../shell/LibraryDialog";
@@ -934,6 +937,11 @@ export function NextVersion() {
   // end S11-B4
   const capsuleKey = aiNativeKeys.capsule(actor, workspaceKey, capsule?.capsule_id ?? "@none");
   const capsuleQuery = useRevalidated<AiNativeCapsuleManifest>(capsuleKey, detailsOpen && capsule !== null, (etag, signal) => memoryApi.capsuleExport(capsule?.capsule_id as string, { etag, signal }));
+  // S12-P24 (QF-06-11): the capsule selected in the Details list, read by its id; view state only, the manifest is the server's.
+  const [pickedCapsule, setPickedCapsule] = useState<string | null>(null);
+  const pickedQuery = useRevalidated<AiNativeCapsuleManifest>(aiNativeKeys.capsule(actor, workspaceKey, pickedCapsule ?? "@none"), detailsOpen && pickedCapsule !== null, (etag, signal) => memoryApi.capsuleExport(pickedCapsule as string, { etag, signal }));
+  const heldPicked = pickedQuery.data?.body ?? null;
+  const pickedManifest = heldPicked && heldPicked.capsule_id === pickedCapsule ? heldPicked : null;
 
   const retractRecord = useCallback(
     async (record: ProfileRecord, reason: string) => {
@@ -1250,6 +1258,7 @@ export function NextVersion() {
 
   /* ------------------------------------------------------ conversation */
   const entries = conversationEntries(projection);
+  const failure = projection.lastFailure; // S12-P22B (F39)
   const openDiff = () => update({ dockTab: "source" });
   const sourceChangeCard = proposal ? (
     <Card kind="Source change" chip="teal" title={proposal.summary.title} status={{ label: proposal.state, tone: proposal.state === "PROPOSED" ? "gold" : "teal" }} data="source-change">
@@ -1559,8 +1568,42 @@ export function NextVersion() {
             </div>
           );
         }
+        if (entry.kind === "recover" && entry.recover === "FAILED" && failure && !providerOwnsFailure(snapshot?.axes.provider, failure.payload) /* S12-P22B (F39): the provider card draws its own */) {
+          return (
+            <div key="recover" className="an-msg" data-recover="failed">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip red">{failureLabel(failure.payload.code)}</span>
+              </div>
+              <div className="txt">{failure.payload.message_safe}</div>
+              <span className="mono an-note">
+                what ran · the tool receipts already persisted · what did not · the model turn · nothing rerun
+                {failure.payload.retry_after_seconds !== null ? ` · retry after ${failure.payload.retry_after_seconds} s` : ""}
+              </span>
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
+            </div>
+          );
+        }
         return null;
       })}
+      {conversation.actionRefusal ? ( // S12-P22: a refused Stop or Pause is drawn here too
+        <div className="an-banner" role="alert">
+          <span className="an-chip red">{conversation.actionRefusal.state}</span>
+          <span>{conversation.actionRefusal.message}</span>
+        </div>
+      ) : null}
       {projection.receipts.map((item) => (
         <div key={item.key} className="an-msg" data-entry="receipt">
           <div className="who">
@@ -1974,7 +2017,7 @@ export function NextVersion() {
             {manifest ? (
               <Kv
                 k="manifest"
-                v={`${manifest.refs.length} refs · redactions ${manifest.redactions.count} · NOT_READABLE ${manifest.redactions.by_reason.NOT_READABLE} · RETRACTED ${manifest.redactions.by_reason.RETRACTED} · OTHER_WORKSPACE ${manifest.redactions.by_reason.OTHER_WORKSPACE} · LIMIT_EXCEEDED ${manifest.redactions.by_reason.LIMIT_EXCEEDED}`}
+                v={capsuleManifestLine(manifest) /* S12-P24: one line, also for a capsule selected below */}
                 width={72}
               />
             ) : capsuleQuery.error ? (
@@ -1986,7 +2029,23 @@ export function NextVersion() {
             <DrawerSection title="capsules">
               {capsuleList ? (
                 capsuleList.items.length > 0 ? (
-                  capsuleList.items.map((item) => <Kv key={item.capsule_id} k={item.capsule_id} v={capsuleHistoryLine(item)} width={92} />)
+                  capsuleList.items.map((item) => (
+                    /* S12-P24 (QF-06-11): selecting a row reads its manifest; a second click clears the selection. */
+                    <div key={item.capsule_id} data-capsule-row={item.capsule_id} aria-current={pickedCapsule === item.capsule_id ? "true" : undefined} data-focused={pickedCapsule === item.capsule_id ? "" : undefined} style={{ display: "flex", gap: 6, alignItems: "baseline" }}>
+                      <Kv k={item.capsule_id} v={capsuleHistoryLine(item)} width={92} />
+                      <button
+                        type="button"
+                        className="an-btn quiet mono an-drawer-link"
+                        aria-label={`select ${item.capsule_id}`}
+                        aria-pressed={pickedCapsule === item.capsule_id}
+                        title={CAPSULE_SELECT_TITLE}
+                        onClick={() => setPickedCapsule((prev) => (prev === item.capsule_id ? null : item.capsule_id))}
+                        data-capsule-select={item.capsule_id}
+                      >
+                        select
+                      </button>
+                    </div>
+                  ))
                 ) : (
                   <Kv k="capsules" v="no capsule of this session yet" absent width={92} />
                 )
@@ -1995,6 +2054,23 @@ export function NextVersion() {
               ) : (
                 <Kv k="capsules" v="reading capsules…" absent width={92} />
               )}
+              {/* S12-P24 (QF-06-11): the selected capsule as `GET capsules/exports/{id}` answered it; it stays while paging, a refusal stays typed. */}
+              {pickedCapsule !== null ? (
+                <div data-capsule-selected={pickedCapsule}>
+                  {pickedManifest ? (
+                    <>
+                      <Kv k="selected" v={pickedManifest.capsule_id} width={92} />
+                      <Kv k="manifest" v={capsuleManifestLine(pickedManifest)} width={92} />
+                      <Kv k="refs" v={pickedManifest.refs.length > 0 ? pickedManifest.refs.map((ref) => `${ref.kind} ${ref.id}`).join(" · ") : "no ref · every ref was redacted"} absent={pickedManifest.refs.length === 0} width={92} />
+                      <Kv k="digest" v={`manifest digest ${pickedManifest.manifest_digest}`} width={92} />
+                    </>
+                  ) : pickedQuery.error ? (
+                    <Kv k="selected" v={`${pickedCapsule} · NOT_AVAILABLE · ${toAiNativeRefusal(pickedQuery.error).message}`} absent width={92} />
+                  ) : (
+                    <Kv k="selected" v={`${pickedCapsule} · reading the manifest…`} absent width={92} />
+                  )}
+                </div>
+              ) : null}
               {/* S12-P4A (QF-06-11): back to the newer page (the cursor stack); each page drawn is the server's answer, nothing kept locally. */}
               {capsuleCursors.length > 0 ? (
                 <button type="button" className="an-btn quiet" onClick={() => setCapsuleCursors((prev) => prev.slice(0, -1))} data-capsules-newer>

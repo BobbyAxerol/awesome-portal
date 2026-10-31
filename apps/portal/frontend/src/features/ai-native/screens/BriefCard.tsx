@@ -9,14 +9,15 @@
  * with the four fields; Save sends one request against the revision read and
  * the card redraws from the re-read. A moved brief (409) keeps what was typed,
  * says which revision is current and reads it again. `Use template` and
- * `Start blank` open 02 Write (S11-A1).
+ * `Start blank` are the same requests as the dock's entries (S12-P24): the
+ * screen's one `useStartDraft`, passed in as `start`.
  *
  * What this never does: save by itself, edit a past revision or a turn, pin
  * the brief (pinning stays `context.update`), or show typed text as saved.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { findAffordance } from "../api/actionDispatcher";
 import { MemoryApiError, memoryApi, newClientKey } from "../api/aiNativeClient";
@@ -24,12 +25,8 @@ import { toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { AiNativeBrief, AiNativeBriefFields } from "../api/types";
 import { AbsentAction, actionState } from "../shell/ActionButton";
 import { Drawer } from "../shell/Drawer";
-import { OpenFocusButton } from "../shell/LibraryDialog";
 import { BRIEF_NOT_WRITABLE } from "../state/axes";
 import { BRIEF_FIELDS, BRIEF_NOT_PINNED, BRIEF_SAVE_DOES, BRIEF_UNCHANGED, briefChip, briefValue, fieldsOf, sameAsHead } from "../state/brief";
-
-/** What the 01 draft controls do (they open 02 Write; the create itself is 02's server-gated action). */
-const OPEN_WRITE_DOES = "opens 02 Write · Blank study, Start from template, Pick a source and Import source are drafts.create there · nothing is created here";
 
 type Form = Record<keyof AiNativeBriefFields, string>;
 
@@ -51,6 +48,7 @@ export function BriefCard({
   read,
   announce,
   Row,
+  draftEntries,
 }: {
   dataLabel: string | null;
   sessionId: string | null;
@@ -58,6 +56,8 @@ export function BriefCard({
   announce: (line: string) => void;
   /** The screen's key / value row (StartResearch `Kv`). */
   Row: (props: { k: string; v: string; absent?: boolean; title?: string; width?: number }) => ReactElement;
+  /** S12-P24 (QF-01-07): `Use template` and `Start blank`, drawn by the screen with its one `useStartDraft`. */
+  draftEntries: { template: ReactNode; blank: ReactNode };
 }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -132,7 +132,7 @@ export function BriefCard({
         <Row k="scope" {...vOf(briefValue(brief, "scope"))} width={104} />
       </div>
       <div className="af">
-        <OpenFocusButton label="Use template" target="ai_native_write" sessionRef={sessionId} variant="accent" does={`${OPEN_WRITE_DOES} · template sma-regime-example 1.0.0`} />
+        {draftEntries.template}
         {state.enabled ? (
           <button type="button" className="an-btn quiet" title={BRIEF_SAVE_DOES} onClick={edit} data-brief-edit>
             Edit brief
@@ -140,7 +140,7 @@ export function BriefCard({
         ) : (
           <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label="Edit brief" reason={state.detail ? `${state.reason ?? ""} · ${state.detail}` : state.reason ?? absentReason} variant="quiet" does={BRIEF_SAVE_DOES} />
         )}
-        <OpenFocusButton label="Start blank" target="ai_native_write" sessionRef={sessionId} does={`${OPEN_WRITE_DOES} · blank`} />
+        {draftEntries.blank}
       </div>
       {open && brief ? (
         <Drawer label="Edit brief" title={`Edit brief · revision ${brief.seq + 1}`} onClose={() => setOpen(false)}>

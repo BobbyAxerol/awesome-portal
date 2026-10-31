@@ -55,11 +55,11 @@ import { navigationAffordance as navigationRow, navigationState, useResolveNavig
 import { useRegistrationReceipt } from "../state/refine"; // S12-P20
 import { resolveNavigationTarget } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
-import { AbsentAction, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
+import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
 // S8-A1
-import { ProviderContext } from "../shell/ProviderPanel";
+import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P22B: RecoverRetry
 // end S8-A1
 // S8-A-F1
 import { providerOwnsFailure } from "../state/provider";
@@ -118,7 +118,7 @@ import { EvidenceSourceNotice } from "./EvidenceCard";
 import { closedReason, SessionInteractionCard } from "./InteractionCard";
 import { MarketResolver, TIMEFRAMES } from "./MarketResolver";
 import { ReceiptCard } from "./ReceiptCard";
-import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, START_OPENS, START_PRECONDITIONS, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, RETRY_ABSENT, retryBlockedReason, START_OPENS, START_PRECONDITIONS, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 import { usePathA } from "./WritePathA"; // S4-A1
 import { liveChanges } from "../state/drafts"; // S4-A1 F-05a
@@ -968,6 +968,20 @@ export function WriteIndicator() {
               </div>
               <div className="txt">{failure.payload.message_safe}</div>
               <span className="mono an-note">what ran · the analyses and reads already persisted · what did not · the model turn · nothing rerun</span>
+              {/* S12-P22B (F39): the same Retry as 01 and 05; the card had the reason only. */}
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
             </div>
           );
         }

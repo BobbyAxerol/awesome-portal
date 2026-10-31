@@ -32,6 +32,7 @@ import type {
   AiNativeBranchList,
   AiNativeCapsuleImportReceipt,
   AiNativeCapsuleSelection,
+  AiNativeCapsuleManifest, // S12-P24
   AiNativeCapsuleSummary,
   AiNativeEvaluationScope,
   AiNativeMemoryErrorDetails,
@@ -580,6 +581,16 @@ export function capsuleHistoryLine(item: AiNativeCapsuleSummary): string {
   const retention = item.retention.state === "NO_POLICY" ? "no retention policy" : item.retention.state === "PAST_RETENTION" ? "past retention · kept" : "retained";
   return `${item.ref_count} refs · ${item.redacted_count} redacted · ${retention} · manifest ${digestHead(item.manifest_digest, 16)}`;
 }
+
+// S12-P24 (QF-06-11)
+export const CAPSULE_SELECT_TITLE = "reads the manifest of this capsule · GET capsules/exports/{id} · nothing is written";
+
+/** One manifest in words: the refs it names and each redaction reason, as the server counted them. */
+export function capsuleManifestLine(manifest: AiNativeCapsuleManifest): string {
+  const reasons = manifest.redactions.by_reason;
+  return `${manifest.refs.length} refs · redactions ${manifest.redactions.count} · NOT_READABLE ${reasons.NOT_READABLE} · RETRACTED ${reasons.RETRACTED} · OTHER_WORKSPACE ${reasons.OTHER_WORKSPACE} · LIMIT_EXCEEDED ${reasons.LIMIT_EXCEEDED}`;
+}
+// end S12-P24
 
 export function importReceiptLine(receipt: AiNativeCapsuleImportReceipt): string {
   // S11-A1 (capsule import states): each redaction reason the server counted, never a reason it did not.

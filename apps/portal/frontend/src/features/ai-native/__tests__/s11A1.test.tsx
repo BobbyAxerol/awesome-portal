@@ -22,6 +22,7 @@ import { stepPath, STEPS } from "../shell/AiNativeShell";
 import { LIBRARY_DIALOG } from "../shell/LibraryDialog";
 import { usageTotalsHead } from "../shell/ProviderPanel";
 import { BRIEF_NOT_WRITABLE, reasonText } from "../state/axes";
+import { NOT_OFFERED } from "../state/drafts"; // S12-P24
 import { importReceiptLine, SWITCH_REASON_BLOCK } from "../state/nextVersion";
 import { capabilityHead, contractLine } from "../state/provider";
 import { hubSourceRows } from "../state/readSurfaces";
@@ -141,14 +142,16 @@ describe("S11-A1 · required no-op sweep (A: §3.1, §12.3)", () => {
     expect(link.getAttribute("href")).toBe(AI_NATIVE_READ);
   });
 
-  it("01: the draft controls open 02 Write; Edit brief says the server fact; nothing is created on 01", async () => {
+  // S12-P24 (QF-01-07): was "open 02 Write, nothing is created on 01"; the click is now `drafts.create` (p24aStart.test.tsx). This one keeps the server's row deciding.
+  it("01: without the server's drafts.create row the draft controls say so; Edit brief says the server fact; nothing is created", async () => {
     serve();
     renderAt(AI_NATIVE_START);
     await screen.findByText("crypto-binance-1m");
-    for (const name of ["Use template", "Start blank"]) expect(screen.getByRole("button", { name }).getAttribute("data-open-focus")).toBe("ai_native_write");
+    for (const name of ["Use template", "Start blank"]) {
+      expect(screen.getByRole("button", { name })).toHaveProperty("disabled", true);
+      expect(screen.getByText(`${name} · ${NOT_OFFERED.create}`)).toBeTruthy();
+    }
     expect(screen.getByText(`Edit brief · ${BRIEF_NOT_WRITABLE}`)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use template" }));
-    await waitFor(() => expect(where()).toBe(AI_NATIVE_WRITE));
     expect(calls.some((call) => call.method === "POST" && call.url.includes("/drafts"))).toBe(false);
   });
 

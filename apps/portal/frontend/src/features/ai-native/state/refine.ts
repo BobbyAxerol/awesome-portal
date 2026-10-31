@@ -399,6 +399,20 @@ export interface RefineRefusal {
   retryHint?: string | null;
 }
 
+/**
+ * S12-P22B (F43): what stays on screen after a Check the server answered: its
+ * own refusal is over, and so is a register refused because the bytes moved
+ * (that refusal asked for this check). Any other refusal stands.
+ */
+export function refusalsAfterCheck(refusals: readonly RefineRefusal[]): RefineRefusal[] {
+  return refusals.filter((item) => {
+    if (item.action === "authoring.validate") return false;
+    if (item.action !== "alpha.register_draft") return true;
+    const native = item.details?.native_code ?? null;
+    return !((item.code !== null && BYTES_MOVED_CODES.has(item.code)) || (native !== null && BYTES_MOVED_CODES.has(native)));
+  });
+}
+
 export function problemRows(input: {
   view: RefineView;
   validation: AiNativeValidation | null;

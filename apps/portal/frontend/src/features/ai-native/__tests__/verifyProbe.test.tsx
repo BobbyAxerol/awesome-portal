@@ -378,6 +378,22 @@ describe("04 Verify with QuantBT", () => {
     expect(posts("/approvals")).toHaveLength(1);
   });
 
+  it("S12-P22B F41 a refused preflight wrote no attempt row: no details.gate cell, the code and retry_after stay", async () => {
+    const read = s5Command("waiting");
+    read.attempts = [];
+    await openVerify(approvedServer("waiting", read), () => expect(resultValue("retry_after_seconds")).toBe("600"));
+    expect(chipText()).toBe("quota limited");
+    expect(resultValue("preflight")).toContain("RESEARCH_PREFLIGHT_UNAVAILABLE");
+    expect(document.querySelector('[data-result="details.gate"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("gate not published");
+  });
+
+  it("S12-P22B F41 an attempt's outcome without details.gate still reads not published, typed", async () => {
+    const read = s5Command("waiting");
+    read.attempts[0] = { ...read.attempts[0], outcome: { ...read.attempts[0].outcome!, upstream: {}, at_utc_ms: Date.now() } };
+    await openVerify(approvedServer("waiting", read), () => expect(resultValue("details.gate")).toBe("not published"));
+  });
+
   it("quota: retry_after_seconds verbatim, retry closed until it passes, never automatic", async () => {
     const read = s5Command("waiting");
     const outcome = read.attempts[0].outcome!;

@@ -521,12 +521,15 @@ export function quotaFacts(command: AiNativeCommandSummary | AiNativeCommandRead
   status: string | null;
   code: string | null;
   gate: string | null;
+  /** S12-P22B (F41): whether an outcome row was read. A refused preflight writes none, so `details.gate` has no carrier here, whatever the server named. */
+  hasOutcome: boolean;
   retryAfter: number | null;
   at: number | null;
 } {
   const attempts = command && "attempts" in command ? command.attempts : [];
   const outcome = attemptFacts(attempts).last?.outcome ?? null;
   return {
+    hasOutcome: outcome !== null,
     status: outcome?.native_status !== null && outcome?.native_status !== undefined ? String(outcome.native_status) : null,
     code: outcome?.native_code ?? command?.reason_code ?? null,
     gate: nativeField(outcome?.upstream ?? null, ["details", "gate"]),
@@ -779,7 +782,7 @@ export function resultRows(input: {
       const quota = quotaFacts(command);
       return [
         { k: "preflight", v: `${quota.status ?? "status not published"} ${quota.code ?? "code not published"}`, note: "JIT at dispatch", absent: false, tone: "red" },
-        { k: "details.gate", v: quota.gate ?? "not published", note: "", absent: quota.gate === null },
+        ...(quota.hasOutcome ? [{ k: "details.gate", v: quota.gate ?? "not published", note: "", absent: quota.gate === null }] : []),
         { k: "retry_after_seconds", v: quota.retryAfter !== null ? String(quota.retryAfter) : "not published", note: NO_RETRY, absent: quota.retryAfter === null },
         { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
       ];

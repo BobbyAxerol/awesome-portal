@@ -45,6 +45,11 @@
  * decision` (06 Next), never an accept; one always-mounted polite live region
  * says each receipt and each review move once. Flags off: the S2 screen.
  *
+ * S12-P24: `Send to full verification` carries the alpha and version the Hub
+ * publishes for the run this screen reads (QF-05-16); the readout card adds
+ * params, modelled events, fold and sampling from the run's own reads
+ * (QF-05-12); a finding opens the run it cites, Back marks it (QF-05-13).
+ *
  * What this screen never does: compute or show a metric the session does not
  * carry, read "the latest run", combine two lanes, accept a decision, rerun
  * anything, or build a route from a string it was sent.
@@ -64,7 +69,7 @@ import { reuseCandidateNote, useReuseCandidates } from "../state/verifyReuseCand
 import type { EvidenceHub } from "../../../research/evidenceClient";
 import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, AiNativeProbeSpecInput, ContextRef, ReadLane } from "../api/types"; // S10-A1: AiNativeProbeSpecInput
 import type { ActivityRow } from "../state/axes";
-import { readResultsPath, type VerifyEntryState } from "../routes";
+import { readResultsPath, type NewRunBinding, type VerifyEntryState } from "../routes"; // S12-P24: NewRunBinding
 import type { NextEntryState } from "../routes"; // S7-A1
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type RowControl } from "../shell/ActionButton";
@@ -94,6 +99,7 @@ import {
   LESSON_NO_ALPHA,
   LESSON_NO_RECEIPT,
   mergeReadiness,
+  newRunBindingOf, // S12-P24 (QF-05-16)
   pinnedAlphaOf,
   presentCells,
   profileRefsOf,
@@ -164,7 +170,7 @@ import {
   ROLES,
   type ReadoutRow,
 } from "../state/readout";
-import { probeQuestion, runLabel, VERIFY_TIMING } from "../state/verify";
+import { fullVerificationTitle, probeQuestion, runLabel, VERIFY_TIMING } from "../state/verify"; // S12-P24: fullVerificationTitle
 import type { ProfileRecord, RecordActions } from "./ProfileRecords";
 // end S7-A2
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
@@ -241,6 +247,8 @@ export const COMPARE_NO_RUN = "no run pinned · pin a run first";
 export const CANCEL_ON_PROGRESS = "opens Run Progress of the pinned run · cancel run lives there · nothing is cancelled from 05";
 /** S12-P4A (QF-05-13): a result row opens its source context. */
 export const ROW_OPEN_DOES = "opens the Evidence Hub of the pinned run at this lane · Back returns here with this row marked";
+/** S12-P24 (QF-05-13): a finding cites its own run, which need not be the pinned one. */
+export const FINDING_OPEN_DOES = "opens the Evidence Hub of the run this finding cites · Back returns here with this finding marked";
 /** S12-P4A (QF-05-14): Run Library and lineage. */
 export const RUN_LIBRARY_DOES = "opens the Run Library · nothing is carried · Back returns to this session";
 export const LINEAGE_DOES = "opens 06 Next on this session at the lineage dock · Back to 05 Read returns here";
@@ -313,7 +321,7 @@ export function ReadResults() {
   const alphaId = pinnedAlphaOf(pins);
   const lane = pinnedLane(pins);
   /* F-01: the cells' authority is the reader's own Research read of the pinned run (spec 05 §6). */
-  const reads = useRunEvidence({ actor, workspaceKey, workspaceId: snapshot?.workspace_id ?? null, runId, lane });
+  const reads = useRunEvidence({ actor, workspaceKey, workspaceId: snapshot?.workspace_id ?? null, runId, lane, readSample: memoryFlags(snapshot?.available_actions).readout });
   const hubRead = hubLaneRead(reads.hub, runId);
   const currentRead = currentLaneRead(reads.currentSource, runId);
   const laneRead = lane === "HISTORICAL" ? hubRead : currentRead;
@@ -715,6 +723,11 @@ export function ReadResults() {
     routerNavigate(`${location.pathname}${location.search}`, { replace: true, state: { ...((location.state as object | null) ?? {}), read_focus: rowKey } });
     void navigateTo("evidence_hub", runId);
   };
+  /* S12-P24 (QF-05-13): a finding opens the run it cites (not always the pinned one); same return as a metric row, its record id is the focus. */
+  const openFindingSource = (recordId: string, citedRunId: string) => {
+    routerNavigate(`${location.pathname}${location.search}`, { replace: true, state: { ...((location.state as object | null) ?? {}), read_focus: recordId } });
+    void navigateTo("evidence_hub", citedRunId);
+  };
   const rowOpenReason = runId === null ? NO_RUN_REASON : conflict ? "this lane is not readable · 409 · Read historical lane first" : null;
   // S12-P4A (QF-05-20): cancel lives on Run Progress; the button opens it for the pinned run (the server's run_progress row gates it).
   const progressGate = navigationState(snapshot?.available_actions, "run_progress");
@@ -728,6 +741,10 @@ export function ReadResults() {
   };
   const openReplay = () => void navigateTo("execute_replay", runId);
   const readable = view.readiness === "AVAILABLE" || view.readiness === "PARTIAL";
+  // S12-P24 (QF-05-16): the run's own alpha and version (F33: New Run does take them); the server's new_run row gates it, as on 02 and 04.
+  const newRunBinding = newRunBindingOf(reads.hub);
+  const newRunGate = navigationState(snapshot?.available_actions, "new_run");
+  const verify = { binding: newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered") };
   const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
   const latestAssessment = profile?.assessments[0] ?? null;
 
@@ -1006,6 +1023,8 @@ export function ReadResults() {
         retractAffordance: findAffordance(snapshot?.available_actions, "records.retract"),
         onRetract: retractRecord,
         onReviewDecision: openNextDecision, // S7-A1 (was navigateTo("ai_native_next", decisionId): a decision id is not a session route)
+        onOpenSource: openFindingSource, // S12-P24 (QF-05-13)
+        focusedRecord: focusedRow,
         // S10-A1 (DX-295)
         acceptAffordance: findAffordance(snapshot?.available_actions, "records.accept"),
         onAccept: profileWrites.accept,
@@ -1092,7 +1111,9 @@ export function ReadResults() {
           <MemoryReadoutCard
             readout={readout}
             reviewState={reviewState ?? readout.review.state}
-            rows={readoutRows(readout, { review: reviewState ?? readout.review.state, profile })}
+            rows={readoutRows(readout, { review: reviewState ?? readout.review.state, profile, run: { runId, lane, hub: reads.hub, window: reads.window, equitySample: reads.equitySample } })}
+            focused={focusedRow}
+            onOpenSource={openFindingSource}
             lead={
               runId !== null ? (
                 <>
@@ -1638,7 +1659,8 @@ export function ReadResults() {
       sessionId={sessionId} /* S11-A1 */
       compare={memory ? { pending: baselinePending, refusal: baselineRefusal, onCompare: () => void compareBaseline() } : null /* S11-F1 */}
       readable={readable}
-      onVerify={() => void navigateTo("new_run", null)}
+      verify={verify /* S12-P24 (QF-05-16) */}
+      onVerify={() => void (verify.binding && navigateTo("new_run", null, { binding: verify.binding }))}
       onLesson={(memory ? lessonGate === null && readout !== null /* S12-P4A (QF-05-06): the form lives in the readout card */ : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
       lessonReason={memory ? lessonGate ?? (readout === null ? LESSON_READOUT_PENDING : null) : alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : null}
       lessonKind={memory && lessonGate === null && readout === null ? "SOURCE_INVALID" : alphaId === null || laneReceipts.length === 0 ? "SOURCE_INVALID" : observationsAffordance && !observationsAffordance.enabled ? reasonKindOf(observationsAffordance.reason_code) : "PRECONDITION"}
@@ -1887,12 +1909,17 @@ function MemoryReadoutCard({
   readout,
   reviewState,
   rows,
+  focused,
+  onOpenSource,
   lead,
   children,
 }: {
   readout: AiNativeReadout;
   reviewState: AiNativeReviewState;
   rows: readonly ReadoutRow[];
+  /** S12-P24 (QF-05-13): the finding a source click left from, marked on Back. */
+  focused: string | null;
+  onOpenSource: (recordId: string, runId: string) => void;
   lead: ReactNode;
   children: ReactNode;
 }) {
@@ -1938,6 +1965,22 @@ function MemoryReadoutCard({
                 </span>
               ) : null}
             </span>
+            {/* S12-P24 (QF-05-13): each cited finding opens its run's source context; the value text stays the server's. */}
+            {item.sources?.map((source) => (
+              <button
+                key={source.record_id}
+                type="button"
+                className="an-btn quiet mono an-drawer-link"
+                aria-label={`open source of ${source.record_id}`}
+                title={`${source.record_id} · cites ${source.run_id} · ${FINDING_OPEN_DOES}`}
+                aria-current={focused === source.record_id ? "true" : undefined}
+                data-focused={focused === source.record_id ? "" : undefined}
+                onClick={() => onOpenSource(source.record_id, source.run_id)}
+                data-readout-source={source.record_id}
+              >
+                open ›
+              </button>
+            ))}
           </div>
         ))}
       </div>
@@ -2536,6 +2579,7 @@ function ActionsList({
   sessionId, // S11-A1
   compare, // S11-F1
   readable,
+  verify,
   onVerify,
   onLesson,
   lessonReason,
@@ -2546,6 +2590,8 @@ function ActionsList({
   /** S11-F1: the baseline comparability read while the readout is offered; null keeps the typed reason. */
   compare?: { pending: boolean; refusal: string | null; onCompare: () => void } | null;
   readable: boolean;
+  /** S12-P24 (QF-05-16): what New Run binds to, or why it cannot open. */
+  verify: { binding: NewRunBinding | null; reason: string | null };
   onVerify: () => void;
   onLesson: (() => void) | null;
   lessonReason: string | null;
@@ -2597,12 +2643,12 @@ function ActionsList({
           not prepared · {prepare.refusal}
         </span>
       ) : null}
-      {readable ? (
-        <button type="button" className="an-btn quiet" title="opens New Run · protocol reviewed by you · navigation.resolve" onClick={onVerify}>
+      {readable && verify.binding && verify.reason === null ? (
+        <button type="button" className="an-btn quiet" title={fullVerificationTitle(verify.binding.alpha_version_id)} onClick={onVerify} data-send-verification>
           Send to full verification
         </button>
       ) : (
-        absent("Send to full verification", "navigation.resolve", VERIFY_PENDING_REASON, "SOURCE_INVALID")
+        absent("Send to full verification", "navigation.resolve", readable ? verify.reason ?? VERIFY_PENDING_REASON : VERIFY_PENDING_REASON, "SOURCE_INVALID")
       )}
       {onLesson ? (
         <button type="button" className="an-btn quiet" title={SAVE_LESSON_TITLE} onClick={onLesson}>
