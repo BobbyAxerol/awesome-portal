@@ -42,9 +42,12 @@ async function send(page: Page, text: string): Promise<Response> {
 
 async function openSession(page: Page, context: BrowserContext, text: string, state?: RegExp): Promise<string> {
   await page.goto(`${ROOT}/start`);
+  /* Until the page's first snapshot arrives a pick is refused in words (S12-P20), so the settled state read below is not enough. */
+  const firstSnapshot = page.waitForResponse((r) => r.request().method() === "GET" && /\/sessions\/ses_[a-z2-7]{20}\/snapshot$/.test(pathOf(r.url())) && r.ok(), { timeout: 60_000 });
   await send(page, text);
   await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
   const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  await firstSnapshot;
   await settled(context, sessionId, state);
   return sessionId;
 }
@@ -373,7 +376,7 @@ test("QE-P19A-unpin: the Context tab lists every pinned ref with Unpin, each Unp
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: ["page.reload() after each Unpin: the list redraws from the snapshot"],
     expected_source_refs: ["PATCH /sessions/{id}/context body and answer", "GET /sessions/{id}/snapshot pinned_refs and revision"],
-    limitation: "setup through the API: the ALPHA pin. There is no generic Pin to session control: pins come from Choose data, Choose run and a run on 00; the brief is not a pin",
+    limitation: "setup through the API: the ALPHA pin (the control is QE-P22B-alpha-pin). There is no generic Pin to session control: pins come from Choose data, Choose run, a run on 00 and the Library dialog; the brief is not a pin",
   });
   await context.close();
 });

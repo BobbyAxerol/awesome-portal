@@ -229,7 +229,7 @@ test("QE-P20B-pin-next-turn: the pin controls that exist put each ref in the nex
     test_id: "QE-P20B-pin-next-turn", mapped_requirement_ids: ["QF-01-05"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: ["PATCH /sessions/{id}/context body and answer", "GET /sessions/{id}/snapshot pinned_refs and revision", "GET /sessions/{id}/activity tool calls", "read-only SQL: ai_native.checkpoints TOOL_RESULT of research.read_session_context (the QE-P19B read)"],
-    limitation: "the generic Pin to session control of the hi-fi does not exist (asserted on 01 and 02), so a pin of any kind from one control is not proven: pins come from the data card, Choose run and Pick a source; the ALPHA pin is API setup because no control pins an ALPHA. The one delay of GET snapshot is a labelled browser-side delay, used only for the early pick",
+    limitation: "the generic Pin to session control of the hi-fi does not exist (asserted on 01 and 02), so a pin of any kind from one control is not proven: pins come from the data card, Choose run and Pick a source; the ALPHA pin here is API setup; the control that pins an ALPHA is QE-P22B-alpha-pin. The one delay of GET snapshot is a labelled browser-side delay, used only for the early pick",
   });
   await context.close();
 });

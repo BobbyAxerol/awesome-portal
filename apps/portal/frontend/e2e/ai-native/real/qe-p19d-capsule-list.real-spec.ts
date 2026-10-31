@@ -143,6 +143,6 @@ test("QE-P19D-capsule-list: the dialog's selection shapes the manifest; Details 
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],
     persistence_assertion_refs: ["page.reload() of 06: Details › capsules from the server", "GET capsules/exports/{id} of each export"],
     expected_source_refs: ["GET capsules/exports?session_id (first page)", "GET capsules/exports?session_id&cursor (second page)", "GET capsules/exports/{id} (manifest)"],
-    limitation: `${PAGE_SIZE - 1} of the exports are setup through the API; a list row has no select control of its own: the selection is the Export dialog's, and Details names the manifest of the capsule made in that view` });
+    limitation: `${PAGE_SIZE - 1} of the exports are setup through the API; the selection here is the Export dialog's, and Details names the manifest of the capsule made in that view; a list row's own select is QE-P22A-capsule-selection` });
   await context.close();
 });

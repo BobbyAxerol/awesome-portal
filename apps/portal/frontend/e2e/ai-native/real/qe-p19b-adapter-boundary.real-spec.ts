@@ -266,7 +266,13 @@ test("QE-P19B-gateway-errors: stale schema, incomplete arguments, a tool outside
   await page.waitForTimeout(3_000);
   const repeated = await getJson(context, `${API}/drafts/${made.draft_id}/proposals`);
   expect(repeated.items).toHaveLength(1);
-  assertions.push(`scenario:err_repeated_ids on 03 (${sessionId}, setup: draft ${made.draft_id} through the API): the same side-effect call id twice in one step → ${repeated.items.length} proposal; calls ${toolCalls(await activity(context, sessionId)).join("; ")}`);
+  /* The second arrival is dropped at the TOOL_RESULT checkpoint and leaves no event of its own (agent-gateway.ts onToolCall): one announcement, one result, one proposal. The dispatched call is announced, so the refused ones' silence above means something. */
+  const repeatedEvents = await activity(context, sessionId);
+  const proposed = (type: string) => repeatedEvents.filter((event) => event.type === type && event.payload.name === "draft.propose_change" && (type === "tool.call.requested" || event.payload.outcome === "SUCCEEDED"));
+  expect(proposed("tool.call.requested"), "announced once").toHaveLength(1);
+  expect(proposed("tool.call.completed"), "answered once").toHaveLength(1);
+  expect(new Set([...proposed("tool.call.requested"), ...proposed("tool.call.completed")].map((event) => event.payload.tool_call_id)).size).toBe(1);
+  assertions.push(`scenario:err_repeated_ids on 03 (${sessionId}, setup: draft ${made.draft_id} through the API): the same side-effect call id twice in one step → ${repeated.items.length} proposal, 1 tool.call.requested and 1 SUCCEEDED tool.call.completed for draft.propose_change, one id; the second arrival writes no event (the id arriving twice is the adapter scenario's script, in process in ai-native tests); calls ${toolCalls(repeatedEvents).join("; ")}`);
 
   await page.reload();
   await expect(page.locator("[data-screen='03 Refine Candidate']")).toBeVisible();

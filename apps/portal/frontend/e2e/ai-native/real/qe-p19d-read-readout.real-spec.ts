@@ -218,6 +218,6 @@ test("QE-P19D-read-readout: the readout card and the results dock equal the serv
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["page.reload() of 05: dock and readout card"],
     expected_source_refs: ["GET sessions/{id}/readout", "GET /quantbt/runs/{id}/evidence", "GET sessions/{id}/snapshot"],
-    limitation: "registration, experiment and pins through the API (setup); no review was requested on this scope, so keep / next / rivals are their typed absences; selected params and modeled events are named in the assertions above as drawn or not" });
+    limitation: "registration, experiment and pins through the API (setup); no review was requested on this scope, so keep / next / rivals are their typed absences; params, modeled events, fold and sampling against the server are QE-P22A-readout" });
   await context.close();
 });
