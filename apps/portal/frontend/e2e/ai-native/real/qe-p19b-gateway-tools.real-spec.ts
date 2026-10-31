@@ -156,9 +156,12 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const lexicalBody = JSON.parse(lexicalContent);
   const library = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=5`);
   assertions.push(`research.search_lexical "delta": handed ${lexicalContent.slice(0, 300)}; card rows ${lexical.card?.row_count ?? "none"}; Run Library total ${library.page?.total_rows}`);
-  expect(lexicalBody.matched ?? 0).toBe(lexical.card?.row_count ?? 0);
+  /* matched counts every entry that matched; the card counts the hits handed over, at most the limit of 5. */
+  expect(lexicalBody.hits.length).toBe(lexical.card?.row_count ?? 0);
+  expect(lexicalBody.hits.length).toBe(Math.min(lexicalBody.matched, 5));
   expect(lexicalBody.build?.entry_count ?? 0, "the index was built from the Run Library").toBeGreaterThan(0);
   expect(lexicalBody.matched ?? 0, "delta is a prefix of delta-rsi-polynomial-alpha, the alpha of the run this spec made (matching is token prefix; an inner word such as rsi matches nothing)").toBeGreaterThan(0);
+  expect((lexicalBody.hits as { text: string }[]).every((hit) => hit.text.toLowerCase().split(/[^a-z0-9_.:-]+/).some((token) => token.startsWith("delta")))).toBe(true);
 
   /* market.resolve_context and market.read_bars. */
   const resolveTask = await send(page, `scenario:read_resolve_validation dataset=crypto-binance-1m from=${START} to=${END}`);

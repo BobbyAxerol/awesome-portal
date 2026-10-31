@@ -122,9 +122,12 @@ test("QE-P19D-read-prepare: Test this claim and Quick QuantBT probe prepare on 0
     const id = (await response.json()).experiment.experiment_id as string;
     await page.waitForURL(new RegExp(`/verify/${sessionId}$`), { timeout: 30_000 });
     const read = await getJson(context, `${API}/experiments/${id}`);
-    expect(JSON.stringify(read)).toContain(source.alpha_version_id);
     expect(read.commands ?? []).toEqual([]);
     const head = read.experiment.head_plan_revision_id as string;
+    /* The experiment detail names no source; the head plan's spec does. */
+    const plan = await getJson(context, `${API}/plans/${head}`);
+    expect(plan.spec.source.alpha_version_id).toBe(source.alpha_version_id);
+    expect(plan.spec.source.digest).toBe(source.digest);
     await expect(page.locator("main")).toContainText(head, { timeout: 60_000 });
     await page.reload();
     await expect(page.locator("main")).toContainText(head, { timeout: 60_000 });
