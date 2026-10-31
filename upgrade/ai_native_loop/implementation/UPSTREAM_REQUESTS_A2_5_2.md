@@ -40,6 +40,7 @@ This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md
 | C2 | Bounded readiness answer that names its dependency | DX-368 (QE-T103, F18) | PLATFORM_DEFECT (operations proof) | codex (control-api platform) | QE-T103 health-dependency clause (FAIL) | `cell/ops_check.sh --db-pause` / `--db-stop` on `a4d0f0fc` (`receipts/ops-check/a4d0f0fc29b0-db-pause.txt`, `-db-stop.txt`) | the compose healthcheck times out on its own; status 503 already follows a stopped database |
 | C3 | New Run lists every registry page | DX-374 (S12-P14 closing run) | PLATFORM_DEFECT (Research frontend; a built-in alpha disappears from New Run once a workspace holds more than 200 registered versions) | Research frontend owner (Bobby or named) | QE-J01 / QE-P12-concurrent-manual / QE-P14-research-smoke on a cell whose registry passed one page (they PASS on a cell under one page) | 9c4d2dcd closing run: `qe-p12-concurrent-manual`, `qe-j01` OFF, smoke OFF FAIL; trace `GET /research/alphas` 200 entries, `next_cursor` set, no `delta-rsi-polynomial-alpha` | none in product; the cell is reset to fresh volumes for the closing run (`phase-reports/S12_P14.md`) |
 | C4 | Additive Evidence Hub fields without blanking the consumer | DX-375 (QE-T093, F27) | OPTIONAL_ENHANCEMENT (compatibility) | Research contract owner via codex | none now; a later additive Research release would blank AI Native's evidence reads until a rebuild | `QE-P15-additive` `e31e7b0ba59847fd` | fail closed: READ_UNAVAILABLE, typed; pacing keeps an unknown status's slot held |
+| C5 | A page that says a module failed | DX-391 (F30) | OPTIONAL_ENHANCEMENT (resilience) | Portal shell owner, Research frontend | none now; a person on a brief network change sees a blank page |
 
 Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and stays with thanhvuong until the actor-resolver decision; the formula.v1 function list (`S12_P7_P8.md` §6, optional, impact none) is a codex question, not a protected-producer request.
 
@@ -352,3 +353,15 @@ Backend request (Research contract, outside this branch's scope guard) — @code
 | Core action / test blocked | none now; future additive Research releases |
 | Interim safety | fail closed (READ_UNAVAILABLE, typed); pacing carries an unknown run status verbatim and keeps the slot held |
 | Continues | every evidence read on the same build |
+
+---
+
+## C5 · Portal shell: a page that says a module failed (DX-391, F30)
+
+| Field | Content |
+|---|---|
+| Category · owner | OPTIONAL_ENHANCEMENT (resilience) · Portal shell owner, Research frontend |
+| Evidence | `net::ERR_NETWORK_CHANGED` on the cell: two entry assets of `/research/quantbt/ai-native/start` (QE-J12 first attempt on `f774c35f`) and the lazy `ExecuteRoute` chunk after Replay (`qe-p19d-read-nav` first attempt on `86450f04`, `Failed to fetch dynamically imported module`). Each left a blank page for 20–60 s with nothing said |
+| Cause | `apps/portal/frontend/src` has no `ErrorBoundary` and no route `errorElement`; a static import that fails stops the entry script before React mounts |
+| Minimum change | a boundary around the routes of `app/PortalRoutes.tsx` for lazy chunks; a small inline fallback in `index.html` for the entry script. Both sit outside AI Native scope, so nothing was changed here |
+| Expected | the page says a module could not be loaded and offers a reload |

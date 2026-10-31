@@ -361,8 +361,14 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-68 | `267c4869d36cdbeb588e202c1f581967ace0f6ac` | `test(ai-native): S12-P17 Stop after a tool receipt, run progress and readout values` (scenario `receipt_then_stop`, DX-386) |
 | S12-69 | `1a900757` | `test(ai-native): S12-P18 — entries of 00, read routes and task controls on the cell; J06 reads its first node from what pacing allowed` |
 | S12-70 | `8e3200eb` | `test(ai-native): S12-P18 — Open 05 Read and the event cursor of Resume on the cell` |
-| S12-71 | this commit (P17 docs) | `docs(ai-native): S12-P17 registers re-graded on the 267c4869 receipts (DX-385…387)` |
+| S12-71 | `1c3c558d` | `docs(ai-native): S12-P17 registers re-graded on the 267c4869 receipts (DX-385…387)` |
+| S12-72 | `606e9cae` | `fix(ai-native): S12-P19 — defects the real lane found on 01–06, attachments judged, a workspace's own alpha reads before its first run` (DX-388, DX-389) |
+| S12-73 | `f774c35f` | `test(ai-native): S12-P19 real specs for the shell, 01–06 and the bar tools` |
+| S12-74 | `86450f04b5759aaccd22320b1e193d391ba6a6c2` | `test(ai-native): S12-P21 — closing run corrections: read_more searches a word its token match can reach, four specs fixed` (DX-391) |
+| S12-75 | `899ebcab` | `test(ai-native): S12-P21 — two assertions read what the server answers` |
+| S12-76 | `b5406fa2` | `test(ai-native): S12-P21 — empty checks an independent grade found, two flaky DB tests` (DX-390, DX-391) |
+| S12-77 | this commit (P19 docs) | `docs(ai-native): S12-P19 registers re-graded on the 86450f04 receipts (DX-388…391)` |
 
-Code head of the tested cell: `267c4869d36cdbeb588e202c1f581967ace0f6ac` (S12-68). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-69 and S12-70 change specs only and were rerun on those images; S12-71 is documentation.
+Code head of the tested cell: `86450f04b5759aaccd22320b1e193d391ba6a6c2` (S12-74). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-75 and S12-76 change specs and tests only and were rerun on those images; S12-77 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
