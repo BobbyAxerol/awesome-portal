@@ -37,8 +37,17 @@ function failedTurn(): AiNativeEvent[] {
   ];
 }
 
-function serve(options: { items?: AiNativeEvent[]; offered?: boolean; retry?: () => Response; send?: () => Response } = {}) {
-  const { items = stoppedTurn("USER"), offered = true, retry = () => json(202, {}), send } = options;
+function incompatibleTurn(): AiNativeEvent[] {
+  return [
+    ...stoppedTurn("USER").slice(0, 1),
+    agent(ev("turn.failed", { code: "PROVIDER_CONTRACT_INCOMPATIBLE", retryable: false, consumer_action: "NONE", side_effect_state: "NONE_DISPATCHED", retry_after_seconds: null, message_safe: "The AI provider speaks another bridge contract version; nothing was sent." }, 2)),
+  ];
+}
+
+const INCOMPATIBLE_AXIS = { state: "INCOMPATIBLE", model_profile_ref: null, runtime_label: null, selection_source: null, consent_missing_classes: [] };
+
+function serve(options: { items?: AiNativeEvent[]; offered?: boolean; retry?: () => Response; send?: () => Response; provider?: unknown } = {}) {
+  const { items = stoppedTurn("USER"), offered = true, retry = () => json(202, {}), send, provider } = options;
   calls = [];
   vi.stubGlobal(
     "fetch",
@@ -50,7 +59,7 @@ function serve(options: { items?: AiNativeEvent[]; offered?: boolean; retry?: ()
       if (url.includes("/snapshot")) {
         return json(200, snapshot({
           event_cursor: items.length,
-          axes: { ...snapshot().axes, task: "STOPPED" },
+          axes: { ...snapshot().axes, task: "STOPPED", ...(provider ? { provider } : {}) } as ReturnType<typeof snapshot>["axes"],
           selected: { task_id: TID, turn_id: AGENT_TRN, run_ref: null, lane: null, revision: null },
           available_actions: [affordance(), ...(offered ? [affordance({ action_id: "turns.retry", target_ref: AGENT_TRN })] : [])],
         }));
@@ -151,6 +160,40 @@ describe.each(SCREENS)("S12-P23 · %s after a failure the provider marked not re
     const retry = await within(await card("failed")).findByRole("button", { name: "Retry turn" });
     await waitFor(() => expect(document.getElementById(retry.getAttribute("aria-describedby") as string)?.textContent).toContain("the provider marked this turn as not retryable"));
     expect(retry).toHaveProperty("disabled", true);
+  });
+});
+
+describe.each(SCREENS)("S12-P24 F49 · %s after a failure the provider card draws", (_name, path) => {
+  const reasonOf = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby") as string)?.textContent;
+  const providerCard = async () => {
+    await waitFor(() => expect(document.querySelector("[data-provider-failure='PROVIDER_CONTRACT_INCOMPATIBLE']")).toBeTruthy());
+    return document.querySelector("[data-provider-failure='PROVIDER_CONTRACT_INCOMPATIBLE']") as HTMLElement;
+  };
+
+  it("says the provider refused the retry, not that the session may offer one yet", async () => {
+    serve({ items: incompatibleTurn(), provider: INCOMPATIBLE_AXIS, offered: false });
+    open(path);
+    const retry = await within(await providerCard()).findByRole("button", { name: "Retry turn" });
+    expect(retry).toHaveProperty("disabled", true);
+    expect(reasonOf(retry)).toContain("the provider marked this turn as not retryable");
+    expect(reasonOf(retry)).not.toContain(RETRY_ABSENT);
+  });
+
+  it("keeps Retry turn closed when the session still lists the row", async () => {
+    serve({ items: incompatibleTurn(), provider: INCOMPATIBLE_AXIS, offered: true });
+    open(path);
+    const retry = await within(await providerCard()).findByRole("button", { name: "Retry turn" });
+    expect(retry).toHaveProperty("disabled", true);
+    expect(reasonOf(retry)).toContain("the provider marked this turn as not retryable");
+  });
+});
+
+describe("S12-P24 F49 · 01's next line", () => {
+  it("names no retry for a turn that has none", async () => {
+    serve({ items: incompatibleTurn(), provider: INCOMPATIBLE_AXIS, offered: false });
+    open(sessionPath(SID));
+    await waitFor(() => expect(document.body.textContent).toContain("Next: pin an alpha to open its profile · or discuss generally"));
+    expect(document.body.textContent).not.toContain("Next: retry the turn");
   });
 });
 

@@ -63,7 +63,7 @@ import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNot
 import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F12: RecoverRetry
 // end S8-A1
 // S8-A-F1
-import { providerOwnsFailure } from "../state/provider";
+import { PROVIDER_TEXT, providerOwnsFailure } from "../state/provider";
 // end S8-A-F1
 import {
   contextRows,
@@ -163,7 +163,7 @@ export const RETRY_ABSENT = "the session has not offered a retry for this turn y
 /** S12-P22B (F39): why `Retry turn` stays disabled on a failed turn although the session may offer it, or null (one wording on every screen). */
 export function retryBlockedReason(retryTurnId: string | null, failure: { payload: { retryable: boolean } } | null): string | null {
   if (retryTurnId === null) return "the turn to retry is not named in this view · reload the session";
-  return failure && !failure.payload.retryable ? "the provider marked this turn as not retryable" : null;
+  return failure && !failure.payload.retryable ? PROVIDER_TEXT.retryNotRetryable : null;
 }
 
 function time(at: number | null): string | null {
@@ -808,7 +808,9 @@ export function StartResearch() {
   const failure = projection.lastFailure;
   const stopped = failure === null ? projection.lastCancelled : null;
   const entries = conversationEntries(projection);
-  const nextLine = failure || stopped
+  const nextLine = failure && !failure.payload.retryable /* S12-P24 (F49): this turn has no retry to name */
+    ? "Next: pin an alpha to open its profile · or discuss generally"
+    : failure || stopped
     ? "Next: retry the turn · pin an alpha to open its profile · or discuss generally"
     : selection
       ? "Next: ask about the data · Analyze this · start a draft → 02 Write"

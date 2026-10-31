@@ -747,15 +747,18 @@ function ProviderConversationBody({ snapshot, sessionId }: { snapshot: SessionSn
   }, [consentShown, markConsent, mountId]);
   // end S9-F12
   const failureLine = failure ? providerFailureLine(failure.payload) : null;
+  // S12-P24 (F49): the provider said no retry. A row the session closed keeps the session's own reason (AUTH_REVOKED says reconnect).
+  const notRetryable = failure !== null && !failure.payload.retryable;
   const retry = (
     <ActionButton
       affordance={conversation.retryAffordance}
       label={PROVIDER_TEXT.retryLabel}
       reasonLabel={PROVIDER_TEXT.retryLabel}
-      absentReason={PROVIDER_TEXT.retryAbsent}
+      absentReason={notRetryable ? PROVIDER_TEXT.retryNotRetryable : PROVIDER_TEXT.retryAbsent}
       does={PROVIDER_TEXT.retryDoes}
       variant="accent"
       pending={conversation.sending}
+      localReason={notRetryable && conversation.retryAffordance?.enabled ? PROVIDER_TEXT.retryNotRetryable : null}
       onClick={() => void conversation.retryTurn()}
     />
   );
