@@ -367,8 +367,14 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-74 | `86450f04b5759aaccd22320b1e193d391ba6a6c2` | `test(ai-native): S12-P21 — closing run corrections: read_more searches a word its token match can reach, four specs fixed` (DX-391) |
 | S12-75 | `899ebcab` | `test(ai-native): S12-P21 — two assertions read what the server answers` |
 | S12-76 | `b5406fa2` | `test(ai-native): S12-P21 — empty checks an independent grade found, two flaky DB tests` (DX-390, DX-391) |
-| S12-77 | this commit (P19 docs) | `docs(ai-native): S12-P19 registers re-graded on the 86450f04 receipts (DX-388…391)` |
+| S12-77 | `06f9411d` | `docs(ai-native): S12-P19 registers re-graded on the 86450f04 receipts (DX-388…391)` |
+| S12-78 | `e1edb2bc` | `fix(ai-native): S12-P20 — defects the last rows found on 00–06 and the gateway` (DX-392) |
+| S12-79 | `3e1504d1` | `fix(ai-native): S12-P20 — Regenerate on the head goes out as authoring.request` (DX-392) |
+| S12-80 | `5737e24096f323ea3947c97d3afa293e4b7b1d5d` | `test(ai-native): S12-P20 — 22 specs through the rows left` |
+| S12-81 | `104e1665` | `test(ai-native): S12-P20 — closing run corrections on the same images` (DX-395) |
+| S12-82 | `431353cc` | `test(ai-native): S12-P20 — checks an independent grade found empty` (DX-395) |
+| S12-83 | this commit (P20 docs) | `docs(ai-native): S12-P20 registers re-graded on the 5737e240 receipts (DX-392…395)` |
 
-Code head of the tested cell: `86450f04b5759aaccd22320b1e193d391ba6a6c2` (S12-74). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-75 and S12-76 change specs and tests only and were rerun on those images; S12-77 is documentation.
+Code head of the tested cell: `5737e24096f323ea3947c97d3afa293e4b7b1d5d` (S12-80). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-81 and S12-82 change specs only and were rerun on those images; S12-83 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
