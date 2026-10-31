@@ -58,6 +58,7 @@ services:
       # S12-P10 (DX-340): test-adapter hook only (boot-refused outside TEST_ADAPTER): the first review of
       # a pinned ALPHA with this id prefix plays the scripted model failure, so QE-J05 drives Retry review.
       AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: ${AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX:-}
+      AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: ${AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE:-}
       FEATURE_AI_NATIVE_RUN_CANCEL: ${FEATURE_AI_NATIVE_RUN_CANCEL:-false}
       # S12-P12: the question card TTL (config default 24 h; `cell.sh ttl <ms>` sets a short one for the expiry run, QE-T054).
       AI_NATIVE_INTERACTION_TTL_MS: ${AI_NATIVE_INTERACTION_TTL_MS:-86400000}

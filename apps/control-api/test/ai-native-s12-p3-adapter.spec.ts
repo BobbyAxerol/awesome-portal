@@ -311,6 +311,24 @@ describe("S12 P3 · the scenario library (A2 §12.2)", () => {
     expect(() => testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER", AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: "Bad Prefix" })).toThrow();
   });
 
+  it("exchange loop hook: off by default, only with TEST_ADAPTER, one value", () => {
+    expect(testConfig().AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE).toBe("");
+    expect(testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER", AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: "SDK_LOOP_WITH_GATEWAY_CALLBACK" })
+      .AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE).toBe("SDK_LOOP_WITH_GATEWAY_CALLBACK");
+    expect(() => testConfig({ ...ADAPTER_ON, AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: "SDK_LOOP_WITH_GATEWAY_CALLBACK" })).toThrow("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER");
+    expect(() => testConfig({ ...ADAPTER_ON, AI_NATIVE_PROVIDER_ADAPTER_MODE: "TEST_ADAPTER", AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: "OTHER" })).toThrow();
+  });
+
+  it("exchange loop hook: the adapter declares the SDK loop, the capability document says so, nothing else changes", async () => {
+    const plain = createScriptedTestAdapter(() => null);
+    const hooked = createScriptedTestAdapter(() => null, { exchangeLoopMode: "SDK_LOOP_WITH_GATEWAY_CALLBACK" });
+    const query = {} as Parameters<typeof plain.getCapabilities>[0];
+    const before = await plain.getCapabilities(query);
+    const after = await hooked.getCapabilities(query);
+    expect(after.contract.exchange_loop_mode).toBe("SDK_LOOP_WITH_GATEWAY_CALLBACK");
+    expect({ ...after, contract: { ...after.contract, exchange_loop_mode: before.contract.exchange_loop_mode } }).toEqual(before);
+  });
+
   it("a refused pull ends the turn with the mapped bridge error and plays nothing (CI-13); a missing pull port ends it typed too", async () => {
     const refusing: AiNativeContentPullPort = { materialize: async () => { throw new AiNativeMaterializeRefusalError("CONTEXT_TOO_LARGE", "too large"); } };
     for (const pull of [() => refusing, () => null]) {

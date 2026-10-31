@@ -83,7 +83,7 @@ import { providerOwnsFailure } from "../state/provider";
 // end S8-A-F1
 import { failureLabel, headerActivity, reasonText, reviewAxisText, usageLine } from "../state/axes"; // S10-A1: reviewAxisText (F13-03)
 import { useConversation } from "../state/ConversationStore";
-import { conversationEntries, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
+import { conversationEntries, stoppedByLine, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
 import {
   buildLesson,
   c06Text,
@@ -186,7 +186,7 @@ import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from "../state/readSurfaces";
 // end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
-import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
+import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // S12-P4A
 import { navigationState, useResolveNavigation, type NavigateOptions } from "../state/navigation";
@@ -1438,6 +1438,7 @@ export function ReadResults() {
                   affordance={conversation.retryAffordance}
                   label="Retry turn"
                   reasonLabel="Retry turn"
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
                   absentReason="the session has not offered a retry for this turn yet"
                   does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
                   variant="accent"
@@ -1445,6 +1446,35 @@ export function ReadResults() {
                   onClick={() => void conversation.retryTurn()}
                 />
               </RecoverRetry>
+            </div>
+          );
+        }
+        if (entry.kind === "recover" && entry.recover === "STOPPED" && projection.lastCancelled) {
+          /* S12-P23 (F45): 01's stopped card, with the failed card's Retry slot. */
+          return (
+            <div key="recover" className="an-msg" data-recover="stopped">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip">agent stopped</span>
+              </div>
+              <span className="mono an-note">what ran · your message was stored · what did not · the rest of the model turn · no QuantBT run was touched</span>
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
+              <details className="an-reason-detail mono" data-reason-detail>
+                <summary>details</summary>
+                {stoppedByLine(projection.lastCancelled.requestedBy)}
+              </details>
             </div>
           );
         }

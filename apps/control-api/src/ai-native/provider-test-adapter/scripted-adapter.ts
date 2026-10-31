@@ -25,7 +25,9 @@
  * (yielded as written, so a broken event reaches the boundary), a cut (the
  * stream is lost; after `resumeTurn` the last N delivered events are replayed
  * byte for byte), a marker (a world action of the test, never of the adapter),
- * a hang (the stream waits for Stop) and late items (after a terminal event).
+ * a hang (the stream waits for Stop), a hold (the stream waits for a release
+ * played by any later turn of this adapter, or for Stop: a window for a world
+ * action of the test, no timer) and late items (after a terminal event).
  *
  * What it never does: run a tool, read or write a store or the database, call
  * a domain service, open a socket or reach a network, read a secret or an
@@ -54,7 +56,7 @@ import { BridgeStreamLostError, BridgeUnavailableError } from "../bridge/port";
 import type { AiNativeContextRef } from "../session.contract";
 import { pullContent, type AiNativeContentPullPort, type ContentPullOutcome } from "../provider/content-port";
 import type { AiNativeContextMaterialization } from "../provider/materializer.contract";
-import type { ScriptEventType, ScriptItem } from "../provider/conformance/test-adapter";
+import type { ScriptEventType, ScriptItem as KitScriptItem } from "../provider/conformance/test-adapter";
 import { providerRequestRef } from "../provider/conformance/test-adapter";
 import {
   scriptedAdapterCapabilities,
@@ -63,7 +65,8 @@ import {
   TEST_ADAPTER_PROFILE_REF,
 } from "./capabilities";
 
-export type { ScriptItem } from "../provider/conformance/test-adapter";
+/** The kit's vocabulary plus this adapter's hold / release (S12-P23): a stream parked on `hold` goes on when a turn plays `release` with the same key, or ends on Stop. */
+export type ScriptItem = KitScriptItem | { hold: string } | { release: string };
 
 /** The fourteen agent action groups of A2 §12.2 (qualification labels, not a product enum). */
 export const AGENT_ACTION_GROUPS = [
@@ -102,6 +105,8 @@ export interface ScenarioStepInput {
   step: number;
   /** 0 for the first attempt of this turn, 1 for its first retry, … */
   attempt: number;
+  /** Resumes of a lost stream this attempt has seen so far. */
+  resumes: number;
   turnId: string;
   attemptId: string;
   taskId: string;
@@ -220,6 +225,7 @@ interface TurnState {
   scenario: TestAdapterScenario;
   args: Record<string, string>;
   attempt: number;
+  resumes: number;
   step: number;
   items: ScriptItem[];
   position: number;
@@ -254,12 +260,18 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   readonly cancels: CancelReason[] = [];
   private readonly turns = new Map<string, TurnState>();
   private readonly attemptsByTurn = new Map<string, number>();
+  private readonly holds = new Map<string, Set<() => void>>();
 
   constructor(private readonly options: ScriptedTestAdapterOptions) {}
 
   /** Bridge calls without capability reads. */
   turnCalls(): string[] {
     return this.calls.filter((call) => call !== "getCapabilities");
+  }
+
+  /** The keys streams are parked on now (observation only). */
+  holding(): string[] {
+    return [...this.holds.keys()];
   }
 
   async getCapabilities(_query: CapabilitiesQuery): Promise<Capabilities> {
@@ -298,7 +310,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
       throw new BridgeUnavailableError("the test adapter scenario is scripted as a provider outage");
     }
     const state: TurnState = {
-      request, handle, scenario, args, attempt, step: 0, items: [], position: 0, sequence: 0, delivered: [], lost: null, replay: [],
+      request, handle, scenario, args, attempt, resumes: 0, step: 0, items: [], position: 0, sequence: 0, delivered: [], lost: null, replay: [],
       terminal: false, cancelled: false, submittedKeys: new Set(), status: "STREAMING", continuation: "NONE", interaction: null,
     };
     this.turns.set(request.request_key, state);
@@ -331,6 +343,14 @@ export class ScriptedTestAdapter implements AgentBridgePort {
           await new Promise<void>((resolve) => options.signal?.addEventListener("abort", () => resolve(), { once: true }));
         }
         return;
+      }
+      if ("hold" in item) {
+        await this.heldUntilReleased(item.hold, options.signal);
+        continue;
+      }
+      if ("release" in item) {
+        this.release(item.release);
+        continue;
       }
       if ("raw" in item) {
         // A raw document is yielded as written; a numeric sequence in it still counts, so the next filled event follows it.
@@ -412,6 +432,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
     if (state.lost) {
       const replay = state.lost.replay;
       state.lost = null;
+      state.resumes += 1;
       // Byte-identical replay (same ids and sequences): the boundary accepts it only after this resume.
       state.replay = replay > 0 ? state.delivered.slice(-replay).map((event) => structuredClone(event)) : [];
     }
@@ -426,6 +447,27 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  /** Parks the stream until `release(key)` or the abort (Stop); nothing but those two ends it, and no timer runs. */
+  private heldUntilReleased(key: string, signal: AbortSignal | undefined): Promise<void> {
+    if (signal?.aborted) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const waiters = this.holds.get(key) ?? new Set<() => void>();
+      this.holds.set(key, waiters);
+      const done = () => {
+        waiters.delete(done);
+        if (waiters.size === 0 && this.holds.get(key) === waiters) this.holds.delete(key);
+        resolve();
+      };
+      waiters.add(done);
+      signal?.addEventListener("abort", done, { once: true });
+    });
+  }
+
+  /** Lets go of every stream parked on `key`; a key nobody holds is a no-op. */
+  private release(key: string): void {
+    for (const done of [...(this.holds.get(key) ?? [])]) done();
+  }
 
   private async pull(request: BridgeRequest): Promise<ContentPullOutcome> {
     const port = this.options.pull();
@@ -462,6 +504,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
       args: state.args,
       step: state.step,
       attempt: state.attempt,
+      resumes: state.resumes,
       turnId: state.handle.turnId,
       attemptId: state.handle.attemptId,
       taskId: state.request.task_id,

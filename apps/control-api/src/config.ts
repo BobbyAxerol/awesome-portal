@@ -383,6 +383,9 @@ const EnvSchema = z.object({
   // S12-P10 (DX-340): a dev-cell hook of the test adapter only: the first review of a pinned ALPHA whose id starts with this prefix plays the
   // scripted model failure (review_model_error), so the browser lane can drive Retry review. Empty = off; boot-refused outside TEST_ADAPTER.
   AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: z.string().regex(/^([a-z0-9][a-z0-9-]{0,39})?$/).default(""),
+  // S12-P23 (QF-GW-38, the kit's O1): a dev-cell hook of the test adapter only: its capability document declares this exchange loop, so the
+  // refusal of a second orchestrator is reached on a real cell. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: z.enum(["", "SDK_LOOP_WITH_GATEWAY_CALLBACK"]).default(""),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -665,6 +668,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   // research / sandbox / paper / live), never with an egress policy.
   if (config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
     throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  if (config.AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
   }
   if (config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER") {
     if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER !== "true") {

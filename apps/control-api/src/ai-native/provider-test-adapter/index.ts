@@ -28,7 +28,7 @@ import { ModuleRef } from "@nestjs/core";
 
 import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
-import type { AgentBridgePort } from "../bridge/contract";
+import type { AgentBridgePort, Capabilities } from "../bridge/contract";
 import type { AiNativeContentPullPort } from "../provider/content-port";
 import { AI_NATIVE_CONTEXT_MATERIALIZER } from "../provider/provider.tokens";
 import { ScriptedTestAdapter, type ScenarioSelectionInput } from "./scripted-adapter";
@@ -51,6 +51,8 @@ type ModeConfig = Partial<Pick<ControlApiConfig, "AI_NATIVE_PROVIDER_ADAPTER_MOD
 export interface ScriptedTestAdapterHooks {
   /** The first review of a pinned ALPHA with this id prefix plays review_model_error (S12-P10, DX-340); "" = off. */
   reviewFailFirstAlphaPrefix?: string;
+  /** The exchange loop the capability document declares instead of the adapter's own (S12-P23, the kit's O1); "" = off. */
+  exchangeLoopMode?: string;
 }
 
 const FIRST_REVIEW = /^Request review(?: · |$)/;
@@ -75,7 +77,11 @@ export function providerAdapterFor(config: ModeConfig, native: AgentBridgePort |
 
 /** A test adapter over a pull port getter and the scenario library (the module's factory; tests use it too). */
 export function createScriptedTestAdapter(pull: () => AiNativeContentPullPort | null, hooks: ScriptedTestAdapterHooks = {}): ScriptedTestAdapter {
-  return new ScriptedTestAdapter({ pull, scenarios: TEST_ADAPTER_SCENARIOS, select: hookSelect(hooks) });
+  const loop = hooks.exchangeLoopMode ?? "";
+  return new ScriptedTestAdapter({
+    pull, scenarios: TEST_ADAPTER_SCENARIOS, select: hookSelect(hooks),
+    ...(loop === "" ? {} : { capabilities: (doc: Capabilities) => ({ ...doc, contract: { ...doc.contract, exchange_loop_mode: loop } }) as Capabilities }),
+  });
 }
 
 /** The Nest providers the module spreads: the test adapter in TEST_ADAPTER mode, null otherwise. */
@@ -85,7 +91,7 @@ export const AI_NATIVE_PROVIDER_TEST_ADAPTER_PROVIDERS: Provider[] = [
     useFactory: (config: ControlApiConfig, moduleRef: ModuleRef): AgentBridgePort | null =>
       providerAdapterMode(config) === "TEST_ADAPTER"
         ? createScriptedTestAdapter(() => moduleRef.get<AiNativeContentPullPort>(AI_NATIVE_CONTEXT_MATERIALIZER, { strict: false }),
-          { reviewFailFirstAlphaPrefix: config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX })
+          { reviewFailFirstAlphaPrefix: config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX, exchangeLoopMode: config.AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE })
         : null,
     inject: [CONTROL_API_CONFIG, ModuleRef],
   },

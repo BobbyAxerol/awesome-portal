@@ -80,7 +80,7 @@ import {
   type DataSelection,
 } from "../state/axes";
 import { ATTACHMENT_LIMIT, useConversation } from "../state/ConversationStore";
-import { conversationEntries, type ConversationTurn } from "../state/conversation";
+import { conversationEntries, stoppedByLine, type ConversationTurn } from "../state/conversation";
 import { selectionRefsOf, useWorkspace } from "../state/WorkspaceStore";
 import { ChooseDataCard } from "./ChooseDataCard";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
@@ -954,7 +954,7 @@ export function StartResearch() {
               />
               <details className="an-reason-detail mono" data-reason-detail>
                 <summary>details</summary>
-                stopped by you
+                {stoppedByLine(stopped.requestedBy)}
               </details>
             </div>
           );

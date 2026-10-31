@@ -84,6 +84,12 @@ import { applyLiveEvent, noteLive } from "./live"; // S10-A1
 import { controlAnswerLine } from "./taskControls"; // S12-P4B (QF-SH-06…08)
 import { useWorkspace } from "./WorkspaceStore";
 
+/** S12-P23 (F46): the words of a refused Retry: the server's code and the screen's sentence for it. */
+function retryRefusal(refusal: AiNativeRefusal): AiNativeRefusal {
+  const answer = refusal.code ?? (refusal.status > 0 ? `HTTP ${refusal.status}` : "no answer from the server");
+  return { ...refusal, message: `retry refused · ${answer} · ${refusal.message}` };
+}
+
 // S12-P4A (QF-SH-03, NOTES §7): a dispatch the browser refused before any request is a typed refusal on the page, never dropped.
 /** The refusal a locally rejected dispatch shows (no request was sent; the reason is the affordance's typed code). */
 export function rejectedRefusal(outcome: { reason: string; reasonCode: string | null }): AiNativeRefusal {
@@ -514,6 +520,7 @@ export function ConversationProvider({
     sendingRef.current = true;
     setSending(true);
     setSendRefusal(null);
+    setActionRefusal(null);
     try {
       /* DX-52: its own action gates it; the server answers with a new attempt of the same turn. */
       const outcome = await dispatcher.dispatch(retryAffordance, { action_id: "turns.retry", turnId: retryTurnId });
@@ -522,7 +529,8 @@ export function ConversationProvider({
         return;
       }
       if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
-      if (outcome.kind === "refused" || outcome.kind === "conflict") setSendRefusal(outcome.refusal);
+      /* S12-P23 (F46): a retry carries no text, so the composer's `your text is kept` line is not its line; the action banner says what the server answered. */
+      if (outcome.kind === "refused" || outcome.kind === "conflict") setActionRefusal(retryRefusal(outcome.refusal));
     } finally {
       sendingRef.current = false;
       setSending(false);

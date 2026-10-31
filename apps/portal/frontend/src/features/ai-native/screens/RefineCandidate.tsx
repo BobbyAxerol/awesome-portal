@@ -53,7 +53,7 @@ import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P
 import { providerOwnsFailure } from "../state/provider"; // S12-P22B
 import { failureLabel, reasonText } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
-import { conversationEntries } from "../state/conversation";
+import { conversationEntries, stoppedByLine } from "../state/conversation";
 import {
   bindingRows,
   contractInputRows, // S11-B1
@@ -1480,6 +1480,35 @@ export function RefineCandidate() {
                   onClick={() => void conversation.retryTurn()}
                 />
               </RecoverRetry>
+            </div>
+          );
+        }
+        if (entry.kind === "recover" && entry.recover === "STOPPED" && projection.lastCancelled) {
+          /* S12-P23 (F45): 01's stopped card, with the failed card's Retry slot. */
+          return (
+            <div key="recover" className="an-msg" data-recover="stopped">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip">agent stopped</span>
+              </div>
+              <span className="mono an-note">what ran · your message was stored · what did not · the rest of the model turn · no QuantBT run was touched</span>
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
+              <details className="an-reason-detail mono" data-reason-detail>
+                <summary>details</summary>
+                {stoppedByLine(projection.lastCancelled.requestedBy)}
+              </details>
             </div>
           );
         }

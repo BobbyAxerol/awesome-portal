@@ -119,6 +119,35 @@ function sequence(input: ScenarioStepInput, calls: Array<[string, Record<string,
   return close(input, closing(input));
 }
 
+/**
+ * S12-P23 (QF-GW-38, the kit's S09): draft.read, then draft.propose_change with a replaying cut on one side of the call, then a closing text with
+ * the resumes this attempt saw. The replay is byte for byte: the gateway skips what it already applied, so the call runs once.
+ */
+function cutAroundTool(input: ScenarioStepInput, where: "BEFORE" | "AFTER"): ScriptItem[] {
+  const draft = pinned(input, "DRAFT");
+  if (!draft) return close(input, "No draft is pinned; nothing was proposed.");
+  if (input.step === 0) return sequence(input, [["draft.read", { draft_id: draft }]], () => "");
+  if (input.step === 1) {
+    const head = idFromLastResult(input, "head_revision_id", "dr_[a-z2-7]{20}");
+    if (!head) return close(input, `I could not read the draft head. ${outcomeLine(input)}`);
+    const id = callId(input);
+    const call = tool(id, "draft.propose_change", { draft_id: draft, base_revision_id: head,
+      edits: [{ start_line: 1, end_line: 1, replacement: `${input.args.line ?? "line_1 = 103"}\n` }],
+      summary: { title: `Cut ${where.toLowerCase()} the tool`, adds: ["constant"], keeps: ["entrypoint"] } });
+    return where === "BEFORE"
+      ? [started(), text("Before the tool."), { cut: { replay: 1 } }, call, awaitTools([id])]
+      : [started(), call, { cut: { replay: 1 } }, awaitTools([id])];
+  }
+  return close(input, `Resumes seen: ${input.resumes}. ${outcomeLine(input)}`);
+}
+
+/** S12-P23 (QF-GW-38, the kit's S13): what this very pull carries, in the model's own words: the compaction block by ref, and how many messages travelled. */
+function compactionLine(input: ScenarioStepInput): string {
+  const refs = input.content.blocks.map((block) => block.ref).filter((ref) => ref.startsWith("compaction:"));
+  const messages = input.content.messages.length;
+  return refs.length === 0 ? `No compaction block in this pull. Messages pulled: ${messages}.` : `Compaction block in this pull: ${refs.join(", ")}. Messages pulled: ${messages}.`;
+}
+
 /** Formula analysis spec (`packages/contracts/ai-native/analysis/samples/job.formula.json`, verbatim): needs no market data. */
 export const FORMULA_ANALYSIS_SPEC = Object.freeze({
   question: "Spread of a 3-bar mean of a against b", kind: "FORMULA", definition_version: "formula.v1",
@@ -167,6 +196,11 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
       text("so I did not retrieve anything."), usage(input, 1, "FINAL", [120, 0, 0, 12]), end(receiptId(input, 1))],
   },
   // ------------------------------------------------ READ_CONTEXT
+  {
+    name: "compaction_probe", group: "READ_CONTEXT",
+    summary: "No tool: one text stating from this pull whether a compaction block arrived and how many messages travelled (the kit's S13).",
+    step: (input) => close(input, compactionLine(input)),
+  },
   {
     name: "read_context", group: "READ_CONTEXT",
     summary: "Session context, then run spec / search page / freeze of the pinned (or named) run and the lineage page of the pinned alpha, one call per step.",
@@ -584,6 +618,25 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     },
   },
   {
+    name: "revoke_window", group: "CONTROL",
+    summary: "Text, then the stream holds on `key=` until a `release_window` turn with that key (or Stop): the window for a world action; then a read call and a text the gateway must not store once the membership is gone.",
+    step: (input) => {
+      const key = input.args.key;
+      if (!key) return close(input, "No key was given; nothing is held.");
+      if (input.step > 0) return close(input, `The stream went on. ${outcomeLine(input)}`);
+      const id = callId(input);
+      return [started(), text("Reading"), { hold: key }, tool(id, "research.read_session_context", {}), text("never persisted"), awaitTools([id])];
+    },
+  },
+  {
+    name: "release_window", group: "CONTROL",
+    summary: "Lets go of the stream held on `key=`, from any session of this adapter; a key nobody holds does nothing.",
+    step: (input) => {
+      const key = input.args.key;
+      return key ? [{ release: key }, ...close(input, `Released ${key}.`)] : close(input, "No key was given; nothing was released.");
+    },
+  },
+  {
     name: "pause_point", group: "CONTROL",
     summary: "Text, a `pause` marker for the test (the person pauses), one read call; the next step closes once the results go back.",
     step: (input) => input.step === 0
@@ -680,10 +733,25 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     step: () => [started(), text("Cut"), { cut: { replay: 0 } }, { cut: { replay: 0 } }, { cut: { replay: 0 } }, { cut: { replay: 0 } }, text("never"), end()],
   },
   {
+    name: "cut_before_tool", group: "ERROR_PROTOCOL",
+    summary: "draft.read, then text, a cut replaying that text, draft.propose_change; one resume, the text once, the call once (the kit's S09).",
+    step: (input) => cutAroundTool(input, "BEFORE"),
+  },
+  {
+    name: "cut_after_tool", group: "ERROR_PROTOCOL",
+    summary: "draft.read, then draft.propose_change, a cut replaying that call; one resume, and the replay does not run it again (the kit's S09).",
+    step: (input) => cutAroundTool(input, "AFTER"),
+  },
+  {
     name: "err_provider_unavailable", group: "ERROR_PROTOCOL",
     summary: "The first attempt meets a provider outage at start (typed PROVIDER_UNAVAILABLE, nothing dispatched); a retry completes.",
     unavailable: (attempt) => attempt === 0,
     step: (input) => close(input, "Back again; nothing was lost."),
+  },
+  {
+    name: "err_auth_revoked", group: "ERROR_PROTOCOL",
+    summary: "The connection is revoked: AUTH_REVOKED, RECONNECT_CONNECTION, not retryable, nothing dispatched (the kit's S14).",
+    step: () => [started(), failed("AUTH_REVOKED", "RECONNECT_CONNECTION", false)],
   },
   {
     name: "err_quota", group: "ERROR_PROTOCOL",

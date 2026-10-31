@@ -67,7 +67,7 @@ import { providerOwnsFailure } from "../state/provider";
 import type { ActivityRow } from "../state/axes";
 import { failureLabel, headerActivity, reasonText, usageLine } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
-import { conversationEntries, type AnalysisReceiptEntry, type AuthoringCardEntry, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
+import { conversationEntries, stoppedByLine, type AnalysisReceiptEntry, type AuthoringCardEntry, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
 import { exposureSummary, LESSON_NO_ALPHA, pinnedAlphaOf } from "../state/readResults";
 import { asPolled, useAnalysesRead, useBarsPage, useMarketBinding, useSessionAnalyses, useSessionExposures } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
@@ -982,6 +982,35 @@ export function WriteIndicator() {
                   onClick={() => void conversation.retryTurn()}
                 />
               </RecoverRetry>
+            </div>
+          );
+        }
+        if (entry.kind === "recover" && entry.recover === "STOPPED" && projection.lastCancelled) {
+          /* S12-P23 (F45): 01's stopped card, with the failed card's Retry slot. */
+          return (
+            <div key="recover" className="an-msg" data-recover="stopped">
+              <div className="who">
+                <span className="agent">agent</span>
+                <span className="an-chip">agent stopped</span>
+              </div>
+              <span className="mono an-note">what ran · your message was stored · what did not · the rest of the model turn · no QuantBT run was touched</span>
+              <RecoverRetry>
+                <ActionButton
+                  affordance={conversation.retryAffordance}
+                  label="Retry turn"
+                  reasonLabel="Retry turn"
+                  absentReason={RETRY_ABSENT}
+                  does="new attempt of the same turn · your message is not sent again · tool results already received are reused"
+                  variant="accent"
+                  pending={conversation.sending}
+                  localReason={retryBlockedReason(conversation.retryTurnId, failure)}
+                  onClick={() => void conversation.retryTurn()}
+                />
+              </RecoverRetry>
+              <details className="an-reason-detail mono" data-reason-detail>
+                <summary>details</summary>
+                {stoppedByLine(projection.lastCancelled.requestedBy)}
+              </details>
             </div>
           );
         }

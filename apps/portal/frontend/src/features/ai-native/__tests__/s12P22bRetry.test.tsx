@@ -132,7 +132,7 @@ describe.each(SCREENS)("S12-P22B F39 · %s after a failed turn", (_name, path) =
     await waitFor(() => expect(document.querySelector(".an-banner[role='alert']")?.textContent).toContain("This changed since it was read"));
   });
 
-  it("draws a refused retry on the composer's refusal line", async () => {
+  it("draws a refused retry in the action banner (S12-P23 F46: the composer's line keeps a text a retry does not have)", async () => {
     serve({ retry: () => json(409, { error: { code: "AI_NATIVE_TURN_NOT_RETRYABLE", message: "The turn already has a newer attempt." }, request_id: "r9" }) });
     open(path);
     const recover = await card();
@@ -141,7 +141,7 @@ describe.each(SCREENS)("S12-P22B F39 · %s after a failed turn", (_name, path) =
     await act(async () => {
       fireEvent.click(retry);
     });
-    await waitFor(() => expect(document.querySelector("[data-send-refusal]")?.textContent).toContain("This turn can no longer be"));
+    await waitFor(() => expect(document.querySelector(".an-banner[role='alert']")?.textContent).toContain("This turn can no longer be"));
   });
 
   it("names why Retry turn is disabled: the provider's not retryable, and the session's absent row", async () => {

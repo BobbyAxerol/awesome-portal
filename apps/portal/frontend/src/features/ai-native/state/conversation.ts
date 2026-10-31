@@ -201,7 +201,7 @@ export interface ConversationProjection {
   /** The most recent failed attempt, while no later turn superseded it. */
   lastFailure: (RecoverPoint & { payload: TurnFailedPayload }) | null;
   /** The most recent stopped attempt of the latest task (DX-39), while no later attempt started. */
-  lastCancelled: RecoverPoint | null;
+  lastCancelled: (RecoverPoint & { requestedBy: string }) | null;
   /** Shown verbatim (HF-V1-05): a test adapter is never labelled a provider. */
   runtimeLabel: RuntimeLabel | null;
 }
@@ -471,7 +471,7 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
         /* Only the latest task's stop offers Retry: a superseded task's stop arrives after the new message. */
         lastCancelled:
           latestTask === null || latestTask === event.task_id
-            ? { turnId: event.turn_id, taskId: event.task_id, attemptId: event.attempt_id, sequence: event.sequence }
+            ? { turnId: event.turn_id, taskId: event.task_id, attemptId: event.attempt_id, sequence: event.sequence, requestedBy: event.payload.requested_by }
             : opened.lastCancelled,
         lastFailure: latestTask === null || latestTask === event.task_id ? null : opened.lastFailure,
       };
@@ -724,6 +724,11 @@ export function conversationEntries(state: ConversationProjection): Conversation
     .map((entry, index) => ({ entry, index }))
     .sort((left, right) => left.entry.order - right.entry.order || left.index - right.index)
     .map(({ entry }) => entry);
+}
+
+/** S12-P23 (F45): who stopped a turn, from its `turn.cancelled` (a policy stop is not the person's). */
+export function stoppedByLine(requestedBy: string): string {
+  return requestedBy === "USER" ? "stopped by you" : `stopped by ${requestedBy.toLowerCase()}`;
 }
 
 /**
