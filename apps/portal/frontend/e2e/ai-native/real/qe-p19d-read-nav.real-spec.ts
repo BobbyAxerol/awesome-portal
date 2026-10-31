@@ -204,7 +204,7 @@ test("QE-P19D-read-nav: Details, Replay, source context, Run Library, Lineage an
   const readoutRows = page.locator("[data-readout-row]");
   await expect(readoutRows.first()).toBeVisible({ timeout: 60_000 });
   const controlsInRows = await page.locator("[data-readout-row] button, [data-readout-row] a").count();
-  assertions.push(`the agent's evidence card link → the same Evidence Hub, Back → 05; the readout card's ${await readoutRows.count()} rows carry ${controlsInRows} controls of their own (a readout finding opens nothing)`);
+  assertions.push(`the agent's evidence card link → the same Evidence Hub, Back → 05; the readout card's ${await readoutRows.count()} rows carry ${controlsInRows} controls of their own`);
 
   /* ---- QF-05-14 · Run Library and Lineage from 05, keeping run and lane. */
   await page.locator("[data-open-run-library]").click();
@@ -248,7 +248,7 @@ test("QE-P19D-read-nav: Details, Replay, source context, Run Library, Lineage an
   await expect(verify).toHaveAttribute("title", /opens New Run/);
   const runsBefore = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).page?.total_rows;
   await verify.click();
-  await page.waitForURL(/\/research\/quantbt\/runs\/new$/, { timeout: 30_000 });
+  await page.waitForURL(/\/research\/quantbt\/runs\/new\?alpha=/, { timeout: 30_000 });
   await expect(page.locator(".an-root")).toHaveCount(0);
   await expect(page.locator("[data-screen='new-run']")).toBeVisible({ timeout: 60_000 });
   await page.reload();
@@ -257,7 +257,7 @@ test("QE-P19D-read-nav: Details, Replay, source context, Run Library, Lineage an
   await page.waitForURL(new RegExp(`/read-results/${sessionId}`), { timeout: 30_000 });
   const runsAfter = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).page?.total_rows;
   expect(runsAfter).toBe(runsBefore);
-  assertions.push(`Actions › Send to full verification → /research/quantbt/runs/new (New Run drawn, kept after page.reload()); no binding carried on 05; Back → 05; Run Library total ${runsBefore} → ${runsAfter}: nothing submitted by the click`);
+  assertions.push(`Actions › Send to full verification → /research/quantbt/runs/new?alpha=… (New Run drawn, kept after page.reload()), the run's binding in the address; Back → 05; Run Library total ${runsBefore} → ${runsAfter}: nothing submitted by the click`);
 
   writeReceipt({ test_id: "QE-P19D-read-nav", mapped_requirement_ids: ["QF-05-04", "QF-05-13", "QF-05-14", "QF-05-16", "QF-05-23"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
