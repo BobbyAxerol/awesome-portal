@@ -1,0 +1,74 @@
+/**
+ * QF-GW-38 · the kit's O1: one orchestrator (S12-P23; A: §5.4). Lane BROWSER_DOMAIN_REAL, scripted TEST_ADAPTER.
+ *
+ * This test needs AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE=SDK_LOOP_WITH_GATEWAY_CALLBACK in cell.env for this one run: the adapter then declares a bridge with its own SDK loop, and every
+ * turn on the cell is refused, so nothing else may run. The closing run sets it, `cell.sh up`, runs this spec alone, removes the line and `cell.sh up` again.
+ *
+ * The person types in 01's composer. Nothing else is under setup.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, test, type BrowserContext } from "@playwright/test";
+
+import { HOME, ROOT, observe, signedIn, writeReceipt } from "./cell";
+
+const API = "/api/v1/quantbt/ai-native";
+const NONCE = `${Date.now().toString(36)}`;
+const MODE = "SDK_LOOP_WITH_GATEWAY_CALLBACK";
+
+test.setTimeout(5 * 60_000);
+
+type Event = { type: string; sequence: number; payload: Record<string, any> };
+
+async function getJson<T = any>(context: BrowserContext, path: string): Promise<T> {
+  const response = await context.request.get(path);
+  expect(response.status(), `GET ${path}`).toBe(200);
+  return (await response.json()) as T;
+}
+const activity = async (context: BrowserContext, sessionId: string) => (await getJson<{ items: Event[] }>(context, `${API}/sessions/${sessionId}/activity?limit=200`)).items;
+
+test("QE-P23-one-orchestrator: a bridge declaring its own SDK loop is refused before any turn: PROVIDER_CONTRACT_INCOMPATIBLE, no turn started, nothing dispatched, read back after a reload", async ({ browser }) => {
+  const mode = /^AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE=(.*)$/m.exec(readFileSync(join(HOME, "cell.env"), "utf8"))?.[1] ?? null;
+  expect(mode, "this test needs the hook on the cell (see the header)").toBe(MODE);
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+
+  await page.goto(`${ROOT}/start`);
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await page.getByRole("textbox", { name: "Message" }).fill(`QE-P23 ${NONCE}: one orchestrator.`);
+  await expect(send).toBeEnabled({ timeout: 120_000 });
+  await send.click();
+  await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
+  const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+
+  await expect.poll(async () => (await activity(context, sessionId)).some((event) => event.type === "turn.failed"), { timeout: 120_000, intervals: [1_000] }).toBe(true);
+  const events = await activity(context, sessionId);
+  const failed = events.filter((event) => event.type === "turn.failed").at(-1)!.payload;
+  expect(failed.code).toBe("PROVIDER_CONTRACT_INCOMPATIBLE");
+  expect(failed.side_effect_state).toBe("NONE_DISPATCHED");
+  expect(events.filter((event) => event.type === "turn.started"), "no turn reached the bridge").toHaveLength(0);
+  expect(events.filter((event) => event.type.startsWith("tool.call."))).toHaveLength(0);
+  expect(events.filter((event) => event.type === "text.delta")).toHaveLength(0);
+  assertions.push(`Send on 01 (${sessionId}): turn.failed ${failed.code}, side effects ${failed.side_effect_state}; no turn.started, no tool call, no text`);
+
+  const recover = page.locator("[data-recover]").first();
+  await expect(recover).toBeVisible({ timeout: 60_000 });
+  const words = ((await recover.textContent()) ?? "").trim();
+  await expect(recover).toContainText(failed.message_safe);
+  assertions.push(`the failure card reads the server's sentence: "${failed.message_safe}"`);
+
+  await page.reload();
+  await expect(page.locator("[data-recover]").first()).toContainText(failed.message_safe, { timeout: 60_000 });
+  expect((await activity(context, sessionId)).filter((event) => event.type === "turn.started")).toHaveLength(0);
+  assertions.push("page.reload(): the same card, still no turn.started");
+
+  writeReceipt({ test_id: "QE-P23-one-orchestrator", mapped_requirement_ids: ["QF-GW-38"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],
+    persistence_assertion_refs: ["page.reload(): the failure card is drawn from the server; GET activity holds no turn.started"],
+    expected_source_refs: ["GET sessions/{id}/activity", "cell.env AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE"],
+    limitation: `the hook makes the scripted adapter declare the loop; no real SDK bridge exists on the cell. Card as drawn: "${words.slice(0, 160)}"` });
+  await context.close();
+});

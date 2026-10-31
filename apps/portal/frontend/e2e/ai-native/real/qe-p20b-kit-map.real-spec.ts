@@ -3,7 +3,8 @@
  *
  * The kit names 18 ids (S01…S15, O1…O3, `provider/conformance/scenarios.ts`, run in process by the smoke CLI). The adapter bound on the cell has its own library (`provider-test-adapter/scenarios.ts`). This spec reads both
  * files, proves the list it compares is the real one, and for each kit id says: DRIVEN here (composer on the cell, server events compared), or MISSING with what the cell's adapter does not offer. A count proves nothing: the
- * receipt carries one line per id, and the row keeps its gaps. S09 after-tool, S13 compaction, S14, O1 and part of S15 are the known gaps, each asserted against the library.
+ * receipt carries one line per id, and the row keeps its gaps. Since S12-P23 the library offers the kit's S09, S13 and S14 scenarios; their full proof is in the QE-P23-kit-* receipts, named on each line. O1 is QE-P23-one-orchestrator. The order half of O2
+ * keep a gap, each asserted against the library.
  *
  * Setup through the API (not under test): the draft and its pin, BUILD mode, the run pin.
  */
@@ -234,10 +235,9 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await turnEnded(context, s09);
   const s09Failure = failed(await activity(context, s09));
   expect(s09Failure?.code).toBe("TIMEOUT");
-  driven(id("S09"), `only a cut with no tool: err_stream_broken in ${s09}, turn.failed TIMEOUT after the resume bound`);
-  expect([...OFFERED].filter((name) => /cut/.test(name)), "no scenario resumes after a cut around a tool").toEqual([]);
-  expect(/\{ cut: \{ replay: [1-9]/.test(LIBRARY), "no library scenario replays an event after a cut").toBe(false);
-  gap(id("S09"), "a cut with a replay, before and after a tool call (the kit's `{ cut: { replay: 1 } }` around draft.propose_change, one resume, the tool ran once): the library's only cut is err_stream_broken, replay 0, no tool");
+  offered("cut_before_tool"); offered("cut_after_tool");
+  expect(/\{ cut: \{ replay: 1 \} \}/.test(LIBRARY), "the library replays an event after a cut").toBe(true);
+  driven(id("S09"), `a cut with no tool here: err_stream_broken in ${s09}, turn.failed TIMEOUT after the resume bound; the replaying cut before and after draft.propose_change (cut_before_tool, cut_after_tool) is the receipt QE-P23-kit-cut`);
 
   /* S10 stop. */
   offered("long_stream");
@@ -272,7 +272,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
 
   /* S13 compaction and review requests. */
   offered("review_submit");
-  expect([...OFFERED].filter((name) => /compact/.test(name)), "no compaction scenario").toEqual([]);
+  offered("compaction_probe");
   const s13 = await open(page, `QE-P20B ${NONCE}: review refused outside a review task.`);
   await idle(context, s13);
   await composer(page).fill("scenario:review_submit alpha=delta-rsi-polynomial-alpha");
@@ -280,14 +280,14 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await turnEnded(context, s13, 2);
   const s13Calls = calls(await activity(context, s13));
   expect(s13Calls).toEqual(["reviews.submit DENIED TOOL_NOT_IN_TASK_KIND"]);
-  driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND; the positive review through the same port is QE-P20B-readout-review and QE-J05 (READY on a real run)`);
-  gap(id("S13"), "a compaction request: no scenario in the library; compaction happens in the consumer on long history (QE-P16 reads one COMPACTION checkpoint) and the adapter has no scenario that asserts the pull carries it as a block");
+  driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND; the positive review through the same port is QE-P20B-readout-review and QE-J05 (READY on a real run); the compaction block in the pull (compaction_probe) is the receipt QE-P23-kit-compaction`);
 
   /* S14 revoked. */
-  offered("revoke_before_side_effect");
-  expect(/AUTH_REVOKED/.test(LIBRARY), "no scenario ends a turn AUTH_REVOKED").toBe(false);
-  lines.set(id("S14"), "NOT DRIVEN on the cell");
-  gap(id("S14"), "`revoke_before_side_effect` emits a `revoke` marker, a world action of the test: on the cell no onMarker is bound (scripted-adapter.ts:321), so nothing revokes, and this pass may not change a membership; and no scenario sends AUTH_REVOKED / RECONNECT_CONNECTION, so that half is not offered at all");
+  offered("err_auth_revoked"); offered("revoke_window"); offered("release_window");
+  const s14 = await open(page, "scenario:err_auth_revoked");
+  await turnEnded(context, s14);
+  expect(failed(await activity(context, s14))).toMatchObject({ code: "AUTH_REVOKED", consumer_action: "RECONNECT_CONNECTION", retryable: false });
+  driven(id("S14"), `err_auth_revoked in ${s14}: turn.failed AUTH_REVOKED, RECONNECT_CONNECTION, not retryable (the card and the refused retry are QE-P23-kit-auth-revoked); this pass changes no membership: a revoke in a held stream is QE-P23-kit-member-revoked`);
 
   /* S15 late events and a late answer. */
   offered("late_events");
@@ -314,14 +314,12 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   expect(lateBody.error?.code).toBe("AI_NATIVE_INTERACTION_SUPERSEDED");
   driven(id("S15"), `late_events in ${s15}: the late text and the late tool call never reach the session; question then Stop in ${s15b}: an answer after Stop (API, the card is gone from the screen) → ${late.status()} ${lateBody.error.code}`);
 
-  /* O1 one orchestrator. */
+  /* O1 one orchestrator: a config hook, so a cell of its own. */
   expect(KIT.includes("SDK_LOOP_WITH_GATEWAY_CALLBACK"), "the kit forces this mode with a capabilities hook").toBe(true);
-  expect(LIBRARY.includes("SDK_LOOP_WITH_GATEWAY_CALLBACK"), "the cell library cannot").toBe(false);
-  lines.set(id("O1"), "NOT DRIVEN on the cell");
-  gap(id("O1"), "a bridge declaring its own SDK loop: the kit sets it through the adapter's `capabilities` test hook; a scenario cannot, the capability document is fixed for the bound adapter, so PROVIDER_CONTRACT_INCOMPATIBLE is never reached on the cell");
+  lines.set(id("O1"), "driven in QE-P23-one-orchestrator, on the cell switched to AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE for that run");
 
   /* The order half of O2. */
-  gap(id("O2"), "the order proofs: binding live at startTurn, TOOL_REQUEST checkpoint before the tool runs, TOOL_RESULT before submit: the kit reads them from onStart / onSubmitTools hooks; the cell adapter offers no such read, only the stored rows afterwards");
+  gap(id("O2"), "the order as the kit reads it, at the instant of each call (onStart, tools.execute, onSubmitTools): the cell offers only the stored rows; QE-P23-kit-order compares those, and the store has no row for the submit call");
 
   /* One line per id, nothing skipped. */
   for (const kitId of KIT_IDS) {

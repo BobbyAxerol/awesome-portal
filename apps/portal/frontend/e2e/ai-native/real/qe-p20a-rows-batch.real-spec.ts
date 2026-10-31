@@ -28,6 +28,7 @@ const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1
 const W1 = { is: { start: "2026-05-01T00:00:00Z", end_exclusive: "2026-06-01T00:00:00Z" }, oos: { start: "2026-06-01T00:00:00Z", end_exclusive: "2026-07-01T00:00:00Z" }, holdout: { start: "2026-07-01T00:00:00Z", end_exclusive: "2026-07-15T00:00:00Z" } };
 const PINS = { fast: 10, slow: 40, gate: { decimal: "0.002" } };
 const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
+const AXES = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "features", "ai-native", "state", "axes.ts"), "utf8");
 const VERSION = `1.61.${Number.parseInt(NONCE, 36) % 100000}`;
 const FIRST_ALPHA = `qe-p20a-first-${NONCE}`;
 const FIRST_BYTES = unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-P20A first ${NONCE} · minimal valid imported alpha`);
@@ -59,6 +60,13 @@ async function reasonOf(page: Page, control: Locator): Promise<string> {
   const id = await control.getAttribute("aria-describedby");
   expect(id, "a disabled row names its reason").toBeTruthy();
   return ((await page.locator(`[id="${id}"]`).textContent()) ?? "").trim();
+}
+
+/** The screen's words for a server reason code (`state/axes.ts`, the map the disabled rows read). */
+function reasonWordsOf(code: string): string {
+  const words = new RegExp(`\\b${code}: "([^"]+)"`).exec(AXES)?.[1];
+  expect(words, `${code} has words in state/axes.ts`).toBeTruthy();
+  return words!;
 }
 
 async function openActions(page: Page): Promise<Locator> {
@@ -393,8 +401,10 @@ test("QE-P20A-verify-actions: on 04 Quick probe is gone, Find counterexamples sa
   const counter = list.getByRole("button", { name: "Find counterexamples" });
   await expect(counter).toBeDisabled();
   const counterSaid = await reasonOf(page, counter);
-  expect(counterSaid).toContain("no finished episode analysis yet");
-  assertions.push(`04 Actions: Find counterexamples disabled, "${counterSaid}" (GET snapshot row disabled, ${counterRow!.reason_code}); its positive run needs a finished episode analysis, which needs bars (R5)`);
+  /* The drawn reason is the words the screen holds for the code the server answered on this row, read from the map, not a copy of the sentence. */
+  const counterWords = reasonWordsOf(counterRow!.reason_code!);
+  expect(counterSaid).toBe(`Find counterexamples · ${counterWords}`);
+  assertions.push(`04 Actions: Find counterexamples disabled, "${counterSaid}" = the words of ${counterRow!.reason_code} in state/axes.ts, the code of the GET snapshot row (disabled); its positive run needs a finished episode analysis, which needs bars (R5)`);
 
   const send = list.getByRole("button", { name: "Send to full verification" });
   await expect(send).toBeEnabled({ timeout: 30_000 });
