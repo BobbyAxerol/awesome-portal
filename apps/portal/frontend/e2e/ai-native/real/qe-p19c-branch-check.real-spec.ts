@@ -193,7 +193,9 @@ test("QE-P19C-branch-check: from a registered version: Send to full verification
   expect(pickerResponse.status(), JSON.stringify(picked).slice(0, 300)).toBeLessThan(300);
   expect(pickerResponse.request().postDataJSON().origin).toEqual({ kind: "REGISTERED_VERSION", alpha_version_id: version });
   await expect(page.locator("[data-refine-picker]")).toHaveCount(0, { timeout: 30_000 });
-  assertions.push(`Switch → picker row ${version} → opens a child draft → POST drafts origin REGISTERED_VERSION → ${picked.draft_id}; the picker closes on it`);
+  const pickedRead = await getJson(context, `${API}/drafts/${picked.draft_id}`);
+  expect(pickedRead.head.source_digest).toBe(validation.source_digest);
+  assertions.push(`Switch → picker row ${version} → opens a child draft → POST drafts origin REGISTERED_VERSION → ${picked.draft_id}; the picker closes on it; GET drafts/{id} holds the registered bytes`);
 
   /* The session moves to the card's child (setup, as QE-J08); the person edits it on 02. */
   await patchContext(context, sessionId, { pin: [{ ref_kind: "DRAFT", ref: child.draft_id }] });

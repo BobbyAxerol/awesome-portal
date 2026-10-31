@@ -363,13 +363,15 @@ describe.skipIf(!baseUrl)("AI Native S5-D1 · races, guards and crash windows on
   });
 
   /** Process A on pool `one` dies in the window; process B on pool `two` recovers. */
+  /* S12-P21: long enough for the command to leave READY on a slow database (50 ms read READY in 9 of 12 runs on its own); the gate holds the call past it either way. */
+  const W3_DISPATCH_TIMEOUT_MS = 1_500;
   async function crashWindow(windowName: "W1" | "W2" | "W3" | "W4" | "W5") {
     const clock = new D1Clock();
     const authority = new ScriptedRunAuthority(clock, ALPHA.alpha_version_id);
     const processOf = (pool: Pool) => {
       const store = new ProcessStore(new AiNativeExperimentsRepository(pool));
-      const dispatcher = new AiNativeDispatcherService(store, clock, windowName === "W3" ? { ...dispatchConfig, AI_NATIVE_DISPATCH_TIMEOUT_MS: 50 } : dispatchConfig, authority);
-      const experiments = new AiNativeExperimentsService(store, clock, windowName === "W3" ? { ...dispatchConfig, AI_NATIVE_DISPATCH_TIMEOUT_MS: 50 } : dispatchConfig,
+      const dispatcher = new AiNativeDispatcherService(store, clock, windowName === "W3" ? { ...dispatchConfig, AI_NATIVE_DISPATCH_TIMEOUT_MS: W3_DISPATCH_TIMEOUT_MS } : dispatchConfig, authority);
+      const experiments = new AiNativeExperimentsService(store, clock, windowName === "W3" ? { ...dispatchConfig, AI_NATIVE_DISPATCH_TIMEOUT_MS: W3_DISPATCH_TIMEOUT_MS } : dispatchConfig,
         { facts: async () => facts } as never, null, null, dispatcher);
       const commands = new AiNativeCommandsService(store, clock, dispatcher, new UnavailableCommandLookup(), experiments);
       return { store, experiments, commands };

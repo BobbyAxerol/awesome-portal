@@ -148,6 +148,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const candidateText = (await candidatePerson.text()).slice(0, 260);
   expect([candidate.outcome, candidate.failure_code]).toEqual(["FAILED", "READ_UNAVAILABLE"]);
   expect(candidateResult.result.failure?.code).toBe("READ_UNAVAILABLE");
+  expect(candidatePerson.status()).toBe(503);
   assertions.push(`research.read_release_candidate on a fixed run: FAILED READ_UNAVAILABLE, handed "${candidateResult.result.failure?.message_safe}"; the person's GET /quantbt/runs/{id}/release-candidate answers ${candidatePerson.status()} ${candidateText}`);
 
   const lexical = byName.get("research.search_lexical")!;
@@ -161,7 +162,13 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   expect(lexicalBody.hits.length).toBe(Math.min(lexicalBody.matched, 5));
   expect(lexicalBody.build?.entry_count ?? 0, "the index was built from the Run Library").toBeGreaterThan(0);
   expect(lexicalBody.matched ?? 0, "delta is a prefix of delta-rsi-polynomial-alpha, the alpha of the run this spec made (matching is token prefix; an inner word such as rsi matches nothing)").toBeGreaterThan(0);
-  expect((lexicalBody.hits as { text: string }[]).every((hit) => hit.text.toLowerCase().split(/[^a-z0-9_.:-]+/).some((token) => token.startsWith("delta")))).toBe(true);
+  const hits = lexicalBody.hits as { text: string; ref: { run_id?: string; alpha_id?: string } }[];
+  expect(hits.every((hit) => hit.text.toLowerCase().split(/[^a-z0-9_.:-]+/).some((token) => token.startsWith("delta")))).toBe(true);
+  /* Each run the search named is one the person can read in this workspace. */
+  const hitRuns = [...new Set(hits.flatMap((hit) => (hit.ref.run_id ? [hit.ref.run_id] : [])))];
+  expect(hitRuns.length).toBeGreaterThan(0);
+  for (const id of hitRuns) expect((await context.request.get(`/api/v1/research/runs/${id}/progress`)).status(), id).toBe(200);
+  assertions.push(`each of the ${hitRuns.length} runs the search named reads 200 on the person's GET /research/runs/{id}/progress`);
 
   /* market.resolve_context and market.read_bars. */
   const resolveTask = await send(page, `scenario:read_resolve_validation dataset=crypto-binance-1m from=${START} to=${END}`);

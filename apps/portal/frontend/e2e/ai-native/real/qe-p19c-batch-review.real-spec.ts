@@ -286,16 +286,21 @@ test("QE-P19C-batch-review: 04's plan panel against the plan GET; node selection
   /* The in-flight lock: two clicks at once, the last one wins, never two concurrent writes. */
   const selectionPosts = () => network.entries.filter((entry) => entry.method === "POST" && /\/view-contexts\/[^/]+\/selection$/.test(entry.path)).length;
   const postsBefore = selectionPosts();
+  /* The second click's write follows the first: wait for it, or a reload cancels it and the first click is what is stored. */
+  const lastStored = page.waitForResponse((r) => r.request().method() === "POST" && /\/view-contexts\/[^/]+\/selection$/.test(new URL(r.url()).pathname) && (r.request().postData() ?? "").includes(idOf("a.w1")), { timeout: 30_000 });
   await page.locator(`[data-select-node='${running.node_key}']`).click();
   await page.locator("[data-select-node='a.w1']").click();
   await expect(page.locator("[data-select-node='a.w1']")).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   await expect(selected).toContainText(`${label("a.w1")} · node `, { timeout: 30_000 });
+  expect((await lastStored).ok()).toBe(true);
   await expect.poll(selectionPosts, { timeout: 15_000 }).toBeGreaterThan(postsBefore);
   assertions.push(`two quick clicks (${running.node_key}, then a.w1): a.w1 wins; ${selectionPosts() - postsBefore} POST selection`);
 
   await page.reload();
   await page.getByRole("tab", { name: "Conversation" }).click();
   await expect(page.locator("[data-batch-nodes]")).toContainText("4 nodes", { timeout: 60_000 });
+  /* The default node draws until the snapshot names the stored selection, so this waits for it. */
+  await expect(page.locator("[data-select-node='a.w1']")).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   await expect(page.locator("[data-select-node][aria-pressed='true']")).toHaveCount(1, { timeout: 30_000 });
   const pressed = await page.locator("[data-select-node][aria-pressed='true']").getAttribute("data-select-node");
   await expect(page.locator("[data-pinned-line]")).toHaveCount(0);
@@ -330,7 +335,7 @@ test("QE-P19C-batch-review: 04's plan panel against the plan GET; node selection
   const detail = await getJson(context, `${API}/experiments/${batch.id}`);
   const defers = (detail.pacing ?? []).filter((item: { decision: string }) => item.decision === "DEFER");
   expect(waitCount).toBe(defers.length);
-  assertions.push(`Activity "waiting for resource" rows ${waitCount} = DEFER pacing receipts ${defers.length} in GET experiments/{id}${waitCount > 0 ? `: "${((await waitRows.first().textContent()) ?? "").trim().slice(0, 140)}"` : ""}`);
+  assertions.push(`Activity "waiting for resource" rows ${waitCount} = DEFER pacing receipts ${defers.length} in GET experiments/{id}${waitCount > 0 ? `: "${((await waitRows.first().textContent()) ?? "").trim().slice(0, 140)}"` : " (this run deferred nothing, so nothing is proved here; the waiting chip is QE-P12-pacing-reason)"}`);
 
   /* The run ends on its own before this test ends. */
   await expect.poll(async () => effectiveStatus(context, newRun), { timeout: 20 * 60_000, intervals: [5_000] }).toMatch(/^(COMPLETED|FAILED|CANCELLED)$/);

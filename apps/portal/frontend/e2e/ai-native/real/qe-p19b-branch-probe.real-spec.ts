@@ -96,7 +96,7 @@ test("QE-P19B-branch-to-edit: registered bytes open read-only; Branch to edit ma
   const parentAfter = await getJson<Draft>(context, `${API}/drafts/${locked.draft_id}`);
   expect(parentAfter.head.revision_id).toBe(locked.head.revision_id);
   expect((await getJson<Revision>(context, `${API}/drafts/${locked.draft_id}/revisions/${locked.head.revision_id}`)).source_digest).toBe(head.source_digest);
-  assertions.push(`the child opens with Pick a source, editable; Save writes a revision on ${child.draft_id}; after page.reload() it still holds the child's bytes; the parent's head and digest did not move`);
+  assertions.push(`the child takes the session's DRAFT pin and opens in the editor on its own head, editable; Save writes a revision on ${child.draft_id}; after page.reload() it still holds the child's bytes; the parent's head and digest did not move`);
 
   writeReceipt({
     test_id: "QE-P19B-branch-to-edit",

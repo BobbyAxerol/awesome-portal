@@ -458,10 +458,21 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → latest with S7 row
     capsules = new AiNativeCapsulesService(new AiNativeCapsulesRepository(database, sessionRepository, profileRepository, experimentsRepository), clock, config as never);
     exposures = new AiNativeExposureService(sessionRepository, clock);
 
+    /* S12-P21: send only kicks the worker, which ends the turn afterwards; the reads before the upgrade must not race it (a compaction snapshot moved from revision 2 to 3 between them). */
+    const turnSettled = async (sessionId: string) => {
+      for (let i = 0; i < 500; i += 1) {
+        const open = await database.query("SELECT 1 FROM ai_native.tasks WHERE session_id = $1 AND state NOT IN ('STOPPED', 'COMPLETED', 'FAILED')", [sessionId]);
+        if (open.rows.length === 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error(`turn of ${sessionId} did not settle`);
+    };
+
     // Chat (145): a session, a sent turn, a usage receipt.
     const chat = await sessions.create(a, { workspace_id: WS, mode: "ASK", idempotency_key: key() }, WS);
     ids.chat = chat.session.session_id;
     const sent = await plainMessages.send(a, ids.chat, { client_message_id: key(), idempotency_key: key(), text: "hello before the upgrade", mode: "ASK", context_revision: 1 });
+    await turnSettled(ids.chat);
     await sessionRepository.withSystem((tx) => tx.insertUsageReceipt({
       usage_id: newAiNativeId("usg"), attempt_id: sent.attempt.attempt_id, provider_request_ref: "preq_upgrade_1", receipt_ref: "rcpt_upgrade_1",
       usage_revision: 1, cumulative: true, final: true, ordinary_input_tokens: 10, cache_read_input_tokens: 0,
@@ -499,6 +510,7 @@ describe.skipIf(!baseUrl)("AI Native S9-Q2 · upgrade 154 → latest with S7 row
       basis: { instruction_pack_digest: sha256Digest("upgrade-db instruction pack"), pins_digest: sha256Digest(canonicalJson([])) },
       reason: "THRESHOLD",
     });
+    await turnSettled(ids.compaction);
     const compactedAt = clock.now();
     await sessionRepository.withSystem(async (tx) => {
       await tx.insertCheckpoint({ checkpoint_id: newAiNativeId("chk"), task_id: long.task.task_id, turn_id: long.attempt.turn_id, attempt_id: long.attempt.attempt_id,

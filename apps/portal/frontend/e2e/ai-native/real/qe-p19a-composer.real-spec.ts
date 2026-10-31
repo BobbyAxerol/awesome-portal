@@ -409,7 +409,7 @@ test("QE-P19A-attachments: the composer attaches the session's pins, stops at ei
   await settled(context, sessionId);
   assertions.push(`the server's own limit (API, no screen can send it): nine attachments → 400 ${(await nine.json()).error?.code}; the same body with eight → ${eightTwin.status()}`);
 
-  /* ACL: a ref the actor cannot read. The pin is typed DENIED; nothing refuses it as an attachment. */
+  /* ACL: a ref the actor cannot read. The pin is typed DENIED, and the send that attaches it is refused (DX-388). */
   const unknownRun = `rrun_${"0".repeat(32)}`;
   const before = await snapshotOf(context, sessionId);
   const denied = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: before.context.revision, pin: [{ ref_kind: "RUN", ref: unknownRun }] } });
@@ -442,7 +442,7 @@ test("QE-P19A-attachments: the composer attaches the session's pins, stops at ei
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: ["read-only SQL: ai_native.turn_attempts.context_plan context_items (the QE-P16 read)", "page.reload(): the sent messages"],
     expected_source_refs: ["POST /sessions/{id}/messages body and answer", "GET /quantbt/runs (the runs pinned)", "stored plan context_items"],
-    limitation: "setup through the API: eight run pins, the nine- and eight-ref sends, the unreadable pin. Attachments are ids only in V1; files are NOT_ENABLED; the cutoff half is QE-P16-causal-cutoff. The ACL half is NOT met: an attachment of a DENIED ref is accepted and delivered (the assertion pins today's behaviour as a finding, not as the requirement)",
+    limitation: "setup through the API: eight run pins, the nine- and eight-ref sends, the unreadable pin. Attachments are ids only in V1; files are NOT_ENABLED; the cutoff half is QE-P16-causal-cutoff. The ACL case here is a RUN id that exists nowhere, refused with the neutral 404; another user's real run is not sent from a screen; the unit tests hold each half apart (ai-native-ref-access.spec.ts the judge, ai-native-send-action.spec.ts the refusal)",
   });
   await context.close();
 });

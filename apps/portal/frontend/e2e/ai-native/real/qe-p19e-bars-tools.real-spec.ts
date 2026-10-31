@@ -73,10 +73,15 @@ test("QE-P19E-bars-tools: market.find_episodes and preview.request run through t
   expect(episodes.failure_code).toBeTruthy();
   assertions.push(`analysis.request, scenario:bars_tools: market.find_episodes ${episodes.outcome} ${episodes.failure_code}, no bars card`);
 
+  /* preview.request is a BUILD tool: in ASK the mode gate answers before any market check. */
+  const beforeBuild = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
+  const built = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: beforeBuild.context.revision, mode: "BUILD" } });
+  expect(built.status(), await built.text()).toBeLessThan(300);
   const preview = await turn(`scenario:bars_tools only=preview rev=${made.head.revision_id}`, "authoring.request");
   expect(preview.name).toBe("preview.request");
   expect(preview.outcome).not.toBe("SUCCEEDED");
   expect(preview.failure_code).toBeTruthy();
+  expect(preview.failure_code).not.toBe("BUILD_MODE_REQUIRED");
   const previews = await getJson(context, `${API}/drafts/${made.draft_id}/previews`);
   expect(previews.items).toEqual([]);
   assertions.push(`authoring.request, scenario:bars_tools: preview.request ${preview.outcome} ${preview.failure_code}; GET previews: no row`);

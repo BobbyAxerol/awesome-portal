@@ -137,6 +137,26 @@ test("QE-P19A-assessment: SUPPORTED_IN_SCOPE without a present observation is re
   assertions.push(`SUPPORTED_IN_SCOPE citing ${plain.id} (no present value) → POST assessments 422 ASSESSMENT_EVIDENCE_INSUFFICIENT; the form says "${(await line.textContent())?.trim()}"`);
   expect(((await profile()).assessments as unknown[]).length).toBe(assessmentsBefore);
 
+  /* Refused: the same rule for the other evidence status the row names. */
+  await lesson.getByRole("combobox", { name: "evidence status" }).selectOption("CONTRADICTED_IN_SCOPE");
+  const contradicted = await submit();
+  expect(contradicted.status()).toBe(422);
+  expect((await contradicted.json()).error.code).toBe("ASSESSMENT_EVIDENCE_INSUFFICIENT");
+  expect(((await profile()).assessments as unknown[]).length).toBe(assessmentsBefore);
+  assertions.push(`CONTRADICTED_IN_SCOPE citing ${plain.id} (no present value) → POST assessments 422 ASSESSMENT_EVIDENCE_INSUFFICIENT; nothing recorded`);
+  await lesson.getByRole("combobox", { name: "evidence status" }).selectOption("SUPPORTED_IN_SCOPE");
+
+  /* Refused: another user, the same body. */
+  const outsider = await signedIn(browser, "cell-outsider");
+  const foreign = await outsider.request.post(`${API}/assessments`, { headers: await headers(outsider), data: { ...refused.request().postDataJSON(), idempotency_key: `p19a-foreign-${NONCE}` } });
+  /* The cited ids are the admin's: to the outsider they do not resolve, the same answer as an id that exists nowhere. */
+  expect(foreign.status(), await foreign.text()).toBe(422);
+  const foreignCode = (await foreign.json()).error.code as string;
+  expect(foreignCode).toBe("PROFILE_REF_NOT_RESOLVABLE");
+  await outsider.close();
+  expect(((await profile()).assessments as unknown[]).length).toBe(assessmentsBefore);
+  assertions.push(`cell-outsider, the same body through the API → POST assessments 422 ${foreignCode}, the answer of an id that exists nowhere; nothing recorded`);
+
   /* Refused: cites nothing. */
   await lesson.getByRole("checkbox", { name: plain.id, exact: true }).uncheck();
   const none = await submit();

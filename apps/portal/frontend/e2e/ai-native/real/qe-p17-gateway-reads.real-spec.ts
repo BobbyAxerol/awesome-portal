@@ -192,7 +192,7 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
     assertions, network: [...network.entries, ...oNetwork.entries], canonical_run_refs: [runId],
     persistence_assertion_refs: ["GET /sessions/{id}/activity", "GET /sessions/{id}/snapshot of the outsider", "01 after page.reload()"],
     expected_source_refs: [`GET /quantbt/runs/${runId}/split`, `GET /quantbt/runs/${runId}/execute/replay`, `GET /research/alphas/${alpha}/compare`, "GET /quantbt/runs (Run Library)", "POST /authoring/validations (the person's Check)"],
-    limitation: "the run is made through Research's routes (setup); the lexical search answered no row on this index, so QF-GW-17 is its empty typed page; market.resolve_context succeeds only on fixture or venue bars (R5), so QF-GW-20 is its refusal half; the model is the scripted adapter",
+    limitation: "the run is made through Research's routes (setup); the lexical search is compared with the person's reads in QE-P19B-gateway-tools; market.resolve_context succeeds only on fixture or venue bars (R5), so QF-GW-20 is its refusal half; the model is the scripted adapter",
   });
   await context.close();
   await outsider.close();

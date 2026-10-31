@@ -183,6 +183,15 @@ test("QE-P19D-branch-scope: Branch on 01-05 opens 06; Create branch carries the 
   await expect(page.locator("[data-evaluation-scope]").getByRole("button", { name: "Switch to retrospective" })).toBeDisabled({ timeout: 30_000 });
   assertions.push(`06 Activity › Switch to retrospective: dialog "revision ${scopeRead.seq + 1}"; empty reason → "write the reason first · a scope switch needs one", no POST; reason typed → POST ${switchResponse.status()}; GET evaluation-scope RETROSPECTIVE seq ${scopeRead.seq} → ${after.seq}, exposure KEPT, history holds the reason, every exposure row kept; after page.reload() 06 Activity reads the same and the switch is no longer offered`);
 
+  /* QF-SH-09: the route itself. No screen posts it (the Activity control opens 06), so it is read through the API. */
+  const taskOf = ((await getJson(context, `${API}/sessions/${sessionId}/activity?after_seq=0&limit=200`)).items as { task_id?: string }[]).find((item) => item.task_id)!.task_id!;
+  const branchControl = await context.request.post(`${API}/tasks/${taskOf}/control`, { headers: await headers(context), data: { control: "BRANCH", idempotency_key: `p19d-branch-control-${NONCE}` } });
+  expect(branchControl.status(), await branchControl.text()).toBe(200);
+  const branchAnswer = await branchControl.json();
+  expect(branchAnswer.applied).toBe(false);
+  expect(branchAnswer.reason_code).toBe("BRANCH_USE_BRANCHES_CREATE");
+  assertions.push(`POST tasks/{id}/control BRANCH through the API → 200 applied false, reason ${branchAnswer.reason_code}: nothing branched`);
+
   writeReceipt({ test_id: "QE-P19D-branch-scope", mapped_requirement_ids: ["QF-SH-09", "QF-06-13", "QF-06-17"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [run.run_id],
     persistence_assertion_refs: ["page.reload() of the child's 06 (Activity, Context)", "page.reload() of the parent's 06 Activity after the switch", "GET sessions/{id}/branches, evaluation-scope, exposures, snapshot"],

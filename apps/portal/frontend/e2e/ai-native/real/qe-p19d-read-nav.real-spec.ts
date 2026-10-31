@@ -246,16 +246,17 @@ test("QE-P19D-read-nav: Details, Replay, source context, Run Library, Lineage an
   const verify = page.getByRole("button", { name: "Send to full verification" });
   await expect(verify).toBeEnabled({ timeout: 60_000 });
   await expect(verify).toHaveAttribute("title", /opens New Run/);
+  const runsBefore = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).page?.total_rows;
   await verify.click();
   await page.waitForURL(/\/research\/quantbt\/runs\/new$/, { timeout: 30_000 });
   await expect(page.locator(".an-root")).toHaveCount(0);
   await expect(page.locator("[data-screen='new-run']")).toBeVisible({ timeout: 60_000 });
-  const runsBefore = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).page?.total_rows;
   await page.reload();
   await expect(page.locator("[data-screen='new-run']")).toBeVisible({ timeout: 60_000 });
   await page.goBack();
   await page.waitForURL(new RegExp(`/read-results/${sessionId}`), { timeout: 30_000 });
   const runsAfter = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspace}&limit=50`)).page?.total_rows;
+  expect(runsAfter).toBe(runsBefore);
   assertions.push(`Actions › Send to full verification → /research/quantbt/runs/new (New Run drawn, kept after page.reload()); no binding carried on 05; Back → 05; Run Library total ${runsBefore} → ${runsAfter}: nothing submitted by the click`);
 
   writeReceipt({ test_id: "QE-P19D-read-nav", mapped_requirement_ids: ["QF-05-04", "QF-05-13", "QF-05-14", "QF-05-16", "QF-05-23"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
