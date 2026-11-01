@@ -396,9 +396,22 @@ test("QE-P28-new-links: every cross link one real session and run can reach open
 
   /* The real objects: an imported alpha's completed run (QE-J04 / QE-J05 leave one), its registered version, and the workspace draft that registered it, as QE-J08 finds them. */
   type Row = { run_id: string; status: string; source_kind?: string; binding?: { alpha_id?: string | null; alpha_version_id?: string | null } | null };
-  const completed = (await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&status=COMPLETED&limit=50`)).items as Row[];
-  const run = completed.find((item) => item.binding?.alpha_id?.startsWith("qe-j0") && item.binding.alpha_version_id);
-  expect(run, "an imported qe-j0* run with a registered version in the admin workspace").toBeTruthy();
+  /* The dock's RUN row needs a stated tester: an alpha with an observation on a run, as QE-J05 leaves. Runs of later specs push it past page one. */
+  let run: Row | undefined;
+  let runCursor: string | null = null;
+  for (let round = 0; round < 20 && run === undefined; round += 1) {
+    const listed: { items: Row[]; page: { next_cursor: string | null; has_more: boolean } } = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&status=COMPLETED&limit=50${runCursor ? `&cursor=${encodeURIComponent(runCursor)}` : ""}`);
+    for (const item of listed.items.filter((row) => row.binding?.alpha_id?.startsWith("qe-j0") && row.binding.alpha_version_id)) {
+      const nodes = (await getJson(context, `${API}/profiles/${item.binding!.alpha_id}/lineage`)).nodes as { kind: string }[];
+      if (nodes.some((node) => node.kind === "RUN")) {
+        run = item;
+        break;
+      }
+    }
+    runCursor = listed.page.has_more ? listed.page.next_cursor : null;
+    if (runCursor === null) break;
+  }
+  expect(run, "an imported qe-j0* run with a registered version and a RUN node in its lineage, in the admin workspace").toBeTruthy();
   const runId = run!.run_id;
   const alphaId = run!.binding!.alpha_id!;
   const versionId = run!.binding!.alpha_version_id!;
@@ -531,7 +544,7 @@ test("QE-P28-new-links: every cross link one real session and run can reach open
   expect(versionNode, `${versionId} in the server's lineage of ${alphaId}`).toBeTruthy();
   await trip("data-lineage-open=RUN", lineageDock, () => dockLink("RUN", runNode!.id), atHub(runNode!.id, runNode!.id === runId), home06);
   await trip("data-lineage-open=REGISTERED_VERSION", lineageDock, () => dockLink("REGISTERED_VERSION", versionId), atLineage(alphaId, versionId), home06);
-  await trip("data-registered-open 06", async () => undefined, () => page.locator(`[data-entry='registered'] [data-registered-open][aria-label='open ${versionId} in Attempt Lineage']`), atLineage(alphaId, versionId), home06);
+  await trip("data-registered-open 06", conversation, () => page.locator(`[data-entry='registered'] [data-registered-open][aria-label='open ${versionId} in Attempt Lineage']`), atLineage(alphaId, versionId), home06);
 
   /* 03: the same registration, on its own card. */
   const home03 = async () => {
@@ -540,7 +553,7 @@ test("QE-P28-new-links: every cross link one real session and run can reach open
   };
   await page.goto(`${ROOT}/refine/${sessionId}`);
   await home03();
-  await trip("data-registered-open 03", async () => undefined, () => page.locator(`[data-entry='registered'] [data-registered-open][aria-label='open ${versionId} in Attempt Lineage']`), atLineage(alphaId, versionId), home03);
+  await trip("data-registered-open 03", conversation, () => page.locator(`[data-entry='registered'] [data-registered-open][aria-label='open ${versionId} in Attempt Lineage']`), atLineage(alphaId, versionId), home03);
 
   /* Choose run, by the row's own destination (`runOpenTarget`). */
   const home00 = async () => {
@@ -655,7 +668,7 @@ test("QE-P28-removed-routes: /research/alphas, /research/mining and /research/co
     const read = async () => {
       await expect(page.locator("main").getByRole("heading", { name: item.label, exact: true, level: 1 })).toBeVisible({ timeout: 60_000 });
       await expect(preview(page)).toBeVisible();
-      await expect(page.locator("main").getByRole("button", { name: `Copy ${item.id}` })).toBeVisible();
+      await expect(page.locator("main").getByRole("button", { name: `Copy ${item.id}` }).first()).toBeVisible();
       await expect(page.locator("main")).not.toContainText(NOT_FOUND_WORDS);
       await expect(crumbs(page)).toHaveText(["Research", item.label]);
       await expect(currentEntries(page)).toHaveCount(0);
