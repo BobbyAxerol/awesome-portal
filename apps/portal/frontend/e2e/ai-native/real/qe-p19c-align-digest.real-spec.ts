@@ -127,10 +127,12 @@ test("QE-P19C-align-digest: Align and re-check reads the moved head and checks t
   const review = page.locator("[data-refine-card='review']");
   await expect(review).toBeVisible();
   await review.getByRole("textbox", { name: "Alpha id" }).fill(`qe-p19c-dig-${NONCE}`);
-  const fourth = await otherTabSaves(context, draftId, bytes("fourth"), "fourth");
   const registerButton = review.getByRole("button", { name: "Register DRAFT" });
+  await registerButton.scrollIntoViewIfNeeded();
   const refused = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/ai-native/authoring/registrations"), { timeout: 60_000 });
-  await registerButton.click();
+  const fourth = await otherTabSaves(context, draftId, bytes("fourth"), "fourth");
+  /* S12-P24: the session's own read reaches the moved head within about 95 ms and closes the review (the card bound the old digest), which is the other correct ending; this path needs the click first, so no actionability wait. */
+  await registerButton.click({ force: true, noWaitAfter: true });
   const refusedResponse = await refused;
   const refusedBody = await refusedResponse.json();
   expect(refusedResponse.status(), JSON.stringify(refusedBody).slice(0, 300)).toBe(409);
