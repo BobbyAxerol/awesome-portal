@@ -182,9 +182,9 @@ export const draftsApi = {
     read<AiNativePreviewListPage>(`${AI_NATIVE_API}/drafts/${seg(draftId)}/previews${query({ mode: options.mode, cursor: options.cursor })}`, options.etag, options.signal),
 
   /** Route 19 `aiNativeAuthoringSourcesListV1` — the picker: registered versions and workspace drafts, two sections never merged. */
-  sources: (options: { registeredCursor?: string | null; draftsCursor?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
+  sources: (options: { registeredCursor?: string | null; draftsCursor?: string | null; alphaId?: string | null; etag?: string | null; signal?: AbortSignal } = {}) =>
     read<AiNativeAuthoringSources>(
-      `${AI_NATIVE_API}/authoring/sources${query({ registered_cursor: options.registeredCursor, drafts_cursor: options.draftsCursor })}`,
+      `${AI_NATIVE_API}/authoring/sources${query({ registered_cursor: options.registeredCursor, drafts_cursor: options.draftsCursor, alpha_id: options.alphaId })}`,
       options.etag,
       options.signal,
     ),

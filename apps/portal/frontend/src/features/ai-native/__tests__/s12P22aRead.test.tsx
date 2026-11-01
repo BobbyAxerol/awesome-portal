@@ -232,7 +232,7 @@ describe("S12-P24 · the readout's params, modelled events, fold and sampling (Q
     const fixture = withCore(s7Fixture("probe"), { fold_navigation: { observed_folds: [], published_fold_count: null, availability: { state: "NOT_PUBLISHED", reason_code: "P13_FOLD_SET_NOT_PUBLISHED" } } });
     await openCard(fixture, (url) => (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/evidence/series`) ? json(404, { error: { code: "RUN_NOT_FOUND", message: "not found" } }) : undefined));
     await waitFor(() => expect(readoutRow("params").textContent).toBe("NOT_RECORDED · no pin in the requested spec"));
-    expect(readoutRow("modelled").textContent).toBe("ON_REPLAY · modelled events are read on Replay");
+    expect(readoutRow("modelled").textContent).toBe("NOT_PUBLISHED · core.native_execution not in this Hub · Open replay shows what this run published"); // S12-P29: Replay publishes no events for such a run
     expect(readoutRow("fold").textContent).toBe("NOT_PUBLISHED · P13_FOLD_SET_NOT_PUBLISHED");
     await waitFor(() => expect(readoutRow("sampling").textContent).toBe("NOT_READ · the sampled series is not readable"));
     for (const key of ["params", "modelled", "fold", "sampling"]) expect(readoutRow(key).className).toContain("absent");
@@ -252,13 +252,100 @@ describe("S12-P24 · the readout's params, modelled events, fold and sampling (Q
     await openRead({ ...base, snapshot }, seriesRoute(hubRevision(base)));
     await waitFor(() => expect(readoutRow("params")?.textContent).toBe("fast 10"));
     const other = "NOT_READ · historical lane fact · this view reads current-source";
-    for (const key of ["modelled", "fold", "sampling"]) expect(readoutRow(key).textContent).toBe(other);
+    for (const key of ["fold", "sampling"]) expect(readoutRow(key).textContent).toBe(other);
+  });
+
+  /* S12-P29 (QF-05-12): the modelled events a run really publishes: the retained lane's transition ledger. */
+  describe("the current-source lane reads the transition ledger", () => {
+    const TRANSITIONS = `/api/v1/quantbt/runs/${RUN_A}/current-source/replay/transitions`;
+    const ledger = (count: number | null, availability: { state: string; reason_code: string | null } = available) => ({
+      schema_version: "research.current-source-replay-transitions.v1",
+      semantics: "TARGET_TRANSITION_SETTLED_AT_CLOSE_NOT_A_FILL",
+      availability,
+      source_transition_count: count,
+      rows: [],
+      page: { limit: 1, next_cursor: null, prev_cursor: null, has_more: false, has_previous: false, order: "SOURCE_TABLE_ORDINAL_ASC" },
+    });
+    const onLane = <F extends Fixture>(base: F): F => ({ ...base, snapshot: { ...base.snapshot, context: { ...base.snapshot.context, pinned_refs: [...base.snapshot.context.pinned_refs, { ref_kind: "UI_SELECTION" as const, ref: "lane:CURRENT_SOURCE" }] } } });
+    const route = (answer: (url: string) => Response) => (url: string) => (url.startsWith(TRANSITIONS) ? answer(url) : undefined);
+    const modelled = async (fixture: Fixture, answer: (url: string) => Response) => {
+      await openRead(fixture, route(answer));
+      await waitFor(() => expect(readoutRow("modelled")?.textContent).not.toMatch(/^reading/));
+      return readoutRow("modelled");
+    };
+
+    it("draws the ledger's own count as a modelled value, never a fill; one bounded read", async () => {
+      const row = await modelled(onLane(s7Fixture("probe")), () => json(200, ledger(8)));
+      expect(row.textContent).toBe("target transitions 8 · settled at the close · modelled · not a fill");
+      expect(row.className).not.toContain("absent");
+      expect(row.title).toContain("TARGET_TRANSITION_SETTLED_AT_CLOSE_NOT_A_FILL");
+      expect(row.title).toContain("GET current-source/replay/transitions");
+      const reads = calls.filter((call) => call.url.startsWith(TRANSITIONS));
+      expect(reads).toHaveLength(1);
+      expect(reads[0].url).toContain("limit=1");
+      expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
+    });
+
+    it("a published zero is the ledger's zero; an unpublished count is never one", async () => {
+      expect((await modelled(onLane(s7Fixture("probe")), () => json(200, ledger(0)))).textContent).toBe("target transitions 0 · settled at the close · modelled · not a fill");
+      cleanup();
+      const row = await modelled(onLane(s7Fixture("probe")), () => json(200, ledger(null)));
+      expect(row.textContent).toBe("AVAILABLE · transition count not published");
+      expect(row.className).toContain("absent");
+    });
+
+    it("a fixed run's not-applicable answer and an unavailable ledger keep the server's reason", async () => {
+      const lane = { schema_version: "research.current-source-not-applicable.v1", availability: { state: "NOT_APPLICABLE", reason_code: "RS02_RETAINED_WFO_LANE_NOT_APPLICABLE_TO_IMPORTED_FIXED_QUALIFICATION" } };
+      const row = await modelled(onLane(s7Fixture("probe")), () => json(200, lane));
+      expect(row.textContent).toBe("NOT_APPLICABLE · RS02_RETAINED_WFO_LANE_NOT_APPLICABLE_TO_IMPORTED_FIXED_QUALIFICATION");
+      expect(row.className).toContain("absent");
+      cleanup();
+      const none = await modelled(onLane(s7Fixture("probe")), () => json(200, ledger(null, { state: "NOT_PUBLISHED", reason_code: "RS02_TRANSITIONS_NOT_RETAINED" })));
+      expect(none.textContent).toBe("NOT_PUBLISHED · RS02_TRANSITIONS_NOT_RETAINED");
+    });
+
+    it("a refused read says so and never reads as a count", async () => {
+      const row = await modelled(onLane(s7Fixture("probe")), () => json(409, { error: { code: "RESEARCH_CURRENT_SOURCE_NOT_RETAINED", message: "x" } }));
+      expect(row.textContent).toBe("NOT_READ · the transition ledger is not readable");
+      expect(row.className).toContain("absent");
+    });
+
+    it("while the read is in flight the row says it is reading (loading is not an absence of events)", async () => {
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      serve(onLane(s7Fixture("probe")));
+      const stubbed = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+      vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+        if (url.startsWith(TRANSITIONS)) {
+          await gate;
+          return json(200, ledger(8));
+        }
+        return stubbed(url, init);
+      });
+      renderAt(READ);
+      await waitFor(() => expect(readoutRow("modelled")?.textContent).toBe("reading the transition ledger"));
+      expect(readoutRow("modelled").className).toContain("absent");
+      release();
+      await waitFor(() => expect(readoutRow("modelled").textContent).toBe("target transitions 8 · settled at the close · modelled · not a fill"));
+    });
+
+    it("the historical lane never reads the retained ledger: lanes are not combined", async () => {
+      await openCard(s7Fixture("probe"));
+      expect(readoutRow("modelled").textContent).toContain("NOT_PUBLISHED · core.native_execution not in this Hub");
+      expect(calls.filter((call) => call.url.includes("/current-source/replay"))).toHaveLength(0);
+    });
   });
 
   it("with the readout off nothing asks for the series: the S2 screen reads what it read", async () => {
     await openRead(readFixture("available"));
     await hubRead();
     expect(calls.filter((call) => call.url.includes("/evidence/series"))).toHaveLength(0);
+  });
+
+  it("S12-P29: with the readout off nothing asks for the ledger on the current-source lane", async () => {
+    const base = readFixture("available");
+    await openRead({ ...base, snapshot: { ...base.snapshot, context: { ...base.snapshot.context, pinned_refs: [...base.snapshot.context.pinned_refs, { ref_kind: "UI_SELECTION" as const, ref: "lane:CURRENT_SOURCE" }] } } });
+    expect(calls.filter((call) => call.url.includes("/current-source/replay"))).toHaveLength(0);
   });
 
   it("without a pinned run each row says so", async () => {

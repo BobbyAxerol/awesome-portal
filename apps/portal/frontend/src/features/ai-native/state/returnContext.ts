@@ -4,7 +4,7 @@
  *
  * A protected screen (Journey card, Feature Registry entry, Research run
  * screens) can open AI Native through one module route,
- * `/research/quantbt/ai-native/enter?target=<key>&ref=<id>&run=<id>&from=<origin>&from_ref=<id>`
+ * `/research/quantbt/ai-native/enter?target=<key>&ref=<id>&run=<id>&alpha=<id>&from=<origin>&from_ref=<id>`
  * (`aiNativeEntryPath` builds it).
  * The target key must be one of the AI Native screens below and the origin
  * one of the existing routes below: a key outside either list opens nothing
@@ -15,15 +15,25 @@
  *
  * The other direction: a link leaving AI Native for a Research screen carries
  * `return_context` in history state too (`returnContextAt`, attached by
- * `useResolveNavigation`). Research reads no history state yet, so today the
- * way back is the browser's; the Research request names the reader.
+ * `useResolveNavigation`). Evidence Flow keeps it through its own history
+ * writes and draws the way back (S12-P29 R1); the other Research screens do
+ * not read it, so from them the way back is the browser's.
  *
- * What this module never does: pin a run, create a session or read anything.
- * The protected hooks that would link here are proposals (S11_A1_ASBUILT).
+ * S12-P29: the Research screens link here (R2–R5). The entry's `ref` is a
+ * session id and those screens hold none, so an alpha is never sent as `ref`.
+ * Lineage, Alpha Import and Compare send it as `alpha`: opaque like `ref`,
+ * carried as history state to a cold 06 or 05 and never part of a route. There
+ * it is a selection the person acts on: 06 reads it against the picker's rows,
+ * 05 against the run list. Only 01 takes a run.
+ *
+ * What this module never does: pin a run or an alpha, create a session or read
+ * anything.
  */
 
 import { matchPath } from "react-router-dom";
 
+import { compareHref } from "../../../research/compareClient";
+import { alphaImportHref } from "../../../research/lineageClient";
 import { QUANTBT_ROOT } from "../../quantbt/routes";
 import { AI_NATIVE_NEXT, AI_NATIVE_READ, AI_NATIVE_REFINE, AI_NATIVE_ROOT, AI_NATIVE_START, AI_NATIVE_VERIFY, AI_NATIVE_WRITE, NAVIGATION_TARGETS, resolveNavigationTarget, type NavigationTargetKey } from "../routes";
 
@@ -38,7 +48,11 @@ export const RETURN_ORIGINS = {
   execute_replay: { label: "Execute Replay", build: (ref: string | null) => NAVIGATION_TARGETS.execute_replay(ref) },
   run_progress: { label: "Run Progress", build: (ref: string | null) => NAVIGATION_TARGETS.run_progress(ref) },
   run_library: { label: "Run Library", build: () => NAVIGATION_TARGETS.run_library() },
-  alpha_import: { label: "Alpha Import", build: () => NAVIGATION_TARGETS.alpha_import() },
+  alpha_import: { label: "Alpha Import", build: (ref: string | null) => alphaImportHref(ref) },
+  /* S12-P29: the ref is the alpha; a pair of runs is not carried, so this returns to the alpha's Compare and browser Back to the pair. */
+  research_compare: { label: "Compare", build: (ref: string | null) => (ref ? compareHref(ref) : null) },
+  /* S12-P29 R5: the legacy workspace's way back, whichever of its tabs the reader left from. */
+  run_overview_legacy: { label: "Run Overview", build: (ref: string | null) => NAVIGATION_TARGETS.run_overview_legacy(ref) },
   new_run: { label: "New Run", build: () => NAVIGATION_TARGETS.new_run() },
   attempt_lineage: { label: "Attempt Lineage", build: (ref: string | null) => NAVIGATION_TARGETS.attempt_lineage(ref) },
   /* S12-P4A (QF-05-14): 05 opens 06 Lineage (and Research screens) carrying itself as the origin; Back returns to 05 on that session. */
@@ -70,7 +84,7 @@ function isOrigin(value: unknown): value is ReturnOrigin {
 }
 
 export type EntryResolution =
-  | { kind: "open"; path: string; returnContext: ReturnContext | null; ignoredOrigin: string | null; discussRun?: string }
+  | { kind: "open"; path: string; returnContext: ReturnContext | null; ignoredOrigin: string | null; discussRun?: string; entryAlpha?: string }
   | { kind: "refused"; reason: string };
 
 export const ENTRY_TARGET_REFUSED = "this entry names no AI Native screen · nothing was opened";
@@ -87,7 +101,13 @@ export function resolveEntry(query: URLSearchParams): EntryResolution {
   /* `Discuss this run` (04_PORTAL_WIRING §8.4): a Research screen holds a run, not a session. Only 01 cold opens from one, the state 00 `Discuss a run` already hands it. */
   const run = opaqueRef(query.get("run"));
   if (run === undefined) return { kind: "refused", reason: ENTRY_REF_REFUSED };
-  const carried = run !== null && target === "ai_native_start" ? { discussRun: run } : {};
+  /* S12-P29 (R3, R4): an alpha selects on the cold 06 and 05; a session named by `ref` already has its own. */
+  const alpha = opaqueRef(query.get("alpha"));
+  if (alpha === undefined) return { kind: "refused", reason: ENTRY_REF_REFUSED };
+  const carried = {
+    ...(run !== null && target === "ai_native_start" ? { discussRun: run } : {}),
+    ...(alpha !== null && ref === null && (target === "ai_native_next" || target === "ai_native_read") ? { entryAlpha: alpha } : {}),
+  };
   const path = resolveNavigationTarget(target, ref);
   if (path === null) return { kind: "refused", reason: ENTRY_REF_REQUIRED };
   const from = query.get("from");
@@ -98,14 +118,29 @@ export function resolveEntry(query: URLSearchParams): EntryResolution {
     : { kind: "open", path, returnContext: { origin: from, ref: fromRef }, ignoredOrigin: null, ...carried };
 }
 
-/** The link a Research screen puts on a shared object: the query `resolveEntry` reads, every id percent-encoded. `run` opens 01 with that run on its first Send. */
-export function aiNativeEntryPath(target: EntryTarget, refs: { ref?: string | null; run?: string | null; from?: ReturnOrigin; fromRef?: string | null } = {}): string {
+/** The link a Research screen puts on a shared object: the query `resolveEntry` reads, every id percent-encoded. `run` opens 01 with that run on its first Send; `alpha` opens a cold 06 or 05 with that alpha selected. */
+export function aiNativeEntryPath(target: EntryTarget, refs: { ref?: string | null; run?: string | null; alpha?: string | null; from?: ReturnOrigin; fromRef?: string | null } = {}): string {
   const query = new URLSearchParams({ target });
   if (refs.ref) query.set("ref", refs.ref);
   if (refs.run) query.set("run", refs.run);
+  if (refs.alpha) query.set("alpha", refs.alpha);
   if (refs.from) query.set("from", refs.from);
   if (refs.fromRef) query.set("from_ref", refs.fromRef);
   return `${AI_NATIVE_ROOT}/enter?${query.toString()}`;
+}
+
+/** What the Research links say they do (S12-P29). */
+export const ENTRY_LINK_TITLES = {
+  discuss_run: "opens 01 Start Research with this run · nothing is created until your first Send · the server checks access then",
+  next_version: "opens 06 Next Version with this alpha selected · pick the version there · no session is created",
+  read_results: "opens 05 Read Results with this alpha's runs · pick a session or a run there · no session is created",
+} as const;
+
+/** The alpha an entry selected on a cold 06 or 05, re-checked on every read like the return context. */
+export function entryAlphaOf(state: unknown): string | null {
+  if (state === null || typeof state !== "object") return null;
+  const carried = (state as { entry_alpha_ref?: unknown }).entry_alpha_ref;
+  return typeof carried === "string" ? opaqueRef(carried) ?? null : null;
 }
 
 /** The return context carried in history state, re-checked on every read (state is not trusted either). */

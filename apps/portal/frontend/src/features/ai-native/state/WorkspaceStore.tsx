@@ -44,6 +44,8 @@ export interface WorkspaceValue {
   snapshotState: ResearchState;
   snapshotRefusal: AiNativeRefusal | null;
   refetchSnapshot: () => Promise<unknown>;
+  /** S12-P29: when the snapshot last answered (a read that changed nothing moves it too); 0 before the first answer. */
+  snapshotReadAt: number;
   /** A lost compare-and-set, waiting for the reader to reload (01-A08, HF-V1-08). */
   conflict: AiNativeRefusal | null;
   reportConflict: (refusal: AiNativeRefusal) => void;
@@ -260,6 +262,7 @@ export function WorkspaceProvider({
     snapshotState,
     snapshotRefusal,
     refetchSnapshot,
+    snapshotReadAt: snapshotQuery.dataUpdatedAt,
     conflict,
     reportConflict: setConflict,
     reloadAfterConflict,

@@ -126,7 +126,9 @@ export interface PathAContext {
   /** The dock's Source tab: the diff draws only there, so Review diff brings it into view (QF-02-03). */
   sourceDock?: { open: boolean; show: () => void };
   refetchSnapshot: () => Promise<unknown>;
-  sendMessage: (text: string, refs: ContextRef[], kind?: ScreenSendAction) => Promise<void>;
+  sendMessage: (text: string, refs: ContextRef[], kind?: ScreenSendAction) => Promise<boolean>;
+  /** S12-P29: why a control that sends a message waits right now, or null. */
+  sendWait: string | null;
   patchPins: (patch: { pin: ContextRef[]; unpin: ContextRef[] } | null) => Promise<boolean>;
   pins: readonly ContextRef[];
   /** S12-P4A: without a session, the cold-entry read's session-less affordances (`drafts.create`); the snapshot's otherwise. */
@@ -918,6 +920,7 @@ export function usePathA(ctx: PathAContext): PathA {
     undoState: writeState(restoreAffordance, NOT_OFFERED.restore, busy !== null ? LOCAL_DISABLED_REASON.pending : null), // S12-P4A
     onReview: reviewDiff,
     onRegenerate: () => void regenerate(),
+    regenerateWait: ctx.sendWait,
   };
   const renderCard = (entry: AuthoringCardEntry): ReactNode => {
     if (entry.card.kind === "PROPOSAL") {
@@ -1019,6 +1022,7 @@ interface CardActions {
   undoState: ActionState;
   onReview: () => void;
   onRegenerate: () => void;
+  regenerateWait: string | null;
 }
 
 const CARD_TONE: Record<string, string> = { PROPOSED: "gold", STALE: "red", APPLIED: "green", ACCEPTED: "green", REJECTED: "grey", SUPERSEDED: "grey" };
@@ -1092,14 +1096,14 @@ export function ProposalCard({ card, detail, actions }: { card: AuthoringCard; d
             </>
           ) : null}
           {word === "STALE" ? (
-            <button
-              type="button"
-              className="an-btn"
+            <StateButton
+              label="Regenerate on the head"
+              enabled={actions.regenerateWait === null}
+              reason={actions.regenerateWait}
+              kind={actions.regenerateWait === null ? null : "PRECONDITION"}
               title={`authoring.request · asks Build for a new proposal on ${actions.headId ?? "the head"} · never forces ${card.proposal_id}`}
               onClick={actions.onRegenerate}
-            >
-              Regenerate on the head
-            </button>
+            />
           ) : null}
           {word === "APPLIED" && resulting !== null && restored === null && actions.headId === resulting ? (
             <StateButton

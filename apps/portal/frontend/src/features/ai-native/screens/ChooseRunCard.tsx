@@ -15,17 +15,22 @@
  * mono, secondary; an unpublished field says so in words. Loading, empty, denied,
  * unavailable and stale are drawn exactly as the Choose data card draws them.
  *
+ * S12-P29 (R4): `alphaScope`, the alpha a QuantBT screen handed a cold 05, asks
+ * the same library read for that alpha only (its `alpha` filter). The list is
+ * the server's; the alpha is named on the card and stays unpinned.
+ *
  * What the card never does: start, cancel or open a run, read its evidence,
  * poll, or create a session. Without a session there is nothing to pin to and
  * the buttons say so; the pin itself is the screen's dispatch, and the card
  * shows a run as pinned only once the session snapshot holds the ref.
  */
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 
-import type { RunLibraryItem } from "../../../research/runLibraryClient";
-import type { ResearchState } from "../../../research/state";
-import { useRunLibrary } from "../../../research/useRunLibrary";
+import { refusalState } from "../../../research/researchRefusal";
+import { runLibraryApi, toLibraryRefusal, type LibraryRefusal, type RunLibraryItem, type RunLibraryResponse } from "../../../research/runLibraryClient";
+import { researchState, type ResearchState } from "../../../research/state";
+import { useRunLibrary, type RunLibraryController } from "../../../research/useRunLibrary";
 import type { ContextRef } from "../api/types";
 import { ResolveLink } from "../shell/LibraryDialog";
 import { StateNotice } from "../shell/StateNotice";
@@ -92,14 +97,7 @@ const UNKNOWN_SHAPE: ResearchState = {
   retainsContent: false,
 };
 
-export function ChooseRunCard({
-  workspaceId,
-  pinnedRunId,
-  pinBlockedReason,
-  pending,
-  onPin,
-  pinLabel = "Pin run",
-}: {
+interface ChooseRunProps {
   /** S12-P4A (QF-00-03): the row button's word (00 Discuss a run says `Discuss`). */
   pinLabel?: string;
   /** The session's workspace (snapshot); null before a session: the server's session default. */
@@ -111,8 +109,58 @@ export function ChooseRunCard({
   /** A pin is in flight: the buttons wait for its answer. */
   pending: boolean;
   onPin: (runId: string) => void;
-}) {
-  const library = useRunLibrary(workspaceId ?? undefined);
+  /** S12-P29 (R4): list this alpha's runs only; null or absent lists the workspace's. */
+  alphaScope?: string | null;
+  /** The workspace the run read answers for, to name it on an empty scoped list (the entry does not carry a Research address's scope). */
+  readWorkspace?: string | null;
+}
+
+type RunList = Pick<RunLibraryController, "response" | "state" | "items" | "reload">;
+
+/** One read of the run library for one alpha; the Library's own hook takes its filter from the address, and an entry never writes the alpha there. */
+function useAlphaRuns(alphaId: string, workspaceId: string | null): RunList {
+  const [response, setResponse] = useState<RunLibraryResponse | null>(null);
+  const [refusal, setRefusal] = useState<LibraryRefusal | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setRefusal(null);
+    runLibraryApi
+      .list({ workspace_id: workspaceId ?? undefined, alpha: [alphaId] }, controller.signal)
+      .then(setResponse)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setRefusal(toLibraryRefusal(error));
+      });
+    return () => controller.abort();
+  }, [alphaId, nonce, workspaceId]);
+  const items = response?.items ?? [];
+  const state = refusal ? refusalState(refusal, false) : response === null ? researchState({ kind: "in-flight", hasAcceptedResponse: false }) : researchState({ kind: "ok", rowCount: items.length });
+  return { response, state, items, reload: () => setNonce((value) => value + 1) };
+}
+
+export function ChooseRunCard({ alphaScope = null, readWorkspace = null, ...props }: ChooseRunProps) {
+  return alphaScope === null ? <WorkspaceRunCard {...props} /> : <AlphaRunCard {...props} alpha={alphaScope} readWorkspace={readWorkspace} />;
+}
+
+function WorkspaceRunCard(props: Omit<ChooseRunProps, "alphaScope" | "readWorkspace">) {
+  return <RunCard {...props} library={useRunLibrary(props.workspaceId ?? undefined)} alpha={null} readWorkspace={null} />;
+}
+
+function AlphaRunCard({ alpha, ...props }: Omit<ChooseRunProps, "alphaScope"> & { alpha: string }) {
+  return <RunCard {...props} library={useAlphaRuns(alpha, props.workspaceId)} alpha={alpha} />;
+}
+
+function RunCard({
+  library,
+  alpha,
+  readWorkspace = null,
+  pinnedRunId,
+  pinBlockedReason,
+  pending,
+  onPin,
+  pinLabel = "Pin run",
+}: Omit<ChooseRunProps, "alphaScope" | "workspaceId"> & { library: RunList; alpha: string | null }) {
+  const readIn = readWorkspace ? `workspace ${readWorkspace}` : "your default workspace";
   const reasonId = useId();
   const shaped = library.response === null || isRunLibraryPage(library.response);
   const state = shaped ? library.state : UNKNOWN_SHAPE;
@@ -135,8 +183,8 @@ export function ChooseRunCard({
       ))}
       {more ? (
         <span className="mono an-note an-run-more">
-          first {RUN_PICK_LIMIT} runs · the{" "}
-          <ResolveLink target="run_library" targetRef={null} title="opens the QuantBT Run Library" data-run-library-link>
+          first {RUN_PICK_LIMIT} {alpha === null ? "runs" : "runs of this alpha"} · the{" "}
+          <ResolveLink target="run_library" targetRef={alpha} title={alpha === null ? "opens the QuantBT Run Library" : `opens the QuantBT Run Library filtered to ${alpha}`} data-run-library-link>
             Run Library
           </ResolveLink>{" "}
           lists the rest
@@ -152,6 +200,11 @@ export function ChooseRunCard({
         <span style={{ flex: 1 }} />
         <span className="mono an-note">{pinnedRunId ? `pinned: ${pinnedRunId}` : "no run pinned"}</span>
       </div>
+      {alpha !== null ? (
+        <div className="mono an-note an-run-reason" title="the alpha the QuantBT screen held · the list is the run library's for this alpha · nothing is pinned" data-run-scope={alpha}>
+          alpha {alpha} · not pinned
+        </div>
+      ) : null}
       {pinBlockedReason ? (
         <div id={reasonId} className="an-reason mono an-run-reason" data-reason>
           Pin run · {pinBlockedReason}
@@ -159,6 +212,11 @@ export function ChooseRunCard({
       ) : null}
       {state.state === "available" ? (
         list
+      ) : state.state === "empty" && alpha !== null ? (
+        <div className="an-empty-row" data-run-scope-empty>
+          <span className="an-chip grey">no run</span>
+          <span style={{ fontSize: 12 }}>no run of {alpha} is listed in {readIn}, the one AI Native read · it has no run there, or it is not an alpha of that workspace</span>
+        </div>
       ) : state.state === "empty" ? (
         <div className="an-empty-row">
           <span className="an-chip grey">empty · not a failure</span>

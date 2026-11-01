@@ -419,6 +419,15 @@ export interface EvidenceCursorOptions {
 }
 
 /**
+ * S12-P29 R1: the state the cursor's own history writes leave on the entry. AI Native's `return_context` travels in
+ * the router's entry state (`usr`) and is the page's way back, so it stays; every other arrival writes null, as before.
+ */
+function keptEntryState(): { usr: { return_context: unknown } } | null {
+  const carried = (window.history.state as { usr?: { return_context?: unknown } | null } | null)?.usr?.return_context;
+  return carried ? { usr: { return_context: carried } } : null;
+}
+
+/**
  * Owns the hash for one screen.
  *
  * `react-router`'s `useNavigate` is deliberately not used for the hash: the
@@ -477,8 +486,8 @@ export function useEvidenceCursor(
     const legacy = search !== window.location.search;
     if (window.location.hash !== next || legacy) {
       const url = `${window.location.pathname}${search}${next}`;
-      if (push && !legacy) window.history.pushState(null, "", url);
-      else window.history.replaceState(null, "", url);
+      if (push && !legacy) window.history.pushState(keptEntryState(), "", url);
+      else window.history.replaceState(keptEntryState(), "", url);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on every cursor change by design
   }, [cursor]);
@@ -598,7 +607,7 @@ export function useEvidenceCursor(
         if (typeof window !== "undefined") {
           const next = serializeCursor({ ...latest.current, stage });
           if (window.location.hash !== next) {
-            window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${next}`);
+            window.history.replaceState(keptEntryState(), "", `${window.location.pathname}${window.location.search}${next}`);
           }
         }
         update({ stage });

@@ -511,6 +511,23 @@ describe("04 batch", () => {
     expect(posts("/reconcile")).toHaveLength(2);
   });
 
+  it("S12-P29 (F34): a head nobody approved reads `not approved yet` wherever the row draws, never an expiry or a revocation", async () => {
+    const ready = s6Detail("batch-ready");
+    const [first] = ready.head_nodes ?? [];
+    const detail: AiNativeExperimentDetail = { ...ready, attention: [{ node_id: first.node_id, reason_code: "PACING_RUN_ACTIVE", next_action_ids: ["experiments.dispatch_remaining"] }] };
+    await openVerify(makeServer(detail, s6ReadyPlan()), () => expect(document.querySelector("[data-batch-attention] .an-reason")).not.toBeNull());
+    expect(document.querySelector("[data-batch-attention] .an-reason")?.textContent).toBe("not approved yet");
+    expect(runRest()).toBeNull(); // no approval on the head: 04 does not draw Run the rest at all
+    expect(document.body.textContent).not.toContain("APPROVAL_EXPIRED");
+    expect(document.body.textContent).not.toContain("APPROVAL_REVOKED");
+  });
+
+  it("S12-P29: a batch keeps its REVOKED words on the approve block: Review remaining work is a batch control", async () => {
+    const ready = s6Detail("batch-ready");
+    const approve = { enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED" as const, reason_detail: "approval REVOKED · recompile to approve again" };
+    await openVerify(makeServer(ready, s6ReadyPlan(), { patch: { "experiments.approve": approve } }), () => expect(ctaReason()).toBe("APPROVAL_REVOKED · Review remaining work · new approval"));
+  });
+
   it("Cheapest check only / first: a new revision with its own digest asks a new approval (04-A11, A6)", async () => {
     const ready = s6Detail("batch-ready");
     const plan = s6ReadyPlan();

@@ -53,7 +53,7 @@ import { aiNativeApi, memoryApi, MemoryApiError, memoryDetails, NOT_MODIFIED, ty
 import { authoringApi, authoringDetails } from "../api/authoringClient";
 import { draftsApi, draftsDetails } from "../api/draftsClient";
 import { experimentsApi } from "../api/experimentsClient";
-import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
+import { aiNativeRefusalState, toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type {
   ActionAffordance,
@@ -63,6 +63,7 @@ import type {
   AiNativeCompactionPage,
   AiNativeDecision,
   AiNativeDecisionKind,
+  AiNativeAuthoringSources,
   AiNativeDraft,
   AiNativeDraftRevisionListPage,
   AiNativePreview,
@@ -92,7 +93,7 @@ import { providerOwnsFailure } from "../state/provider"; // S12-P22B
 import { failureLabel, headerActivity, reasonText, type ActivityRow, type ChipTone } from "../state/axes";
 import { useConversation } from "../state/ConversationStore";
 import { conversationEntries, stoppedByLine } from "../state/conversation";
-import { digestHead, draftKeys, draftPickHead, draftPickIds /* S12-P7 (DX-335) */, isTransit, lockedByRegistration, previewFacts, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRevision } from "../state/drafts";
+import { digestHead, draftKeys, draftPickHead, draftPickIds /* S12-P7 (DX-335) */, isTransit, lockedByRegistration, previewFacts, useAlphaSources, useAuthoringSources, useDraft, useIntentKeys, usePreview, usePreviewList, useProposal, useRegisteredPages, useRevision } from "../state/drafts";
 import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
 import {
   acceptedRows,
@@ -202,7 +203,8 @@ import {
 } from "../state/nextVersion";
 import { memoryFlags, exposureUnitText } from "../state/readout";
 import { pinnedAlphaOf } from "../state/readResults";
-import { declaredVersion, heldCopy, parityForHead, refineKeys, registeredEntries, RECEIPT_READING, useParityList, useRegistrationReceipt, useValidationRecord } from "../state/refine";
+import { declaredVersion, heldCopy, parityForHead, refineKeys, registeredEntries, RECEIPT_READING, useParityList, useRegistrationReceipt, useValidationRecord, type RegisteredEntry } from "../state/refine";
+import { entryAlphaOf } from "../state/returnContext"; // S12-P29 (R3)
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 import { useViewState } from "../state/ViewStateStore";
@@ -315,7 +317,7 @@ function Control({ label, state, does, onClick, variant = "quiet", pending = fal
   actionId: string;
   data?: string;
 }) {
-  if (!state.enabled) return <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={label} reason={state.reason ?? "not offered in this session"} does={does} variant={variant} />;
+  if (!state.enabled) return <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={label} reason={state.reason ?? "not offered in this session"} does={does} variant={variant} detail={state.detail} />;
   return (
     <span className="an-action" data-action-id={actionId}>
       <button type="button" className={`an-btn ${variant}`} disabled={pending} aria-busy={pending || undefined} title={does} onClick={onClick} data-control={data ?? label}>
@@ -328,6 +330,26 @@ function Control({ label, state, does, onClick, variant = "quiet", pending = fal
 const ENABLED: ActionState = { enabled: true, reason: null, detail: null };
 /* S12-P4A (A2 §2.1): every hard-coded disabled state names its kind (default PRECONDITION: a state of this session). */
 const blocked = (reason: string, kind: DisabledKind = "PRECONDITION"): ActionState => ({ enabled: false, reason, detail: null, kind });
+
+/** A sources page without its two sections (never the contract shape) reads as nothing listed, never a crash. */
+function shapedSources(body: AiNativeAuthoringSources | undefined): AiNativeAuthoringSources | null {
+  return body && body.registered && body.drafts ? body : null;
+}
+
+/** S12-P29 (R3): what the alpha an entry selected reached, from the route's `alpha_id` read. A count with a next page says so; the workspace named is the one the server read, the session's, whatever address the link came from. */
+function selectionLine(alpha: string, selected: readonly RegisteredEntry[], sources: AiNativeAuthoringSources | null, refusal: AiNativeRefusal | null): string {
+  if (sources === null) return refusal ? `${alpha} · NOT_READ · ${refusal.message}` : `${alpha} · reading the sources…`;
+  const { registered } = sources;
+  if (registered.availability !== "AVAILABLE") return [alpha, "NOT_READ", registered.absence?.code ?? "UNAVAILABLE", registered.absence?.native_code].filter(Boolean).join(" · ");
+  const versions = selected.filter((item) => !item.builtIn).length;
+  if (versions > 0) {
+    const count = registered.next_cursor ? `${versions} of ${registered.total ?? "an unpublished number of"} registered versions read` : `${versions} registered version${versions === 1 ? "" : "s"}`;
+    return `${alpha} · selected · ${count} · pick the version to start from · nothing is created until you do`;
+  }
+  if (selected.length > 0) return `${alpha} · selected · built-in · not editable in this loop · pick another parent`;
+  if (registered.next_cursor) return `${alpha} · not on the pages read · 0 of ${registered.total ?? "an unpublished number of"} registered versions read`;
+  return `${alpha} · NOT_FOUND · no registered version of this alpha in workspace ${sources.workspace_id}, the one AI Native read`;
+}
 
 /**
  * The confirmation dialog of this screen (`Register <v>`, `Export capsule`,
@@ -424,6 +446,7 @@ export function NextVersion() {
   const { snapshot, sessionId, actor, workspaceKey } = workspace;
   const { projection } = conversation;
   const entryDecision = (location.state as NextEntryState | null)?.decision_id ?? null;
+  const entryAlpha = entryAlphaOf(location.state); // S12-P29 (R3): a selection on the cold picker, never a pin
   const actions = useMemo(() => snapshot?.available_actions ?? [], [snapshot]);
   const flags = memoryFlags(actions);
   const memory = flags.readout && sessionId !== null;
@@ -963,6 +986,11 @@ export function NextVersion() {
   // S7-A-F1 B3: the sources are read only while the picker is shown (cold entry without a session, or Switch), never on a session load.
   const pickerShown = (sessionId === null && draftId === null) || pickerOpen;
   const sourcesQuery = useAuthoringSources(actor, workspaceKey, pickerShown);
+  /* S12-P29 (R3): the alpha an entry selected is read under the route's own filter, so a first page never decides it is absent. */
+  const alphaQuery = useAlphaSources(actor, workspaceKey, entryAlpha, pickerShown);
+  const alphaPages = useRegisteredPages(shapedSources(alphaQuery.data?.body), entryAlpha);
+  const selectedRows = registeredEntries(alphaPages.sources).filter((item) => item.alphaId === entryAlpha);
+  const entryFound = pickerShown && selectedRows.some((item) => !item.builtIn); // a built-in row is listed but offers no version to start from
   // S10-A1 (DX-295): accept an agent proposal, draft and approve the core idea / invariants (user routes).
   const profileWrites = useProfileWrites({ actor, workspaceKey, alphaId, sessionId, announce });
   // end S10-A1
@@ -1001,7 +1029,7 @@ export function NextVersion() {
     draftsAffordance === null
       ? blocked(DRAFTS_NOT_OFFERED, "NOT_ENABLED")
       : !draftsAffordance.enabled && draftsAffordance.reason_code !== "AI_NATIVE_REASON_NO_REGISTERED_VERSION"
-        ? blocked(reasonText(draftsAffordance.reason_code), reasonKindOf(draftsAffordance.reason_code))
+        ? { ...blocked(reasonText(draftsAffordance.reason_code), reasonKindOf(draftsAffordance.reason_code)), detail: draftsAffordance.reason_detail ?? null }
         : null;
   const pickChildState: ActionState = pending["drafts.create"] ? blocked("creating · one draft per click") : draftsBlock ?? ENABLED;
   const childState: ActionState = pending["drafts.create"]
@@ -1009,7 +1037,7 @@ export function NextVersion() {
     : draftsBlock !== null
       ? draftsBlock
       : childParent === null
-      ? blocked(draftsAffordance && !draftsAffordance.enabled ? reasonText(draftsAffordance.reason_code) : NEEDS_REGISTERED, "SOURCE_INVALID")
+      ? { ...blocked(draftsAffordance && !draftsAffordance.enabled ? reasonText(draftsAffordance.reason_code) : NEEDS_REGISTERED, "SOURCE_INVALID"), detail: draftsAffordance && !draftsAffordance.enabled ? draftsAffordance.reason_detail ?? null : null }
       : conversation.mode === "ASK" && sessionId !== null
         ? blocked("Ask never edits · switch to Build")
         : ENABLED;
@@ -1022,7 +1050,7 @@ export function NextVersion() {
     if (row === null) return blocked("not offered in this session");
     // S10-A1 (F10-01): the affordance says a proposal can be accepted / rejected (it names the newest); every decision the profile read shows PROPOSED is reachable, and the route re-checks it (409 DECISION_NOT_PROPOSED / NOT_REJECTABLE).
     if (row.target_ref !== decision.record_id) {
-      if (!row.enabled) return blocked(reasonText(row.reason_code));
+      if (!row.enabled) return { ...blocked(reasonText(row.reason_code)), detail: row.reason_detail ?? null };
       if (decision.state !== "PROPOSED" || decision.retracted) return blocked(`${decision.state}${decision.retracted ? " · retracted" : ""} · not a proposal`);
       return ENABLED;
     }
@@ -1041,14 +1069,16 @@ export function NextVersion() {
 
   const registered = receipt !== null;
   const note = dockNote({ registered: receipt, dr, parent: parentLabel });
-  const identityHead = draft ? `${draft.alpha_id ?? alphaId ?? draft.draft_id} · ${registered && receipt ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state}` : `${dr} · ${version ?? "version not parsed"}`}` : alphaId ?? "source UNBOUND";
+  const identityHead = draft ? `${draft.alpha_id ?? alphaId ?? draft.draft_id} · ${registered && receipt ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state}` : `${dr} · ${version ?? "version not parsed"}`}` : alphaId ?? (entryFound && entryAlpha !== null ? entryAlpha : "source UNBOUND");
   const dataText = binding ? `${binding.symbol} ${binding.timeframe}` : "data UNBOUND";
   const identityRest = draft
     ? registered && receipt
       ? ` · ${receipt.version_label ?? "version not published"} · registered from ${receipt.revision_id} · bytes read-only · ${dataText} · no run yet`
       : ` · workspace draft · ${parentLabel ? `child of ${parentLabel}` : `origin ${draft.origin.kind}`} · ${dataText}`
     : sessionId === null
-      ? " · no source · pick a parent or ask · no run required · chat stays usable"
+      ? entryFound
+        ? " · selected · pick its version or ask · nothing pinned · chat stays usable"
+        : " · no source · pick a parent or ask · no run required · chat stays usable"
       : " · no child draft yet · create one from the exact parent · chat stays usable";
 
   /* ------------------------------------------------------------ header */
@@ -1124,9 +1154,10 @@ export function NextVersion() {
       <span className="mono an-note">{PREVIEW_LABEL}</span>
     </>
   );
-  /* A sources page without its two sections (never the contract shape) reads as nothing listed, never a crash. */
-  const sourcesBody = sourcesQuery.data?.body && sourcesQuery.data.body.registered && sourcesQuery.data.body.drafts ? sourcesQuery.data.body : null;
-  const registeredRows = registeredEntries(sourcesBody);
+  const sourcesBody = shapedSources(sourcesQuery.data?.body);
+  /* S12-P29 (R3): the selected alpha's versions lead, in the server's order; the rest keep theirs. */
+  const registeredRows = [...selectedRows, ...registeredEntries(sourcesBody).filter((item) => item.alphaId !== entryAlpha)];
+  const entrySelection = entryAlpha === null ? null : selectionLine(entryAlpha, selectedRows, alphaPages.sources, alphaQuery.error ? toAiNativeRefusal(alphaQuery.error) : null);
   const picker = (
     <div className="an-data-card-wrap" data-next-picker>
       <div className="an-card an-refine-picker">
@@ -1137,16 +1168,35 @@ export function NextVersion() {
         <div className="an-refine-picker-body">
           {sourcesQuery.error ? <StateNotice title="Sources" state={aiNativeRefusalState(toAiNativeRefusal(sourcesQuery.error))} /> : null}
           {sourcesQuery.data || sourcesQuery.error ? null : <span className="mono an-note">reading the sources…</span>}
+          {entrySelection ? (
+            <span className="mono an-note" role="status" data-next-entry-alpha={entryAlpha ?? undefined}>
+              {entrySelection}
+            </span>
+          ) : null}
+          {entryAlpha !== null && alphaPages.sources?.registered.next_cursor ? (
+            <span className="an-refine-pick-links">
+              <button type="button" className="an-btn quiet" disabled={alphaPages.pending} aria-busy={alphaPages.pending || undefined} title={`reads the next page of the registered versions of ${entryAlpha} · nothing is written`} onClick={() => void alphaPages.next()}>
+                Next page
+              </button>
+            </span>
+          ) : null}
+          {entryAlpha !== null && alphaPages.refusal ? (
+            <span className="an-reason mono" role="alert" data-next-entry-page-refusal>
+              {alphaPages.refusal}
+            </span>
+          ) : null}
           {registeredRows.map((item) =>
             item.builtIn || item.versionId === null ? (
-              <div key={item.key} className="an-refine-pick-row">
+              <div key={item.key} className="an-refine-pick-row" data-pick-selected={item.alphaId === entryAlpha || undefined}>
                 <span className="mono">{item.alphaId} · built-in · not editable in this loop</span>
+                {item.alphaId === entryAlpha ? <span className="an-chip teal">selected</span> : null}
               </div>
             ) : (
-              <div key={item.key} className="an-refine-pick-row" data-pick-version={item.versionId}>
+              <div key={item.key} className="an-refine-pick-row" data-pick-version={item.versionId} data-pick-selected={item.alphaId === entryAlpha || undefined}>
                 <span className="mono">
                   {item.alphaId} · {item.label} · {item.lifecycle} · registered · read-only
                 </span>
+                {item.alphaId === entryAlpha ? <span className="an-chip teal">selected</span> : null}
                 <Control
                   label={CREATE_CHILD}
                   state={pickChildState}
@@ -1559,7 +1609,7 @@ export function NextVersion() {
           <div className="who">
             <span className="agent">agent</span>
           </div>
-          <div className="txt">No source is open. Pick a parent in this workspace, or ask a question: the chat works without a source or a run.</div>
+          <div className="txt">{entryFound ? `${entryAlpha} is selected. Pick the version to start from, or ask a question: the chat works without a source or a run.` : "No source is open. Pick a parent in this workspace, or ask a question: the chat works without a source or a run."}</div>
         </div>
       ) : null}
       {entries.map((entry) => {
@@ -1880,7 +1930,7 @@ export function NextVersion() {
               {item.label}
             </button>
           ) : (
-            <AbsentAction kind={item.state.kind ?? "NOT_ENABLED"} label={item.label} reason={item.state.reason ?? "not offered"} does={item.does} variant="quiet" />
+            <AbsentAction kind={item.state.kind ?? "NOT_ENABLED"} label={item.label} reason={item.state.reason ?? "not offered"} does={item.does} variant="quiet" detail={item.state.detail} />
           )}
         </div>
       ))}

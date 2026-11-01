@@ -138,6 +138,7 @@ export function AbsentAction({
   kind,
   does,
   variant = "default",
+  detail = null,
 }: {
   label: ReactNode;
   reason: string;
@@ -145,6 +146,8 @@ export function AbsentAction({
   kind: DisabledKind;
   does?: string;
   variant?: "default" | "primary" | "quiet" | "accent";
+  /** S12-P29: the server's `reason_detail`, in the same disclosure as `ActionButton`; `reason` stays the headline. */
+  detail?: string | null;
 }) {
   const reasonId = useId();
   return (
@@ -162,6 +165,12 @@ export function AbsentAction({
         {typeof label === "string" ? `${label} · ` : ""}
         {reasonWords(reason, kind)}
       </span>
+      {detail ? (
+        <details className="an-reason-detail mono" data-reason-detail>
+          <summary>details</summary>
+          {detail}
+        </details>
+      ) : null}
     </span>
   );
 }

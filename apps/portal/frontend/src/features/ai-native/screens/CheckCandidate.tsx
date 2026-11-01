@@ -64,6 +64,19 @@ export function checkLine(record: AiNativeValidation | null, headDigest: string 
   return { value, absent: false, title: `${value} · ${record.statement}` };
 }
 
+/**
+ * S12-P29A (F35): what a closed row says. The server closes Check on bytes it already checked (`NOT_IN_PHASE`, its
+ * detail names the receipt), and with that record in hand the row can say what comes next. The server's row stays the
+ * gate: an open row is never closed by a record, and without a record the generic sentence and the detail stand.
+ */
+export function checkClosedWords(affordance: ActionAffordance | null, record: AiNativeValidation | null, headDigest: string | null): string | null {
+  if (affordance === null || affordance.enabled || affordance.reason_code !== "AI_NATIVE_REASON_NOT_IN_PHASE" || record === null) return null;
+  const word = validationWord(record, headDigest);
+  if (word === "PASS") return "already checked · PASS on these bytes · next: Register";
+  if (word === "FAIL") return "already checked · FAIL on these bytes · next: change the draft, then check the new revision";
+  return null;
+}
+
 export function CheckCandidateRow({
   actor,
   workspaceKey,
@@ -136,7 +149,7 @@ export function CheckCandidateRow({
           </button>
         </span>
       ) : (
-        <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={CHECK_LABEL} reason={state.reason ?? "not offered in this session"} does="authoring.validate · parse + gates on the exact bytes" variant="quiet" />
+        <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label={CHECK_LABEL} reason={(sessionDraft ? checkClosedWords(checkAffordance, record, draft.head.source_digest) : null) ?? state.reason ?? "not offered in this session"} does="authoring.validate · parse + gates on the exact bytes" variant="quiet" detail={state.detail} />
       )}
       {refusal ? (
         <div className="an-reason mono" role="alert" data-check-refusal>

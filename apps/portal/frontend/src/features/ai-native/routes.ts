@@ -150,7 +150,8 @@ export const NAVIGATION_TARGETS = {
   /* S5-A1 · Run Progress of one run id (the `navigation.resolve` target the experiment axis publishes once a run is linked); cancel lives there. */
   run_progress: (ref: string | null) => (ref ? runScreenPath(ref, "progress") : null),
   /* S5-A1 · `Open Run Library` when a submit outcome stays unknown (lookup unavailable · BR-14): the library, nothing carried. */
-  run_library: () => resolveScreenRoute("run_library"),
+  /* S12-P29: `?alpha=` is the Library's own filter (`filtersFromSearch`); the id is percent-encoded and goes nowhere else. */
+  run_library: (alpha: string | null = null) => `${resolveScreenRoute("run_library")}${alpha ? `?alpha=${encodeURIComponent(alpha)}` : ""}`,
   // end S5-A1
   /* S12-P4A (QF-05-05): Research Compare in pair mode for one alpha and two runs the reader picked (05 `Open in Compare`);
      the ids are percent-encoded by Research's own link builder, nothing is computed here. */

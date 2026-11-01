@@ -50,6 +50,10 @@
  * params, modelled events, fold and sampling from the run's own reads
  * (QF-05-12); a finding opens the run it cites, Back marks it (QF-05-13).
  *
+ * S12-P29 (F35): an open read holds the chart's place and says it is reading,
+ * and until the snapshot answers nothing says UNBOUND or `no run selected`:
+ * those are answers it has not given yet.
+ *
  * What this screen never does: compute or show a metric the session does not
  * carry, read "the latest run", combine two lanes, accept a decision, rerun
  * anything, or build a route from a string it was sent.
@@ -184,6 +188,7 @@ import { applyPresentation, buildScene, withCursor } from "../chart/scene";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene"; // S12-P4A (QF-05-21)
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from "../state/readSurfaces";
+import { entryAlphaOf } from "../state/returnContext"; // S12-P29 (R4)
 // end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
@@ -240,6 +245,10 @@ export const DOCK_ROUTES: readonly { label: string; target: "ai_native_refine" |
   { label: "Review changes", target: "ai_native_write", does: "opens 02 Write on this session · proposals are reviewed there · sealed evidence has no pending change" },
 ];
 /** S12-P4A (QF-05-05): `Open in Compare` picks a second run and opens Research Compare (pair mode) for the pinned alpha; never a number of its own. */
+/* S12-P29 (F35) */
+const SESSION_READING = "reading the session…";
+const SESSION_NOT_READABLE = "session not readable";
+
 export const COMPARE_PICK_DOES = "pick a second run · opens Research Compare in pair mode for the pinned alpha · navigation.resolve · nothing computed here";
 export const COMPARE_NO_ALPHA = "no alpha pinned · Compare reads inside one alpha";
 export const COMPARE_NO_RUN = "no run pinned · pin a run first";
@@ -316,6 +325,9 @@ export function ReadResults() {
   const laneReasonId = useId();
   const sessions = useSessionListItems(actor, sessionId === null);
 
+  /* S12-P29 (F35): the words for "the snapshot has not answered"; null once it has, or with no session to read. */
+  const sessionWait = sessionId === null || snapshot !== null ? null : workspace.snapshotRefusal ? SESSION_NOT_READABLE : SESSION_READING;
+  const noRunReason = sessionWait ?? NO_RUN_REASON;
   const pins = snapshot?.context.pinned_refs ?? [];
   const runId = pinnedRunOf(pins);
   const alphaId = pinnedAlphaOf(pins);
@@ -354,6 +366,7 @@ export function ReadResults() {
   };
   // S12-P4A (QF-05-13): the row a source-context click left from, read back from history state when the reader comes Back.
   const location = useLocation();
+  const entryAlpha = sessionId === null ? entryAlphaOf(location.state) : null; // S12-P29 (R4): what a QuantBT screen held; a session's own pins win, and nothing here pins it
   const focusedRow = (() => {
     const carried = (location.state as ReadFocusState | null)?.read_focus;
     return typeof carried === "string" && carried.length <= 200 ? carried : null;
@@ -361,7 +374,7 @@ export function ReadResults() {
   const [comparePickOpen, setComparePickOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   // end S11-A1
-  const windowFacts = windowText(reads.window, runId);
+  const windowFacts = sessionWait ? { chip: sessionWait, band: sessionWait, known: false } : windowText(reads.window, runId); // S12-P29 (F35)
   const conflict = view.readiness === "UNAVAILABLE_IN_LANE";
   /* S8 lead (DX-S8-A1-4): a turn stopped for egress consent also leaves PROVIDER_FAILED; the consent card speaks for it, so 05 does not say provider unavailable. */
   const providerFailed = (snapshot?.pending_attention.some((item) => item.kind === "PROVIDER_FAILED") ?? false)
@@ -444,7 +457,7 @@ export function ReadResults() {
   // end S7-A2
 
   /* --------------------------------------------------------------- actions */
-  // S12-P4A (QF-05-22): every 05 navigation goes through navigation.resolve with the server's row for THAT target (never the first row).
+  // S12-P4A (QF-05-22): every 05 navigation goes through navigation.resolve with the server's row for THAT target (never the first row); S12-P29: the snapshot publishes one only for `ai_native_loop` and `run_progress`, the rest open through the local allowlist (DX-P4A-02).
   const go = useResolveNavigation();
   const navigateTo = useCallback(
     async (targetKey: string, ref: string | null, options?: NavigateOptions) => {
@@ -710,13 +723,13 @@ export function ReadResults() {
 
   /* The receipts of the selected run and lane: the ones a lesson cites (DX-83). */
   const laneReceipts = receiptsOf(projection.receipts, runId, lane);
-  const ctaReason = runId === null ? NO_RUN_REASON : view.readiness === "PENDING" || view.readiness === "NOT_READ" ? EVIDENCE_PENDING_REASON : null;
+  const ctaReason = runId === null ? noRunReason : view.readiness === "PENDING" || view.readiness === "NOT_READ" ? EVIDENCE_PENDING_REASON : null;
   const ctaKind: DisabledKind = runId === null ? "PRECONDITION" : "SOURCE_INVALID"; // S12-P4A: evidence not published is a source state, never missing work
   const ctaTitle = conflict
     ? "Evidence Hub reads the historical lane · current-source is 409"
     : runId
       ? `open the evidence of ${runId} · navigation.resolve`
-      : "no run selected";
+      : sessionWait ?? "no run selected";
   const openHub = () => void navigateTo("evidence_hub", runId);
   // S12-P4A (QF-05-13): a result row opens the run's Evidence Hub; this entry's history state first records the row, so Back marks it.
   const openRowSource = (rowKey: string) => {
@@ -729,7 +742,7 @@ export function ReadResults() {
     routerNavigate(`${location.pathname}${location.search}`, { replace: true, state: { ...((location.state as object | null) ?? {}), read_focus: recordId } });
     void navigateTo("evidence_hub", citedRunId);
   };
-  const rowOpenReason = runId === null ? NO_RUN_REASON : conflict ? "this lane is not readable · 409 · Read historical lane first" : null;
+  const rowOpenReason = runId === null ? noRunReason : conflict ? "this lane is not readable · 409 · Read historical lane first" : null;
   // S12-P4A (QF-05-20): cancel lives on Run Progress; the button opens it for the pinned run (the server's run_progress row gates it).
   const progressGate = navigationState(snapshot?.available_actions, "run_progress");
   // S12-P4A (QF-05-05): Compare needs a pinned alpha and run.
@@ -745,7 +758,7 @@ export function ReadResults() {
   // S12-P24 (QF-05-16): the run's own alpha and version (F33: New Run does take them); the server's new_run row gates it, as on 02 and 04.
   const newRunBinding = newRunBindingOf(reads.hub);
   const newRunGate = navigationState(snapshot?.available_actions, "new_run");
-  const verify = { binding: newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered") };
+  const verify = { binding: newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered"), detail: newRunBinding.reason === null ? newRunGate.detail : null };
   const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
   const latestAssessment = profile?.assessments[0] ?? null;
 
@@ -761,8 +774,8 @@ export function ReadResults() {
       )}
     </span>
   );
-  const identityHead = alphaId ?? "no alpha pinned";
-  const identityRest = `· run ${runId ?? "UNBOUND"} · lane ${LANE_WORD[lane]} · evidence ${readinessText(view)}`;
+  const identityHead = alphaId ?? sessionWait ?? (entryAlpha ? `${entryAlpha} · not pinned` : "no alpha pinned");
+  const identityRest = sessionWait ? "" : `· run ${runId ?? "UNBOUND"} · lane ${LANE_WORD[lane]} · evidence ${readinessText(view)}`;
 
   /* ------------------------------------------------------------------ left */
   const layers = (
@@ -771,7 +784,7 @@ export function ReadResults() {
         {binding ? (
           <LayerRow name={`${binding.symbol} ${binding.timeframe} candles`} meta={`market-context · ${binding.source_kind.toLowerCase()}`} /* S11-A1 (F5-22) */ />
         ) : (
-          <LayerRow none name="none" meta={bindingRef ? "market context · not read yet" : "dataset · no bars read"} />
+          <LayerRow none name="none" meta={sessionWait ?? (bindingRef ? "market context · not read yet" : "dataset · no bars read")} />
         )}
       </LayerGroup>
       <LayerGroup name="Study">
@@ -782,7 +795,7 @@ export function ReadResults() {
       </LayerGroup>
       <LayerGroup name="QuantBT">
         {runId === null ? (
-          <LayerRow none name="none" meta="run · UNBOUND" />
+          <LayerRow none name="none" meta={sessionWait ?? "run · UNBOUND"} />
         ) : conflict ? (
           <LayerRow name={runId} meta="run · hidden · 409" />
         ) : (
@@ -790,7 +803,7 @@ export function ReadResults() {
         )}
       </LayerGroup>
       <LayerGroup name="Alpha">
-        <LayerRow name={identityHead} meta={alphaId ? "pinned" : "UNBOUND"} />
+        <LayerRow name={identityHead} meta={alphaId ? "pinned" : sessionWait ? "alpha" : "UNBOUND"} />
       </LayerGroup>
     </>
   );
@@ -807,11 +820,11 @@ export function ReadResults() {
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
         <span className="an-lbl">Bar inspector</span>
-        <span className="an-chip grey">UNBOUND</span>
+        <span className="an-chip grey">{sessionWait ?? "UNBOUND"}</span>
       </div>
       {/* S9-F12 (PV13 r1): the truncated values carry their text as the title. */}
       <Kv k="bar" v="hover a bar · no bars read" title="hover a bar · no bars read" absent width={60} />
-      <Kv k="execution" v={runId ? "replay · when published" : "UNBOUND · no run selected"} title={runId ? "replay · when published" : "UNBOUND · no run selected"} absent width={60} />
+      <Kv k="execution" v={runId ? "replay · when published" : noRunReason} title={runId ? "replay · when published" : noRunReason} absent width={60} />
     </>
   );
 
@@ -819,7 +832,7 @@ export function ReadResults() {
   const toolbar = (
     <>
       <span className="mono" style={{ fontSize: 11.5, fontWeight: 600, padding: "3px 8px" }}>
-        {runId ?? "no run selected"}
+        {runId ?? sessionWait ?? "no run selected"}
       </span>
       <span className="an-sep" />
       <LibraryButton label="Indicators" pins={pins} sessionId={sessionId} /* S11-A1 (sweep, F5-22 picker) */ />
@@ -829,7 +842,7 @@ export function ReadResults() {
           Replay
         </button>
       ) : (
-        <ToolbarAbsent kind="PRECONDITION" label="Replay" reason={NO_RUN_REASON} />
+        <ToolbarAbsent kind="PRECONDITION" label="Replay" reason={noRunReason} />
       )}
       {/* S12-P4A (QF-05-14): Run Library and lineage, through navigation.resolve; Back returns here (06 draws Back to 05 Read). */}
       <button type="button" className="an-btn quiet" title={RUN_LIBRARY_DOES} onClick={() => void navigateTo("run_library", null)} data-open-run-library>
@@ -844,6 +857,9 @@ export function ReadResults() {
       {/* S12-P4A (QF-05-21): Snapshot removed · no capture contract exists. */}
     </>
   );
+  /* S12-P29 (F35): which read the chart is waiting on, or null when it is drawn or has its answer (UNBOUND, DATASET, refused). */
+  const chartFailed = Boolean(barsQuery.error || bindingQuery.error);
+  const chartReading = sessionWait === SESSION_READING ? SESSION_READING : sessionWait !== null || bindingRef === null || chartFailed || (binding && barsPage) || binding?.source_kind === "DATASET" ? null : binding === null ? "reading the market context…" : "reading bars…";
   const centre = (
     <>
       <div className="an-chart-status mono" data-chart-status>
@@ -853,8 +869,8 @@ export function ReadResults() {
             {binding.symbol} {binding.timeframe} · {barsPage.bars.length} bars · {binding.source_kind.toLowerCase()}
           </span>
         ) : (
-          <span className="an-chip grey" title={bindingRef ? "market-context read pending or refused" : "no market context pinned in this session · pin data on 01 or 02"}>
-            {bindingRef ? (barsQuery.error || bindingQuery.error ? "chart · market context not readable" : binding?.source_kind === "DATASET" ? DATASET_ONLY_CHIP /* S12-P19 (D2) */ : "chart · reading bars…") : "chart UNBOUND · no bars read"}
+          <span className="an-chip grey" title={sessionWait ? "the session snapshot names the market context" : bindingRef ? "market-context read pending or refused" : "no market context pinned in this session · pin data on 01 or 02"}>
+            {sessionWait ? `chart · ${sessionWait}` : bindingRef ? (chartFailed ? "chart · market context not readable" : binding?.source_kind === "DATASET" ? DATASET_ONLY_CHIP /* S12-P19 (D2) */ : "chart · reading bars…") : "chart UNBOUND · no bars read"}
           </span>
         )}
         {conflict ? (
@@ -871,6 +887,10 @@ export function ReadResults() {
         <div className="an-chart" data-read-chart /* S11-A1 (F5-22) */>
           {svgChartAdapter.render(chartScene, chartHandlers)}
         </div>
+      ) : chartReading ? (
+        <div className="an-chart" data-read-chart-loading aria-busy="true" /* S12-P29 (F35): the chart keeps its place while a read is open */>
+          <div className="an-chart-empty">{chartReading}</div>
+        </div>
       ) : null}
       <div className="an-data-card-wrap">
         {sessionId === null ? <SessionPicker sessions={sessions} /> : null}
@@ -881,6 +901,8 @@ export function ReadResults() {
             pinBlockedReason={contextReason}
             pending={runPinPending}
             onPin={(next) => void pinRun(next)}
+            alphaScope={entryAlpha}
+            readWorkspace={workspace.knownWorkspaceId}
           />
         ) : null}
       </div>
@@ -897,7 +919,9 @@ export function ReadResults() {
   );
 
   /* ------------------------------------------------------------------ dock */
-  const rows = resultRows({ view, historical, runId, read: laneRead, protocol: reads.window.state === "ready" ? reads.window.value.protocol : null });
+  const rows = sessionWait
+    ? [{ key: "run", label: "run", value: sessionWait, absent: true, title: "the session snapshot names the run this panel reads" }]
+    : resultRows({ view, historical, runId, read: laneRead, protocol: reads.window.state === "ready" ? reads.window.value.protocol : null });
   const citable = rows.filter((row) => row.c06 !== undefined);
   const laneLabel = (option: ReadLane) =>
     `lane: ${LANE_WORD[option]}${option === "CURRENT_SOURCE" && currentSource.readiness === "UNAVAILABLE_IN_LANE" ? " · 409 conflict" : ""}`;
@@ -932,7 +956,7 @@ export function ReadResults() {
           </div>
         ) : null}
         <div className="an-results-head mono" data-results-head>
-          <span data-run-line>{runId ?? "no run selected"}</span>
+          <span data-run-line>{runId ?? sessionWait ?? "no run selected"}</span>
           <select
             className={`an-lane-select ${conflict ? "conflict" : ""}`.trim()}
             aria-label="Evidence lane"
@@ -959,7 +983,7 @@ export function ReadResults() {
         </div>
         {laneDisabled && !lanePending ? (
           <div id={laneReasonId} className="an-reason mono" data-reason>
-            Evidence lane · {runId === null ? NO_RUN_REASON : contextReason}
+            Evidence lane · {runId === null ? noRunReason : contextReason}
           </div>
         ) : null}
         <div className="an-results-grid" data-results-grid>
@@ -986,13 +1010,13 @@ export function ReadResults() {
       </div>
     ),
     // S11-A1 (F5-22): Source from the run's Hub read; Plots are the layers this chart draws.
-    source: <SurfaceRows rows={runId === null ? null : hubSourceRows(reads.hub.state === "ready" ? reads.hub.value : null)} empty={runId === null ? "no run selected · nothing to show" : reads.hub.state === "refused" ? `Evidence Hub · ${reads.hub.refusal.message}` : "Evidence Hub · reading…"} note={SOURCE_TEXT_ABSENT} data="source" />,
-    plots: <SurfaceRows rows={readPlotRows({ binding, bindingRef, runId, lane, conflict })} empty="" note="layers drawn on this chart · lanes are never combined" data="plots" />,
+    source: <SurfaceRows rows={runId === null ? null : hubSourceRows(reads.hub.state === "ready" ? reads.hub.value : null)} empty={runId === null ? sessionWait ?? "no run selected · nothing to show" : reads.hub.state === "refused" ? `Evidence Hub · ${reads.hub.refusal.message}` : "Evidence Hub · reading…"} note={SOURCE_TEXT_ABSENT} data="source" />,
+    plots: <SurfaceRows rows={readPlotRows({ binding, bindingRef, runId, lane, conflict, wait: sessionWait })} empty="" note="layers drawn on this chart · lanes are never combined" data="plots" />,
     console: (
       <div data-console>
         <div className="mono an-note">published log only · source has no IO</div>
-        <Kv k="run" v={runId ?? "UNBOUND"} absent={runId === null} width={120} />
-        <Kv k="evidence" v={readinessText(view)} absent={!readable} width={120} />
+        <Kv k="run" v={runId ?? sessionWait ?? "UNBOUND"} absent={runId === null} width={120} />
+        <Kv k="evidence" v={sessionWait ?? readinessText(view)} absent={!readable} width={120} />
         {conflict ? <Kv k="lane" v="current-source · 409 · not readable" width={120} /> : null}
         {projection.receipts.map((entry) => (
           <Kv key={entry.key} k={entry.toolName} v={`${entry.outcome} · ${entry.receipt.operation_id}`} width={120} />
@@ -1009,7 +1033,7 @@ export function ReadResults() {
   const assessmentsAffordance = memory ? findAffordance(snapshot?.available_actions, "assessments.create") : null; // S12-P10
   // S7-A1 · `Review decision` → 06 Next bound to this session (target `ai_native_next`, ref = session id), the decision in focus as router state (`NextEntryState`, like `VerifyEntryState`).
   const openNextDecision = (decisionId: string) => {
-    // S12-P4A: through navigation.resolve (the server's ai_native_next row gates it); the decision travels as history state.
+    // S12-P4A: through navigation.resolve (the server publishes no navigation row for ai_native_next: its row with that target is drafts.create, the local allowlist opens 06); the decision travels as history state.
     if (sessionId === null) {
       setNavRefusal("this target is not offered here");
       return;
@@ -1072,6 +1096,7 @@ export function ReadResults() {
       }
     : undefined;
   const lessonGate = alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : observationsAffordance && !observationsAffordance.enabled ? reasonText(observationsAffordance.reason_code) : null;
+  const lessonDetail = alphaId !== null && laneReceipts.length > 0 && observationsAffordance && !observationsAffordance.enabled ? observationsAffordance.reason_detail ?? null : null; // S12-P29
   const reviewsOn = flags.reviews;
   const memoryEntry =
     readout === null ? (
@@ -1112,7 +1137,7 @@ export function ReadResults() {
           <MemoryReadoutCard
             readout={readout}
             reviewState={reviewState ?? readout.review.state}
-            rows={readoutRows(readout, { review: reviewState ?? readout.review.state, profile, run: { runId, lane, hub: reads.hub, window: reads.window, equitySample: reads.equitySample } })}
+            rows={readoutRows(readout, { review: reviewState ?? readout.review.state, profile, run: { runId, lane, hub: reads.hub, window: reads.window, equitySample: reads.equitySample, transitions: reads.transitions } })}
             focused={focusedRow}
             onOpenSource={openFindingSource}
             lead={
@@ -1130,7 +1155,7 @@ export function ReadResults() {
               </button>
             ) : null}
             {runId === null ? (
-              <AbsentAction kind="PRECONDITION" label={CTA_LABEL} reason={NO_RUN_REASON} does="no run pinned · navigation.resolve" variant="quiet" />
+              <AbsentAction kind="PRECONDITION" label={CTA_LABEL} reason={noRunReason} does="no run pinned · navigation.resolve" variant="quiet" />
             ) : ctaReason ? (
               <AbsentAction kind={ctaKind} label={CTA_LABEL} reason={ctaReason} does={`${CTA_LABEL} · ${runLabel(runId, readout.source_kind)} · navigation.resolve`} variant="quiet" />
             ) : (
@@ -1144,7 +1169,7 @@ export function ReadResults() {
               </button>
             ) : null}
             {lessonGate ? (
-              <AbsentAction kind={alphaId === null || laneReceipts.length === 0 ? "SOURCE_INVALID" : observationsAffordance && !observationsAffordance.enabled ? reasonKindOf(observationsAffordance.reason_code) : "PRECONDITION"} label="Save lesson" reason={lessonGate} does={SAVE_LESSON_TITLE} />
+              <AbsentAction kind={alphaId === null || laneReceipts.length === 0 ? "SOURCE_INVALID" : observationsAffordance && !observationsAffordance.enabled ? reasonKindOf(observationsAffordance.reason_code) : "PRECONDITION"} label="Save lesson" reason={lessonGate} does={SAVE_LESSON_TITLE} detail={lessonDetail} />
             ) : (
               <button
                 type="button"
@@ -1540,9 +1565,9 @@ export function ReadResults() {
         ) : null}
         {/* S12-P4A (QF-05-20): cancel lives on Run Progress; this opens it for the pinned run (the server's run_progress row gates it). */}
         {runId === null ? (
-          <AbsentAction kind="PRECONDITION" label="Open Run Progress" reason={`${NO_RUN_REASON} · cancel run lives on Run Progress`} does={CANCEL_ON_PROGRESS} variant="quiet" />
+          <AbsentAction kind="PRECONDITION" label="Open Run Progress" reason={`${noRunReason} · cancel run lives on Run Progress`} does={CANCEL_ON_PROGRESS} variant="quiet" />
         ) : !progressGate.enabled ? (
-          <AbsentAction kind={reasonKindOf(progressGate.reasonCode)} label="Open Run Progress" reason={progressGate.reason ?? "not offered"} does={CANCEL_ON_PROGRESS} variant="quiet" />
+          <AbsentAction kind={reasonKindOf(progressGate.reasonCode)} label="Open Run Progress" reason={progressGate.reason ?? "not offered"} does={CANCEL_ON_PROGRESS} variant="quiet" detail={progressGate.detail} />
         ) : (
           <button type="button" className="an-btn quiet" style={{ alignSelf: "flex-start" }} title={CANCEL_ON_PROGRESS} onClick={() => void navigateTo("run_progress", runId)} data-open-run-progress>
             Open Run Progress
@@ -1580,7 +1605,7 @@ export function ReadResults() {
           <div className="an-activity-row">
             <span className="an-chip gold">waiting for input</span>
             <span className="mono" style={{ fontSize: 10.5 }}>
-              {runId ? `${runId} · ${LANE_WORD[lane]} lane · nothing read yet` : "no run selected"}
+              {runId ? `${runId} · ${LANE_WORD[lane]} lane · nothing read yet` : sessionWait ?? "no run selected"}
             </span>
           </div>
         ) : null}
@@ -1591,18 +1616,18 @@ export function ReadResults() {
   /* --------------------------------------------------------------- context */
   const contextPanel = (
     <div style={{ padding: "8px 12px" }} data-context-panel>
-      <Kv k="run" v={runId ?? "UNBOUND · no run selected"} absent={runId === null} width={64} />
+      <Kv k="run" v={runId ?? noRunReason} absent={runId === null} width={64} />
       <Kv
         k="lane"
         v={conflict ? `current-source · 409 ${view.laneState ?? ""}`.trim() : LANE_WORD[lane]}
         title="the lane this view reads · a UI_SELECTION pin of the session context"
         width={64}
       />
-      <Kv k="evidence" v={readinessText(view)} absent={!readable} title="evidence readiness of the selected run and lane" width={64} />
-      <Kv k="alpha" v={alphaId ?? "UNBOUND · no alpha pinned"} absent={alphaId === null} width={64} />
+      <Kv k="evidence" v={sessionWait ?? readinessText(view)} absent={!readable} title="evidence readiness of the selected run and lane" width={64} />
+      <Kv k="alpha" v={alphaId ?? sessionWait ?? "UNBOUND · no alpha pinned"} absent={alphaId === null} width={64} />
       <Kv
         k="profile"
-        v={profile ? profile.profile_revision ?? "no accepted decision yet" : alphaId ? "not read yet" : "no alpha pinned"}
+        v={profile ? profile.profile_revision ?? "no accepted decision yet" : alphaId ? "not read yet" : sessionWait ?? "no alpha pinned"}
         absent={profile?.profile_revision == null}
         title="profile revision · the latest accepted decision's revision"
         width={64}
@@ -1648,14 +1673,14 @@ export function ReadResults() {
   const marketPin = pinnedMarketOf(pins);
   const sourcePin = sourceRefOf(pins);
   const chips: ComposerChip[] = [
-    { label: "@chart", title: () => (marketPin ? `@chart → ${marketPin} · the pinned market context` : "@chart · UNBOUND · no market context pinned in this session"), on: () => marketPin !== null, offered: () => marketPin !== null },
-    { label: "@source", title: () => (sourcePin ? `@source → ${sourcePin} · the pinned source` : "@source · UNBOUND · no source pinned in this session"), on: () => sourcePin !== null, offered: () => sourcePin !== null },
+    { label: "@chart", title: () => (marketPin ? `@chart → ${marketPin} · the pinned market context` : `@chart · ${sessionWait ?? "UNBOUND · no market context pinned in this session"}`), on: () => marketPin !== null, offered: () => marketPin !== null },
+    { label: "@source", title: () => (sourcePin ? `@source → ${sourcePin} · the pinned source` : `@source · ${sessionWait ?? "UNBOUND · no source pinned in this session"}`), on: () => sourcePin !== null, offered: () => sourcePin !== null },
     { label: "@indicator", title: () => "@indicator · not offered on 05 · indicators are read on 02", on: () => false, offered: () => false },
     { label: "@selected-range", title: () => "@selected-range · no chart selection on 05", on: () => false, offered: () => false },
     // end S10-A1
     {
       label: "@run",
-      title: () => (runId ? `@run → ${runId} · lane ${LANE_WORD[lane]} · ${readinessText(view)}` : "@run · UNBOUND · no run selected"),
+      title: () => (runId ? `@run → ${runId} · lane ${LANE_WORD[lane]} · ${readinessText(view)}` : `@run · ${noRunReason}`),
       on: () => runId !== null,
     },
     { label: "@window", title: () => "@window · not read in this session · fixed windows are never folds", on: () => false },
@@ -1694,6 +1719,7 @@ export function ReadResults() {
       onVerify={() => void (verify.binding && navigateTo("new_run", null, { binding: verify.binding }))}
       onLesson={(memory ? lessonGate === null && readout !== null /* S12-P4A (QF-05-06): the form lives in the readout card */ : alphaId !== null && laneReceipts.length > 0) ? () => setLessonOpen(true) : null}
       lessonReason={memory ? lessonGate ?? (readout === null ? LESSON_READOUT_PENDING : null) : alphaId === null ? LESSON_NO_ALPHA : laneReceipts.length === 0 ? LESSON_NO_RECEIPT : null}
+      lessonDetail={memory ? lessonDetail : null}
       lessonKind={memory && lessonGate === null && readout === null ? "SOURCE_INVALID" : alphaId === null || laneReceipts.length === 0 ? "SOURCE_INVALID" : observationsAffordance && !observationsAffordance.enabled ? reasonKindOf(observationsAffordance.reason_code) : "PRECONDITION"}
       prepare={
         memory
@@ -1711,6 +1737,7 @@ export function ReadResults() {
               testEnabled: false,
               pending: preparing,
               reasons: { test: PREPARE_REASON, probe: plainPrepareReason ?? "", batch: PREPARE_REASON },
+              probeDetail: plainPrepare && !plainPrepare.enabled ? plainPrepare.reason_detail ?? null : null,
               refusal: prepareRefusal,
               onTest: () => undefined,
               onProbe: () => void preparePlain(),
@@ -1740,7 +1767,7 @@ export function ReadResults() {
       inspector={inspector}
       toolbar={toolbar}
       centre={centre}
-      dockStatus={dockStatusText(view, runStatus)}
+      dockStatus={sessionWait ?? dockStatusText(view, runStatus)}
       dockTabs={DOCK_TABS}
       dockLead={null}
       initialDockTab="results"
@@ -1767,7 +1794,7 @@ export function ReadResults() {
             </div>
           ) : null}
           {detailsOpen ? (
-          <Drawer label="Details" title={`Details · ${runId ?? "no run selected"}`} onClose={() => setDetailsOpen(false)}>
+          <Drawer label="Details" title={`Details · ${runId ?? sessionWait ?? "no run selected"}`} onClose={() => setDetailsOpen(false)}>
             <DetailsBody
               runId={runId}
               alphaId={alphaId}
@@ -1778,7 +1805,8 @@ export function ReadResults() {
               onOpenHub={(ref) => void navigateTo("evidence_hub", ref)}
               source={sourceRefOf(pins)}
               versionBinding={verify.binding}
-              data={dataText(reads.hub)}
+              data={sessionWait ? { text: sessionWait, absent: true } : dataText(reads.hub)}
+              sessionWait={sessionWait}
               clock={windowFacts.known ? windowFacts.band : `window ${windowFacts.chip}`}
               exposureLine={exposurePage ? exposureSummary(exposurePage.items, exposurePage.complete) : null}
               activity={projection.activity}
@@ -1790,7 +1818,7 @@ export function ReadResults() {
           {baseline ? <BaselineDrawer body={baseline} runtime={evidenceRuntime} onClose={() => setBaseline(null)} /> : null}
           {/* S11-A1 (F5-22): Expand of the results table: the same rows, refs and titles, in a dialog. */}
           {tableOpen ? (
-            <Drawer label="Results table" title={`Results · ${runId ?? "no run selected"} · ${LANE_WORD[lane]}`} onClose={() => setTableOpen(false)}>
+            <Drawer label="Results table" title={`Results · ${runId ?? sessionWait ?? "no run selected"} · ${LANE_WORD[lane]}`} onClose={() => setTableOpen(false)}>
               <table className="an-results-table mono" data-results-table>
                 <thead>
                   <tr>
@@ -1912,6 +1940,8 @@ interface PrepareRows {
   enabled: boolean;
   pending: boolean;
   reasons: { test: string; probe: string; batch: string };
+  /** S12-P29: the server's detail when `reasons.probe` is its closed row. */
+  probeDetail?: string | null;
   refusal: string | null;
   onTest: () => void;
   onProbe: () => void;
@@ -2618,6 +2648,7 @@ function ActionsList({
   onVerify,
   onLesson,
   lessonReason,
+  lessonDetail = null,
   lessonKind = "PRECONDITION",
   prepare,
 }: {
@@ -2626,31 +2657,33 @@ function ActionsList({
   compare?: { pending: boolean; refusal: string | null; onCompare: () => void } | null;
   readable: boolean;
   /** S12-P24 (QF-05-16): what New Run binds to, or why it cannot open. */
-  verify: { binding: NewRunBinding | null; reason: string | null };
+  verify: { binding: NewRunBinding | null; reason: string | null; detail?: string | null };
   onVerify: () => void;
   onLesson: (() => void) | null;
   lessonReason: string | null;
+  /** S12-P29: the server's detail when `lessonReason` is its closed row. */
+  lessonDetail?: string | null;
   /** S12-P4A: the kind of `lessonReason`. */
   lessonKind?: DisabledKind;
   /** S7-A2: `experiments.prepare` through the S5 wiring when a registered version is named; else the S05:112 reasons. */
   prepare?: PrepareRows;
 }) {
-  const absent = (label: string, actionId: string, reason: string, kind: DisabledKind = "PRECONDITION") => (
-    <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`disabled · ${reason} · ${actionId}`} variant="quiet" />
+  const absent = (label: string, actionId: string, reason: string, kind: DisabledKind = "PRECONDITION", detail: string | null = null) => (
+    <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`disabled · ${reason} · ${actionId}`} variant="quiet" detail={detail} />
   );
-  const prepareRow = (label: string, reason: string, onClick: () => void, enabled = prepare?.enabled === true /* S11-B5 */) =>
+  const prepareRow = (label: string, reason: string, onClick: () => void, enabled = prepare?.enabled === true /* S11-B5 */, detail: string | null = null) =>
     prepare && enabled ? (
       <button key={label} type="button" className="an-btn quiet" disabled={prepare.pending} aria-busy={prepare.pending || undefined} title={PREPARE_TITLE} onClick={onClick}>
         {label}
       </button>
     ) : (
-      absent(label, "experiments.prepare", reason)
+      absent(label, "experiments.prepare", reason, undefined, detail)
     );
   return (
     <>
       {prepare ? prepareRow("Test this claim", prepare.reasons.test, prepare.onTest, prepare.testEnabled ?? prepare.enabled /* S11-B5 */) : absent("Test this claim", "experiments.prepare", PREPARE_REASON, "NOT_ENABLED")}
       <OpenFocusButton key="Analyze this" label="Analyze this" target="ai_native_write" sessionRef={sessionId} does={ANALYZE_ON_WRITE} /* S11-A1 */ />
-      {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
+      {prepare ? prepareRow("Quick QuantBT probe", prepare.reasons.probe, prepare.onProbe, undefined, prepare.probeDetail ?? null) : absent("Quick QuantBT probe", "experiments.prepare", PREPARE_REASON)}
       <OpenFocusButton key="Find counterexamples" label="Find counterexamples" target="ai_native_write" sessionRef={sessionId} does={COUNTER_ON_WRITE} /* S11-A1 */ />
       {compare ? (
         <button key="Compare with baseline" type="button" className="an-btn quiet" title={COMPARE_BASELINE_DOES} disabled={compare.pending}
@@ -2683,14 +2716,14 @@ function ActionsList({
           Send to full verification
         </button>
       ) : (
-        absent("Send to full verification", "navigation.resolve", readable ? verify.reason ?? VERIFY_PENDING_REASON : VERIFY_PENDING_REASON, "SOURCE_INVALID")
+        absent("Send to full verification", "navigation.resolve", readable ? verify.reason ?? VERIFY_PENDING_REASON : VERIFY_PENDING_REASON, "SOURCE_INVALID", readable ? verify.detail ?? null : null)
       )}
       {onLesson ? (
         <button type="button" className="an-btn quiet" title={SAVE_LESSON_TITLE} onClick={onLesson}>
           Save lesson
         </button>
       ) : (
-        absent("Save lesson", "POST /observations", lessonReason ?? LESSON_NO_RECEIPT, lessonKind)
+        absent("Save lesson", "POST /observations", lessonReason ?? LESSON_NO_RECEIPT, lessonKind, lessonDetail)
       )}
     </>
   );
@@ -2747,7 +2780,10 @@ function DetailsBody({
   exposureLine,
   activity,
   usage,
+  sessionWait,
 }: {
+  /** S12-P29 (F35): the words until the snapshot answers; null once it has. */
+  sessionWait: string | null;
   runId: string | null;
   alphaId: string | null;
   lane: ReadLane;
@@ -2779,11 +2815,11 @@ function DetailsBody({
   return (
     <>
       <DrawerSection title="binding">
-        <Kv k="alpha" v={alphaId ?? "UNBOUND · no alpha pinned"} absent={alphaId === null} width={112} />
+        <Kv k="alpha" v={alphaId ?? sessionWait ?? "UNBOUND · no alpha pinned"} absent={alphaId === null} width={112} />
         <ResolveLink target="attempt_lineage" targetRef={alphaId} className="an-btn quiet mono an-drawer-link" aria-label={`open ${alphaId ?? "alpha"} in Attempt Lineage`} title={`opens ${alphaId ?? "the alpha"} in QuantBT Attempt Lineage · read-only`} data-binding-open="alpha">
           open ›
         </ResolveLink>
-        <Kv k="source" v={source ?? "UNBOUND · no source pinned"} absent={source === null} title="the pinned alpha version, draft or alpha ref" width={112} />
+        <Kv k="source" v={source ?? sessionWait ?? "UNBOUND · no source pinned"} absent={source === null} title="the pinned alpha version, draft or alpha ref" width={112} />
         {versionBinding ? (
           <ResolveLink target="attempt_lineage" targetRef={null} binding={versionBinding} className="an-btn quiet mono an-drawer-link" aria-label={`open ${versionBinding.alpha_version_id} in Attempt Lineage`} title={`opens ${versionBinding.alpha_version_id} in QuantBT Attempt Lineage · read-only`} data-binding-open="source">
             open ›
@@ -2792,12 +2828,12 @@ function DetailsBody({
         <Kv k="data" v={data.text} absent={data.absent} title="dataset · symbol · timeframe as the Evidence Hub published them" width={112} />
         <Kv k="clock" v={clock} title="window of the admitted requested spec" width={112} />
         <Kv k="exposure" v={exposureLine ?? "exposure ledger not read"} absent={exposureLine === null} title="exposure ledger · what this session delivered to the model" width={112} />
-        <Kv k="run" v={runId ?? "UNBOUND · no run selected"} absent={runId === null} width={112} />
+        <Kv k="run" v={runId ?? sessionWait ?? "UNBOUND · no run selected"} absent={runId === null} width={112} />
         <ResolveLink target="evidence_hub" targetRef={runId} className="an-btn quiet mono an-drawer-link" aria-label={`open ${runId ?? "run"} in the Evidence Hub`} title={`opens ${runId ?? "the run"} in the QuantBT Evidence Hub · read-only`} data-binding-open="run">
           open ›
         </ResolveLink>
         <Kv k="lane" v={LANE_WORD[lane]} width={112} />
-        <Kv k="evidence" v={readinessText(view)} width={112} />
+        <Kv k="evidence" v={sessionWait ?? readinessText(view)} width={112} />
         <Kv k="revision" v={view.revision ?? "revision not published"} absent={view.revision === null} width={112} />
         <Kv k="cutoff" v="NOT_RESOLVED" absent title="snapshot cutoff is not carried by this readout" width={112} />
         <Kv k="engine" v="NOT_RESOLVED" absent title="run runtime is not named on this screen" width={112} />

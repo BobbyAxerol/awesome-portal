@@ -34,7 +34,12 @@ import {
   REASON_INCOMPLETE,
   REASON_INTENT,
   REASON_QUOTA,
+  ctaModel,
+  nextLine,
+  REASON_REJECTED,
+  REASON_REVOKED,
   REASON_RUNNING,
+  resultRows,
   VERIFY_TIMING,
   verifyView,
 } from "../state/verify";
@@ -688,6 +693,70 @@ function expiredServer(used: number): Server {
   state.snapshot = { ...snap, axes: { ...snap.axes, experiment: snap.axes.experiment ? { ...snap.axes.experiment, probe_allowance: { used, limit: 3 } } : undefined } };
   return state;
 }
+
+/** A probe approval revoked before anything was sent: revoke settles the command FAILED_BEFORE_ADMISSION `APPROVAL_REVOKED`, the approve row reads REVOKED (S12-P29). */
+function revokedServer(detail: string | undefined = "approval REVOKED · recompile to approve again"): Server {
+  const read = { ...settledExpired(), reason_code: "APPROVAL_REVOKED" };
+  read.approval = { ...read.approval, effective: "REVOKED" };
+  const state = approvedServer("failed", read);
+  state.detail = { ...state.detail, approvals: [read.approval] };
+  state.snapshot = s5Snapshot({ approval: "REVOKED", command: s5Summary(read), approve: { enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", ...(detail ? { reason_detail: detail } : {}) } });
+  return state;
+}
+
+describe("04 · a revoked probe (S12-P29)", () => {
+  const SENTENCE = "approval REVOKED · recompile to approve again";
+
+  it("revoked before anything was sent is its own view: the chip, the rows and the CTA say revoked, nothing says the run authority blocked it", async () => {
+    await openVerify(revokedServer(), () => expect(chipText()).toBe("approval revoked"));
+    expect(ctaReason()).toBe(SENTENCE);
+    expect(cta().disabled).toBe(true);
+    expect(resultValue("approval")).toBe("REVOKED");
+    expect(document.querySelector('[data-result="approval"] .n')?.textContent).toBe("nothing was sent · prepare again for a new approval");
+    expect(stageDetail()).toBe("run · not attempted — APPROVAL_REVOKED · nothing was sent");
+    expect(document.body.textContent).not.toContain("run blocked");
+    expect(document.body.textContent).not.toContain("status not published");
+    expect(document.body.textContent).not.toContain("Review remaining work");
+    expect(document.body.textContent).not.toContain("APPROVAL_EXPIRED · Prepare experiment again");
+  });
+
+  it("a genuine run-authority rejection stays a rejection after a revoke", async () => {
+    const read = s5Command("failed");
+    read.approval = { ...read.approval, session_id: SID, effective: "REVOKED" };
+    const state = approvedServer("failed", read);
+    state.detail = { ...state.detail, approvals: [read.approval] };
+    state.snapshot = s5Snapshot({ approval: "REVOKED", command: s5Summary(read), approve: { enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", reason_detail: SENTENCE } });
+    await openVerify(state, () => expect(chipText()).toBe("run blocked"));
+    expect(ctaReason()).toBe(REASON_REJECTED);
+    expect(document.body.textContent).not.toContain("Review remaining work");
+  });
+
+  it("a request sent before the revoke does not read as approved or as a quota wait, and never as nothing sent", () => {
+    const plan = s5ReadyPlan();
+    const approval = { ...s5Command("failed").approval, effective: "REVOKED" as const };
+    const sent = s5Command("failed").attempts;
+    expect(sent.some((attempt) => attempt.sent_at_utc_ms !== null)).toBe(true);
+    for (const state of ["READY", "WAITING_RESOURCE"] as const) {
+      expect(verifyView({ plan, approval, command: { state, reason_code: null, run_id: null, attempts: sent } })).toBe("revoked");
+    }
+    expect(verifyView({ plan, approval, command: { state: "ADMITTED", reason_code: null, run_id: "run_1", attempts: sent } })).toBe("running");
+    const command = { ...s5Command("failed"), state: "READY" as const, reason_code: null };
+    const row = resultRows({ view: "revoked", command, lastReconcile: null })[0];
+    expect(row).toMatchObject({ k: "approval", v: "REVOKED" });
+    expect(row.note).toContain("sent before the revoke");
+    expect(row.note).not.toContain("nothing was sent");
+  });
+
+  it("the model: revoked has its words with or without the server's sentence; a rejection never takes them", () => {
+    const base = { plan: s5ReadyPlan(), approveBlocked: null, compileBlocked: null, approving: false, compiling: false };
+    expect(ctaModel({ ...base, view: "revoked", revoked: SENTENCE }).reason).toBe(SENTENCE);
+    expect(ctaModel({ ...base, view: "revoked" }).reason).toBe(REASON_REVOKED);
+    expect(ctaModel({ ...base, view: "rejected", revoked: SENTENCE }).reason).toBe(REASON_REJECTED);
+    expect(ctaModel({ ...base, view: "expired", revoked: SENTENCE }).reason).toBe("APPROVAL_EXPIRED · Prepare experiment again · new revision");
+    expect(nextLine("revoked", base.plan)).toBe("Next: Prepare experiment again → new revision");
+    expect(verifyView({ plan: base.plan, approval: { ...s5Command("failed").approval, effective: "REVOKED" }, command: null })).toBe("revoked");
+  });
+});
 
 describe("04 · PV9 findings (S5-A1 F2)", () => {
   it("#1 a command settled APPROVAL_EXPIRED with nothing sent is the expired view, never a run-authority refusal", async () => {

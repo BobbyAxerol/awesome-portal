@@ -3,6 +3,7 @@
  * product code (the boundary test checks that).
  */
 import { createHash } from "node:crypto";
+import { vi } from "vitest";
 
 import type {
   ActionAffordance,
@@ -171,6 +172,32 @@ function envelope(sequence: number) {
 export function ev(type: AiNativeEvent["type"], payload: Record<string, unknown>, sequence?: number): AiNativeEvent {
   const s = sequence ?? (seq += 1);
   return { ...envelope(s), type, payload } as unknown as AiNativeEvent;
+}
+
+/** The receipt of an accepted send (S12-P29). */
+export function turnReceipt() {
+  return {
+    schema_version: "ai_native.turn_receipt.v1",
+    replayed: false,
+    turn: { turn_id: "trn_cccccccccccccccccccc", task_id: TID, session_id: SID, role: "USER", client_message_id: "cm-p29-00001", text: "x", context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", status: "COMPLETED", created_at_utc_ms: 1760000000000, completed_at_utc_ms: 1760000000000 },
+    task: { task_id: TID, session_id: SID, kind: "CHAT", state: "RUNNING", state_reason: null, binding: { context_revision: 1, context_manifest_id: "ctx_aaaaaaaaaaaaaaaaaaaa", mode: "ASK", pinned_refs: [] }, created_at_utc_ms: 1, updated_at_utc_ms: 1, stopped_at_utc_ms: null },
+    attempt: { attempt_id: "att_cccccccccccccccccccc", turn_id: TRN, ordinal: 1, bridge_version: null, status: "PENDING", terminal_reason: null, prefix_fingerprint: null, started_at_utc_ms: null, ended_at_utc_ms: null },
+  };
+}
+
+/** Holds every snapshot read of the stubbed fetch until the returned function releases them (S12-P29: the window after a receipt). */
+export function holdSnapshotReads(): () => void {
+  const stubbed = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+  const waiting: (() => void)[] = [];
+  let holding = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (holding && url.includes("/snapshot")) await new Promise<void>((resolve) => waiting.push(resolve));
+    return stubbed(url, init);
+  });
+  return () => {
+    holding = false;
+    waiting.splice(0).forEach((release) => release());
+  };
 }
 
 /** A Response for fetch mocks. */
@@ -2115,14 +2142,14 @@ export function s6Snapshot(
       target_ref: plan.plan_revision_id,
       effect_class: "APPROVE_DISPATCH",
       approval_requirement: "APPROVAL",
-      ...(axis === "VALID" ? off("AI_NATIVE_REASON_APPROVAL_VALID") : axis !== "NONE" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : plan.compilation_status !== "READY_TO_APPROVE" ? off("AI_NATIVE_REASON_PLAN_INCOMPLETE") : {}),
+      ...(axis === "VALID" ? off("AI_NATIVE_REASON_APPROVAL_VALID") : axis === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED") : axis !== "NONE" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : plan.compilation_status !== "READY_TO_APPROVE" ? off("AI_NATIVE_REASON_PLAN_INCOMPLETE") : {}),
     }),
     affordance({ action_id: "commands.reconcile", target_ref: command?.command_id ?? null, effect_class: "READ_AUTHORIZED", ...(command?.state === "OUTCOME_UNKNOWN" ? {} : off(command ? "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" : "AI_NATIVE_REASON_NO_COMMAND")) }),
     affordance({ action_id: "commands.retry_dispatch", target_ref: command?.command_id ?? null, effect_class: "APPROVE_DISPATCH", ...off("AI_NATIVE_REASON_NOT_IN_PHASE") }),
   ];
   if (command?.run_id) rows.push(affordance({ action_id: "navigation.resolve", target_ref: command.run_id, effect_class: "READ_AUTHORIZED", navigation_target: { target_key: "run_progress", ref: command.run_id } }));
   if (options.batchOn !== false) {
-    const approvalGate = axis === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED") : axis !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : null;
+    const approvalGate = axis === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED") : axis === "NONE" ? off("AI_NATIVE_REASON_NOT_IN_PHASE", "not approved yet") : axis !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED") : null;
     rows.push(
       affordance({ action_id: "experiments.steer", target_ref: plan.plan_revision_id, effect_class: "PREPARE_EXPERIMENT", ...(plan.compilation_status !== "READY_TO_APPROVE" || notStarted === 0 ? off("AI_NATIVE_REASON_STEER_NOT_APPLICABLE") : {}) }),
       affordance({ action_id: "experiments.review_remaining", target_ref: plan.plan_revision_id, effect_class: "PREPARE_EXPERIMENT", approval_requirement: "NEW_APPROVAL_BEFORE_DISPATCH", ...(approval === null ? off("AI_NATIVE_REASON_NOT_IN_PHASE") : notStarted === 0 ? off("AI_NATIVE_REASON_NOTHING_REMAINING") : {}) }),

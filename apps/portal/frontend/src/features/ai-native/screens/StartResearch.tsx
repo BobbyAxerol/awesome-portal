@@ -682,9 +682,9 @@ export function StartResearch() {
   );
 
   // S11-A1 (sweep, spec 01 §8.4): the nine Actions rows; `Analyze this` opens 02 Write once data is picked, the others say their precondition.
-  const startRow = (label: string, does: string, reason: string | null, onClick?: () => void, kind: DisabledKind = "PRECONDITION") =>
+  const startRow = (label: string, does: string, reason: string | null, onClick?: () => void, detail: string | null = null, kind: DisabledKind = "PRECONDITION") =>
     reason ? (
-      <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
+      <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" detail={detail} />
     ) : (
       <button key={label} type="button" className="an-btn quiet" title={does} onClick={onClick}>
         {label}
@@ -697,6 +697,11 @@ export function StartResearch() {
     if (row === null) return fixed;
     if (!row.enabled) return reasonText(row.reason_code);
     return precondition;
+  };
+  /* S12-P29: the server's detail of a closed row, for its disclosure. */
+  const serverDetail = (actionId: ActionId): string | null => {
+    const row = snapshot ? findAffordance(snapshot.available_actions, actionId) : null;
+    return row !== null && !row.enabled ? row.reason_detail ?? null : null;
   };
   const runPinned = pinnedRunOf(pins) !== null;
   const sourcePinned = pins.some((ref) => ref.ref_kind === "DRAFT" || ref.ref_kind === "ALPHA_VERSION");
@@ -714,7 +719,7 @@ export function StartResearch() {
   const startActions = (
     <>
       {/* S12-P4A (QF-01-11): routes to 02 Write on this session (claims come from an analysis card there); a disabled server row keeps its reason. */}
-      {startRow("Test this claim", `${TEST_CLAIM_OPENS} · experiments.prepare`, sessionId === null ? TEST_CLAIM_NO_SESSION : serverReason("experiments.prepare", START_ACTION_REASONS.test, null), openOn("ai_native_write"))}
+      {startRow("Test this claim", `${TEST_CLAIM_OPENS} · experiments.prepare`, sessionId === null ? TEST_CLAIM_NO_SESSION : serverReason("experiments.prepare", START_ACTION_REASONS.test, null), openOn("ai_native_write"), serverDetail("experiments.prepare"))}
       {/* S12-P4A (QF-01-09): with a session it opens the formula form here (no data needed); before one, picked data opens 02 Write for candles. */}
       {startRow(
         "Analyze this",
@@ -722,13 +727,13 @@ export function StartResearch() {
         sessionId === null && selection === null ? START_ACTION_REASONS.analyze : null,
         () => (sessionId !== null ? setFormulaOpen(true) : void go("ai_native_write", null)),
       )}
-      {startRow("Quick QuantBT probe", `${ACTION_TITLES.probe} · experiments.prepare${registeredSource ? ` · ${registeredSource.alpha_version_id}` : ""}`, probeReason, () => void quickProbe())}
-      {startRow("Find counterexamples", `${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`, counterReason, () => void counter.run())}
-      {startRow("Compare with baseline", `${START_OPENS.compare} · experiments.prepare`, serverReason("experiments.prepare", START_ACTION_REASONS.compare, runPinned ? null : START_PRECONDITIONS.compare), openOn("ai_native_read"))}
-      {startRow("Keep this, try another direction", `${START_OPENS.keep} · drafts.create`, serverReason("drafts.create", START_ACTION_REASONS.keep, sourcePinned ? null : START_PRECONDITIONS.keep), openOn("ai_native_next"))}
-      {startRow("Run this batch", `${START_OPENS.batch} · experiments.dispatch_remaining`, serverReason("experiments.dispatch_remaining", START_ACTION_REASONS.batch, null), openOn("ai_native_verify"))}
-      {startRow("Send to full verification", `${ACTION_TITLES.verify} · navigation.resolve · new_run`, verifyReason, () => void sendToVerification())}
-      {startRow("Save lesson", `${START_OPENS.lesson} · observations.create`, serverReason("observations.create", START_ACTION_REASONS.lesson, runPinned ? null : START_PRECONDITIONS.lesson), openOn("ai_native_read"))}
+      {startRow("Quick QuantBT probe", `${ACTION_TITLES.probe} · experiments.prepare${registeredSource ? ` · ${registeredSource.alpha_version_id}` : ""}`, probeReason, () => void quickProbe(), serverDetail("experiments.prepare"))}
+      {startRow("Find counterexamples", `${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`, counterReason, () => void counter.run(), counter.state.detail)}
+      {startRow("Compare with baseline", `${START_OPENS.compare} · experiments.prepare`, serverReason("experiments.prepare", START_ACTION_REASONS.compare, runPinned ? null : START_PRECONDITIONS.compare), openOn("ai_native_read"), serverDetail("experiments.prepare"))}
+      {startRow("Keep this, try another direction", `${START_OPENS.keep} · drafts.create`, serverReason("drafts.create", START_ACTION_REASONS.keep, sourcePinned ? null : START_PRECONDITIONS.keep), openOn("ai_native_next"), serverDetail("drafts.create"))}
+      {startRow("Run this batch", `${START_OPENS.batch} · experiments.dispatch_remaining`, serverReason("experiments.dispatch_remaining", START_ACTION_REASONS.batch, null), openOn("ai_native_verify"), serverDetail("experiments.dispatch_remaining"))}
+      {startRow("Send to full verification", `${ACTION_TITLES.verify} · navigation.resolve · new_run`, verifyReason, () => void sendToVerification(), registeredSource === null ? null : navigationState(snapshot?.available_actions, "new_run").detail)}
+      {startRow("Save lesson", `${START_OPENS.lesson} · observations.create`, serverReason("observations.create", START_ACTION_REASONS.lesson, runPinned ? null : START_PRECONDITIONS.lesson), openOn("ai_native_read"), serverDetail("observations.create"))}
     </>
   );
   /* A picked action closes the popover, so its answer is drawn above the composer (and announced). */

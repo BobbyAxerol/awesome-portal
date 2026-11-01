@@ -88,7 +88,7 @@ describe("F12-A1-4 · 05 Read results keeps its hook order before the neutral pa
   it("the flag off renders the neutral not-enabled panel, with no console error", async () => {
     serveAll(404, "AI_NATIVE_NOT_ENABLED");
     renderAt(`/research/quantbt/ai-native/read-results/${UNKNOWN_SID}`);
-    expect(await screen.findByText(AI_NATIVE_COPY.notEnabled)).toBeTruthy();
+    expect(await screen.findByText(AI_NATIVE_COPY.moduleOff)).toBeTruthy();
     expect(consoleError).not.toHaveBeenCalled();
   });
 });

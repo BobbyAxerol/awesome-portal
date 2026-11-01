@@ -35,12 +35,13 @@ interface Server {
   pins: ContextRef[];
   revision: number;
   offered: boolean;
-  sources: () => Response;
+  sources: (url: string) => Response | Promise<Response>;
   patch: (body: { pin?: ContextRef[]; unpin?: ContextRef[] }) => Response | null;
 }
 
 let patches: Record<string, unknown>[] = [];
 let sourcesReads = 0;
+let sourceUrls: string[] = [];
 
 function server(patch: Partial<Server> = {}): Server {
   return { pins: [], revision: 3, offered: true, sources: () => json(200, r3Sources([], REGISTERED)), patch: () => null, ...patch };
@@ -58,6 +59,7 @@ function snapshotOf(state: Server): SessionSnapshot {
 function serve(state: Server) {
   patches = [];
   sourcesReads = 0;
+  sourceUrls = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -76,7 +78,8 @@ function serve(state: Server) {
       if (url.includes("/activity")) return json(200, { schema_version: "ai_native.activity_page.v1", session_id: SID, items: [], next_after_seq: null, has_more: false, event_cursor: 0, as_of_utc_ms: 1 });
       if (url.startsWith(`${API}/authoring/sources`)) {
         sourcesReads += 1;
-        return state.sources();
+        sourceUrls.push(url);
+        return state.sources(url);
       }
       if (url.startsWith(`${API}/sessions`)) return json(200, listPage([session()]));
       return json(404, { error: { code: "AI_NATIVE_NOT_READABLE", message: "not readable" }, request_id: "r1" });
@@ -183,6 +186,107 @@ describe("S12-P22B QF-01-05 · pin and unpin an ALPHA from the Library dialog", 
     open();
     await library();
     await waitFor(() => expect(document.querySelector("[data-library-registered]")?.textContent).toContain("first page · 3 of 40"));
+  });
+
+  /* S12-P29A (F47): the registered list pages on the server's cursor, one click per page. */
+  const PAGE_ONE = REGISTERED.slice(0, 2);
+  const PAGE_TWO = [REGISTERED[1], REGISTERED[2], { alpha_id: "alpha-three", alpha_version_id: "av_alpha_three_1", version_label: "1.0.0", lifecycle_state: "ACTIVE" }];
+  const page = (entries: typeof REGISTERED, next: string | null) => json(200, { ...r3Sources([], entries), registered: { availability: "AVAILABLE", entries, total: 5, next_cursor: next, absence: null } });
+  const alphas = () => [...document.querySelectorAll("[data-library-alpha]")].map((item) => item.getAttribute("data-library-alpha"));
+  const registeredLine = () => document.querySelector("[data-library-registered]")?.textContent ?? "";
+  const nextPage = () => within(document.querySelector("[data-library-registered]") as HTMLElement).findByRole("button", { name: "Next page" });
+
+  it("F47 · Next page follows the server's cursor: rows keep the server's order, a row seen before stays one row, the line counts what was read", async () => {
+    serve(server({ sources: (url) => (url.includes("registered_cursor=c2") ? page(PAGE_TWO, null) : page(PAGE_ONE, "c2")) }));
+    open();
+    await library();
+    await rowButton("alpha-one", "Pin to session");
+    expect(alphas()).toEqual(["alpha-one"]);
+    expect(registeredLine()).toContain("first page · 2 of 5 registered versions");
+    await act(async () => {
+      fireEvent.click(await nextPage());
+    });
+    await waitFor(() => expect(alphas()).toEqual(["alpha-one", "alpha-two", "alpha-three"]));
+    expect(sourceUrls.at(-1)).toBe(`${API}/authoring/sources?registered_cursor=c2`);
+    expect(registeredLine()).toContain("2 pages · 5 of 5 registered versions");
+    expect(within(document.querySelector("[data-library-registered]") as HTMLElement).queryByRole("button", { name: "Next page" })).toBeNull();
+  });
+
+  it("F47 · a row from a later page pins like any other, and its version pin resolves through that page", async () => {
+    const state = server({ sources: (url) => (url.includes("registered_cursor=c2") ? page(PAGE_TWO, null) : page(PAGE_ONE, "c2")) });
+    serve(state);
+    open();
+    await library();
+    await rowButton("alpha-one", "Pin to session");
+    await act(async () => {
+      fireEvent.click(await nextPage());
+    });
+    await act(async () => {
+      fireEvent.click(await rowButton("alpha-three", "Pin to session"));
+    });
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toEqual({ expected_revision: 3, pin: [{ ref_kind: "ALPHA", ref: "alpha-three" }] });
+    await rowButton("alpha-three", "Unpin");
+    expect(sourceUrls).toHaveLength(2);
+  });
+
+  it("F47 · a refused page keeps the rows, says the typed reason, and Next page asks for the same cursor again", async () => {
+    let refuse = true;
+    serve(server({ sources: (url) => (!url.includes("registered_cursor=c2") ? page(PAGE_ONE, "c2") : refuse ? json(503, { error: { code: "AI_NATIVE_SESSION_UNAVAILABLE", message: "pool" }, request_id: "r9" }) : page(PAGE_TWO, null)) }));
+    open();
+    await library();
+    await rowButton("alpha-one", "Pin to session");
+    await act(async () => {
+      fireEvent.click(await nextPage());
+    });
+    const line = await waitFor(() => {
+      const found = document.querySelector("[data-library-page-refusal]");
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent).toContain("next page not read · AI_NATIVE_SESSION_UNAVAILABLE");
+    expect(alphas()).toEqual(["alpha-one"]);
+    expect(registeredLine()).toContain("first page · 2 of 5 registered versions");
+    refuse = false;
+    await act(async () => {
+      fireEvent.click(await nextPage());
+    });
+    await waitFor(() => expect(alphas()).toEqual(["alpha-one", "alpha-two", "alpha-three"]));
+    expect(sourceUrls.filter((url) => url.includes("registered_cursor=c2"))).toHaveLength(2);
+    expect(document.querySelector("[data-library-page-refusal]")).toBeNull();
+  });
+
+  it("F47 · a page the server answers UNAVAILABLE keeps the rows and names its code, never an empty list", async () => {
+    serve(server({ sources: (url) => (url.includes("registered_cursor=c2") ? json(200, { ...r3Sources([]), registered: { availability: "UNAVAILABLE", entries: [], total: null, next_cursor: null, absence: { code: "VALIDATION_UNAVAILABLE", native_code: "RESEARCH_REGISTRY_UNAVAILABLE", message: "x" } } }) : page(PAGE_ONE, "c2")) }));
+    open();
+    await library();
+    await rowButton("alpha-one", "Pin to session");
+    await act(async () => {
+      fireEvent.click(await nextPage());
+    });
+    await waitFor(() => expect(document.querySelector("[data-library-page-refusal]")?.textContent).toContain("next page not read · VALIDATION_UNAVAILABLE · RESEARCH_REGISTRY_UNAVAILABLE"));
+    expect(alphas()).toEqual(["alpha-one"]);
+    expect(await nextPage()).toHaveProperty("disabled", false);
+  });
+
+  it("F47 · one read per click: Next page is busy until the server answers", async () => {
+    let release: (() => void) | null = null;
+    serve(server({ sources: (url) => (url.includes("registered_cursor=c2") ? new Promise<Response>((resolve) => { release = () => resolve(page(PAGE_TWO, null)); }) : page(PAGE_ONE, "c2")) }));
+    open();
+    await library();
+    await rowButton("alpha-one", "Pin to session");
+    const button = await nextPage();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    await waitFor(() => expect(button).toHaveProperty("disabled", true));
+    fireEvent.click(button);
+    expect(sourceUrls.filter((url) => url.includes("registered_cursor=c2"))).toHaveLength(1);
+    await act(async () => {
+      release?.();
+    });
+    await waitFor(() => expect(alphas()).toContain("alpha-three"));
   });
 
   it("nothing is read while the dialog is closed", async () => {

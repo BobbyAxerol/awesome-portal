@@ -55,7 +55,10 @@ import {
   writeReceipt,
   type PathAFixture,
   type PathAView,
+  holdSnapshotReads,
+  turnReceipt,
 } from "./fixtures";
+import { SEND_WAIT_REASON } from "../state/ConversationStore";
 import { contractDoc, rangeParameter, s4Parameters } from "./s11B1Fixtures"; // S11-B1
 
 type Call = { url: string; method: string; body: unknown };
@@ -400,6 +403,37 @@ describe("02 proposal (PROPOSED on dr_1, preview of the proposal digest)", () =>
     });
     await waitFor(() => expect(posts("/messages").length).toBe(1));
     expect((posts("/messages")[0]!.body as { action_id?: string }).action_id).toBe("authoring.request");
+  });
+
+  it("S12-P29: Regenerate on the head waits while a send is being read, with the reason on the card", async () => {
+    await open(stateOf("proposal"), (url, method) => {
+      if (method === "POST" && url === `${API}/proposals/${PP}/apply`) {
+        return json(409, { error: { code: "PROPOSAL_BASE_STALE", message: "x" }, request_id: "r", details: { current_head_revision_id: DR(3), proposal_base_revision_id: DR(1) } });
+      }
+      if (method === "POST" && url.endsWith("/messages")) return json(202, turnReceipt());
+      return undefined;
+    });
+    const apply = within(headerCta()).getByRole("button", { name: "Apply change" }) as HTMLButtonElement;
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    await act(async () => {
+      fireEvent.click(apply);
+    });
+    const card = await proposalCardEl();
+    const regenerate = () => within(card).getByRole("button", { name: "Regenerate on the head" }) as HTMLButtonElement;
+    await waitFor(() => expect(regenerate().disabled).toBe(false));
+    const release = holdSnapshotReads();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "a question" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    await waitFor(() => expect(posts("/messages").length).toBe(1));
+    await waitFor(() => expect(regenerate().disabled).toBe(true));
+    expect(card.textContent).toContain(SEND_WAIT_REASON);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(regenerate().disabled).toBe(false));
+    expect(posts("/messages").length).toBe(1);
   });
 
   it("a CAS conflict on Save keeps the buffer and names the current head", async () => {

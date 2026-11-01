@@ -323,6 +323,86 @@ additive_wiring:
       max_deleted_lines: 0
       category: T_IN_SCOPE
       locator: "SNAP:packages/contracts/tooling/verify-generated.sh"
+    - path: "apps/portal/frontend/src/research/evidenceCursor.ts"
+      hunk_kind: HISTORY_STATE_KEEP
+      why: "R1: the cursor's history writes keep return_context; every other arrival still writes null. The three deletions are the null arguments. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 3
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/research/EvidenceFlowRoute.tsx"
+      hunk_kind: NAV_LINK
+      why: "R1: the Hub draws the way back. The one deletion is the react-router-dom import line. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 1
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/research/EvidenceFlow.tsx"
+      hunk_kind: NAV_LINK
+      why: "R2: Discuss this run in the run header. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/research/LineageDetail.tsx"
+      hunk_kind: NAV_LINK
+      why: "R3: Next version on the Lineage root card. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/research/AlphaImport.tsx"
+      hunk_kind: NAV_LINK
+      why: "R3: next version on each Alpha Import registry row. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/research/CompareDetail.tsx"
+      hunk_kind: NAV_LINK
+      why: "R4: 05 Read Results on the Compare meta line. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/research/aiNativeReverseLinks.test.tsx"
+      hunk_kind: TEST_FILE
+      why: "Tests of R1 to R5 in a new file. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVERSE-LINKS
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
+    - path: "apps/portal/frontend/src/execution/execution.test.tsx"
+      hunk_kind: TEST_PIN
+      why: "Registry revision pin 7 to 8 after DX-415; no other line of the file. Vuong 2026-11-01, DX-419."
+      approver: VUONG
+      approval_ref: VUONG-2026-11-01-REVISION-PIN
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 1
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "ANX-00_DECISIONS.md DX-419"
     - path: "apps/portal/frontend/src/features/quantbt/QuantBTSubnav.tsx"
       hunk_kind: NAV_LINK
       why: "One AI Native link in the QuantBT subnav as the fallback entry while the Feature Registry entry is a Q request (DX-21, BR-18)."
@@ -330,7 +410,8 @@ additive_wiring:
       approval_ref: BOBBY-2026-10-19-DELEGATION
       contributor_may_edit: true
       expected_change: ADDITIVE
-      max_deleted_lines: 0
+      max_deleted_lines: 1
+      note: "R5 (Vuong 2026-11-01, DX-419): the tab's one Link line now takes the entry path."
       category: T_IN_SCOPE
       locator: "SNAP:apps/portal/frontend/src/features/quantbt/QuantBTSubnav.tsx"
     - path: "packages/contracts/contracts-snapshot.json"

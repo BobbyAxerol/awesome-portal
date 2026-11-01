@@ -179,6 +179,19 @@ describe("S11-F2 · 01 Actions from the server's affordances (C-M2)", () => {
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
   });
 
+  it("S12-P29: a closed row keeps the server's detail in its disclosure; the drawn reason stays the code's words", async () => {
+    const snap = startSnapshot([
+      affordance({ action_id: "experiments.prepare", effect_class: "PREPARE_EXPERIMENT", enabled: false, reason_code: "AI_NATIVE_REASON_DEPENDENCY_REQUIRED", reason_detail: "QuantBT run flags are off" }),
+      affordance({ action_id: "experiments.dispatch_remaining", enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "not approved yet", effect_class: "APPROVE_DISPATCH" }),
+    ]);
+    await openStart(snap);
+    const pop = openActions();
+    expect(reasonLine(pop, "Run this batch")).toBe(`Run this batch · ${reasonText("AI_NATIVE_REASON_NOT_IN_PHASE")}`);
+    const details = [...pop.querySelectorAll("[data-reason-detail]")].map((node) => node.textContent);
+    expect(details).toContain("detailsnot approved yet");
+    expect(details).toContain("detailsQuantBT run flags are off");
+  });
+
   it("Find counterexamples reads the analysis the server names and posts its negation with counter_of_analysis_id; the line is the answer's", async () => {
     const snap = startSnapshot([affordance({ action_id: "analysis.find_counterexamples", target_ref: AN_STUDY, effect_class: "ANALYZE_BOUNDED" })]);
     const study = analysisDoc();

@@ -742,8 +742,10 @@ a.an-btn:hover {
   white-space: nowrap;
 }
 /* S11-A1 (F5-22): the 05 market chart sits above the result cards; it keeps its own height so the plot body fits
-   its pane instead of scrolling (a scrolling plot has no focusable content, axe scrollable-region-focusable). */
-.an-chart[data-read-chart] {
+   its pane instead of scrolling (a scrolling plot has no focusable content, axe scrollable-region-focusable).
+   S12-P29 (F35): an open read holds the same height, so the cards do not jump when the chart arrives. */
+.an-chart[data-read-chart],
+.an-chart[data-read-chart-loading] {
   flex: none;
   height: clamp(240px, 36vh, 380px);
 }

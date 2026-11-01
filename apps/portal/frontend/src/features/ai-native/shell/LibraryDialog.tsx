@@ -14,6 +14,9 @@
  * alpha, with `Pin to session` or `Unpin` (`context.update` at the snapshot's
  * revision). A row changes only when the snapshot read says so.
  *
+ * S12-P29A (F47): `Next page` follows the server's cursor, one click per page;
+ * rows stay in the server's order and a refused page keeps what was read.
+ *
  * What this never does: list a library the server does not publish, or pick a
  * ref for the reader.
  */
@@ -22,7 +25,7 @@ import { useId, useMemo, useState, type CSSProperties, type MouseEvent, type Rea
 
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { ContextRef } from "../api/types";
-import { HELPER_NOT_COMPUTED, useAuthoringSources } from "../state/drafts";
+import { HELPER_NOT_COMPUTED, useAuthoringSources, useRegisteredPages } from "../state/drafts";
 import { resolveNavigationTarget, type NavigationTargetKey, type NewRunBinding } from "../routes";
 import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
 import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
@@ -166,7 +169,8 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
   const sources = useAuthoringSources(workspace?.actor ?? "", workspace?.workspaceKey ?? "", workspace !== null && sessionId !== null);
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const body = sources.data?.body ?? null;
+  const paged = useRegisteredPages(sources.data?.body ?? null); // S12-P29A (F47)
+  const body = paged.sources;
   const pinned = refsOf(pins, ["ALPHA", "ALPHA_VERSION"]);
   const registered = useMemo(() => [...new Set(probeSources(body).map((row) => row.alphaId))], [body]);
   const rows: ContextRef[] = [...pinned, ...registered.filter((alphaId) => !pinned.some((pin) => pin.ref_kind === "ALPHA" && pin.ref === alphaId)).map((alphaId) => ({ ref_kind: "ALPHA" as const, ref: alphaId }))];
@@ -236,7 +240,21 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
           {!sources.error && body === null ? <span className="mono an-note">reading the registered alphas…</span> : null}
           {body?.registered.availability === "UNAVAILABLE" ? <span className="mono an-absent">registered alphas · {body.registered.absence?.code ?? "UNAVAILABLE"}</span> : null}
           {body?.registered.availability === "AVAILABLE" && body.registered.entries.length === 0 ? <span className="mono an-absent">no registered alpha yet · register one on 03</span> : null}
-          {body?.registered.next_cursor ? <span className="mono an-note">first page · {body.registered.entries.length} of {body.registered.total ?? "a total not published"} registered versions</span> : null}
+          {body?.registered.next_cursor || paged.pageCount > 1 ? (
+            <span className="mono an-note">
+              {paged.pageCount === 1 ? "first page" : `${paged.pageCount} pages`} · {body?.registered.entries.length} of {body?.registered.total ?? "a total not published"} registered versions
+            </span>
+          ) : null}
+          {body?.registered.next_cursor ? (
+            <button type="button" className="an-btn quiet" title="reads the next page of registered versions · nothing is pinned" disabled={paged.pending} aria-busy={paged.pending || undefined} onClick={() => void paged.next()} data-library-next-page>
+              Next page
+            </button>
+          ) : null}
+          {paged.refusal ? (
+            <span className="an-reason mono" role="alert" data-library-page-refusal>
+              {paged.refusal}
+            </span>
+          ) : null}
         </div>
       )}
       {refusal ? (

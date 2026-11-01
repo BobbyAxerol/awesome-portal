@@ -124,6 +124,8 @@ export interface AnalysisCardContext {
   codeFor: string | null;
   onOpenCode: (analysisId: string) => void;
   onTestClaim: (analysis: AiNativeAnalysis) => Promise<void>;
+  /** S12-P29: why `Test this claim` waits while a send is being read, or null. */
+  sendWait: string | null;
   /** A new analysis this card started (rerun, counterexamples): the screen re-reads the session list. */
   onStarted: () => void;
   /** The analysis the Actions popover asked to save a lesson on (its card opens the form). */
@@ -373,7 +375,7 @@ export function AnalysisCard({ analysisId, context, receiptReadAt }: { analysisI
       name: "Test this claim",
       label: "Test this claim",
       variant: "quiet",
-      state: sessionId === null ? off("no session") : on,
+      state: sessionId === null ? off("no session") : context.sendWait ? off(context.sendWait) : on,
       pending: busy("Test this claim"),
       does: `${ACTION_TITLES.test} · cites ${analysisId}`,
       onClick: () => void run("Test this claim", () => context.onTestClaim(analysis)),

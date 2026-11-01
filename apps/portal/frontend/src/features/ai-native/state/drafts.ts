@@ -28,9 +28,10 @@
  */
 
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NOT_MODIFIED, newClientKey, type Fresh } from "../api/aiNativeClient";
+import { toAiNativeRefusal } from "../api/aiNativeRefusal"; // S12-P29A (F47)
 import { draftsApi, draftsDetails } from "../api/draftsClient";
 import { aiNativeKeys } from "../api/queryKeys";
 import type {
@@ -260,6 +261,61 @@ export function usePreview(actor: string, workspace: string, previewId: string |
 export function useAuthoringSources(actor: string, workspace: string, enabled: boolean) {
   return useRead<AiNativeAuthoringSources>(draftKeys.sources(actor, workspace), enabled, (etag, signal) => draftsApi.sources({ etag, signal }));
 }
+
+/** S12-P29 (R3): the same route under its `alpha_id` filter: one alpha's versions, whatever page of the workspace's list they sit on. */
+export function useAlphaSources(actor: string, workspace: string, alphaId: string | null, enabled: boolean) {
+  return useRead<AiNativeAuthoringSources>([...draftKeys.sources(actor, workspace), alphaId ?? "@none"], enabled && alphaId !== null, (etag, signal) => draftsApi.sources({ alphaId, etag, signal }));
+}
+
+// S12-P29A (F47)
+/** The registered section across the pages read so far, in the server's order; the rest of the body stays the first page's. */
+export function mergeRegisteredPages(first: AiNativeAuthoringSources, later: readonly AiNativeAuthoringSources[]): AiNativeAuthoringSources {
+  if (later.length === 0) return first;
+  return { ...first, registered: { ...later[later.length - 1].registered, entries: [first, ...later].flatMap((page) => page.registered.entries) } };
+}
+
+/**
+ * The registered versions past the first page. The first page stays the shared `authoring/sources` read; each later
+ * page is one read of the server's `registered_cursor` on one click, appended in the server's order. A page that is
+ * refused, or whose section answers UNAVAILABLE, adds nothing and keeps the cursor, so the next click asks for that
+ * page again. A first page that changed starts over: its cursor no longer leads to the pages held.
+ */
+export function useRegisteredPages(first: AiNativeAuthoringSources | null, alphaId: string | null = null /* S12-P29: a cursor binds the filter it was issued for */) {
+  const [held, setHeld] = useState<{ base: string; pages: AiNativeAuthoringSources[] } | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const flight = useRef<AbortController | null>(null);
+  useEffect(() => () => flight.current?.abort(), []);
+  const pages = useMemo(() => (held !== null && first !== null && held.base === first.etag ? held.pages : []), [first, held]);
+  const sources = useMemo(() => (first === null ? null : mergeRegisteredPages(first, pages)), [first, pages]);
+  const cursor = sources?.registered.next_cursor ?? null;
+  const next = useCallback(async () => {
+    if (first === null || cursor === null || flight.current !== null) return;
+    const controller = new AbortController();
+    flight.current = controller;
+    setPending(true);
+    setRefusal(null);
+    try {
+      const answer = await draftsApi.sources({ registeredCursor: cursor, alphaId, signal: controller.signal });
+      if (answer === NOT_MODIFIED) throw new Error("The registered page answered 304 with no copy held.");
+      const { registered } = answer.body;
+      if (registered.availability !== "AVAILABLE") {
+        setRefusal(["next page not read", registered.absence?.code ?? "UNAVAILABLE", registered.absence?.native_code].filter(Boolean).join(" · "));
+        return;
+      }
+      setHeld({ base: first.etag, pages: [...pages, answer.body] });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const refused = toAiNativeRefusal(error);
+      setRefusal(`next page not read · ${refused.code ?? "no code"} · ${refused.message}`);
+    } finally {
+      flight.current = null;
+      setPending(false);
+    }
+  }, [alphaId, cursor, first, pages]);
+  return { sources, pageCount: pages.length + 1, pending, refusal, next };
+}
+// end S12-P29A
 
 // S11-B1
 /** BR-60: the static `ALPHA_CONTRACT` read of one revision (declarations, value sources, required pins, spans); revalidated with its ETag. */

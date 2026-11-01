@@ -851,13 +851,13 @@ describe("S10-A1 · 05 Prepare reads the registered source from the plan axis (F
 
 describe("S10-A1 · 05 Run this batch (F10-02)", () => {
   it("S12-P19 D7: a batch waiting for its approval is not `batch finished`: the closed row says the server's reason", async () => {
-    const dispatch = { ...affordance({ action_id: "experiments.dispatch_remaining", target_ref: S10_PLAN, effect_class: "RUN_CONTROL" }), enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_EXPIRED" as const, reason_detail: "approval NONE · not approved yet" };
+    const dispatch = { ...affordance({ action_id: "experiments.dispatch_remaining", target_ref: S10_PLAN, effect_class: "RUN_CONTROL" }), enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE" as const, reason_detail: "not approved yet" };
     const fixture = withSnapshot(s7Fixture("available", { registered: S7_REGISTERED }), (snap) => ({ axes: { ...snap.axes, plan: planAxis(S10_SOURCE) }, available_actions: [...snap.available_actions, dispatch] }));
     await open(fixture);
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     expect((screen.getByRole("button", { name: "Run this batch" }) as HTMLButtonElement).disabled).toBe(true);
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Run this batch · approval NONE · not approved yet");
+    expect(text).toContain("Run this batch · not approved yet");
     expect(text).not.toContain("Run this batch · batch finished");
   });
 

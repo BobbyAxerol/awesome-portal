@@ -17,6 +17,7 @@
  */
 
 import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext";
 import { lineageHref } from "./LineageLink";
 import { ResearchScopedLineageLink as LineageLink, ResearchScopedLink as Link } from "./ResearchScopedLink";
 import { RunExitBar } from "./RunExitBar";
@@ -782,6 +783,18 @@ function RunHeader({
             </LineageLink>
           ) : null}
         </>
+      ) : null}
+
+      {/* S12-P29 R2: the run the Hub answered, never the address's id; a run the Hub has not answered draws nothing. */}
+      {hub ? (
+        <LineageLink
+          to={aiNativeEntryPath("ai_native_start", { run: hub.run_id, from: "evidence_hub", fromRef: hub.run_id })}
+          className="no-print mono text-[10.5px]"
+          action="discuss-run"
+          title={ENTRY_LINK_TITLES.discuss_run}
+        >
+          Discuss this run →
+        </LineageLink>
       ) : null}
 
       {core ? (

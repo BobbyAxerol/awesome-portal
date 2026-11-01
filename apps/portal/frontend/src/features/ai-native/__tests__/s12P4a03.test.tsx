@@ -51,7 +51,10 @@ import {
   S4_SOURCE_CANDIDATE,
   session,
   SID,
+  holdSnapshotReads,
+  turnReceipt,
 } from "./fixtures";
+import { SEND_WAIT_REASON } from "../state/ConversationStore";
 
 type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
 let calls: Call[] = [];
@@ -217,6 +220,28 @@ describe("S12-P4A · 03 Fix problems, Apply fix / Reject", () => {
     /* Nothing optimistic: no apply, no new revision; the refused send is said in the composer. */
     expect(posts("/apply")).toHaveLength(0);
     await waitFor(() => expect(document.querySelector("[data-send-refusal]")).not.toBeNull());
+  });
+
+  it("S12-P29: while a send is being read Fix problems waits and says so, then comes back; it never takes a click that sends nothing", async () => {
+    const state = baseServer();
+    const extra: Extra = (url, method, body) => validateAs(state, "FAIL")(url, method, body) ?? (method === "POST" && url.endsWith("/messages") ? json(202, turnReceipt()) : undefined);
+    await openRefine(state, extra);
+    await runCheck(state, "FAIL");
+    await waitFor(() => expect(cta().textContent).toBe("Fix problems"));
+    await waitFor(() => expect(cta().disabled).toBe(false));
+    const release = holdSnapshotReads();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "a question" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    await waitFor(() => expect(posts("/messages")).toHaveLength(1));
+    await waitFor(() => expect(cta().disabled).toBe(true));
+    expect(cta().closest("[data-header-cta]")?.textContent).toContain(SEND_WAIT_REASON);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(cta().disabled).toBe(false));
+    expect(posts("/messages")).toHaveLength(1);
   });
 
   it("QF-03-12 with Send disabled by the server, Fix problems is disabled with the server's reason", async () => {

@@ -71,6 +71,8 @@ export const REASON_QUOTA = "approved · JIT 503 · retry after TTL";
 /* [SUY RA]: the hi-fi draws no single-probe CTA line for these three. */
 export const REASON_UNKNOWN = "approved · submit outcome unknown · reconcile first";
 export const REASON_REJECTED = "approved · run blocked · prepare the experiment again";
+/** S12-P29: a probe's revoked approval when the server's row carries no sentence; `Review remaining work` is a batch control. */
+export const REASON_REVOKED = "APPROVAL_REVOKED · Prepare experiment again · new revision";
 export const REASON_MISMATCH = "approved · run link mismatch · read Details";
 // S9-F12 (F12-A1-6): a command state this client does not know; the raw state is in the Details drawer only.
 export const UNSUPPORTED_COMMAND = "unknown state · not supported by this client";
@@ -167,6 +169,7 @@ export const NEXT = {
   unknown: "Next: reconcile with the run source before any retry",
   rejected: "Next: Prepare experiment again → new revision",
   expired: "Next: Prepare experiment again → new revision",
+  revoked: "Next: Prepare experiment again → new revision", // S12-P29
   mismatch: "Next: read Details · no automatic action",
   unsupported: "Next: read Details · this client does not know the command state · no automatic action", // S9-F12
 } as const;
@@ -265,7 +268,7 @@ export function runLabel(runId: string, runtime: string | null | undefined): str
 
 /* ------------------------------------------------------------- the view */
 
-export type VerifyView = "cold" | "draft" | "incomplete" | "review" | "intent" | "running" | "quota" | "unknown" | "rejected" | "expired" | "mismatch"
+export type VerifyView = "cold" | "draft" | "incomplete" | "review" | "intent" | "running" | "quota" | "unknown" | "rejected" | "expired" | "revoked" | "mismatch"
   | "unsupported" // S9-F12 (F12-A1-6): a command state this client does not know
   | "refused"; // S12-P7 (DX-335): a compiled plan with refusals — nothing will run, nothing to approve
 
@@ -319,6 +322,17 @@ export function expiredUnsent(command: Pick<AiNativeCommandSummary, "state" | "r
   return code === APPROVAL_EXPIRED_CODE && !attempts.some((attempt) => attempt.sent_at_utc_ms !== null);
 }
 
+// S12-P29: revoke settles a never-sent command the same way, with its own code (`APPROVAL_REVOKED_REASON`, revoke.service.ts).
+export const APPROVAL_REVOKED_CODE = "APPROVAL_REVOKED";
+
+/** As `expiredUnsent`, for a revoke: nothing reached the run authority, so it is the `revoked` view, never a refusal. */
+export function revokedUnsent(command: Pick<AiNativeCommandSummary, "state" | "reason_code" | "run_id"> & { attempts?: readonly AiNativeDispatchAttempt[] }): boolean {
+  if (command.state !== "FAILED_BEFORE_ADMISSION" || command.run_id !== null) return false;
+  const attempts = command.attempts ?? [];
+  const code = command.reason_code ?? attemptFacts(attempts).last?.outcome?.native_code ?? null;
+  return code === APPROVAL_REVOKED_CODE && !attempts.some((attempt) => attempt.sent_at_utc_ms !== null);
+}
+
 export function verifyView(input: {
   plan: AiNativePlanRevision | null;
   approval: AiNativeApproval | null;
@@ -329,9 +343,12 @@ export function verifyView(input: {
   if (command !== null) {
     if (approval !== null && approval.effective === "EXPIRED" && (UNDISPATCHED as Record<string, boolean>)[command.state]) return "expired";
     if (expiredUnsent({ state: command.state, reason_code: command.reason_code ?? null, run_id: command.run_id ?? null, attempts: command.attempts })) return "expired";
+    /* S12-P29: a revoke leaves a command with a sent attempt as it stood; READY or WAITING_RESOURCE then promise a run the approval no longer covers. A settled rejection stays `rejected`: the run authority said that. */
+    if (approval !== null && approval.effective === "REVOKED" && (UNDISPATCHED as Record<string, boolean>)[command.state]) return "revoked";
+    if (revokedUnsent({ state: command.state, reason_code: command.reason_code ?? null, run_id: command.run_id ?? null, attempts: command.attempts })) return "revoked";
     return commandView(command.state);
   }
-  if (approval !== null) return approval.effective === "VALID" ? "intent" : "expired";
+  if (approval !== null) return approval.effective === "VALID" ? "intent" : approval.effective === "REVOKED" ? "revoked" : "expired";
   if (planRefused(plan)) return "refused"; // S12-P7 (DX-335)
   switch (plan.compilation_status) {
     case "DRAFT":
@@ -404,6 +421,7 @@ const CHIP: Record<VerifyView, { label: string; tone: ChipTone; title: string }>
   unknown: { label: "submit outcome unknown", tone: "gold", title: "last Activity row · request sent · reconciling" },
   rejected: { label: "run blocked", tone: "red", title: "last Activity row · refused before admission · native code verbatim" },
   expired: { label: "approval expired", tone: "gold", title: "last Activity row · the approval expired before dispatch" },
+  revoked: { label: "approval revoked", tone: "gold", title: "last Activity row · the approval was revoked before an admission" }, // S12-P29
   mismatch: { label: "run link mismatch", tone: "red", title: "last Activity row · the linked run does not match the plan" },
   unsupported: { label: UNSUPPORTED_COMMAND, tone: "grey", title: "last Activity row · a command state this client does not know · the server's value is in Details" }, // S9-F12
 };
@@ -449,6 +467,8 @@ export function ctaModel(input: {
   compiling: boolean;
   /** S10-A1 (F8-05): the experiment's ordinal from the detail (absent: the S5 label). */
   ordinal?: number | null;
+  /** S12-P29: the server's sentence for a revoked probe approval, for the `revoked` view. */
+  revoked?: string | null;
 }): VerifyCta {
   const approve = (enabled: boolean, reason: string | null): VerifyCta => ({
     label: CTA_APPROVE,
@@ -485,6 +505,8 @@ export function ctaModel(input: {
       return approve(false, REASON_REJECTED);
     case "expired":
       return approve(false, "APPROVAL_EXPIRED · Prepare experiment again · new revision");
+    case "revoked":
+      return approve(false, input.revoked ?? REASON_REVOKED);
     case "mismatch":
       return approve(false, REASON_MISMATCH);
     case "unsupported": // S9-F12
@@ -707,6 +729,10 @@ export function stageChips(input: {
       /* S5-A1 F2 #1: nothing was sent, so nothing was blocked by the run authority. */
       chips.push(run("run · not sent", "grey", `run · not attempted — ${command?.reason_code ?? APPROVAL_EXPIRED_CODE} · nothing was sent`));
       break;
+    case "revoked": // S12-P29
+      if (attempts.some((attempt) => attempt.sent_at_utc_ms !== null)) chips.push(run("run · no link", "gold", "run · a request went out before the revoke · no run linked"));
+      else chips.push(run("run · not sent", "grey", `run · not attempted — ${APPROVAL_REVOKED_CODE} · nothing was sent`));
+      break;
     case "refused": // S12-P7 (DX-335)
       chips.push(run("run · refused", "red", `run · ${plan.refusals.map((row) => row.reason_code).join(" · ")} · nothing will run`));
       break;
@@ -817,6 +843,14 @@ export function resultRows(input: {
         preflight,
         { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
       ];
+    case "revoked": { // S12-P29: revoke is not cancel; what went out stays said
+      const sent = (read?.attempts ?? []).some((attempt) => attempt.sent_at_utc_ms !== null);
+      return [
+        { k: "approval", v: "REVOKED", note: sent ? "a request was sent before the revoke · no run linked · prepare again for a new approval" : "nothing was sent · prepare again for a new approval", absent: false, tone: "red" },
+        preflight,
+        { k: "run_id", v: "UNBOUND", note: sent ? "not linked" : NO_RUN_CREATED, absent: true, title: NOSEL },
+      ];
+    }
     case "refused": // S12-P7 (DX-335)
       return [
         { k: "plan", v: "refused", note: "nothing will run · read the refusal on the Experiment card", absent: false, tone: "red" },
@@ -835,7 +869,7 @@ export function resultRows(input: {
 export function resultsStatus(view: VerifyView): string {
   if (view === "intent") return RESULTS_STATUS.intent;
   if (view === "running") return RESULTS_STATUS.running;
-  if (view === "quota" || view === "rejected" || view === "expired") return RESULTS_STATUS.quota;
+  if (view === "quota" || view === "rejected" || view === "expired" || view === "revoked") return RESULTS_STATUS.quota;
   if (view === "refused") return RESULTS_STATUS.refused; // S12-P7 (DX-335)
   return RESULTS_STATUS.review;
 }

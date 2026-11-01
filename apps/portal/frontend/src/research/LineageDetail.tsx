@@ -26,6 +26,7 @@
  */
 
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext";
 import { ResearchScopedLink as Link } from "./ResearchScopedLink";
 
 import { smokeMotionAllowed } from "../execution/smokeMotion";
@@ -1331,6 +1332,12 @@ function RootCard({
         <span className="ln-compare">
           <Link to={compareHref(alpha.alpha_id)} data-action="open-compare">
             Compare
+          </Link>
+        </span>
+        {/* S12-P29 R3: 06 opens cold; its `ref` is a session id, and this screen holds an alpha. */}
+        <span className="ln-compare">
+          <Link to={aiNativeEntryPath("ai_native_next", { alpha: alpha.alpha_id, from: "attempt_lineage", fromRef: alpha.alpha_id })} data-action="next-version" title={ENTRY_LINK_TITLES.next_version}>
+            Next version
           </Link>
         </span>
       </div>

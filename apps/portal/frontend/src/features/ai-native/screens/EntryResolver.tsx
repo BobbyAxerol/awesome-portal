@@ -17,7 +17,11 @@ export function EntryResolver() {
   const [query] = useSearchParams();
   const entry = resolveEntry(query);
   if (entry.kind === "open") {
-    const state = { ...(entry.returnContext ? { return_context: entry.returnContext } : {}), ...(entry.discussRun !== undefined ? { discuss_run_ref: entry.discussRun } : {}) };
+    const state = {
+      ...(entry.returnContext ? { return_context: entry.returnContext } : {}),
+      ...(entry.discussRun !== undefined ? { discuss_run_ref: entry.discussRun } : {}),
+      ...(entry.entryAlpha !== undefined ? { entry_alpha_ref: entry.entryAlpha } : {}),
+    };
     return <Navigate to={entry.path} replace state={Object.keys(state).length > 0 ? state : null} />;
   }
   return (

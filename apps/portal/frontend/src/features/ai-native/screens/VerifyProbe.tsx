@@ -155,6 +155,7 @@ import {
   // end S12-P4A
   runStatus,
   experimentLabel, // S10-A1 (F8-05)
+  REASON_REVOKED,
   REASON_COMPILING, // S11-B5 (BR-71)
   CTA_CHECK_PLAN, // S11-B5 (BR-71)
   SCREEN_TITLE,
@@ -333,6 +334,7 @@ function batchReason(row: ActionAffordance | null, absent: string, pacing: strin
   if (row.reason_code === "AI_NATIVE_REASON_APPROVAL_EXPIRED") return "APPROVAL_EXPIRED";
   if (row.reason_code === "AI_NATIVE_REASON_APPROVAL_REVOKED") return "APPROVAL_REVOKED";
   if (row.reason_code === "AI_NATIVE_REASON_PACING_RUN_ACTIVE") return pacing;
+  if (row.reason_code === "AI_NATIVE_REASON_NOT_IN_PHASE" && row.reason_detail) return row.reason_detail; // S12-P29 (F34): the server names the step, `not approved yet`
   return reasonText(row.reason_code);
 }
 
@@ -948,7 +950,9 @@ export function VerifyProbe() {
   const retryReady = retryAt === null || Math.max(now, Date.now()) >= retryAt;
   const retryState = !retryReady
     ? blocked(reasonText("AI_NATIVE_REASON_RETRY_NOT_YET"), "PRECONDITION")
-    : actionState(retryAffordance, command?.next_action_ids.includes("commands.retry_dispatch") ? "retry not offered in this session" : "nothing to retry", retrying ? "retrying · one request per click" : null);
+    : !batch && retryAffordance && !retryAffordance.enabled && retryAffordance.reason_code === "AI_NATIVE_REASON_APPROVAL_REVOKED"
+      ? blocked(retryAffordance.reason_detail ?? REASON_REVOKED, "SOURCE_INVALID") // S12-P29: `reasonText` here names a batch control, as on the approve block
+      : actionState(retryAffordance, command?.next_action_ids.includes("commands.retry_dispatch") ? "retry not offered in this session" : "nothing to retry", retrying ? "retrying · one request per click" : null);
 
   /* A command transition read by the poll moves the session axes too (plan, node, run, affordances): read the snapshot again so every panel shows one projection (RV45-01). */
   const transition = command ? commandTransitionKey(command) : null;
@@ -1207,7 +1211,9 @@ export function VerifyProbe() {
   const readDenied = readRefusals.find((item) => item.notFound) ?? null;
   const dispatchOff = refusals.find((item) => item.code === "AI_NATIVE_DISPATCH_NOT_ENABLED") ?? null;
   const approveAffordance = affordanceFor(actions, "experiments.approve", plan?.plan_revision_id ?? null);
-  const serverApproveBlock = approveAffordance && !approveAffordance.enabled ? reasonText(approveAffordance.reason_code) : null;
+  /* S12-P29: `reasonText` for REVOKED sends the reader to Review remaining work, a batch control; a probe has none, so the probe reads the server's own sentence. */
+  const revokedProbe = !batch && approveAffordance && !approveAffordance.enabled && approveAffordance.reason_code === "AI_NATIVE_REASON_APPROVAL_REVOKED" ? approveAffordance.reason_detail ?? null : null;
+  const serverApproveBlock = approveAffordance && !approveAffordance.enabled ? revokedProbe ?? reasonText(approveAffordance.reason_code) : null;
   const approveBlocked =
     flagOff
       ? flagOff.message
@@ -1227,7 +1233,7 @@ export function VerifyProbe() {
   // S12-P4A (QF-04-01): Check plan compiles only under the server's experiments.prepare row for this experiment (absent is not enabled).
   const compileRow = detail ? affordanceFor(actions, "experiments.prepare", detail.experiment.experiment_id) : null;
   const compileGate = flagOff ? flagOff.message : compileRow === null ? PREPARE_NOT_OFFERED : compileRow.enabled ? null : reasonText(compileRow.reason_code);
-  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: compileGate, approving, compiling, ordinal: detail?.ordinal }); // S10-A1 (F8-05): + ordinal
+  const s5Cta = ctaModel({ view, plan, approveBlocked, compileBlocked: compileGate, approving, compiling, ordinal: detail?.ordinal, revoked: revokedProbe }); // S10-A1 (F8-05): + ordinal; S12-P29: + revoked
   // S11-F2 (A 3.9): the experiment read's count, else the session axis's for this experiment (both server-published); none → null, never 0.
   const axisCounts = snapshot?.axes.experiment && snapshot.axes.experiment.experiment_id === experimentId ? snapshot.axes.experiment.counts : null;
   const notStarted = detail?.counts?.not_started_nodes ?? axisCounts?.not_started_nodes ?? null;
@@ -1830,6 +1836,8 @@ export function VerifyProbe() {
       ? { label: `approval ${approval.effective}${fx}`, tone: "gold" } // S6-A1: EXPIRED / REVOKED read as the server says
       : view === "expired"
         ? { label: `approval expired${refunded ? " · allowance refunded" : ""}${fx}`, tone: "gold" }
+        : view === "revoked"
+          ? { label: `approval revoked${fx}`, tone: "gold" }
         : approval
           ? { label: `approved${fx}`, tone: "teal" }
           : { label: `proposed${fx}`, tone: "grey" };
@@ -2185,6 +2193,7 @@ export function VerifyProbe() {
     unknown: "The request went out, but its outcome is unknown. Nothing is resent; reconciling with the run source first.",
     rejected: "The run authority refused the request before admission. No run was created; prepare the experiment again for a new revision.",
     expired: "The approval expired before dispatch. Nothing was submitted; prepare the experiment again for a new approval.",
+    revoked: "The approval was revoked before an admission. No run is linked; prepare the experiment again for a new approval.", // S12-P29
   };
   /* S6-A1: batch messages composed from receipts and reads only (no sentence about a worker freeing up, Q-01). */
   const foundReconcile = [...reconciles, ...localReconciles].filter((item) => item.answer === "FOUND" && item.run_id !== null).slice(-1)[0] ?? null;
@@ -2696,7 +2705,7 @@ export function VerifyProbe() {
           Find counterexamples
         </button>
       ) : (
-        <AbsentAction kind={counter.state.kind ?? "NOT_ENABLED"} label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" />
+        <AbsentAction kind={counter.state.kind ?? "NOT_ENABLED"} label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" detail={counter.state.detail} />
       )}
       {newRunBinding && verifyGate.enabled ? (
         <button type="button" className="an-btn quiet" title={fullVerificationTitle(newRunBinding.alpha_version_id)} onClick={sendToVerification} data-action-id="navigation.resolve" data-send-verification>
@@ -2709,6 +2718,7 @@ export function VerifyProbe() {
           reason={newRunBinding ? verifyGate.reason ?? "not offered" : plan ? REVIEW_SETUP_REASON : reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")}
           does="navigation.resolve · new_run · opens New Run bound to the registered version"
           variant="quiet"
+          detail={newRunBinding ? verifyGate.detail : null}
         />
       )}
     </>

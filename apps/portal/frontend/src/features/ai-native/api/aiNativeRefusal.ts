@@ -345,7 +345,10 @@ const KIND_STATE: Record<Kind, ResearchState["state"]> = {
 
 /** The screen's sentences this module needs beyond the shared Research copy. */
 export const AI_NATIVE_COPY = {
-  notEnabled: "AI Native is not available in your current workspace.",
+  /* S12-P29: the fallback for the parts behind their own deployment flag (drafts, authoring, preview). As `moduleOff`, the words name the switch. */
+  notEnabled: "This part of AI Native is switched off on this server. Your workspace and access are not the cause; an operator has to turn it on.",
+  /* S12-P29A (F57): `AI_NATIVE_NOT_ENABLED` is the server's switch (FEATURE_AI_NATIVE or the runtime off switch), whoever asks and from whichever workspace. */
+  moduleOff: "AI Native is switched off on this server. Your workspace and access are not the cause; an operator has to turn it on.",
   unavailable: "The AI Native service did not answer. Try again.",
   capacity: "Too many views are following this session right now. Try again in a moment.",
   revisionConflict: "The session context changed in another view. Reload it to see the current revision; your text is kept.",
@@ -371,7 +374,7 @@ export const AI_NATIVE_COPY = {
  * sentences naming the next valid action. Never the server's text.
  */
 export const ANALYSIS_COPY = {
-  notEnabled: "Analysis is not available in your current workspace. Chat still works.",
+  notEnabled: "Analysis is switched off on this server. Your workspace and access are not the cause; an operator has to turn it on. Chat still works.",
   resourceUnavailable: "RESOURCE_UNAVAILABLE · queue or rescope",
   allowanceExhausted: "analysis allowance spent · an approval card is open in the conversation · nothing ran",
   rangeUnavailable: "range not available for this source · nothing was resolved · pick a range inside the available one",
@@ -391,7 +394,7 @@ export const ANALYSIS_COPY = {
  * action. Never the server's text; nothing here claims a run.
  */
 export const EXPERIMENT_COPY = {
-  notEnabled: "Experiments are not available in your current workspace. Chat still works.",
+  notEnabled: "Experiments are switched off on this server. Your workspace and access are not the cause; an operator has to turn it on. Chat still works.",
   dispatchNotEnabled: "QuantBT dispatch is not enabled here · nothing was sent · chat still works",
   dependencyRequired: "DEPENDENCY_REQUIRED · QuantBT run flags are off here · nothing was sent",
   notReadable: "This experiment cannot be shown here.",
@@ -563,6 +566,7 @@ export const S12_P12_COPY = {
 // end S12-P12
 
 const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
+  AI_NATIVE_NOT_ENABLED: AI_NATIVE_COPY.moduleOff, // S12-P29A (F57)
   AI_NATIVE_ANALYSIS_NOT_ENABLED: ANALYSIS_COPY.notEnabled,
   ANALYSIS_RESOURCE_UNAVAILABLE: ANALYSIS_COPY.resourceUnavailable,
   ANALYSIS_ALLOWANCE_EXHAUSTED: ANALYSIS_COPY.allowanceExhausted,

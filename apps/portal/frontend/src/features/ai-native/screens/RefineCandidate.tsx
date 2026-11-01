@@ -52,7 +52,7 @@ import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P
 // end S8-A1
 import { providerOwnsFailure } from "../state/provider"; // S12-P22B
 import { failureLabel, reasonText } from "../state/axes";
-import { useConversation } from "../state/ConversationStore";
+import { SEND_WAIT_REASON, useConversation } from "../state/ConversationStore";
 import { conversationEntries, stoppedByLine } from "../state/conversation";
 import {
   bindingRows,
@@ -697,8 +697,8 @@ export function RefineCandidate() {
     setFixing(true);
     try {
       const failing = validation?.upstream_gates?.gates.find((gate) => gate.state === "FAIL");
-      await conversation.sendMessage(fixMessage(draft.head.revision_id, failing ? `gate ${failing.n} ${failing.name}` : null), [{ ref_kind: "DRAFT", ref: draft.draft_id }]);
-      update({ agentTab: "conversation", dockTab: "problems" });
+      const started = await conversation.sendMessage(fixMessage(draft.head.revision_id, failing ? `gate ${failing.n} ${failing.name}` : null), [{ ref_kind: "DRAFT", ref: draft.draft_id }]);
+      if (started) update({ agentTab: "conversation", dockTab: "problems" }); // S12-P29: nothing went out: stay; the composer's line says why
     } finally {
       setFixing(false);
     }
@@ -752,7 +752,7 @@ export function RefineCandidate() {
         ? reasonText(registerAffordance.reason_code)
         : null;
   // S12-P4A (QF-03-12): Fix problems needs a session draft and the server's Send.
-  const fixBlocked = !sessionDraft || sessionId === null ? "fix requests go through the session's draft · open it from 02 on this session" : conversation.sendBlockedReason ?? (fixing ? "sent · waiting for the server's answer" : null);
+  const fixBlocked = !sessionDraft || sessionId === null ? "fix requests go through the session's draft · open it from 02 on this session" : conversation.sendBlockedReason ?? (fixing ? "sent · waiting for the server's answer" : conversation.sending ? SEND_WAIT_REASON : null);
   const registeredVersion = receipt?.alpha_version_id ?? null;
   const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion, prepareBlocked, fixBlocked }); // S5-A1: + prepareBlocked · S12-P4A: + fixBlocked
   const flagOffReason = flagOff?.message ?? flagOffWrite?.message ?? null;
@@ -1736,7 +1736,7 @@ export function RefineCandidate() {
     registered && receipt
       ? newRunGate.enabled
         ? { enabled: true, reason: null, detail: null }
-        : blocked(newRunGate.reason ?? "not offered", reasonKindOf(newRunGate.reasonCode))
+        : { ...blocked(newRunGate.reason ?? "not offered", reasonKindOf(newRunGate.reasonCode)), detail: newRunGate.detail }
       : blocked(reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION"), "SOURCE_INVALID");
   const composerActions = (
     <>
@@ -1747,14 +1747,14 @@ export function RefineCandidate() {
           Find counterexamples
         </button>
       ) : (
-        <AbsentAction kind={counter.state.kind ?? "NOT_ENABLED"} label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" />
+        <AbsentAction kind={counter.state.kind ?? "NOT_ENABLED"} label="Find counterexamples" reason={counter.state.reason ?? COUNTER_NOT_OFFERED} does={`${counter.state.detail ? `${counter.state.detail} · ` : ""}${COUNTER_DOES}`} variant="quiet" detail={counter.state.detail} />
       )}
       {verifyState.enabled && receipt ? (
         <button type="button" className="an-btn quiet" title={fullVerificationDoes(receipt.alpha_version_id)} onClick={() => void sendToVerification()} data-action-id="navigation.resolve">
           Send to full verification
         </button>
       ) : (
-        <AbsentAction kind={verifyState.kind ?? "SOURCE_INVALID"} label="Send to full verification" reason={verifyState.reason ?? reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")} does={fullVerificationDoes(registeredVersion ?? "the registered version")} variant="quiet" />
+        <AbsentAction kind={verifyState.kind ?? "SOURCE_INVALID"} label="Send to full verification" reason={verifyState.reason ?? reasonText("AI_NATIVE_REASON_NO_REGISTERED_VERSION")} does={fullVerificationDoes(registeredVersion ?? "the registered version")} variant="quiet" detail={verifyState.detail} />
       )}
       {/* end S11-F2 */}
     </>

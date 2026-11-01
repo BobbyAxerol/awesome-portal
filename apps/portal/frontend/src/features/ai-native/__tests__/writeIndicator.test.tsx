@@ -87,7 +87,10 @@ import {
   writeFixture,
   type WriteFixture,
   type WriteView,
+  holdSnapshotReads,
+  turnReceipt,
 } from "./fixtures";
+import { SEND_WAIT_REASON } from "../state/ConversationStore";
 import { affordance, attempt as s11Attempt, DFT, draftDoc, draftRevision, previewList } from "./fixtures"; // S11-B1
 import { coldEntryDoc } from "./s11B1Fixtures"; // S11-B1
 import type { ActionAffordance, AiNativeAnalysis } from "../api/types"; // S11-K4
@@ -563,6 +566,26 @@ describe("02 agent (E1 analysis by the agent, approval waiting)", () => {
     await waitFor(() => expect(posts("/messages").length).toBe(1));
     expect(posts("/messages")[0].body).toMatchObject({ attachments: [{ ref_kind: "ARTIFACT", ref: AN_AGENT }] });
     expect((posts("/messages")[0].body as { text: string }).text).toContain(AN_AGENT);
+  });
+
+  it("S12-P29: Test this claim waits while a send is being read, on the card and in Actions, and says so", async () => {
+    await openView("agent", (url, method) => (method === "POST" && url.includes("/messages") ? json(202, turnReceipt()) : undefined));
+    const scope = await cardReady(AN_AGENT);
+    const release = holdSnapshotReads();
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "a question" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    await waitFor(() => expect(posts("/messages").length).toBe(1));
+    await waitFor(() => expect((within(scope).getByRole("button", { name: "Test this claim" }) as HTMLButtonElement).disabled).toBe(true));
+    expect(scope.textContent).toContain(SEND_WAIT_REASON);
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getByRole("group", { name: "Actions list" }).textContent).toContain(`Test this claim · ${SEND_WAIT_REASON}`);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect((within(scope).getByRole("button", { name: "Test this claim" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(posts("/messages").length).toBe(1);
   });
 
   it("saves a lesson citing the analysis and its binding on the pinned alpha, with no value", async () => {

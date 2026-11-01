@@ -18,7 +18,8 @@
  * S12-P24 (QF-05-12, F40): four rows come from the pinned run's own reads, not
  * from the readout document: params (requested spec), modelled events and
  * fold (the Hub) and sampling (the series). Fold says what the Hub publishes,
- * in words that make no out-of-sample claim.
+ * in words that make no out-of-sample claim. S12-P29: on the current-source
+ * lane modelled events come from the retained transition ledger instead.
  *
  * What this module never does: count, sum or compare numbers, parse a
  * decimal, call a review "verified", say "supports" before a READY review,
@@ -49,7 +50,7 @@ import type {
 import type { EvidenceHub } from "../../../research/evidenceClient"; // S12-P24
 import { c06Text } from "./researchEvidence";
 import { reviewAxisText } from "./axes"; // S10 lead (F13-03)
-import type { ReadSlot, RunWindow, SeriesSampleRead } from "./useRunEvidence"; // S12-P24
+import type { ReadSlot, RunWindow, SeriesSampleRead, TransitionsRead } from "./useRunEvidence"; // S12-P24; S12-P29: TransitionsRead
 import { runLabel } from "./verify";
 
 /* ------------------------------------------------------------ the flags */
@@ -265,11 +266,13 @@ export interface RunFacts {
   hub: ReadSlot<EvidenceHub>;
   window: ReadSlot<RunWindow>;
   equitySample: ReadSlot<SeriesSampleRead>;
+  transitions: ReadSlot<TransitionsRead>; // S12-P29
 }
 
 const NO_RUN = "UNBOUND · no run selected";
 const OTHER_LANE = "NOT_READ · historical lane fact · this view reads current-source";
-export const MODELLED_ON_REPLAY = "ON_REPLAY · modelled events are read on Replay";
+/* S12-P29 (QF-05-12): this replaced `ON_REPLAY · modelled events are read on Replay`, which a run with `route_capabilities.execution_events` NOT_PUBLISHED contradicted. */
+export const MODELLED_NOT_IN_HUB = "NOT_PUBLISHED · core.native_execution not in this Hub · Open replay shows what this run published";
 
 /** The pins the run was admitted with, or why none is shown. */
 function paramsRow(run: RunFacts): ReadoutRow {
@@ -281,16 +284,32 @@ function paramsRow(run: RunFacts): ReadoutRow {
   return pins.length > 0 ? row("params", pins.map((pin) => `${pin.name} ${pin.value}`).join(" · "), false, why) : row("params", "NOT_RECORDED · no pin in the requested spec", true, why);
 }
 
-/** The Hub's native execution facts when it publishes them (never broker events); else the typed `on Replay` absence. */
+/** S12-P29 (QF-05-12): the current-source lane's modelled events, the retained transition ledger as it answers: target transitions settled at the close, never fills. */
+function retainedModelledValue(slot: ReadSlot<TransitionsRead>): { value: string; absent: boolean; why: string } {
+  const why = "GET current-source/replay/transitions · target transitions settled at the close · modelled, not fills, not broker state · Open replay reads the ledger";
+  if (slot.state === "refused") return { value: "NOT_READ · the transition ledger is not readable", absent: true, why: slot.refusal.message };
+  if (slot.state !== "ready") return { value: "reading the transition ledger", absent: true, why };
+  const answer = slot.value;
+  if (answer.schema_version === "research.current-source-not-applicable.v1") return { value: `NOT_APPLICABLE · ${answer.availability.reason_code ?? "no reason published"}`, absent: true, why };
+  if (answer.schema_version !== "research.current-source-replay-transitions.v1") return { value: "NOT_READ · the transition ledger is not readable", absent: true, why };
+  if (answer.availability.state !== "AVAILABLE") return { value: `${answer.availability.state} · ${answer.availability.reason_code ?? "no reason published"}`, absent: true, why };
+  if (answer.source_transition_count === null) return { value: "AVAILABLE · transition count not published", absent: true, why };
+  return { value: `target transitions ${answer.source_transition_count} · settled at the close · modelled · not a fill`, absent: false, why: `${why} · ${answer.semantics}` };
+}
+
+/** The current-source lane reads its transition ledger; the historical lane reads the Hub's native execution facts (never broker events), or says the Hub has none. */
 function modelledRow(run: RunFacts): ReadoutRow {
   const entry = (value: string, absent: boolean, why: string): ReadoutRow => ({ ...row("modelled", value, absent, why), label: "modelled events" });
-  const why = "core.native_execution of the Evidence Hub · modelled, not broker state · Open replay reads the events";
+  const why = "core.native_execution of the Evidence Hub · modelled, not broker state · Open replay shows what this run published";
   if (run.runId === null) return entry(NO_RUN, true, why);
-  if (run.lane !== "HISTORICAL") return entry(OTHER_LANE, true, why);
+  if (run.lane !== "HISTORICAL") {
+    const retained = retainedModelledValue(run.transitions);
+    return entry(retained.value, retained.absent, retained.why);
+  }
   if (run.hub.state === "refused") return entry("NOT_READ · Evidence Hub not readable", true, run.hub.refusal.message);
   if (run.hub.state !== "ready") return entry("reading the Evidence Hub", true, why);
   const native = run.hub.value.core.native_execution;
-  if (!native) return entry(MODELLED_ON_REPLAY, true, "this Hub publishes no native_execution · Open replay reads the modelled events · nothing is rebuilt here");
+  if (!native) return entry(MODELLED_NOT_IN_HUB, true, "this Hub publishes no native_execution · a fixed run has no event ledger · the current-source lane reads a retained one · nothing is rebuilt here");
   return entry(`fills ${native.fills_count} · orders ${native.orders_count ?? "not published"} · modelled · ${native.replay_authority}`, false, why);
 }
 

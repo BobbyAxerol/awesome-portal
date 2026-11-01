@@ -830,6 +830,129 @@ describe("S11-A1 · 05 Read results", () => {
     expect(readPlotRows({ binding: null, bindingRef: null, runId: null, lane: "HISTORICAL", conflict: false }).map((row) => row.absent)).toEqual([true, true, true]);
   });
 
+  /* S12-P29 (F35): an open read holds the chart's place and says it is reading; it never reads as a gap, or as "no run". */
+  describe("loading is not empty", () => {
+    const withMarket = () => {
+      const fixture = readFixture("historical");
+      return { ...fixture, snapshot: { ...fixture.snapshot, context: { ...fixture.snapshot.context, pinned_refs: [...fixture.snapshot.context.pinned_refs, { ref_kind: "MARKET" as const, ref: MKT }] } } };
+    };
+    const pending = () => new Promise<Response>(() => undefined);
+
+    it("while the bars are read the chart's place is held and says so; the empty page is a different sentence", async () => {
+      serve(withMarket(), (url) => (url.includes(`/market-context/${MKT}/bars`) ? undefined : url.includes(`/market-context/${MKT}`) ? json(200, marketBinding()) : undefined));
+      const stubbed = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.includes(`/market-context/${MKT}/bars`) ? pending() : stubbed(url, init)));
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-read-chart-loading]")?.textContent).toBe("reading bars…"));
+      const slot = document.querySelector("[data-read-chart-loading]") as HTMLElement;
+      expect(slot.className).toContain("an-chart");
+      expect(slot.getAttribute("aria-busy")).toBe("true");
+      expect(document.querySelector("[data-read-chart]")).toBeNull();
+      expect(document.body.textContent).not.toContain("nothing to draw");
+      cleanup();
+
+      serve(withMarket(), (url) => {
+        if (url.includes(`/market-context/${MKT}/bars`)) return json(200, barsPage({ bars: [] }));
+        if (url.includes(`/market-context/${MKT}`)) return json(200, marketBinding());
+        return undefined;
+      });
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-read-chart]")?.textContent).toContain("nothing to draw · no bars or points in this scene"));
+      expect(document.querySelector("[data-read-chart-loading]")).toBeNull();
+      expect(document.querySelector("[data-chart-bound]")?.textContent).toMatch(/· 0 bars ·/);
+    });
+
+    it("while the market context itself is read the slot names that read", async () => {
+      serve(withMarket());
+      const stubbed = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.includes(`/market-context/${MKT}`) ? pending() : stubbed(url, init)));
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-read-chart-loading]")?.textContent).toBe("reading the market context…"));
+    });
+
+    it("a refused read leaves no reading slot behind", async () => {
+      serve(withMarket(), (url) => (url.includes(`/market-context/${MKT}`) ? json(404, { error: { code: "AI_NATIVE_NOT_READABLE", message: "not readable" } }) : undefined));
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart · market context not readable"));
+      expect(document.querySelector("[data-read-chart-loading]")).toBeNull();
+    });
+
+    it("while the session is read nothing says UNBOUND or no run: those are answers the snapshot has not given", async () => {
+      serve(withMarket());
+      const stubbed = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.includes("/snapshot") ? pending() : stubbed(url, init)));
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart · reading the session…"));
+      expect(document.querySelector("[data-read-chart-loading]")?.textContent).toBe("reading the session…");
+      expect(document.querySelector("[data-run-line]")?.textContent).toBe("reading the session…");
+      expect(document.querySelector('[data-result-row="run"] .v')?.textContent).toBe("reading the session…");
+      expect(document.querySelector("[data-window-chip]")?.textContent).toBe("window: reading the session…");
+      expect(document.querySelector("[data-window-band]")?.textContent).toContain("reading the session…");
+      expect(document.querySelector("[data-chart-status]")?.textContent).not.toContain("UNBOUND");
+      expect(document.querySelector("[data-results-panel]")?.textContent).not.toContain("UNBOUND");
+      expect(document.querySelector(".an-identity-rest")?.textContent).toBe("");
+    });
+
+    it("S12-P29: the left rail, Context and the dock wait for the session too; with the snapshot in, their absences come back", async () => {
+      const fixture = readFixture("historical");
+      serve({ ...fixture, snapshot: { ...fixture.snapshot, context: { ...fixture.snapshot.context, pinned_refs: [] } } });
+      const stubbed = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+        if (url.includes("/snapshot")) await held;
+        return stubbed(url, init);
+      });
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart · reading the session…"));
+      const rail = () => document.querySelector(".an-left")?.textContent ?? "";
+      const tabText = (name: string, selector: string) => {
+        fireEvent.click(screen.getByRole("tab", { name }));
+        return document.querySelector(selector)?.textContent ?? "";
+      };
+      expect(rail()).toContain("reading the session…");
+      expect(rail()).not.toContain("UNBOUND");
+      expect(tabText("Context", "[data-context-panel]")).toContain("reading the session…");
+      expect(document.querySelector("[data-context-panel]")?.textContent).not.toContain("UNBOUND");
+      expect(document.querySelector("[data-context-panel]")?.textContent).not.toContain("no alpha pinned");
+      expect(tabText("Console", "[data-console]")).toContain("reading the session…");
+      expect(document.querySelector("[data-console]")?.textContent).not.toContain("UNBOUND");
+      expect(tabText("Plots", "[data-surface='plots']")).toContain("reading the session…");
+      expect(document.querySelector("[data-surface='plots']")?.textContent).not.toContain("UNBOUND");
+      expect(tabText("Source", "[data-surface='source']")).toContain("reading the session…");
+      expect(document.querySelector("[data-surface='source']")?.textContent).not.toContain("no run selected");
+      /* The whole page, tooltips included, and the two drawers: the header promises nothing says it before the snapshot answers. */
+      const absences = () => document.body.innerHTML.match(/[^<>"]*(UNBOUND|no run selected|no run pinned|no alpha pinned)[^<>"]*/g) ?? [];
+      for (const tab of ["Activity", "Context", "Conversation"]) {
+        fireEvent.click(screen.getByRole("tab", { name: tab }));
+        expect(absences(), tab).toEqual([]);
+      }
+      fireEvent.click(screen.getByRole("tab", { name: "Plots" }));
+      expect(absences()).toEqual([]);
+      fireEvent.click(screen.getByRole("tab", { name: "Context" }));
+      fireEvent.click(screen.getByRole("button", { name: "Details ›" }));
+      expect(screen.getByRole("dialog", { name: "Details" }).textContent).toContain("Details · reading the session…");
+      expect(absences()).toEqual([]);
+      fireEvent.keyDown(screen.getByRole("dialog", { name: "Details" }), { key: "Escape" });
+
+      release();
+      await waitFor(() => expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart UNBOUND"));
+      expect(rail()).toContain("UNBOUND");
+      expect(tabText("Console", "[data-console]")).toContain("UNBOUND");
+    });
+
+    it("a session that cannot be read says that, not UNBOUND and not reading", async () => {
+      serve(withMarket(), (url) => (url.includes("/snapshot") ? json(503, { error: { code: "AI_NATIVE_UNAVAILABLE", message: "down" } }) : undefined));
+      renderAt(READ);
+      await waitFor(() => expect(document.querySelector("[data-chart-status]")?.textContent).toContain("chart · session not readable"));
+      expect(document.querySelector("[data-read-chart-loading]")).toBeNull();
+      expect(document.querySelector("[data-run-line]")?.textContent).toBe("session not readable");
+      expect(document.querySelector('[data-result-row="run"] .v')?.textContent).toBe("session not readable");
+    });
+  });
+
   it("S12-P19 D2: a DATASET binding has no bars to read: the chip says metadata only, never a read in flight", async () => {
     const fixture = readFixture("historical");
     const withMarket = { ...fixture, snapshot: { ...fixture.snapshot, context: { ...fixture.snapshot.context, pinned_refs: [...fixture.snapshot.context.pinned_refs, { ref_kind: "MARKET" as const, ref: MKT }] } } };

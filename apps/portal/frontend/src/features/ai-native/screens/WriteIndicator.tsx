@@ -68,7 +68,7 @@ import { providerOwnsFailure } from "../state/provider";
 // end S8-A-F1
 import type { ActivityRow } from "../state/axes";
 import { failureLabel, headerActivity, reasonText, usageLine } from "../state/axes";
-import { useConversation } from "../state/ConversationStore";
+import { SEND_WAIT_REASON, useConversation } from "../state/ConversationStore";
 import { conversationEntries, stoppedByLine, type AnalysisReceiptEntry, type AuthoringCardEntry, type ConversationProjection, type ReceiptEntry } from "../state/conversation";
 import { exposureSummary, LESSON_NO_ALPHA, pinnedAlphaOf } from "../state/readResults";
 import { asPolled, useAnalysesRead, useBarsPage, useMarketBinding, useSessionAnalyses, useSessionExposures } from "../state/useAnalysis";
@@ -162,6 +162,9 @@ export const RANGE_NO_SESSION = "send a first message · a range is pinned to a 
 function time(at: number | null): string | null {
   return at === null ? null : iso(at).slice(11);
 }
+
+/** One closed Actions row: the drawn reason, its kind and the server's detail for the disclosure (S12-P29). */
+type RowGate = { reason: string; kind: DisabledKind; detail?: string | null };
 
 type Entry =
   | ReturnType<typeof conversationEntries>[number]
@@ -361,6 +364,7 @@ export function WriteIndicator() {
     void refetchList();
   }, [refetchList]);
 
+  const sendWait = conversation.sending ? SEND_WAIT_REASON : null; // S12-P29: a card that sends a message waits with the composer
   const testClaim = useCallback(
     async (analysis: AiNativeAnalysis) => {
       await conversation.sendMessage(`Test this claim · ${analysis.analysis_id} · ${analysis.spec.question}`, [{ ref_kind: "ARTIFACT", ref: analysis.analysis_id }]);
@@ -381,6 +385,7 @@ export function WriteIndicator() {
     sourceDock: { open: view.dockTab === "source", show: () => update({ dockTab: "source" }) },
     refetchSnapshot: workspace.refetchSnapshot,
     sendMessage: conversation.sendMessage,
+    sendWait,
     patchPins,
     pins,
     coldActions: coldEntry?.available_actions ?? null, // S12-P4A: drafts.create before a session
@@ -532,6 +537,7 @@ export function WriteIndicator() {
       update({ focusChat: true, agentTab: "conversation" });
     },
     onTestClaim: testClaim,
+    sendWait,
     onStarted,
     lessonFor,
     focusId,
@@ -1235,9 +1241,9 @@ export function WriteIndicator() {
         ? "no finished episode analysis yet"
         : null;
   // end S11-F2
-  const actionRow = (label: string, does: string, reason: string | null, onClick?: () => void, kind: DisabledKind = "PRECONDITION") =>
+  const actionRow = (label: string, does: string, reason: string | null, onClick?: () => void, kind: DisabledKind = "PRECONDITION", detail: string | null = null) =>
     reason ? (
-      <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" />
+      <AbsentAction kind={kind} key={label} label={label} reason={reason} does={`${reason} · ${does}`} variant="quiet" detail={detail} />
     ) : (
       <button key={label} type="button" className="an-btn quiet" title={does} onClick={onClick}>
         {label}
@@ -1246,25 +1252,25 @@ export function WriteIndicator() {
   /* S12-P4A (QF-02-30): a routed row's gate — no session first, then the server's disabled row for the action, then the 02 precondition. */
   const pinsNow = snapshot?.context.pinned_refs ?? [];
   const runPinned = pinsNow.some((ref) => ref.ref_kind === "RUN");
-  const rowGate = (actionId: Parameters<typeof findAffordance>[1], precondition: string | null): { reason: string; kind: DisabledKind } | null => {
+  const rowGate = (actionId: Parameters<typeof findAffordance>[1], precondition: string | null): RowGate | null => {
     if (sessionId === null) return { reason: NO_SESSION, kind: "PRECONDITION" };
     const row = snapshot ? findAffordance(snapshot.available_actions, actionId) : null;
-    if (row !== null && !row.enabled) return { reason: reasonText(row.reason_code), kind: reasonKindOf(row.reason_code) };
+    if (row !== null && !row.enabled) return { reason: reasonText(row.reason_code), kind: reasonKindOf(row.reason_code), detail: row.reason_detail ?? null };
     return precondition === null ? null : { reason: precondition, kind: "PRECONDITION" };
   };
   const registeredAlphaId = registeredDraft?.alpha_id || registrationAlphaQuery.data?.body.alpha_id || null;
   const verifyBinding = registeredDraft && registeredAlphaId && registeredDraft.registration.alpha_version_id ? { alpha_id: registeredAlphaId, alpha_version_id: registeredDraft.registration.alpha_version_id } : null;
   const newRunGate = navigationState(snapshot?.available_actions, "new_run");
-  const verifyGate: { reason: string; kind: DisabledKind } | null =
+  const verifyGate: RowGate | null =
     registeredDraft === null
       ? { reason: WRITE_PRECONDITIONS.verify, kind: "SOURCE_INVALID" }
       : verifyBinding === null
         ? { reason: registrationOfAlpha !== null && registrationAlphaQuery.isPending ? WRITE_PRECONDITIONS.verifyReading : WRITE_PRECONDITIONS.verifyNoAlpha, kind: "SOURCE_INVALID" }
         : newRunGate.enabled
           ? null
-          : { reason: newRunGate.reason ?? "not offered", kind: reasonKindOf(newRunGate.reasonCode) };
-  const routeRow = (label: string, does: string, gate: { reason: string; kind: DisabledKind } | null, onClick: () => void) =>
-    actionRow(label, does, gate?.reason ?? null, onClick, gate?.kind ?? "PRECONDITION");
+          : { reason: newRunGate.reason ?? "not offered", kind: reasonKindOf(newRunGate.reasonCode), detail: newRunGate.detail };
+  const routeRow = (label: string, does: string, gate: RowGate | null, onClick: () => void) =>
+    actionRow(label, does, gate?.reason ?? null, onClick, gate?.kind ?? "PRECONDITION", gate?.detail ?? null);
   const openOn = async (target: "ai_native_read" | "ai_native_next" | "ai_native_verify", label: string) => {
     if (sessionId === null) return;
     setActionNote(null);
@@ -1279,11 +1285,11 @@ export function WriteIndicator() {
   };
   const actions = (
     <>
-      {actionRow("Test this claim", ACTION_TITLES.test, latest === null ? "no analysis yet · nothing to test" : sessionId === null ? NO_SESSION : null, () => {
+      {actionRow("Test this claim", ACTION_TITLES.test, latest === null ? "no analysis yet · nothing to test" : sessionId === null ? NO_SESSION : sendWait, () => {
         if (latest) void testClaim(latest);
       })}
       {actionRow("Analyze this", ACTION_TITLES.analyze, analyzeReason, () => setFormOpen(true))}
-      {actionRow("Quick QuantBT probe", ACTION_TITLES.probe, probeReason, () => void quickProbe()) /* S5-A1 */}
+      {actionRow("Quick QuantBT probe", ACTION_TITLES.probe, probeReason, () => void quickProbe(), undefined, probeRegistration !== null && sessionId !== null && probeAffordance !== null && !probeAffordance.enabled ? probeAffordance.reason_detail ?? null : null) /* S5-A1 */}
       {actionRow("Find counterexamples", ACTION_TITLES.counter, counterReason /* S11-F2 */, () => {
         if (counterTarget && sessionId) {
           setActionNote(null);
@@ -1295,7 +1301,7 @@ export function WriteIndicator() {
               setActionNote(`Find counterexamples · not done · ${refusal.message}${details?.interaction_id ? ` · approval ${details.interaction_id}` : ""}`);
             });
         }
-      })}
+      }, undefined, !analysisOff && counterAffordance !== null && !counterAffordance.enabled ? counterAffordance.reason_detail ?? null : null)}
       {/* S12-P4A (QF-02-30): each row runs where it works, through navigation.resolve, carrying the session (and the registered version for New Run); a row the server publishes as disabled says the server's reason. */}
       {routeRow("Compare with baseline", `${WRITE_OPENS.compare} · ${ACTION_TITLES.compare}`, rowGate("experiments.prepare", runPinned ? null : WRITE_PRECONDITIONS.compare), () => void openOn("ai_native_read", "Compare with baseline"))}
       {routeRow("Keep this, try another direction", `${WRITE_OPENS.keep} · ${ACTION_TITLES.keep}`, rowGate("drafts.create", pathA.draft !== null || sourcePinned !== null ? null : WRITE_PRECONDITIONS.keep), () => void openOn("ai_native_next", "Keep this, try another direction"))}

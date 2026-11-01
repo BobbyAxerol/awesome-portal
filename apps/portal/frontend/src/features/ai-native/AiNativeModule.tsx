@@ -27,7 +27,7 @@
  *
  * When the server's flag is off every route answers `404
  * AI_NATIVE_NOT_ENABLED`; the module then renders one typed `unavailable`
- * panel with the neutral sentence instead of a screen that cannot work.
+ * panel that names the server's switch instead of a screen that cannot work.
  *
  * What this module never does: read authority from storage, render a fixture
  * switcher, or build a route from a string it was sent.

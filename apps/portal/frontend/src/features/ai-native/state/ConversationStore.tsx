@@ -16,6 +16,12 @@
  * answering, Send carries the server's `TASK_BUSY` reason and Stop stays
  * offered (DX-37).
  *
+ * S12-P29A (F26): the snapshot says what Send may do, so a write that changed
+ * the task is not over until a read that starts after it has answered: an
+ * accepted Send stays `sending` for that read, whatever the stream's timing. A
+ * `409 TASK_BUSY` that still gets through (another view holds the task) keeps
+ * the text and reads the snapshot, and its line goes once Send is offered.
+ *
  * Ask / Build is the session's mode (F2-05): with a session, a switch is a
  * `context.update { mode }` and the snapshot's `context.mode` is what the
  * composer shows, so a reload restores it; before a session it is the mode
@@ -81,6 +87,7 @@ import {
 } from "./conversation";
 import { reasonText } from "./axes";
 import { applyLiveEvent, noteLive } from "./live"; // S10-A1
+import { returnContextOf } from "./returnContext"; // S12-P29
 import { controlAnswerLine } from "./taskControls"; // S12-P4B (QF-SH-06…08)
 import { useWorkspace } from "./WorkspaceStore";
 
@@ -113,6 +120,16 @@ export function rejectedRefusal(outcome: { reason: string; reasonCode: string | 
     conflict: null,
   };
 }
+/**
+ * S12-P29: how long the composer waits for the read after a receipt. A hung or offline-paused GET has no answer of its
+ * own, and no timing constant here fits (`VERIFY_TIMING` paces polls). Past the bound the composer is free and the
+ * server decides the next send: nothing is claimed, and a send too early is the typed 409.
+ */
+export const READ_AFTER_RECEIPT = { boundMs: 10_000 };
+/** S12-P29: why a control that sends a message waits, while a send or reply is still being read. */
+export const SEND_WAIT_REASON = "the last send is still being read · wait for the server's answer";
+const SEND_IN_FLIGHT: AiNativeRefusal = { ...rejectedRefusal({ reason: "SEND_IN_FLIGHT", reasonCode: null }), code: "SEND_IN_FLIGHT", message: "the last send is still being read · nothing new went out · send again when it ends" };
+
 /** S12-P4A (QF-SH-17): at most this many refs ride on one message (the server's limit, `attachments` ≤ 8). */
 export const ATTACHMENT_LIMIT = 8;
 
@@ -184,7 +201,7 @@ export interface ConversationValue {
   sendRefusal: AiNativeRefusal | null;
   /** Why Send cannot be pressed right now, in words; null when it can. */
   sendBlockedReason: string | null;
-  send: () => Promise<void>;
+  send: () => Promise<boolean>;
   /**
    * S3-A1 · 02 `Test this claim`: one message the reader asked for by a click,
    * with the refs it cites as attachments (an analysis artifact). Same path as
@@ -192,7 +209,8 @@ export interface ConversationValue {
    * the composer draft is left as it is.
    */
   /** `kind` names the request when the control knows it better than the screen does (S12-P20: Regenerate on 02 is authoring, not analysis). */
-  sendMessage: (text: string, attachments: ContextRef[], kind?: ScreenSendAction) => Promise<void>;
+  /** Resolves false when nothing was started (empty text, or a send still being read: the composer's refusal line says so). */
+  sendMessage: (text: string, attachments: ContextRef[], kind?: ScreenSendAction) => Promise<boolean>;
   /** The failed or stopped agent turn `Retry turn` asks a new attempt of (DX-30, DX-39), or null. */
   retryTurnId: string | null;
   /** The snapshot's `turns.retry` affordance (DX-52), or null when it offers none. */
@@ -242,7 +260,12 @@ export function ConversationProvider({
   const { actor, sessionId, snapshot, dispatcher } = workspace;
   const navigate = useNavigate();
   // S11-B2 (BR-114): the send kind of the screen this composer sits on (02 / 03 / 04), carried only while the snapshot offers it enabled.
-  const screenAction = screenSendAction(useLocation().pathname);
+  const location = useLocation();
+  const screenAction = screenSendAction(location.pathname);
+  /* S12-P29: the origin the entry accepted outlives the first Send, which replaces the route the state sat on. Only that context: the rest of the state belonged to the cold screen. */
+  const returnContext = returnContextOf(location.state);
+  const returnContextRef = useRef(returnContext);
+  returnContextRef.current = returnContext;
   // S10-A1 (DX-293): the subject of an invalidation re-reads the reads it names, with their ETag.
   const queryClient = useQueryClient();
   const workspaceKey = workspace.workspaceKey;
@@ -277,6 +300,12 @@ export function ConversationProvider({
   const cancelKeys = useRef<Map<string, string>>(new Map());
   /** A session this store just created: arriving on its route is not a new session. */
   const adopted = useRef<string | null>(null);
+  /* S12-P29A (F26): the newest invalidation read through the Activity, not the stream; the stream opens after it and will not repeat it. */
+  const [invalidatedAt, setInvalidatedAt] = useState<{ sessionId: string; seq: number } | null>(null);
+  const noteInvalidation = useCallback((session: string, items: readonly AiNativeEvent[]) => {
+    const seen = items.filter((item) => SNAPSHOT_EVENTS.has(item.type));
+    if (seen.length > 0) setInvalidatedAt({ sessionId: session, seq: seen[seen.length - 1].sequence });
+  }, []);
 
   const refetchRef = useRef(workspace.refetchSnapshot);
   refetchRef.current = workspace.refetchSnapshot;
@@ -298,6 +327,14 @@ export function ConversationProvider({
     setAttachments([]); // S12-P4A
   }, [actor, sessionId]);
 
+  /* S12-P29A (F26): a snapshot older than that invalidation is read again, once per cursor. */
+  const snapshotSession = snapshot?.session_id ?? null;
+  const snapshotCursor = snapshot?.event_cursor ?? null;
+  useEffect(() => {
+    if (invalidatedAt === null || snapshotCursor === null || snapshotSession !== invalidatedAt.sessionId || snapshotCursor >= invalidatedAt.seq) return;
+    void refetchRef.current();
+  }, [invalidatedAt, snapshotCursor, snapshotSession]);
+
   /* A switch is settled once the snapshot carries it. */
   const snapshotMode = snapshot?.context.mode ?? null;
   useEffect(() => {
@@ -318,6 +355,7 @@ export function ConversationProvider({
         setProjection((current) => items.reduce(applyActivityItem, current));
         /* S10-A1: a subject in the history proves the server announces its kind (the poll may stop); nothing is re-read for it. */
         for (const item of items) applyLiveEvent(queryClient, actor, workspaceKey, sessionId, item, { reread: false });
+        noteInvalidation(sessionId, items); // S12-P29A (F26)
         setActivityTruncated(truncated);
         setActivityState(researchState({ kind: "ok", rowCount: Math.max(items.length, 1) }));
         setCursorAt({ sessionId, seq: items.length > 0 ? items[items.length - 1].sequence : projectionRef.current.lastSeq });
@@ -353,6 +391,7 @@ export function ConversationProvider({
         readActivityAfter(sessionId, reached)
           .then(({ items, truncated }) => {
             setProjection((current) => items.reduce(applyActivityItem, current));
+            noteInvalidation(sessionId, items); // S12-P29A (F26)
             if (truncated) setActivityTruncated(true);
             /* S12-P19: the ref follows the render, so the cursor comes from the items just read. */
             if (items.length > 0) reached = items[items.length - 1].sequence;
@@ -397,10 +436,34 @@ export function ConversationProvider({
     return null;
   }, [snapshot]);
 
+  /* S12-P29A (F26): the task that refused a send has ended once the server offers Send again; the line no longer describes anything. */
+  const sendOffered = snapshot ? findAffordance(snapshot.available_actions, "conversation.send")?.enabled ?? null : null;
+  const { snapshotReadAt } = workspace;
+  useEffect(() => {
+    if (sendOffered) setSendRefusal((current) => (current?.code === "AI_NATIVE_TASK_BUSY" ? null : current));
+  }, [sendOffered, snapshotReadAt]); // S12-P29: every answer counts; a view that already offered Send sees no change in `sendOffered`
+
+  /* S12-P29: a read after a receipt, bounded. It never throws: the receipt stands whatever this read does. */
+  const readBounded = useCallback(async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, READ_AFTER_RECEIPT.boundMs);
+    });
+    try {
+      await Promise.race([Promise.resolve(refetchRef.current()).catch(() => undefined), bound]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }, []);
+
   const sendText = useCallback(
     async (text: string, fromDraft: boolean, attachments: ContextRef[] = [], kind?: ScreenSendAction) => {
       const body = text.trim();
-      if (!body || sendingRef.current) return;
+      if (!body) return false;
+      if (sendingRef.current) {
+        setSendRefusal(SEND_IN_FLIGHT); // S12-P29: controls wait on `sending`; one that did not still hears why nothing went out
+        return false;
+      }
       sendingRef.current = true;
       setSending(true);
       setSendRefusal(null);
@@ -424,7 +487,7 @@ export function ConversationProvider({
           targetSession = created.session.session_id;
           revision = created.session.context_revision;
           adopted.current = targetSession;
-          navigate(sessionRoute(targetSession), { replace: true });
+          navigate(sessionRoute(targetSession), { replace: true, state: returnContextRef.current ? { return_context: returnContextRef.current } : null });
         }
         const affordance = snapshot ? findAffordance(snapshot.available_actions, "conversation.send") : null;
         // S11-B2 (BR-114): a session created by this Send has no snapshot yet, so its first message is a plain one.
@@ -450,14 +513,15 @@ export function ConversationProvider({
             setDraftState("");
             setAttachments([]); // S12-P4A: attached refs belong to the message the server accepted
           }
-          if (!outcome.applied) void refetchRef.current();
-          return;
+          await readBounded(); // S12-P29A (F26): `sending` until a read after the receipt answers; was: only on `applied: false`
+          return true;
         }
         setProjection((current) => dropLocalTurn(current, clientMessageId));
         keepDraft();
         if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
         if (outcome.kind === "refused" || outcome.kind === "conflict") setSendRefusal(outcome.refusal);
         if (outcome.kind === "rejected") setSendRefusal(rejectedRefusal(outcome)); // S12-P4A (QF-SH-03): never dropped
+        if (outcome.kind === "refused" && outcome.refusal.code === "AI_NATIVE_TASK_BUSY") await readBounded(); // S12-P29A (F26): this view's copy was behind
       } catch (error) {
         setProjection((current) => dropLocalTurn(current, clientMessageId));
         keepDraft();
@@ -466,8 +530,9 @@ export function ConversationProvider({
         sendingRef.current = false;
         setSending(false);
       }
+      return true;
     },
-    [actor, dispatcher, mode, navigate, screenAction, sessionId, sessionRoute, snapshot, workspace],
+    [actor, dispatcher, mode, navigate, readBounded, screenAction, sessionId, sessionRoute, snapshot, workspace],
   );
 
   const setMode = useCallback(
@@ -486,7 +551,7 @@ export function ConversationProvider({
       });
       if (outcome.kind === "ok") {
         /* The snapshot read decides what the composer shows; the busy mark ends with that read either way. */
-        void Promise.resolve(refetchRef.current()).finally(() => setPendingMode(null));
+        void readBounded().finally(() => setPendingMode(null));
         return;
       }
       setPendingMode(null);
@@ -494,7 +559,7 @@ export function ConversationProvider({
       if (outcome.kind === "refused" || outcome.kind === "conflict") setModeRefusal(outcome.refusal);
       if (outcome.kind === "rejected") setModeRefusal(rejectedRefusal(outcome)); // S12-P4A
     },
-    [dispatcher, mode, pendingMode, sessionId, snapshot, workspace],
+    [dispatcher, mode, pendingMode, readBounded, sessionId, snapshot, workspace],
   );
 
   const send = useCallback(() => sendText(draft, true, attachments), [attachments, draft, sendText]);
@@ -525,7 +590,7 @@ export function ConversationProvider({
       /* DX-52: its own action gates it; the server answers with a new attempt of the same turn. */
       const outcome = await dispatcher.dispatch(retryAffordance, { action_id: "turns.retry", turnId: retryTurnId });
       if (outcome.kind === "ok") {
-        void refetchRef.current();
+        await readBounded(); // S12-P29A (F26): as an accepted Send
         return;
       }
       if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
@@ -535,7 +600,7 @@ export function ConversationProvider({
       sendingRef.current = false;
       setSending(false);
     }
-  }, [dispatcher, retryAffordance, retryTurnId, sessionId, workspace]);
+  }, [dispatcher, readBounded, retryAffordance, retryTurnId, sessionId, workspace]);
 
   const control = useCallback(
     async (kind: TaskControl, note?: string) => {
@@ -608,6 +673,22 @@ export function ConversationProvider({
     [cancelsPending, projection.interactionAt, snapshot],
   );
 
+  /* S12-P29 (F26): a reply moves the task like a send does, so the composer waits for a read after its receipt too. A send in flight ends on its own read. */
+  const readAfterReceipt = useCallback(async () => {
+    if (sendingRef.current) {
+      void refetchRef.current();
+      return;
+    }
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      await readBounded();
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  }, [readBounded]);
+
   const replyAffordance = useCallback(
     (interaction: Interaction) =>
       replyAffordanceFor(
@@ -638,11 +719,11 @@ export function ConversationProvider({
       if (outcome.kind === "ok") {
         /* The server's copy carries the recorded answer (B7); the card keeps it in place. */
         setProjection((current) => adoptInteraction(current, outcome.value.interaction));
-        void refetchRef.current();
+        void readAfterReceipt();
       }
       return outcome;
     },
-    [dispatcher, replyAffordance, workspace],
+    [dispatcher, readAfterReceipt, replyAffordance, workspace],
   );
 
   const value: ConversationValue = {

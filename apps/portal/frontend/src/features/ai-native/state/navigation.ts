@@ -91,8 +91,8 @@ export function useResolveNavigation(): (targetKey: string, ref: string | null, 
 }
 
 /** The state a navigation control shows before a click: disabled with the server's reason when it published the target as disabled. */
-export function navigationState(actions: readonly ActionAffordance[] | null | undefined, targetKey: string): { enabled: boolean; reason: string | null; reasonCode: string | null } {
+export function navigationState(actions: readonly ActionAffordance[] | null | undefined, targetKey: string): { enabled: boolean; reason: string | null; reasonCode: string | null; detail: string | null } {
   const row = navigationAffordance(actions, targetKey);
-  if (row === null || row.enabled) return { enabled: true, reason: null, reasonCode: null };
-  return { enabled: false, reason: reasonText(row.reason_code), reasonCode: row.reason_code };
+  if (row === null || row.enabled) return { enabled: true, reason: null, reasonCode: null, detail: null };
+  return { enabled: false, reason: reasonText(row.reason_code), reasonCode: row.reason_code, detail: row.reason_detail ?? null };
 }

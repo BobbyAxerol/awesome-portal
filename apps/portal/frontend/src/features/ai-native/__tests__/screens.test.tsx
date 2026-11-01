@@ -106,7 +106,7 @@ describe("00 Loop Map", () => {
   it("renders one neutral unavailable panel when the feature flag is off", async () => {
     mockFetch(() => json(404, { error: { code: "AI_NATIVE_NOT_ENABLED", message: "not enabled" }, request_id: "req-2" }));
     renderAt("/research/quantbt/ai-native/start");
-    expect(await screen.findByText(AI_NATIVE_COPY.notEnabled)).toBeTruthy();
+    expect(await screen.findByText(AI_NATIVE_COPY.moduleOff)).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   });
 });

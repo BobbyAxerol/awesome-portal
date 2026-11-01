@@ -48,18 +48,18 @@ export function hubSourceRows(hub: EvidenceHub | null): SurfaceRow[] | null {
   ];
 }
 
-/** The layers the 05 chart draws, in order; a layer that is not drawn says why. */
-export function readPlotRows(input: { binding: AiNativeMarketBinding | null; bindingRef: string | null; runId: string | null; lane: ReadLane; conflict: boolean }): SurfaceRow[] {
-  const { binding, bindingRef, runId, lane, conflict } = input;
+/** The layers the 05 chart draws, in order; a layer that is not drawn says why. `wait` (S12-P29): the words while the snapshot has not said what is pinned. */
+export function readPlotRows(input: { binding: AiNativeMarketBinding | null; bindingRef: string | null; runId: string | null; lane: ReadLane; conflict: boolean; wait?: string | null }): SurfaceRow[] {
+  const { binding, bindingRef, runId, lane, conflict, wait = null } = input;
   const market: SurfaceRow =
     bindingRef === null
-      ? { key: "market", value: "UNBOUND · no market context pinned in this session", absent: true, title: "pin data on 01 or 02 · 05 draws the session's market context" }
+      ? { key: "market", value: wait ?? "UNBOUND · no market context pinned in this session", absent: true, title: wait ? "the session snapshot names the market context" : "pin data on 01 or 02 · 05 draws the session's market context" }
       : binding === null
         ? { key: "market", value: `${bindingRef} · not read yet`, absent: true, title: "market-context read pending or refused" }
         : { key: "market", value: `${binding.symbol} ${binding.timeframe} candles · ${binding.source_kind.toLowerCase()}`, absent: false, title: `snapshot ${binding.snapshot.ref} · market-context · candles only, never a result` };
   const quantbt: SurfaceRow =
     runId === null
-      ? { key: "QuantBT", value: "UNBOUND · no run selected", absent: true, title: "pick a run in the Choose run card" }
+      ? { key: "QuantBT", value: wait ?? "UNBOUND · no run selected", absent: true, title: wait ? "the session snapshot names the run" : "pick a run in the Choose run card" }
       : conflict
         ? { key: "QuantBT", value: `${runId} · hidden · 409 in this lane`, absent: true, title: "lanes are never combined · the current-source lane answered 409" }
         : { key: "QuantBT", value: `${runId} · ${lane === "HISTORICAL" ? "historical" : "current-source"} lane`, absent: false, title: "the run's evidence in the selected lane · results in the Results tab" };

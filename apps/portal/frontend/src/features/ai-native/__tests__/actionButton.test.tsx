@@ -86,4 +86,18 @@ describe("ActionButton", () => {
       "Use template · drafts arrive in ANX-04",
     );
   });
+
+  it("S12-P29: the server's detail stays reachable under an AbsentAction, the drawn reason unchanged", () => {
+    render(<AbsentAction kind="PRECONDITION" label="Register" reason="not offered at this step" detail="already checked · vr_1 on these bytes" />);
+    const button = screen.getByRole("button", { name: "Register" });
+    expect(document.getElementById(button.getAttribute("aria-describedby") as string)?.textContent).toBe("Register · not offered at this step");
+    const disclosure = document.querySelector("details[data-reason-detail]");
+    expect(disclosure?.textContent).toBe("detailsalready checked · vr_1 on these bytes");
+    expect(disclosure?.closest(".an-action")).not.toBeNull();
+  });
+
+  it("S12-P29: no detail, no disclosure", () => {
+    render(<AbsentAction kind="PRECONDITION" label="Register" reason="not offered at this step" detail={null} />);
+    expect(document.querySelector("[data-reason-detail]")).toBeNull();
+  });
 });

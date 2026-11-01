@@ -9,8 +9,9 @@
  */
 
 import { useCallback, useEffect } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
+import { returnContextOf, returnLinkOf } from "../features/ai-native/state/returnContext";
 import { EvidenceFlow } from "./EvidenceFlow";
 import { RouteCursorNotice } from "./CursorNotice";
 import { useEvidenceCursor } from "./evidenceCursor";
@@ -29,6 +30,19 @@ export function EvidenceFlowRoute() {
   const [search] = useSearchParams();
   const workspaceId = search.get("workspace_id") || undefined;
   return <EvidenceFlowRun key={`${workspaceId ?? ""}|${runId}`} runId={runId} workspaceId={workspaceId} />;
+}
+
+/** S12-P29 R1: the way back to the AI Native focus a link left from. It lives in history state, so a reload keeps it and a cold URL draws nothing. */
+function ReturnLink() {
+  const back = returnLinkOf(returnContextOf(useLocation().state));
+  if (back === null) return null;
+  return (
+    <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]">
+      <Link to={back.path} title={back.title} data-return-link style={{ color: "var(--accent)" }}>
+        ← {back.label}
+      </Link>
+    </div>
+  );
 }
 
 function EvidenceFlowRun({ runId, workspaceId }: { runId: string; workspaceId?: string }) {
@@ -58,6 +72,7 @@ function EvidenceFlowRun({ runId, workspaceId }: { runId: string; workspaceId?: 
 
   return (
     <>
+      <ReturnLink />
       <RouteCursorNotice problems={problems} notes={notes} />
       <EvidenceFlow
         runId={runId}

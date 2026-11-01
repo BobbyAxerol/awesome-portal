@@ -49,6 +49,7 @@ import type {
   RegistryEntry,
   SourceResponse,
 } from "./alphaImportClient";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext";
 import { lineageHref } from "./LineageLink";
 import { ResearchScopedLineageLink as LineageLink } from "./ResearchScopedLink";
 import { ALPHA_SOURCE_SAMPLE, REQUIRED_FIELDS } from "./alphaImportSample";
@@ -797,6 +798,10 @@ function RegistryChip({
               run →
             </LineageLink>
           ) : null}
+          {/* S12-P29 R3: 06 opens cold; its `ref` is a session id, and this row holds an alpha. */}
+          <LineageLink to={aiNativeEntryPath("ai_native_next", { alpha: entry.alpha_id, from: "alpha_import", fromRef: entry.alpha_id })} action="registry-next-version" title={ENTRY_LINK_TITLES.next_version}>
+            next version →
+          </LineageLink>
         </span>
       </div>
       {canActivate ? (

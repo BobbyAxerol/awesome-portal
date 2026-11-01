@@ -22,6 +22,10 @@
  * `source_sample` only (how the series was sampled, as the source says); the
  * points are never used here.
  *
+ * S12-P29 (QF-05-12): on the current-source lane, one read more, the retained
+ * transition ledger (`replayApi.currentSourceTransitions`), for its count and
+ * semantics only; the rows are read on Replay.
+ *
  * Why not the hooks themselves: `useEvidence` needs a run id at mount and
  * keeps its copy in component state, and `useRunIdentity` caches in a module
  * map keyed by workspace and run only. These reads go under this module's
@@ -45,6 +49,7 @@ import {
   type EvidenceSeries, // S12-P24
 } from "../../../research/evidenceClient";
 import { progressApi, type RunRequestedSpec } from "../../../research/progressClient";
+import { replayApi, type CurrentSourceLaneNotApplicable, type ReplayTransitions } from "../../../research/replayClient"; // S12-P29
 import { walkForwardOf, type WalkForwardWindow } from "../../../research/retainedLane";
 import { ResearchLaneConflictError, toResearchRefusal, type ResearchRefusal } from "../../../research/researchRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
@@ -110,11 +115,15 @@ export function fixedWindowsOf(requested: RunRequestedSpec | null): RunWindow["f
 /** S12-P24 (QF-05-12): the EQUITY_OOS series as far as this screen reads it, or that it answered at another revision than the Hub. */
 export type SeriesSampleRead = { kind: "sample"; sample: EvidenceSeries["source_sample"] | null } | { kind: "other-revision" };
 
+/** S12-P29 (QF-05-12): the ledger's answer, or the lane's typed not-applicable (a fixed run has no retained lane). */
+export type TransitionsRead = ReplayTransitions | CurrentSourceLaneNotApplicable;
+
 export interface RunEvidenceReads {
   hub: ReadSlot<EvidenceHub>;
   currentSource: ReadSlot<CurrentSourceRead>;
   window: ReadSlot<RunWindow>; // S12-P7 (DX-335): walk-forward fields plus the fixed windows
   equitySample: ReadSlot<SeriesSampleRead>; // S12-P24
+  transitions: ReadSlot<TransitionsRead>; // S12-P29
 }
 
 function slot<T>(enabled: boolean, query: { data?: T; error: unknown; isPending: boolean }): ReadSlot<T> {
@@ -201,10 +210,21 @@ export function useRunEvidence(input: {
     },
   });
 
+  // S12-P29 (QF-05-12): the ledger belongs to the current-source lane, so the historical view never asks; one row is enough for its count.
+  const transitionsEnabled = readSample && currentEnabled;
+  const transitionsQuery = useQuery({
+    queryKey: aiNativeKeys.research(actor, workspaceKey, "transitions", run),
+    enabled: transitionsEnabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }): Promise<TransitionsRead> => replayApi.currentSourceTransitions(runId as string, { workspaceId, limit: 1, signal }),
+  });
+
   return {
     hub: slot(runId !== null, hubQuery),
     currentSource: slot(currentEnabled, currentQuery),
     window: slot(runId !== null, specQuery),
     equitySample: slot(heldHub !== null && equityOffered, sampleQuery),
+    transitions: slot(transitionsEnabled, transitionsQuery),
   };
 }

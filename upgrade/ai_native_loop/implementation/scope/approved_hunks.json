@@ -33,10 +33,10 @@
       "path": "apps/portal/frontend/src/features/quantbt/QuantBTSubnav.tsx",
       "approval_ref": "BOBBY-2026-10-19-DELEGATION",
       "hunk_kind": "NAV_LINK",
-      "max_deleted_lines": 0,
+      "max_deleted_lines": 1,
       "approved_by": "T",
       "approved_at": "2026-10-19",
-      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation. Cap raised from 0 to 1 by Vuong on 2026-11-01 for R5 (DX-419)."
     },
     {
       "path": "apps/portal/frontend/tsconfig.json",
@@ -226,6 +226,78 @@
       "approved_by": "VUONG",
       "approved_at": "2026-11-01",
       "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/evidenceCursor.ts",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "HISTORY_STATE_KEEP",
+      "max_deleted_lines": 3,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/EvidenceFlowRoute.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "NAV_LINK",
+      "max_deleted_lines": 1,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/EvidenceFlow.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "NAV_LINK",
+      "max_deleted_lines": 0,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/LineageDetail.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "NAV_LINK",
+      "max_deleted_lines": 0,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/AlphaImport.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "NAV_LINK",
+      "max_deleted_lines": 0,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/CompareDetail.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "NAV_LINK",
+      "max_deleted_lines": 0,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/aiNativeReverseLinks.test.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
+      "hunk_kind": "TEST_FILE",
+      "max_deleted_lines": 0,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/portal/frontend/src/execution/execution.test.tsx",
+      "approval_ref": "VUONG-2026-11-01-REVISION-PIN",
+      "hunk_kind": "TEST_PIN",
+      "max_deleted_lines": 1,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (the one revision pin in execution.test.tsx). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
     }
   ]
 }
