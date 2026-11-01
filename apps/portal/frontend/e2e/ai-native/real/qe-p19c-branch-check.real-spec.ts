@@ -279,7 +279,14 @@ test("QE-P19C-branch-check: from a registered version: Send to full verification
   const offered = childCard.locator("[data-check-candidate]");
   await expect(offered.getByRole("button", { name: "Check candidate" })).toBeDisabled();
   const reason06 = ((await offered.locator("[data-reason]").first().textContent()) ?? "").trim();
-  assertions.push(`06 reads the record 03 made: ${on03.validation_id} PASS; Check candidate is closed on checked bytes, "${reason06}"`);
+  /* F35, the AI half: the closed row says what comes next from the row's own record, and the server's detail stays one click away. */
+  expect(reason06).toBe("Check candidate · already checked · PASS on these bytes · next: Register");
+  const detail06 = offered.locator("[data-reason-detail]");
+  await expect(detail06.locator("summary")).toHaveText("details");
+  await detail06.locator("summary").click();
+  await expect(detail06).toHaveAttribute("open", "");
+  await expect(detail06).toContainText(/already checked · \S+ on these bytes/);
+  assertions.push(`06 reads the record 03 made: ${on03.validation_id} PASS; Check candidate is closed on checked bytes, "${reason06}"; details open on "${((await detail06.textContent()) ?? "").replace(/\s+/g, " ").trim()}"`);
 
   /* The same exact body under a new key, API only: the server replays the one record whoever asks. */
   const replay = await context.request.post(`${API}/authoring/validations`, { headers: { Origin: ORIGIN, "x-portal-csrf": await csrf(context) }, data: { ...shape03, idempotency_key: `p19c-replay-${NONCE}` } });

@@ -7,14 +7,21 @@
  *
  * The AI Native flag of the cell is recorded in the receipt; the OFF / ON
  * comparison runs this same spec once per cell configuration.
+ *
+ * S12-P29H (F57, the refusal half): after the manual path, the OFF pass opens
+ * the module itself and reads the sentence its screen draws. That page's read
+ * is the only AI Native request of the pass, past the check that the manual
+ * path made none. The sidebar half of F57 stays open (B4).
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { ORIGIN, csrf, observe, signedIn, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const DELTA = { alpha: "delta-rsi-polynomial-alpha", version: "av_delta_rsi_polynomial_alpha_1_0_0" };
 const RUN_ID = /\/research\/quantbt\/runs\/(rrun_[0-9a-f]{32})\/progress/;
 const AI_NATIVE_FLAG = process.env.AI_NATIVE_CELL_FLAG ?? "ON";
+/** `AI_NATIVE_COPY.moduleOff`, the sentence of `AI_NATIVE_NOT_ENABLED`. */
+const MODULE_OFF = "AI Native is switched off on this server. Your workspace and access are not the cause; an operator has to turn it on.";
 
 test.setTimeout(30 * 60_000);
 
@@ -130,11 +137,26 @@ test("QE-J01: Delta baseline from Research New Run → COMPLETED → Evidence Hu
   expect(aiNativeCalls).toEqual([]);
   assertions.push("no AI Native request was made on the manual path");
 
+  if (AI_NATIVE_FLAG === "OFF") {
+    const probe = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === "/api/v1/quantbt/ai-native/sessions", { timeout: 60_000 });
+    await page.goto(ROOT);
+    const refused = await probe;
+    const refusedBody = (await refused.json()) as { error?: { code?: string } };
+    expect([refused.status(), refusedBody.error?.code]).toEqual([404, "AI_NATIVE_NOT_ENABLED"]);
+    const sentence = page.locator(".an-root [data-research-notice] [data-notice-sentence]");
+    await expect(sentence).toContainText(MODULE_OFF, { timeout: 60_000 });
+    await expect(sentence).toHaveAttribute("title", /^AI_NATIVE_NOT_ENABLED · /);
+    await expect(page.locator("main")).not.toContainText("your current workspace");
+    await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
+    assertions.push(`module opened with the flag off (${ROOT}): the page's GET sessions answers 404 AI_NATIVE_NOT_ENABLED, the screen reads "${MODULE_OFF}", no workspace blamed, no composer`);
+  }
+
   writeReceipt({
     test_id: `QE-J01-manual-delta-ai-native-${AI_NATIVE_FLAG}`,
     actors: ["cell-admin"],
     persistence_assertion_refs: ["Run Progress re-read by GET /research/runs/{id}/progress until COMPLETED", "Evidence Hub and Report opened by URL after completion read the persisted run (GET /quantbt/runs/{id}/evidence, /report)"],
-    expected_source_refs: ["GET /quantbt/runs/{id}/evidence (each Hub tile's exact value)", "GET /quantbt/runs/{id}/report (headline values)", "GET /research/runs/{id}/progress (profile and alpha binding)"], mapped_requirement_ids: ["QE-J01", "QE-T001", "QE-T002"],
+    expected_source_refs: ["GET /quantbt/runs/{id}/evidence (each Hub tile's exact value)", "GET /quantbt/runs/{id}/report (headline values)", "GET /research/runs/{id}/progress (profile and alpha binding)",
+      ...(AI_NATIVE_FLAG === "OFF" ? ["the page's own GET /api/v1/quantbt/ai-native/sessions (404 AI_NATIVE_NOT_ENABLED)"] : [])], mapped_requirement_ids: ["QE-J01", "QE-T001", "QE-T002", ...(AI_NATIVE_FLAG === "OFF" ? ["F57"] : [])],
     lane: "BROWSER_QUANTBT_REAL", status: "PASS", actor_roles: ["ADMIN"], provider_mode: "OFF",
     assertions, network: network.entries, canonical_run_refs: [runId],
   });

@@ -5,6 +5,9 @@
  * Before an approval the row is disabled with its reason. After the approval (and once the first node's run has left the heavy slot) the row
  * dispatches exactly one node: 202, 04 Verify on that experiment, counts equal to the server's, kept after a reload.
  *
+ * S12-P29H (F34): a head nobody approved is not an expired one. The rows, the words on 05 and route 12 are pinned on that state, and a revoke of an approval
+ * id the reader cannot hold is the same neutral 404 whether the id exists or not.
+ *
  * Setup through the API (not under test): the registered version, the batch plan, the approval, the pins.
  */
 import { readFileSync } from "node:fs";
@@ -112,7 +115,9 @@ test("QE-P19D-read-batch: Run this batch on 05 is the server's dispatch_remainin
   await patchContext(context, sessionId, { pin: [{ ref_kind: "EXPERIMENT", ref: experimentId }, { ref_kind: "ALPHA", ref: ALPHA_ID }] });
   assertions.push(`setup (API, not under test): ${ALPHA_ID} registered as ${source.alpha_version_id}; 2-node batch ${experimentId} compiled READY_TO_APPROVE; pins`);
 
-  const snapshotRow = async () => ((await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).available_actions as { action_id: string; enabled: boolean; reason_code: string; target_ref: string | null }[]).find((row) => row.action_id === "experiments.dispatch_remaining")!;
+  type Row = { action_id: string; enabled: boolean; reason_code: string; reason_detail?: string | null; target_ref: string | null };
+  const snapshotRows = async () => (await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).available_actions as Row[];
+  const snapshotRow = async () => (await snapshotRows()).find((row) => row.action_id === "experiments.dispatch_remaining")!;
 
   /* 1 · Not approved: the row says why. */
   await page.goto(`${ROOT}/read-results/${sessionId}`);
@@ -127,10 +132,41 @@ test("QE-P19D-read-batch: Run this batch on 05 is the server's dispatch_remainin
   expect(reason.length).toBeGreaterThan(0);
   assertions.push(`before the approval the snapshot row is disabled (${blocked.reason_code}); Run this batch disabled, "${reason}"`);
 
+  /* F34: never approved reads as that, on the row and on 05; the three rows are read from the same snapshot. Route 12 and the revoke below are API, not a screen step. */
+  expect([blocked.reason_code, blocked.reason_detail]).toEqual(["AI_NATIVE_REASON_NOT_IN_PHASE", "not approved yet"]);
+  expect(reason).toBe("Run this batch · not approved yet");
+  expect(JSON.stringify(blocked)).not.toContain("APPROVAL_EXPIRED");
+  expect(await page.content(), "the DOM of 05, attributes included").not.toContain("APPROVAL_EXPIRED");
+  const rowsBefore = await snapshotRows();
+  const before = (id: string) => rowsBefore.find((row) => row.action_id === id);
+  expect([before("experiments.start_continuation")?.enabled, before("experiments.start_continuation")?.reason_code, before("experiments.start_continuation")?.reason_detail])
+    .toEqual([false, "AI_NATIVE_REASON_NOT_IN_PHASE", "not approved yet"]);
+  /* No approval, so no command: the row stops at its first gate and never reaches the approval axis. */
+  expect([before("commands.retry_dispatch")?.enabled, before("commands.retry_dispatch")?.reason_code, before("commands.retry_dispatch")?.reason_detail ?? null])
+    .toEqual([false, "AI_NATIVE_REASON_NO_COMMAND", null]);
+  expect(rowsBefore.filter((row) => row.reason_code === "AI_NATIVE_REASON_APPROVAL_EXPIRED").map((row) => row.action_id), "no row of a never-approved head reads expired").toEqual([]);
+  const refusedDispatch = await context.request.post(`${API}/experiments/${experimentId}/dispatch`, { headers: await headers(context), data: { plan_revision_id: plan.plan_revision_id, idempotency_key: `p19d-none-${NONCE}` } });
+  const refusedBody = await refusedDispatch.json();
+  expect([refusedDispatch.status(), refusedBody.error?.code], JSON.stringify(refusedBody).slice(0, 300)).toEqual([409, "NOTHING_TO_DISPATCH"]);
+  expect((await getJson(context, `${API}/experiments/${experimentId}`)).commands, "route 12 wrote nothing").toEqual([]);
+  assertions.push(`never approved: GET snapshot experiments.dispatch_remaining and experiments.start_continuation read AI_NATIVE_REASON_NOT_IN_PHASE "not approved yet", commands.retry_dispatch AI_NATIVE_REASON_NO_COMMAND (no command to retry); no row reads APPROVAL_EXPIRED and neither does the DOM of 05; API only: POST experiments/{id}/dispatch answers 409 NOTHING_TO_DISPATCH, GET experiments/{id} holds no command`);
+
   /* 2 · Approved (setup), first node admitted by the approval or waiting; the row opens once nothing is in flight. */
   const approval = await postJson(context, `/experiments/${experimentId}/approvals`, { plan_revision_id: plan.plan_revision_id, execution_manifest_digest: plan.execution_manifest_digest,
     node_ids: plan.nodes.map((node: { node_id: string }) => node.node_id), consent: CONSENT, idempotency_key: `p19d-approve-${NONCE}` });
   assertions.push(`setup (API): batch approved ${JSON.stringify(approval).slice(0, 120)}`);
+
+  /* F34, neutrality (DX-P29B-2): an id nobody holds and this approval read from another workspace answer alike. API, not a screen step; both are refused, nothing moves. */
+  const approvalId = approval.approval.approval_id as string;
+  const unknownRevoke = await context.request.post(`${API}/approvals/apv_${"a".repeat(20)}/revoke`, { headers: await headers(context), data: { idempotency_key: `p19d-unknown-${NONCE}` } });
+  const outsider = await signedIn(browser, "cell-outsider");
+  const foreignRevoke = await outsider.request.post(`${API}/approvals/${approvalId}/revoke`, { headers: await headers(outsider), data: { idempotency_key: `p19d-foreign-${NONCE}` } });
+  const [unknownBody, foreignBody] = [await unknownRevoke.json(), await foreignRevoke.json()];
+  await outsider.close();
+  expect([unknownRevoke.status(), unknownBody.error?.code], JSON.stringify(unknownBody).slice(0, 300)).toEqual([404, "APPROVAL_NOT_READABLE"]);
+  expect([foreignRevoke.status(), foreignBody.error?.code], JSON.stringify(foreignBody).slice(0, 300)).toEqual([404, "APPROVAL_NOT_READABLE"]);
+  expect(foreignBody.error?.message, "the two refusals carry the same words").toBe(unknownBody.error?.message);
+  assertions.push(`API only: POST approvals/{id}/revoke of an id nobody holds and, as cell-outsider, of ${approvalId}: both 404 APPROVAL_NOT_READABLE with the same message`);
   await expect.poll(async () => (await snapshotRow()).enabled, { timeout: 20 * 60_000, intervals: [5_000] }).toBe(true);
   const open = await snapshotRow();
   expect(open.target_ref).toBe(plan.plan_revision_id);

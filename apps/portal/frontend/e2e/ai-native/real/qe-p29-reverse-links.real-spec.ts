@@ -60,8 +60,15 @@ async function send(page: Page, text: string) {
 
 /** An imported alpha's completed run, as QE-J08 finds one. */
 async function aRun(context: BrowserContext): Promise<{ runId: string; alphaId: string }> {
-  const listed = await getJson<{ items: Row[] }>(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&status=COMPLETED&limit=50`);
-  const run = listed.items.find((item) => item.binding?.alpha_id?.startsWith("qe-j0") && item.binding.alpha_version_id);
+  let run: Row | undefined;
+  let cursor: string | null = null;
+  /* Later specs push the journeys' runs off the first page. */
+  for (let page = 0; page < 6 && !run; page += 1) {
+    const listed: { items: Row[]; page?: { next_cursor?: string | null } } = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&status=COMPLETED&limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    run = listed.items.find((item) => item.binding?.alpha_id?.startsWith("qe-j0") && item.binding.alpha_version_id);
+    cursor = listed.page?.next_cursor ?? null;
+    if (!cursor) break;
+  }
   expect(run, "an imported qe-j0* run with a registered version in the admin workspace").toBeTruthy();
   return { runId: run!.run_id, alphaId: run!.binding!.alpha_id! };
 }
@@ -231,15 +238,20 @@ test("QE-P29-alpha-links: Lineage and Alpha Import open 06 cold with the alpha's
   /* R3, Alpha Import. */
   const importPath = `/research/quantbt/alpha-import?alpha=${encodeURIComponent(alphaId)}`;
   await page.goto(importPath);
-  const row = page.locator(`[data-registry-entry='${versionId}']`);
-  await expect(row).toBeVisible({ timeout: 60_000 });
-  await row.locator("a[data-action='registry-next-version']").click();
+  /* The registered versions are on the screen's third step; it opens on Source, also with `?alpha=`. */
+  const atRegister = async () => {
+    await page.locator("[data-step-marker='3']").click();
+    await expect(page.locator(`[data-registry-entry='${versionId}']`)).toBeVisible({ timeout: 60_000 });
+  };
+  await atRegister();
+  await page.locator(`[data-registry-entry='${versionId}'] a[data-action='registry-next-version']`).click();
   await at06();
   await expect(returnLink(page)).toContainText("Back to Alpha Import", { timeout: 60_000 });
   await returnLink(page).click();
   await page.waitForURL((url) => url.pathname === "/research/quantbt/alpha-import" && url.searchParams.get("alpha") === alphaId, { timeout: 60_000 });
-  await expect(page.locator(`[data-registry-entry='${versionId}']`)).toBeVisible({ timeout: 60_000 });
-  assertions.push(`Alpha Import row ${versionId} → next version → 06 cold with the same alpha selected; "Back to Alpha Import" → the import of ${alphaId}, the row drawn`);
+  await expect(page.locator("[data-step-marker='1']")).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
+  await atRegister();
+  assertions.push(`Alpha Import step Register, row ${versionId} → next version → 06 cold with the same alpha selected; "Back to Alpha Import" → the import of ${alphaId} on step Source, as the screen opens; step Register draws the row`);
 
   /* R4, Compare. */
   const compare = `/research/quantbt/alphas/${alphaId}/compare`;
@@ -250,6 +262,9 @@ test("QE-P29-alpha-links: Lineage and Alpha Import open 06 cold with the alpha's
     await expect(page.locator("[data-panel='meta'] [data-alpha-id]")).toHaveText(alphaId, { timeout: 60_000 });
   };
   await atCompare();
+  /* Read on both sides of the card's own read: a durable batch of this alpha can still be starting runs. */
+  const alphaRunsNow = async () => (await getJson<{ items: Row[] }>(context, `/api/v1/quantbt/runs?alpha=${encodeURIComponent(alphaId)}&limit=50`)).items;
+  const runsBefore = await alphaRunsNow();
   await page.locator("a[data-action='open-read-results']").click();
   await page.waitForURL((url) => url.pathname === `${ROOT}/read-results`, { timeout: 60_000 });
   await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible({ timeout: 60_000 });
@@ -257,13 +272,13 @@ test("QE-P29-alpha-links: Lineage and Alpha Import open 06 cold with the alpha's
   await expect(returnLink(page)).toContainText("Back to Compare", { timeout: 60_000 });
   await expect(page.locator(`[data-run-scope='${alphaId}']`)).toHaveText(`alpha ${alphaId} · not pinned`, { timeout: 60_000 });
   await expect(page.locator(".an-identity-head")).toHaveText(`${alphaId} · not pinned`, { timeout: 60_000 });
-  const alphaRuns: { items: Row[] } = await getJson(context, `/api/v1/quantbt/runs?alpha=${encodeURIComponent(alphaId)}&limit=50`);
-  expect(alphaRuns.items.length, "the alpha aSource picked has runs").toBeGreaterThan(0);
-  expect(alphaRuns.items.map((row) => row.binding?.alpha_id), "the server's filter").toEqual(alphaRuns.items.map(() => alphaId));
-  await expect(page.locator(`[data-choose-run] [data-run-row='${alphaRuns.items[0].run_id}']`)).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-choose-run] [data-run-row]").first()).toBeVisible({ timeout: 60_000 });
   const drawn = await page.locator("[data-choose-run] [data-run-row]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-run-row")));
+  const runsAfter = await alphaRunsNow();
+  expect(runsAfter.length, "the alpha aSource picked has runs").toBeGreaterThan(0);
+  expect(runsAfter.map((row) => row.binding?.alpha_id), "the server's filter").toEqual(runsAfter.map(() => alphaId));
   expect(drawn.length, "rows read from the page").toBeGreaterThan(0);
-  expect(drawn, "Choose run lists that alpha's runs, in the server's order").toEqual(alphaRuns.items.slice(0, 20).map((row) => row.run_id));
+  expect([runsBefore, runsAfter].map((runs) => runs.slice(0, 20).map((row) => row.run_id)), "Choose run lists that alpha's runs, in the server's order").toContainEqual(drawn);
   assertions.push(`Compare of ${alphaId} → 05 Read Results → 05 cold, evidence UNBOUND, ${alphaId} named and not pinned, Choose run ${drawn.length} row(s) as GET runs?alpha= lists them; return link "Back to Compare"`);
   await page.goBack();
   await atCompare();
@@ -292,7 +307,7 @@ test("QE-P29-alpha-links: Lineage and Alpha Import open 06 cold with the alpha's
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: ["each destination is a fresh read of the server's screen, not a state the link carried"],
     expected_source_refs: [`GET ${API}/authoring/sources?alpha_id= (the registered versions)`, "GET /api/v1/quantbt/runs?alpha= (the alpha's runs)", "data-alpha of Lineage and Compare", "the Compare meta line"],
-    limitation: "06 and 05 open cold: the entry's `ref` is a session id and these screens hold an alpha. The alpha is a selection, not a bind: on 06 the picker marks it and a click creates the draft; on 05 it scopes Choose run and stays unpinned, and the first Send does not carry it. `Back to Compare` drops a pair; browser Back keeps it. The workspace scope of a `?workspace_id=` address is not carried",
+    limitation: "06 and 05 open cold: the entry's `ref` is a session id and these screens hold an alpha. The alpha is a selection, not a bind: on 06 the picker marks it and a click creates the draft; on 05 it scopes Choose run and stays unpinned, and the first Send does not carry it. `Back to Compare` drops a pair; browser Back keeps it. `Back to Alpha Import` lands on step Source, not on step Register where the link was: the step is local state of the screen. The workspace scope of a `?workspace_id=` address is not carried",
   });
   await context.close();
 });
