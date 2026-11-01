@@ -241,16 +241,17 @@ export function WorkspaceProvider({
      the first read of a fresh session is joined instead, so its pre-write answer (e.g. "no draft yet") would stand until the next
      invalidation. Wait for that read, then read again. */
   const refetchSnapshot = useCallback(async () => {
+    if (sessionId === null) return; // S12-P29H: `refetch` ignores `enabled`; a cold view has no session to read (was: GET sessions/null/snapshot, 400)
     const state = client.getQueryState(snapshotKey);
     if (state?.fetchStatus === "fetching" && state.data === undefined) await snapshotQuery.refetch();
     return snapshotQuery.refetch();
-  }, [client, snapshotKey, snapshotQuery]);
+  }, [client, sessionId, snapshotKey, snapshotQuery]);
   const [conflictReloads, setConflictReloads] = useState(0);
   const reloadAfterConflict = useCallback(() => {
     setConflict(null);
     setConflictReloads((count) => count + 1);
-    void snapshotQuery.refetch();
-  }, [snapshotQuery]);
+    if (sessionId !== null) void snapshotQuery.refetch(); // S12-P29H
+  }, [sessionId, snapshotQuery]);
 
   const value: WorkspaceValue = {
     actor,

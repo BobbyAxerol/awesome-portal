@@ -309,6 +309,16 @@ export function ConversationProvider({
 
   const refetchRef = useRef(workspace.refetchSnapshot);
   refetchRef.current = workspace.refetchSnapshot;
+  /* S12-P29H: the first Send's receipt can come before the render that carries the new session, and a cold view reads nothing. Set in an effect, not
+     in the render: `refetch` reads the query's options, and those move in the WorkspaceProvider's effect of that same commit. */
+  const sessionSettled = useRef(sessionId !== null);
+  const onSessionSettled = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    sessionSettled.current = sessionId !== null;
+    if (sessionId === null) return;
+    onSessionSettled.current?.();
+    onSessionSettled.current = null;
+  }, [sessionId]);
 
   /* A new session (not the one this store just created) starts from nothing. */
   useEffect(() => {
@@ -443,14 +453,23 @@ export function ConversationProvider({
     if (sendOffered) setSendRefusal((current) => (current?.code === "AI_NATIVE_TASK_BUSY" ? null : current));
   }, [sendOffered, snapshotReadAt]); // S12-P29: every answer counts; a view that already offered Send sees no change in `sendOffered`
 
-  /* S12-P29: a read after a receipt, bounded. It never throws: the receipt stands whatever this read does. */
-  const readBounded = useCallback(async () => {
+  /* S12-P29: a read after a receipt, bounded. It never throws: the receipt stands whatever this read does. S12-P29H: `afterArrival`, a Send that
+     created the session waits for that session's render first; without it the cold view's no-op would free Send with nothing read. */
+  const readBounded = useCallback(async (afterArrival = false) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const bound = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, READ_AFTER_RECEIPT.boundMs);
     });
+    const read = async () => {
+      if (afterArrival && !sessionSettled.current) {
+        await new Promise<void>((resolve) => {
+          onSessionSettled.current = resolve;
+        });
+      }
+      await refetchRef.current();
+    };
     try {
-      await Promise.race([Promise.resolve(refetchRef.current()).catch(() => undefined), bound]);
+      await Promise.race([read().catch(() => undefined), bound]);
     } finally {
       clearTimeout(timer);
     }
@@ -513,7 +532,7 @@ export function ConversationProvider({
             setDraftState("");
             setAttachments([]); // S12-P4A: attached refs belong to the message the server accepted
           }
-          await readBounded(); // S12-P29A (F26): `sending` until a read after the receipt answers; was: only on `applied: false`
+          await readBounded(sessionId === null); // S12-P29A (F26): `sending` until a read after the receipt answers; was: only on `applied: false`
           return true;
         }
         setProjection((current) => dropLocalTurn(current, clientMessageId));

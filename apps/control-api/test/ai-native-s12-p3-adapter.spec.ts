@@ -274,6 +274,13 @@ describe("S12 P3 · the scenario library (A2 §12.2)", () => {
     }
   });
 
+  it("read_more: a directive's query= reaches research.search_lexical; with no argument the call is the scripted default (S12-P29H)", async () => {
+    const search = async (text: string) => (await drive("read_more", text)).filter((item): item is BridgeEvent => typeof item === "object" && item !== null && "schema_version" in item)
+      .flatMap((event) => (event.type === "tool.call.completed" && event.payload.name === "research.search_lexical" ? [event.payload.arguments] : []));
+    expect(await search("scenario:read_more query=rsi")).toEqual([{ query: "rsi", limit: 5 }]);
+    expect(await search("scenario:read_more")).toEqual([{ query: "delta", limit: 5 }]);
+  });
+
   it("selection: directive, then the server-composed review text, then general; an unknown name falls back to general", async () => {
     const select = async (text: string) => {
       const adapter = createScriptedTestAdapter(() => ({ materialize: async () => materialization(text) }));

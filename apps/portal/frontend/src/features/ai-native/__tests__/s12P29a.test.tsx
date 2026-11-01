@@ -6,6 +6,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,7 +17,7 @@ import { AI_NATIVE_START, sessionPath } from "../routes";
 import { CheckCandidateRow } from "../screens/CheckCandidate";
 import { reasonText } from "../state/axes";
 import { ConversationProvider, READ_AFTER_RECEIPT, useConversation, type ConversationValue } from "../state/ConversationStore";
-import { WorkspaceProvider } from "../state/WorkspaceStore";
+import { useWorkspace, WorkspaceProvider, type WorkspaceValue } from "../state/WorkspaceStore";
 import { affordance, AGENT_TRN, json, listPage, session, SID, snapshot, TID } from "./fixtures";
 
 const API = "/api/v1/quantbt/ai-native";
@@ -116,6 +117,8 @@ function open(path = sessionPath(SID)) {
 
 const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
 const box = () => screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+const findAffordanceOf = (held: SessionSnapshot | null) => held?.available_actions.find((row) => row.action_id === "conversation.send") ?? null;
+const rejectedLine = { code: "AI_NATIVE_CONFLICT", message: "moved" } as WorkspaceValue["conflict"] as NonNullable<WorkspaceValue["conflict"]>;
 const reasonOf = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
 const invalidated = (sequence: number): AiNativeEvent =>
   ({ event_id: `evt_${sequence}`, session_id: SID, task_id: null, turn_id: null, attempt_id: null, sequence, type: "snapshot.invalidated", at_utc_ms: 1, schema_version: "ai_native.event.v1", payload: { snapshot_revision: sequence, reason_code: "TASK_STATE_CHANGED" } }) as unknown as AiNativeEvent;
@@ -337,6 +340,110 @@ describe("S12-P29A F26 · Send follows the server after a send", () => {
     await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0));
     await act(async () => undefined);
     expect(of("/snapshot")).toHaveLength(1);
+  });
+});
+
+describe("S12-P29H · a session-less view reads no snapshot; the first Send's read waits for the session's render", () => {
+  /** The route's session as a prop the test moves: on the cell the render that carries a created session can come after the POST's answer. */
+  function coldView() {
+    const held: { workspace: WorkspaceValue | null; conversation: ConversationValue | null; arrive: (id: string) => void } = { workspace: null, conversation: null, arrive: () => undefined };
+    const Capture = () => {
+      held.workspace = useWorkspace();
+      held.conversation = useConversation();
+      return null;
+    };
+    const Route_ = () => {
+      const [sessionId, setSessionId] = useState<string | null>(null);
+      held.arrive = setSessionId;
+      return (
+        <WorkspaceProvider actor="@probe" sessionId={sessionId}>
+          <ConversationProvider EventSourceImpl={FakeEventSource as unknown as typeof EventSource}>
+            <Capture />
+          </ConversationProvider>
+        </WorkspaceProvider>
+      );
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Route_ />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return { workspace: () => held.workspace as WorkspaceValue, conversation: () => held.conversation as ConversationValue, arrive: (id: string) => held.arrive(id) };
+  }
+  const nullReads = () => calls.filter((call) => call.url.includes("/sessions/null"));
+  const firstSend = async (view: ReturnType<typeof coldView>) => {
+    await act(async () => {
+      view.conversation().setDraft("first");
+    });
+    let sent: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      sent = view.conversation().send();
+    });
+    await waitFor(() => expect(of("/messages")).toHaveLength(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    return { sent };
+  };
+
+  it("refetchSnapshot and reloadAfterConflict send no GET on a cold view; Reload still clears the conflict and counts", async () => {
+    serve(makeWorld());
+    const view = coldView();
+    await act(async () => {
+      await view.workspace().refetchSnapshot();
+    });
+    await act(async () => {
+      view.workspace().reportConflict(rejectedLine);
+    });
+    expect(view.workspace().conflict).toBe(rejectedLine);
+    await act(async () => {
+      view.workspace().reloadAfterConflict();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(view.workspace().conflict).toBeNull();
+    expect(view.workspace().conflictReloads).toBe(1);
+    expect(of("/snapshot")).toEqual([]);
+    expect(view.workspace().snapshotRefusal).toBeNull();
+  });
+
+  it("the receipt comes before the session's render: no read of a null session, Send stays busy, the read of the new session starts after the render and frees it", async () => {
+    const world = makeWorld();
+    serve(world);
+    const view = coldView();
+    const { sent } = await firstSend(view);
+    expect(nullReads()).toEqual([]);
+    expect(of("/snapshot")).toEqual([]);
+    expect(view.conversation().sending).toBe(true);
+    world.hold = true;
+    await act(async () => {
+      view.arrive(SID);
+    });
+    await waitFor(() => expect(of(`/sessions/${SID}/snapshot`).length).toBeGreaterThan(0));
+    expect(view.conversation().sending).toBe(true);
+    world.hold = false;
+    await act(async () => {
+      world.holds.splice(0).forEach((release) => release());
+    });
+    expect(await sent).toBe(true);
+    await waitFor(() => expect(view.conversation().sending).toBe(false));
+    expect(findAffordanceOf(view.workspace().snapshot)?.reason_code).toBe("AI_NATIVE_REASON_TASK_BUSY");
+    expect(nullReads()).toEqual([]);
+  });
+
+  it("the session's render never comes: the composer frees at the bound, with no read sent", async () => {
+    READ_AFTER_RECEIPT.boundMs = 200;
+    serve(makeWorld());
+    const view = coldView();
+    const { sent } = await firstSend(view);
+    expect(view.conversation().sending).toBe(true);
+    await act(async () => {
+      expect(await sent).toBe(true);
+    });
+    await waitFor(() => expect(view.conversation().sending).toBe(false));
+    expect(of("/snapshot")).toEqual([]);
   });
 });
 
