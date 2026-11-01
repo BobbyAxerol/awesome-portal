@@ -609,6 +609,42 @@ describe("research.search_lexical · bounded per-workspace index (DX-71, HF-V11-
     expect(matchScore({ entry_key: "run:x", kind: "RUN", text: "alpha-demo rsi_l", source_operation: "researchRunLibraryListV1", ref_run_id: null, ref_alpha_id: null }, ["si"])).toBe(-1);
   });
 
+  it("F31: reaches the hyphen-separated parts of an id; whole-id and prefix matches keep working and stay ahead of a part-only match", async () => {
+    const id = "delta-rsi-polynomial-alpha";
+    const index = new AiNativeLexicalIndex(new AiNativeLexicalMemoryStore(), fakeSource([[RUN, id], [OTHER_RUN, "rsi_breakout"]]), MEMBER, new FakeClock());
+    const runs = async (query: string) => (await index.search({ actorUserId: "usr_a", workspaceId: "ws_a", nowUtcMs: NOW, query })).data.hits.map((hit) => hit.ref.run_id);
+    // A part, a prefix of a part, several parts in a row, any case, and the tokens of a two-word query.
+    for (const query of ["polynomial", "poly", "alpha", "RSI-poly", "rsi-polynomial-alpha", "delta rsi"]) expect(await runs(query), query).toEqual([RUN]);
+    // The whole id and a prefix of it, as before; "rsi" keeps its token-prefix hit first and adds the part hit.
+    for (const query of [id, "delta-r", "delta"]) expect(await runs(query), query).toEqual([RUN]);
+    expect(await runs("rsi")).toEqual([OTHER_RUN, RUN]);
+    // Only `-` opens a part: the middle of a part and the tail of an `_` word stay out.
+    for (const query of ["elta", "olynomial", "breakout"]) expect(await runs(query), query).toEqual([]);
+
+    const entry = (text: string) => ({ entry_key: "run:x", kind: "RUN" as const, text, source_operation: "researchRunLibraryListV1", ref_run_id: null, ref_alpha_id: null });
+    const score = (text: string, ...tokens: string[]) => matchScore(entry(text), tokens);
+    expect(score("rsi", "rsi")).toBeGreaterThan(score("rsi_breakout", "rsi"));
+    expect(score("rsi_breakout", "rsi")).toBeGreaterThan(score("delta-rsi-x", "rsi"));
+    expect(score("delta-rsi-x", "rsi")).toBeGreaterThan(score("delta-rsi2-x", "rsi"));
+    expect(score("delta-rsi2-x", "rsi")).toBeGreaterThanOrEqual(0);
+    // A word of the query that needs a part makes the whole entry part-only, whatever its other word matched.
+    expect(score("alpha_one rsi_two", "alpha", "rsi")).toBeGreaterThan(score("alpha delta-rsi", "alpha", "rsi"));
+  });
+
+  it("F31: the same bounds and receipt shape: part hits rank deterministically, at most 50, and a capped list says so", async () => {
+    const many = Array.from({ length: 60 }, (_, index): [string, string] => [`run_${String(index).padStart(2, "0")}`, `delta-rsi-${index}`]);
+    const search = (query: string, limit?: number) => new AiNativeLexicalIndex(new AiNativeLexicalMemoryStore(), fakeSource(many), MEMBER, new FakeClock())
+      .search({ actorUserId: "usr_a", workspaceId: "ws_a", nowUtcMs: NOW, query, ...(limit ? { limit } : {}) });
+    const capped = await search("rsi");
+    expect(capped.data.hits.map((hit) => hit.ref.run_id)).toEqual(many.slice(0, 50).map(([runId]) => runId));
+    expect(capped.data.matched).toBe(60);
+    expect(capped.receipt).toMatchObject({ group: "lexical_discovery", complete: false, row_count: 50, absence: { code: "LEXICAL_HITS_CAPPED" } });
+    expect((await search("rsi")).data.hits).toEqual(capped.data.hits);
+    expect((await search("rsi", 5)).data.hits).toEqual(capped.data.hits.slice(0, 5));
+    expect(Object.keys(capped.data).sort()).toEqual(["build", "hits", "matched", "stale"]);
+    expect(Object.keys(capped.data.hits[0]!).sort()).toEqual(["entry_key", "kind", "ref", "source_operation", "text"]);
+  });
+
   it("rebuilds when the source fingerprint moves (at most once a minute) and says STALE in between", async () => {
     const store = new AiNativeLexicalMemoryStore();
     const revision = { value: 1 };

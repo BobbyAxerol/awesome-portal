@@ -4,8 +4,9 @@
  * name — run ids and display labels, alpha ids and names, alpha version
  * ids, optimization modes and strategy ids, reason codes, and parameter
  * names seen in read receipts — searched by case-insensitive token/prefix
- * match. It is never semantic, never embeds text and never reads a source
- * that is not on the allowlist below.
+ * match, where a token also starts after each `-` of an id (F31). It is never
+ * semantic, never embeds text and never reads a source that is not on the
+ * allowlist below.
  *
  * Sources (allowlist): REAL `ResearchRunLibraryService.list` pages of the
  * session's workspace (`researchRunLibraryListV1`, at most 100 pages of 50
@@ -568,15 +569,29 @@ export function normaliseQuery(query: string): string[] {
   return [...new Set(tokensOf(query).filter((token) => token.length >= 2).map((token) => token.slice(0, 64)))].slice(0, 8);
 }
 
-/** Token/prefix match: every query token is a prefix of some token of the entry. Returns the exact-token count, or -1. */
+/**
+ * Token/prefix match: every query token is a prefix of some token of the entry,
+ * or (F31) starts right after a `-` inside one, so `rsi` and `rsi-poly` reach
+ * `delta-rsi-polynomial-alpha`. Returns a rank, or -1. An entry every query token
+ * reaches at a token start ranks by its exact-token count, ahead of any entry
+ * that needs a part (ranked by its exact tokens and parts): the hits and the order
+ * of the token match stay the head of the list, and part-only hits follow them.
+ */
 export function matchScore(entry: LexicalEntry, queryTokens: readonly string[]): number {
   const entryTokens = tokensOf(entry.text);
+  const parts = entryTokens.flatMap((token) => token.split("-"));
   let exact = 0;
+  let exactParts = 0;
+  let needsPart = false;
   for (const token of queryTokens) {
-    if (!entryTokens.some((candidate) => candidate.startsWith(token))) return -1;
+    if (!entryTokens.some((candidate) => candidate.startsWith(token))) {
+      if (!entryTokens.some((candidate) => candidate.includes(`-${token}`))) return -1;
+      needsPart = true;
+    }
     if (entryTokens.includes(token)) exact += 1;
+    else if (parts.includes(token)) exactParts += 1;
   }
-  return exact;
+  return needsPart ? exact + exactParts : queryTokens.length + 1 + exact;
 }
 
 @Injectable()

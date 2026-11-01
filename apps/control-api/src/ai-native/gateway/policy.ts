@@ -293,7 +293,7 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     effect_class: "READ_AUTHORIZED",
     arguments: SearchLexicalArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.search_lexical.args.v1",
-    request_summary: "Search identifiers of this workspace by token prefix (at most 50 hits); not a semantic search",
+    request_summary: "Search identifiers of this workspace by token prefix, the parts of a hyphenated id included (at most 50 hits); not a semantic search",
   },
   // S3-B1 (ANX-03, DX-91…DX-97): market context reads and bounded analyses; executors in analysis/analysis.tools.ts.
   {

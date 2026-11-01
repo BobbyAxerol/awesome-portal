@@ -572,6 +572,23 @@ describe("S6-B2 · controls (route 13, DX-178) and revoke (route 14, DX-179)", (
     expect(e.memory.state.revocations).toHaveLength(0);
   });
 
+  it("P29: replay_skipped names why past the expiry too: a revocation that came first reads APPROVAL_REVOKED, a pause alone reads APPROVAL_EXPIRED", async () => {
+    for (const variant of ["REVOKE", "PAUSE"] as const) {
+      const w = world();
+      w.authority.script({ claim: "FAIL" });
+      const { experimentId, first, receipt } = await approvedBatch(w);
+      expect(latest(w, first).state).toBe("OUTCOME_UNKNOWN");
+      if (variant === "PAUSE") await w.proc.controls.control(actor, experimentId, { control: "PAUSE_DISPATCH", expected_control_seq: 0, idempotency_key: key() });
+      else await w.proc.revocations.revoke(actor, receipt.approval.approval_id, { idempotency_key: key() });
+      w.clock.t = receipt.approval.expires_at_utc_ms + 1;
+      const creates = w.authority.creates().length;
+      await w.proc.commands.reconcile(req(), actor, first, { expected_command_seq: seqOf(w, first), idempotency_key: key() }, "req-rec");
+      expect(w.memory.state.reconciles.at(-1)!.upstream_refs, variant).toMatchObject({ replay_skipped: variant === "REVOKE" ? "APPROVAL_REVOKED" : "APPROVAL_EXPIRED" });
+      expect(w.authority.creates()).toHaveLength(creates);
+      expect(latest(w, first).state).toBe("OUTCOME_UNKNOWN");
+    }
+  });
+
   it("the reconcile replay is refused while paused or revoked (an OUTCOME_UNKNOWN stays, Open Run Library); retry dispatch too", async () => {
     for (const variant of ["PAUSE", "REVOKE"] as const) {
       const w = world();
@@ -793,6 +810,50 @@ describe("S6-B2-F1 · approve while paused (DX-S6-B2-10) and leased READY comman
       head: { plan_revision_id: "pl_aaaaaaaaaaaaaaaaaaaa", compilation_status: "READY_TO_APPROVE" }, approval: "VALID", approvalId: "apv_aaaaaaaaaaaaaaaaaaaa",
       approvedByReader: true, paused: true, candidates: 4, dispatchable: 4, inFlight: false, runBudget: { reserved: 4, charged: 0, limit: 8 }, selectedCommand: null });
     expect(batch.find((row) => row.action_id === "experiments.dispatch_remaining")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_DISPATCH_PAUSED" });
+  });
+
+  it("F34: a head that was never approved reads not approved yet, never APPROVAL_EXPIRED; EXPIRED and REVOKED keep their own reasons", () => {
+    const batch = (approval: "NONE" | "EXPIRED" | "REVOKED") => batchAffordances({ contextRevision: 1, dispatchEnabled: true, cancelEnabled: false, runtime: "REAL", experimentId: "xpt_aaaaaaaaaaaaaaaaaaaa",
+      head: { plan_revision_id: "pl_aaaaaaaaaaaaaaaaaaaa", compilation_status: "READY_TO_APPROVE" }, approval, approvalId: approval === "NONE" ? null : "apv_aaaaaaaaaaaaaaaaaaaa",
+      approvedByReader: approval !== "NONE", paused: false, candidates: 4, dispatchable: 4, inFlight: false, runBudget: { reserved: 0, charged: 0, limit: 8 }, selectedCommand: null,
+      continuation: { state: "NONE", reason_code: null, seq: 0, approval_id: null } });
+    for (const id of ["experiments.dispatch_remaining", "experiments.start_continuation"]) {
+      expect(batch("NONE").find((row) => row.action_id === id), id).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "not approved yet" });
+      expect(batch("EXPIRED").find((row) => row.action_id === id), id).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_EXPIRED" });
+      expect(batch("REVOKED").find((row) => row.action_id === id), id).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED" });
+    }
+    const retry = (approval: "NONE" | "EXPIRED") => experimentAffordances({ contextRevision: 1, dispatchEnabled: true, missingFlags: [], allowance: { used: 0, limit: 3 }, experimentId: "xpt_aaaaaaaaaaaaaaaaaaaa",
+      plan: { plan_revision_id: "pl_aaaaaaaaaaaaaaaaaaaa", compilation_status: "READY_TO_APPROVE", missing: 0, refusals: 0, superseded: false }, approval,
+      command: { command_id: "cmd_aaaaaaaaaaaaaaaaaaaa", state: "READY", lease_live: false, retry_after_passed: true, run_id: null } } as never).find((row) => row.action_id === "commands.retry_dispatch");
+    expect(retry("NONE")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "not approved yet" });
+    expect(retry("EXPIRED")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_EXPIRED" });
+  });
+
+  it("P29: each approval state reads its own reason on the approve and retry rows; the detail keeps naming the state", () => {
+    const rows = (approval: "NONE" | "EXPIRED" | "REVOKED") => experimentAffordances({ contextRevision: 1, dispatchEnabled: true, missingFlags: [], allowance: { used: 0, limit: 3 }, experimentId: "xpt_aaaaaaaaaaaaaaaaaaaa",
+      plan: { plan_revision_id: "pl_aaaaaaaaaaaaaaaaaaaa", compilation_status: "READY_TO_APPROVE", missing: 0, refusals: 0, superseded: false }, approval,
+      command: { command_id: "cmd_aaaaaaaaaaaaaaaaaaaa", state: "WAITING_RESOURCE", lease_live: false, retry_after_passed: true, run_id: null } } as never);
+    const row = (approval: "NONE" | "EXPIRED" | "REVOKED", id: string) => rows(approval).find((item) => item.action_id === id);
+    expect(row("REVOKED", "experiments.approve")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", reason_detail: "approval REVOKED · recompile to approve again" });
+    expect(row("REVOKED", "commands.retry_dispatch")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", reason_detail: "approval REVOKED" });
+    expect(row("EXPIRED", "experiments.approve")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_EXPIRED", reason_detail: "approval EXPIRED · recompile to approve again" });
+    expect(row("EXPIRED", "commands.retry_dispatch")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_EXPIRED", reason_detail: "approval EXPIRED" });
+    expect(row("NONE", "experiments.approve")).toMatchObject({ enabled: true, reason_code: "AI_NATIVE_REASON_NONE" });
+    expect(row("NONE", "commands.retry_dispatch")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "not approved yet" });
+  });
+
+  it("F34: the routes agree and stay neutral: no approval is 409 NOTHING_TO_DISPATCH, an id nobody holds and another workspace's id answer the same 404", async () => {
+    const w = world();
+    const never = await readyBatch(w);
+    const route = await rejection(runRest(w, never.experimentId, never.plan.plan_revision_id));
+    expect([route.code, route.status]).toEqual(["NOTHING_TO_DISPATCH", 409]);
+    const { receipt } = await approvedBatch(w);
+    w.memory.addMember("ws_batch_outside", USER);
+    const body = (error: AiNativeError) => [error.code, error.status, error.message];
+    const missing = await rejection(w.proc.revocations.revoke(actor, "apv_aaaaaaaaaaaaaaaaaaaa", { idempotency_key: key() }));
+    const foreign = await rejection(w.proc.revocations.revoke({ ...actor, workspaceId: "ws_batch_outside" }, receipt.approval.approval_id, { idempotency_key: key() }));
+    expect(body(foreign)).toEqual(body(missing));
+    expect(missing.code).toBe("APPROVAL_NOT_READABLE");
   });
 
   it("BR-79: two experiments of one actor interleaved past the old pacing window → exactly one dispatches; the other waits READY (PACING_RUN_ACTIVE)", async () => {

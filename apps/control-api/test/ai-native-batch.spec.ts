@@ -42,6 +42,7 @@ import { deriveBatchNodes, windowSpanMs } from "../src/ai-native/experiments/bat
 import { countsOfNodes, experimentTaskState } from "../src/ai-native/experiments/batch.logic";
 import type { ReuseVerificationResult } from "../src/ai-native/experiments/compile.service";
 import type { CompileFacts } from "../src/ai-native/experiments/compiler";
+import { AiNativeApprovalRevokeService } from "../src/ai-native/experiments/dispatch/revoke.service";
 import { AiNativeExperimentAxis, batchAffordances, cancelAffordance, withTerminalRun } from "../src/ai-native/experiments/experiments.axis";
 import * as x from "../src/ai-native/experiments/experiments.contract";
 import { experimentsErrorDetails } from "../src/ai-native/experiments/experiments.errors";
@@ -793,6 +794,33 @@ describe("S6-B1 · snapshot selection and affordances (DX-184, DX-186)", () => {
     expect(reuse?.axes.run).toEqual({ run_id: RUN_A_W2, link_verified: true, link_kind: "REUSE" });
     expect(reuse?.axes.experiment).toMatchObject({ counts: { planned_nodes: 6, reused_nodes: 2, admitted_new_runs: 0, not_started_nodes: 4, skipped_nodes: 0 } });
     for (const action of reuse?.actions ?? []) expect(contract.AiNativeActionAffordanceSchema.safeParse(action).success, action.action_id).toBe(true);
+  });
+
+  it("F34: a batch head nobody approved reads approval NONE and not approved yet on the snapshot, never APPROVAL_EXPIRED", async () => {
+    const h = harness();
+    const session = sid("batchnever");
+    await readyBatch(h, session);
+    const read = await axisOf(h).read(USER, WS, session, 1);
+    expect(read!.axes.approval).toBe("NONE");
+    const rows = read!.actions.filter((action) => action.reason_code === "AI_NATIVE_REASON_APPROVAL_EXPIRED").map((action) => action.action_id);
+    expect(rows).toEqual([]);
+    const dispatch = read!.actions.find((action) => action.action_id === "experiments.dispatch_remaining");
+    expect(dispatch).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "not approved yet" });
+    expect(contract.AiNativeActionAffordanceSchema.safeParse(dispatch).success).toBe(true);
+  });
+
+  it("P29: a revoked batch approval reads REVOKED on every row of the snapshot, none of them APPROVAL_EXPIRED", async () => {
+    const h = harness();
+    const session = sid("batchrevoked");
+    const { xpt, plan } = await readyBatch(h, session);
+    const { receipt } = await h.service.approve(user, actor, xpt.experiment_id, approveBody(plan), "req-rv1");
+    await new AiNativeApprovalRevokeService(h.store, h.clock).revoke(actor, receipt.approval.approval_id, { idempotency_key: key() });
+    const read = await axisOf(h).read(USER, WS, session, 1);
+    expect(read!.axes.approval).toBe("REVOKED");
+    expect(read!.actions.filter((action) => action.reason_code === "AI_NATIVE_REASON_APPROVAL_EXPIRED").map((action) => action.action_id)).toEqual([]);
+    const approveRow = read!.actions.find((action) => action.action_id === "experiments.approve");
+    expect(approveRow).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", reason_detail: "approval REVOKED · recompile to approve again" });
+    expect(contract.AiNativeActionAffordanceSchema.safeParse(approveRow).success).toBe(true);
   });
 
   it("offers review_remaining with NEW_APPROVAL_BEFORE_DISPATCH after expiry and disables dispatch_remaining; cancel says NOT_AVAILABLE with its flag off", async () => {

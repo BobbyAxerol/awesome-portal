@@ -37,6 +37,7 @@ import { AiNativeClock } from "../src/ai-native/clock";
 import { AiNativeEventsFanout } from "../src/ai-native/events.fanout";
 import { AiNativeExperimentCompileService } from "../src/ai-native/experiments/compile.service";
 import { compileProbePlan, PROBE_PLAN_BUDGET, type CompileFacts } from "../src/ai-native/experiments/compiler";
+import { AiNativeApprovalRevokeService } from "../src/ai-native/experiments/dispatch/revoke.service";
 import { AiNativeExperimentAxis, experimentAffordances } from "../src/ai-native/experiments/experiments.axis";
 import * as x from "../src/ai-native/experiments/experiments.contract";
 import { experimentsErrorDetails } from "../src/ai-native/experiments/experiments.errors";
@@ -798,6 +799,61 @@ describe("S5-B1 · snapshot axes, affordances and invalidation (DX-154)", () => 
       experimentId: experiment.experiment_id, plan: { plan_revision_id: plan.plan_revision_id, compilation_status: "READY_TO_APPROVE", missing: 0, refusals: 0, superseded: false },
       approval: "NONE", command: null });
     expect(off.find((item) => item.action_id === "experiments.approve")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_DEPENDENCY_REQUIRED" });
+  });
+
+  it("P29: a revoked probe approval reads REVOKED on the snapshot, as the experiment read does; with the batch flag on the revoke control goes off and the route agrees", async () => {
+    for (const batchOn of [false, true]) {
+      const h = harness(batchOn ? { config: { FEATURE_AI_NATIVE_BATCH: "true", AI_NATIVE_BATCH_RUN_BUDGET: 8 } as Partial<ExperimentsConfig> } : {});
+      const sessionId = newAiNativeId("ses");
+      h.store.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER });
+      const axis = new AiNativeExperimentAxis(h.store, h.service, h.clock);
+      const row = (read: Awaited<ReturnType<typeof axis.read>>, id: string) => read!.actions.find((action) => action.action_id === id);
+      const { experiment, plan } = await readyExperiment(h, { session_id: sessionId });
+      const { receipt } = await h.service.approve(user, actor, experiment.experiment_id, approveBody(plan), "r");
+      const approvalId = receipt.approval.approval_id;
+      const valid = await axis.read(USER, WS, sessionId, 1);
+      expect(valid!.axes.approval, `batch ${batchOn}`).toBe("VALID");
+      expect(row(valid, "approvals.revoke")?.enabled).toBe(batchOn ? true : undefined);
+
+      const revocations = new AiNativeApprovalRevokeService(h.store, h.clock);
+      await revocations.revoke(actor, approvalId, { idempotency_key: key() });
+      const read = await axis.read(USER, WS, sessionId, 2);
+      expect(read!.axes.approval, `batch ${batchOn}`).toBe("REVOKED");
+      expect((await h.service.get(actor, experiment.experiment_id)).approvals.map((item) => item.effective)).toEqual(["REVOKED"]);
+      expect(row(read, "experiments.approve")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", reason_detail: "approval REVOKED · recompile to approve again" });
+      expect(read!.actions.filter((action) => action.reason_code === "AI_NATIVE_REASON_APPROVAL_VALID" || action.reason_code === "AI_NATIVE_REASON_APPROVAL_EXPIRED")).toEqual([]);
+      if (batchOn) {
+        expect(row(read, "approvals.revoke")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED", reason_detail: "already revoked" });
+        const refused = await rejection(revocations.revoke(actor, approvalId, { idempotency_key: key() }));
+        expect([refused.code, refused.status]).toEqual(["APPROVAL_NOT_REVOCABLE", 409]);
+      }
+      // A revocation that came first stays REVOKED past the expiry, the one rule of DX-179.
+      h.clock.t += 1_900_000;
+      expect((await axis.read(USER, WS, sessionId, 3))!.axes.approval).toBe("REVOKED");
+    }
+  });
+
+  it("P29: the snapshot reads the revocation of the one head approval, in the same read: none without an approval, EXPIRED without a revocation", async () => {
+    const h = harness();
+    const sessionId = newAiNativeId("ses");
+    h.store.addSession({ session_id: sessionId, workspace_id: WS, owner_user_id: USER });
+    const calls: string[][] = [];
+    const withActor = h.store.withActor.bind(h.store);
+    h.store.withActor = ((scope, mode, work) => withActor(scope, mode, (tx) => work({ ...tx, revocationsOfApprovals: (ids: readonly string[]) => {
+      calls.push([...ids]);
+      return tx.revocationsOfApprovals(ids);
+    } }))) as typeof h.store.withActor;
+    const axis = new AiNativeExperimentAxis(h.store, h.service, h.clock);
+    const { experiment, plan } = await readyExperiment(h, { session_id: sessionId });
+    calls.length = 0;
+    expect((await axis.read(USER, WS, sessionId, 1))!.axes.approval).toBe("NONE");
+    expect(calls).toEqual([]);
+    const { receipt } = await h.service.approve(user, actor, experiment.experiment_id, approveBody(plan), "r");
+    calls.length = 0;
+    expect((await axis.read(USER, WS, sessionId, 2))!.axes.approval).toBe("VALID");
+    expect(calls).toEqual([[receipt.approval.approval_id]]);
+    h.clock.t += 1_900_000;
+    expect((await axis.read(USER, WS, sessionId, 3))!.axes.approval).toBe("EXPIRED");
   });
 
   it("emits one snapshot.invalidated EXPERIMENT_CHANGED per committed write on the actor's session", async () => {

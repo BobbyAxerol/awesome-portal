@@ -68,7 +68,7 @@ import {
 import { DispatchDependencyRequired, DispatchPacingActive } from "../experiments.errors";
 import { AI_NATIVE_DISPATCH_PACING, UnavailablePacing, type AiNativeDispatchPacing, type AiNativePacingVerdict } from "../experiments.ports";
 import { settleExpiredOnTouch } from "../experiments.expiry";
-import { approvalEffective, effectiveCommandState, latestStateOf, toCommandSummary } from "../experiments.logic";
+import { effectiveCommandState, latestStateOf, toCommandSummary } from "../experiments.logic";
 import { AiNativeExperimentsService } from "../experiments.service";
 import {
   AI_NATIVE_EXPERIMENTS_STORE,
@@ -342,8 +342,7 @@ export class AiNativeCommandsService {
     : Promise<{ reason: string | null; preflightToken: string | null }> {
     if (!this.dispatcher.dispatchEnabled()) return { reason: "AI_NATIVE_DISPATCH_NOT_ENABLED", preflightToken: null };
     if (owned.command.runtime !== this.dispatcher.admission.runtime || !this.dispatcher.admission.canCreate) return { reason: "RUNTIME_CANNOT_REPLAY", preflightToken: null };
-    if (approvalEffective(owned.approval, this.clock.now()) !== "VALID") return { reason: "APPROVAL_EXPIRED", preflightToken: null };
-    // S6-B2 (DX-177…DX-179): a replay is closed while the approval is revoked or the experiment paused (expiry above, S5).
+    // S6-B2 (DX-177…DX-179): a replay is closed while the approval is expired or revoked, or the experiment paused; P29: a revocation that came first stays the reason past the expiry.
     const gated = dispatchGateRefusal(gate, this.clock.now(), "REPLAY");
     if (gated) return { reason: gated, preflightToken: null };
     const last = [...attempts].reverse().find((row) => row.sent_at_utc_ms !== null && row.preflight_token !== null) ?? null;

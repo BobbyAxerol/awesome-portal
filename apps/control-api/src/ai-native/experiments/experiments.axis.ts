@@ -40,7 +40,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { AiNativeClock } from "../clock";
 import type { AiNativeActionAffordance, AiNativeApprovalAxis, AiNativeCommandState, AiNativePlanCompilationStatus } from "../session.contract";
 import { AI_NATIVE_EXPERIMENT_LIMITS, AI_NATIVE_PROBE_PROFILE_ID } from "./experiments.contract";
-import { approvalEffective, latestStateOf, nodeStateOf, planDerived, toCommandSummary } from "./experiments.logic";
+import { latestStateOf, nodeStateOf, planDerived, toCommandSummary } from "./experiments.logic";
 import type { AiNativeExperimentAxes, AiNativeExperimentAxisReader } from "./experiments.ports";
 import { AiNativeExperimentsService } from "./experiments.service";
 import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "./experiments.store";
@@ -48,7 +48,7 @@ import type { ApprovalRow, PlanRevisionRow, ReconcileRow, RunBudgetFacts } from 
 // S6-B1 (DX-181…DX-186)
 import type { AiNativePendingAttention, AiNativeRunAxis } from "../session.contract";
 import { classifyParentNode } from "./batch-compiler";
-import { defaultSelectedNode, isBatchSpec, runBudgetOf } from "./batch.logic";
+import { approvalEffectiveWithRevocation, defaultSelectedNode, isBatchSpec, runBudgetOf } from "./batch.logic";
 import { approvalWithRevocation, batchPlanDerived, batchViewOf, parentFactsOf, readBatchNodeFacts } from "./batch.read";
 import type { AiNativeExperimentSelected, AiNativeExperimentSelection } from "./experiments.ports";
 import type { AiNativePlanAxis } from "../session.contract"; // S10-B1 (F10-03)
@@ -86,6 +86,9 @@ export interface ExperimentAffordanceInput {
     paused?: boolean };
 }
 
+/** F34: the detail of a row that needs an approval the head never had. */
+const NOT_APPROVED_YET = "not approved yet";
+
 type Gate = { enabled: true; reason_code: "AI_NATIVE_REASON_NONE" } | { enabled: false; reason_code: AiNativeActionAffordance["reason_code"]; reason_detail?: string };
 
 /** The S5 rows (pure; exported for tests). */
@@ -102,11 +105,13 @@ export function experimentAffordances(input: ExperimentAffordanceInput): AiNativ
 
   const plan = input.plan;
   const exhausted = input.allowance !== null && input.allowance.used >= input.allowance.limit;
+  // P29: an approval that stopped counting reads why; REVOKED is its own state (DX-179), not an expiry.
+  const lapsedReason = input.approval === "REVOKED" ? "AI_NATIVE_REASON_APPROVAL_REVOKED" : "AI_NATIVE_REASON_APPROVAL_EXPIRED";
   const approveGate = !input.dispatchEnabled ? off("AI_NATIVE_REASON_FLAG_OFF", "dispatch is not enabled in this deployment")
     : input.experimentId === null || plan === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no plan to approve · prepare an experiment first")
       : plan.superseded ? off("AI_NATIVE_REASON_PLAN_SUPERSEDED", "a newer plan revision exists")
         : input.approval === "VALID" ? off("AI_NATIVE_REASON_APPROVAL_VALID", "this exact plan is already approved")
-          : input.approval !== "NONE" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED", `approval ${input.approval} · recompile to approve again`)
+          : input.approval !== "NONE" ? off(lapsedReason, `approval ${input.approval} · recompile to approve again`)
             : plan.compilation_status !== "READY_TO_APPROVE"
               ? off("AI_NATIVE_REASON_PLAN_INCOMPLETE", plan.compilation_status === "DRAFT"
                 ? "DRAFT · Check plan compiles it on your session"
@@ -143,9 +148,10 @@ export function experimentAffordances(input: ExperimentAffordanceInput): AiNativ
     : !input.dispatchEnabled ? off("AI_NATIVE_REASON_FLAG_OFF", "dispatch is not enabled in this deployment")
       : command.state === "WAITING_RESOURCE" && !command.retry_after_passed ? off("AI_NATIVE_REASON_RETRY_NOT_YET", "JIT 503 · retry after the quota window")
         : !retryable ? off("AI_NATIVE_REASON_NOT_IN_PHASE", `command ${command.state}${command.state === "READY" ? " · dispatch in progress" : ""}`)
-          : input.approval !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED", `approval ${input.approval}`)
-            : input.missingFlags.length > 0 ? off("AI_NATIVE_REASON_DEPENDENCY_REQUIRED", `QuantBT run admission is off · ${input.missingFlags.join(", ")}`)
-              : none;
+          : input.approval === "NONE" ? off("AI_NATIVE_REASON_NOT_IN_PHASE", NOT_APPROVED_YET) // F34
+            : input.approval !== "VALID" ? off(lapsedReason, `approval ${input.approval}`)
+              : input.missingFlags.length > 0 ? off("AI_NATIVE_REASON_DEPENDENCY_REQUIRED", `QuantBT run admission is off · ${input.missingFlags.join(", ")}`)
+                : none;
   rows.push({ ...base, action_id: "commands.retry_dispatch", target_ref: command?.command_id ?? null, ...retryGate, approval_requirement: "NONE",
     effect_class: "APPROVE_DISPATCH", required_inputs: ["expected_command_seq", "idempotency_key"] });
 
@@ -193,9 +199,11 @@ export function batchAffordances(input: BatchAffordanceInput): AiNativeActionAff
   const base = { context_revision: input.contextRevision, cost_summary: null, navigation_target: null };
   const rows: AiNativeActionAffordance[] = [];
   const head = input.head;
+  // F34: no approval is not an expired one; routes 12 and the continuation refuse it as not applicable, never as APPROVAL_EXPIRED.
   const approvalGate = (): Gate | null => input.approval === "REVOKED" ? off("AI_NATIVE_REASON_APPROVAL_REVOKED", "approval revoked · review the remaining plan")
-    : input.approval !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED", input.approval === "NONE" ? "not approved yet" : `approval ${input.approval} · review the remaining plan`)
-      : null;
+    : input.approval === "NONE" ? off("AI_NATIVE_REASON_NOT_IN_PHASE", NOT_APPROVED_YET)
+      : input.approval !== "VALID" ? off("AI_NATIVE_REASON_APPROVAL_EXPIRED", `approval ${input.approval} · review the remaining plan`)
+        : null;
 
   const steerGate = input.experimentId === null || head === null ? off("AI_NATIVE_REASON_NO_EXPERIMENT", "no batch plan to steer")
     : head.compilation_status !== "READY_TO_APPROVE" ? off("AI_NATIVE_REASON_STEER_NOT_APPLICABLE", `plan ${head.compilation_status} · Check plan first`)
@@ -341,6 +349,8 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
           /* S11-B5 (BR-76) */ continuations: batchOn ? await tx.continuationsOfExperiment(experiment.experiment_id, CONTINUATION_ROWS_READ) : null,
         } : null;
         const budgetFacts = !batch && batchOn ? await tx.runBudgetFacts(workspaceId, { sessionId }) : null;
+        // P29: a probe head's approval can be revoked too; the one approval's revocation, in this read (a batch head has it in `batch.revoked`).
+        const revokedAtUtcMs = approval && !batch ? (await tx.revocationsOfApprovals([approval.approval_id]))[0]?.at_utc_ms ?? null : null;
         // The selected node: the named node of the head, else the default (batch) or the one node (probe).
         let nodeId: string | null = null;
         if (selection.nodeId !== undefined) {
@@ -353,7 +363,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
           : (selectedNode ?? nodes[0]) ? await tx.commandOfNode((selectedNode ?? nodes[0])!.node_id) : null;
         const states = commandOfSelected ? await tx.commandStates([commandOfSelected.command_id]) : [];
         const reconciles = commandOfSelected ? await tx.reconcilesOfCommand(commandOfSelected.command_id, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax) : [];
-        return { experiment, used, head, nodes, approval, batch, budgetFacts, nodeId, command: commandOfSelected, states, reconciles, absence, explicit: explicit !== null } as const;
+        return { experiment, used, head, nodes, approval, revokedAtUtcMs, batch, budgetFacts, nodeId, command: commandOfSelected, states, reconciles, absence, explicit: explicit !== null } as const;
       });
       const allowance = { used: facts.used, limit: this.experiments.probeAllowanceLimit() };
       const common = { contextRevision, dispatchEnabled: this.experiments.dispatchEnabled(), missingFlags: this.experiments.missingDependencyFlags(), allowance };
@@ -373,7 +383,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
       const summary = command && latest ? toCommandSummary({ command, states, reconciles, nowUtcMs: now }) : null;
       const state = summary?.state ?? null;
       const runId = summary?.run_id ?? null;
-      const approvalAxis: AiNativeApprovalAxis = approval ? approvalEffective(approval, now) : "NONE";
+      const approvalAxis: AiNativeApprovalAxis = approval ? approvalEffectiveWithRevocation(approval, now, facts.revokedAtUtcMs) : "NONE";
       const node = nodes[0] ?? null;
       const runBudget = facts.budgetFacts ? runBudgetOf(facts.budgetFacts, now, runBudgetLimit) : null;
       const axes: AiNativeExperimentAxes = {

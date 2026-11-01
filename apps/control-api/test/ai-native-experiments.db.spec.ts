@@ -30,6 +30,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AiNativeError } from "../src/ai-native/ai-native.error";
 import { AiNativeClock } from "../src/ai-native/clock";
 import type { CompileFacts } from "../src/ai-native/experiments/compiler";
+import { AiNativeApprovalRevokeService } from "../src/ai-native/experiments/dispatch/revoke.service";
+import { AiNativeExperimentAxis } from "../src/ai-native/experiments/experiments.axis";
 import type * as x from "../src/ai-native/experiments/experiments.contract";
 import { AiNativeExperimentsRepository } from "../src/ai-native/experiments/experiments.repository";
 import { AiNativeExperimentsService, type ExperimentsConfig } from "../src/ai-native/experiments/experiments.service";
@@ -181,6 +183,22 @@ describe.skipIf(!baseUrl)("AI Native S5-B1 · experiments on disposable PostgreS
       [receipt.command.command_id]);
     const foreign = await service.get(b, experiment.experiment_id).then(() => null, (error: unknown) => error);
     expect((foreign as AiNativeError).status).toBe(404);
+  });
+
+  it("P29: a revoked probe approval reads REVOKED through the PostgreSQL snapshot read (READ ONLY, the one approval's revocation)", async () => {
+    const sessionId = newAiNativeId("ses");
+    await database.query(`INSERT INTO ai_native.sessions (session_id, workspace_id, owner_user_id, mode, status, context_revision, snapshot_revision, created_at, updated_at, last_activity_at)
+      VALUES ($1, $2, $3, 'BUILD', 'ACTIVE', 0, 0, now(), now(), now())`, [sessionId, a.workspaceId, a.actorUserId]);
+    const { result } = await service.create(user, a, { question: "Does the pinned RSI keep an OOS edge?", spec: spec(11), idempotency_key: key(), session_id: sessionId });
+    const { receipt } = await service.approve(user, a, result.experiment.experiment_id, approveBody(result.plan_revision!), "req-xpt-db-rv");
+    const clock = new StepClock();
+    const axis = new AiNativeExperimentAxis(repository, service, clock);
+    expect((await axis.read(a.actorUserId, a.workspaceId, sessionId, 1))?.axes.approval).toBe("VALID");
+    await new AiNativeApprovalRevokeService(repository, clock).revoke(a, receipt.approval.approval_id, { idempotency_key: key() });
+    const read = await axis.read(a.actorUserId, a.workspaceId, sessionId, 2);
+    expect(read?.axes.approval).toBe("REVOKED");
+    expect(read?.actions.find((action) => action.action_id === "experiments.approve")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_APPROVAL_REVOKED" });
+    expect((await service.get(a, result.experiment.experiment_id)).approvals.map((item) => item.effective)).toEqual(["REVOKED"]);
   });
 
   it("holds the unique keys: (experiment_id, seq), one approval per plan revision, one command per node", async () => {

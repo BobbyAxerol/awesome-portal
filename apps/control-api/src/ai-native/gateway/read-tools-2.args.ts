@@ -173,7 +173,7 @@ export const ReadReleaseCandidateArgumentsSchema = z.object({
 }).strict();
 export type ReadReleaseCandidateArguments = z.infer<typeof ReadReleaseCandidateArgumentsSchema>;
 
-/** `research.search_lexical`: token/prefix search of the workspace's identifier index (≤ 50 hits). */
+/** `research.search_lexical`: token/prefix search of the workspace's identifier index, id parts split on `-` included (≤ 50 hits, F31). */
 export const SearchLexicalArgumentsSchema = z.object({
   query: z.string().trim().min(2).max(200),
   kinds: z.array(z.enum(LEXICAL_KINDS)).min(1).max(LEXICAL_KINDS.length).refine(distinct, "kinds must be distinct").optional(),

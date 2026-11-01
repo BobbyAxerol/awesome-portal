@@ -482,6 +482,7 @@ describe("S11-B5 · BR-76 continuation rules and affordances (pure)", () => {
     expect(row(on, "experiments.stop_continuation")).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", reason_detail: "the batch is not continuing" });
     const cases: Array<[Partial<BatchAffordanceInput>, string]> = [
       [{ dispatchEnabled: false }, "AI_NATIVE_REASON_FLAG_OFF"], [{ approval: "EXPIRED" }, "AI_NATIVE_REASON_APPROVAL_EXPIRED"],
+      [{ approval: "NONE", approvalId: null } /* F34 */, "AI_NATIVE_REASON_NOT_IN_PHASE"],
       [{ approval: "REVOKED" }, "AI_NATIVE_REASON_APPROVAL_REVOKED"], [{ paused: true }, "AI_NATIVE_REASON_DISPATCH_PAUSED"],
       [{ approvedByReader: false }, "AI_NATIVE_REASON_PERMISSION"], [{ dispatchable: 0 }, "AI_NATIVE_REASON_NOTHING_REMAINING"],
       [{ runBudget: { reserved: 6, charged: 3, limit: 8 } }, "AI_NATIVE_REASON_RUN_BUDGET_EXHAUSTED"],
