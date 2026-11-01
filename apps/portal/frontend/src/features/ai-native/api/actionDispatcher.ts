@@ -163,6 +163,13 @@ export function createActionDispatcher(deps: DispatcherDeps): ActionDispatcher {
   const api = deps.api ?? aiNativeApi;
   const newKey = deps.newKey ?? newClientKey;
   const pending = new Set<string>();
+  /* S12-P27 (F52): a context write answers with the new revision, and the snapshot re-read lands after that answer. Until it does, the
+     next action of the session starts from the answered revision; the stale one is refused as if another view had moved the context. */
+  const answeredRevision = new Map<string, number>();
+  const known = (input: DispatchInput, revision: number | null): number | null => {
+    const answered = input.action_id === "conversation.send" || input.action_id === "context.update" ? answeredRevision.get(input.sessionId) : undefined;
+    return answered === undefined ? revision : Math.max(revision ?? answered, answered);
+  };
 
   async function run(input: DispatchInput, revisionAtDispatch: number | null, key: string): Promise<unknown> {
     switch (input.action_id) {
@@ -237,16 +244,20 @@ export function createActionDispatcher(deps: DispatcherDeps): ActionDispatcher {
     if (pending.has(lock)) return { kind: "locked" };
     pending.add(lock);
 
-    const revisionAtDispatch = contextRevision ?? affordance?.context_revision ?? deps.currentContextRevision();
+    const revisionAtDispatch = known(input, contextRevision ?? affordance?.context_revision ?? deps.currentContextRevision());
     /* context.update is fenced by its expected revision, not by a key. */
     const key =
       input.action_id === "context.update" ? null : ("idempotencyKey" in input && input.idempotencyKey) || newKey();
     try {
       const value = await run(input, revisionAtDispatch, key ?? "");
-      const now = deps.currentContextRevision();
+      const now = known(input, deps.currentContextRevision());
       /* The answer belongs to the revision the action was offered at. If the
          session moved meanwhile (another tab, an event), do not apply it. */
       const applied = now === null || revisionAtDispatch === null || now === revisionAtDispatch;
+      if (input.action_id === "context.update") {
+        const answered = (value as { context_revision?: unknown } | null)?.context_revision;
+        if (typeof answered === "number") answeredRevision.set(input.sessionId, answered);
+      }
       return { kind: "ok", value, applied, idempotencyKey: key };
     } catch (error) {
       const refusal = toAiNativeRefusal(error);

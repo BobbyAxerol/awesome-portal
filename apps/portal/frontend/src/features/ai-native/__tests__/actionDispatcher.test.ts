@@ -160,6 +160,35 @@ describe("ActionDispatcher", () => {
     expect(outcome).toMatchObject({ kind: "ok", applied: false });
   });
 
+  it("starts the next action from a context write's answered revision while the snapshot still holds the old one (F52)", async () => {
+    const api = makeApi();
+    api.patchContext.mockResolvedValueOnce({ context_revision: 2 }).mockResolvedValueOnce({ context_revision: 3 });
+    api.sendMessage.mockResolvedValue({ turn_id: "t" });
+    const dispatcher = createActionDispatcher({ api, navigate: vi.fn(), currentContextRevision: () => 1 });
+    const offered = affordance({ action_id: "context.update", context_revision: 1 });
+    const pin = (ref: string) => ({ action_id: "context.update" as const, sessionId: SID, pin: [{ ref_kind: "RUN" as const, ref }] });
+    const first = await dispatcher.dispatch(offered, pin("a"));
+    const second = await dispatcher.dispatch(offered, pin("b"));
+    expect(api.patchContext.mock.calls.map(([, body]) => body.expected_revision)).toEqual([1, 2]);
+    expect([first, second].map((outcome) => outcome.kind === "ok" && outcome.applied)).toEqual([true, true]);
+    await dispatcher.dispatch(null, { action_id: "conversation.send", sessionId: SID, text: "x", mode: "ASK" });
+    expect(api.sendMessage.mock.calls[0]![1].context_revision).toBe(3);
+  });
+
+  it("keeps a newer snapshot revision over an older answer, and another session's answer apart (F52)", async () => {
+    const api = makeApi();
+    api.patchContext.mockResolvedValue({ context_revision: 2 });
+    let current = 1;
+    const dispatcher = createActionDispatcher({ api, navigate: vi.fn(), currentContextRevision: () => current });
+    const update = (sessionId: string) => ({ action_id: "context.update" as const, sessionId, mode: "ASK" as const });
+    await dispatcher.dispatch(null, update(SID));
+    current = 5;
+    await dispatcher.dispatch(null, update(SID));
+    current = 1;
+    await dispatcher.dispatch(null, update("ses_other"));
+    expect(api.patchContext.mock.calls.map(([, body]) => body.expected_revision)).toEqual([1, 5, 1]);
+  });
+
   it("returns the key of a refused write so a retry reuses it", async () => {
     const api = makeApi();
     api.controlTask.mockRejectedValue(new TypeError("Failed to fetch"));
