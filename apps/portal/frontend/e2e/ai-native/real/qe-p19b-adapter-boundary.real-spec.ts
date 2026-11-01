@@ -6,12 +6,18 @@
  *
  * The scenarios that need a pinned draft run on 03 with the draft set up through the API (not under test).
  */
+import { execFile } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
+const CELL_SH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
 
 test.setTimeout(25 * 60_000);
 
@@ -19,6 +25,9 @@ type Event = { type: string; sequence: number; turn_id: string | null; task_id: 
 type Usage = { availability: string; tasks: { task_id: string; availability: string; counters: Record<string, number | null> }[] };
 
 const headers = async (context: BrowserContext) => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
+const psql = async (sql: string) =>
+  (await promisify(execFile)("bash", [CELL_SH, "compose", "exec", "-T", "portal-postgres", "psql", "-U", "portal", "-d", "portal_control", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql],
+    { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 })).stdout.trim();
 
 async function getJson<T = any>(context: BrowserContext, path: string): Promise<T> {
   const response = await context.request.get(path);
@@ -251,8 +260,11 @@ test("QE-P19B-gateway-errors: stale schema, incomplete arguments, a tool outside
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(async () => toolCalls(await activity(context, sessionId)).join("; "), { timeout: 120_000 }).toContain("draft.propose_change DENIED BUILD_MODE_REQUIRED");
   await expect.poll(async () => (await activity(context, sessionId)).filter((event) => event.type === "turn.completed").length, { timeout: 120_000 }).toBeGreaterThanOrEqual(2);
+  /* The kit's S06: the attempt that was refused ends COMPLETED. The count above is no reading of that: a step's turn.completed that waits for tool results counts too. Read-only SQL, on the attempt of the refusal's own event. */
+  await expect.poll(() => psql(`SELECT a.status FROM ai_native.events e JOIN ai_native.turn_attempts a ON a.attempt_id = e.attempt_id WHERE e.session_id = '${sessionId}' AND e.type = 'tool.call.completed' AND e.payload->>'failure_code' = 'BUILD_MODE_REQUIRED'`),
+    { timeout: 60_000, intervals: [500] }).toBe("COMPLETED");
   expect((await getJson(context, `${API}/drafts/${made.draft_id}/proposals`)).items).toHaveLength(0);
-  assertions.push(`scenario:authoring_propose in ASK on 03 (${sessionId}): ${toolCalls(await activity(context, sessionId)).join("; ")}; no proposal exists`);
+  assertions.push(`scenario:authoring_propose in ASK on 03 (${sessionId}): ${toolCalls(await activity(context, sessionId)).join("; ")}; the refused attempt ends COMPLETED in ai_native.turn_attempts; no proposal exists`);
 
   const built = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context),
     data: { expected_revision: (await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).context.revision, mode: "BUILD" } });
@@ -285,8 +297,8 @@ test("QE-P19B-gateway-errors: stale schema, incomplete arguments, a tool outside
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
     assertions, network: network.entries,
-    persistence_assertion_refs: [`GET ${API}/sessions/{id}/activity of each session`, `GET ${API}/drafts/{id}/proposals after page.reload()`],
-    expected_source_refs: ["gateway failure codes in tool.call.completed events", "AGENT_ACTION_QUALIFICATION.md §3 group 13"],
+    persistence_assertion_refs: [`GET ${API}/sessions/{id}/activity of each session`, `GET ${API}/drafts/{id}/proposals after page.reload()`, "read-only SQL: the status of the refused attempt in ai_native.turn_attempts"],
+    expected_source_refs: ["gateway failure codes in tool.call.completed events", "AGENT_ACTION_QUALIFICATION.md §3 group 13", "provider/conformance/scenarios.ts S06_TOOL_REFUSED"],
     limitation: "a tool whose feature flag is off (DENIED TOOL_NOT_ENABLED) needs a flag change, which this pass may not make: every tool flag is on on this cell",
   });
   await context.close();

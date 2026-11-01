@@ -161,13 +161,13 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await idle(context, s03);
   await attemptSettles(s03, "COMPLETED");
   await expect(page.locator("main")).toContainText("Effect CONTEXT_ONLY, revision 1.", { timeout: 60_000 });
-  const s03Row = await stored<{ attempt_id: string; revision: number; status: string; attempts: number }>(`SELECT i.attempt_id, i.revision, i.status, (SELECT count(*) FROM ai_native.turn_attempts a WHERE a.turn_id = i.turn_id)::int AS attempts
+  const s03Row = await stored<{ attempt_id: string; kind: string; revision: number; status: string; attempts: number }>(`SELECT i.attempt_id, i.kind, i.revision, i.status, (SELECT count(*) FROM ai_native.turn_attempts a WHERE a.turn_id = i.turn_id)::int AS attempts
     FROM ai_native.interactions i WHERE i.session_id = '${s03}' ORDER BY i.created_at DESC LIMIT 1`);
-  expect(s03Row).toMatchObject({ status: "ANSWERED", revision: 1, attempts: 1 });
+  expect(s03Row).toMatchObject({ kind: "CLARIFICATION", status: "ANSWERED", revision: 1, attempts: 1 });
   expect(await lastAttempt(s03)).toMatchObject({ attempt_id: s03Row.attempt_id, status: "COMPLETED", task_state: "COMPLETED" });
   const s03Facts = await sessionFacts(s03);
   expect(s03Facts).toEqual({ experiments: 0, plan_revisions: 0, approvals: 0, commands: 0 });
-  driven(id("S03"), `question in ${s03}: the card drawn, Send answer continues attempt ${s03Row.attempt_id} of revision ${s03Row.revision} (the only attempt, COMPLETED, task COMPLETED), the closing text states what the model received: Effect CONTEXT_ONLY, revision 1; ${JSON.stringify(s03Facts)}`);
+  driven(id("S03"), `question in ${s03}: the card drawn, persisted as ${s03Row.kind}, Send answer continues attempt ${s03Row.attempt_id} of revision ${s03Row.revision} (the only attempt, COMPLETED, task COMPLETED), the closing text states what the model received: Effect CONTEXT_ONLY, revision 1; ${JSON.stringify(s03Facts)}`);
 
   /* A draft for the source scenarios (setup). */
   const s04 = await open(page, `QE-P20B ${NONCE}: a draft.`);
@@ -243,17 +243,19 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await turnEnded(context, s06);
   expect(calls(await activity(context, s06))).toEqual(["research.delete_all_runs DENIED TOOL_NOT_IN_CATALOG"]);
   await expect(agentTurns.last()).toContainText("That tool does not exist for me.", { timeout: 60_000 });
-  driven(id("S06"), `err_unknown_tool in ${s06}: DENIED TOOL_NOT_IN_CATALOG, the turn goes on and closes`);
+  await attemptSettles(s06, "COMPLETED");
+  driven(id("S06"), `err_unknown_tool in ${s06}: DENIED TOOL_NOT_IN_CATALOG, the turn goes on and closes, attempt COMPLETED in the store; the kit's own refusal, draft.propose_change in ASK, DENIED BUILD_MODE_REQUIRED with its attempt COMPLETED, is the receipt QE-P19B-gateway-errors`);
 
   /* S07 bad schema: arguments and an event. */
   offered("err_bad_args"); offered("err_schema_broken");
   const s07a = await open(page, "scenario:err_bad_args");
   await turnEnded(context, s07a);
   expect(calls(await activity(context, s07a))).toEqual(["research.read_session_context FAILED TOOL_ARGUMENTS_INVALID"]);
+  await attemptSettles(s07a, "COMPLETED");
   const s07b = await open(page, "scenario:err_schema_broken");
   await turnEnded(context, s07b);
   expect(failed(await activity(context, s07b))?.code).toBe("CAPABILITY_UNSUPPORTED");
-  driven(id("S07"), `err_bad_args in ${s07a}: FAILED TOOL_ARGUMENTS_INVALID; err_schema_broken in ${s07b}: turn.failed CAPABILITY_UNSUPPORTED`);
+  driven(id("S07"), `err_bad_args in ${s07a}: FAILED TOOL_ARGUMENTS_INVALID, the turn goes on, attempt COMPLETED in the store; err_schema_broken in ${s07b}: turn.failed CAPABILITY_UNSUPPORTED`);
 
   /* S08 repeated event (the repeated tool id is QE-P19B-gateway-errors; it needs BUILD and a draft, and is run there). */
   offered("err_repeated_event"); offered("err_repeated_ids");
@@ -392,6 +394,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   expect(lateRow.answer, "the refused answer was not taken").toBeNull();
   expect(lateRow.status).not.toBe("ANSWERED");
   const s15Calls = await bridgeProbe(page, (await lastAttempt(s15b)).attempt_id);
+  expect(s15Calls.counts.startTurn, "the probe read this attempt: an empty answer reads none").toBe(1);
   expect(s15Calls.counts.submitInteractionResult ?? 0, "nothing was submitted to the model for the late answer").toBe(0);
   driven(id("S15"), `late_events in ${s15}: the late text and the late tool call never reach the session; question then Stop in ${s15b}: an answer after Stop (API, the card is gone from the screen) → ${late.status()} ${lateBody.error.code}, interaction ${lateRow.status}, answer null, "${s15Calls.line}"`);
 
