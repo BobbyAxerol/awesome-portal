@@ -379,8 +379,15 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-86 | `b21dcbaa1780c511719d45154d9690fb3f3613ed` | `fix(ai-native): S12-P22 — Drawer keyboard, read_progress scenario, two spec corrections` (DX-399) |
 | S12-87 | `4a1b6817` | `test(ai-native): S12-P22 — closing run corrections on the same images` (DX-402) |
 | S12-88 | `1bcb518a` | `test(ai-native): S12-P22 — checks an independent grade found empty, stale limitations` (DX-402) |
-| S12-89 | this commit (P22 docs) | `docs(ai-native): S12-P22 registers re-graded on the b21dcbaa receipts (DX-396…403)`; carries one in-process test of the repeated id |
+| S12-89 | `f5da82de` | `docs(ai-native): S12-P22 registers re-graded on the b21dcbaa receipts (DX-396…403)`; carries one in-process test of the repeated id |
+| S12-90 | `b45b6991` | `fix(ai-native): S12-P23 — provider kit gaps on the cell, stopped-turn Retry on 02–06` (DX-404, DX-405) |
+| S12-91 | `897f230e` | `test(ai-native): S12-P23 — specs for the kit gaps and the stopped-turn Retry` |
+| S12-92 | `655fe863` | `fix(ai-native): S12-P24 — a turn the provider marked not retryable names no retry` (DX-406) |
+| S12-93 | `85f2ef503b65871c79985d46e5a2f8ffbc655da9` | `test(ai-native): S12-P24 — two P23 specs corrected after their first real run` (DX-409) |
+| S12-94 | `d2e6b09d` | `test(ai-native): S12-P24 — align-digest clicks Register before the page reads the moved head` (DX-408) |
+| S12-95 | `4784f3c4` | `test(ai-native): S12-P24 — the kit map reads what the store holds, names what it cannot` (DX-408) |
+| S12-96 | this commit (P23/P24 docs) | `docs(ai-native): S12-P23/P24 registers re-graded on the 85f2ef50 receipts (DX-404…409)` |
 
-Code head of the tested cell: `b21dcbaa1780c511719d45154d9690fb3f3613ed` (S12-86). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-87 and S12-88 change specs only and were rerun on those images; S12-89 is documentation and one in-process test.
+Code head of the tested cell: `85f2ef503b65871c79985d46e5a2f8ffbc655da9` (S12-93). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-94 and S12-95 change specs only and were rerun on those images; S12-96 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
