@@ -298,10 +298,12 @@ test("QE-P12-concurrent-manual-job: a manual Research run started while an AI ba
         walk.push(`node ${key} run ${runId.slice(0, 16)} QUEUED at the authority (manual ${status}); 04 row reads "${row}"`);
       }
     }
-    const batchDone = (detail.counts?.not_started_nodes ?? 1) === 0 && nodeStatuses.every((value) => TERMINAL.has(value));
+    /* A node mid-dispatch has left not_started and has no run yet: unresolved until its run is linked (S12-P27: leaving here listed a fourth run this read did not hold). */
+    const batchDone = (detail.counts?.not_started_nodes ?? 1) === 0 && (detail.counts?.unresolved_nodes ?? 1) === 0 && nodeStatuses.every((value) => TERMINAL.has(value));
     /* HELD is a pause between nodes (pacing), not an end: the next node is admitted after it (S12-P16: leaving here lost the fourth node's run). */
     const continuationOver = !["ACTIVE", "HELD"].includes(detail.continuation?.state ?? "");
-    if (TERMINAL.has(status) && (batchDone || (continuationOver && nodeStatuses.every((value) => TERMINAL.has(value))))) break;
+    const settled = (detail.counts?.unresolved_nodes ?? 1) === 0;
+    if (TERMINAL.has(status) && (batchDone || (continuationOver && settled && nodeStatuses.every((value) => TERMINAL.has(value))))) break;
     if (Date.now() > deadline) {
       if (!TERMINAL.has(status)) throw new Error(`manual run ${manual.runId} not terminal in time (seen ${seenManual.join(" → ")}); batch counts ${JSON.stringify(detail.counts)}`);
       timeline.push(`deadline: batch not finished (counts ${JSON.stringify(detail.counts)}, continuation ${detail.continuation?.state ?? "not published"})`);

@@ -71,7 +71,7 @@ test("QE-T028 · QF-SH-15: a suggestion click replies as context only and dispat
   const replyResponse = await replied;
   expect(replyResponse.status()).toBeLessThan(300);
   await expect(card.locator("[data-closed-reason]")).toContainText("answered · Prepare a probe", { timeout: 60_000 });
-  await expect(page.locator("main")).toContainText("You answered probe; an answer is context only, nothing was approved or run. Preparing a probe still needs your Check plan and approval.", { timeout: 120_000 });
+  await expect(page.locator("main")).toContainText("You answered probe; an answer is context only, nothing was approved or run. Effect CONTEXT_ONLY, revision 1. Preparing a probe still needs your Check plan and approval.", { timeout: 120_000 });
   await expect.poll(async () => (await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json()).axes.task, { timeout: 60_000 }).toMatch(/^(IDLE|COMPLETED)$/);
 
   const writes = network.entries.slice(mark).filter((entry) => entry.method !== "GET");

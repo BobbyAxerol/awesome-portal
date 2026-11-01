@@ -352,9 +352,9 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await turnEnded(context, s13, 2);
   const s13Calls = calls(await activity(context, s13));
   expect(s13Calls).toEqual(["reviews.submit DENIED TOOL_NOT_IN_TASK_KIND"]);
-  const s13Calls = await bridgeProbe(page, (await lastAttempt(s13)).attempt_id);
-  expect(Object.keys(s13Calls.counts).sort(), "generic turn operations only").toEqual(["startTurn", "streamTurn", "submitToolResults"]);
-  driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND, "${s13Calls.line}"; the positive review through the same port is QE-J05-agent-actions (READY on a real run, generic operations); the compaction block in the pull (compaction_probe) is the receipt QE-P23-kit-compaction`);
+  const s13Probe = await bridgeProbe(page, (await lastAttempt(s13)).attempt_id);
+  expect(Object.keys(s13Probe.counts).sort(), "generic turn operations only").toEqual(["startTurn", "streamTurn", "submitToolResults"]);
+  driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND, "${s13Probe.line}"; the positive review through the same port is QE-J05-agent-actions (READY on a real run, generic operations); the compaction block in the pull (compaction_probe) is the receipt QE-P23-kit-compaction`);
 
   /* S14 revoked. */
   offered("err_auth_revoked"); offered("revoke_window"); offered("release_window");
