@@ -1,8 +1,9 @@
 /**
  * QE-J08 · Evidence → chat → next version → verify (A2 §10) on the cell.
  * Entry through the approved AI Native entries that exist (00 "Discuss a run",
- * the `/enter` resolver with an Evidence Hub origin — the Research-side entry
- * hooks are not built, BR-09 / BR-86, recorded as the limitation), the run's
+ * the `/enter` resolver with an Evidence Hub origin, loaded directly because it
+ * names a session and no Research link does; the Research links themselves are
+ * QE-P29-reverse-links, the Run Library's is not built, BR-09 / BR-86), the run's
  * evidence read by the agent tool, a sourced observation and a decision draft
  * kept apart with the person's assessment citing the observation (S12-P10),
  * the decision accepted on 06, a child of the registered source edited,
@@ -67,7 +68,7 @@ test("QE-J08: Discuss a run / evidence entry → sourced finding → decision �
   expect(JSON.stringify(snapshot.context.pinned_refs)).toContain(runId);
   assertions.push(`00 Discuss a run → Discuss ${runId} → 01 pending banner → first Send created ${sessionId} with RUN ${runId} pinned by the server (initial_context)`);
 
-  /* Entry 2: the /enter resolver with an Evidence Hub origin (the link a Research hook would carry). */
+  /* Entry 2: the /enter resolver with an Evidence Hub origin (with a session, which no Research link names: loaded directly). */
   await page.goto(`${ROOT}/enter?target=ai_native_read&ref=${sessionId}&from=evidence_hub&from_ref=${runId}`);
   await page.waitForURL(new RegExp(`/read-results/${sessionId}$`), { timeout: 30_000 });
   const back = page.locator("[data-return-link]");
@@ -246,6 +247,6 @@ test("QE-J08: Discuss a run / evidence entry → sourced finding → decision �
     expected_source_refs: ["POST observations / assessments / decisions responses", "alpha profile read (separate records)", "POST registration of the child (new alpha_version_id, parent unchanged)"],
     blocked_by: "Bobby · protected Research entry hooks (BR-09 / BR-86)", mapped_requirement_ids: ["QE-J08"], lane: "BROWSER_QUANTBT_REAL", status: "PASS",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
-    limitation: "Research-side entry hooks (Run Library / Evidence Hub / Compare / Lineage → AI Native) are not built (BR-09 / BR-86): the entries exercised are 00 Discuss a run and the /enter resolver with an Evidence Hub origin; the direct entry does not replace full navigation acceptance" });
+    limitation: "Evidence Hub, Lineage, Alpha Import and Compare link into AI Native since S12-P29 (QE-P29-reverse-links); the Run Library does not (BR-09 / BR-86). The entries exercised here are 00 Discuss a run and the /enter resolver with an Evidence Hub origin and a session, loaded directly; the direct entry does not replace full navigation acceptance" });
   await context.close();
 });

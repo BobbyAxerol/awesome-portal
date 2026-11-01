@@ -7,7 +7,7 @@
  *  - sampling: the `sampling` row equals `source_sample` of GET evidence/series?kind=EQUITY_OOS, read by this spec;
  *  - fold: the row equals `core.fold_navigation` of GET evidence (availability, count, observed), worded with no out-of-sample claim; FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM stays on the limits row;
  *  - params: the row equals the `pin` entries of GET requested-spec, whose names and values are the plan's pins (GET plans/{id});
- *  - modeled events: `core.native_execution` of GET evidence when the Hub publishes it, else the typed ON_REPLAY absence; the receipt says which branch ran.
+ *  - modeled events: `core.native_execution` of GET evidence when the Hub publishes it, else the typed absence; the receipt says which branch ran (S12-P29: qe-p29c-modelled drives the ledger's value and Open replay).
  *
  * Setup through the API (not under test): the registered version, the probe experiment and the pins. Approve & run and Request review are the person's clicks.
  */
@@ -249,9 +249,9 @@ test("QE-P22A-readout: with a READY review the card equals GET readout, and clai
   expect(again.params!.absent).toBe(false);
   assertions.push(`params: the row "${paramsExpected}" equals the pin entries of GET requested-spec, whose names are GET plans/{id} spec.pins and whose fast and slow are the values this spec set (${JSON.stringify(PINS)})`);
 
-  /* Modeled events: the Hub's facts when it publishes them, else the typed absence, and Replay is where they are read. */
+  /* Modeled events: the Hub's facts when it publishes them, else the typed absence. */
   const native = hub.core.native_execution as { fills_count: number; orders_count: number | null; replay_authority: string } | undefined;
-  const modelledExpected = native ? `fills ${native.fills_count} · orders ${native.orders_count ?? "not published"} · modelled · ${native.replay_authority}` : "ON_REPLAY · modelled events are read on Replay";
+  const modelledExpected = native ? `fills ${native.fills_count} · orders ${native.orders_count ?? "not published"} · modelled · ${native.replay_authority}` : "NOT_PUBLISHED · core.native_execution not in this Hub · Open replay shows what this run published";
   expect(again.modelled!.value).toBe(modelledExpected);
   expect(again.modelled!.absent).toBe(!native);
   await expect(card.getByRole("button", { name: "Open replay" })).toBeVisible();
@@ -275,6 +275,6 @@ test("QE-P22A-readout: with a READY review the card equals GET readout, and clai
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["page.reload() of 05: keep, question, review, fold, sampling, params and modeled events read back; GET readout names the same review"],
     expected_source_refs: ["GET sessions/{id}/readout", "GET reviews/{id}", "GET /quantbt/runs/{id}/evidence", "GET /quantbt/runs/{id}/evidence/series?kind=EQUITY_OOS", "GET /research/runs/{id}/requested-spec", "GET plans/{id}"],
-    limitation: "registration, experiment and pins through the API (setup). The scripted review writes one kept point, no next test and no assessment, so next reads NOT_RECORDED and rivals stay a typed absence. The modeled-event events themselves are read on Replay, outside 05: the row carries the Hub's counts or the typed absence, never an event list." });
+    limitation: "registration, experiment and pins through the API (setup). The scripted review writes one kept point, no next test and no assessment, so next reads NOT_RECORDED and rivals stay a typed absence. On the historical lane the row carries the Hub's counts or the typed absence, never an event list; QE-P29C-modelled-retained reads the retained ledger's count and clicks Open replay." });
   await context.close();
 });

@@ -161,9 +161,9 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   expect(lexicalBody.hits.length).toBe(lexical.card?.row_count ?? 0);
   expect(lexicalBody.hits.length).toBe(Math.min(lexicalBody.matched, 5));
   expect(lexicalBody.build?.entry_count ?? 0, "the index was built from the Run Library").toBeGreaterThan(0);
-  expect(lexicalBody.matched ?? 0, "delta is a prefix of delta-rsi-polynomial-alpha, the alpha of the run this spec made (matching is token prefix; an inner word such as rsi matches nothing)").toBeGreaterThan(0);
+  expect(lexicalBody.matched ?? 0, "delta starts delta-rsi-polynomial-alpha, the alpha of the run this spec made (a query token matches the start of an entry token or of one of its `-` parts, so rsi finds it too)").toBeGreaterThan(0);
   const hits = lexicalBody.hits as { text: string; ref: { run_id?: string; alpha_id?: string } }[];
-  expect(hits.every((hit) => hit.text.toLowerCase().split(/[^a-z0-9_.:-]+/).some((token) => token.startsWith("delta")))).toBe(true);
+  expect(hits.every((hit) => hit.text.toLowerCase().split(/[^a-z0-9_.:-]+/).some((token) => token.split("-").some((part) => part.startsWith("delta"))))).toBe(true);
   /* Each run the search named is one the person can read in this workspace. */
   const hitRuns = [...new Set(hits.flatMap((hit) => (hit.ref.run_id ? [hit.ref.run_id] : [])))];
   expect(hitRuns.length).toBeGreaterThan(0);

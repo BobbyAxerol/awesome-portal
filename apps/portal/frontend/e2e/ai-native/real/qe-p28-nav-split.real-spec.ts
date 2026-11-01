@@ -8,9 +8,9 @@
  * How the shell reads here: "current" is `aria-current='page'` plus the active class of the rail entry, which the shell sets apart; the list compared is exact, so a second current entry fails. A FeaturePreview is recognized by
  * its own callout and its `Copy <feature id>` button.
  *
- * The way back from QuantBT to AI Native on a real run: QuantBT's own `AI Native` tab (QuantBTSubnav) lives only in the legacy run workspace, which a Research run never opens (QuantBTModule: "a P11 run id is not a legacy run"),
- * and Research has no control that opens AI Native on a run (BR-86). So the run's way back here is the browser's Back, and the rail: AI Native Loop → 00 → Resume → the session that holds the run. The `/enter` link a Research
- * control would carry is loaded with page.goto, as in QE-P20B-nav-lane, and its return link is the click.
+ * The way back from QuantBT to AI Native on a real run: since S12-P29 the Evidence Hub has `Discuss this run`, which opens 01 with the run pending (QE-P29-reverse-links), and QuantBT's own `AI Native` tab (QuantBTSubnav) still
+ * lives only in the legacy run workspace, which a Research run never opens (QuantBTModule: "a P11 run id is not a legacy run"). No Research link names a session, so the way back to this run's session is the browser's Back, and the
+ * rail: AI Native Loop → 00 → Resume → the session that holds the run. The `/enter` link with a session is loaded with page.goto, as in QE-P20B-nav-lane, and its return link is the click.
  *
  * QE-P28-new-links clicks the cross links added with the split, on one real session and run. A QuantBT screen answers a missing object with the same `data-screen` and `data-run` plus `data-run-not-found`, so a marker alone proves
  * nothing: each destination is read by its own marker with the object id, by `noFailure`, and by its content. Not clicked: `data-baseline-run`, drawn only by a probe with a candidate and a baseline run.
@@ -369,7 +369,7 @@ test("QE-P28-run-links: 05 holding a real run opens that run on the QuantBT scre
   await page.goBack();
   await on05();
   await expect(back).toContainText("Evidence Hub", { timeout: 60_000 });
-  assertions.push(`/enter?from=evidence_hub&from_ref=${runId} (loaded with page.goto: BR-86) → 05; Back to Evidence Hub → the Evidence Flow of data-run ${runId}, ${QUANTBT} current; browser Back → 05 with the same run and its return link`);
+  assertions.push(`/enter?from=evidence_hub&from_ref=${runId} (loaded with page.goto: no Research link names a session) → 05; Back to Evidence Hub → the Evidence Flow of data-run ${runId}, ${QUANTBT} current; browser Back → 05 with the same run and its return link`);
 
   await page.reload();
   await onLoop(page, "05 Read Results");
@@ -381,7 +381,7 @@ test("QE-P28-run-links: 05 holding a real run opens that run on the QuantBT scre
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["page.reload() on 05: the run comes back from the session's pin on the server"],
     expected_source_refs: ["GET /api/v1/quantbt/runs?status=COMPLETED (the run)", `GET ${API}/sessions/{id}/snapshot`, "data-run of the QuantBT screens", "the run crumb's title"],
-    limitation: "Research has no control that opens AI Native on a run (BR-86): the /enter link is loaded with page.goto, and QuantBT's own AI Native tab is on the legacy run workspace only, which a Research run does not open. A way back that names the run needs that Research control. Setup through the API: the pins",
+    limitation: "No Research link names a session: the /enter link with a session is loaded with page.goto. The Hub's `Discuss this run` opens 01 with the run pending, not this session (QE-P29-reverse-links), and QuantBT's own AI Native tab is on the legacy run workspace only, which a Research run does not open. Setup through the API: the pins",
   });
   await context.close();
 });
