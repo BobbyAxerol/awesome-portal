@@ -91,6 +91,141 @@
       "approved_by": "Q",
       "approved_at": "2026-10-22",
       "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; the R2-0 ledger gate requires every control-api route to be inventoried (DX-57). Append-only rows; BR-19 asks Bobby to confirm or re-home them."
+    },
+    {
+      "path": "apps/portal/frontend/src/app/PortalRoutes.tsx",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "ROUTE_MOUNT",
+      "max_deleted_lines": 0,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/frontend/src/app/Sidebar.tsx",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "SIDEBAR_CURRENT",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/frontend/src/app/PortalShell.test.tsx",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "TEST_PIN",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/frontend/src/portal/navigation.test.ts",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "TEST_PIN",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/registry.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_NAV",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/links.v1.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_NAV",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/README.md",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_NAV",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/registry.public.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/links.public.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/summary.denied.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/summary.empty.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/summary.healthy.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/summary.partial.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/summary.stale.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+    },
+    {
+      "path": "apps/portal/registry/fixtures/summary.unavailable.json",
+      "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
+      "hunk_kind": "REGISTRY_FIXTURE",
+      "max_deleted_lines": 12,
+      "approved_by": "VUONG",
+      "approved_at": "2026-11-01",
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
     }
   ]
 }

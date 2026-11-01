@@ -1,8 +1,11 @@
 /**
  * AI Native Loop — module root (ANX-01, API_AND_TOOL §9).
  *
- * Mounted by the QuantBT module at `ai-native/*` (one additive route line,
- * lazy like every other screen there). Routes:
+ * Mounted from the registry as feature `AI_NATIVE_LOOP` (`MODULES` in
+ * `app/PortalRoutes.tsx`, lazy like the other modules), so the shell's sidebar
+ * and breadcrumb name this module. The URL stays under QuantBT; the
+ * `ai-native/*` route in the QuantBT module is unreachable and is the one-line
+ * rollback. Routes:
  *
  *   /research/quantbt/ai-native              00 Loop Map
  *   /research/quantbt/ai-native/start        01 Start research, no session
@@ -35,6 +38,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 
+/* The frame the QuantBT module used to supply (see `AiNativeModule`). First, so aiNative.css still cascades after it. */
+import "../../research/researchScreen.css";
+import "../../research/researchScreenTouch.css";
+import "../../research/researchPrint.css";
 import { useSession } from "../../auth/session";
 import { onSessionEnded } from "../../auth/sessionExpiry"; // S12-P4A (auth.expired, logout)
 import { toAiNativeRefusal } from "./api/aiNativeRefusal";
@@ -99,7 +106,22 @@ function SessionEnded() {
   );
 }
 
+/**
+ * Registry-mounted, so this module brings the one thing the QuantBT module put
+ * around it: `.research-screen` (DX-34, the 13 px type scale and the shell's
+ * 24 px gutter), without `data-own-frame`. That module rendered no provider
+ * this tree needs, its header was already off here, and
+ * `useResearchDocumentTitle` names no AI Native path, so nothing else moves.
+ */
 export function AiNativeModule() {
+  return (
+    <div className="research-screen">
+      <AiNativeRoot />
+    </div>
+  );
+}
+
+function AiNativeRoot() {
   const { principal } = useSession();
   const actor = actorKey(principal?.principalId);
   // S12-P4A: auth expired / logout → drop every AI Native query and tab copy, then render the typed state only.

@@ -1,7 +1,7 @@
 {
   "schema_version": "portal.registry.v1",
   "registry_id": "portal-default",
-  "revision": 7,
+  "revision": 8,
   "feature_groups": [
     {
       "id": "command",
@@ -73,7 +73,8 @@
         "ALPHA_POOL",
         "ALPHA_MINING",
         "STRATEGY_COMPOSER",
-        "QUANTBT_RESEARCH"
+        "QUANTBT_RESEARCH",
+        "AI_NATIVE_LOOP"
       ],
       "maturity": "PROTOTYPE",
       "description": "Develop and evaluate research hypotheses; QuantBT is the available subset."
@@ -289,6 +290,39 @@
       }
     },
     {
+      "id": "AI_NATIVE_LOOP",
+      "group": "research",
+      "label": "AI Native Loop",
+      "description": "Agent-assisted research loop on QuantBT evidence: start, write, refine, verify, read results, next version.",
+      "canonical_route": "/research/quantbt/ai-native",
+      "legacy_routes": [],
+      "maturity": "PROTOTYPE",
+      "data_mode": "NONE",
+      "permissions": [],
+      "environments": [
+        "local",
+        "research"
+      ],
+      "source_module": "apps/control-api",
+      "prototype_frame_id": null,
+      "roadmap_epic_id": "ANX-01",
+      "default_task_id": null,
+      "screen_ids": [],
+      "concern_ids": [],
+      "lifecycle_stage_ids": [
+        "RESEARCH"
+      ],
+      "summary_source_ids": [],
+      "hidden_for_roles": [],
+      "activation_gate": "Served only with FEATURE_AI_NATIVE on; stays PROTOTYPE while the native provider is excluded.",
+      "navigation": {
+        "order": 15,
+        "icon_key": "workflow",
+        "show_in_sidebar": true,
+        "show_in_command_palette": true
+      }
+    },
+    {
       "id": "PLANNING",
       "group": "planning",
       "label": "Roadmap & Task Board",
@@ -369,8 +403,8 @@
       "navigation": {
         "order": 20,
         "icon_key": "library-big",
-        "show_in_sidebar": true,
-        "show_in_command_palette": true
+        "show_in_sidebar": false,
+        "show_in_command_palette": false
       }
     },
     {
@@ -409,8 +443,8 @@
       "navigation": {
         "order": 30,
         "icon_key": "pickaxe",
-        "show_in_sidebar": true,
-        "show_in_command_palette": true
+        "show_in_sidebar": false,
+        "show_in_command_palette": false
       }
     },
     {
@@ -449,8 +483,8 @@
       "navigation": {
         "order": 40,
         "icon_key": "workflow",
-        "show_in_sidebar": true,
-        "show_in_command_palette": true
+        "show_in_sidebar": false,
+        "show_in_command_palette": false
       }
     },
     {

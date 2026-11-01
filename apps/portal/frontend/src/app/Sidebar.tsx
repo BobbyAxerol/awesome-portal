@@ -5,7 +5,7 @@
  * routes, icons and maturity all come from `portal.registry.v1`, so a new
  * commissioned module appears by adding a registry entry (U03 exit gate).
  */
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 
 import { MaturityBadge } from "../components/semantic";
 import { maturityPresentation, maturityStateName } from "../lib/portalState";
@@ -14,7 +14,7 @@ import {
   EXECUTION_PREVIEW_FEATURE_DEFAULTS,
 } from "../execution/previewRegistry";
 import type { PortalRegistryDocument } from "../portal/contracts";
-import { sidebarGroups, type NavOptions } from "../portal/navigation";
+import { featureForPath, sidebarGroups, type NavOptions } from "../portal/navigation";
 import { iconFor } from "./icons";
 import { usePresentationChrome } from "./presentation";
 
@@ -31,6 +31,7 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const groups = sidebarGroups(registry, options);
+  const owner = featureForPath(registry, useLocation().pathname);
   const badge = usePresentationChrome()?.chrome.navBadge ?? null;
 
   return (
@@ -58,12 +59,17 @@ export function Sidebar({
                  (Bobby, 2026-10-02). The dimmed row stays, and the state moves to
                  the link's accessible name so it is still announced. */
               const stateName = previewMounted ? null : maturityStateName(feature.maturity);
+              /* NavLink matches by prefix, so the parent of a nested canonical
+                 route also reads as active. One current entry: the feature that
+                 owns the path, the same answer the breadcrumb gives. */
+              const shadowed = owner !== null && owner.id !== feature.id;
               return (
                 <li key={feature.id}>
                   <NavLink
                     to={feature.canonical_route}
                     end={feature.canonical_route === "/"}
-                    className={({ isActive }) => `portal-navitem${isActive ? " portal-navitem-active" : ""}`}
+                    className={({ isActive }) => `portal-navitem${isActive && !shadowed ? " portal-navitem-active" : ""}`}
+                    aria-current={shadowed ? "false" : undefined}
                     style={{ opacity: previewMounted ? 1 : presentation.opacity }}
                     title={collapsed ? `${feature.label} — ${feature.description}` : feature.description}
                     data-maturity={feature.maturity}

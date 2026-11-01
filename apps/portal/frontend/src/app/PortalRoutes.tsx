@@ -45,6 +45,9 @@ const QuantBTModule = lazy(() =>
 const PlanningModule = lazy(() =>
   import("../features/planning/PlanningModule").then((m) => ({ default: m.PlanningModule })),
 );
+const AiNativeModule = lazy(() =>
+  import("../features/ai-native/AiNativeModule").then((m) => ({ default: m.AiNativeModule })),
+);
 const UsersAccess = lazy(() =>
   import("../features/admin/UsersAccess").then((m) => ({ default: m.UsersAccess })),
 );
@@ -104,6 +107,7 @@ const MODULES: Record<string, { component: ComponentType; wildcard?: boolean }> 
   PROFILE_ACCESS: { component: V2Access !== null ? ProfileAccessEntry : ProfileAccess },
   PORTAL_MAP: { component: PortalMap },
   QUANTBT_RESEARCH: { component: QuantBTModule, wildcard: true },
+  AI_NATIVE_LOOP: { component: AiNativeModule, wildcard: true },
   PLANNING: { component: PlanningModule, wildcard: true },
 };
 
