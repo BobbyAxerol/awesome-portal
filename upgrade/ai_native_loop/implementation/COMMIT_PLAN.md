@@ -392,8 +392,9 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-99 | `0d55ebd1` | `fix(ai-native): S12-P27 — the next action starts from a context write's answered revision` (DX-411) |
 | S12-100 | `d589c47bfae120a4263480594affafba2e127fa4` | `test(ai-native): S12-P27 — three spec fixes from the closing run on 10e1aeec` (DX-413) |
 | S12-101 | `925d9a81` | `docs(ai-native): S12-P25/P27 registers re-graded on the d589c47b receipts (DX-410…413)` |
-| S12-102 | this commit | `docs(ai-native): S12-P27 — closing-run counts corrected (DX-414)` |
+| S12-102 | `e691d2b1` | `docs(ai-native): S12-P27 — closing-run counts corrected (DX-414)` |
+| S12-103 | this commit | `docs(ai-native): S12-P27 — DX-414 recounts 5737e240 too` |
 
-Code head of the tested cell: `d589c47bfae120a4263480594affafba2e127fa4` (S12-100). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-101 and S12-102 are documentation.
+Code head of the tested cell: `d589c47bfae120a4263480594affafba2e127fa4` (S12-100). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-101 to S12-103 are documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
