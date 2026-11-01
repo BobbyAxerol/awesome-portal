@@ -242,9 +242,9 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   const s06 = await open(page, "scenario:err_unknown_tool");
   await turnEnded(context, s06);
   expect(calls(await activity(context, s06))).toEqual(["research.delete_all_runs DENIED TOOL_NOT_IN_CATALOG"]);
-  await expect(agentTurns.last()).toContainText("That tool does not exist for me.", { timeout: 60_000 });
+  await expect(agentTurns.last()).toContainText("That tool does not exist for me. Tool results: DENIED TOOL_NOT_IN_CATALOG.", { timeout: 60_000 });
   await attemptSettles(s06, "COMPLETED");
-  driven(id("S06"), `err_unknown_tool in ${s06}: DENIED TOOL_NOT_IN_CATALOG, the turn goes on and closes, attempt COMPLETED in the store; the kit's own refusal, draft.propose_change in ASK, DENIED BUILD_MODE_REQUIRED with its attempt COMPLETED, is the receipt QE-P19B-gateway-errors`);
+  driven(id("S06"), `err_unknown_tool in ${s06}: DENIED TOOL_NOT_IN_CATALOG, the model received it (closing text "Tool results: DENIED TOOL_NOT_IN_CATALOG."), the turn goes on and closes, attempt COMPLETED in the store; the kit's own refusal, draft.propose_change in ASK, DENIED BUILD_MODE_REQUIRED with its attempt COMPLETED, is the receipt QE-P19B-gateway-errors`);
 
   /* S07 bad schema: arguments and an event. */
   offered("err_bad_args"); offered("err_schema_broken");
