@@ -26,7 +26,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, bridgeProbe, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -254,6 +254,10 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
   const reviewOf = async (id: string) => (await (await context.request.get(`${API}/reviews/${id}`)).json()) as { state?: string; review?: { state?: string } };
   const stateOf = (body: { state?: string; review?: { state?: string } }) => body.state ?? body.review?.state ?? "";
   const runsBeforeReview = ((await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&alpha=${encodeURIComponent(ALPHA_ID)}&limit=50`)).json()).items ?? []).length;
+  /* S12-P25 (QF-GW-38, the kit's S13): read-only SQL; a review adds no approval, plan or command to this session. */
+  const reviewSql = async (sql: string) => (await promisify(execFile)("bash", [join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh"), "compose", "exec", "-T", "portal-postgres", "psql", "-U", "portal", "-d", "portal_control", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql], { timeout: 120_000 })).stdout.trim();
+  const decisionFacts = () => reviewSql(`SELECT (SELECT count(*) FROM ai_native.approvals WHERE session_id = '${sessionId}'), (SELECT count(*) FROM ai_native.plan_revisions p JOIN ai_native.experiments e ON e.experiment_id = p.experiment_id WHERE e.session_id = '${sessionId}'), (SELECT count(*) FROM ai_native.dispatch_commands c JOIN ai_native.plan_nodes n ON n.node_id = c.node_id JOIN ai_native.plan_revisions p ON p.plan_revision_id = n.plan_revision_id JOIN ai_native.experiments e ON e.experiment_id = p.experiment_id WHERE e.session_id = '${sessionId}')`);
+  const factsBeforeReview = await decisionFacts();
   const requestReview = memoryCard.getByRole("button", { name: "Request review" });
   await expect(requestReview).toBeEnabled({ timeout: 60_000 });
   const firstPost = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/reviews"));
@@ -323,6 +327,16 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
   await expect(page.locator("[data-memory-readout]").first()).toContainText("review ready", { timeout: 60_000 });
   assertions.push(`Request review on the memory card → ${firstId} FAILED_PROVIDER (scripted review_model_error, cell hook DX-340) → reload → Retry review → ${secondId} READY (scripted review_submit); runs of ${ALPHA_ID} ${runsBeforeReview} before and ${runsAfterReview} after (a review never reruns QuantBT); after reload the card reads "review ready"`);
   await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("TEST_ADAPTER");
+
+  /* S12-P25 (the kit's S13): the REVIEW task, its output, nothing added, generic turn operations only (the adapter's word). */
+  const reviewRow = (await reviewSql(`SELECT r.session_id, k.kind, k.state, (SELECT a.attempt_id FROM ai_native.turn_attempts a WHERE a.turn_id = r.turn_id ORDER BY a.ordinal DESC LIMIT 1), (SELECT count(*) FROM ai_native.review_outputs o WHERE o.review_id = r.review_id) FROM ai_native.review_attempts r JOIN ai_native.tasks k ON k.task_id = r.task_id WHERE r.review_id = '${secondId}'`)).split("|");
+  expect(reviewRow.slice(0, 3)).toEqual([sessionId, "REVIEW", "COMPLETED"]);
+  expect(reviewRow[4], "the review stored its output").toBe("1");
+  const factsAfterReview = await decisionFacts();
+  expect(factsAfterReview, "approvals, plan revisions and commands of the session").toBe(factsBeforeReview);
+  const reviewBridge = await bridgeProbe(page, reviewRow[3]!);
+  expect(Object.keys(reviewBridge.counts).sort()).toEqual(["startTurn", "streamTurn", "submitToolResults"]);
+  assertions.push(`${secondId}: task REVIEW COMPLETED, one stored output; approvals|plans|commands of the session ${factsBeforeReview} before and after; "${reviewBridge.line}"`);
 
   writeReceipt({ test_id: "QE-J05-agent-actions",
     actors: ["cell-admin"],

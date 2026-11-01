@@ -10,7 +10,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ROOT, observe, signedIn, writeReceipt } from "./cell";
+import { ROOT, bridgeProbe, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -20,7 +20,7 @@ const MAX_TURNS = 16;
 test.setTimeout(45 * 60_000);
 
 type Event = { type: string; sequence: number; task_id: string | null; payload: Record<string, any> };
-type Usage = { tasks: { task_id: string; attempts: { context?: { compaction_checkpoint_id: string | null } }[] }[] };
+type Usage = { tasks: { task_id: string; attempts: { attempt_id: string; context?: { compaction_checkpoint_id: string | null } }[] }[] };
 
 async function getJson<T = any>(context: BrowserContext, path: string): Promise<T> {
   const response = await context.request.get(path);
@@ -89,7 +89,8 @@ test("QE-P23-kit-compaction: long turns state from their own pull that no compac
   expect(pulled(last), "the compacted turns do not travel as messages").toBeLessThan(allMessages);
   assertions.push(`turn ${lines.length}: the model text names ${ref}, the checkpoint GET compactions lists; messages pulled ${pulled(last)} of the ${allMessages} the session holds`);
 
-  const ledger = (await getJson<Usage>(context, `${API}/sessions/${sessionId}/usage`)).tasks.find((task) => task.task_id === taskId)?.attempts.at(-1)?.context;
+  const ledgerAttempt = (await getJson<Usage>(context, `${API}/sessions/${sessionId}/usage`)).tasks.find((task) => task.task_id === taskId)?.attempts.at(-1);
+  const ledger = ledgerAttempt?.context;
   expect(ledger?.compaction_checkpoint_id).toBe(checkpointId);
   assertions.push(`GET usage: the attempt of task ${taskId} records compaction_checkpoint_id ${checkpointId}`);
 
@@ -99,6 +100,11 @@ test("QE-P23-kit-compaction: long turns state from their own pull that no compac
   await expect(agentTurns.last()).toContainText(`Compaction block in this pull: ${ref}.`, { timeout: 60_000 });
   const after = ((await getJson(context, `${API}/sessions/${sessionId}/compactions`)).items as { checkpoint_id: string }[]).map((item) => item.checkpoint_id);
   expect(after).toContain(checkpointId);
+
+  /* S12-P25: no summarization call: the compacted turn used the generic turn operations only (the adapter's word). */
+  const bridge = await bridgeProbe(page, ledgerAttempt!.attempt_id);
+  expect(Object.keys(bridge.counts).sort()).toEqual(["startTurn", "streamTurn"]);
+  assertions.push(`the compacted turn: "${bridge.line}"`);
 
   writeReceipt({
     test_id: "QE-P23-kit-compaction", mapped_requirement_ids: ["QF-GW-38"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",

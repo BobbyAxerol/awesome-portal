@@ -6,8 +6,10 @@
  *
  * The person types in 01's composer. Nothing else is under setup.
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext } from "@playwright/test";
 
@@ -16,6 +18,8 @@ import { HOME, ROOT, observe, signedIn, writeReceipt } from "./cell";
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
 const MODE = "SDK_LOOP_WITH_GATEWAY_CALLBACK";
+const CELL_SH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
+const cellSql = (sql: string) => execFileSync("bash", [CELL_SH, "compose", "exec", "-T", "portal-postgres", "psql", "-X", "-q", "-At", "-U", "portal", "-d", "portal_control", "-c", sql], { encoding: "utf8", timeout: 60_000 }).trim();
 
 test.setTimeout(5 * 60_000);
 
@@ -54,6 +58,11 @@ test("QE-P23-one-orchestrator: a bridge declaring its own SDK loop is refused be
   expect(events.filter((event) => event.type === "text.delta")).toHaveLength(0);
   assertions.push(`Send on 01 (${sessionId}): turn.failed ${failed.code}, side effects ${failed.side_effect_state}; no turn.started, no tool call, no text`);
 
+  /* S12-P25: a startTurn takes the attempt's actor context from its binding, and this attempt has neither a binding nor a start. */
+  const attemptRow = cellSql(`SELECT a.status, a.started_at IS NULL, (SELECT count(*) FROM ai_native.provider_attempt_bindings b WHERE b.attempt_id = a.attempt_id) FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id WHERE t.session_id = '${sessionId}'`);
+  expect(attemptRow).toBe("FAILED|t|0");
+  assertions.push(`read-only SQL: the attempt is ${attemptRow.replace("|t|0", "")}, started_at null, 0 provider_attempt_bindings rows`);
+
   /* A provider failure is drawn by the provider card, once, in its own words: the screen's recover card stays silent (S8-A-F1). */
   const card = page.locator(`[data-provider-failure='${failed.code}']`);
   const line = "provider contract not supported · nothing was sent to a provider";
@@ -76,7 +85,7 @@ test("QE-P23-one-orchestrator: a bridge declaring its own SDK loop is refused be
   writeReceipt({ test_id: "QE-P23-one-orchestrator", mapped_requirement_ids: ["QF-GW-38"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],
     persistence_assertion_refs: ["page.reload(): the failure card is drawn from the server; GET activity holds no turn.started"],
-    expected_source_refs: ["GET sessions/{id}/activity", "cell.env AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE"],
+    expected_source_refs: ["GET sessions/{id}/activity", "read-only SQL: ai_native.turn_attempts, ai_native.provider_attempt_bindings", "cell.env AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE"],
     limitation: `the hook makes the scripted adapter declare the loop; no real SDK bridge exists on the cell. Card as drawn: "${words.slice(0, 160)}"` });
   await context.close();
 });

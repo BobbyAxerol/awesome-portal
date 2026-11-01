@@ -10,7 +10,7 @@ import { platform, release } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 export const ROOT = "/research/quantbt/ai-native";
 export const HOME = process.env.AI_NATIVE_CELL_HOME ?? `${process.env.HOME}/.config/ai-native-cell`;
@@ -142,6 +142,25 @@ export function observe(page: Page): NetworkLog {
     seen.console.push({ type: "pageerror", text: error.message.slice(0, 300), at: new Date().toISOString() });
   });
   return log;
+}
+
+/**
+ * S12-P25 (QF-GW-38): a new session plays `scenario:bridge_probe`, whose model text states the bridge calls the scripted adapter took for an attempt.
+ * The cell has no row for a bridge call, so this is the adapter's word, as `Resumes seen` is; it lives in the process, so a restart of control-api empties it.
+ */
+export async function bridgeProbe(page: Page, attemptId: string): Promise<{ line: string; counts: Record<string, number>; submits: number[] }> {
+  await page.goto(`${ROOT}/start`);
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeEnabled({ timeout: 120_000 });
+  await page.getByRole("textbox", { name: "Message" }).fill(`scenario:bridge_probe attempt=${attemptId}`);
+  await send.click();
+  const turn = page.locator("[data-turn][data-role='AGENT']").filter({ hasText: `Bridge calls of ${attemptId}:` });
+  await expect(turn).toHaveCount(1, { timeout: 120_000 });
+  const line = ((await turn.textContent()) ?? "").replace(/\s+/g, " ");
+  const listed = new RegExp(`Bridge calls of ${attemptId}: ([^.]*)\\.`).exec(line)?.[1] ?? "";
+  const counts = Object.fromEntries([...listed.matchAll(/([A-Za-z]+) (\d+)/g)].map((match) => [match[1]!, Number(match[2])]));
+  const submits = (/submitToolResults at ([\d, ]+)\./.exec(line)?.[1] ?? "").split(",").map((value) => value.trim()).filter(Boolean).map(Number);
+  return { line: line.slice(line.indexOf("Bridge calls of")), counts, submits };
 }
 
 export interface Receipt {

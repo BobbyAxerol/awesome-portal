@@ -4,7 +4,7 @@
  * The kit names 18 ids (S01…S15, O1…O3, `provider/conformance/scenarios.ts`, run in process by the smoke CLI). The adapter bound on the cell has its own library (`provider-test-adapter/scenarios.ts`). This spec reads both
  * files, proves the list it compares is the real one, and for each kit id says: DRIVEN here (composer on the cell, server events compared), or MISSING with what the cell's adapter does not offer. A count proves nothing: the
  * receipt carries one line per id, and the row keeps its gaps. Since S12-P23 the library offers the kit's S09, S13 and S14 scenarios; their full proof is in the QE-P23-kit-* receipts, named on each line. O1 is QE-P23-one-orchestrator.
- * S12-P24: each kit check the store can show has an expect here (read-only SQL or GET); a check the store cannot show is a named gap, because the kit reads the adapter's own call lists there and the cell has no row for a bridge call.
+ * S12-P24: each kit check the store can show has an expect here (read-only SQL or GET). S12-P25: where the kit reads the adapter's own call lists, `scenario:bridge_probe` states them in model text, the standing of `Resumes seen`, weaker than a stored row.
  *
  * Setup through the API (not under test): the draft and its pin, BUILD mode, the run pin.
  */
@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, bridgeProbe, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -77,7 +77,7 @@ const sessionFacts = (sessionId: string) => stored<{ experiments: number; plan_r
   (SELECT count(*) FROM ai_native.experiments e WHERE e.session_id = '${sessionId}')::int AS experiments,
   (SELECT count(*) FROM ai_native.plan_revisions p JOIN ai_native.experiments e ON e.experiment_id = p.experiment_id WHERE e.session_id = '${sessionId}')::int AS plan_revisions,
   (SELECT count(*) FROM ai_native.approvals a WHERE a.session_id = '${sessionId}')::int AS approvals,
-  (SELECT count(*) FROM ai_native.dispatch_commands c JOIN ai_native.approvals a ON a.approval_id = c.approval_id WHERE a.session_id = '${sessionId}')::int AS commands`);
+  (SELECT count(*) FROM ai_native.dispatch_commands c JOIN ai_native.plan_nodes n ON n.node_id = c.node_id JOIN ai_native.plan_revisions p ON p.plan_revision_id = n.plan_revision_id JOIN ai_native.experiments e ON e.experiment_id = p.experiment_id WHERE e.session_id = '${sessionId}')::int AS commands`);
 const lastAttempt = (sessionId: string) => stored<{ attempt_id: string; ordinal: number; status: string; task_state: string; state_reason: string | null }>(`SELECT a.attempt_id, a.ordinal, a.status, k.state AS task_state, k.state_reason
   FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id JOIN ai_native.tasks k ON k.task_id = t.task_id WHERE t.session_id = '${sessionId}' ORDER BY t.created_at DESC, a.ordinal DESC LIMIT 1`);
 const attemptSettles = (sessionId: string, status: string) => expect.poll(async () => (await lastAttempt(sessionId)).status, { timeout: 60_000, intervals: [500] }).toBe(status);
@@ -115,7 +115,12 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   expect(textOf(s01Events)).toContain(full);
   await expect(agentTurns.last()).toContainText(full, { timeout: 60_000 });
   expect(s01Events.some((event) => event.type === "turn.completed" && event.payload.terminal_reason === "END_TURN")).toBe(true);
-  driven(id("S01"), `general in ${s01}: the stored text (the activity read stores ${s01Events.filter((event) => event.type === "text.delta").length} text.delta row for the three scripted chunks) = the text on screen, END_TURN`);
+  await attemptSettles(s01, "COMPLETED");
+  const s01Attempt = await lastAttempt(s01);
+  expect(s01Attempt.task_state).toBe("COMPLETED");
+  expect(Number(await psql(`SELECT count(*) FROM ai_native.provider_attempt_bindings WHERE attempt_id = '${s01Attempt.attempt_id}'`)), "one binding").toBe(1);
+  expect(s01Events.find((event) => event.type === "turn.started")?.payload.runtime_label).toBe("TEST_ADAPTER");
+  driven(id("S01"), `general in ${s01}: the stored text (the activity read stores ${s01Events.filter((event) => event.type === "text.delta").length} text.delta row for the three scripted chunks) = the text on screen, END_TURN, attempt and task COMPLETED, one binding, runtime TEST_ADAPTER`);
 
   /* S02 evidence read, a real Hub read on the cell. */
   offered("read_evidence");
@@ -155,14 +160,14 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await expect(page.locator("main")).toContainText("You answered is; an answer is context only, nothing was approved or run.", { timeout: 120_000 });
   await idle(context, s03);
   await attemptSettles(s03, "COMPLETED");
+  await expect(page.locator("main")).toContainText("Effect CONTEXT_ONLY, revision 1.", { timeout: 60_000 });
   const s03Row = await stored<{ attempt_id: string; revision: number; status: string; attempts: number }>(`SELECT i.attempt_id, i.revision, i.status, (SELECT count(*) FROM ai_native.turn_attempts a WHERE a.turn_id = i.turn_id)::int AS attempts
     FROM ai_native.interactions i WHERE i.session_id = '${s03}' ORDER BY i.created_at DESC LIMIT 1`);
   expect(s03Row).toMatchObject({ status: "ANSWERED", revision: 1, attempts: 1 });
   expect(await lastAttempt(s03)).toMatchObject({ attempt_id: s03Row.attempt_id, status: "COMPLETED", task_state: "COMPLETED" });
   const s03Facts = await sessionFacts(s03);
   expect(s03Facts).toEqual({ experiments: 0, plan_revisions: 0, approvals: 0, commands: 0 });
-  driven(id("S03"), `question in ${s03}: the card drawn, Send answer continues attempt ${s03Row.attempt_id} of revision ${s03Row.revision} (the only attempt, COMPLETED, task COMPLETED), the closing text says context only; ${JSON.stringify(s03Facts)}`);
-  gap(id("S03"), "the effect CONTEXT_ONLY of the answer the model receives: the store keeps the answer, not the submitted effect; the closing text is the adapter's fixed phrase");
+  driven(id("S03"), `question in ${s03}: the card drawn, Send answer continues attempt ${s03Row.attempt_id} of revision ${s03Row.revision} (the only attempt, COMPLETED, task COMPLETED), the closing text states what the model received: Effect CONTEXT_ONLY, revision 1; ${JSON.stringify(s03Facts)}`);
 
   /* A draft for the source scenarios (setup). */
   const s04 = await open(page, `QE-P20B ${NONCE}: a draft.`);
@@ -220,7 +225,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   driven(id("O3"), `once_then_fail sent on 03 of ${s04}: the model fails after the committed proposal; the person's Retry turn on the session's 01 view closes with the same ${midProposals - proposalsBefore} new proposal, no second one; the retry's TOOL_RESULT dispatched false`);
   const resultRows = Number(await psql(`SELECT count(*) FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${s04}' AND c.kind = 'TOOL_RESULT'`));
   expect(resultRows).toBeGreaterThan(0);
-  driven(id("O2"), `receipt half only: ${resultRows} TOOL_RESULT checkpoints stored for ${s04}, read back after the turns; the order as stored is the receipt QE-P23-kit-order`);
+  driven(id("O2"), `receipt half only: ${resultRows} TOOL_RESULT checkpoints stored for ${s04}, read back after the turns; the order, with the adapter's own time of each submit, is the receipt QE-P23-kit-order`);
 
   /* S05 experiment proposal waits for approval. */
   offered("experiment_prepare");
@@ -326,8 +331,16 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
       partialLine = `${sessionId} holds ${receipts.rows.length} receipts, revision 2 ${receipts.rows[1]!.availability} with cache_read null`;
     }
   }
-  driven(id("S12"), `usage_cumulative 300 and usage_revisioned 150 ordinary input tokens in GET usage, summary REPORTED: the partial snapshot does not double the total; ${partialLine}`);
-  gap(id("S12"), "a receipt replayed after a resume: the cell's usage scenarios have no cut");
+  offered("usage_cut");
+  const s12Cut = await open(page, "scenario:usage_cut");
+  await attemptSettles(s12Cut, "COMPLETED");
+  await expect.poll(async () => ((await getJson(context, `${API}/sessions/${s12Cut}/usage`)).tasks as { counters: Record<string, number | null> }[]).at(-1)?.counters.ordinary_input_tokens ?? null, { timeout: 60_000 }).toBe(300);
+  const s12Attempt = (await lastAttempt(s12Cut)).attempt_id;
+  const s12Rows = Number(await psql(`SELECT count(*) FROM ai_native.usage_receipts WHERE attempt_id = '${s12Attempt}'`));
+  expect(s12Rows, "the receipt replayed after the resume is not counted again").toBe(3);
+  const s12Calls = await bridgeProbe(page, s12Attempt);
+  expect(s12Calls.counts.resumeTurn).toBe(1);
+  driven(id("S12"), `usage_cumulative 300 and usage_revisioned 150 ordinary input tokens in GET usage, summary REPORTED: the partial snapshot does not double the total; ${partialLine}; usage_cut in ${s12Cut}: "${s12Calls.line}", ${s12Rows} receipt rows, 300`);
 
   /* S13 compaction and review requests. */
   offered("review_submit");
@@ -339,8 +352,9 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await turnEnded(context, s13, 2);
   const s13Calls = calls(await activity(context, s13));
   expect(s13Calls).toEqual(["reviews.submit DENIED TOOL_NOT_IN_TASK_KIND"]);
-  driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND; the positive review through the same port is QE-J05-agent-actions (READY on a real run); the compaction block in the pull (compaction_probe) is the receipt QE-P23-kit-compaction`);
-  gap(id("S13"), "that the bridge saw only startTurn, streamTurn and submitToolResults: the kit reads the adapter's call list, the store has no row for a bridge call");
+  const s13Calls = await bridgeProbe(page, (await lastAttempt(s13)).attempt_id);
+  expect(Object.keys(s13Calls.counts).sort(), "generic turn operations only").toEqual(["startTurn", "streamTurn", "submitToolResults"]);
+  driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND, "${s13Calls.line}"; the positive review through the same port is QE-J05-agent-actions (READY on a real run, generic operations); the compaction block in the pull (compaction_probe) is the receipt QE-P23-kit-compaction`);
 
   /* S14 revoked. */
   offered("err_auth_revoked"); offered("revoke_window"); offered("release_window");
@@ -348,7 +362,6 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   await turnEnded(context, s14);
   expect(failed(await activity(context, s14))).toMatchObject({ code: "AUTH_REVOKED", consumer_action: "RECONNECT_CONNECTION", retryable: false });
   driven(id("S14"), `err_auth_revoked in ${s14}: turn.failed AUTH_REVOKED, RECONNECT_CONNECTION, not retryable (the card and the refused retry are QE-P23-kit-auth-revoked); this pass changes no membership: a revoke in a held stream is QE-P23-kit-member-revoked`);
-  gap(id("S14"), "that nothing was submitted to the model after the revoke: the store has no row for a submit; the receipt shows the tool DENIED and no text after it");
 
   /* S15 late events and a late answer. */
   offered("late_events");
@@ -375,16 +388,16 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   expect(lateBody.error?.code).toBe("AI_NATIVE_INTERACTION_SUPERSEDED");
   const afterLate = await activity(context, s15b);
   expect(afterLate.filter((event) => event.type === "turn.started" && event.sequence > asked.sequence), "the refused answer started no continuation").toHaveLength(0);
-  gap(id("S15"), "that nothing was submitted to the model for the late answer: the store has no row for a submit; no turn.started follows the refusal");
-  driven(id("S15"), `late_events in ${s15}: the late text and the late tool call never reach the session; question then Stop in ${s15b}: an answer after Stop (API, the card is gone from the screen) → ${late.status()} ${lateBody.error.code}`);
+  const lateRow = await stored<{ status: string; answer: unknown }>(`SELECT status, answer FROM ai_native.interactions WHERE interaction_id = '${interaction}'`);
+  expect(lateRow.answer, "the refused answer was not taken").toBeNull();
+  expect(lateRow.status).not.toBe("ANSWERED");
+  const s15Calls = await bridgeProbe(page, (await lastAttempt(s15b)).attempt_id);
+  expect(s15Calls.counts.submitInteractionResult ?? 0, "nothing was submitted to the model for the late answer").toBe(0);
+  driven(id("S15"), `late_events in ${s15}: the late text and the late tool call never reach the session; question then Stop in ${s15b}: an answer after Stop (API, the card is gone from the screen) → ${late.status()} ${lateBody.error.code}, interaction ${lateRow.status}, answer null, "${s15Calls.line}"`);
 
   /* O1 one orchestrator: a config hook, so a cell of its own. */
   expect(KIT.includes("SDK_LOOP_WITH_GATEWAY_CALLBACK"), "the kit forces this mode with a capabilities hook").toBe(true);
   driven(id("O1"), "in QE-P23-one-orchestrator, on the cell switched to AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE for that run");
-  gap(id("O1"), "zero turn calls at the bridge: turn.started comes from the stream, so a startTurn refused afterwards would look the same in the store");
-
-  /* The order half of O2. */
-  gap(id("O2"), "the order as the kit reads it, at the instant of each call (onStart, tools.execute, onSubmitTools): the cell offers only the stored rows; QE-P23-kit-order compares those, and the store has no row for the submit call");
 
   /* One line per id, nothing skipped. */
   for (const kitId of KIT_IDS) {
@@ -394,8 +407,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   }
   const fully = KIT_IDS.filter((kitId) => !missing.has(kitId));
   const open_ = KIT_IDS.filter((kitId) => missing.has(kitId));
-  expect(open_.length, "the row is not closed by this receipt").toBeGreaterThan(0);
-  assertions.push(`map: every kit check the store can show is driven on the cell ${fully.map((kitId) => kitId.split("_")[0]).join(" ")}; with a gap ${open_.map((kitId) => kitId.split("_")[0]).join(" ")}`);
+  assertions.push(`map: this spec names no gap for ${fully.map((kitId) => kitId.split("_")[0]).join(" ")}; a named gap on ${open_.map((kitId) => kitId.split("_")[0]).join(" ") || "none"}; several lines rest on the receipts they name`);
 
   await page.goto(`${ROOT}/s/${s01}`);
   await expect(agentTurns.last()).toContainText(full, { timeout: 60_000 });
@@ -405,7 +417,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
     test_id: "QE-P20B-kit-map", mapped_requirement_ids: ["QF-GW-38", "QE-T049", "QE-T050", "QE-T060"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId], persistence_assertion_refs: persistence,
     expected_source_refs: ["provider/conformance/scenarios.ts (the kit's ids)", "provider-test-adapter/scenarios.ts (the library the cell offers)", `GET ${API}/sessions/{id}/activity`, `GET ${API}/sessions/{id}/usage`, `GET ${API}/drafts/{id}/proposals`, "read-only SQL: ai_native.checkpoints (the QE-P19B read)"],
-    limitation: `only the scripted adapter is exercised; a native provider stays NOT_RUN. The kit's list is not closed on the cell: ${[...missing.keys()].map((kitId) => kitId.split("_")[0]).join(", ")} keep a named gap (lines above); the smoke CLI covers them in process, not on the cell. Setup through the API: the draft, its pin, BUILD mode, the run pin; the late answer of S15 is an API post because the card is gone`,
+    limitation: `only the scripted adapter is exercised; a native provider stays NOT_RUN. Bridge calls are the adapter's word through bridge_probe, weaker than a stored row. ${missing.size > 0 ? `Named gaps: ${[...missing.keys()].map((kitId) => kitId.split("_")[0]).join(", ")}. ` : ""}Setup through the API: the draft, its pin, BUILD mode, the run pin; the late answer of S15 is an API post because the card is gone`,
   });
   await context.close();
 });

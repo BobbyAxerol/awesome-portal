@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, bridgeProbe, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -168,6 +168,14 @@ test("QE-P23-kit-member-revoked: a membership lost while the stream is held: the
   expect(retriedBody.error?.code).toBe("AI_NATIVE_TURN_NOT_FOUND");
   assertions.push(`API, not a screen step: the revoked person's POST retry → ${retried.status()} ${retriedBody.error.code}`);
   await expect(page.getByRole("heading", { name: "Portal session expired" }).or(page.locator("[data-session-ended]")).first()).toBeVisible({ timeout: 30_000 });
+
+  /* S12-P25: nothing went back to the model: no event opened a wait for tool results or continued from them, and the adapter took no submit (its word). */
+  const continued = cellSql(`SELECT count(*) FROM ai_native.events WHERE session_id = '${sessionId}' AND ((type = 'turn.completed' AND payload->>'terminal_reason' = 'AWAITING_TOOL_RESULTS') OR (type = 'turn.started' AND payload->>'continuation_of' = 'TOOL_RESULTS'))`);
+  expect(continued).toBe("0");
+  const bridge = await bridgeProbe(adminPage, attemptId!);
+  expect(bridge.counts.startTurn).toBe(1);
+  expect(bridge.counts.submitToolResults ?? 0, "nothing submitted to the model").toBe(0);
+  assertions.push(`${continued} events opened a wait for tool results or continued from them; "${bridge.line}"`);
 
   writeReceipt({
     test_id: "QE-P23-kit-member-revoked", mapped_requirement_ids: ["QF-GW-38"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",

@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, bridgeProbe, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -127,12 +127,20 @@ test("QE-P23-kit-order: the binding, TOOL_REQUEST and TOOL_RESULT as stored, eac
   await page.reload();
   await expect(page.locator("[data-turn][data-role='AGENT']").filter({ hasText: closing })).toHaveCount(1, { timeout: 60_000 });
 
+  /* S12-P25: the adapter's own time of the submit that carried this tool's result (draft.read's came first). */
+  const bridge = await bridgeProbe(page, attemptId);
+  expect(bridge.submits).toHaveLength(2);
+  const submitAt = bridge.submits[1]!;
+  expect(resultAt, "the receipt is stored before the submit").toBeLessThanOrEqual(submitAt);
+  expect(submitAt).toBeLessThanOrEqual(nextStep.at);
+  assertions.push(`"${bridge.line}"; TOOL_RESULT and the submit: ${order(resultAt, submitAt)}; the submit and the next step: ${order(submitAt, nextStep.at)}`);
+
   writeReceipt({
     test_id: "QE-P23-kit-order", mapped_requirement_ids: ["QF-GW-38"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],
     persistence_assertion_refs: ["the rows above are the stored ones, read with SQL after the turn; after page.reload() the closing text is drawn again"],
     expected_source_refs: [`GET ${API}/sessions/{id}/activity`, "read-only SQL: ai_native.events, ai_native.checkpoints, ai_native.provider_attempt_bindings, ai_native.proposals"],
-    limitation: "order as stored only. Gaps kept: the store has no row for bridge.submitToolResults, so TOOL_RESULT before the submit is shown against the next step's first event and the pull inside the submit, not against the call; `live` is not a stored field, it is read from the pull that succeeded; created_at is milliseconds of the application clock, a tie is printed as one. Setup through the API: the draft, its pin, BUILD mode",
+    limitation: "order as stored, with the time of each submit as the adapter states it in model text: weaker than a stored row, and compared across the stored milliseconds of the application clock and the adapter's clock in that process. `live` is not a stored field, it is read from the pull that succeeded. Setup through the API: the draft, its pin, BUILD mode",
   });
   await context.close();
 });
