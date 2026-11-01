@@ -37,7 +37,7 @@ const BUSY_LINE = "The agent is still answering in this session. Stop it or wait
 test.setTimeout(15 * 60_000);
 
 type Row = { action_id: string; enabled: boolean; reason_code: string | null; reason_detail?: string | null; target_ref: string | null };
-type Event = { type: string; sequence: number; task_id: string | null; payload: { text?: string; client_message_id?: string; tool_call_id?: string; name?: string; outcome?: string; failure_code?: string | null; card?: { row_count?: number } } };
+type Event = { type: string; sequence: number; task_id: string | null; payload: { text?: string; client_message_id?: string; tool_call_id?: string; name?: string; outcome?: string; failure_code?: string | null; to?: string; card?: { row_count?: number } } };
 
 const headers = async (context: BrowserContext) => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
 const sendButton = (page: Page) => page.getByRole("button", { name: "Send", exact: true });
@@ -294,9 +294,10 @@ test("QE-P29g-lexical-part: a search for rsi finds delta-rsi-polynomial-alpha th
   const response = await posted;
   expect(response.status(), await response.text().catch(() => "")).toBeLessThan(300);
   const taskId = ((await response.json()) as { task: { task_id: string } }).task.task_id;
-  await expect.poll(async () => (await activity(context, sessionId)).some((event) => event.task_id === taskId && (event.type === "turn.completed" || event.type === "turn.failed")), { timeout: 300_000, intervals: [1_000] }).toBe(true);
+  /* `turn.completed` closes each step (AWAITING_TOOL_RESULTS); the task's own terminal state closes the turn. */
+  await expect.poll(async () => (await activity(context, sessionId)).find((event) => event.task_id === taskId && event.type === "task.state_changed" && event.payload.to !== "RUNNING")?.payload.to, { timeout: 300_000, intervals: [1_000] }).toBe("COMPLETED");
   const call = (await activity(context, sessionId)).find((event) => event.type === "tool.call.completed" && event.task_id === taskId && event.payload.name === "research.search_lexical")?.payload;
-  expect(call?.outcome, JSON.stringify(call).slice(0, 300)).toBe("SUCCEEDED");
+  expect(call?.outcome, String(JSON.stringify(call)).slice(0, 300)).toBe("SUCCEEDED");
 
   /* What the model asked and what the gateway handed it: the two stored checkpoints of this one call (read-only SQL, as QE-P19B). */
   const checkpoint = (kind: string) => JSON.parse(cellSql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = '${kind}' AND c.tool_call_id = '${call!.tool_call_id}' ORDER BY c.created_at DESC LIMIT 1`));
