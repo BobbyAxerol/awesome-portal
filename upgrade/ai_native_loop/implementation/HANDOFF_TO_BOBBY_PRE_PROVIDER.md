@@ -1,6 +1,6 @@
 # Hand-off to Bobby before the provider (addendum V1.1-A1 §12)
 
-status: IN_SCOPE_WORK_REMAINS · S12 (A2 real E2E) summary in §0, 2026-10-29, amended by the P9 end-to-end rechecks (DX-337, DX-338), P10 (DX-339…347), P11 (DX-349…358), P12 (DX-359…363), P13 (DX-364…370), P14 (DX-371…374), P15 (DX-375…381), P16 (DX-382…384), P17 (DX-385…387), P19 (DX-388…391), P20 (DX-392…395), P22 (DX-396…403) and P23/P24 (DX-404…409) · S11 record below: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
+status: IN_SCOPE_WORK_REMAINS · S12 (A2 real E2E) summary in §0, 2026-10-29, amended by the P9 end-to-end rechecks (DX-337, DX-338), P10 (DX-339…347), P11 (DX-349…358), P12 (DX-359…363), P13 (DX-364…370), P14 (DX-371…374), P15 (DX-375…381), P16 (DX-382…384), P17 (DX-385…387), P19 (DX-388…391), P20 (DX-392…395), P22 (DX-396…403), P23/P24 (DX-404…409) and P25/P27 (DX-410…413) · S11 record below: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
 
 ## 0. S12 · A2 real E2E qualification summary (A2 §18.2), 2026-10-29
 
@@ -9,25 +9,25 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
 ```text
 1) Branch tested
    remote / ref:   primus-origin/feat/ai-native/anx-00-01-thanhvuong (base 7818d5631e0da37563bca5715fd46d40b66ef1de, BR-00)
-   code head:      85f2ef503b65871c79985d46e5a2f8ffbc655da9 (P23/P24); later commits:
-                   two spec commits (rerun on these images) and docs
+   code head:      d589c47bfae120a4263480594affafba2e127fa4 (P25/P27); later commits:
+                   docs
    docs head:      the commit that carries this section (full SHAs of every S12 commit in COMMIT_PLAN.md §S12)
    cell:           ai-native-cell on primus-research, rootless Docker, port 18490, PORTAL_ENV=local, AUTH_MODE=dev (the Cloudflare
-                   Access layer is not exercised), built by `cell.sh teardown → export 85f2ef50 → build → up → activate → seed → index` (fresh volumes, DX-374), `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`,
+                   Access layer is not exercised), built by `cell.sh teardown → export d589c47b → build → up → activate → seed → index` (fresh volumes, DX-374), `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`,
                    `cell.sh worker separate` (analysis / preview in the isolated ai-native-worker, DX-357)
-   images:         control-api sha256:a5707445eef9…, portal-api / quant-worker-py sha256:386b496b9059…, portal-web sha256:d5dae1dc53b0… (full ids in REAL_BROWSER_E2E_REPORT.md); last migration 1723680000181
+   images:         control-api sha256:4c589427f848…, portal-api / quant-worker-py sha256:43b00eebe7d4…, portal-web sha256:fd5b7c7cf939… (full ids in REAL_BROWSER_E2E_REPORT.md); last migration 1723680000181
    engine / data:  quant-worker-py quantbt-engine 1.1.1 + native 0.4.2 (constraints/portal.txt); bit-exact historical-data snapshot,
                    manifest sha256-16 1f16db3544a9fb59
 2) QuantBT Backtest: in code and at runtime
    QR-CODE / QR-CONTRACT: static inventory refreshed at 45b95065 (QUANTBT_E2E_READINESS.md Part I, B9 / B10 added); producer paths
-   byte-identical to the base on 85f2ef50
+   byte-identical to the base on d589c47b
    QR-CELL / QR-MANUAL / QR-AI: measured on the cell (Part 0). The manual Delta path runs end to end (ADMIN only); QR-MANUAL is
    NOT_RUN for ACL, limits, navigation, diagnostics and compare. QR-AI is PASS in five groups and partial elsewhere: market bars
    are absent (R5: fixture / venue candles off, datasets metadata only), shared limits have no shared capacity read (R4),
    reconcile and entry hooks are protected (R1, R7), and two gateway reads answer FAILED READ_UNAVAILABLE (search, release
    candidate on 1-trial p17 runs)
 3) Canonical runs (all on the research authority, binding verified by the API, never FIXTURE)
-   runs:           every run of the closing pass is in its receipt's canonical_run_refs (`REAL_BROWSER_E2E_REPORT.md` §Receipts lists them on `85f2ef50`)
+   runs:           every run of the closing pass is in its receipt's canonical_run_refs (`REAL_BROWSER_E2E_REPORT.md` §Receipts lists them on `d589c47b`)
    correlation:    receipts carry the network log, command and request ids, run ids, persistence and expected-source refs, the
                    cell's data snapshot and engine release, a trace per attempt and the failed attempts (DX-340). Not recorded: a
                    joined request → domain → DB → engine trace, per-run params / lane / revision, the J06 batch-node run ids. Every
@@ -72,7 +72,7 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
 8) Failures / skips / blocked: see "Open items" below; none hidden; F10's cause is ours and fixed (DX-342), F12 has a Research
    request in phase-reports/S12_P7_P8.md §6 and a thanhvuong mitigation (the runtime off switch, DX-344)
 9) Protected scope / guard / PR / merge
-   scope guard over 7818d563...HEAD: 1 428 rows at 4784f3c4, 14 FAIL; the 14 FAIL are the same read_only / protected_shared rows as S11 (DX-298
+   scope guard over 7818d563...HEAD: 1 429 rows at d589c47b, 14 FAIL; the 14 FAIL are the same read_only / protected_shared rows as S11 (DX-298
    review pending); protected diff 0 beyond approved hunks; nothing merged to dev / main; the Draft PR into dev is NOT opened
    (no gh CLI on the hosts): thanhvuong opens it from the compare page; PR body: tmp/ai-native-impl/pr/PR_BODY_S12.md (local)
 10) Hand-off status: IN_SCOPE_WORK_REMAINS (A2 §16.4); gates QE-0 PARTIAL (DX-298 pending), QE-1 PARTIAL,
@@ -92,11 +92,11 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
 | QE-T001…T108 status with evidence | `QE_T_REGISTER.md` |
 | HiFi action → test → receipt (194 / 236 real PASS, 11 partial, 20 blocked, 8 decided) | `FEATURE_ACTION_TEST_MATRIX.json` + `_NOTES.md` |
 | QR layers; upstream requests in A2 §5.2 form | `QUANTBT_E2E_READINESS.md` Part 0 / I; `UPSTREAM_REQUESTS_A2_5_2.md` |
-| Phase reports | `phase-reports/S12_PLAN_AND_P1.md`, `S12_P2_P4.md`, `S12_P5_P6.md`, `S12_P7_P8.md` (with the P9 rechecks), `S12_P10.md`, `S12_P11.md`, `S12_P12.md`, `S12_P13.md`, `S12_P14.md`, `S12_P15.md`, `S12_P16.md`, `S12_P17.md`, `S12_P19.md`, `S12_P20.md`, `S12_P22.md`, `S12_P23.md` |
+| Phase reports | `phase-reports/S12_PLAN_AND_P1.md`, `S12_P2_P4.md`, `S12_P5_P6.md`, `S12_P7_P8.md` (with the P9 rechecks), `S12_P10.md`, `S12_P11.md`, `S12_P12.md`, `S12_P13.md`, `S12_P14.md`, `S12_P15.md`, `S12_P16.md`, `S12_P17.md`, `S12_P19.md`, `S12_P20.md`, `S12_P22.md`, `S12_P23.md`, `S12_P25.md` |
 | Cell runbook | `cell/README.md` (`cell.sh init / export / build / up / adapter test\|off / flag / worker local\|separate / ttl / ai-native off\|on / identity / index / status / teardown`); hygiene: `redact_trace.py`, `leak_scan.py`, `runbook_check.sh`, `worker_sandbox_probe.py`; operations: `ops_check.sh`, `retention_probe.py`, `restore_read_check.cjs` |
 | Real-lane specs | `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts` (config `playwright.real.config.ts`) |
-| BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + scripted receipt (73 tables, 23 774 rows on `85f2ef50` fresh volumes, row / facts / content diff 0; step 4.4: the control-api analysis repository reads the restored copy and 9 staged artifacts match their bytes on the volume) |
-| Lanes on the final tree (code = `85f2ef50`) | `phase-reports/S12_P23.md` §4: control-api build 0 · tsc 0 · AI Native + test DB 1 606 passed / 17 skipped / 1 todo / 0 failed · DB load 8 of 8 · full no-DB 23 failed = the base list (diff 0 at file level, no AI Native file) · contracts 1 147 · snapshot 658 · FE ai-native 1 018 · FE full 3 base files + one flaky Execution test file · vite 0 · guard 1 428 rows, 14 FAIL |
+| BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + scripted receipt (73 tables, 23 884 rows on `d589c47b` fresh volumes, row / facts / content diff 0; step 4.4: the control-api analysis repository reads the restored copy and 9 staged artifacts match their bytes on the volume) |
+| Lanes on the final tree (code = `d589c47b`) | `phase-reports/S12_P25.md` §4: control-api build 0 · tsc 0 · AI Native + test DB 1 611 passed / 17 skipped / 1 todo / 0 failed · DB load 8 of 8 · full no-DB 23 failed = the base list (diff 0 at file level, no AI Native file) · contracts 1 147 · snapshot 658 · FE ai-native 1 020 · FE full 3 base files + one flaky Research test file · vite 0 · guard 1 429 rows, 14 FAIL |
 
 ### 0.2 Reproduce
 

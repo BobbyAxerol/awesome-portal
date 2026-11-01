@@ -211,6 +211,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `phase-reports/S12_P20.md` | P20 (DX-392…395): the 34 rows left that the cell can reach, defects on 00–06 and the gateway, F36…F43, 190 / 236 real PASS, closing run on `5737e240` |
 | `phase-reports/S12_P22.md` | P22 (DX-396…403): what the short rows lacked, F44…F48, 194 / 236 real PASS, 8 decided, closing run on `b21dcbaa` |
 | `phase-reports/S12_P23.md` | P23/P24 (DX-404…409): the kit gaps of QF-GW-38 on the cell, F45, F46, F49, 194 / 236 real PASS, closing run on `85f2ef50` |
+| `phase-reports/S12_P25.md` | P25/P27 (DX-410…413): the last gaps of QF-GW-38 on the cell, F52, 194 / 236 real PASS, closing run on `d589c47b` |
 | `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b in the A2 §5.2 form (QE-T107) |
 | `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16), the A2 Pass line per journey, findings F1–F12, fault matrix, walk-through |
 

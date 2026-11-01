@@ -386,8 +386,13 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-93 | `85f2ef503b65871c79985d46e5a2f8ffbc655da9` | `test(ai-native): S12-P24 — two P23 specs corrected after their first real run` (DX-409) |
 | S12-94 | `d2e6b09d` | `test(ai-native): S12-P24 — align-digest clicks Register before the page reads the moved head` (DX-408) |
 | S12-95 | `4784f3c4` | `test(ai-native): S12-P24 — the kit map reads what the store holds, names what it cannot` (DX-408) |
-| S12-96 | this commit (P23/P24 docs) | `docs(ai-native): S12-P23/P24 registers re-graded on the 85f2ef50 receipts (DX-404…409)` |
+| S12-96 | `f169137c` | `docs(ai-native): S12-P23/P24 registers re-graded on the 85f2ef50 receipts (DX-404…409)` |
+| S12-97 | `aabdb252` | `fix(ai-native): S12-P25 — the test adapter states its bridge calls, usage with a cut` (DX-410) |
+| S12-98 | `10e1aeec` | `test(ai-native): S12-P25 — the kit's remaining checks on the cell` |
+| S12-99 | `0d55ebd1` | `fix(ai-native): S12-P27 — the next action starts from a context write's answered revision` (DX-411) |
+| S12-100 | `d589c47bfae120a4263480594affafba2e127fa4` | `test(ai-native): S12-P27 — three spec fixes from the closing run on 10e1aeec` (DX-413) |
+| S12-101 | this commit (P25/P27 docs) | `docs(ai-native): S12-P25/P27 registers re-graded on the d589c47b receipts (DX-410…413)` |
 
-Code head of the tested cell: `85f2ef503b65871c79985d46e5a2f8ffbc655da9` (S12-93). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-94 and S12-95 change specs only and were rerun on those images; S12-96 is documentation.
+Code head of the tested cell: `d589c47bfae120a4263480594affafba2e127fa4` (S12-100). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-101 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
