@@ -14,6 +14,7 @@
 
 import type { AiNativeBaselineComparability, AiNativeBaselineFact, AiNativeBaselinePair, AiNativeBaselineSide } from "../api/types";
 import { Drawer } from "../shell/Drawer";
+import { ResolveLink } from "../shell/LibraryDialog";
 
 export const COMPARE_BASELINE_DOES = "reads the baseline comparability of this scope · five facts per pair · no metric is computed · comparability read";
 
@@ -42,7 +43,19 @@ export function factLine(fact: AiNativeBaselineFact): string {
   return `${FACT_WORD[fact.fact] ?? fact.fact} · ${fact.state}${values}`;
 }
 
-function PairBlock({ pair }: { pair: AiNativeBaselinePair }) {
+/** One side of a pair, with its run when one is linked; a fixture run names nothing in QuantBT. */
+function SideLine({ word, side, runtime }: { word: string; side: AiNativeBaselineSide; runtime: string | null }) {
+  return (
+    <div className="an-note">
+      {word} · {sideText(side)}
+      <ResolveLink target="evidence_hub" targetRef={runtime === "FIXTURE" ? null : side.run_id} className="an-btn quiet mono an-drawer-link" aria-label={`open ${word} run ${side.run_id ?? ""}`.trim()} title={`opens ${side.run_id ?? "the run"} in the QuantBT Evidence Hub · read-only`} data-baseline-run={word}>
+        open ›
+      </ResolveLink>
+    </div>
+  );
+}
+
+function PairBlock({ pair, runtime }: { pair: AiNativeBaselinePair; runtime: string | null }) {
   return (
     <section className="an-acard" aria-label={`pair ${pair.window_key ?? "probe"}`} data-baseline-pair={pair.window_key ?? "probe"} data-baseline-status={pair.status}>
       <div className="ah">
@@ -53,8 +66,8 @@ function PairBlock({ pair }: { pair: AiNativeBaselinePair }) {
         </span>
       </div>
       <div className="ab mono">
-        <div className="an-note">candidate · {sideText(pair.candidate)}</div>
-        <div className="an-note">baseline · {sideText(pair.baseline)}</div>
+        <SideLine word="candidate" side={pair.candidate} runtime={runtime} />
+        <SideLine word="baseline" side={pair.baseline} runtime={runtime} />
         <ul className="an-baseline-facts">
           {pair.facts.map((fact) => (
             <li key={fact.fact} data-baseline-fact={fact.fact} data-fact-state={fact.state} className={fact.state === "DIFFERENT" ? "an-reason" : undefined}>
@@ -74,7 +87,7 @@ function PairBlock({ pair }: { pair: AiNativeBaselinePair }) {
   );
 }
 
-export function BaselineDrawer({ body, onClose }: { body: AiNativeBaselineComparability; onClose: () => void }) {
+export function BaselineDrawer({ body, runtime, onClose }: { body: AiNativeBaselineComparability; /** The session's evidence source: this read publishes none of its own. */ runtime: string | null; onClose: () => void }) {
   return (
     <Drawer label="Compare with baseline" title={`Compare with baseline · ${body.status}`} onClose={onClose}>
       <div className="mono an-note" data-baseline-values>
@@ -85,7 +98,7 @@ export function BaselineDrawer({ body, onClose }: { body: AiNativeBaselineCompar
           {ABSENCE_LINE[body.absence ?? ""] ?? body.absence}
         </div>
       ) : (
-        body.pairs.map((pair, index) => <PairBlock key={`${pair.window_key ?? "probe"}:${index}`} pair={pair} />)
+        body.pairs.map((pair, index) => <PairBlock key={`${pair.window_key ?? "probe"}:${index}`} pair={pair} runtime={runtime} />)
       )}
     </Drawer>
   );

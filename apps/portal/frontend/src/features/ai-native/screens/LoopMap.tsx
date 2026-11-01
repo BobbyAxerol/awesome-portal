@@ -464,6 +464,9 @@ function CapabilityCard({ actor, workspaceKey }: { actor: string; workspaceKey: 
       <div className="an-capability">
         <div className="an-capability-cell">
           <span className="an-lbl">Engine has</span>
+          <ResolveLink target="engine_atlas" targetRef={null} className="an-btn quiet mono an-drawer-link" aria-label="open the Engine Atlas" title="opens the QuantBT Engine Atlas · read-only" style={{ alignSelf: "flex-start" }} data-capability-atlas>
+            open ›
+          </ResolveLink>
           {current ? (
             <>
               <span className="mono" style={{ fontSize: 11 }}>

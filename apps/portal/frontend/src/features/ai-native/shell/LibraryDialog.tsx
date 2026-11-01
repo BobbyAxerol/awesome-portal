@@ -23,7 +23,7 @@ import { useId, useMemo, useState, type CSSProperties, type MouseEvent, type Rea
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { ContextRef } from "../api/types";
 import { HELPER_NOT_COMPUTED, useAuthoringSources } from "../state/drafts";
-import { resolveNavigationTarget, type NavigationTargetKey } from "../routes";
+import { resolveNavigationTarget, type NavigationTargetKey, type NewRunBinding } from "../routes";
 import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
 import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
 import { findAffordance } from "../api/actionDispatcher"; // S12-P22B
@@ -98,26 +98,32 @@ export function OpenFocusButton({
 export function ResolveLink({
   target,
   targetRef,
+  binding = null,
   state,
   className,
   title,
   children,
   style,
+  "aria-label": ariaLabel,
   ...data
 }: {
   target: NavigationTargetKey;
   targetRef: string | null;
+  /** The alpha + version a version-scoped target reads (`new_run`, `attempt_lineage`). */
+  binding?: NewRunBinding | null;
   state?: unknown;
   className?: string;
   title?: string;
   children: ReactNode;
   style?: CSSProperties;
+  /** Needed where several rows print the same `open ›`. */
+  "aria-label"?: string;
   [dataAttribute: `data-${string}`]: string | boolean | undefined;
 }) {
   const go = useResolveNavigation();
   const [refused, setRefused] = useState<string | null>(null);
   const reasonId = useId();
-  const path = resolveNavigationTarget(target, targetRef);
+  const path = resolveNavigationTarget(target, targetRef, binding);
   if (path === null) return null;
   return (
     <>
@@ -126,13 +132,14 @@ export function ResolveLink({
         className={className}
         title={title}
         style={style}
+        aria-label={ariaLabel}
         aria-describedby={refused ? reasonId : undefined}
         {...data}
         onClick={(event: MouseEvent<HTMLAnchorElement>) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
           event.preventDefault();
           setRefused(null);
-          void go(target, targetRef, state === undefined ? {} : { state }).then((outcome) => {
+          void go(target, targetRef, { ...(state === undefined ? {} : { state }), ...(binding ? { binding } : {}) }).then((outcome) => {
             if (outcome.kind === "refused") setRefused(outcome.reason);
           });
         }}
@@ -164,6 +171,10 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
   const registered = useMemo(() => [...new Set(probeSources(body).map((row) => row.alphaId))], [body]);
   const rows: ContextRef[] = [...pinned, ...registered.filter((alphaId) => !pinned.some((pin) => pin.ref_kind === "ALPHA" && pin.ref === alphaId)).map((alphaId) => ({ ref_kind: "ALPHA" as const, ref: alphaId }))];
   const affordance = snapshot ? findAffordance(snapshot.available_actions, "context.update") : null;
+  const versionBinding = (versionId: string): NewRunBinding | null => {
+    const row = probeSources(body).find((item) => item.versionId === versionId);
+    return row ? { alpha_id: row.alphaId, alpha_version_id: versionId } : null;
+  };
   const write = async (patch: { pin: ContextRef[] } | { unpin: ContextRef[] }) => {
     if (workspace === null || sessionId === null || snapshot === null || pending) return;
     setRefusal(null);
@@ -191,6 +202,18 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
               {ref.ref_kind.toLowerCase()}
             </span>
             <span className="v mono">{ref.ref}</span>
+            {/* An alpha opens its Lineage; a version only when the registered list names its alpha (a version pin carries no alpha id). */}
+            <ResolveLink
+              target="attempt_lineage"
+              targetRef={ref.ref_kind === "ALPHA" ? ref.ref : null}
+              binding={ref.ref_kind === "ALPHA_VERSION" ? versionBinding(ref.ref) : null}
+              className="an-btn quiet mono an-drawer-link"
+              aria-label={`open ${ref.ref} in Attempt Lineage`}
+              title={`opens ${ref.ref} in QuantBT Attempt Lineage · nothing is pinned or run`}
+              data-library-open-alpha={ref.ref}
+            >
+              open ›
+            </ResolveLink>
             <ActionButton
               affordance={affordance}
               label={label}
@@ -248,6 +271,11 @@ export function LibraryButton({
   const line = (pin: ContextRef) => (
     <div key={`${pin.ref_kind}:${pin.ref}`} className="mono an-note" data-library-ref={pin.ref_kind}>
       {pin.ref_kind.toLowerCase()} · {pin.ref}
+      {pin.ref_kind === "RUN" ? (
+        <ResolveLink target="evidence_hub" targetRef={pin.ref} className="an-btn quiet mono an-drawer-link" aria-label={`open ${pin.ref} in the Evidence Hub`} title={`opens ${pin.ref} in the QuantBT Evidence Hub · read-only`} data-library-open-run={pin.ref}>
+          open ›
+        </ResolveLink>
+      ) : null}
     </div>
   );
   return (

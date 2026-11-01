@@ -4,7 +4,8 @@
  *
  * A protected screen (Journey card, Feature Registry entry, Research run
  * screens) can open AI Native through one module route,
- * `/research/quantbt/ai-native/enter?target=<key>&ref=<id>&from=<origin>&from_ref=<id>`.
+ * `/research/quantbt/ai-native/enter?target=<key>&ref=<id>&run=<id>&from=<origin>&from_ref=<id>`
+ * (`aiNativeEntryPath` builds it).
  * The target key must be one of the AI Native screens below and the origin
  * one of the existing routes below: a key outside either list opens nothing
  * (the browser never builds a route from a string it was sent, 00-A09). The
@@ -12,12 +13,19 @@
  * the shell; ids stay opaque and are only percent-encoded by the route
  * builders.
  *
+ * The other direction: a link leaving AI Native for a Research screen carries
+ * `return_context` in history state too (`returnContextAt`, attached by
+ * `useResolveNavigation`). Research reads no history state yet, so today the
+ * way back is the browser's; the Research request names the reader.
+ *
  * What this module never does: pin a run, create a session or read anything.
  * The protected hooks that would link here are proposals (S11_A1_ASBUILT).
  */
 
+import { matchPath } from "react-router-dom";
+
 import { QUANTBT_ROOT } from "../../quantbt/routes";
-import { NAVIGATION_TARGETS, resolveNavigationTarget } from "../routes";
+import { AI_NATIVE_NEXT, AI_NATIVE_READ, AI_NATIVE_REFINE, AI_NATIVE_ROOT, AI_NATIVE_START, AI_NATIVE_VERIFY, AI_NATIVE_WRITE, NAVIGATION_TARGETS, resolveNavigationTarget, type NavigationTargetKey } from "../routes";
 
 /** The AI Native screens an entry may open (target keys of `NAVIGATION_TARGETS`). */
 export const ENTRY_TARGETS = ["ai_native_loop", "ai_native_start", "ai_native_session", "ai_native_read", "ai_native_write", "ai_native_refine", "ai_native_verify", "ai_native_next"] as const;
@@ -32,8 +40,16 @@ export const RETURN_ORIGINS = {
   run_library: { label: "Run Library", build: () => NAVIGATION_TARGETS.run_library() },
   alpha_import: { label: "Alpha Import", build: () => NAVIGATION_TARGETS.alpha_import() },
   new_run: { label: "New Run", build: () => NAVIGATION_TARGETS.new_run() },
+  attempt_lineage: { label: "Attempt Lineage", build: (ref: string | null) => NAVIGATION_TARGETS.attempt_lineage(ref) },
   /* S12-P4A (QF-05-14): 05 opens 06 Lineage (and Research screens) carrying itself as the origin; Back returns to 05 on that session. */
   ai_native_read: { label: "05 Read", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_read(ref) },
+  /* Every other focus, for the Research screens it opens. */
+  ai_native_loop: { label: "Loop Map", build: () => NAVIGATION_TARGETS.ai_native_loop() },
+  ai_native_session: { label: "01 Start", build: (ref: string | null) => (ref ? NAVIGATION_TARGETS.ai_native_session(ref) : NAVIGATION_TARGETS.ai_native_start()) },
+  ai_native_write: { label: "02 Write", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_write(ref) },
+  ai_native_refine: { label: "03 Refine", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_refine(ref) },
+  ai_native_verify: { label: "04 Verify", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_verify(ref) },
+  ai_native_next: { label: "06 Next", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_next(ref) },
 } as const;
 export type ReturnOrigin = keyof typeof RETURN_ORIGINS;
 
@@ -54,7 +70,7 @@ function isOrigin(value: unknown): value is ReturnOrigin {
 }
 
 export type EntryResolution =
-  | { kind: "open"; path: string; returnContext: ReturnContext | null; ignoredOrigin: string | null }
+  | { kind: "open"; path: string; returnContext: ReturnContext | null; ignoredOrigin: string | null; discussRun?: string }
   | { kind: "refused"; reason: string };
 
 export const ENTRY_TARGET_REFUSED = "this entry names no AI Native screen · nothing was opened";
@@ -68,14 +84,28 @@ export function resolveEntry(query: URLSearchParams): EntryResolution {
   const ref = opaqueRef(query.get("ref"));
   const fromRef = opaqueRef(query.get("from_ref"));
   if (ref === undefined || fromRef === undefined) return { kind: "refused", reason: ENTRY_REF_REFUSED };
+  /* `Discuss this run` (04_PORTAL_WIRING §8.4): a Research screen holds a run, not a session. Only 01 cold opens from one, the state 00 `Discuss a run` already hands it. */
+  const run = opaqueRef(query.get("run"));
+  if (run === undefined) return { kind: "refused", reason: ENTRY_REF_REFUSED };
+  const carried = run !== null && target === "ai_native_start" ? { discussRun: run } : {};
   const path = resolveNavigationTarget(target, ref);
   if (path === null) return { kind: "refused", reason: ENTRY_REF_REQUIRED };
   const from = query.get("from");
-  if (from === null || from === "") return { kind: "open", path, returnContext: null, ignoredOrigin: null };
-  if (!isOrigin(from)) return { kind: "open", path, returnContext: null, ignoredOrigin: from };
+  if (from === null || from === "") return { kind: "open", path, returnContext: null, ignoredOrigin: null, ...carried };
+  if (!isOrigin(from)) return { kind: "open", path, returnContext: null, ignoredOrigin: from, ...carried };
   return returnLinkOf({ origin: from, ref: fromRef }) === null
-    ? { kind: "open", path, returnContext: null, ignoredOrigin: from }
-    : { kind: "open", path, returnContext: { origin: from, ref: fromRef }, ignoredOrigin: null };
+    ? { kind: "open", path, returnContext: null, ignoredOrigin: from, ...carried }
+    : { kind: "open", path, returnContext: { origin: from, ref: fromRef }, ignoredOrigin: null, ...carried };
+}
+
+/** The link a Research screen puts on a shared object: the query `resolveEntry` reads, every id percent-encoded. `run` opens 01 with that run on its first Send. */
+export function aiNativeEntryPath(target: EntryTarget, refs: { ref?: string | null; run?: string | null; from?: ReturnOrigin; fromRef?: string | null } = {}): string {
+  const query = new URLSearchParams({ target });
+  if (refs.ref) query.set("ref", refs.ref);
+  if (refs.run) query.set("run", refs.run);
+  if (refs.from) query.set("from", refs.from);
+  if (refs.fromRef) query.set("from_ref", refs.fromRef);
+  return `${AI_NATIVE_ROOT}/enter?${query.toString()}`;
 }
 
 /** The return context carried in history state, re-checked on every read (state is not trusted either). */
@@ -87,6 +117,41 @@ export function returnContextOf(state: unknown): ReturnContext | null {
   if (!isOrigin(origin)) return null;
   const opaque = typeof ref === "string" ? opaqueRef(ref) : ref === null || ref === undefined ? null : undefined;
   return opaque === undefined ? null : { origin, ref: opaque };
+}
+
+/** The Research screens a link leaves AI Native for: what `useResolveNavigation` hands the return context to. */
+export const RESEARCH_TARGETS: readonly NavigationTargetKey[] = [
+  "evidence_hub",
+  "execute_replay",
+  "run_progress",
+  "run_overview_legacy",
+  "run_library",
+  "new_run",
+  "alpha_import",
+  "research_compare",
+  "attempt_lineage",
+  "engine_atlas",
+];
+
+/** Each focus route and the origin that names it; the session id, when the route has one, is the ref. Most specific first. */
+const FOCUS_ORIGINS: ReadonlyArray<readonly [string, ReturnOrigin]> = [
+  [`${AI_NATIVE_START}`, "ai_native_session"],
+  [`${AI_NATIVE_ROOT}/s/:ref`, "ai_native_session"],
+  [`${AI_NATIVE_WRITE}/:ref?`, "ai_native_write"],
+  [`${AI_NATIVE_REFINE}/:ref?`, "ai_native_refine"],
+  [`${AI_NATIVE_VERIFY}/:ref?`, "ai_native_verify"],
+  [`${AI_NATIVE_READ}/:ref?`, "ai_native_read"],
+  [`${AI_NATIVE_NEXT}/:ref?`, "ai_native_next"],
+  [AI_NATIVE_ROOT, "ai_native_loop"],
+];
+
+/** The focus at `pathname` as a return context (spec 04_PORTAL_WIRING §8.3), or null outside the module. Opaque ids stay opaque: the router reads them back. */
+export function returnContextAt(pathname: string): ReturnContext | null {
+  for (const [path, origin] of FOCUS_ORIGINS) {
+    const match = matchPath(path, pathname);
+    if (match) return { origin, ref: match.params.ref ?? null };
+  }
+  return null;
 }
 
 /** `Back to <origin>` for an accepted context; null when the origin needs an id it was not given. */

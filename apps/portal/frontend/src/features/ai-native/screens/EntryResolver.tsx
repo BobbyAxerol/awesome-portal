@@ -16,7 +16,10 @@ import { resolveEntry } from "../state/returnContext";
 export function EntryResolver() {
   const [query] = useSearchParams();
   const entry = resolveEntry(query);
-  if (entry.kind === "open") return <Navigate to={entry.path} replace state={entry.returnContext ? { return_context: entry.returnContext } : null} />;
+  if (entry.kind === "open") {
+    const state = { ...(entry.returnContext ? { return_context: entry.returnContext } : {}), ...(entry.discussRun !== undefined ? { discuss_run_ref: entry.discussRun } : {}) };
+    return <Navigate to={entry.path} replace state={Object.keys(state).length > 0 ? state : null} />;
+  }
   return (
     <div className="an-root an-map" data-entry-refused>
       <div className="an-banner" role="alert">

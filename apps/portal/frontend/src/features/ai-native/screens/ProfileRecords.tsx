@@ -54,6 +54,7 @@ import { actionState } from "../shell/ActionButton";
 import { c06Text } from "../state/readResults";
 import { NO_EFFECTS, REVIEW_DECISION, REVIEW_DECISION_TITLE, ROLE_WORD } from "../state/readout";
 import { timestampText } from "./EvidenceCard";
+import { ResolveLink } from "../shell/LibraryDialog";
 import { Kv } from "./StartResearch";
 // S10-A1
 import {
@@ -106,7 +107,8 @@ function scopeText(scope: AiNativeObservation["scope"]): string {
   ].join(" · ");
 }
 
-export function ObservationCard({ record, actions }: { record: AiNativeObservation; actions?: RecordActions }) {
+export function ObservationCard({ record, actions, runtime }: { record: AiNativeObservation; actions?: RecordActions; /** The session's evidence source: a record publishes none of its own, and a fixture run names nothing in QuantBT. */ runtime: string | null }) {
+  const citedRun = runtime === "FIXTURE" ? null : record.run_id;
   return (
     <div
       className="an-acard"
@@ -136,13 +138,17 @@ export function ObservationCard({ record, actions }: { record: AiNativeObservati
         <Kv k="scope" v={scopeText(record.scope)} width={104} />
         <Kv k="run" v={record.run_id ?? "no run cited"} absent={record.run_id === null} width={104} />
         {/* S12-P24 (QF-05-13): the finding opens the run it cites; only where the caller reads a run (05). */}
-        {actions?.onOpenSource && record.run_id ? (
+        {!actions?.onOpenSource ? (
+          <ResolveLink target="evidence_hub" targetRef={citedRun} className="an-btn quiet mono an-drawer-link" aria-label={`open source of ${record.record_id}`} title={`${record.record_id} · cites ${record.run_id ?? ""} · opens the Evidence Hub of that run`} data-record-source={record.record_id}>
+            open ›
+          </ResolveLink>
+        ) : citedRun ? (
           <button
             type="button"
             className="an-btn quiet mono an-drawer-link"
             aria-label={`open source of ${record.record_id}`}
-            title={`${record.record_id} · cites ${record.run_id} · opens the Evidence Hub of that run · Back returns here with this finding marked`}
-            onClick={() => actions.onOpenSource?.(record.record_id, record.run_id as string)}
+            title={`${record.record_id} · cites ${citedRun} · opens the Evidence Hub of that run · Back returns here with this finding marked`}
+            onClick={() => actions.onOpenSource?.(record.record_id, citedRun)}
             data-record-source={record.record_id}
           >
             open ›
@@ -676,7 +682,7 @@ export function CorePanel({ core, approveAffordance, writes }: { core: AiNativeP
 /* end S10-A1 */
 
 /** The profile's three lists, newest first as published; a cut page says what was not loaded. */
-export function ProfileRecords({ profile, actions }: { profile: AiNativeAlphaProfile; actions?: RecordActions }) {
+export function ProfileRecords({ profile, actions, runtime }: { profile: AiNativeAlphaProfile; actions?: RecordActions; runtime: string | null }) {
   const empty = profile.observations.length === 0 && profile.assessments.length === 0 && profile.decisions.length === 0;
   return (
     <div className="an-msg" data-profile={profile.alpha_id}>
@@ -691,7 +697,7 @@ export function ProfileRecords({ profile, actions }: { profile: AiNativeAlphaPro
       {/* S10-A1: the core panel, only when the server publishes `core` (readout flag on). */}
       {profile.core !== undefined ? <CorePanel core={profile.core} approveAffordance={actions?.coreAffordance ?? null} writes={actions?.coreWrites} /> : null}
       {profile.observations.map((record) => (
-        <ObservationCard key={record.record_id} record={record} actions={actions} />
+        <ObservationCard key={record.record_id} record={record} actions={actions} runtime={runtime} />
       ))}
       {profile.assessments.map((record) => (
         <AssessmentCard key={record.record_id} record={record} actions={actions} />

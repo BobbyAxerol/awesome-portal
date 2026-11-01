@@ -173,7 +173,7 @@ import {
 import { fullVerificationTitle, probeQuestion, runLabel, VERIFY_TIMING } from "../state/verify"; // S12-P24: fullVerificationTitle
 import type { ProfileRecord, RecordActions } from "./ProfileRecords";
 // end S7-A2
-import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
+import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runOpenTarget, runPinPatch } from "./ChooseRunCard";
 import { EvidenceCard, EvidenceSourceNotice, evidenceSourceLabel, timestampText } from "./EvidenceCard";
 import { SessionInteractionCard } from "./InteractionCard";
 import { ProfileRecords } from "./ProfileRecords";
@@ -393,6 +393,7 @@ export function ReadResults() {
   /* The server's own selection (DX-184 / DX-200): the latest experiment, else the pinned run. */
   const readoutQuery = useRevalidated<AiNativeReadout>(readoutKey, memory, (etag, signal) => memoryApi.readout(sessionId as string, { etag, signal }));
   const readout = memory ? readoutQuery.data?.body ?? null : null;
+  const evidenceRuntime = readout?.source_kind ?? conversation.evidenceSource ?? null;
   const { refetch: refetchReadout } = readoutQuery;
   /* A new snapshot revision (REVIEW_CHANGED, a record, a run) revalidates the readout once; the first revision is the query's own read. */
   const snapshotRevision = snapshot?.snapshot_revision ?? null;
@@ -1380,7 +1381,7 @@ export function ReadResults() {
             <StateNotice title="Research memory" state={aiNativeRefusalState(toAiNativeRefusal(profileQuery.error))} />
           </div>
         ) : profile ? (
-          <ProfileRecords profile={profile} actions={recordActions} />
+          <ProfileRecords profile={profile} actions={recordActions} runtime={evidenceRuntime} />
         ) : (
           <span className="mono an-note" style={{ padding: "0 12px" }}>
             reading the research memory of {alphaId}…
@@ -1776,6 +1777,7 @@ export function ReadResults() {
               exposures={exposurePage?.items ?? null}
               onOpenHub={(ref) => void navigateTo("evidence_hub", ref)}
               source={sourceRefOf(pins)}
+              versionBinding={verify.binding}
               data={dataText(reads.hub)}
               clock={windowFacts.known ? windowFacts.band : `window ${windowFacts.chip}`}
               exposureLine={exposurePage ? exposureSummary(exposurePage.items, exposurePage.complete) : null}
@@ -1785,7 +1787,7 @@ export function ReadResults() {
           </Drawer>
           ) : null}
           {/* S11-F1 (05 Compare with baseline): the comparability read's answer. */}
-          {baseline ? <BaselineDrawer body={baseline} onClose={() => setBaseline(null)} /> : null}
+          {baseline ? <BaselineDrawer body={baseline} runtime={evidenceRuntime} onClose={() => setBaseline(null)} /> : null}
           {/* S11-A1 (F5-22): Expand of the results table: the same rows, refs and titles, in a dialog. */}
           {tableOpen ? (
             <Drawer label="Results table" title={`Results · ${runId ?? "no run selected"} · ${LANE_WORD[lane]}`} onClose={() => setTableOpen(false)}>
@@ -2119,6 +2121,9 @@ function ComparePicker({ actor, workspaceId, alphaId, currentRunId, onPick, onCl
             {rows.map((item) => (
               <div key={item.run_id} role="listitem" className="an-refine-pick-row" data-compare-run={item.run_id}>
                 <span className="mono">{item.run_id}</span>
+                <ResolveLink target={runOpenTarget(item)} targetRef={item.run_id} className="an-btn quiet mono an-drawer-link" aria-label={`open run ${item.run_id}`} title={`opens ${item.run_id} in QuantBT · pins nothing`} data-compare-open={item.run_id}>
+                  open ›
+                </ResolveLink>
                 {item.display_label ? <span className="mono an-note">{item.display_label}</span> : null}
                 <span className="mono an-note">{item.status}</span>
                 <button type="button" className="an-btn quiet" title={`${COMPARE_PICK_DOES} · ${currentRunId} vs ${item.run_id}`} onClick={() => onPick(item.run_id)}>
@@ -2710,6 +2715,11 @@ function ExposureRows({ rows, withFacts = false }: { rows: readonly AiNativeExpo
             {row.truncated ? " · truncated" : ""}
             {row.lane_state ? ` · ${row.lane_state}` : ""}
           </span>
+          {row.source_kind !== "FIXTURE" ? (
+            <ResolveLink target="evidence_hub" targetRef={row.ref.run_id ?? null} className="an-btn quiet mono an-drawer-link" style={{ alignSelf: "flex-start" }} aria-label={`open ${row.ref.run_id ?? "run"} in the Evidence Hub`} title={`opens ${row.ref.run_id ?? "the run"} in the QuantBT Evidence Hub · read-only`} data-exposure-open={row.exposure_id}>
+              open ›
+            </ResolveLink>
+          ) : null}
           {/* S10-A1 (BR-31): the row's facts in Details, typed absences verbatim; nothing when the server sends none. */}
           {withFacts && exposureFactsText(row) ? (
             <span className={`mono an-exposure-line ${exposureFactsText(row)?.absent ? "an-absent" : ""}`.trim()} data-exposure-facts={row.exposure_id} title="exposure facts · as the server derived them · unpublished facts stay typed absences">
@@ -2731,6 +2741,7 @@ function DetailsBody({
   exposures,
   onOpenHub,
   source,
+  versionBinding,
   data,
   clock,
   exposureLine,
@@ -2745,6 +2756,8 @@ function DetailsBody({
   exposures: readonly AiNativeExposure[] | null;
   onOpenHub: (runId: string) => void;
   source: string | null;
+  /** The registered version the session pins, when one is. */
+  versionBinding: NewRunBinding | null;
   data: { text: string; absent: boolean };
   clock: string;
   exposureLine: string | null;
@@ -2767,11 +2780,22 @@ function DetailsBody({
     <>
       <DrawerSection title="binding">
         <Kv k="alpha" v={alphaId ?? "UNBOUND · no alpha pinned"} absent={alphaId === null} width={112} />
+        <ResolveLink target="attempt_lineage" targetRef={alphaId} className="an-btn quiet mono an-drawer-link" aria-label={`open ${alphaId ?? "alpha"} in Attempt Lineage`} title={`opens ${alphaId ?? "the alpha"} in QuantBT Attempt Lineage · read-only`} data-binding-open="alpha">
+          open ›
+        </ResolveLink>
         <Kv k="source" v={source ?? "UNBOUND · no source pinned"} absent={source === null} title="the pinned alpha version, draft or alpha ref" width={112} />
+        {versionBinding ? (
+          <ResolveLink target="attempt_lineage" targetRef={null} binding={versionBinding} className="an-btn quiet mono an-drawer-link" aria-label={`open ${versionBinding.alpha_version_id} in Attempt Lineage`} title={`opens ${versionBinding.alpha_version_id} in QuantBT Attempt Lineage · read-only`} data-binding-open="source">
+            open ›
+          </ResolveLink>
+        ) : null}
         <Kv k="data" v={data.text} absent={data.absent} title="dataset · symbol · timeframe as the Evidence Hub published them" width={112} />
         <Kv k="clock" v={clock} title="window of the admitted requested spec" width={112} />
         <Kv k="exposure" v={exposureLine ?? "exposure ledger not read"} absent={exposureLine === null} title="exposure ledger · what this session delivered to the model" width={112} />
         <Kv k="run" v={runId ?? "UNBOUND · no run selected"} absent={runId === null} width={112} />
+        <ResolveLink target="evidence_hub" targetRef={runId} className="an-btn quiet mono an-drawer-link" aria-label={`open ${runId ?? "run"} in the Evidence Hub`} title={`opens ${runId ?? "the run"} in the QuantBT Evidence Hub · read-only`} data-binding-open="run">
+          open ›
+        </ResolveLink>
         <Kv k="lane" v={LANE_WORD[lane]} width={112} />
         <Kv k="evidence" v={readinessText(view)} width={112} />
         <Kv k="revision" v={view.revision ?? "revision not published"} absent={view.revision === null} width={112} />

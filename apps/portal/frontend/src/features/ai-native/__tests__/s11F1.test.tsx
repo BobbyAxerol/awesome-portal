@@ -270,7 +270,7 @@ describe("S11-F1 · 05 Compare with baseline", () => {
     expect(baselineLine(notComparable)).toBe("baseline comparability · NOT_COMPARABLE · 1 pair · differs: data, cost model");
     expect(baselineLine(baselineOf("baseline-no-baseline"))).toBe("baseline comparability · NO_BASELINE · NO_EXPERIMENT");
     expect(factLine(notComparable.pairs[0]!.facts[0]!)).toBe("lane · SAME · HISTORICAL vs HISTORICAL");
-    render(<BaselineDrawer body={notComparable} onClose={() => undefined} />);
+    render(<MemoryRouter><BaselineDrawer body={notComparable} runtime={null} onClose={() => undefined} /></MemoryRouter>);
     const pair = document.querySelector("[data-baseline-pair]") as HTMLElement;
     expect(pair.getAttribute("data-baseline-status")).toBe("NOT_COMPARABLE");
     expect([...pair.querySelectorAll("[data-baseline-fact]")].map((item) => [item.getAttribute("data-baseline-fact"), item.getAttribute("data-fact-state")])).toEqual([
@@ -280,12 +280,12 @@ describe("S11-F1 · 05 Compare with baseline", () => {
     expect(document.body.textContent).not.toMatch(/%|sharpe|return|drawdown|better|worse/i);
     cleanup();
 
-    render(<BaselineDrawer body={baselineOf("baseline-batch-pairs")} onClose={() => undefined} />);
+    render(<MemoryRouter><BaselineDrawer body={baselineOf("baseline-batch-pairs")} runtime={null} onClose={() => undefined} /></MemoryRouter>);
     expect([...document.querySelectorAll("[data-baseline-pair]")].map((item) => item.getAttribute("data-baseline-status"))).toEqual(["INSUFFICIENT_BINDING", "COMPARABLE", "INSUFFICIENT_BINDING"]);
     expect(document.querySelector('[data-baseline-pair="w3"] [data-baseline-missing]')?.textContent).toBe("missing · baseline.evidence_revision");
     cleanup();
 
-    render(<BaselineDrawer body={baselineOf("baseline-no-baseline")} onClose={() => undefined} />);
+    render(<MemoryRouter><BaselineDrawer body={baselineOf("baseline-no-baseline")} runtime={null} onClose={() => undefined} /></MemoryRouter>);
     expect(document.querySelector("[data-baseline-absence]")?.getAttribute("data-baseline-absence")).toBe("NO_EXPERIMENT");
     expect(document.querySelectorAll("[data-baseline-pair]")).toHaveLength(0);
   });

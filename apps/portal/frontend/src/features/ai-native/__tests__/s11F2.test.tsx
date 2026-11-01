@@ -375,11 +375,11 @@ describe("S11-F2 · S11 dialogs keep focus inside and Esc returns it (CA-23)", (
           <button type="button" onClick={() => setOpen(true)}>
             Compare with baseline
           </button>
-          {open ? <BaselineDrawer body={body} onClose={() => setOpen(false)} /> : null}
+          {open ? <BaselineDrawer body={body} runtime={null} onClose={() => setOpen(false)} /> : null}
         </>
       );
     }
-    render(<Host />);
+    render(<MemoryRouter><Host /></MemoryRouter>);
     const opener = screen.getByRole("button", { name: "Compare with baseline" });
     opener.focus();
     fireEvent.click(opener);

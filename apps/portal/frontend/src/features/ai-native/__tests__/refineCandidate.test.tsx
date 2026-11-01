@@ -360,6 +360,7 @@ describe("03 Refine candidate", () => {
     expect(register.disabled).toBe(false);
     fireEvent.click(register);
     await waitFor(() => expect(document.querySelector("[data-refine-card='registered']")).not.toBeNull());
+    expect(document.querySelector("[data-refine-card='registered'] [data-registered-open]")?.getAttribute("href")).toMatch(/^\/research\/quantbt\/alphas\/[^/]+\/lineage\?av=/);
     const [registration] = posts("/authoring/registrations");
     expect(registration.body).toMatchObject({ validation_id: R3_VAL(1), acknowledged_source_digest: sha(S4_SOURCE_CANDIDATE), alpha_id: "qe-j03-alpha" });
   });

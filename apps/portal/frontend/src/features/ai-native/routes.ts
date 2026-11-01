@@ -1,8 +1,10 @@
 /**
  * AI Native Loop — route builders (ANX-01, API_AND_TOOL §9).
  *
- * The module mounts under the QuantBT module (`ai-native/*`, before `:tab`),
- * so every path here is built from `QUANTBT_ROOT` rather than spelled again.
+ * AI Native keeps its address under the QuantBT root but is its own surface:
+ * the Portal shell mounts the module directly, not QuantBTModule. Every path
+ * here, ours and the Research screens we link to, comes from `QUANTBT_ROOT` or
+ * Research's own link builders rather than being spelled again.
  *
  * What this file never does: parse a session id. Ids are opaque server values
  * (`ses_…`); they are percent-encoded into the path and read back by the
@@ -10,8 +12,11 @@
  */
 
 import { compareHref } from "../../research/compareClient"; // S12-P4A (QF-05-05)
+import { alphaImportHref, newRunPrefillHref } from "../../research/lineageClient";
+import { lineageRunHref } from "../../research/runLinks";
 import { runScreenPath } from "../../research/runScreenHref";
-import { QUANTBT_ROOT } from "../quantbt/routes";
+import { resolveScreenRoute } from "../../research/screenRoutes";
+import { QUANTBT_ROOT, runTabPath } from "../quantbt/routes";
 
 /** `/research/quantbt/ai-native` — 00 Loop Map. */
 export const AI_NATIVE_ROOT = `${QUANTBT_ROOT}/ai-native`;
@@ -107,6 +112,9 @@ export interface WriteEntryState {
   start_draft_id: string;
 }
 
+/** Screen 14, as a path for the tooltips that print it. */
+export const ALPHA_IMPORT_PATH = alphaImportHref();
+
 /** 00 opened on its capability card (01's route chip links here). */
 export const AI_NATIVE_CAPABILITY = `${AI_NATIVE_ROOT}#capability`;
 
@@ -129,13 +137,10 @@ export const NAVIGATION_TARGETS = {
   execute_replay: (ref: string | null) => (ref ? runScreenPath(ref, "execute") : null),
   /* `Send to full verification`: New Run. S12-P4A (VD-F04-1 closed): with a registered version it opens New Run bound to it
      through New Run's own prefill query (`?alpha=&av=`, percent-encoded, never parsed here); New Run submits nothing by itself. */
-  new_run: (_ref: string | null = null, binding?: NewRunBinding | null) => {
-    if (!binding) return `${QUANTBT_ROOT}/runs/new`;
-    const query = new URLSearchParams({ alpha: binding.alpha_id, av: binding.alpha_version_id });
-    return `${QUANTBT_ROOT}/runs/new?${query.toString()}`;
-  },
+  new_run: (_ref: string | null = null, binding?: NewRunBinding | null) =>
+    binding ? newRunPrefillHref(binding.alpha_id, binding.alpha_version_id) : resolveScreenRoute("new_run"),
   /* 02 (spec 02 §5, §10): cold-entry `Import source` / `Open Alpha Import` → Alpha Import; nothing is carried. */
-  alpha_import: () => `${QUANTBT_ROOT}/alpha-import`,
+  alpha_import: () => ALPHA_IMPORT_PATH,
   /* 02 Write indicator, cold entry or bound to a session (target key `ai_native_write`, spec 02 header). */
   ai_native_write: (ref: string | null) => (ref ? writePath(ref) : AI_NATIVE_WRITE),
   // S4-A2 · 03 Refine candidate, cold entry or bound to a session (target key `ai_native_refine`, spec 03 header).
@@ -145,7 +150,7 @@ export const NAVIGATION_TARGETS = {
   /* S5-A1 · Run Progress of one run id (the `navigation.resolve` target the experiment axis publishes once a run is linked); cancel lives there. */
   run_progress: (ref: string | null) => (ref ? runScreenPath(ref, "progress") : null),
   /* S5-A1 · `Open Run Library` when a submit outcome stays unknown (lookup unavailable · BR-14): the library, nothing carried. */
-  run_library: () => `${QUANTBT_ROOT}/runs`,
+  run_library: () => resolveScreenRoute("run_library"),
   // end S5-A1
   /* S12-P4A (QF-05-05): Research Compare in pair mode for one alpha and two runs the reader picked (05 `Open in Compare`);
      the ids are percent-encoded by Research's own link builder, nothing is computed here. */
@@ -153,6 +158,15 @@ export const NAVIGATION_TARGETS = {
     pair ? compareHref(pair.alpha_id, { mode: "pair", runs: [pair.left_run_id, pair.right_run_id] }) : null,
   // S7-A1 · 06 Next version, cold entry or bound to a session (target key `ai_native_next`, spec 06 header); the ref is a session id, a decision in focus travels as `NextEntryState`.
   ai_native_next: (ref: string | null) => (ref ? nextPath(ref) : AI_NATIVE_NEXT),
+  /* Screen 10 Attempt Lineage: of an alpha (ref), or of one version of it (binding, `?av=`). This is also the home of an alpha version: the
+     shipped `alphas/:alphaId/:version` page answers 404 for a research alpha, which is why Research itself maps `alpha_version_legacy` here (RunLibrary `LEGACY_PICK_REPLACEMENT`). */
+  attempt_lineage: (ref: string | null, binding?: NewRunBinding | null) =>
+    binding ? lineageRunHref(binding.alpha_id, { av: binding.alpha_version_id }) : ref ? lineageRunHref(ref) : null,
+  /* The one screen a legacy 1.0.8 run has (RunLibrary `openTarget`): it has no Evidence Flow and no Progress. `runTabPath`, not the journey resolver:
+     the published RunId admits `.`, which that resolver's IDENTIFIER refuses, and a refused id would draw no link and no reason. */
+  run_overview_legacy: (ref: string | null) => (ref ? runTabPath(ref, "overview") : null),
+  /* Engine Atlas: what 00 `Engine has` reads. */
+  engine_atlas: () => resolveScreenRoute("engine_atlas"),
 } as const;
 
 export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;

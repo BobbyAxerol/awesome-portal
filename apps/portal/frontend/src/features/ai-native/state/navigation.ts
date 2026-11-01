@@ -14,12 +14,13 @@
  */
 
 import { useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { type DispatchOutcome } from "../api/actionDispatcher";
 import type { ActionAffordance } from "../api/types";
 import { resolveNavigationTarget, type ComparePair, type NewRunBinding } from "../routes";
 import { reasonText } from "./axes";
+import { RESEARCH_TARGETS, returnContextAt } from "./returnContext";
 import { useOptionalWorkspace } from "./WorkspaceStore";
 
 /** The `navigation.resolve` row the server published for one target key, or null. */
@@ -48,34 +49,44 @@ export interface NavigateOptions {
   pair?: ComparePair | null;
 }
 
+/** A link leaving for a Research screen carries the focus it left from (04_PORTAL_WIRING §8.3); a focus-to-focus link carries what its caller gave. */
+export function withReturnContext(targetKey: string, pathname: string, state: unknown): unknown {
+  if (!(RESEARCH_TARGETS as readonly string[]).includes(targetKey)) return state;
+  const context = returnContextAt(pathname);
+  if (context === null) return state;
+  return { ...((state as object | null | undefined) ?? {}), return_context: context };
+}
+
 /** The one navigation call of a screen: `go(target, ref, { state, binding })` → opened, or refused with words. */
 export function useResolveNavigation(): (targetKey: string, ref: string | null, options?: NavigateOptions) => Promise<NavigationOutcome> {
   const workspace = useOptionalWorkspace();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const dispatcher = workspace?.dispatcher ?? null;
   const actions = workspace?.snapshot?.available_actions ?? null;
   return useCallback(
     async (targetKey, ref, options = {}) => {
+      const state = withReturnContext(targetKey, pathname, options.state);
       /* Outside the module (a card rendered alone) no snapshot publishes rows: the allowlist alone decides. */
       if (dispatcher === null) {
         const path = resolveNavigationTarget(targetKey, ref, options.binding ?? null, options.pair ?? null);
         if (path === null) return { kind: "refused", reason: "this target opens nothing here · not an AI Native route" };
-        if (options.state === undefined) navigate(path);
-        else navigate(path, { state: options.state });
+        if (state === undefined) navigate(path);
+        else navigate(path, { state });
         return { kind: "opened", path };
       }
       const outcome = await dispatcher.dispatch(navigationAffordance(actions, targetKey), {
         action_id: "navigation.resolve",
         targetKey,
         ref,
-        ...(options.state !== undefined ? { state: options.state } : {}),
+        ...(state !== undefined ? { state } : {}),
         ...(options.binding ? { binding: options.binding } : {}),
         ...(options.pair ? { pair: options.pair } : {}),
       });
       if (outcome.kind === "ok") return { kind: "opened", path: outcome.value.path };
       return { kind: "refused", reason: navigationRefusal(outcome) ?? "not opened" };
     },
-    [actions, dispatcher, navigate],
+    [actions, dispatcher, navigate, pathname],
   );
 }
 

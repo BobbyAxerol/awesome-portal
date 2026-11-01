@@ -333,6 +333,7 @@ describe("06 cold entry and the source strand", () => {
     await waitFor(() => expect(document.querySelector('[data-next-card="registered"]')).not.toBeNull());
     const registered = card("registered");
     expect(registered.textContent).toContain(S7_CHILD_VERSION);
+    expect(registered.querySelector("[data-registered-open]")?.getAttribute("href")).toMatch(new RegExp(`/lineage\\?av=${S7_CHILD_VERSION}$`));
     expect(registered.textContent).toContain(`${S7_PARENT} · unchanged · its run stays with ${S7_PARENT}`);
     expect(registered.textContent).toContain(`UNBOUND · no run of 1.1.0 yet`);
     expect(registered.textContent).toContain("read-only · edits need a next draft");

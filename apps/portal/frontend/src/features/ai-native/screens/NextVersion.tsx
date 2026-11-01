@@ -79,7 +79,7 @@ import type {
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
 import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
-import { type NextEntryState, type VerifyEntryState } from "../routes";
+import { ALPHA_IMPORT_PATH, type NextEntryState, type VerifyEntryState } from "../routes";
 import type { NextBranchEntryState } from "../routes"; // S11-F2 (C-L4)
 import { AiNativeShell, trapTab } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, type ActionState, type RowControl } from "../shell/ActionButton";
@@ -1180,7 +1180,7 @@ export function NextVersion() {
           ))}
           {sourcesBody && sourcesBody.drafts.entries.length === 0 && registeredRows.length === 0 ? <span className="mono an-absent">no registered version and no workspace draft yet</span> : null}
           <span className="an-refine-pick-links">
-            <ResolveLink target="alpha_import" targetRef={null} className="an-btn quiet" title="/research/quantbt/alpha-import">
+            <ResolveLink target="alpha_import" targetRef={null} className="an-btn quiet" title={ALPHA_IMPORT_PATH}>
               Open Alpha Import
             </ResolveLink>
           </span>
@@ -1245,7 +1245,7 @@ export function NextVersion() {
     results: (
       <div data-next-dock="lineage">
         <DockHead note={note.text} noteTitle={note.title} />
-        <LineageList lineage={lineage} absence={lineageAbsence} childDraftId={draft?.draft_id ?? null} runtime={runtime} />
+        <LineageList lineage={lineage} absence={lineageAbsence} childDraftId={draft?.draft_id ?? null} runtime={runtime} alphaId={alphaId} />
       </div>
     ),
     source: (
@@ -1308,6 +1308,9 @@ export function NextVersion() {
             }
           >
             <Kv k="version" v={`${receipt.version_label ?? "version not published"} · registry ${receipt.lifecycle_state}`} width={72} />
+            <ResolveLink target="attempt_lineage" targetRef={null} binding={{ alpha_id: receipt.alpha_id, alpha_version_id: receipt.alpha_version_id }} className="an-btn quiet mono an-drawer-link" aria-label={`open ${receipt.alpha_version_id} in Attempt Lineage`} title={`opens ${receipt.alpha_version_id} in QuantBT Attempt Lineage · read-only`} data-registered-open>
+              open ›
+            </ResolveLink>
             <Kv k="from" v={`${receipt.revision_id} · ${digestHead(receipt.source_digest, 16)}`} title={`${receipt.revision_id} · ${digestHead(receipt.source_digest, 16)} · ${receipt.source_digest}`} width={72} />
             <Kv k="receipt" v={RECEIPT_ROW} title={`${RECEIPT_ROW} · ${receipt.registration_id} · ${receipt.mode} · replayed ${receipt.replayed ? "true" : "false"}`} width={72} />
             <Kv k="parent" v={parentLabel ? `${parentLabel} · unchanged · its run stays with ${parentLabel}` : `no research parent · origin ${draft.origin.kind}`} absent={parentLabel === null} width={72} />
@@ -1512,6 +1515,7 @@ export function NextVersion() {
 
   const memoryList = profile ? (
     <ProfileRecords
+      runtime={runtime}
       profile={{ ...profile, decisions: [] }}
       actions={
         memory

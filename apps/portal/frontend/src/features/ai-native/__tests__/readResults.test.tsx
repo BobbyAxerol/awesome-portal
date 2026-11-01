@@ -275,6 +275,7 @@ describe("05 fixture views", () => {
       return element as HTMLElement;
     });
     expect(within(ledger).getByText("EXPOSURE_REQUIRES_REVIEW")).toBeTruthy();
+    expect(ledger.querySelector("[data-exposure-open]")?.getAttribute("href")).toBe(`/research/quantbt/runs/${RUN_A}/evidence`);
     expect(screen.getByText("1 delivered · 1 EXPOSURE_REQUIRES_REVIEW")).toBeTruthy();
     expect(calls.filter((call) => call.method !== "GET").map((call) => call.url)).toEqual([]);
   });
@@ -728,6 +729,8 @@ describe("05 browser-round fixes", () => {
     const dialog = screen.getByRole("dialog", { name: "Details" });
     const binding = within(dialog).getByRole("region", { name: "binding" });
     expect(within(binding).getByText(`ALPHA ${ALPHA}`)).toBeTruthy();
+    expect(binding.querySelector('[data-binding-open="alpha"]')?.getAttribute("href")).toBe(`/research/quantbt/alphas/${ALPHA}/lineage`);
+    expect(binding.querySelector('[data-binding-open="run"]')?.getAttribute("href")).toBe(`/research/quantbt/runs/${RUN_A}/evidence`);
     expect(within(binding).getByText("crypto-binance-1m · BTCUSDT · 1h")).toBeTruthy();
     expect(within(binding).getByText("2024-02-01T00:00:00Z → 2024-04-01T00:00:00Z exclusive · declared")).toBeTruthy();
     expect(within(binding).getByText("1 delivered · 0 EXPOSURE_REQUIRES_REVIEW")).toBeTruthy();

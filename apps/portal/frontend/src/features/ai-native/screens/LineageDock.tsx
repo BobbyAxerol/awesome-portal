@@ -20,6 +20,7 @@
 import type { ReactNode } from "react";
 
 import type { AiNativeResearchLineage } from "../api/types";
+import { ResolveLink } from "../shell/LibraryDialog";
 import { DIFF_NOT_COMPUTED, lineageRows, READ_ONLY, registryRows, utcTime } from "../state/nextVersion";
 import { DiffView } from "./DiffView";
 
@@ -41,7 +42,10 @@ export function LineageList({
   absence,
   childDraftId,
   runtime,
+  alphaId,
 }: {
+  /** The pinned alpha: it scopes a registered version's link. Null draws none. */
+  alphaId: string | null;
   lineage: AiNativeResearchLineage | null;
   /** Why no lineage is shown (no alpha, flag off, reading, refused): a typed sentence. */
   absence: string | null;
@@ -69,6 +73,17 @@ export function LineageList({
             <span className="mono an-next-node-line" data-node-line>
               {node.line}
             </span>
+            {/* A run and a registered version live in QuantBT, a workspace draft does not. A fixture lineage names nothing there. */}
+            {node.kind === "RUN" && runtime !== "FIXTURE" ? (
+              <ResolveLink target="evidence_hub" targetRef={node.id} className="an-btn quiet mono an-drawer-link" aria-label={`open ${node.id} in the Evidence Hub`} title={`opens ${node.id} in the QuantBT Evidence Hub · read-only`} data-lineage-open={node.id}>
+                open ›
+              </ResolveLink>
+            ) : null}
+            {node.kind === "REGISTERED_VERSION" && alphaId !== null && runtime !== "FIXTURE" ? (
+              <ResolveLink target="attempt_lineage" targetRef={null} binding={{ alpha_id: alphaId, alpha_version_id: node.id }} className="an-btn quiet mono an-drawer-link" aria-label={`open ${node.id} in Attempt Lineage`} title={`opens ${node.id} in QuantBT Attempt Lineage · read-only`} data-lineage-open={node.id}>
+                open ›
+              </ResolveLink>
+            ) : null}
           </li>
         ))}
         {rows.length === 0 ? <li className="mono an-absent">no node · nothing registered or drafted for this alpha yet</li> : null}

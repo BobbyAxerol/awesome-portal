@@ -146,6 +146,7 @@ describe("S12-P4A · 05 source context and return (QF-05-13, QF-05-14)", () => {
     expect(open.getAttribute("aria-label")).toContain("open source of TRADE_COUNT");
     fireEvent.click(open);
     expect((await screen.findByTestId("marker")).textContent).toBe(`hub ${RUN_A}`);
+    expect(JSON.parse(screen.getByTestId("marker-state").textContent ?? "null")).toEqual({ return_context: { origin: "ai_native_read", ref: SID } });
     fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     await waitFor(() => expect(document.querySelector('[data-result-row="TRADE_COUNT"]')?.getAttribute("aria-current")).toBe("true"));
     expect(document.querySelectorAll("[data-focused]")).toHaveLength(1);
@@ -203,6 +204,7 @@ describe("S12-P4A · 05 Open in Compare (QF-05-05)", () => {
     const picker = document.querySelector("[data-compare-picker]") as HTMLElement;
     await waitFor(() => expect(picker.querySelector(`[data-compare-run="${RUN_B}"]`)).not.toBeNull());
     expect(picker.querySelector(`[data-compare-run="${RUN_A}"]`)).toBeNull();
+    expect(picker.querySelector(`[data-compare-open="${RUN_B}"]`)?.getAttribute("href")).toBe(`/research/quantbt/runs/${RUN_B}/evidence`);
     fireEvent.click(within(picker).getByRole("button", { name: "Compare with this run" }));
     if (Object.prototype.hasOwnProperty.call(NAVIGATION_TARGETS, "research_compare")) {
       expect((await screen.findByTestId("marker")).textContent).toContain("compare");

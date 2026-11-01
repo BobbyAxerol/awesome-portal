@@ -40,7 +40,7 @@ import type { AiNativeDraft, AiNativePreview, AiNativeRegistrationReceipt, AiNat
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
 import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
-import { type RefineEntryState } from "../routes";
+import { ALPHA_IMPORT_PATH, type RefineEntryState } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
 import { OpenFocusButton } from "../shell/LibraryDialog"; // S12-P4A: navigations through navigation.resolve
@@ -948,7 +948,7 @@ export function RefineCandidate() {
           <span className="mono an-note">switching opens another workspace · drafts, preview and conversation stay with their alpha</span>
           <span className="an-refine-pick-links">
             <OpenFocusButton label="Start a candidate on 02" target="ai_native_write" sessionRef={sessionId} does="02 Write · Blank study or Start from template creates the draft" />
-            <OpenFocusButton label="Open Alpha Import" target="alpha_import" sessionRef={null} does="/research/quantbt/alpha-import" />
+            <OpenFocusButton label="Open Alpha Import" target="alpha_import" sessionRef={null} does={ALPHA_IMPORT_PATH} />
           </span>
         </div>
       </div>
@@ -1404,6 +1404,9 @@ export function RefineCandidate() {
         >
           {reusedLine ? <Kv k="registry" v={reusedLine} width={72} /> : null}
           <Kv k="version" v={`${receipt.version_label ?? "version not published"} · registered`} width={72} />
+          <ResolveLink target="attempt_lineage" targetRef={null} binding={{ alpha_id: receipt.alpha_id, alpha_version_id: receipt.alpha_version_id }} className="an-btn quiet mono an-drawer-link" aria-label={`open ${receipt.alpha_version_id} in Attempt Lineage`} title={`opens ${receipt.alpha_version_id} in QuantBT Attempt Lineage · read-only`} data-registered-open>
+            open ›
+          </ResolveLink>
           <Kv k="from" v={`${receipt.revision_id} · ${digest8(receipt.source_digest)}`} title={receipt.source_digest} width={72} />
           <Kv
             k="gates"

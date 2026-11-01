@@ -35,6 +35,8 @@
  * from a string it was sent.
  */
 
+import { useLocation } from "react-router-dom";
+
 import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -51,7 +53,7 @@ import type { ChartScene, ChartSelection } from "../chart/chartScene"; // S4-A1
 import { applyPresentation, buildScene, inspectAt, withCursor, withSelection } from "../chart/scene"; // S4-A1
 import { svgChartAdapter } from "../chart/SvgChartRenderer"; // S4-A1
 import { reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
-import { navigationAffordance as navigationRow, navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
+import { navigationAffordance as navigationRow, navigationState, useResolveNavigation, withReturnContext } from "../state/navigation"; // S12-P4A
 import { useRegistrationReceipt } from "../state/refine"; // S12-P20
 import { resolveNavigationTarget } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
@@ -180,6 +182,7 @@ function writeEntries(projection: ConversationProjection): Entry[] {
 }
 
 export function WriteIndicator() {
+  const location = useLocation();
   const workspace = useWorkspace();
   const conversation = useConversation();
   const taskControls = useTaskControls(); // S12-P4B
@@ -350,7 +353,7 @@ export function WriteIndicator() {
   const importAffordance = navigationRow(snapshot ? snapshot.available_actions : coldEntry?.available_actions ?? null, "alpha_import");
   const importSource = async () => {
     setNavRefusal(null);
-    const outcome = await workspace.dispatcher.dispatch(importAffordance, { action_id: "navigation.resolve", targetKey: "alpha_import", ref: null });
+    const outcome = await workspace.dispatcher.dispatch(importAffordance, { action_id: "navigation.resolve", targetKey: "alpha_import", ref: null, state: withReturnContext("alpha_import", location.pathname, undefined) });
     if (outcome.kind === "rejected") setNavRefusal(outcome.reasonCode ? reasonText(outcome.reasonCode) : "this target is not offered here");
   };
 

@@ -27,6 +27,7 @@ import type { RunLibraryItem } from "../../../research/runLibraryClient";
 import type { ResearchState } from "../../../research/state";
 import { useRunLibrary } from "../../../research/useRunLibrary";
 import type { ContextRef } from "../api/types";
+import { ResolveLink } from "../shell/LibraryDialog";
 import { StateNotice } from "../shell/StateNotice";
 import type { ChipTone } from "../state/axes";
 
@@ -60,6 +61,12 @@ export function runPickHead(item: Pick<RunLibraryItem, "binding" | "instrument" 
   return [alpha, instrument, item.mode?.protocol ?? null].filter((part): part is string => part !== null).join(" · ");
 }
 // end S12-P7
+
+/** The screen a run row opens, by the row (RunLibrary `openTarget`): a legacy run has only its workspace, a run with no sealed evidence is read on Progress. */
+export function runOpenTarget(item: Pick<RunLibraryItem, "source_kind" | "status">): "evidence_hub" | "run_progress" | "run_overview_legacy" {
+  if (item.source_kind === "LEGACY_1_0_8_METADATA") return "run_overview_legacy";
+  return item.status === "RUNNING" || item.status === "QUEUED" || item.status === "RECOVERY_REQUIRED" || item.status === "FAILED" || item.status === "CANCELLED" ? "run_progress" : "evidence_hub";
+}
 
 const STATUS_TONE: Partial<Record<RunLibraryItem["status"], ChipTone>> = {
   COMPLETED: "green",
@@ -126,7 +133,15 @@ export function ChooseRunCard({
           pinLabel={pinLabel}
         />
       ))}
-      {more ? <span className="mono an-note an-run-more">first {RUN_PICK_LIMIT} runs · the Run Library lists the rest</span> : null}
+      {more ? (
+        <span className="mono an-note an-run-more">
+          first {RUN_PICK_LIMIT} runs · the{" "}
+          <ResolveLink target="run_library" targetRef={null} title="opens the QuantBT Run Library" data-run-library-link>
+            Run Library
+          </ResolveLink>{" "}
+          lists the rest
+        </span>
+      ) : null}
     </div>
   );
 
@@ -205,6 +220,9 @@ function RunRow({
         <span className={`an-chip ${tone}`} title={`run status · ${item.status_basis.kind} · as the run library publishes it`}>
           {item.status}
         </span>
+        <ResolveLink target={runOpenTarget(item)} targetRef={item.run_id} className="an-btn quiet mono an-drawer-link" aria-label={`open run ${item.run_id}`} title={`opens ${item.run_id} in QuantBT · pins nothing`} data-run-open={item.run_id}>
+          open ›
+        </ResolveLink>
         <button
           type="button"
           className={`an-btn quiet ${pinned ? "on" : ""}`.trim()}

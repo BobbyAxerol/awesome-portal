@@ -50,6 +50,7 @@ import type {
   ContextRef,
   EvidenceSourceKind,
 } from "../api/types";
+import { ALPHA_IMPORT_PATH } from "../routes";
 import type { ActivityRow, ChipTone } from "./axes";
 import { exposureSummary, LESSON_NO_ALPHA, LESSON_NO_ASSERTION } from "./readResults";
 
@@ -68,7 +69,7 @@ export const COLD_TITLES = {
   blank: "starts an empty workspace draft · provenance kept · nothing registered",
   template: "creates a workspace draft from sma-regime-example 1.0.0 · provenance kept",
   pick: "opens the source picker · registered sources open read-only",
-  import: "/research/quantbt/alpha-import",
+  import: ALPHA_IMPORT_PATH,
 } as const;
 /** DX-99 / DX-86: a control that exists on the page but not in this wave, disabled with its typed reason. */
 export const NOT_IN_WAVE = "NOT_AVAILABLE_IN_WAVE";

@@ -15,6 +15,7 @@
  */
 
 import type { ReceiptEntry } from "../state/conversation";
+import { ResolveLink } from "../shell/LibraryDialog";
 import { receiptLane, LANE_WORD } from "../state/readResults";
 import { evidenceSourceLabel, timestampText } from "./EvidenceCard";
 import { Kv } from "./StartResearch";
@@ -23,6 +24,8 @@ export function ReceiptCard({ entry }: { entry: ReceiptEntry }) {
   const { receipt } = entry;
   const fixture = receipt.source_kind === "FIXTURE";
   const cut = !receipt.complete || receipt.truncated;
+  /* A fixture read names no run or alpha QuantBT holds; an absent read opened nothing to go back to. */
+  const linked = !fixture && !receipt.absence;
   return (
     <div className="an-acard an-evidence" data-receipt-card={entry.toolCallId} data-source-kind={receipt.source_kind}>
       <div className="ah">
@@ -44,7 +47,17 @@ export function ReceiptCard({ entry }: { entry: ReceiptEntry }) {
       <div className="ab">
         <Kv k="group" v={receipt.group} width={72} />
         <Kv k="run" v={receipt.ref.run_id ?? "no run in this read"} absent={receipt.ref.run_id === undefined} width={72} />
+        {linked && receipt.ref.run_id !== undefined ? (
+          <ResolveLink target="evidence_hub" targetRef={receipt.ref.run_id} className="an-btn quiet mono an-drawer-link" aria-label={`open ${receipt.ref.run_id} in the Evidence Hub`} title={`opens ${receipt.ref.run_id} in the QuantBT Evidence Hub · read-only`} data-receipt-run-link>
+            open ›
+          </ResolveLink>
+        ) : null}
         {receipt.ref.alpha_id !== undefined ? <Kv k="alpha" v={receipt.ref.alpha_id} width={72} /> : null}
+        {linked && receipt.ref.alpha_id !== undefined ? (
+          <ResolveLink target="attempt_lineage" targetRef={receipt.ref.alpha_id} className="an-btn quiet mono an-drawer-link" aria-label={`open ${receipt.ref.alpha_id} in Attempt Lineage`} title={`opens ${receipt.ref.alpha_id} in QuantBT Attempt Lineage · read-only`} data-receipt-alpha-link>
+            open ›
+          </ResolveLink>
+        ) : null}
         <Kv k="lane" v={LANE_WORD[receiptLane(entry)]} title={receipt.ref.lane ? "lane named by the read" : "historical read · lane not named"} width={72} />
         <Kv k="revision" v={receipt.ref.revision ?? "revision not published"} absent={receipt.ref.revision === undefined} width={72} />
         {receipt.absence?.lane_state ? <Kv k="lane_state" v={receipt.absence.lane_state} width={72} /> : null}
