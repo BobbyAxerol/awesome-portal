@@ -120,8 +120,15 @@ export interface ScenarioStepInput {
   toolResults: PulledToolResult[];
   /** The last interaction result the gateway submitted, if the previous step waited for one. */
   interaction: InteractionResult | null;
+  /** S12-P25 (QF-GW-38): the bridge calls this adapter took for an attempt, in order. The cell has no row for a bridge call; `bridge_probe` states them. */
+  bridgeCalls: (attemptId: string) => readonly BridgeCallNote[];
   /** The full latest materialization (blocks, messages, tools). */
   content: AiNativeContextMaterialization;
+}
+
+export interface BridgeCallNote {
+  call: string;
+  at_utc_ms: number;
 }
 
 export interface TestAdapterScenario {
@@ -261,12 +268,18 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   private readonly turns = new Map<string, TurnState>();
   private readonly attemptsByTurn = new Map<string, number>();
   private readonly holds = new Map<string, Set<() => void>>();
+  private readonly callsByAttempt = new Map<string, BridgeCallNote[]>();
 
   constructor(private readonly options: ScriptedTestAdapterOptions) {}
 
   /** Bridge calls without capability reads. */
   turnCalls(): string[] {
     return this.calls.filter((call) => call !== "getCapabilities");
+  }
+
+  /** The bridge calls of one attempt, in order (observation only). */
+  callsOf(attemptId: string): readonly BridgeCallNote[] {
+    return this.callsByAttempt.get(attemptId) ?? [];
   }
 
   /** The keys streams are parked on now (observation only). */
@@ -281,7 +294,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   async startTurn(request: BridgeRequest): Promise<TurnHandle> {
-    this.calls.push("startTurn");
+    this.noteCall("startTurn", request.attempt_id);
     const handle: TurnHandle = { turnId: request.turn_id, attemptId: request.attempt_id, requestKey: request.request_key };
     if (this.turns.has(request.request_key)) return handle;
     const attempt = this.attemptsByTurn.get(request.turn_id) ?? 0;
@@ -319,7 +332,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   async *streamTurn(handle: TurnHandle, options: StreamTurnOptions = {}): AsyncIterable<BridgeEvent> {
-    this.calls.push("streamTurn");
+    this.noteCall("streamTurn", handle.attemptId);
     const state = this.state(handle);
     if (state.lost) throw new BridgeStreamLostError("test adapter stream lost; resume first");
     while (state.replay.length > 0) {
@@ -383,7 +396,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   async submitToolResults(handle: TurnHandle, results: readonly ToolResult[]): Promise<SubmitAck> {
-    this.calls.push("submitToolResults");
+    this.noteCall("submitToolResults", handle.attemptId);
     const state = this.state(handle);
     const keys = results.map((result) => result.request_key);
     if (keys.length > 0 && keys.every((key) => state.submittedKeys.has(key))) return { accepted: true, duplicate: true };
@@ -396,7 +409,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   async submitInteractionResult(handle: TurnHandle, result: InteractionResult): Promise<SubmitAck> {
-    this.calls.push("submitInteractionResult");
+    this.noteCall("submitInteractionResult", handle.attemptId);
     const state = this.state(handle);
     if (state.submittedKeys.has(result.request_key)) return { accepted: true, duplicate: true };
     this.submittedInteractions.push(structuredClone(result));
@@ -408,7 +421,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   async cancelModelTurn(handle: TurnHandle, reason: CancelReason): Promise<CancelOutcome> {
-    this.calls.push("cancelModelTurn");
+    this.noteCall("cancelModelTurn", handle.attemptId);
     this.cancels.push(reason);
     const state = this.turns.get(handle.requestKey);
     if (state) {
@@ -419,14 +432,14 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   async getTurnStatus(handle: TurnHandle): Promise<TurnStatus> {
-    this.calls.push("getTurnStatus");
+    this.noteCall("getTurnStatus", handle.attemptId);
     const state = this.turns.get(handle.requestKey);
     if (!state) return { state: "UNKNOWN", last_sequence: 0, resumable: false, capability_revision: TEST_ADAPTER_CAPABILITY_REVISION };
     return { state: state.status, last_sequence: state.sequence, resumable: state.lost !== null, capability_revision: TEST_ADAPTER_CAPABILITY_REVISION };
   }
 
   async resumeTurn(request: ResumeTurnRequest): Promise<TurnHandle> {
-    this.calls.push("resumeTurn");
+    this.noteCall("resumeTurn", request.attempt_id);
     const state = this.turns.get(request.request_key);
     if (!state) throw new BridgeUnavailableError("the test adapter has no such turn");
     if (state.lost) {
@@ -447,6 +460,13 @@ export class ScriptedTestAdapter implements AgentBridgePort {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  private noteCall(call: string, attemptId: string): void {
+    this.calls.push(call);
+    const notes = this.callsByAttempt.get(attemptId) ?? [];
+    notes.push({ call, at_utc_ms: Date.now() });
+    this.callsByAttempt.set(attemptId, notes);
+  }
 
   /** Parks the stream until `release(key)` or the abort (Stop); nothing but those two ends it, and no timer runs. */
   private heldUntilReleased(key: string, signal: AbortSignal | undefined): Promise<void> {
@@ -513,6 +533,7 @@ export class ScriptedTestAdapter implements AgentBridgePort {
       offeredTools: content.tools.map((tool) => tool.name),
       toolResults: toolResultsOf(content),
       interaction: state.interaction,
+      bridgeCalls: (attemptId) => this.callsOf(attemptId),
       content,
     });
   }

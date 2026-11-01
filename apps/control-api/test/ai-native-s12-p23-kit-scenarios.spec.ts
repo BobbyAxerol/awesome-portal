@@ -156,3 +156,52 @@ describe("S12-P23 · the kit's S14 on the adapter the cell binds", () => {
     expect(cell.sessionStore.state.tasks[receipt.task.task_id]?.state).toBe("STOPPED");
   });
 });
+
+describe("S12-P25 · what the adapter states for the kit's call lists", () => {
+  const closingText = (cell: P3Cell, attemptId: string) => cell.sessionStore.state.events.filter((row) => row.attempt_id === attemptId && row.type === "text.delta").map((row) => (row.payload as { text: string }).text).join("");
+
+  it("bridge_probe states one attempt's calls and each submit's time; an attempt it never saw reads none", async () => {
+    const cell = await boot();
+    const { session } = await draftSession(cell, A);
+    const proposed = await build(cell, A, session, "scenario:authoring_propose");
+    const probe = await cell.send(A, session, `scenario:bridge_probe attempt=${proposed.attempt.attempt_id}`);
+    expect(probe.status, probe.body.slice(0, 300)).toBe(202);
+    await cell.drain();
+    const line = closingText(cell, probe.json<Receipt>().attempt.attempt_id);
+    const notes = cell.testAdapter!.callsOf(proposed.attempt.attempt_id);
+    const submits = notes.filter((note) => note.call === "submitToolResults");
+    expect(submits).toHaveLength(2);
+    expect(line).toContain(`Bridge calls of ${proposed.attempt.attempt_id}: startTurn 1 · streamTurn 3 · submitToolResults 2.`);
+    expect(line).toContain(`submitToolResults at ${submits.map((note) => note.at_utc_ms).join(", ")}.`);
+    const unseen = await cell.send(A, session, "scenario:bridge_probe attempt=att_unseen");
+    await cell.drain();
+    expect(closingText(cell, unseen.json<Receipt>().attempt.attempt_id)).toContain("Bridge calls of att_unseen: none.");
+  });
+
+  it("usage_cut: the receipt replayed after the resume is not counted again, the partial row keeps null counters, 300 not 600", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A, "ASK");
+    const sent = await cell.send(A, session, "scenario:usage_cut");
+    expect(sent.status, sent.body.slice(0, 300)).toBe(202);
+    await cell.drain();
+    expect(resumes(cell)).toBe(1);
+    const rows = (cell.sessionStore.state as unknown as { usage: { attempt_id: string; availability: string; cache_read_input_tokens: number | null; ordinary_input_tokens: number | null }[] }).usage.filter((row) => row.attempt_id === sent.json<Receipt>().attempt.attempt_id);
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toMatchObject({ availability: "PARTIAL", cache_read_input_tokens: null });
+    expect(rows.at(-1)).toMatchObject({ ordinary_input_tokens: 300 });
+  });
+
+  it("question: the closing text states the effect and the revision the model received", async () => {
+    const cell = await boot();
+    const session = await cell.openSession(A);
+    const sent = await cell.send(A, session, "scenario:question");
+    await cell.drain();
+    const attemptId = sent.json<Receipt>().attempt.attempt_id;
+    const asked = eventsOf(await cell.activity(A, session), "interaction.requested").at(-1)!.payload as { interaction: { interaction_id: string; revision: number } };
+    const replied = await cell.call(A, "POST", `/interactions/${asked.interaction.interaction_id}/reply`, { revision: asked.interaction.revision,
+      answers: [{ question_id: "window", option_ids: ["oos"], free_text: null }], skipped: false, idempotency_key: cell.key("reply") });
+    expect(replied.status, replied.body.slice(0, 300)).toBe(200);
+    await cell.drain();
+    expect(closingText(cell, attemptId)).toContain(`Effect CONTEXT_ONLY, revision ${asked.interaction.revision}.`);
+  });
+});

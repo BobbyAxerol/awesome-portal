@@ -182,7 +182,18 @@ function answerLine(input: ScenarioStepInput): string {
   if (!response) return "No answer reached me.";
   if (response.kind === "SKIPPED") return "You skipped the question; I will not assume an answer and nothing was started.";
   const answer = response.answers[0];
-  return `You answered ${answer.option_ids.join(", ") || "free text"}${answer.free_text ? ` ("${answer.free_text.slice(0, 80)}")` : ""}; an answer is context only, nothing was approved or run.`;
+  return `You answered ${answer.option_ids.join(", ") || "free text"}${answer.free_text ? ` ("${answer.free_text.slice(0, 80)}")` : ""}; an answer is context only, nothing was approved or run. Effect ${input.interaction!.effect}, revision ${input.interaction!.expected_revision}.`;
+}
+
+/** S12-P25 (QF-GW-38): what this adapter took for `attempt=<id>`: each call's count, then the time of each submit of tool results. */
+function bridgeCallsLine(input: ScenarioStepInput): string {
+  const attemptId = input.args.attempt ?? "";
+  const notes = input.bridgeCalls(attemptId);
+  if (notes.length === 0) return `Bridge calls of ${attemptId}: none.`;
+  const counts = new Map<string, number>();
+  for (const note of notes) counts.set(note.call, (counts.get(note.call) ?? 0) + 1);
+  const submits = notes.filter((note) => note.call === "submitToolResults").map((note) => note.at_utc_ms);
+  return `Bridge calls of ${attemptId}: ${[...counts].map(([call, count]) => `${call} ${count}`).join(" · ")}.${submits.length > 0 ? ` submitToolResults at ${submits.join(", ")}.` : ""}`;
 }
 
 // ---------------------------------------------------------------- the library
@@ -733,6 +744,11 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     step: () => [started(), text("Cut"), { cut: { replay: 0 } }, { cut: { replay: 0 } }, { cut: { replay: 0 } }, { cut: { replay: 0 } }, text("never"), end()],
   },
   {
+    name: "bridge_probe", group: "CONTROL",
+    summary: "States the bridge calls this adapter took for `attempt=<id>`: the cell has no row for a bridge call, so the kit's call lists are the adapter's word, as `Resumes seen` is.",
+    step: (input) => close(input, bridgeCallsLine(input)),
+  },
+  {
     name: "cut_before_tool", group: "ERROR_PROTOCOL",
     summary: "draft.read, then text, a cut replaying that text, draft.propose_change; one resume, the text once, the call once (the kit's S09).",
     step: (input) => cutAroundTool(input, "BEFORE"),
@@ -777,6 +793,12 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     summary: "Two CUMULATIVE_SNAPSHOT receipts with unknown cache counters, then the FINAL revision; the final one counts once.",
     step: (input) => [started(), usage(input, 1, "CUMULATIVE_SNAPSHOT", [100, null, null, 5]), text("Partial "), usage(input, 2, "CUMULATIVE_SNAPSHOT", [200, null, null, 10]),
       text("answer."), usage(input, 3, "FINAL", [300, 0, 0, 20]), end(receiptId(input, 3))],
+  },
+  {
+    name: "usage_cut", group: "USAGE",
+    summary: "The kit's S12: two CUMULATIVE_SNAPSHOT receipts, a cut replaying the second after the resume, then the FINAL; the replayed receipt is not counted again.",
+    step: (input) => [started(), usage(input, 1, "CUMULATIVE_SNAPSHOT", [100, null, null, 5]), text("Partial "), usage(input, 2, "CUMULATIVE_SNAPSHOT", [200, null, null, 10]), { cut: { replay: 1 } },
+      usage(input, 3, "FINAL", [300, 0, 0, 20]), end(receiptId(input, 3))],
   },
   {
     name: "usage_revisioned", group: "USAGE",
