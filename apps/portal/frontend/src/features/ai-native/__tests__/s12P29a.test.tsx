@@ -195,6 +195,36 @@ describe("S12-P29A F26 · Send follows the server after a send", () => {
     expect(send().getAttribute("aria-busy")).toBeNull();
   });
 
+  it("two invalidations in a row replace the post-receipt read twice: Send still waits for the last read to answer (a replaced read only follows the next one)", async () => {
+    const world = makeWorld();
+    serve(world);
+    open();
+    await typed("first");
+    const reads = of("/snapshot").length;
+    world.hold = true;
+    await act(async () => {
+      fireEvent.click(send());
+    });
+    await waitFor(() => expect(of("/snapshot").length).toBe(reads + 1));
+    for (const [index, sequence] of [7, 8].entries()) {
+      await act(async () => {
+        FakeEventSource.instances[FakeEventSource.instances.length - 1].emit(invalidated(sequence));
+      });
+      await waitFor(() => expect(of("/snapshot").length).toBe(reads + 2 + index));
+    }
+    await act(async () => {
+      world.holds.splice(0, 2).forEach((release) => release()); /* the two replaced reads answer into nothing */
+    });
+    expect(send().disabled).toBe(true);
+    expect(send().getAttribute("aria-busy")).toBe("true");
+    world.hold = false;
+    await act(async () => {
+      world.holds.splice(0).forEach((release) => release());
+    });
+    await waitFor(() => expect(reasonOf(send())).toContain(reasonText("AI_NATIVE_REASON_TASK_BUSY")));
+    expect(send().getAttribute("aria-busy")).toBeNull();
+  });
+
   it("a send refused 409 TASK_BUSY keeps the text, reads the snapshot so Send carries the server's state, and clears its line once Send is offered again", async () => {
     const world = makeWorld();
     let refuse = true;

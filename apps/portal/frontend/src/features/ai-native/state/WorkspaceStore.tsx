@@ -244,7 +244,10 @@ export function WorkspaceProvider({
     if (sessionId === null) return; // S12-P29H: `refetch` ignores `enabled`; a cold view has no session to read (was: GET sessions/null/snapshot, 400)
     const state = client.getQueryState(snapshotKey);
     if (state?.fetchStatus === "fetching" && state.data === undefined) await snapshotQuery.refetch();
-    return snapshotQuery.refetch();
+    let read = await snapshotQuery.refetch();
+    /* S12-P29: a replaced read follows the next one only; replaced twice it ends at that cancel with no answer. Stay with the read in flight (was: returned there, freeing Send early). */
+    while (client.getQueryState(snapshotKey)?.fetchStatus === "fetching") read = await snapshotQuery.refetch({ cancelRefetch: false });
+    return read;
   }, [client, sessionId, snapshotKey, snapshotQuery]);
   const [conflictReloads, setConflictReloads] = useState(0);
   const reloadAfterConflict = useCallback(() => {
