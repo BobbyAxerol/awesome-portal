@@ -393,8 +393,14 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-100 | `d589c47bfae120a4263480594affafba2e127fa4` | `test(ai-native): S12-P27 — three spec fixes from the closing run on 10e1aeec` (DX-413) |
 | S12-101 | `925d9a81` | `docs(ai-native): S12-P25/P27 registers re-graded on the d589c47b receipts (DX-410…413)` |
 | S12-102 | `e691d2b1` | `docs(ai-native): S12-P27 — closing-run counts corrected (DX-414)` |
-| S12-103 | this commit | `docs(ai-native): S12-P27 — DX-414 recounts 5737e240 too` |
+| S12-103 | `449755f3` | `docs(ai-native): S12-P27 — DX-414 recounts 5737e240 too` |
+| S12-104 | `29607a05` | `feat(ai-native): S12-P28 — AI Native Loop is its own sidebar entry under QuantBT Backtest` (DX-415) |
+| S12-105 | `2cd7009e` | `feat(ai-native): S12-P28 — links from AI Native to the QuantBT objects it names` (DX-416) |
+| S12-106 | `42a024332ceb0d8a63c9d74e39c42590ff5e09e5` | `test(ai-native): S12-P28 — real specs for the sidebar split, the kit's last stored reads` |
+| S12-107 | `f807bedd4fb6fa07c2535acae9a79cd7075d68fa` | `test(ai-native): S12-P28 — three spec corrections from the closing run on 42a02433` (DX-418) |
+| S12-108 | `6f5884c0f23949e4bcabd216953e53939fd1672c` | `test(ai-native): S12-P28 — S06 reads what the model received` (DX-418) |
+| S12-109 | this commit (P28 docs) | `docs(ai-native): S12-P28 registers re-graded on the 42a02433 receipts (DX-415…418)` |
 
-Code head of the tested cell: `d589c47bfae120a4263480594affafba2e127fa4` (S12-100). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-101 to S12-103 are documentation.
+Code head of the tested cell: `42a024332ceb0d8a63c9d74e39c42590ff5e09e5` (S12-106). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-107 and S12-108 change three specs, rerun on the same images, and S12-109 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
