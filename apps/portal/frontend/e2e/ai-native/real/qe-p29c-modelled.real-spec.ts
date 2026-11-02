@@ -37,14 +37,14 @@ async function census(context: BrowserContext, workspace: string): Promise<Censu
   const out: Census = { total: 0, native: 0, byAdapter: {} };
   let cursor: string | null = null;
   do {
-    const page: { items: RunItem[]; next_cursor?: string | null } = await getJson(context, `${RUNS}?workspace_id=${workspace}&status=COMPLETED&limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    const page: { items: RunItem[]; page?: { next_cursor?: string | null } } = await getJson(context, `${RUNS}?workspace_id=${workspace}&status=COMPLETED&limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
     for (const item of page.items) {
       const hub = await getJson(context, `${RUNS}/${item.run_id}/evidence?workspace_id=${workspace}`);
       out.total += 1;
       if (hub.core.native_execution) out.native += 1;
       (out.byAdapter[String(hub.core.source_adapter_id)] ??= []).push(item);
     }
-    cursor = page.next_cursor ?? null;
+    cursor = page.page?.next_cursor ?? null;
   } while (cursor);
   return out;
 }
