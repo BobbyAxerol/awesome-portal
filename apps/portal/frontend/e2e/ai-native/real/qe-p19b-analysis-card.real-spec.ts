@@ -1,6 +1,8 @@
 /**
  * The analysis card of 02 on the cell (S12-P19, QF-02-12 formula half, QF-02-17, QF-02-27, QF-02-28). Lane BROWSER_DOMAIN_REAL. The worker is the separate analysis worker.
  *
+ * S12-P30A: walk-through #4 (a name the rule refuses reads the whole rule, nothing sent; the server refuses the same name, labelled probe) and #5 (the card reads the value before Open code).
+ *
  * From the 02 form the person runs a FORMULA analysis; the card and its Open code view are compared with GET analyses/{id}; Copy code puts the server's text on the clipboard;
  * Test this claim sends one message citing the analysis, from the card and from Actions; Save lesson records an observation citing the analysis, read back in the alpha's profile.
  *
@@ -11,6 +13,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
+const analysisIdsOf = (page: { items: { analysis_id: string }[] }) => page.items.map((item) => item.analysis_id);
 const NONCE = `${Date.now().toString(36)}`;
 
 test.setTimeout(10 * 60_000);
@@ -71,6 +74,22 @@ test("QE-P19B-analysis-card: the 02 form runs a FORMULA; Open code and Copy code
   await form.getByRole("textbox", { name: "question" }).fill(question);
   await form.locator("select").first().selectOption("FORMULA");
   await form.getByRole("textbox", { name: "formula" }).fill("2*3+1");
+
+  /* #4: the output name. The rule is printed whole, and nothing is sent while it fails. */
+  const analysisPosts = () => network.entries.filter((entry) => entry.method === "POST" && entry.path.endsWith("/ai-native/analyses")).length;
+  const postsBefore = analysisPosts();
+  const longName = "a".repeat(48);
+  const nameBlocked = form.locator("[data-analyze-blocked]");
+  await form.getByRole("textbox", { name: "output name" }).fill(longName);
+  await form.getByRole("button", { name: "Analyze this", exact: true }).click();
+  await expect(nameBlocked).toHaveText("the output name starts with a lowercase letter, then lowercase letters, digits or _ · 32 characters at most");
+  await form.getByRole("textbox", { name: "output name" }).fill("code");
+  await form.getByRole("button", { name: "Analyze this", exact: true }).click();
+  await expect(nameBlocked).toHaveText("the output name code is reserved · pick another");
+  await page.waitForTimeout(1_000);
+  expect(analysisPosts(), "a refused name sends nothing").toBe(postsBefore);
+  assertions.push(`#4: output name of 48 characters → "the output name starts with a lowercase letter, then lowercase letters, digits or _ · 32 characters at most"; name code → "the output name code is reserved · pick another"; no POST analyses for either`);
+
   await form.getByRole("textbox", { name: "output name" }).fill("seven");
   const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/analyses"));
   await form.getByRole("button", { name: "Analyze this", exact: true }).click();
@@ -87,6 +106,23 @@ test("QE-P19B-analysis-card: the 02 form runs a FORMULA; Open code and Copy code
   expect(analysis.status).toBe("SUCCEEDED");
   await expect(card).toContainText(question);
   assertions.push(`Actions › Analyze this › FORMULA "2*3+1" output seven → POST analyses 202 ${analysisId}; the card reads SUCCEEDED = GET analyses/${analysisId}`);
+
+  /* #4, the server's half (labelled API probe): the rule the form prints is the one the server enforces. */
+  const refusedName = await context.request.post(`${API}/analyses`, { headers: await headers(context), data: { session_id: sessionId, spec: { ...sentSpec, parameters: { ...sentSpec.parameters, output_name: longName } }, idempotency_key: `p19b-long-name-${NONCE}` } });
+  const refusedBody = await refusedName.text();
+  expect([400, 422], refusedBody.slice(0, 300)).toContain(refusedName.status());
+  expect(analysisIdsOf(await getJson(context, `${API}/analyses?session_id=${sessionId}`))).toEqual([analysisId]);
+  assertions.push(`#4 labelled API probe, not the screen: the same spec with the 48-character name → POST analyses ${refusedName.status()} ${JSON.parse(refusedBody).error?.code}; GET analyses?session_id lists only ${analysisId}`);
+
+  /* #5: the value reads on the card, before Open code; the expected text is the worker's own row. */
+  const published = (analysis.artifacts as { artifact_key: string; inline_rows: { name: string; value: unknown }[] | null }[]).find((item) => item.artifact_key === "seven")!;
+  const value = published.inline_rows![0]!.value;
+  expect(String(value)).toBe("7");
+  const resultRow = card.locator(".an-kv").filter({ hasText: /^result/ });
+  await expect(resultRow).toHaveCount(1);
+  await expect(resultRow).toContainText(`seven = ${value}`);
+  await expect(page.getByRole("dialog", { name: "Conversation · expanded" }), "read before Open code").toHaveCount(0);
+  assertions.push(`#5: before Open code the card's result row reads "seven = ${value}" = the artifact's inline row of GET analyses/${analysisId}`);
 
   /* Open code, limits, table, Copy code. */
   await card.getByRole("group", { name: `Actions of ${analysisId}` }).getByRole("button", { name: "Open code", exact: true }).click();
@@ -172,7 +208,7 @@ test("QE-P19B-analysis-card: the 02 form runs a FORMULA; Open code and Copy code
     assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: [`GET ${API}/analyses/{id} (status, code, attempts, artifacts)`, `GET ${API}/profiles/{alpha}`, "POST messages and POST observations request bodies"],
     blocked_by: "R5 · the candle kinds of QF-02-12: QE-P19B-r5-absence",
-    limitation: "FORMULA only for QF-02-12 (the candle kinds need readable bars, R5); the message of Test this claim carries no scenario directive, so the adapter answers in text",
+    limitation: "FORMULA only for QF-02-12 (the candle kinds need readable bars, R5); the message of Test this claim carries no scenario directive, so the adapter answers in text; #5 reads a scalar: the null, series, not-persisted and no-output words of the result row are unit only; #4 the reserved name `code` is refused by the worker after a job is queued, so its server half is not probed here",
   });
   await context.close();
 });

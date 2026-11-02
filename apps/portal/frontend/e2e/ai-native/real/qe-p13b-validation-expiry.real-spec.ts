@@ -124,6 +124,13 @@ test("QE-P13b-03-expired-ttl: a PASS gate record past its expiry reads EXPIRED a
   await expect(page.locator("[data-screen='03 Refine Candidate']")).toBeVisible();
   await expect(line).toContainText(`expired ${hhmm(expiresAt)}`, { timeout: 60_000 });
   await expect(line).toContainText(firstReceipt);
+  /* S12-P30A: expired leads, and the counts read as what the check was. The counts come from the live line of this same record. */
+  const passCounts = /· (\d+ PASS(?: · [^·]*)?) · all_pass true · expires/.exec(firstLine)?.[1];
+  expect(passCounts, `the live line "${firstLine}" prints the PASS counts`).toBeTruthy();
+  await expect(line).toContainText(`expired ${hhmm(expiresAt)} · was ${passCounts} · all_pass true`);
+  await expect(line).not.toContainText("· expires");
+  const expiredAt = ((await line.textContent()) ?? "").indexOf("expired");
+  expect(expiredAt, "expired comes before the counts").toBeLessThan(((await line.textContent()) ?? "").indexOf(passCounts!));
   await expect(page.locator("[data-expired-note]")).toHaveText(EXPIRED_NOTE);
   await expect(cta).toHaveText("Check candidate");
   await expect(cta).toBeEnabled();
@@ -214,7 +221,7 @@ test("QE-P13b-03-expired-ttl: a PASS gate record past its expiry reads EXPIRED a
     canonical_run_refs: [],
     persistence_assertion_refs: persistence,
     expected_source_refs: sources,
-    limitation: "the stale-TTL registration refusal is a labelled API fault probe from the browser context (03 offers no registration on an expired record, which is what the screen part asserts); no QuantBT run (R5): the Q of QE-T022 / QE-T023 rests on the native gates and the Research registry, not on a run",
+    limitation: "the `was` line is compared with the live line of the same record, not with the record's gate rows; the stale-TTL registration refusal is a labelled API fault probe from the browser context (03 offers no registration on an expired record, which is what the screen part asserts); no QuantBT run (R5): the Q of QE-T022 / QE-T023 rests on the native gates and the Research registry, not on a run",
   });
   await context.close();
 });

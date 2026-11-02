@@ -4,7 +4,9 @@
  * person to a wrong action.
  *
  *   #8   02 / 05 toolbar `Check` and `Run with QuantBT` only navigate (observed, recorded)
- *   #13  04 dataset / symbol / timeframe are free text (observed, recorded)
+ *   #9   S12-P30A: with no source 02 and 03 draw Check, Update chart and Review changes disabled, with the same words and kind, cold and in a session with no draft
+ *   #13  04 dataset / symbol / timeframe stay typed and offer the catalog's values (S12-P30A: `datalist`, compared with GET catalog-v2; also the batch composer)
+ *   #14  S12-P30A: the 04 label does not move when Check plan writes a new revision, compared with GET experiments/{id}
  *   #25  06 offers `Register 1.0.0` on a template draft that has no alpha id
  *        (asserted: Register is disabled with the reason; 06 sends no alpha id and
  *        the server answers 422 REGISTRATION_ALPHA_ID_INVALID; fixed in the FE
@@ -13,15 +15,15 @@
  *        1280 / 1440 / 1680 and no smaller viewport, so #26 is a design request, not a failed check; QE-T046 holds the three)
  *
  * Every step is the person's click or typing; nothing goes through the API but
- * read-backs. Lane BROWSER_DOMAIN_REAL (no run is made). #8 and #13 are design
- * items the walk-through recorded (CLARITY); the spec reports whether they still
- * reproduce and does not fail on them.
+ * read-backs. Lane BROWSER_DOMAIN_REAL (no run is made). #8 is a design item the
+ * walk-through recorded (CLARITY); the spec reports whether it still reproduces
+ * and does not fail on it.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { ROOT, observe, signedIn, unitWeight, writeReceipt } from "./cell";
 
@@ -29,6 +31,7 @@ const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..");
 const TEMPLATE = readFileSync(join(REPO, "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
+const NO_SOURCE_UPDATE = "no source · nothing bound to redraw";
 
 test.setTimeout(20 * 60_000);
 
@@ -56,13 +59,36 @@ async function writesDuring(page: Page, act: () => Promise<void>): Promise<strin
   return writes;
 }
 
-test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #13 04 free-text data fields, #25 Register on a template draft without alpha id, #26 390 px", async ({ browser }) => {
+/** The three dock tools with no source: each disabled, its reason in the page, the same words and kind on 02 and 03. */
+async function noSourceTools(page: Page, where: string): Promise<void> {
+  const tools = page.getByRole("group", { name: "Editor toolbar" });
+  for (const [label, words] of [["Check", "no source · nothing to check"], ["Update chart", NO_SOURCE_UPDATE], ["Review changes", "no source · no changes"]] as const) {
+    const button = tools.getByRole("button", { name: label, exact: true });
+    await expect(button, `${where} ${label}`).toBeDisabled({ timeout: 60_000 });
+    const reason = page.locator(`[id='${await button.getAttribute("aria-describedby")}']`);
+    await expect(reason, `${where} ${label}`).toHaveText(`${label} · ${words}`);
+    await expect(reason, `${where} ${label}`).toHaveAttribute("data-reason-kind", "SOURCE_INVALID");
+  }
+}
+
+const optionsOf = (page: Page, input: Locator) => input.evaluate((element) => [...(document.getElementById(element.getAttribute("list") ?? "")?.querySelectorAll("option") ?? [])].map((option) => option.getAttribute("value")));
+
+test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #9 no-source dock, #13 04 data fields, #14 experiment label, #25 Register on a template draft without alpha id, #26 390 px", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
   const assertions: string[] = [];
   const findings: string[] = [];
   const verdict: Record<string, string> = {};
+
+  /* #9 · cold 02 and 03: no session, no source. */
+  await page.goto(`${ROOT}/write`);
+  await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible({ timeout: 60_000 });
+  await noSourceTools(page, "02 cold");
+  await page.goto(`${ROOT}/refine`);
+  await expect(page.locator("[data-screen='03 Refine Candidate']")).toBeVisible({ timeout: 60_000 });
+  await noSourceTools(page, "03 cold");
+  assertions.push("#9 cold 02 and 03: Check, Update chart and Review changes disabled on both, reasons in the page: \"Check · no source · nothing to check\", \"Update chart · " + NO_SOURCE_UPDATE + "\", \"Review changes · no source · no changes\", kind SOURCE_INVALID");
 
   /* A BUILD session on 02, started by the person's first Send; Start from template makes a draft with no alpha id. */
   await page.goto(`${ROOT}/write`);
@@ -71,6 +97,19 @@ test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #13 04 free-text data
   await send(page, `QE-W5 ${NONCE}: walk-through re-check.`);
   await page.waitForURL(/\/write\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
   const sessionId = /\/write\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  /* #9 · the same words in a session the server says has no draft: the snapshot is read first, so this is the session's state. */
+  await expect.poll(async () => (await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json()).axes.task, { timeout: 180_000 }).toMatch(/^(IDLE|COMPLETED|FAILED|STOPPED|WAITING_INPUT)$/);
+  const empty = await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json();
+  expect(empty.axes.draft ?? null).toBeNull();
+  await noSourceTools(page, "02 session");
+  await page.goto(`${ROOT}/refine/${sessionId}`);
+  await expect(page.locator("[data-screen='03 Refine Candidate']")).toBeVisible({ timeout: 60_000 });
+  await noSourceTools(page, "03 session");
+  await expect(page.locator("#an-refine-cta-reason")).toHaveAttribute("data-reason-kind", "SOURCE_INVALID");
+  await page.goto(`${ROOT}/write/${sessionId}`);
+  await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible({ timeout: 60_000 });
+  assertions.push(`#9 session ${sessionId}, GET snapshot axes.draft null: the same three tools, words and kind on 02 and 03; the 03 header CTA reason carries kind SOURCE_INVALID`);
+
   const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/drafts"));
   await page.getByRole("group", { name: "Cold entry" }).getByRole("button", { name: "Start from template" }).click();
   const draft = await (await created).json();
@@ -193,11 +232,62 @@ test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #13 04 free-text data
   }
   verdict["#13"] = freeText === 3 ? "REPRODUCES" : freeText === 0 ? "DOES_NOT_REPRODUCE" : "PARTLY";
   assertions.push(`#13 ${verdict["#13"]}: 04 Pick a registered version → Prepare experiment on ${versionId} → ${experimentId}; plan inputs ${fields.join(" · ")}`);
+
+  /* #13 · what they offer, against the catalog the person reads. */
+  const catalog = await (await context.request.get("/api/v1/research/datasets/catalog-v2")).json() as { datasets: { dataset_id: string; availability: string; timeframes: { timeframe: string }[]; symbols: { state: string; items: { symbol: string }[] } }[] };
+  const dataset = catalog.datasets.find((row) => row.dataset_id === "crypto-binance-1m")!;
+  expect(dataset, "the cell's dataset is in the catalog").toBeTruthy();
+  await expect.poll(() => optionsOf(page, form.locator("[data-plan-input='dataset_id']")), { timeout: 30_000 }).toEqual(catalog.datasets.map((row) => row.dataset_id));
+  expect(await optionsOf(page, form.locator("[data-plan-input='symbol']")), "no dataset typed, no symbols offered").toEqual([]);
+  await form.locator("[data-plan-input='dataset_id']").fill(dataset.dataset_id);
+  const symbols = dataset.symbols.state === "PUBLISHED" ? dataset.symbols.items.map((row) => row.symbol) : [];
+  await expect.poll(() => optionsOf(page, form.locator("[data-plan-input='symbol']")), { timeout: 10_000 }).toEqual(symbols);
+  const clocks = dataset.timeframes.map((row) => row.timeframe);
+  await expect.poll(() => optionsOf(page, form.locator("[data-plan-input='timeframe']")), { timeout: 10_000 }).toEqual(clocks);
+  await form.locator("[data-plan-input='dataset_id']").fill(`not-${NONCE}`);
+  await expect(form.locator("[data-plan-data-note]")).toHaveText(`not-${NONCE} is not in the dataset catalog · no symbols or clocks to offer`);
+  expect(await optionsOf(page, form.locator("[data-plan-input='symbol']"))).toEqual([]);
+  await form.locator("[data-plan-input='dataset_id']").fill(dataset.dataset_id);
+  assertions.push(`#13 offered: dataset_id ${catalog.datasets.length} values = GET catalog-v2 in order; with ${dataset.dataset_id} typed, symbol ${symbols.length} values and timeframe ${clocks.join(", ")} = that dataset's rows; a dataset not in the catalog offers none and says "not in the dataset catalog"; the fields still take what is typed`);
+
   await page.reload();
   await expect(page.locator("fieldset[data-plan-inputs]")).toBeVisible({ timeout: 60_000 });
   const snapshot = await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json();
   expect(snapshot.selected.experiment_id).toBe(experimentId);
   assertions.push(`after reload 04 still offers the plan inputs of ${experimentId} = snapshot selected.experiment_id`);
+
+  /* #14 · Check plan writes revisions; the header CTA's title names the experiment, and the words do not follow the revision. */
+  const cta04 = page.locator("[data-header-cta] button").first();
+  const planned = async () => {
+    const answered = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/experiments\/[^/]+\/plans$/.test(new URL(r.url()).pathname));
+    await form.getByRole("button", { name: "Check plan", exact: true }).click();
+    const response = await answered;
+    expect(response.status(), await response.text().catch(() => "")).toBeLessThan(300);
+    return (await response.json()) as { plan_revision_id: string; compilation_status?: string };
+  };
+  const labelOf = async () => /^approve (Experiment [^·]*?) · probe /.exec((await cta04.getAttribute("title")) ?? "")?.[1] ?? null;
+  await form.locator("[data-plan-input='dataset_id']").fill(dataset.dataset_id);
+  await form.locator("[data-plan-input='symbol']").fill("BTCUSDT");
+  await form.locator("[data-plan-input='timeframe']").fill("1h");
+  for (const [index, value] of ["2026-06-01", "2026-06-08", "2026-06-15", "2026-06-17"].entries()) await form.locator(`[data-plan-bound='${index}']`).fill(value);
+  await form.locator("[data-plan-input='seed']").fill("42");
+  const firstPlan = await planned();
+  await expect.poll(labelOf, { timeout: 30_000 }).not.toBeNull();
+  const firstLabel = (await labelOf())!;
+  /* A new revision: the range pins the compiler asked for, typed; the name and the value do not matter to the label. */
+  const pinFields = form.locator("[data-plan-pin]");
+  await expect(pinFields.first()).toBeVisible({ timeout: 30_000 });
+  const pinValues: Record<string, string> = { fast: "10", slow: "40", gate: "0.006" };
+  for (const field of await pinFields.all()) {
+    if ((await field.inputValue()) === "") await field.fill(pinValues[(await field.getAttribute("data-plan-pin"))!] ?? "1");
+  }
+  const secondPlan = await planned();
+  expect(secondPlan.plan_revision_id, "Check plan wrote a new revision").not.toBe(firstPlan.plan_revision_id);
+  const experimentRead = await (await context.request.get(`${API}/experiments/${experimentId}`)).json();
+  expect(typeof experimentRead.ordinal, "FEATURE_AI_NATIVE_BATCH on: the server publishes an ordinal").toBe("number");
+  await expect.poll(labelOf, { timeout: 30_000 }).toBe(`Experiment #${experimentRead.ordinal}`);
+  expect(firstLabel, "the label did not move across revisions").toBe(`Experiment #${experimentRead.ordinal}`);
+  assertions.push(`#14: ${experimentId}, Check plan twice: ${firstPlan.plan_revision_id} ${firstPlan.compilation_status} → ${secondPlan.plan_revision_id} ${secondPlan.compilation_status}; the header CTA title reads "${firstLabel}" on both = GET experiments/{id} ordinal ${experimentRead.ordinal}`);
 
   /* #26 · 390 × 844: no sideways page scroll on 00 / 01 / 02; the composer and Send inside the width. */
   const narrow = await signedIn(browser, "cell-admin");
@@ -236,6 +326,6 @@ test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #13 04 free-text data
     expected_source_refs: ["POST drafts response (alpha_id null)", "POST authoring/validations response (PASS)", "GET drafts/{id}", "GET sessions/{id}/snapshot (selected.experiment_id)", "the request log of each toolbar click (no write sent)"],
     mapped_requirement_ids: [], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
-    limitation: "a re-check of walk-through items #8 #13 #25 #26 (A2 §11.4), not a QE-T row; #8 and #13 are recorded design items (CLARITY) and #26 is measured at 390 px, outside the approved viewports 1280 / 1440 / 1680 (A2 §11.5), so all three are reported, not failed; #25 asserts the FE fix of this wave (passes only on a rebuilt cell); the first Send's reply is the scripted TEST_ADAPTER and is not used" });
+    limitation: "a re-check of walk-through items #8 #9 #13 #14 #25 #26 (A2 §11.4), not a QE-T row; #8 is a recorded design item (CLARITY) and #26 is measured at 390 px, outside the approved viewports 1280 / 1440 / 1680 (A2 §11.5), so both are reported, not failed; #25 asserts the FE fix of this wave (passes only on a rebuilt cell); the first Send's reply is the scripted TEST_ADAPTER and is not used; #13: the failed-catalog, unavailable-dataset and truncated-list notes are unit only, and a datalist's popup is the browser's, so the options are read from the DOM, no choice is clicked; the batch composer's options are read once, in QE-P30e-composer-options; #14: FEATURE_AI_NATIVE_BATCH is on here, so the server publishes an ordinal and the `Experiment · rev n` words are not reached: this proves the label does not move, not the fallback" });
   await context.close();
 });

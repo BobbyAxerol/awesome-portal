@@ -3,16 +3,19 @@
  * Lane BROWSER_QUANTBT_REAL. The model is the scripted TEST_ADAPTER; every tool call goes through the real gateway.
  *
  * On a fresh COMPLETED built-in Delta run: `read_more` reads capabilities, the run list, the lexical search, the alpha, compare, split
- * and replay; each receipt is REAL and names what the person's own GET of the same source answers. `read_resolve_validation` asks for a
+ * and replay; each receipt is REAL and names what the person's own GET of the same source answers. The atlas summary read_capabilities hands the model (S12-P30, BR-20) is read from its stored TOOL_RESULT
+ * checkpoint (read-only SQL, as QE-P20B) and compared field by field with the person's GET /research/quantbt/atlas. `read_resolve_validation` asks for a
  * DATASET context, refused typed (a dataset binding comes from the data picker), and reads the pinned draft's check record, against the Check the person ran.
  * Then the one F19 half left: another workspace's draft pinned by an outsider reads DENIED, not BOUND (DX-369 a).
  *
  * Setup through the API (not under test): the run (Research's own routes), the draft, its Check, the pins.
  */
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
@@ -24,13 +27,18 @@ const START = Date.UTC(2026, 6, 1);
 const END = Date.UTC(2026, 6, 8);
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..");
 const TEMPLATE = readFileSync(join(REPO, "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
+const CELL_SH = join(REPO, "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
 
 test.setTimeout(30 * 60_000);
 
-type Card = { kind: string; operation_id?: string; source_kind?: string; ref?: Record<string, string>; row_count?: number; complete?: boolean };
-type ToolEvent = { type: string; task_id: string | null; payload: { name?: string; outcome?: string; failure_code?: string | null; summary?: string; card?: Card } };
+type Card = { kind: string; operation_id?: string; source_kind?: string; ref?: Record<string, string>; row_count?: number; complete?: boolean; absence?: { code: string } | null };
+type AtlasSummary = { state: string; selected_release_id: string; selected_release_kind: string; manifest_revision: number; etag: string; current_release: { release_id: string; trial_ceiling: number }; routes: { route_id: string }[]; modes: { mode_id: string }[]; admission_profiles: { profile_id: string }[] };
+type ToolEvent = { type: string; task_id: string | null; payload: { tool_call_id?: string; name?: string; outcome?: string; failure_code?: string | null; summary?: string; card?: Card } };
 
 const headers = async (context: BrowserContext) => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
+const psql = async (sql: string) =>
+  (await promisify(execFile)("bash", [CELL_SH, "compose", "exec", "-T", "portal-postgres", "psql", "-U", "portal", "-d", "portal_control", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql],
+    { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 })).stdout.trim();
 
 async function getJson<T = any>(context: BrowserContext, path: string): Promise<T> {
   const response = await context.request.get(path);
@@ -143,6 +151,27 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
   expect(listed.map((row) => row.run_id)).toContain(runId);
   assertions.push(`the person's own reads answer the same: split revision ${split.revision}, replay ${replay.revision}, compare ${compare.revision}, journey ${journey.descriptor.revision}, Run Library ${listed.length} rows including ${runId}`);
 
+  /* S12-P30 (BR-20, HF-V11-13): the atlas summary the model was handed, against the person's own atlas read. */
+  const capabilities = byName.get("research.read_capabilities")!;
+  const stored = await psql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = 'TOOL_RESULT' AND c.tool_call_id = '${capabilities.tool_call_id}' ORDER BY c.created_at DESC LIMIT 1`);
+  expect(stored, "a stored TOOL_RESULT of read_capabilities").not.toBe("");
+  const handedAtlas = JSON.parse((JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content).engine_atlas as AtlasSummary;
+  const personAtlas = await getJson(context, "/api/v1/research/quantbt/atlas");
+  expect(handedAtlas.state).toBe("SUMMARY");
+  expect(handedAtlas.selected_release_id).toBe(personAtlas.selected_release_id);
+  expect(handedAtlas.selected_release_kind).toBe(personAtlas.selected_release_kind);
+  expect(handedAtlas.manifest_revision).toBe(personAtlas.atlas.manifest_revision);
+  expect(handedAtlas.etag).toBe(personAtlas.etag);
+  expect(handedAtlas.current_release.release_id).toBe(personAtlas.atlas.current_release.release_id);
+  expect(handedAtlas.current_release.trial_ceiling).toBe(personAtlas.atlas.current_release.trial_ceiling);
+  expect(handedAtlas.routes.map((row) => row.route_id)).toEqual(personAtlas.atlas.routes.map((row: { route_id: string }) => row.route_id));
+  expect(handedAtlas.modes.map((row) => row.mode_id)).toEqual(personAtlas.atlas.modes.map((row: { mode_id: string }) => row.mode_id));
+  expect(handedAtlas.admission_profiles.map((row) => row.profile_id)).toEqual(personAtlas.portal_admission.profiles.map((row: { profile_id: string }) => row.profile_id));
+  expect(capabilities.card?.complete, "a summary is never a whole read").toBe(false);
+  expect(capabilities.card?.absence?.code).toBe("ENGINE_ATLAS_SUMMARY");
+  expect(capabilities.summary).toContain(`engine atlas ${personAtlas.selected_release_id}, summary`);
+  assertions.push(`read_capabilities handed the model an atlas summary (stored TOOL_RESULT, read-only SQL) equal to the person's GET /research/quantbt/atlas: selected_release_id ${handedAtlas.selected_release_id} (${handedAtlas.selected_release_kind}), manifest ${handedAtlas.manifest_revision}, etag, current release and trial ceiling ${handedAtlas.current_release.trial_ceiling}, ${handedAtlas.routes.length} route ids, ${handedAtlas.modes.length} mode ids, ${handedAtlas.admission_profiles.length} admission profile ids, in order; receipt complete false, absence ENGINE_ATLAS_SUMMARY; summary "${capabilities.summary}"`);
+
   /* The two reads QE-P15 only saw succeed, with their values next to the source. */
   const progress = byName.get("research.read_run_progress");
   const readout = byName.get("readouts.read");
@@ -191,8 +220,8 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
     actors: ["cell-admin", "cell-outsider"], actor_roles: ["ADMIN", "outsider"], provider_mode: "TEST_ADAPTER",
     assertions, network: [...network.entries, ...oNetwork.entries], canonical_run_refs: [runId],
     persistence_assertion_refs: ["GET /sessions/{id}/activity", "GET /sessions/{id}/snapshot of the outsider", "01 after page.reload()"],
-    expected_source_refs: [`GET /quantbt/runs/${runId}/split`, `GET /quantbt/runs/${runId}/execute/replay`, `GET /research/alphas/${alpha}/compare`, "GET /quantbt/runs (Run Library)", "POST /authoring/validations (the person's Check)"],
-    limitation: "the run is made through Research's routes (setup); the lexical search is compared with the person's reads in QE-P19B-gateway-tools; market.resolve_context succeeds only on fixture or venue bars (R5), so QF-GW-20 is its refusal half; the model is the scripted adapter",
+    expected_source_refs: [`GET /quantbt/runs/${runId}/split`, `GET /quantbt/runs/${runId}/execute/replay`, `GET /research/alphas/${alpha}/compare`, "GET /quantbt/runs (Run Library)", "POST /authoring/validations (the person's Check)", "GET /research/quantbt/atlas", "read-only SQL: ai_native.checkpoints TOOL_RESULT of read_capabilities"],
+    limitation: "the run is made through Research's routes (setup); the lexical search is compared with the person's reads in QE-P19B-gateway-tools; market.resolve_context succeeds only on fixture or venue bars (R5), so QF-GW-20 is its refusal half; the model is the scripted adapter; the atlas compare covers ids and the head facts named in the assertion, not the other fields of a route, mode or profile row, and not what the atlas leaves out (not_handed); the failed-atlas branch (ENGINE_ATLAS_UNAVAILABLE) and a person who cannot be read are unit only",
   });
   await context.close();
   await outsider.close();

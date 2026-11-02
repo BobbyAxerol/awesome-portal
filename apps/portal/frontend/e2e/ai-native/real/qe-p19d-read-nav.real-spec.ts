@@ -207,7 +207,13 @@ test("QE-P19D-read-nav: Details, Replay, source context, Run Library, Lineage an
   assertions.push(`the agent's evidence card link → the same Evidence Hub, Back → 05; the readout card's ${await readoutRows.count()} rows carry ${controlsInRows} controls of their own`);
 
   /* ---- QF-05-14 · Run Library and Lineage from 05, keeping run and lane. */
-  await page.locator("[data-open-run-library]").click();
+  /* S12-P30A (walk-through #15): the label names where it goes, and only this one says it leaves AI Native. */
+  const library = page.locator("[data-open-run-library]");
+  await expect(library).toHaveText("QuantBT Run Library");
+  await expect(library).toHaveAttribute("title", /^leaves AI Native · opens the QuantBT Run Library/);
+  await expect(page.locator("[data-open-lineage]")).not.toHaveAttribute("title", /leaves AI Native/);
+  assertions.push(`#15: the 05 toolbar reads "QuantBT Run Library", its title starts "leaves AI Native"; Lineage, which stays in the module, does not say so`);
+  await library.click();
   await page.waitForURL(/\/research\/quantbt\/runs$/, { timeout: 30_000 });
   await expect(page.locator("main")).toContainText(shortRun, { timeout: 60_000 });
   await page.goBack();
