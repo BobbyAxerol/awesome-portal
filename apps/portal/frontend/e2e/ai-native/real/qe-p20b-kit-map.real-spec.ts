@@ -80,7 +80,8 @@ const sessionFacts = (sessionId: string) => stored<{ experiments: number; plan_r
   (SELECT count(*) FROM ai_native.dispatch_commands c JOIN ai_native.plan_nodes n ON n.node_id = c.node_id JOIN ai_native.plan_revisions p ON p.plan_revision_id = n.plan_revision_id JOIN ai_native.experiments e ON e.experiment_id = p.experiment_id WHERE e.session_id = '${sessionId}')::int AS commands`);
 const lastAttempt = (sessionId: string) => stored<{ attempt_id: string; ordinal: number; status: string; task_state: string; state_reason: string | null }>(`SELECT a.attempt_id, a.ordinal, a.status, k.state AS task_state, k.state_reason
   FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id JOIN ai_native.tasks k ON k.task_id = t.task_id WHERE t.session_id = '${sessionId}' ORDER BY t.created_at DESC, a.ordinal DESC LIMIT 1`);
-const attemptSettles = (sessionId: string, status: string) => expect.poll(async () => (await lastAttempt(sessionId)).status, { timeout: 60_000, intervals: [500] }).toBe(status);
+/* The URL moves before the message commits, so the first polls may find no attempt row (`stored` then has no JSON to parse). */
+const attemptSettles = (sessionId: string, status: string) => expect.poll(async () => (await lastAttempt(sessionId).catch(() => null))?.status, { timeout: 60_000, intervals: [500] }).toBe(status);
 
 test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell through the composer or named as missing from the adapter the cell offers, one line per id", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");

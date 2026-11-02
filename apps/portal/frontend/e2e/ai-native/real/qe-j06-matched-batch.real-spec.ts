@@ -305,8 +305,10 @@ test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2
     await expect(page.locator("[data-result='counts'] .v")).toContainText(keptRun ? "admitted 1 · not started 1" : "admitted 0 · not started 2");
     /* The header follows the next snapshot read (until then the approve row of the old head reads "not offered"); then it carries the server's gate for rev 2. */
     const reason = page.locator("#an-verify-cta-reason");
-    await expect(reason).not.toContainText("not offered", { timeout: 60_000 });
-    const gate = `${((await page.locator("[data-header-cta] button").first().textContent()) ?? "").trim()} · ${(await page.locator("[data-header-cta] button").first().isEnabled()) ? "enabled" : "disabled"} · ${((await reason.textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120)}`;
+    /* With nothing admitted the allowance covers rev 2, so Approve batch is enabled and carries no reason at all. */
+    await expect.poll(async () => ((await reason.count()) === 0 ? "" : await reason.textContent()) ?? "", { timeout: 60_000 }).not.toContain("not offered");
+    const reasonNow = (await reason.count()) === 0 ? "no reason" : ((await reason.textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const gate = `${((await page.locator("[data-header-cta] button").first().textContent()) ?? "").trim()} · ${(await page.locator("[data-header-cta] button").first().isEnabled()) ? "enabled" : "disabled"} · ${reasonNow}`;
     assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the ${keptRun ? "node not started (the admitted one is not rerun)" : "2 nodes not started (none was admitted before the approval lapsed)"}; it asks a new approval: header "${gate}"`);
   } else {
     assertions.push("Review remaining work not offered on the expired head: recorded");
