@@ -109,14 +109,20 @@ export function useSessionAnalyses(actor: string, workspaceKey: string, sessionI
 /**
  * S12-P30A (review 8, 11): reads again when a session's revision moves. Never on mount, and never for the revision
  * arriving after mount: that read is the mount's own, and a refetch would cancel and send it a second time.
+ * S12-P31 (F73): a revision during a read is owed one read after it answers; replacing the read in flight left a burst on its old copy (F72's shape).
  */
-export function useRereadOnRevision(sessionId: string | null, revision: number | null, reread: () => unknown): void {
+export function useRereadOnRevision(sessionId: string | null, revision: number | null, reread: () => unknown, fetching: boolean): void {
   const seen = useRef<{ sessionId: string | null; revision: number | null }>({ sessionId, revision });
+  const owed = useRef(false);
   useEffect(() => {
     const before = seen.current;
     seen.current = { sessionId, revision };
-    if (sessionId !== null && before.sessionId === sessionId && before.revision !== null && revision !== null && revision !== before.revision) reread();
-  }, [reread, revision, sessionId]);
+    if (before.sessionId !== sessionId) owed.current = false;
+    if (sessionId !== null && before.sessionId === sessionId && before.revision !== null && revision !== null && revision !== before.revision) owed.current = true;
+    if (!owed.current || fetching) return;
+    owed.current = false;
+    reread();
+  }, [fetching, reread, revision, sessionId]);
 }
 
 /** S12-P30A: the list page of a `useSessionAnalyses` read, for a surface that draws its rows outside 02; any other body has no rows to draw. */

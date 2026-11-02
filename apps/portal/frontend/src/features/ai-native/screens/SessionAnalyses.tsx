@@ -19,8 +19,8 @@ export const ANALYSES_OPEN_DOES = "opens 02 Write on this session · analysis ca
 
 export function SessionAnalyses({ actor, workspaceKey, sessionId, revision }: { actor: string; workspaceKey: string; sessionId: string | null; /** The snapshot revision: a new one may add a row. */ revision: number | null }) {
   const read = useSessionAnalyses(actor, workspaceKey, sessionId);
-  const { refetch } = read;
-  useRereadOnRevision(sessionId, revision, refetch);
+  const { refetch, isFetching } = read;
+  useRereadOnRevision(sessionId, revision, refetch, isFetching);
   if (sessionId === null) return null;
   const refusal = read.error ? toAiNativeRefusal(read.error) : null;
   if (refusal?.code === "AI_NATIVE_ANALYSIS_NOT_ENABLED") return null;

@@ -881,6 +881,12 @@ export interface AnalysisBudgetChoice {
   max_bars?: number;
 }
 
+/** S12-P31 (F71): the budget on 02's scope line; `max_bars` is the scope's own clause, not a change to the profile. */
+export function analysisBudgetWord(choice: AnalysisBudgetChoice): string {
+  const changed = (choice.cpu_ms ?? DEFAULT_BUDGET.cpu_ms) !== DEFAULT_BUDGET.cpu_ms || (choice.wall_ms ?? DEFAULT_BUDGET.wall_ms) !== DEFAULT_BUDGET.wall_ms;
+  return changed ? "analysis_v1 · changed in the row below" : "analysis_v1";
+}
+
 /** S12-P30B: a readable market input and no range asked, so `max_bars` has a whole binding to bound (an asked range wins over it). */
 export function scansWholeBinding(binding: AiNativeMarketBinding | null, range: AiNativeUtcRange | null): boolean {
   return binding !== null && binding.source_kind !== "DATASET" && range === null;

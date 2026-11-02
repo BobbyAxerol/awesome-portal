@@ -43,7 +43,7 @@ export function useResumeRead(actor: string, workspaceKey: string, sessionId: st
   const client = useQueryClient();
   const snapshot = useQuery(readOptions<SessionSnapshot>(client, aiNativeKeys.snapshot(actor, workspaceKey, sessionId, resumeView(revision)), read, (etag, signal) => aiNativeApi.snapshot(sessionId, { etag, signal })));
   const list = useSessionAnalyses(actor, workspaceKey, read ? sessionId : null);
-  useRereadOnRevision(read ? sessionId : null, revision, list.refetch);
+  useRereadOnRevision(read ? sessionId : null, revision, list.refetch, list.isFetching);
   if (!read) return { kind: "not_read" };
   if (snapshot.error) return { kind: "refused", reason: toAiNativeRefusal(snapshot.error).message };
   if (!snapshot.data) return { kind: "reading" };

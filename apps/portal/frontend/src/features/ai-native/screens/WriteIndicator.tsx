@@ -81,6 +81,7 @@ import {
   barsInRange,
   bindingSourceText,
   buildSpec,
+  analysisBudgetWord,
   scansWholeBinding,
   chartChipTitle,
   COLD_HEAD,
@@ -1568,7 +1569,7 @@ function AnalyzeThis({
           <span className="mono">read forward labels · a wish the server narrows for causal tasks and past the cutoff</span>
         </label>
         <span className="mono an-note">
-          scope · {binding ? `${binding.binding_ref} · ${range ? `${rangeText(range)} asked` : `${rangeText(binding.range)} ${maxBars !== null ? `at most ${maxBars} bars from the start` : "whole binding"}`} · snapshot ${binding.snapshot.ref}` : "no market context · formula inputs only"} · budget analysis_v1
+          scope · {binding ? `${binding.binding_ref} · ${range ? `${rangeText(range)} asked` : `${rangeText(binding.range)} ${maxBars !== null ? `at most ${maxBars} bars from the start` : "whole binding"}`} · snapshot ${binding.snapshot.ref}` : "no market context · formula inputs only"} · budget {analysisBudgetWord(chosen.kind === "ok" ? chosen.budget : {})}
         </span>
         <AnalysisBudgetRow budget={budget} scansWhole={scansWhole} />
         {blocked ? (
