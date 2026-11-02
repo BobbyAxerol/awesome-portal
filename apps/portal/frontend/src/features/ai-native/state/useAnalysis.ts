@@ -23,6 +23,7 @@
  */
 
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react"; // S12-P30A
 
 import { analysisApi, BARS_PAGE_MAX } from "../api/analysisClient";
 import { aiNativeApi, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/aiNativeClient";
@@ -103,6 +104,24 @@ export function useSessionAnalyses(actor: string, workspaceKey: string, sessionI
   return useRevalidated<AiNativeAnalysisListPage>(aiNativeKeys.analyses(actor, workspaceKey, sessionId ?? "@none"), sessionId !== null, (etag, signal) =>
     analysisApi.list(sessionId as string, { etag, signal }),
   );
+}
+
+/**
+ * S12-P30A (review 8, 11): reads again when a session's revision moves. Never on mount, and never for the revision
+ * arriving after mount: that read is the mount's own, and a refetch would cancel and send it a second time.
+ */
+export function useRereadOnRevision(sessionId: string | null, revision: number | null, reread: () => unknown): void {
+  const seen = useRef<{ sessionId: string | null; revision: number | null }>({ sessionId, revision });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { sessionId, revision };
+    if (sessionId !== null && before.sessionId === sessionId && before.revision !== null && revision !== null && revision !== before.revision) reread();
+  }, [reread, revision, sessionId]);
+}
+
+/** S12-P30A: the list page of a `useSessionAnalyses` read, for a surface that draws its rows outside 02; any other body has no rows to draw. */
+export function analysisListOf(held: { body: AiNativeAnalysisListPage } | undefined): AiNativeAnalysisListPage | null {
+  return held?.body.schema_version === "ai_native.analysis_list.v1" ? held.body : null;
 }
 
 /**

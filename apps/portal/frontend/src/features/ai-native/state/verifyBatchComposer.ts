@@ -119,11 +119,15 @@ export function composerGrid(inputs: BatchComposerInputs): { configs: string[]; 
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** The local grid preview line; the compiled plan's budget is the count that matters. */
-export function composerPreview(inputs: BatchComposerInputs): string {
+/**
+ * The local grid preview line; the compiled plan's budget is the count that matters. S12-P30B (QF-BE-12): `nodeDefault` is the
+ * reader's `batch_max_nodes` under today's limit, a note above it and never a stop (the composer starts empty, so nothing to pre-fill).
+ */
+export function composerPreview(inputs: BatchComposerInputs, nodeDefault: number | null = null): string {
   const grid = composerGrid(inputs);
   if (grid.configs.length === 0 && grid.windows.length === 0) return "preview · no keys typed yet · the compiled plan's budget is the count";
-  return `preview · ${plural(grid.configs.length, "config", "configs")} × ${plural(grid.windows.length, "window set", "window sets")} = ${plural(grid.nodes.length, "node", "nodes")} · counted here from your keys · the compiled plan's budget is the count`;
+  const above = nodeDefault !== null && grid.nodes.length > nodeDefault ? ` · above your default of ${plural(nodeDefault, "node", "nodes")} · a note, not a limit` : "";
+  return `preview · ${plural(grid.configs.length, "config", "configs")} × ${plural(grid.windows.length, "window set", "window sets")} = ${plural(grid.nodes.length, "node", "nodes")} · counted here from your keys · the compiled plan's budget is the count${above}`;
 }
 
 /** Duplicate positions of a key list (the second and later occurrences). */

@@ -84,6 +84,7 @@ import {
   replyAffordanceFor,
   retryTarget,
   type ConversationProjection,
+  sessionTitleOf, // S12-P30A
 } from "./conversation";
 import { reasonText } from "./axes";
 import { applyLiveEvent, noteLive } from "./live"; // S10-A1
@@ -499,6 +500,7 @@ export function ConversationProvider({
           const workspaceId = workspace.knownWorkspaceId;
           const created = await aiNativeApi.createSession({
             ...(workspaceId !== null ? { workspace_id: workspaceId } : {}),
+            title: sessionTitleOf(body), // S12-P30A (walk-through #23): the Resume row's name, in the person's own words
             mode,
             idempotency_key: newClientKey(),
             ...(workspace.selectionRefs.length > 0 ? { initial_context: { refs: workspace.selectionRefs } } : {}),

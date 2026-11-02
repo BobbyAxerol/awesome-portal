@@ -259,7 +259,9 @@ export const ROW_OPEN_DOES = "opens the Evidence Hub of the pinned run at this l
 /** S12-P24 (QF-05-13): a finding cites its own run, which need not be the pinned one. */
 export const FINDING_OPEN_DOES = "opens the Evidence Hub of the run this finding cites · Back returns here with this finding marked";
 /** S12-P4A (QF-05-14): Run Library and lineage. */
-export const RUN_LIBRARY_DOES = "opens the Run Library · nothing is carried · Back returns to this session";
+/* S12-P30A (walk-through #15): the label names where it goes, because this one leaves AI Native (Lineage stays in it: 06 Next). */
+export const RUN_LIBRARY_LABEL = "QuantBT Run Library";
+export const RUN_LIBRARY_DOES = "leaves AI Native · opens the QuantBT Run Library · nothing is carried · Back returns to this session";
 export const LINEAGE_DOES = "opens 06 Next on this session at the lineage dock · Back to 05 Read returns here";
 /** S12-P4A (QF-05-06): the Actions `Save lesson` waits for the readout the form cites. */
 export const LESSON_READOUT_PENDING = "the readout is not read yet · the lesson form cites it";
@@ -846,7 +848,7 @@ export function ReadResults() {
       )}
       {/* S12-P4A (QF-05-14): Run Library and lineage, through navigation.resolve; Back returns here (06 draws Back to 05 Read). */}
       <button type="button" className="an-btn quiet" title={RUN_LIBRARY_DOES} onClick={() => void navigateTo("run_library", null)} data-open-run-library>
-        Run Library
+        {RUN_LIBRARY_LABEL}
       </button>
       {sessionId !== null ? (
         <button type="button" className="an-btn quiet" title={LINEAGE_DOES} onClick={() => void navigateTo("ai_native_next", sessionId, { state: { return_context: { origin: "ai_native_read", ref: sessionId } } })} data-open-lineage>

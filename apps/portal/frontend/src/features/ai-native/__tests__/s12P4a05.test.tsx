@@ -165,7 +165,7 @@ describe("S12-P4A · 05 source context and return (QF-05-13, QF-05-14)", () => {
 
   it("Run Library opens the library; Lineage opens 06 carrying a return context to 05", async () => {
     await openRead(readFixture("available"));
-    fireEvent.click(screen.getByRole("button", { name: "Run Library" }));
+    fireEvent.click(screen.getByRole("button", { name: "QuantBT Run Library" })); // S12-P30A (walk-through #15)
     expect((await screen.findByTestId("marker")).textContent).toBe("run-library");
     cleanup();
     vi.unstubAllGlobals();

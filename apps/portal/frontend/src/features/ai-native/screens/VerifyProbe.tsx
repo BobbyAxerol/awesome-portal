@@ -260,6 +260,7 @@ import { PLAN_INPUTS_TITLE, planInputIssues, planInputsOf, planInputsReason, pro
 import { BATCH_COMPOSER_TITLE, batchSpecOfComposer, composerAlphas, composerIssues, composerReuseLines, emptyComposer, type BatchComposerInputs } from "../state/verifyBatchComposer"; // S12-P10
 import { useReuseCandidates } from "../state/verifyReuseCandidates"; // S12-P11 (DX-349 draft)
 import { BatchComposer, CTA_CHECK_BATCH } from "./BatchComposer"; // S12-P10
+import { PlanDataFields, useDatasetChoices } from "./PlanDataFields"; // S12-P30A (walk-through #13)
 // end S11-B5
 // end S6-A1
 import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
@@ -1438,6 +1439,7 @@ export function VerifyProbe() {
   const inputsRevision = inputsSource?.kind === "WORKSPACE_REVISION" && inputsSource.draft_id && inputsSource.revision_id ? inputsSource : null;
   const inputsContract = contractOf(useRevisionContract(actor, workspaceKey, inputsRevision?.draft_id ?? null, inputsRevision?.revision_id ?? null).data?.body ?? null);
   const formInputs: PlanInputs | null = inputsOpen && plan ? (inputsDraft?.planId === plan.plan_revision_id ? inputsDraft.value : planInputsOf(plan, inputsContract)) : null;
+  const datasetChoices = useDatasetChoices(actor, workspaceKey, formInputs !== null || composerOpen); // S12-P30A (walk-through #13)
   // end S11-A1
   const setInputs = (patch: Partial<PlanInputs>) => {
     if (plan !== null && formInputs !== null) setInputsDraft({ planId: plan.plan_revision_id, value: { ...formInputs, ...patch } });
@@ -2009,16 +2011,11 @@ export function VerifyProbe() {
       </>
     ) : null;
   // end S6-A1
-  /* S11-B5 (BR-71): data, four window bounds (IS · OOS · holdout, contiguous), the pins the compiler asked for, the seed; nothing is suggested. */
+  /* S11-B5 (BR-71): data, four window bounds (IS · OOS · holdout, contiguous), the pins the compiler asked for, the seed; nothing is suggested. S12-P30A: the data fields offer the catalog's values. */
   const planInputsForm = formInputs ? (
     <fieldset className="an-lesson-as" data-plan-inputs>
       <legend className="an-lbl">your plan inputs · no model</legend>
-      {(["dataset_id", "symbol", "timeframe"] as const).map((field) => (
-        <label key={field} className="an-lesson-field">
-          <span className="an-lbl">{field}</span>
-          <input className="mono" value={formInputs[field]} onChange={(event) => setInputs({ [field]: event.target.value })} data-plan-input={field} />
-        </label>
-      ))}
+      <PlanDataFields values={formInputs} onEdit={(field, value) => setInputs({ [field]: value })} attribute="data-plan-input" choices={datasetChoices} /* S12-P30A (walk-through #13) */ />
       {WINDOW_BOUND_LABELS.map((label, index) => (
         <label key={label} className="an-lesson-field">
           <span className="an-lbl">{label}</span>
@@ -2400,6 +2397,7 @@ export function VerifyProbe() {
                 status={composerStatus}
                 reuseLines={composerPlan && composerTarget && composerPlan.experiment_id === composerTarget.experimentId ? composerReuseLines(composerPlan) : []}
                 refusal={composerRefusal}
+                dataChoices={datasetChoices} // S12-P30A (walk-through #13)
               />
             </div>
           ) : null}

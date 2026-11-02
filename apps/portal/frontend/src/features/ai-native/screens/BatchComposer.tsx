@@ -12,6 +12,8 @@ import { useId, type ReactNode } from "react";
 
 import { ActionRow, type ActionState } from "../shell/ActionButton";
 import type { ProbeSourceRow } from "../state/verify";
+import { useOptionalPreferences } from "../state/preferences"; // S12-P30B (QF-BE-12)
+import { PlanDataFields, type DatasetChoices } from "./PlanDataFields"; // S12-P30A (walk-through #13)
 import { WINDOW_BOUND_LABELS } from "../state/verifyInputs";
 import {
   BATCH_COMPOSER_TITLE,
@@ -50,6 +52,7 @@ export function BatchComposer({
   status,
   reuseLines,
   refusal,
+  dataChoices = null,
 }: {
   inputs: BatchComposerInputs;
   onChange: (next: BatchComposerInputs) => void;
@@ -68,8 +71,12 @@ export function BatchComposer({
   /** S12-P11: route 4's answer for each declared reuse, verbatim (empty before a compile). */
   reuseLines: readonly { node: string; line: string; verified: boolean }[];
   refusal: string | null;
+  /** S12-P30A: what the dataset catalog offers for the data fields; null draws them as plain typed fields. */
+  dataChoices?: DatasetChoices | null;
 }) {
   const runsList = `an-batch-runs-${useId().replace(/:/g, "")}`;
+  /* S12-P30B (QF-BE-12): the reader's default, a note on the preview; the grid and the compiler stay the only counts. */
+  const nodeDefault = useOptionalPreferences()?.preferences?.budget_effective.batch_max_nodes ?? null;
   const grid = composerGrid(inputs);
   const set = (patch: Partial<BatchComposerInputs>) => onChange({ ...inputs, ...patch });
   const setConfig = (index: number, patch: Partial<ComposerConfig>) => set({ configs: inputs.configs.map((row, at) => (at === index ? { ...row, ...patch } : row)) });
@@ -81,12 +88,7 @@ export function BatchComposer({
         <span className="an-lbl">question</span>
         <input value={inputs.question} onChange={(event) => set({ question: event.target.value })} data-batch-input="question" />
       </label>
-      {(["dataset_id", "symbol", "timeframe"] as const).map((field) => (
-        <label key={field} className="an-lesson-field">
-          <span className="an-lbl">{field}</span>
-          <input className="mono" value={inputs[field]} onChange={(event) => set({ [field]: event.target.value })} data-batch-input={field} />
-        </label>
-      ))}
+      <PlanDataFields values={inputs} onEdit={(field, value) => set({ [field]: value })} attribute="data-batch-input" choices={dataChoices} /* S12-P30A (walk-through #13) */ />
       <label className="an-lesson-field">
         <span className="an-lbl">random seed</span>
         <input className="mono" inputMode="numeric" value={inputs.seed} onChange={(event) => set({ seed: event.target.value })} data-batch-input="seed" />
@@ -257,7 +259,7 @@ export function BatchComposer({
       </datalist>
 
       <div className="mono an-note" data-batch-preview>
-        {composerPreview(inputs)}
+        {composerPreview(inputs, nodeDefault)}
       </div>
       <div data-batch-composer-actions>
         <ActionRow

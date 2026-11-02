@@ -81,6 +81,7 @@ import {
   barsInRange,
   bindingSourceText,
   buildSpec,
+  scansWholeBinding,
   chartChipTitle,
   COLD_HEAD,
   COLD_LINES,
@@ -115,6 +116,7 @@ import {
   utcText,
   type AnalyzeForm,
 } from "../state/writeIndicator";
+import { AnalysisBudgetRow, useAnalysisBudget } from "./AnalysisBudget"; // S12-P30B (QF-BE-12)
 import { AnalysisCard, ApprovalCard, EnforcementList, startCounterexamples, type AnalysisCardContext } from "./AnalysisCard";
 import { EvidenceSourceNotice } from "./EvidenceCard";
 import { closedReason, SessionInteractionCard } from "./InteractionCard";
@@ -1411,6 +1413,11 @@ function AnalyzeThis({
   const [refusal, setRefusal] = useState<{ refusal: AiNativeRefusal; details: string | null } | null>(null);
   const [pending, setPending] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(newClientKey);
+  /* S12-P30B (QF-BE-12): the reader's saved budget pre-fills once; an asked range wins over max bars. */
+  const budget = useAnalysisBudget(useCallback(() => setIdempotencyKey(newClientKey()), []));
+  const scansWhole = scansWholeBinding(binding, range);
+  const chosen = budget.choice(scansWhole);
+  const maxBars = chosen.kind === "ok" ? chosen.budget.max_bars ?? null : null;
   const set = <K extends keyof AnalyzeForm>(key: K, value: AnalyzeForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setIdempotencyKey(newClientKey());
@@ -1428,7 +1435,11 @@ function AnalyzeThis({
       setBlocked(NO_SESSION);
       return;
     }
-    const built = buildSpec(form, binding, range);
+    if (chosen.kind === "blocked") {
+      setBlocked(chosen.reason);
+      return;
+    }
+    const built = buildSpec(form, binding, range, chosen.budget);
     if (built.kind === "blocked") {
       setBlocked(built.reason);
       return;
@@ -1557,8 +1568,9 @@ function AnalyzeThis({
           <span className="mono">read forward labels · a wish the server narrows for causal tasks and past the cutoff</span>
         </label>
         <span className="mono an-note">
-          scope · {binding ? `${binding.binding_ref} · ${range ? `${rangeText(range)} asked` : `${rangeText(binding.range)} whole binding`} · snapshot ${binding.snapshot.ref}` : "no market context · formula inputs only"} · budget analysis_v1
+          scope · {binding ? `${binding.binding_ref} · ${range ? `${rangeText(range)} asked` : `${rangeText(binding.range)} ${maxBars !== null ? `at most ${maxBars} bars from the start` : "whole binding"}`} · snapshot ${binding.snapshot.ref}` : "no market context · formula inputs only"} · budget analysis_v1
         </span>
+        <AnalysisBudgetRow budget={budget} scansWhole={scansWhole} />
         {blocked ? (
           <div className="an-reason mono" role="alert" data-analyze-blocked>
             {blocked}

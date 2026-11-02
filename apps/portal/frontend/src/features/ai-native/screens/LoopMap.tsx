@@ -6,7 +6,9 @@
  * (00-A02). Product states, not fixture views:
  *
  *  - `landing` — the three entries and Resume rows from
- *                `aiNativeSessionListV1`, ACL-filtered by the server;
+ *                `aiNativeSessionListV1`, ACL-filtered by the server; the newest
+ *                rows also read their session's snapshot and analyses
+ *                (S12-P30A: the hi-fi rows are in the snapshot shape);
  *  - `empty`   — no readable session: `empty · not a failure`;
  *  - `errors`  — a failed read is a typed state in its own card; Start a
  *                conversation stays usable (spec 00 §9).
@@ -33,7 +35,8 @@ import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal"
 import { aiNativeKeys } from "../api/queryKeys";
 import type { Session } from "../api/types";
 import { StateNotice } from "../shell/StateNotice";
-import { countsLine, nextStep, taskChip } from "../state/axes";
+import { countsLine, nextStep, RESUME_ROW_READS, resumeName, resumeRows, taskChip } from "../state/axes";
+import { useResumeRead } from "../state/resumeFacts"; // S12-P30A (walk-through #24)
 import { storedViewContext, useSessionList } from "../state/WorkspaceStore";
 // S12-P4A: every 00 navigation goes through navigation.resolve (ResolveLink); Discuss a run picks a run first (QF-00-03).
 import { ResolveLink } from "../shell/LibraryDialog";
@@ -257,8 +260,8 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
               </tr>
             </thead>
             <tbody>
-              {sessions.map((session) => (
-                <ResumeRow key={session.session_id} session={session} actor={actor} />
+              {sessions.map((session, index) => (
+                <ResumeRow key={session.session_id} session={session} actor={actor} workspaceKey={workspaceKey} readFacts={index < RESUME_ROW_READS} />
               ))}
             </tbody>
           </table>
@@ -296,6 +299,12 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
 
 // S12-P4B (QF-00-07)
 export const LOOP_SCOPE_NOTE = "your own sessions, jobs and cards only · never a workspace total";
+/** S12-P30A (walk-through #24): `attention.needs_action` as the server defines it, so its 0 is not read as "nothing to do". */
+export const NEEDS_ACTION_NOTE = "needs action · open questions and suggestions, and runs with an unknown outcome · a draft or plan in progress shows on its Resume row";
+/** S12-P30A: Resume rows past `RESUME_ROW_READS`. */
+export const RESUME_NOT_READ = "draft, plan and analyses not read here · open the session";
+export const RESUME_READING = "reading draft, plan and analyses…";
+export const RESUME_READING_NAME = "reading the session…";
 
 function CountCell({ label, count, title }: { label: string; count: LoopCount; title?: string }) {
   return (
@@ -365,6 +374,9 @@ function LoopSummaryCard({ actor, workspaceKey }: { actor: string; workspaceKey:
                 experiment items not counted · {summary.absent.find((entry) => entry.part === "attention.experiments")?.reason_code}
               </span>
             ) : null}
+            <span className="mono an-note" data-loop-note="needs-action">
+              {NEEDS_ACTION_NOTE}
+            </span>
           </div>
           {loopSummaryEmpty(summary) ? (
             <div className="an-empty-row" style={{ gridColumn: "1 / -1" }}>
@@ -379,8 +391,12 @@ function LoopSummaryCard({ actor, workspaceKey }: { actor: string; workspaceKey:
 }
 // end S12-P4B
 
-function ResumeRow({ session, actor }: { session: Session; actor: string }) {
+function ResumeRow({ session, actor, workspaceKey, readFacts }: { session: Session; actor: string; workspaceKey: string; /** S12-P30A: within `RESUME_ROW_READS`. */ readFacts: boolean }) {
   const task = taskChip(session.task_state);
+  // S12-P30A (walk-through #23, #24): the session's own draft, plan and analyses; a row keeps its list facts whatever these reads answer.
+  const read = useResumeRead(actor, workspaceKey, session.session_id, readFacts, session.snapshot_revision);
+  const facts = read.kind === "read" ? read.facts : null;
+  const name = session.title ?? resumeName(facts?.snapshot ?? null);
   /* S12-P4A (QF-00-05): Resume carries the view context this tab already used for the session (its persisted node / selection), if any. */
   const viewContext = storedViewContext(actor, session.session_id);
   const resumeState = viewContext ? { view_context_id: viewContext } : undefined;
@@ -392,7 +408,9 @@ function ResumeRow({ session, actor }: { session: Session; actor: string }) {
         </ResolveLink>
       </td>
       <td>
-        <div style={{ fontSize: 12 }}>{session.title ?? <span className="an-absent">untitled · no title set</span>}</div>
+        <div style={{ fontSize: 12 }} data-resume-name>
+          {name ?? <span className="an-absent">{read.kind === "reading" ? RESUME_READING_NAME : "untitled · no title set"}</span>}
+        </div>
         <div className="mono an-note" style={{ marginTop: 2, fontSize: 10 }}>
           {session.session_id} · {session.mode} · {session.status}
         </div>
@@ -404,11 +422,35 @@ function ResumeRow({ session, actor }: { session: Session; actor: string }) {
             {task.value}
           </span>
         </div>
+        {facts
+          ? resumeRows(facts).map((row) => (
+              <div key={row.k} className="an-loop" data-resume-row={row.k}>
+                <span className="mono k">{row.k}</span>
+                <span className={`an-chip ${row.tone}`} title={row.title}>
+                  {row.value}
+                </span>
+                {row.note ? <span className="mono an-note">{row.note}</span> : null}
+              </div>
+            ))
+          : null}
+        {read.kind === "reading" ? (
+          <div className="mono an-note" data-resume-reading>
+            {RESUME_READING}
+          </div>
+        ) : read.kind === "not_read" ? (
+          <div className="mono an-note" data-resume-unread>
+            {RESUME_NOT_READ}
+          </div>
+        ) : read.kind === "refused" ? (
+          <div className="mono an-note" data-resume-unread>
+            draft, plan and analyses not read · {read.reason}
+          </div>
+        ) : null}
         <div className="mono an-note" style={{ paddingTop: 3, fontSize: 10 }} title="counts as the session snapshot shows them at this revision · never recomputed here">
           {countsLine(session.counts)} · snapshot {session.snapshot_revision}
         </div>
       </td>
-      <td style={{ fontSize: 12, fontWeight: 500 }}>{nextStep(session)}</td>
+      <td style={{ fontSize: 12, fontWeight: 500 }}>{nextStep(session, facts?.snapshot?.axes ?? null)}</td>
       <td className="mono an-note" style={{ whiteSpace: "nowrap", fontSize: 10.5 }}>
         {iso(session.last_activity_at_utc_ms)}
       </td>

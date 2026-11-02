@@ -417,6 +417,28 @@ export interface CardRow {
   title?: string;
 }
 
+/**
+ * S12-P30A (walk-through #5): a formula's answer on the card, without Open code. The worker keys its one artifact by the
+ * output name: a TABLE with the scalar's `{ name, value }` row or a SERIES. The value is the published text, never rounded.
+ */
+function formulaResultRow(analysis: AiNativeAnalysis): CardRow | null {
+  const spec = analysis.spec;
+  if (spec.kind !== "FORMULA") return null;
+  const name = spec.parameters.output_name;
+  const title = "the formula's output as the worker published it · never rounded here";
+  const artifact = currentArtifacts(analysis).find((item) => item.artifact_key === name) ?? null;
+  if (artifact === null) {
+    const terminal = TERMINAL.has(latestAttempt(analysis)?.status ?? analysis.status);
+    return { k: "result", v: terminal ? "none · no output produced" : "not produced yet", absent: true, title };
+  }
+  if (artifact.state === "NOT_PERSISTED") return { k: "result", v: `${name} · not persisted · ${artifact.not_persisted_reason ?? "reason not published"}`, absent: true, title };
+  if (artifact.kind === "SERIES") return { k: "result", v: `${name} · series · ${artifact.rows_count !== null ? `${artifact.rows_count} rows` : "rows not counted"} · Open code shows them`, title };
+  const row = artifact.inline_rows?.[0];
+  if (row === undefined) return { k: "result", v: `${name} · rows stored · Open code shows them`, title };
+  const value = row.value;
+  return value === null || value === undefined ? { k: "result", v: `${name} · no value · the formula is undefined here`, absent: true, title } : { k: "result", v: `${name} = ${value}`, title };
+}
+
 /** The analysis card rows (spec 02 §6 analysis rows), from the analysis and its binding, verbatim. */
 export function analysisRows(input: {
   analysis: AiNativeAnalysis;
@@ -454,6 +476,9 @@ export function analysisRows(input: {
     const cursor = coverage?.next_cursor ? ` · next cursor ${coverage.next_cursor}` : " · no cursor";
     rows.push({ k: "coverage", v: `${state}${scanned}${cursor}` });
   }
+
+  const formulaResult = formulaResultRow(analysis); // S12-P30A (walk-through #5)
+  if (formulaResult) rows.push(formulaResult);
 
   const set = analysis.episode_set;
   if (set !== null) {
@@ -796,6 +821,10 @@ export function computeText(axis: AiNativeComputeAxis | undefined): { text: stri
 
 /* ------------------------------------------------------- Analyze this form */
 
+/** S12-P30A (walk-through #4): `AnalysisNameSchema` (`^[a-z][a-z0-9_]{0,31}$`) in words. */
+export const OUTPUT_NAME_RULE = "the output name starts with a lowercase letter, then lowercase letters, digits or _ · 32 characters at most";
+export const OUTPUT_NAME_RESERVED = "the output name code is reserved · pick another";
+
 export const KIND_OPTIONS: readonly AiNativeAnalysisKind[] = ["EPISODES", "EVENT_STUDY", "CANDLE_FEATURES", "FORMULA"];
 export const FEATURE_OPTIONS: readonly AiNativeCandleFeature[] = [
   "range_ratio",
@@ -845,6 +874,18 @@ export function formulaHelp(binding: AiNativeMarketBinding | null): { placeholde
 /** The default per-job budget: the `analysis_v1` profile (S3_COMMON §19.2 defaults: 30 s CPU, 60 s wall, 512 MiB, 16 MiB out). */
 export const DEFAULT_BUDGET = { cpu_ms: 30000, wall_ms: 60000, memory_bytes: 536870912, output_bytes: 16777216 } as const;
 
+/** S12-P30B (QF-BE-12): what a form's budget row chose for this analysis; a field left out keeps the profile's value. */
+export interface AnalysisBudgetChoice {
+  cpu_ms?: number;
+  wall_ms?: number;
+  max_bars?: number;
+}
+
+/** S12-P30B: a readable market input and no range asked, so `max_bars` has a whole binding to bound (an asked range wins over it). */
+export function scansWholeBinding(binding: AiNativeMarketBinding | null, range: AiNativeUtcRange | null): boolean {
+  return binding !== null && binding.source_kind !== "DATASET" && range === null;
+}
+
 export interface AnalyzeForm {
   question: string;
   kind: AiNativeAnalysisKind;
@@ -888,7 +929,7 @@ function whole(text: string, min: number, max: number): number | null {
  * range narrows the scan to `cursor_from` + `max_bars` (interval arithmetic,
  * the server re-checks it is inside the binding). Decimal inputs stay strings.
  */
-export function buildSpec(form: AnalyzeForm, binding: AiNativeMarketBinding | null, range: AiNativeUtcRange | null):
+export function buildSpec(form: AnalyzeForm, binding: AiNativeMarketBinding | null, range: AiNativeUtcRange | null, chosen: AnalysisBudgetChoice = {}):
   | { kind: "ok"; spec: AiNativeAnalysisSpec }
   | { kind: "blocked"; reason: string } {
   const question = form.question.trim();
@@ -900,11 +941,12 @@ export function buildSpec(form: AnalyzeForm, binding: AiNativeMarketBinding | nu
   const scan =
     input !== null && range !== null
       ? { cursor_from: `t:${range.start_inclusive_utc_ms}`, max_bars: Math.max(1, Math.floor((range.end_exclusive_utc_ms - range.start_inclusive_utc_ms) / input.interval_ms)) }
-      : { cursor_from: null, max_bars: null };
+      : { cursor_from: null, max_bars: input !== null ? chosen.max_bars ?? null : null };
+  const { max_bars: _scan, ...job } = chosen;
   const common = {
     question,
     inputs: { binding_ref: input?.binding_ref ?? null, ...scan, series: {}, scalars: {} },
-    budget: { ...DEFAULT_BUDGET },
+    budget: { ...DEFAULT_BUDGET, ...job },
     seed: null,
     cutoff_utc_ms: input?.cutoff_utc_ms ?? null,
     labels_allowed: form.labels,
@@ -951,7 +993,9 @@ export function buildSpec(form: AnalyzeForm, binding: AiNativeMarketBinding | nu
     case "FORMULA": {
       const expression = form.expression.trim();
       if (expression.length === 0) return { kind: "blocked", reason: "write the formula first" };
-      if (!/^[a-z][a-z0-9_]{0,31}$/.test(form.outputName.trim())) return { kind: "blocked", reason: "the output name is lowercase letters, digits and _" };
+      /* S12-P30A (walk-through #4): the whole rule, so a name that fails on length reads its real cause; `code` is the worker's own artifact key. */
+      if (!/^[a-z][a-z0-9_]{0,31}$/.test(form.outputName.trim())) return { kind: "blocked", reason: OUTPUT_NAME_RULE };
+      if (form.outputName.trim() === "code") return { kind: "blocked", reason: OUTPUT_NAME_RESERVED };
       return { kind: "ok", spec: { ...common, kind: "FORMULA", definition_version: "formula.v1", parameters: { expression, output_name: form.outputName.trim() } } };
     }
   }

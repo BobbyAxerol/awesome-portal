@@ -63,7 +63,7 @@ import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNot
 import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S9-F12: RecoverRetry
 // end S8-A1
 // S8-A-F1
-import { PROVIDER_TEXT, providerOwnsFailure } from "../state/provider";
+import { PROVIDER_TEXT, providerOwnsFailure, runtimeWords } from "../state/provider";
 // end S8-A-F1
 import {
   contextRows,
@@ -86,6 +86,7 @@ import { ChooseDataCard } from "./ChooseDataCard";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
 import { pinnedAlphaOf } from "../state/readResults"; // S12-P19
 import { EvidenceCard, EvidenceSourceNotice } from "./EvidenceCard";
+import { SessionAnalyses } from "./SessionAnalyses"; // S12-P30A
 import { SessionInteractionCard } from "./InteractionCard";
 import type { DiscussRunState } from "./LoopMap"; // S12-P4A (QF-00-03)
 import { FORMULA_DOES, FormulaAnalyzeForm } from "./FormulaAnalyze"; // S12-P4A (QF-01-09)
@@ -975,6 +976,7 @@ export function StartResearch() {
           <span>{conversation.actionRefusal.message}</span>
         </div>
       ) : null}
+      <SessionAnalyses actor={workspace.actor} workspaceKey={workspace.workspaceKey} sessionId={sessionId} revision={snapshot?.snapshot_revision ?? null} /* S12-P30A (walk-through #6) */ />
       <div className="an-line rule">changes · none · checkpoint · none</div>
       <div className="an-line">{nextLine}</div>
     </>
@@ -1248,6 +1250,9 @@ const TURN_CHIP: Partial<Record<ConversationTurn["status"], { label: string; ton
   CANCELLED: { label: "stopped", tone: "" },
 };
 
+/** S12-P30A (walk-through #20). */
+export const SCRIPTED_REPLY = "scripted reply · test adapter · no AI model wrote this";
+
 export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; runtimeLabel: string | null }) {
   const chip = TURN_CHIP[turn.status];
   const user = turn.role === "USER";
@@ -1264,7 +1269,7 @@ export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; ru
       <div className="who">
         <span className={user ? undefined : "agent"}>{user ? "you" : turn.continuation ? "agent · continued" : "agent"}</span>
         {turn.atUtcMs !== null ? <span>{time(turn.atUtcMs)}</span> : null}
-        {!user && runtimeLabel && !turn.continuation ? <span className="an-chip">{runtimeLabel}</span> : null}
+        {!user && runtimeLabel && !turn.continuation ? <span className="an-chip" title={runtimeWords(runtimeLabel)}>{runtimeLabel}</span> : null}
         {!user && turn.attemptIndex > 1 && !turn.continuation ? (
           <span className="an-chip mono" title="a new attempt of the same turn · earlier tool results reused">
             attempt {turn.attemptIndex}
@@ -1279,6 +1284,12 @@ export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; ru
           {user ? "message not in the loaded history" : turn.status === "STREAMING" ? "no text yet" : "no text produced"}
         </div>
       )}
+      {!user && runtimeLabel === "TEST_ADAPTER" && !turn.continuation ? (
+        /* S12-P30A (walk-through #20): the chip names the runtime; this line says what that means for the reply. */
+        <span className="mono an-note" data-scripted-note>
+          {SCRIPTED_REPLY}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -1503,12 +1514,12 @@ export function Composer({
 }
 
 /** A chart-toolbar control with no affordance in ANX-01 (DX-48): its reason is read out, not only hovered. */
-export function ToolbarAbsent({ label, reason, kind }: { label: string; reason: string; /** S12-P4A (A2 §2.1) */ kind: DisabledKind }) {
+export function ToolbarAbsent({ label, reason, kind, actionId }: { label: string; reason: string; /** S12-P4A (A2 §2.1) */ kind: DisabledKind; /** S12-P30A: the action the control runs when enabled. */ actionId?: string }) {
   const reasonId = useId();
   const words = reasonWords(reason, kind);
   return (
     <>
-      <button type="button" className="an-btn quiet" disabled aria-describedby={reasonId} title={words}>
+      <button type="button" className="an-btn quiet" disabled aria-describedby={reasonId} title={words} data-action-id={actionId}>
         {label}
       </button>
       <span id={reasonId} className="an-sr" data-reason-kind={kind}>

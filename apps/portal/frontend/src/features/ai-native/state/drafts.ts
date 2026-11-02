@@ -31,7 +31,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NOT_MODIFIED, newClientKey, type Fresh } from "../api/aiNativeClient";
-import { toAiNativeRefusal } from "../api/aiNativeRefusal"; // S12-P29A (F47)
+import { toAiNativeRefusal, type AiNativeRefusal } from "../api/aiNativeRefusal"; // S12-P29A (F47) · S12-P30A: the type
 import { draftsApi, draftsDetails } from "../api/draftsClient";
 import { aiNativeKeys } from "../api/queryKeys";
 import type {
@@ -57,6 +57,7 @@ import type {
 } from "../api/types";
 import type { SourceSaveOutcome } from "../screens/SourceEditor";
 import type { ActivityRow, ChipTone } from "./axes";
+import type { DisabledKind } from "./disabledReason"; // S12-P30A
 import { reasonText } from "./axes";
 import type { Polled } from "./useAnalysis";
 import { pollDelay } from "./writeIndicator";
@@ -74,6 +75,25 @@ export const APPLY_REASON_RESTORED = "restored · nothing to apply";
 export const STALE_TEXT = "source edited while proposal pending · re-check required";
 export const UPDATE_ASK = "Ask never edits · switch to Build";
 export const UPDATE_NO_SOURCE = "no source · nothing bound to redraw";
+/** S12-P30A (walk-through #9): the one no-source word per dock tool, so 02 and 03 say the same thing (hi-fi 02 and 03 titles). */
+export const DOCK_NO_SOURCE = { check: "no source · nothing to check", update: UPDATE_NO_SOURCE, review: "no source · no changes" } as const;
+export const DOCK_DRAFT_READING = "reading the draft…";
+export const DOCK_SESSION_WAIT = "session not read yet";
+
+/**
+ * S12-P30A: why the dock cannot yet say whether there is a source, or null when it can. "No source" is
+ * only true once the session is read and names no draft: a known draft still reading or refused, and a
+ * session whose snapshot has no answer, keep their own state.
+ */
+export function dockSourceWait(input: { draftId: string | null; draftHeld: boolean; sessionId: string | null; snapshotHeld: boolean; draftRefusal: Pick<AiNativeRefusal, "state" | "message"> | null }): { reason: string; kind: DisabledKind } | null {
+  if (input.draftId !== null) {
+    if (input.draftHeld) return null;
+    if (input.draftRefusal === null) return { reason: DOCK_DRAFT_READING, kind: "PRECONDITION" };
+    const { state, message } = input.draftRefusal;
+    return { reason: message, kind: state === "denied" ? "NOT_PERMITTED" : state === "unavailable" ? "UPSTREAM" : "PRECONDITION" };
+  }
+  return input.sessionId !== null && !input.snapshotHeld ? { reason: DOCK_SESSION_WAIT, kind: "PRECONDITION" } : null;
+}
 // S12-P4A (NOTES §7 "absent affordance must not mean enabled"): a write the snapshot does not offer is disabled with these words (kind NOT_ENABLED).
 export const NOT_OFFERED = {
   apply: "proposal.apply not offered in this session",

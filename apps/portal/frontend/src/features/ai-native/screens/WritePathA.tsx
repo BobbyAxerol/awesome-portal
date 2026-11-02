@@ -72,6 +72,8 @@ import {
   GATES_ROW,
   HELPER_NOT_COMPUTED,
   INPUTS_HEAD,
+  DOCK_NO_SOURCE, // S12-P30A
+  dockSourceWait, // S12-P30A
   NOT_OFFERED, // S12-P4A
   inputRows,
   isTransit,
@@ -835,16 +837,20 @@ export function usePathA(ctx: PathAContext): PathA {
   const refineHeadDigest = axes?.draft?.head_digest ?? (draft && draft.head.revision_id === headId ? draft.head.source_digest : null);
   const refineState: RefineEntryState | null =
     draftId !== null && headId !== null && refineHeadDigest !== null ? { source_ref: { kind: "WORKSPACE_REVISION", draft_id: draftId, revision_id: headId, digest: refineHeadDigest } } : null;
+  /* S12-P30A (review 6): `draftId` comes from the snapshot axes, so "no source" waits for the snapshot; a draft read keeps its own words. */
+  const sourceWait = dockSourceWait({ draftId, draftHeld: draft !== null, sessionId, snapshotHeld: snapshot !== null, draftRefusal: draftQuery.error ? toAiNativeRefusal(draftQuery.error) : null });
+  const noSource = draftId === null && sourceWait === null;
   const dockTools = (
     <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
       {/* S11-A1 (sweep): Check and Run open the focus where they run (03 Refine, 04 Verify) on this session. */}
       {/* S12-P4A (QF-02-23): through navigation.resolve, carrying the exact head revision (RefineEntryState) when one is read. */}
-      <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} state={refineState ?? undefined} does={refineState ? `opens 03 Refine on ${refineState.source_ref.revision_id} · Check candidate runs there on the exact head bytes` : "opens 03 Refine · Check candidate runs there on the exact head bytes"} />
+      {/* S12-P30A (walk-through #9): no source, nothing to check: the same state and words as 03 (hi-fi 02 draws no enabled Check without a source). */}
+      {noSource ? <ToolbarAbsent kind="SOURCE_INVALID" label="Check" reason={DOCK_NO_SOURCE.check} /> : <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} state={refineState ?? undefined} does={refineState ? `opens 03 Refine on ${refineState.source_ref.revision_id} · Check candidate runs there on the exact head bytes` : "opens 03 Refine · Check candidate runs there on the exact head bytes"} />}
       <DockTool
         label="Update chart"
         enabled={view.update.enabled}
-        title={view.update.title}
-        kind={view.update.reason === NOT_OFFERED.preview ? "NOT_ENABLED" : "PRECONDITION"}
+        title={sourceWait && !view.update.enabled ? sourceWait.reason : view.update.title}
+        kind={noSource ? "SOURCE_INVALID" : sourceWait ? sourceWait.kind : view.update.reason === NOT_OFFERED.preview ? "NOT_ENABLED" : "PRECONDITION"}
         pending={busy === "Update chart"}
         onClick={() => {
           if (view.headId) void requestPreview(view.headId, `update:${facts.runningId ?? facts.currentId ?? "none"}`);
@@ -853,7 +859,8 @@ export function usePathA(ctx: PathAContext): PathA {
       <DockTool
         label="Review changes"
         enabled={reviewEnabled}
-        title={reviewEnabled ? REVIEW_DIFF_TITLE : draftId === null ? "no source · no changes" : "no proposal · no changes"}
+        title={reviewEnabled ? REVIEW_DIFF_TITLE : noSource ? DOCK_NO_SOURCE.review : sourceWait ? sourceWait.reason : "no proposal · no changes"}
+        kind={noSource ? "SOURCE_INVALID" : sourceWait ? sourceWait.kind : "PRECONDITION"}
         onClick={() => {
           if (sourceDock?.open === false) reviewDiff();
           else setShowDiff((open) => !open);

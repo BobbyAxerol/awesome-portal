@@ -2532,6 +2532,26 @@ a.an-btn:hover {
   min-width: 0;
   flex: 1 1 140px;
 }
+/* S12-P30B (QF-BE-12): the budget row of 01 and 02, from the reader's preferences. */
+.an-analysis-budget {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.an-analysis-budget > span {
+  flex: 1 1 100%;
+}
+.an-analysis-budget label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.an-analysis-budget input {
+  flex: none;
+  width: 84px;
+}
 /* S12-P4A (QF-SH-23): the identity bar is one button that opens the source picker; it keeps the row's text layout. */
 .an-identity-btn {
   flex: 1;

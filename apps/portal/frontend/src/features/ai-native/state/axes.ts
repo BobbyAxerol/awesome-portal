@@ -24,7 +24,9 @@ import type {
   ContextComponent,
   ContextComponentKey,
   ContextManifest,
+  ContextRef,
   Session,
+  SessionSnapshot,
   SnapshotAxes,
   TaskState,
   TurnFailedPayload,
@@ -703,9 +705,17 @@ export function countersLine(counters: { input_total_tokens: number | null; outp
  * 00 Resume rows
  * ---------------------------------------------------------------------- */
 
-/** The next valid step a Resume row names, from the session's own task state. */
-export function nextStep(session: Pick<Session, "task_state" | "counts">): string {
+export const NEXT_PLAN_INCOMPLETE = "resolve the plan's missing inputs · 04 Verify";
+
+/**
+ * The next valid step a Resume row names, from the session's own task state.
+ * S12-P30A (walk-through #24): with the session's axes read, a current
+ * INCOMPLETE plan is the next step once nothing runs and no question is open.
+ */
+export function nextStep(session: Pick<Session, "task_state" | "counts">, axes: Pick<SnapshotAxes, "plan"> | null = null): string {
   if (session.counts.interactions_awaiting > 0) return "answer the open question";
+  const settled = session.task_state === null || session.task_state === "IDLE" || session.task_state === "WAITING_INPUT" || session.task_state === "COMPLETED";
+  if (settled && axes?.plan?.compilation_status === "INCOMPLETE" && axes.plan.derived === "CURRENT") return NEXT_PLAN_INCOMPLETE;
   switch (session.task_state) {
     case null:
       return "send the first message";
@@ -729,6 +739,82 @@ export function nextStep(session: Pick<Session, "task_state" | "counts">): strin
       return "open the session";
   }
 }
+
+// S12-P30A (walk-through #23, #24)
+/**
+ * Rows of the Resume list read further than the list itself. The list row
+ * carries no draft, plan or analysis fact, so each read row costs one snapshot
+ * and one analyses read; the rest say they were not read.
+ */
+export const RESUME_ROW_READS = 10;
+
+/** What a Resume row read about its session; null = that read has no answer (yet, or refused). */
+export interface ResumeFacts {
+  snapshot: Pick<SessionSnapshot, "axes" | "context"> | null;
+  analyses: ResumeAnalyses | null;
+}
+
+/** The session's analyses read: still reading, refused, or the first page (newest first; `complete` is the server's word). */
+export type ResumeAnalyses = { kind: "reading" } | { kind: "refused"; reason: string } | { kind: "listed"; count: number; complete: boolean; newest: string | null };
+
+/** One `what runs · what happened` row: the axis, the server's value, and what it belongs to (hi-fi 00 `loops`). */
+export interface ResumeRowView {
+  k: string;
+  value: string;
+  note: string | null;
+  tone: ChipTone;
+  title: string;
+}
+
+/** The session's own facts in hi-fi 00 order. An axis with nothing to say adds no row; values are the server's, verbatim. */
+export function resumeRows(facts: ResumeFacts): ResumeRowView[] {
+  const rows: ResumeRowView[] = [];
+  const axes = facts.snapshot?.axes ?? null;
+  if (axes) {
+    const chips = snapshotAxisChips(axes);
+    const chip = (axis: AxisName) => chips.find((item) => item.axis === axis) as AxisChip;
+    if (axes.approval !== "NONE") {
+      const approval = chip("approval");
+      rows.push({ k: "approval", value: approval.value, note: null, tone: axes.approval === "VALID" ? "plain" : "gold", title: approval.title });
+    }
+    if (axes.draft) {
+      const draft = chip("draft_validation");
+      rows.push({ k: "draft", value: draft.value, note: `${axes.draft.draft_id} · rev ${axes.draft.head_seq} · ${axes.draft.registration.state}`, tone: "plain", title: draft.title });
+    }
+    if (axes.plan) {
+      const current = axes.plan.derived === "CURRENT";
+      rows.push({ k: "plan", value: axes.plan.compilation_status, note: `rev ${axes.plan.seq}${current ? "" : ` · ${axes.plan.derived}`}`, tone: axes.plan.compilation_status === "INCOMPLETE" ? "gold" : "plain", title: chip("plan").title });
+    }
+    if (axes.run) {
+      rows.push({ k: "run", value: axes.run.run_id, note: null, tone: "plain", title: chip("run").title });
+      const evidence = chip("evidence");
+      rows.push({ k: "evidence", value: evidence.value, note: null, tone: "plain", title: evidence.title });
+    }
+  }
+  const analyses = facts.analyses;
+  if (analyses !== null) {
+    const title = "the session's newest analysis · status as the server reported it";
+    if (analyses.kind === "reading") rows.push({ k: "analysis", value: "reading", note: null, tone: "grey", title: "the session's analyses are being read" });
+    else if (analyses.kind === "refused") rows.push({ k: "analysis", value: "not read", note: analyses.reason, tone: "grey", title: "the session's analyses could not be read · this says nothing about whether any exist" });
+    else if (analyses.newest === null) rows.push({ k: "analysis", value: "none", note: "no analysis in this session", tone: "grey", title });
+    else rows.push({ k: "analysis", value: analyses.newest, note: analyses.complete ? `${analyses.count} in this session` : `${analyses.count} read · more exist`, tone: "plain", title });
+  }
+  return rows;
+}
+
+/** What tells an untitled session apart, from its own pins and draft (hi-fi 00 names the alpha or draft); null when it has neither. */
+export function resumeName(snapshot: ResumeFacts["snapshot"]): string | null {
+  if (snapshot === null) return null;
+  const pin = (kind: ContextRef["ref_kind"]) => snapshot.context.pinned_refs.find((ref) => ref.ref_kind === kind)?.ref ?? null;
+  const alpha = pin("ALPHA");
+  if (alpha !== null) return `alpha ${alpha}`;
+  if (snapshot.axes.draft) return `draft ${snapshot.axes.draft.draft_id}`;
+  const run = pin("RUN");
+  if (run !== null) return `run ${run}`;
+  const dataset = pin("DATASET");
+  return dataset !== null ? `data ${dataset}` : null;
+}
+// end S12-P30A
 
 /** `turns 3 · tasks active 1 · questions open 0` — the snapshot's counts verbatim. */
 export function countsLine(counts: Session["counts"]): string {

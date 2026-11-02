@@ -201,7 +201,7 @@ describe("S10-A1 · F8-02, F8-03, F8-05: the new 04 fields verbatim", () => {
 
   it("labels the experiment by its ordinal, keeps the S5 label without one, and reads a published null as its absence", () => {
     expect(experimentLabel(7, { seq: 2 })).toBe("Experiment #7");
-    expect(experimentLabel(undefined, { seq: 2 })).toBe("Experiment #2");
+    expect(experimentLabel(undefined, { seq: 2 })).toBe("Experiment · rev 2"); // S12-P30A (walk-through #14)
     expect(experimentLabel(null, { seq: 2 })).toBe("Experiment · ordinal not published");
     expect(experimentLabel(undefined, null)).toBe("Experiment · no plan");
   });

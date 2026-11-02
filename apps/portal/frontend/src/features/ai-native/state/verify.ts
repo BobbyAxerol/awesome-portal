@@ -441,13 +441,14 @@ export interface VerifyCta {
   reason: string | null;
 }
 
-// S10-A1 (F8-05): `Experiment #n` is the experiment's ordinal when the detail publishes one (S6-B1); a probe detail without the
-// field keeps the S5 label from the plan revision seq; a published null reads its typed absence.
-/** The experiment's label: `Experiment #<ordinal>`, else the S5 `Experiment #<plan seq>`, else `Experiment · ordinal not published`. */
+// S10-A1 (F8-05): `Experiment #n` is the experiment's ordinal when the detail publishes one (S6-B1); a published null reads its typed absence.
+// S12-P30A (walk-through #14): a detail without the field names the plan revision as a revision. It was `Experiment #<plan seq>`, so Check plan
+// turned "#1" into "#2" on the same experiment.
+/** The experiment's label: `Experiment #<ordinal>`, else `Experiment · rev <plan seq>`, else `Experiment · ordinal not published`. */
 export function experimentLabel(ordinal: number | null | undefined, plan: Pick<AiNativePlanRevision, "seq"> | null): string {
   if (typeof ordinal === "number") return `Experiment #${ordinal}`;
   if (ordinal === null) return "Experiment · ordinal not published";
-  return plan ? `Experiment #${plan.seq}` : "Experiment · no plan";
+  return plan ? `Experiment · rev ${plan.seq}` : "Experiment · no plan";
 }
 // end S10-A1
 

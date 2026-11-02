@@ -301,7 +301,7 @@ describe("04 Verify with QuantBT", () => {
     const state = reviewServer();
     await openVerify(state, () => expect(cta().disabled).toBe(false));
     expect(cta().textContent).toBe("Approve & run");
-    expect(cta().title).toBe(`approve Experiment #2 · probe ${S5_PROFILE} · 1 trial · returns a dispatch intent, not a run`);
+    expect(cta().title).toBe(`approve Experiment · rev 2 · probe ${S5_PROFILE} · 1 trial · returns a dispatch intent, not a run`);
     expect(chipText()).toBe("awaiting approval");
     expect(resultValue("preflight")).toBe("NOT_CREATED");
     expect(resultNote("preflight")).toBe("JIT at dispatch, after approval");

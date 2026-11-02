@@ -7,8 +7,8 @@
  * polled while its newest attempt is QUEUED or RUNNING), so the card always
  * shows the server's current status, never the status a receipt had when the
  * tool returned. Rows: question, definition, selection (UTC range +
- * snapshot), coverage, episode counts per method, estimate vs usage, the
- * `code` row (digest + image + definitions version + cutoff), artifacts,
+ * snapshot), coverage, the formula's result (S12-P30A), episode counts per
+ * method, estimate vs usage, the `code` row (digest + image + definitions version + cutoff), artifacts,
  * exposure, source, level, authority, attempt. `analysis timed out` and
  * `output truncated` are two chips, never one.
  *

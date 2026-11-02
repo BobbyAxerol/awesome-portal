@@ -63,6 +63,9 @@ import {
   INPUTS_HEAD,
   inputRows,
   isTransit,
+  DOCK_DRAFT_READING, // S12-P30A
+  DOCK_NO_SOURCE, // S12-P30A
+  dockSourceWait, // S12-P30A
   NOT_OFFERED, // S12-P4A
   pinsText,
   PLOTS_HEAD,
@@ -158,7 +161,7 @@ import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
 // S5-A1 · `Prepare experiment` (experiments.prepare → 04 Verify)
 import { experimentsApi } from "../api/experimentsClient";
 import type { VerifyEntryState } from "../routes";
-import { PREPARING_REASON } from "../state/refine";
+import { ctaReasonKind, PREPARING_REASON } from "../state/refine";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 // S11-F2 (A 3.4 / CA-10): Find counterexamples and Send to full verification from the server's affordances
 import { COUNTER_DOES, COUNTER_NOT_OFFERED, useCounterexamples } from "../state/counterexamples";
@@ -756,7 +759,10 @@ export function RefineCandidate() {
   const registeredVersion = receipt?.alpha_version_id ?? null;
   const modelCta = ctaModel({ view, draft, validation, reviewOpen, checkBlocked, registerBlocked, failDetail, registeredVersion, prepareBlocked, fixBlocked }); // S5-A1: + prepareBlocked · S12-P4A: + fixBlocked
   const flagOffReason = flagOff?.message ?? flagOffWrite?.message ?? null;
-  const cta = flagOffReason ? { ...modelCta, enabled: false, reason: flagOffReason } : modelCta;
+  // S12-P30A (review 5): `no_source` is also what a draft still reading or refused selects; those keep their own words and kind.
+  const sourceWait = dockSourceWait({ draftId, draftHeld: draft !== null, sessionId, snapshotHeld: snapshot !== null, draftRefusal });
+  const cta = flagOffReason ? { ...modelCta, enabled: false, reason: flagOffReason } : sourceWait ? { ...modelCta, enabled: false, reason: sourceWait.reason } : modelCta;
+  const ctaKind = sourceWait && !flagOffReason ? sourceWait.kind : ctaReasonKind(cta.reason, { flagOff: flagOffReason !== null || authoringOff, server: [{ reason: checkBlocked, code: checkAffordance?.reason_code ?? null }, { reason: registerBlocked, code: registerAffordance?.reason_code ?? null }] }); // S12-P30A (S12-P13)
   const chip = headerChip(view, reviewOpen);
   const chips = gateChips(validation, dr, view);
   const line = gateLine({ view, validation, dr, selected: selectedGate, checkedRevisionId: validation?.revision_id ?? null });
@@ -793,7 +799,7 @@ export function RefineCandidate() {
           {cta.label}
         </button>
         {cta.reason ? (
-          <span id="an-refine-cta-reason" className="an-reason mono" data-reason>
+          <span id="an-refine-cta-reason" className="an-reason mono" data-reason data-reason-kind={ctaKind /* S12-P30A (S12-P13) */}>
             {cta.reason}
           </span>
         ) : null}
@@ -1029,35 +1035,43 @@ export function RefineCandidate() {
       </span>
     </div>
   );
+  const noSource = draftId === null && sourceWait === null; // S12-P30A (walk-through #9, review 5): the same three tools and words as 02 with no source
+  /* S12-P30A (S12-P13): the disabled Check's reason is read out with its kind, not only hovered. */
+  const dockCheckReason = noSource
+    ? DOCK_NO_SOURCE.check
+    : registered
+      ? `registered bytes · checked by ${receipt?.gate_receipt_id ?? validation?.upstream_gates?.gate_receipt_id ?? "the receipt"} · read-only`
+      : cta.action === "CHECK"
+        ? cta.reason ?? cta.title
+        : validation?.upstream_gates
+          ? `already checked · ${validation.upstream_gates.gate_receipt_id} on these bytes`
+          : cta.reason ?? cta.title;
   const dockTools = (
     <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
-      <button
-        type="button"
-        className="an-btn"
-        disabled={cta.action !== "CHECK" || !cta.enabled}
-        title={
-          registered
-            ? `registered bytes · checked by ${receipt?.gate_receipt_id ?? validation?.upstream_gates?.gate_receipt_id ?? "the receipt"} · read-only`
-            : cta.action === "CHECK"
-              ? cta.title
-              : validation?.upstream_gates
-                ? `already checked · ${validation.upstream_gates.gate_receipt_id} on these bytes`
-                : cta.reason ?? cta.title
-        }
-        data-action-id="authoring.validate"
-        onClick={() => void check()}
-      >
-        Check
-      </button>
+      {cta.action === "CHECK" && cta.enabled ? (
+        <button type="button" className="an-btn" title={cta.title} data-action-id="authoring.validate" onClick={() => void check()}>
+          Check
+        </button>
+      ) : (
+        <ToolbarAbsent kind={noSource ? "SOURCE_INVALID" : cta.action === "CHECK" ? ctaKind : "PRECONDITION"} label="Check" reason={dockCheckReason} actionId="authoring.validate" />
+      )}
       {/* S12-P4A (QF-03-19): Update chart opens 02 Write (where preview.request runs) unless the head's preview is already drawn. */}
-      {target && target.source_digest === draft?.head.source_digest ? (
+      {noSource ? (
+        <ToolbarAbsent kind="SOURCE_INVALID" label="Update chart" reason={DOCK_NO_SOURCE.update} />
+      ) : target && target.source_digest === draft?.head.source_digest ? (
         <ToolbarAbsent kind="PRECONDITION" label="Update chart" reason="candidate preview already on chart" />
       ) : (
         <OpenFocusButton label="Update chart" target="ai_native_write" sessionRef={sessionId} does={UPDATE_CHART_DOES} />
       )}
-      <button type="button" className="an-btn quiet" title={dr === null ? "no source · nothing to review" : parentId ? `opens the ${parentId} → ${dr} diff in Source` : `opens ${dr} in Source`} onClick={() => update({ dockTab: "source" })}>
-        Review changes
-      </button>
+      {noSource ? (
+        <ToolbarAbsent kind="SOURCE_INVALID" label="Review changes" reason={DOCK_NO_SOURCE.review} />
+      ) : dr === null ? (
+        <ToolbarAbsent kind={ctaKind} label="Review changes" reason={cta.reason ?? DOCK_DRAFT_READING} />
+      ) : (
+        <button type="button" className="an-btn quiet" title={parentId ? `opens the ${parentId} → ${dr} diff in Source` : `opens ${dr} in Source`} onClick={() => update({ dockTab: "source" })}>
+          Review changes
+        </button>
+      )}
       <span className={`an-chip ${pack.resolved ? "plain" : "grey"}`} title={pack.title} data-runtime-pack>
         {pack.label}
       </span>

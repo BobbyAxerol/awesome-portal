@@ -13,9 +13,10 @@
  *
  * Applied in this version (DX-P4B-05): `chart_view.price_scale` and `chart_view.default_range`
  * (the chart's initial display), `layout.landing` (the first screen of a module entry at the Loop
- * Map) and `layout.context_panel` (the agent column's Context tab at module entry). Saved but not
- * applied: `layout.details_drawer`, `chart_view.volume_pane`, `display.*`, `budget_defaults` (no
- * consumer surface; listed in the dialog and the as-built).
+ * Map) and `layout.context_panel` (the agent column's Context tab at module entry). S12-P30B:
+ * `budget_defaults` read as `budget_effective`: the analysis fields pre-fill 01 and 02
+ * (`screens/AnalysisBudget`), `batch_max_nodes` is a note on the 04 composer. Saved and not
+ * honoured: the values of {@link NOT_HONOURED} (no surface can; the dialog says so at the field).
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -173,10 +174,25 @@ export const EMPTY_PREFERENCE_VALUES: AiNativeUserPreferenceValues = {
   display: { theme: null, density: null, time_zone: null, language: null },
 };
 
-/** Fields the contract has that this version saves but does not apply on any surface (named in the dialog). */
-export const NOT_APPLIED_FIELDS = [
-  "layout.details_drawer (a modal dialog is never opened on entry · focus would be taken)",
-  "chart_view.volume_pane (the chart has no volume pane)",
-  "budget_defaults (no form pre-fills them yet)",
-  "display.theme / density / time_zone / language (the Portal shell owns display)",
-] as const;
+/**
+ * S12-P30B (QF-BE-12): the values the contract stores and no surface can honour, each with why. A value not listed is applied,
+ * or is what the screens already do (`CLOSED`, `HIDDEN`, `UTC`, `en`).
+ */
+export const NOT_HONOURED = {
+  "layout.details_drawer": { values: ["OPEN"], why: "Details is a modal dialog · opened on entry it would take focus · open it from the screen" },
+  "chart_view.volume_pane": { values: ["SHOWN"], why: "this chart has no volume pane · a bar's volume reads in the Bar inspector" },
+  "display.theme": { values: ["SYSTEM", "LIGHT", "DARK"], why: "the Portal Display menu sets the theme for every module" },
+  "display.density": { values: ["COMFORTABLE", "COMPACT"], why: "the Portal Display menu sets density · this module has one layout" },
+  "display.time_zone": { values: ["LOCAL"], why: "research times stay UTC · never shifted for display" },
+} as const satisfies Record<string, { values: readonly string[]; why: string }>;
+
+export type NotHonouredField = keyof typeof NOT_HONOURED;
+
+/** Why this value of the field cannot be honoured, or null when it can (or nothing is chosen). */
+export function notHonoured(field: NotHonouredField, value: string | null): string | null {
+  const row: { values: readonly string[]; why: string } = NOT_HONOURED[field];
+  return value !== null && row.values.includes(value) ? row.why : null;
+}
+
+/** The same table as lines (named in the dialog). */
+export const NOT_APPLIED_FIELDS = Object.entries(NOT_HONOURED).map(([field, row]) => `${field} ${row.values.join(" / ")} (${row.why})`);

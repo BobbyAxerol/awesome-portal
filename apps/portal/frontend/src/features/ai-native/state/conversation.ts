@@ -96,6 +96,15 @@ export interface ConversationTurn {
   order: number;
 }
 
+/** S12-P30A (walk-through #23): how much of the first message names a session. */
+export const SESSION_TITLE_MAX = 80;
+
+/** The session's title from the person's own first message: its first line, spaces closed up. `text` is already trimmed and not empty. */
+export function sessionTitleOf(text: string): string {
+  const line = text.trim().split("\n")[0].replace(/\s+/g, " ").trim();
+  return [...line].slice(0, SESSION_TITLE_MAX).join("");
+}
+
 /** S12-P13: the identity of one tool call in a session (the event's task, then the call id; a task-less event keeps the id alone). */
 export function callKeyOf(taskId: string | null | undefined, toolCallId: string): string {
   return taskId ? `${taskId}/${toolCallId}` : toolCallId;

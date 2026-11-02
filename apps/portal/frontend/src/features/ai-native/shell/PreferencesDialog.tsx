@@ -15,7 +15,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import type { AiNativeUserPreferences, AiNativeUserPreferenceValues } from "../api/types";
-import { EMPTY_PREFERENCE_VALUES, NOT_APPLIED_FIELDS, useOptionalPreferences, type PreferencesSaveOutcome } from "../state/preferences";
+import { EMPTY_PREFERENCE_VALUES, NOT_APPLIED_FIELDS, notHonoured, useOptionalPreferences, type NotHonouredField, type PreferencesSaveOutcome } from "../state/preferences";
 import { Drawer, DrawerSection } from "./Drawer";
 import { StateNotice } from "./StateNotice";
 import { aiNativeRefusalState } from "../api/aiNativeRefusal";
@@ -44,22 +44,41 @@ export function SettingsButton({ className = "an-btn quiet" }: { className?: str
   );
 }
 
-function EnumField<T extends string>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly T[]; onChange: (next: T | null) => void }) {
+function EnumField<T extends string>({ label, value, saved, options, onChange, field }: { label: string; value: T | null; saved?: T | null; options: readonly T[]; onChange: (next: T | null) => void; field?: NotHonouredField }) {
   const id = useId();
+  const savedId = useId();
+  const choiceId = useId();
+  /* S12-P30B (QF-BE-12): a value nothing can honour says so here, not only in the list at the end: the stored value as stored, an unsaved choice as not saved. */
+  const stored = saved ?? null;
+  const savedWhy = field ? notHonoured(field, stored) : null;
+  const choiceWhy = field && value !== stored ? notHonoured(field, value) : null;
+  const described = [savedWhy ? savedId : null, choiceWhy ? choiceId : null].filter(Boolean).join(" ");
   return (
-    <div className="an-kv">
-      <label className="k" style={{ width: 150 }} htmlFor={id}>
-        {label}
-      </label>
-      <select id={id} className="mono" value={value ?? NOT_SET} onChange={(event) => onChange(event.target.value === NOT_SET ? null : (event.target.value as T))}>
-        <option value={NOT_SET}>not set</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </div>
+    <>
+      <div className="an-kv">
+        <label className="k" style={{ width: 150 }} htmlFor={id}>
+          {label}
+        </label>
+        <select id={id} className="mono" aria-describedby={described || undefined} value={value ?? NOT_SET} onChange={(event) => onChange(event.target.value === NOT_SET ? null : (event.target.value as T))}>
+          <option value={NOT_SET}>not set</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </div>
+      {savedWhy ? (
+        <span id={savedId} className="mono an-note" data-not-honoured={field}>
+          saved {stored} · not honoured · {savedWhy}
+        </span>
+      ) : null}
+      {choiceWhy ? (
+        <span id={choiceId} className="mono an-note" data-would-not-honour={field}>
+          not saved · {value} would not be honoured · {choiceWhy}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -163,13 +182,13 @@ export function PreferencesDialog({ onClose }: { onClose: () => void }) {
         </span>
         <DrawerSection title="layout">
           <EnumField label="context panel" value={draft.layout.context_panel} options={["OPEN", "COLLAPSED"] as const} onChange={(next) => set((v) => ({ ...v, layout: { ...v.layout, context_panel: next } }))} />
-          <EnumField label="details drawer" value={draft.layout.details_drawer} options={["OPEN", "CLOSED"] as const} onChange={(next) => set((v) => ({ ...v, layout: { ...v.layout, details_drawer: next } }))} />
+          <EnumField label="details drawer" field="layout.details_drawer" saved={preferences.values.layout.details_drawer} value={draft.layout.details_drawer} options={["OPEN", "CLOSED"] as const} onChange={(next) => set((v) => ({ ...v, layout: { ...v.layout, details_drawer: next } }))} />
           <EnumField label="landing" value={draft.layout.landing} options={["LOOP_MAP", "LAST_SESSION"] as const} onChange={(next) => set((v) => ({ ...v, layout: { ...v.layout, landing: next } }))} />
         </DrawerSection>
         <DrawerSection title="chart view">
           <EnumField label="default range" value={draft.chart_view.default_range} options={["1D", "1W", "1M", "3M", "1Y", "ALL"] as const} onChange={(next) => set((v) => ({ ...v, chart_view: { ...v.chart_view, default_range: next } }))} />
           <EnumField label="price scale" value={draft.chart_view.price_scale} options={["LINEAR", "LOG"] as const} onChange={(next) => set((v) => ({ ...v, chart_view: { ...v.chart_view, price_scale: next } }))} />
-          <EnumField label="volume pane" value={draft.chart_view.volume_pane} options={["SHOWN", "HIDDEN"] as const} onChange={(next) => set((v) => ({ ...v, chart_view: { ...v.chart_view, volume_pane: next } }))} />
+          <EnumField label="volume pane" field="chart_view.volume_pane" saved={preferences.values.chart_view.volume_pane} value={draft.chart_view.volume_pane} options={["SHOWN", "HIDDEN"] as const} onChange={(next) => set((v) => ({ ...v, chart_view: { ...v.chart_view, volume_pane: next } }))} />
         </DrawerSection>
         <DrawerSection title="model profile">
           <div className="an-kv">
@@ -206,18 +225,23 @@ export function PreferencesDialog({ onClose }: { onClose: () => void }) {
               }}
             />
           ))}
+          <span className="mono an-note" data-budget-use>
+            analysis_cpu_ms, analysis_wall_ms and analysis_max_bars pre-fill the Analyze forms on 01 and 02 · batch_max_nodes is a note on the 04 batch composer · an analysis the agent asks for keeps the server's default
+          </span>
         </DrawerSection>
         <DrawerSection title="display">
-          <EnumField label="theme" value={draft.display.theme} options={["SYSTEM", "LIGHT", "DARK"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, theme: next } }))} />
-          <EnumField label="density" value={draft.display.density} options={["COMFORTABLE", "COMPACT"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, density: next } }))} />
-          <EnumField label="time zone" value={draft.display.time_zone} options={["UTC", "LOCAL"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, time_zone: next } }))} />
+          <EnumField label="theme" field="display.theme" saved={preferences.values.display.theme} value={draft.display.theme} options={["SYSTEM", "LIGHT", "DARK"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, theme: next } }))} />
+          <EnumField label="density" field="display.density" saved={preferences.values.display.density} value={draft.display.density} options={["COMFORTABLE", "COMPACT"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, density: next } }))} />
+          <EnumField label="time zone" field="display.time_zone" saved={preferences.values.display.time_zone} value={draft.display.time_zone} options={["UTC", "LOCAL"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, time_zone: next } }))} />
           <EnumField label="language" value={draft.display.language} options={["en"] as const} onChange={(next) => set((v) => ({ ...v, display: { ...v.display, language: next } }))} />
         </DrawerSection>
         <DrawerSection title="applied in this version">
-          <span className="mono an-note">chart view price scale and default range · landing · context panel · model profile as a provider-switch pre-fill</span>
+          <span className="mono an-note" data-preferences-applied>
+            chart view price scale and default range · landing · context panel · model profile as a provider-switch pre-fill · analysis budget as a form pre-fill · batch nodes as a note · language en, the only one
+          </span>
           {NOT_APPLIED_FIELDS.map((field) => (
             <span key={field} className="mono an-note" data-not-applied>
-              saved, not applied · {field}
+              not honoured in this version · {field}
             </span>
           ))}
         </DrawerSection>

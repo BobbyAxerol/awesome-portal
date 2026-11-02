@@ -14,7 +14,7 @@
  * creates it).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { newClientKey } from "../api/aiNativeClient";
 import { analysisApi } from "../api/analysisClient";
@@ -22,6 +22,7 @@ import { toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { AiNativeAnalysis } from "../api/types";
 import { OpenFocusButton } from "../shell/LibraryDialog";
 import { buildSpec, EMPTY_FORM, formulaHelp } from "../state/writeIndicator";
+import { AnalysisBudgetRow, useAnalysisBudget } from "./AnalysisBudget"; // S12-P30B (QF-BE-12)
 
 export const FORMULA_NO_SESSION = "send a first message · an analysis belongs to a session";
 export const FORMULA_DOES = "POST analyses · FORMULA · no alpha and no market data needed · one job per click · read the result on 02 Write";
@@ -39,6 +40,7 @@ export function FormulaAnalyzeForm({ sessionId, draft, onClose, announce }: { se
   const [created, setCreated] = useState<AiNativeAnalysis | null>(null);
   /* One key per exact input: a retry of the same input reuses it, an edit starts a new one. */
   const [key, setKey] = useState(newClientKey);
+  const budget = useAnalysisBudget(useCallback(() => setKey(newClientKey()), []));
   const formRef = useRef<HTMLFormElement | null>(null);
   useEffect(() => {
     formRef.current?.querySelector<HTMLElement>("input")?.focus();
@@ -54,7 +56,12 @@ export function FormulaAnalyzeForm({ sessionId, draft, onClose, announce }: { se
       setBlocked(FORMULA_NO_SESSION);
       return;
     }
-    const built = buildSpec({ ...EMPTY_FORM, kind: "FORMULA", question, expression, outputName }, null, null);
+    const chosen = budget.choice(false);
+    if (chosen.kind === "blocked") {
+      setBlocked(chosen.reason);
+      return;
+    }
+    const built = buildSpec({ ...EMPTY_FORM, kind: "FORMULA", question, expression, outputName }, null, null, chosen.budget);
     if (built.kind === "blocked") {
       setBlocked(built.reason);
       return;
@@ -101,6 +108,7 @@ export function FormulaAnalyzeForm({ sessionId, draft, onClose, announce }: { se
       <span className="mono an-note" data-formula-help>
         {HELP.inputs} · {HELP.functions}
       </span>
+      <AnalysisBudgetRow budget={budget} scansWhole={false} />
       <button type="submit" className="an-btn primary" disabled={pending} aria-busy={pending || undefined} title={FORMULA_DOES}>
         Run formula
       </button>

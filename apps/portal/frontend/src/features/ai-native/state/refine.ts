@@ -44,6 +44,7 @@ import type {
   AiNativeValidationLatest, // S11-B1
 } from "../api/types";
 import type { ChipTone } from "./axes";
+import { reasonKindOf, type DisabledKind } from "./disabledReason"; // S12-P30A
 import { digestHead, lineSpanText, lockedByRegistration } from "./drafts";
 import { pollDelay } from "./writeIndicator";
 
@@ -367,11 +368,11 @@ export function gateLine(input: {
   const counts = gateCounts(receipt.gates);
   if (!receipt.all_pass) return { text: `${receipt.gate_receipt_id} · ${dr} · ${counts} · all_pass false`, tone: "fail" };
   const heuristic = receipt.gates.find((gate) => HEURISTIC[gate.name]);
-  const expiry = validation.expired ? `expired ${utcTime(receipt.expires_at_utc_ms)}` : `expires ${utcTime(receipt.expires_at_utc_ms)}`;
-  return {
-    text: `${receipt.gate_receipt_id} · ${dr} bytes ${digest8(validation.source_digest)} · ${counts} · all_pass true · ${expiry}${heuristic ? ` · gate ${heuristic.n} heuristic` : ""}`,
-    tone: validation.expired ? "plain" : "ok",
-  };
+  const bytes = `${receipt.gate_receipt_id} · ${dr} bytes ${digest8(validation.source_digest)}`;
+  const heuristicNote = heuristic ? ` · gate ${heuristic.n} heuristic` : "";
+  /* S12-P30A (S12-P13): an expired receipt leads with expired; the counts read as what the check was, not as a pass that still holds. */
+  if (validation.expired) return { text: `${bytes} · expired ${utcTime(receipt.expires_at_utc_ms)} · was ${counts} · all_pass true${heuristicNote}`, tone: "plain" };
+  return { text: `${bytes} · ${counts} · all_pass true · expires ${utcTime(receipt.expires_at_utc_ms)}${heuristicNote}`, tone: "ok" };
 }
 
 /* --------------------------------------------------------------- Problems */
@@ -566,11 +567,26 @@ export function ctaModel(input: {
   }
 }
 
+/**
+ * S12-P30A (S12-P13): the kind of the header CTA's reason (A2 §2.1): a source
+ * that is missing or empty, the server's typed refusal, a switched-off surface,
+ * else a state of this screen the reader can reach (a check in flight, the card
+ * to confirm in).
+ */
+export function ctaReasonKind(reason: string | null, input: { flagOff: boolean; server: readonly { reason: string | null; code: string | null }[] }): DisabledKind {
+  if (input.flagOff) return "NOT_ENABLED";
+  if (reason === NO_SOURCE_REASON || reason === EMPTY_SOURCE_REASON) return "SOURCE_INVALID";
+  if (reason === PREPARE_REASON) return "NOT_ENABLED";
+  const refused = input.server.find((item) => item.reason !== null && item.reason === reason);
+  return refused ? reasonKindOf(refused.code) : "PRECONDITION";
+}
+
 /* -------------------------------------------------------- activity chip */
 
 export function headerChip(view: RefineView, reviewOpen: boolean): { label: string; tone: ChipTone; title: string } {
   if (view === "registered") return { label: "registered", tone: "green", title: "last Activity row · registered · the receipt names the version" };
-  if (reviewOpen) return { label: "awaiting approval", tone: "gold", title: "last Activity row · Register DRAFT · registration scope" };
+  /* S12-P30A (walk-through #11): the label is the hi-fi's closed chip word; the title says it waits for the reader, nobody else. */
+  if (reviewOpen) return { label: "awaiting approval", tone: "gold", title: "last Activity row · your own confirmation · Register DRAFT · registration scope" };
   if (view === "checking") return { label: "validating source", tone: "teal", title: "last Activity row · parse + gates on the exact bytes" };
   if (view === "problems") return { label: "blocked by contract", tone: "red", title: "last Activity row · the receipt names the failing gate" };
   if (view === "recover") return { label: "context stale", tone: "gold", title: "last Activity row · source changed since the last check" };
