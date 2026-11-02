@@ -213,6 +213,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `phase-reports/S12_P23.md` | P23/P24 (DX-404…409): the kit gaps of QF-GW-38 on the cell, F45, F46, F49, 194 / 236 real PASS, closing run on `85f2ef50` |
 | `phase-reports/S12_P25.md` | P25/P27 (DX-410…413): the last gaps of QF-GW-38 on the cell, F52, 194 / 236 real PASS, closing run on `d589c47b` |
 | `phase-reports/S12_P28.md` | P28 (DX-415…418): AI Native Loop as its own sidebar entry, the links to QuantBT, the requests that close them, 195 / 236 real PASS, closing run on `42a02433` |
+| `phase-reports/S12_P29.md` | P29 (DX-419…426): links from Research into AI Native, Send after a receipt, the last wording, 197 / 236 real PASS, closing run on `f4f7414c` |
 | `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b in the A2 §5.2 form (QE-T107) |
 | `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16), the A2 Pass line per journey, findings F1–F12, fault matrix, walk-through |
 

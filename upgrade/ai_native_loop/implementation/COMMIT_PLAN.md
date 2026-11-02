@@ -399,8 +399,18 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-106 | `42a024332ceb0d8a63c9d74e39c42590ff5e09e5` | `test(ai-native): S12-P28 — real specs for the sidebar split, the kit's last stored reads` |
 | S12-107 | `f807bedd4fb6fa07c2535acae9a79cd7075d68fa` | `test(ai-native): S12-P28 — three spec corrections from the closing run on 42a02433` (DX-418) |
 | S12-108 | `6f5884c0f23949e4bcabd216953e53939fd1672c` | `test(ai-native): S12-P28 — S06 reads what the model received` (DX-418) |
-| S12-109 | this commit (P28 docs) | `docs(ai-native): S12-P28 registers re-graded on the 42a02433 receipts (DX-415…418)` |
+| S12-109 | `14460945` | `docs(ai-native): S12-P28 registers re-graded on the 42a02433 receipts (DX-415…418)` |
+| S12-110 | `cf9193d4` | `fix(ai-native): S12-P29 — approval states read true on the snapshot; lexical search matches id parts` (DX-423, DX-424) |
+| S12-111 | `2de60b15` | `feat(ai-native): S12-P29 — links from QuantBT into AI Native, bounded read after a receipt` (DX-419…422, DX-425) |
+| S12-112 | `14029521` | `test(ai-native): S12-P29 — real specs for the reverse links, modelled events and navigation rows` |
+| S12-113 | `5888149e` | `fix(ai-native): S12-P29 — a cold view reads no snapshot; the adapter's lexical query` (DX-421) |
+| S12-114 | `743e5b50` | `test(ai-native): S12-P29 — closing evidence the independent grade asked for` |
+| S12-115 | `49ca7309` | `fix(ai-native): S12-P29 — Send waits past a read replaced twice` (DX-421) |
+| S12-116 | `f4f7414c81c12a1ba889a336fc2509d03c01dd93` | `test(ai-native): S12-P29 — the lexical spec waits for the task's end` |
+| S12-117 | `d1feea4272ecd5282977970d1066783133b04eb6` | `test(ai-native): S12-P29 — two spec corrections from the closing run on f4f7414c` (DX-426) |
+| S12-118 | `37341e72aa9e237c52179490359508c974b4e03b` | `test(ai-native): S12-P29 — the modelled census pages through the run list` (DX-426) |
+| S12-119 | this commit (P29 docs) | `docs(ai-native): S12-P29 registers re-graded on the f4f7414c receipts (DX-419…426)` |
 
-Code head of the tested cell: `42a024332ceb0d8a63c9d74e39c42590ff5e09e5` (S12-106). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-107 and S12-108 change three specs, rerun on the same images, and S12-109 is documentation.
+Code head of the tested cell: `f4f7414c81c12a1ba889a336fc2509d03c01dd93` (S12-116). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-117 and S12-118 change three specs, rerun on the same images, and S12-119 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
