@@ -117,6 +117,7 @@ test("QE-P30e-01-analyses: 01 lists the session's analyses and opens 02; a scrip
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
+  const extra: ReturnType<typeof observe>[] = [];
   const assertions: string[] = [];
   const message = `QE-P30e ${NONCE}: a formula from 01.`;
 
@@ -153,7 +154,7 @@ test("QE-P30e-01-analyses: 01 lists the session's analyses and opens 02; a scrip
   /* One GET on opening 01: a new document, the session settled, nothing else moving. */
   await settled(context, sessionId);
   const fresh = await context.newPage();
-  observe(fresh);
+  extra.push(observe(fresh));
   const listReads: string[] = [];
   fresh.on("request", (request) => { const url = new URL(request.url()); if (request.method() === "GET" && url.pathname === `${API}/analyses` && url.searchParams.get("session_id") === sessionId) listReads.push(new Date().toISOString()); });
   await fresh.goto(`${ROOT}/s/${sessionId}`);
@@ -178,7 +179,7 @@ test("QE-P30e-01-analyses: 01 lists the session's analyses and opens 02; a scrip
 
   writeReceipt({
     test_id: "QE-P30e-01-analyses", mapped_requirement_ids: ["QF-01-09"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
-    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...extra.flatMap((more) => more.entries)],
     persistence_assertion_refs: ["a new document on 01 reads the row from the server", `GET analyses?session_id=${sessionId}`],
     expected_source_refs: ["GET analyses?session_id=", "GET analyses/{id}", "GET activity (runtime_label)"],
     limitation: "a refused list (`analyses · not read`), a page the server cuts and flag off drawing nothing are unit only; one GET is counted for one open, on a settled session: a turn in flight moves the revision and may read again, by design; a real provider's turn having no note cannot be shown on this cell (no provider)",
@@ -217,6 +218,7 @@ test("QE-P30e-dock-reading: 02 and 03 read their own state while a snapshot or a
   const context = await signedIn(browser, "cell-admin");
   const setup = await context.newPage();
   const network = observe(setup);
+  const extra: ReturnType<typeof observe>[] = [];
   const assertions: string[] = [];
   const withDraft = await firstSend(setup, context, `QE-P30e ${NONCE}: a session with a draft.`, "write", true);
   const { draftId } = await draftOf(context, withDraft, "reading");
@@ -229,7 +231,7 @@ test("QE-P30e-dock-reading: 02 and 03 read their own state while a snapshot or a
   for (const [screen, path] of [["03", "refine"], ["02", "write"]] as const) {
     /* A session with a draft: never `no source`. */
     const page = await context.newPage();
-    observe(page);
+    extra.push(observe(page));
     await record(page, TOOLBAR);
     await delay(page, LATENCY_MS);
     await page.goto(`${ROOT}/${path}/${withDraft}`);
@@ -255,7 +257,7 @@ test("QE-P30e-dock-reading: 02 and 03 read their own state while a snapshot or a
 
     /* A session with no draft: `no source` only after the snapshot said so. */
     const empty = await context.newPage();
-    observe(empty);
+    extra.push(observe(empty));
     await record(empty, TOOLBAR);
     await delay(empty, LATENCY_MS);
     await empty.goto(`${ROOT}/${path}/${noDraft}`);
@@ -272,7 +274,7 @@ test("QE-P30e-dock-reading: 02 and 03 read their own state while a snapshot or a
 
   writeReceipt({
     test_id: "QE-P30e-dock-reading", mapped_requirement_ids: [], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
-    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...extra.flatMap((more) => more.entries)],
     persistence_assertion_refs: ["GET sessions/{id}/snapshot axes.draft of both sessions", "each screen opened as a new document"],
     expected_source_refs: ["GET sessions/{id}/snapshot", "the page's own resource timings of the snapshot and draft reads"],
     limitation: `the states are real but stretched: each answer is delayed ${LATENCY_MS} ms by Network.emulateNetworkConditions, so this shows the order of states, not how long a person sees them; a state shorter than one DOM mutation is not recorded; the 03 header CTA's reason shares the words and is not compared separately; the snapshot-refused branch is not driven`,
@@ -284,6 +286,7 @@ test("QE-P30e-draft-read-failed: a draft read that fails keeps its own state on 
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
+  const extra: ReturnType<typeof observe>[] = [];
   const assertions: string[] = [];
 
   /* This session's own draft, the one request failed in the browser. The server has no route that refuses it on this cell. */
@@ -291,7 +294,7 @@ test("QE-P30e-draft-read-failed: a draft read that fails keeps its own state on 
   const { draftId } = await draftOf(context, mine, "failing");
   for (const [screen, path] of [["03", "refine"], ["02", "write"]] as const) {
     const failing = await context.newPage();
-    observe(failing);
+    extra.push(observe(failing));
     const cdp = await failing.context().newCDPSession(failing);
     await block(cdp, [`*/ai-native/drafts/${draftId}`, `*/ai-native/drafts/${draftId}?*`]);
     await failing.goto(`${ROOT}/${path}/${mine}`);
@@ -310,7 +313,7 @@ test("QE-P30e-draft-read-failed: a draft read that fails keeps its own state on 
 
   writeReceipt({
     test_id: "QE-P30e-draft-read-failed", mapped_requirement_ids: [], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
-    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...extra.flatMap((more) => more.entries)],
     persistence_assertion_refs: [`GET sessions/{id}/snapshot of ${mine} names the draft whose read failed`],
     expected_source_refs: ["GET sessions/{id}/snapshot"],
     limitation: "The failing read is Network.setBlockedURLs, a labelled browser-side fault, not a server answer: `every request reaches the BFF` does not hold for that one request. A server refusal of a draft read on these screens (NOT_PERMITTED, a 503) is unit only: no screen names a draft this person cannot read, and DX-P30E-2 refused writing one into history",
@@ -322,6 +325,7 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
   const context = await signedIn(browser, "cell-admin");
   const setup = await context.newPage();
   const network = observe(setup);
+  const extra: ReturnType<typeof observe>[] = [];
   const assertions: string[] = [];
   const h = await headers(context);
   const create = async (data: Record<string, unknown>) => {
@@ -348,7 +352,7 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
 
   /* Reading: the answers delayed, the row's states recorded. */
   const slow = await context.newPage();
-  observe(slow);
+  extra.push(observe(slow));
   const rowCell = `[data-resume] tr[data-session='${pinnedRow}']`;
   await record(slow, rowCell);
   /* The module's chunks load first, undelayed: only the session reads are stretched. */
@@ -370,7 +374,7 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
 
   /* None, and what the rows cost. */
   const page = await context.newPage();
-  observe(page);
+  extra.push(observe(page));
   const reads: { kind: string; session: string }[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -397,7 +401,7 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
 
   /* Refused: the list read fails in the browser; the row keeps its snapshot rows and never says none. The server's refusal, with the analysis flag off, is qe-p30e-analysis-off. */
   const failing = await context.newPage();
-  observe(failing);
+  extra.push(observe(failing));
   const cdp = await failing.context().newCDPSession(failing);
   await block(cdp, [`*${API}/analyses?*`]);
   await failing.goto(ROOT);
@@ -416,7 +420,7 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
 
   writeReceipt({
     test_id: "QE-P30e-resume-states", mapped_requirement_ids: ["QF-00-05"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
-    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...extra.flatMap((more) => more.entries)],
     persistence_assertion_refs: ["each state read on a new document", `GET analyses?session_id=${untitled}`],
     expected_source_refs: ["GET sessions", "GET analyses?session_id=", "GET sessions/{id}/snapshot"],
     limitation: `refused is a browser-side failure of one request (Network.setBlockedURLs), not a server refusal: \`every request reaches the BFF\` does not hold for it; the server's own refusal of the analyses list is QE-P30e-analysis-off, and a server refusal of the snapshot read is unit only. Reading is stretched by ${LATENCY_MS} ms. The read count is one open on a settled list; the re-read on a newer revision and its first-paint \`reading\` flicker (DX-P30A-5) are not measured`,

@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
-import { observe, signedIn, writeReceipt } from "./cell";
+import { ROOT, observe, signedIn, writeReceipt } from "./cell";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..");
 const CELL_SH = join(REPO, "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
@@ -121,8 +121,58 @@ test("QE-P30d-rag-runtime: field counts of the agent's real tool results against
     actors: [], actor_roles: [], provider_mode: "TEST_ADAPTER", assertions: lines, network: [], canonical_run_refs: [],
     persistence_assertion_refs: ["read-only SQL: ai_native.checkpoints TOOL_RESULT, ai_native.events tool.call.completed, ai_native.exposure_events, ai_native.lexical_*"],
     expected_source_refs: ["quantbt_rag_field_manifest.json (schema_path, reader_operation)", "packages/contracts/ai-native/evals/rag-coverage.v1.json (tool_operations, retrieval.per_group)"],
-    limitation: "one reading of what the specs on this cell happened to ask, so a low count can mean no call asked for it and a zero tool had no successful call; a stored result is what the model was handed, capped and trimmed by its reader, not the whole upstream answer; an empty array or null hides the paths under it; object keys that are data count as extra; no quality of retrieval or of an answer is measured",
+    limitation: "one reading of what the specs on this cell happened to ask, so a low count can mean no call asked for it; a tool with 0 manifest paths counts nothing whatever it returned (research.read_alpha maps to no reader operation of the manifest), and another zero tool had no successful call; a stored result is what the model was handed, capped and trimmed by its reader, not the whole upstream answer; an empty array or null hides the paths under it; object keys that are data count as extra; no quality of retrieval or of an answer is measured",
   });
+});
+
+test("QE-P30d-ops-delta: one turn moves the ops counts by what the cell stored for that turn", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  type Metrics = { measures: { measure: string; count: number | null }[]; series: { measure: string; labels: Record<string, string>; count: number }[] };
+  const read = async (): Promise<Metrics> => {
+    const response = await page.request.get(METRICS);
+    expect(response.status()).toBe(200);
+    network.entries.push({ method: "GET", path: METRICS, status: response.status(), requestId: response.headers()["x-request-id"] ?? null, at: new Date().toISOString() });
+    return (await response.json()).metrics as Metrics;
+  };
+  const count = (metrics: Metrics, measure: string) => metrics.measures.find((row) => row.measure === measure)?.count ?? 0;
+  const before = await read();
+
+  await page.goto(`${ROOT}/start`);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled({ timeout: 120_000 });
+  await page.getByRole("textbox", { name: "Message" }).fill("scenario:read_context");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
+  const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  const stored = async () => {
+    const response = await page.request.get(`/api/v1/quantbt/ai-native/sessions/${sessionId}/activity?after_seq=0&limit=200`);
+    expect(response.status()).toBe(200);
+    return ((await response.json()).items as { type: string; payload: { terminal_reason?: string } }[]);
+  };
+  await expect.poll(async () => (await stored()).filter((event) => event.type === "turn.completed").some((event) => !/^AWAITING_/.test(event.payload.terminal_reason ?? "")), { timeout: 180_000, intervals: [1_000] }).toBe(true);
+  const events = await stored();
+  const tools = events.filter((event) => event.type === "tool.call.completed").length;
+  const steps = events.filter((event) => event.type === "turn.completed").length;
+  expect(tools, "the scenario called a tool").toBeGreaterThan(0);
+  /* The model step and the tool are observed as they end; the registry may lag the stored row by a moment. */
+  await expect.poll(async () => count(await read(), "tool_latency_ms") - count(before, "tool_latency_ms"), { timeout: 30_000, intervals: [500] }).toBe(tools);
+  await expect.poll(async () => count(await read(), "model_latency_ms") - count(before, "model_latency_ms"), { timeout: 30_000, intervals: [500] }).toBe(steps);
+  const after = await read();
+  const lines: string[] = [];
+  for (const [measure, expected, what] of [["queue_wait_ms", 1, "one turn sent"], ["ttft_ms", 1, "one turn sent"], ["tool_latency_ms", tools, `${tools} tool.call.completed events stored`], ["model_latency_ms", steps, `${steps} turn.completed events stored`]] as const) {
+    expect(count(after, measure) - count(before, measure), measure).toBe(expected);
+    lines.push(`${measure}: ${count(before, measure)} → ${count(after, measure)}, delta ${expected} = ${what}`);
+  }
+  console.log(lines.join("\n"));
+  writeReceipt({
+    test_id: "QE-P30d-ops-delta", mapped_requirement_ids: ["QE-T103", "QF-BE-01"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions: lines, network: network.entries, canonical_run_refs: [],
+    persistence_assertion_refs: ["GET activity of the session: tool.call.completed and turn.completed events"],
+    expected_source_refs: ["GET /ai-native/ops/metrics before and after", "GET activity"],
+    limitation: "one turn with the scripted adapter on an otherwise idle cell; the other measures need a preview, an analysis or a review and are not moved here; the database write counters are not compared; retention, log ACL and readiness are other rows of QE-T103",
+  });
+  await context.close();
 });
 
 test("QE-P30d-ops-read: every measure of GET ops/metrics as the Portal ADMIN, with what control-api's start limits it to", async ({ browser }) => {

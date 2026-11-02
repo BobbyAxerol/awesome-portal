@@ -88,9 +88,9 @@ async function pin(context: BrowserContext, sessionId: string, refs: { ref_kind:
 }
 
 /** Setup (not under test): one version of `ALPHA`, or of the alpha named, through the four authoring routes. */
-async function register(context: BrowserContext, sessionId: string, version: string): Promise<Registered> {
+async function register(context: BrowserContext, sessionId: string, version: string, alpha: string = ALPHA): Promise<Registered> {
   const h = await headers(context);
-  const key = `p30e-src-${NONCE}-${version}`;
+  const key = `p30e-src-${NONCE}-${alpha}-${version}`;
   const made = await (await context.request.post(`${API}/drafts`, { headers: h, data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: `${key}-draft` } })).json();
   const saved = await (await context.request.post(`${API}/drafts/${made.draft_id}/revisions`, { headers: h,
     data: { expected_head_revision_id: made.head.revision_id, source_text: unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${version}"`).replace('"""Minimal valid imported alpha', `"""QE-P30e ${NONCE} ${version} · minimal valid imported alpha`), idempotency_key: `${key}-save` } })).json();
@@ -98,7 +98,7 @@ async function register(context: BrowserContext, sessionId: string, version: str
     data: { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: `${key}-check` } })).json();
   expect(validation.outcome, JSON.stringify(validation).slice(0, 300)).toBe("PASS");
   const registration = await context.request.post(`${API}/authoring/registrations`, { headers: h,
-    data: { validation_id: validation.validation_id, acknowledged_source_digest: validation.source_digest, alpha_id: ALPHA, idempotency_key: `${key}-reg` } });
+    data: { validation_id: validation.validation_id, acknowledged_source_digest: validation.source_digest, alpha_id: alpha, idempotency_key: `${key}-reg` } });
   expect(registration.status(), await registration.text()).toBeLessThan(300);
   return { draftId: made.draft_id, revisionId: saved.revision.revision_id, digest: saved.revision.source_digest, alphaVersionId: (await registration.json()).alpha_version_id };
 }
@@ -183,6 +183,17 @@ test("QE-P30e-alpha-source: a registered version's bytes reach the model only th
   expect(handedLines.length).toBeGreaterThan(10);
   expect(handedLines).toEqual(personLines.slice(0, handedLines.length));
   expect(hash, "the person's bytes hash to the registry digest").toBe(row.source_digest);
+  /* The only way in: whatever `read_alpha` handed, on either turn, holds no line of the source, before or after the draft was pinned. */
+  const secondBody = JSON.parse(second.alphaHanded!.result.output!.content) as AlphaBody;
+  expect((secondBody.draft_sources ?? []).map((source) => source.alpha_version_id).sort(), "the pointer stands once the draft is pinned").toEqual(listed.map((source) => source.alpha_version_id).sort());
+  const sourceLines = [...new Set(personLines.map((text) => text.trim()).filter((text) => text.length > 24))];
+  expect(sourceLines.length).toBeGreaterThan(5);
+  for (const content of [first.alphaHanded!.result.output!.content, second.alphaHanded!.result.output!.content]) {
+    for (const text of sourceLines) {
+      expect(content.includes(text) || content.includes(JSON.stringify(text).slice(1, -1)), `read_alpha handed a source line: ${text}`).toBe(false);
+    }
+  }
+  assertions.push(`read_alpha's stored results on both turns hold none of the ${sourceLines.length} source lines over 24 characters; draft_sources still names ${listed.length} versions after the pin`);
   assertions.push(`draft pinned: research.read_alpha ${line(second.alpha)}, draft.read ${line(second.read)}, trust UNTRUSTED_TOOL_OUTPUT; ${named.draft_id} / ${named.revision_id} of ${named.alpha_version_id}: handed digest ${bare(lines.source_digest).slice(0, 16)}… = GET /research/alphas source_digest = sha256 of the text the person reads; ${handedLines.length} of ${lines.line_count} lines equal the person's revision text`);
 
   await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("The source read is done.", { timeout: 60_000 });
@@ -213,6 +224,42 @@ test("QE-P30e-alpha-source: a registered version's bytes reach the model only th
     persistence_assertion_refs: [`after page.reload() both turns are drawn; GET activity of ${sessionId}: draft.read DENIED, then SUCCEEDED`, "TOOL_RESULT checkpoints (read-only SQL)"],
     expected_source_refs: ["GET /research/alphas (source_digest)", "GET drafts/{id}/revisions/{id}", "GET activity", "read-only SQL: ai_native.checkpoints TOOL_RESULT (the QE-P20B read)"],
     limitation: "versions registered through AI Native only: source text of a version registered outside stays open (R3, Bobby); the pins are API setup, the agent cannot pin a draft itself; a list cut at 12 and a failed registrations lookup need 13 versions or a fault and are unit only; only the first page of lines is compared when a revision outgrows one read; only the owner reads here, an outsider's refusal of read_alpha is QE-P20B and of a pinned foreign draft QE-P17 and QE-P13a-T070; 05's Source surface still shows SOURCE_TEXT_ABSENT and is not exercised; the model is the scripted adapter, so nothing shows a real model using the pointer",
+  });
+  await context.close();
+});
+
+test("QE-P30e-alpha-source-member: a USER's own alpha, registered here with no run, reads through the gateway as that person", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-researcher");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+  const workspace = workspaceOf("cell-researcher");
+  const alpha = `${ALPHA}-member`;
+
+  const sessionId = await openSession(page, context, `QE-P30e ${NONCE}: a member's own alpha.`);
+  const version = await register(context, sessionId, "1.0.0", alpha);
+  await pin(context, sessionId, [{ ref_kind: "ALPHA", ref: alpha }]);
+  await page.reload();
+  const runs = await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspace}`);
+  expect(runs.status()).toBe(200);
+  expect(await runs.text(), "the alpha has no run").not.toContain(alpha);
+  const registry = await getJson<{ entries: Row[] }>(context, `/api/v1/research/alphas?workspace_id=${workspace}&alpha_id=${encodeURIComponent(alpha)}`);
+  expect(registry.entries.map((row) => row.alpha_version_id)).toEqual([version.alphaVersionId]);
+  assertions.push(`setup (API, not under test): cell-researcher, a USER, registers ${version.alphaVersionId} of ${alpha} in their own workspace and pins the alpha; GET /quantbt/runs names no run of it`);
+
+  const { alpha: call, alphaHanded } = await turn(page, context, sessionId);
+  expect(call?.outcome, JSON.stringify(call).slice(0, 300)).toBe("SUCCEEDED");
+  const body = JSON.parse(alphaHanded!.result.output!.content) as AlphaBody;
+  expect((body.registry_entries ?? []).map(({ alpha_version_id, source_digest }) => ({ alpha_version_id, source_digest }))).toEqual(registry.entries.map(({ alpha_version_id, source_digest }) => ({ alpha_version_id, source_digest })));
+  expect((body.draft_sources ?? []).map((row) => row.alpha_version_id)).toEqual([version.alphaVersionId]);
+  assertions.push(`research.read_alpha ${line(call)} for the USER: the row handed the model equals the person's GET /research/alphas on version and digest, and draft_sources names it; no ADMIN in this turn`);
+
+  writeReceipt({
+    test_id: "QE-P30e-alpha-source-member", mapped_requirement_ids: ["F20", "BR-20", "QF-GW-03"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    actors: ["cell-researcher"], actor_roles: ["USER"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
+    persistence_assertion_refs: ["TOOL_RESULT checkpoint (read-only SQL)", "GET /research/alphas after the registration"],
+    expected_source_refs: ["GET /research/alphas (entries)", "GET /quantbt/runs (no run of the alpha)"],
+    limitation: "one version in the person's own workspace; a USER who is a member of another workspace reads it only through a session bound to their own (DX-433); the Run Library half of F20 is a Research read model",
   });
   await context.close();
 });

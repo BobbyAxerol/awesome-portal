@@ -270,14 +270,22 @@ test("QE-P18-loop-map: each entry of 00 does what it says from the server's own 
   await other.goto(ROOT);
   await expect(other.locator(`[data-resume] tr[data-session='${sessionId}'] [data-resume-view]`)).toHaveAttribute("data-resume-view", "new", { timeout: 60_000 });
   await other.close();
-  const carried = page.waitForRequest((request) => pathOf(request.url()) === `${API}/sessions/${sessionId}/snapshot` && new URL(request.url()).searchParams.get("view_context_id") === view, { timeout: 30_000 });
+  const carried = page.waitForResponse((response) => pathOf(response.url()) === `${API}/sessions/${sessionId}/snapshot` && new URL(response.url()).searchParams.get("view_context_id") === view, { timeout: 30_000 });
   const activity = (await getJson(context, `${API}/sessions/${sessionId}/activity?after_seq=0&limit=200`)).items as { sequence: number }[];
   const cursor = activity[activity.length - 1]!.sequence;
-  const streamed = page.waitForRequest((request) => pathOf(request.url()) === `${API}/sessions/${sessionId}/events` && new URL(request.url()).searchParams.get("after_seq") === String(cursor), { timeout: 30_000 });
+  const streamed = page.waitForResponse((response) => pathOf(response.url()) === `${API}/sessions/${sessionId}/events` && new URL(response.url()).searchParams.get("after_seq") === String(cursor), { timeout: 30_000 });
   await resume.click();
-  await carried;
-  await streamed;
+  expect((await carried).status(), "the resumed snapshot read answers").toBe(200);
+  expect((await streamed).status(), "the resumed stream opens").toBe(200);
   await page.waitForURL(new RegExp(`/s/${sessionId}$`), { timeout: 30_000 });
+  await expect(page.locator("[data-turn][data-role='USER']").filter({ hasText: `QE-P18 ${NONCE}: what does this run show?` })).toBeVisible({ timeout: 60_000 });
+  /* The stream is live past the cursor: a turn sent from the resumed page comes back through it, with no reload. */
+  const documentsBefore = network.entries.filter((entry) => entry.path === `${API}/sessions/${sessionId}/events`).length;
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled({ timeout: 60_000 });
+  await page.getByRole("textbox", { name: "Message" }).fill("scenario:general");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("I can discuss this without reading any data.", { timeout: 120_000 });
+  expect(network.entries.filter((entry) => entry.path === `${API}/sessions/${sessionId}/events`).length, "the same stream delivered the turn").toBe(documentsBefore);
   assertions.push(`Resume of ${sessionId}: the row carries this tab's view context ${view} and the snapshot read names it; the stream opens after_seq ${cursor}, the last sequence of GET activity; a second tab's row reads new`);
 
   writeReceipt({

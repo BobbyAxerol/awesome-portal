@@ -25,6 +25,14 @@ const headers = async (context: BrowserContext) => ({ Origin: ORIGIN, "x-portal-
 const psql = async (sql: string) =>
   (await promisify(execFile)("bash", [CELL_SH, "compose", "exec", "-T", "portal-postgres", "psql", "-U", "portal", "-d", "portal_control", "-v", "ON_ERROR_STOP=1", "-At", "-c", sql],
     { timeout: 120_000, maxBuffer: 1024 * 1024 })).stdout.trim();
+/** The formula analysis of `scenarios.ts`: needs no market data. */
+const FORMULA = {
+  question: "QE-P30e: a formula", kind: "FORMULA", definition_version: "formula.v1",
+  inputs: { binding_ref: null, cursor_from: null, max_bars: null, series: { a: ["1", "2", "3", "4", "5", "6"], b: ["0.5", "0.5", "1.5", "2", "2.5", "3"] }, scalars: { k: "2" } },
+  budget: { cpu_ms: 5000, wall_ms: 10000, memory_bytes: 536870912, output_bytes: 16777216 }, seed: 7, cutoff_utc_ms: null, labels_allowed: false,
+  parameters: { expression: "rolling_mean(a, 3) * k - b", output_name: "spread" },
+};
+const analysisBody = (session: string) => ({ session_id: session, spec: FORMULA, idempotency_key: `p30e-ws-analysis-${NONCE}` });
 const rowsIn = async (workspace: string) => Number(await psql(`SELECT count(*) FROM ai_native.sessions WHERE workspace_id = '${workspace}'`));
 const rowsWithTitle = async (title: string) => Number(await psql(`SELECT count(*) FROM ai_native.sessions WHERE title = '${title}'`));
 
@@ -81,12 +89,39 @@ test("QE-P30e-session-workspace: naming another workspace on sessions is the neu
   expect(reread.status()).toBe(200);
   assertions.push(`control: POST sessions naming the person's own workspace → ${own.status()}, session ${ownBody.session.session_id} in that workspace, one row, GET snapshot ${reread.status()}`);
 
+  /* What a session holds: the member of the workspace addresses it from their own Portal session, and reads nothing of it. */
+  const admin = await signedIn(browser, "cell-admin");
+  const adminHeaders = await headers(admin);
+  const adminSession = await admin.request.post(`${API}/sessions`, { headers: adminHeaders, data: { title: `QE-P30e ${NONCE} held`, mode: "ASK", idempotency_key: `p30e-ws-admin-${NONCE}` } });
+  expect(adminSession.status(), await adminSession.text()).toBeLessThan(300);
+  const held = (await adminSession.json()).session.session_id as string;
+  const draft = await admin.request.post(`${API}/drafts`, { headers: adminHeaders, data: { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: held, idempotency_key: `p30e-ws-draft-${NONCE}` } });
+  expect(draft.status(), await draft.text()).toBeLessThan(300);
+  const draftId = (await draft.json()).draft_id as string;
+  const analysis = await admin.request.post(`${API}/analyses`, { headers: adminHeaders, data: analysisBody(held) });
+  expect(analysis.status(), await analysis.text()).toBe(202);
+  const analysisId = (await analysis.json()).analysis_id as string;
+  const addressed: string[] = [];
+  for (const path of [`${API}/sessions/${held}/snapshot`, `${API}/sessions/${held}/activity?after_seq=0&limit=1`, `${API}/analyses?session_id=${held}`, `${API}/analyses/${analysisId}`, `${API}/drafts/${draftId}`, `${API}/capsules/exports?session_id=${held}`]) {
+    const refused = await researcher.request.get(path);
+    log("GET", path.split("?")[0]!.replace(held, "{session}").replace(analysisId, "{analysis}").replace(draftId, "{draft}"), refused);
+    const text = await refused.text();
+    expect(refused.status(), `${path}: ${text.slice(0, 200)}`).toBe(404);
+    expect(text, "the answer names nothing of the workspace").not.toContain(adminWs);
+    addressed.push(`${path.split("?")[0]!.replace(API, "").replace(held, "{session}").replace(analysisId, "{analysis}").replace(draftId, "{draft}")} ${refused.status()} ${(JSON.parse(text) as { error: { code: string } }).error.code}`);
+  }
+  const controlRead = await admin.request.get(`${API}/analyses?session_id=${held}`);
+  log("GET", `${API}/analyses`, controlRead);
+  expect(controlRead.status()).toBe(200);
+  assertions.push(`cell-researcher, a member of the workspace of cell-admin's session ${held}: ${addressed.join("; ")}; cell-admin's own read of the same list answers ${controlRead.status()}`);
+  await admin.close();
+
   writeReceipt({
     test_id: "QE-P30e-session-workspace", mapped_requirement_ids: ["D5", "R19"], lane: "DOMAIN_API_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
-    actors: ["cell-researcher", "cell-outsider"], actor_roles: ["USER (member of the admin workspace)", "USER (non-member)"], provider_mode: "OFF", assertions, network,
+    actors: ["cell-researcher", "cell-outsider", "cell-admin"], actor_roles: ["USER (member of the admin workspace)", "USER (non-member)", "ADMIN (owner of the addressed session, setup and control)"], provider_mode: "OFF", assertions, network,
     persistence_assertion_refs: ["read-only SQL on ai_native.sessions before and after each POST", "GET snapshot of the control session"],
     expected_source_refs: ["read-only SQL: ai_native.sessions", "GET /quantbt/runs?workspace_id= (the membership Research honours)", "the POST and GET responses"],
-    limitation: "API only, no page: the screens never send workspace_id; POST and GET sessions are the two routes `boundWorkspaceId` guards, other session-addressed routes are not walked here; a shared-workspace AI Native is a product question (DX-P30C-1), this proves today's refusal and no more; these lines are not in qe-j09 because that spec writes SQL",
+    limitation: "API only, no page: the screens never send workspace_id; POST and GET sessions are the two routes `boundWorkspaceId` guards; six reads of what a session holds are walked, writes to it and the capsule import route are not; the analysis 404 copy for a real session is closed by reading the code, not by a receipt; a shared-workspace AI Native is a product question (DX-P30C-1), this proves today's refusal and no more; these lines are not in qe-j09 because that spec writes SQL",
   });
   await Promise.all([researcher.close(), outsider.close()]);
 });

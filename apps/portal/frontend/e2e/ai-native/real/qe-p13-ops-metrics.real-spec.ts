@@ -22,6 +22,8 @@ test("QE-P13-ops-metrics: ops metrics answer the Portal ADMIN only; everyone els
     const network = observe(page);
     const response = await page.request.get(URL);
     expect(response.status(), actor).toBe(200);
+    /* A `page.request` read fires no page event, so `observe` never sees it. */
+    entries.push({ method: "GET", path: URL, status: response.status(), requestId: response.headers()["x-request-id"] ?? null, at: new Date().toISOString() });
     const body = await response.json();
     if (actor === "cell-admin") {
       expect(body.access).toEqual({ state: "PERMITTED", reason_code: null });

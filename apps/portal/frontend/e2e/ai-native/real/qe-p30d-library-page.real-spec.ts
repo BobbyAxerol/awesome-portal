@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Request, type Response } from "@playwright/test";
 
 import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, writeReceipt } from "./cell";
 
@@ -98,6 +98,17 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
   const deadline = started + MINUTES * 60_000;
   let next = 0;
   const setupAt = Date.now();
+  /* F72: the page stays open on the session while the versions are made, so every write is an event on its stream. */
+  const snapshotPath = `${API}/sessions/${sessionId}/snapshot`;
+  const snapshotReads = { answered: 0, aborted: 0 };
+  const answered = (response: Response) => {
+    if (new URL(response.url()).pathname === snapshotPath && [200, 304].includes(response.status())) snapshotReads.answered += 1;
+  };
+  const aborted = (request: Request) => {
+    if (new URL(request.url()).pathname === snapshotPath) snapshotReads.aborted += 1;
+  };
+  page.on("response", answered);
+  page.on("requestfailed", aborted);
   await Promise.all(Array.from({ length: Math.min(parallel, need) }, async () => {
     while (next < need && Date.now() < deadline) {
       next += 1;
@@ -105,10 +116,17 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
     }
   }));
   const setupSeconds = Math.round((Date.now() - setupAt) / 1000);
+  page.off("response", answered);
+  page.off("requestfailed", aborted);
   const cost = Object.entries(spent).map(([step, values]) => `${step} median ${median(values)} ms max ${Math.max(...values)} ms`).join(" · ");
   const made = spent.register?.length ?? 0;
   assertions.push(`setup (API, not under test): ${startTotal} versions listed at the start, ${made} registered in ${setupSeconds} s at ${parallel} at once${made > 0 ? ` (${(setupSeconds / made).toFixed(2)} s per version; ${cost})` : ""}`);
   console.log(assertions[0]);
+  if (made >= 50) {
+    expect(snapshotReads.aborted, "a stream event never replaces the snapshot read in flight").toBeLessThanOrEqual(1);
+    expect(snapshotReads.answered, "the screen follows the burst: an answer at least every 2 s").toBeGreaterThanOrEqual(Math.floor(setupSeconds / 2));
+    assertions.push(`while those ${made} writes reached the open page as events: ${snapshotReads.answered} snapshot reads answered, ${snapshotReads.aborted} aborted (F72: 809 aborted and none answered before the fix)`);
+  } else assertions.push(`the burst was not driven: only ${made} versions were needed, so F72 is not read in this receipt`);
 
   /* The server's pages, read before the dialog. */
   const first = await registeredPage(context);
