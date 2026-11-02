@@ -146,7 +146,8 @@ test("QE-P19D-next-decisions: Deprioritize, Stop research here, Reject with its 
   const second = await note(page, "note-pause", "Stop research here", "PAUSE", `QE-P19D ${NONCE}: stop here for now.`);
   expect(second.decision).toBe("PAUSE");
   expect(second.state).toBe("PROPOSED");
-  await expect(page.locator("[data-note-done]")).toContainText(`decision ${second.record_id} · PAUSE · PROPOSED`, { timeout: 30_000 });
+  /* The visible note sits on the no-evidence card, which goes once the profile read shows the proposal; the status line stays (DX-438). */
+  await expect(page.locator("[data-live-region]:not([data-provider-live])")).toContainText(`decision ${second.record_id} · PAUSE · PROPOSED`, { timeout: 30_000 });
   /* What this view just did outranks the decision it rejected: the proposal gets its card at once, and keeps it after a reload. */
   const secondCard = page.locator(`[data-record='${second.record_id}'][data-next-card='decision']`);
   await expect(secondCard).toBeVisible({ timeout: 30_000 });
