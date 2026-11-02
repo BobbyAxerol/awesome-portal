@@ -64,7 +64,7 @@
     "ai-native/evals/diagnostic-retrieval.v1.json": "sha256:d2022d8122df20bdf3a8004f441c9690dcbd0e297c669539449dda1f3f82f71b",
     "ai-native/evals/pack-evals.v1.json": "sha256:58ab0ad81b29a0e5ae805ecb882315556241f3a17db11e10a349cc54d7e3d0ac",
     "ai-native/evals/packs-manifest.v1.json": "sha256:ed169635b8fc844f2b199e63b6b19a3cab9cd8a59399c74a1ceec066447fda0a",
-    "ai-native/evals/rag-coverage.v1.json": "sha256:7c288d54230b9cc744fcdc5242d3fcc756f77ff4c0ac8e2566adafcfca376d90",
+    "ai-native/evals/rag-coverage.v1.json": "sha256:cd095a52afff5270256d5376ec7099943c262150ad7efa9bc426f553ea9684c6",
     "ai-native/evals/review-rubric.v1.json": "sha256:5ed247d7976c7cf67301c5ee6bd96983762cdcf4458d751a2e5f971e9af88fa1",
     "ai-native/experiments/samples/admitted-evidence-pending.json": "sha256:2e644633d046e93d01c50b86e5b186b05db146b327d90fd8cd245cad22537c7f",
     "ai-native/experiments/samples/approved-intent.json": "sha256:b05f872d32eb589063732377cbea9fe90c251d46aef605c12272819b0780bdd9",
