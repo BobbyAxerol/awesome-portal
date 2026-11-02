@@ -109,7 +109,7 @@ export function useSessionAnalyses(actor: string, workspaceKey: string, sessionI
 /**
  * S12-P30A (review 8, 11): reads again when a session's revision moves. Never on mount, and never for the revision
  * arriving after mount: that read is the mount's own, and a refetch would cancel and send it a second time.
- * S12-P31 (F73): a revision during a read is owed one read after it answers; replacing the read in flight left a burst on its old copy (F72's shape).
+ * S12-P31: a revision during a read is owed one read after it answers, as the snapshot does since F72. Hardening: no cell run has seen a revision land during a list read (F73, F75).
  */
 export function useRereadOnRevision(sessionId: string | null, revision: number | null, reread: () => unknown, fetching: boolean): void {
   const seen = useRef<{ sessionId: string | null; revision: number | null }>({ sessionId, revision });

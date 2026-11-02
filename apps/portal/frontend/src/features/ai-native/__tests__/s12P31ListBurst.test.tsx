@@ -1,6 +1,6 @@
 /**
- * S12-P31 (F73): each new revision replaced the analyses list read in flight, so a burst left the list on its old copy (`QE-P30d-library-next-page`:
- * 154 reads aborted in 22 s). A revision that arrives during a read is now owed one read after it. F71: 02's scope line follows the budget row.
+ * S12-P31: a revision that arrives during an analyses list read is owed one read after it, the hardening behind F73. The 154 "aborted" reads F73 named
+ * were answered 304s (F75), so no cell run has seen this case. F71: 02's scope line follows the budget row.
  */
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ function mounted(first: Props) {
   return { reread, rerender: view.rerender };
 }
 
-describe("S12-P31 F73: a revision during a read", () => {
+describe("S12-P31: a revision during a read", () => {
   it("reads nothing on mount, and reads again at once when no read is in flight", () => {
     const { reread, rerender } = mounted({ sessionId: "s", revision: 1, fetching: false });
     expect(reread).not.toHaveBeenCalled();
