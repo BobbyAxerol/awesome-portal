@@ -23,7 +23,7 @@ import { SessionAnalyses } from "../screens/SessionAnalyses";
 import { TurnMessage } from "../screens/StartResearch";
 import { nextStep, resumeRows, RESUME_ROW_READS, type ResumeFacts } from "../state/axes";
 import { sessionTitleOf } from "../state/conversation";
-import { DOCK_DRAFT_READING, DOCK_NO_SOURCE, DOCK_SESSION_WAIT } from "../state/drafts";
+import { DOCK_DRAFT_READING, DOCK_NO_SOURCE, DOCK_SESSION_WAIT, dockSourceWait } from "../state/drafts";
 import { useResumeRead } from "../state/resumeFacts";
 import type { ConversationTurn } from "../state/conversation";
 import { gateLine, headerChip } from "../state/refine";
@@ -700,5 +700,15 @@ describe("review 11 · one analyses read per open of 01", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(reads()).toBe(1);
+  });
+});
+
+describe("S12-P30E: a draft read that failed is typed by who failed", () => {
+  const wait = (error: unknown) => dockSourceWait({ draftId: "drf_1", draftHeld: false, sessionId: SID, snapshotHeld: true, draftRefusal: toAiNativeRefusal(error) });
+  it("a request that did not reach the server is the far side's, not a step the person can take", () => {
+    expect(wait(new TypeError("Failed to fetch"))).toEqual({ reason: "The request did not reach the server.", kind: "UPSTREAM" });
+  });
+  it("the server's own refusal stays not permitted", () => {
+    expect(wait(new PortalApiError("gone", 404, "AI_NATIVE_DRAFT_NOT_FOUND", null))?.kind).toBe("NOT_PERMITTED");
   });
 });

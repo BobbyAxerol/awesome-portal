@@ -90,7 +90,7 @@ export function dockSourceWait(input: { draftId: string | null; draftHeld: boole
     if (input.draftHeld) return null;
     if (input.draftRefusal === null) return { reason: DOCK_DRAFT_READING, kind: "PRECONDITION" };
     const { state, message } = input.draftRefusal;
-    return { reason: message, kind: state === "denied" ? "NOT_PERMITTED" : state === "unavailable" ? "UPSTREAM" : "PRECONDITION" };
+    return { reason: message, kind: state === "denied" ? "NOT_PERMITTED" : state === "unavailable" || state === "failed-retryable" ? "UPSTREAM" : "PRECONDITION" };
   }
   return input.sessionId !== null && !input.snapshotHeld ? { reason: DOCK_SESSION_WAIT, kind: "PRECONDITION" } : null;
 }
