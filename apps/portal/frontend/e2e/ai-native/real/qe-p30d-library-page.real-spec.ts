@@ -136,7 +136,7 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
     expect(snapshotReads.answered, "the screen follows the burst: an answer at least every 2 s").toBeGreaterThanOrEqual(Math.floor(setupSeconds / 2));
     expect(listReads.aborted, "a revision never replaces the analyses list read in flight").toBeLessThanOrEqual(1);
     /* The last event of the burst: with the stream quiet, the page's newest snapshot answer is the server's head. */
-    await expect.poll(async () => (await context.get(snapshotPath)).headers().etag === lastSnapshotEtag, { timeout: 20_000, message: "the page's last snapshot read carries the last event" }).toBe(true);
+    await expect.poll(async () => (await context.request.get(snapshotPath)).headers().etag === lastSnapshotEtag, { timeout: 20_000, message: "the page's last snapshot read carries the last event" }).toBe(true);
     assertions.push(`while those ${made} writes reached the open page as events: ${snapshotReads.answered} snapshot reads answered, ${snapshotReads.aborted} aborted (F72: 809 aborted and none answered before the fix); ${listReads.answered} analyses list reads answered, ${listReads.aborted} aborted (F73: 154 aborted before the fix); after the burst the page's newest snapshot answer carries the server's ETag, so the last event was read`);
   } else assertions.push(`the burst was not driven: only ${made} versions were needed, so F72 and F73 are not read in this receipt`);
   page.off("response", answered);
