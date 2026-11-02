@@ -41,6 +41,7 @@ This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md
 | C3 | New Run lists every registry page | DX-374 (S12-P14 closing run) | PLATFORM_DEFECT (Research frontend; a built-in alpha disappears from New Run once a workspace holds more than 200 registered versions) | Research frontend owner (Bobby or named) | QE-J01 / QE-P12-concurrent-manual / QE-P14-research-smoke on a cell whose registry passed one page (they PASS on a cell under one page) | 9c4d2dcd closing run: `qe-p12-concurrent-manual`, `qe-j01` OFF, smoke OFF FAIL; trace `GET /research/alphas` 200 entries, `next_cursor` set, no `delta-rsi-polynomial-alpha` | none in product; the cell is reset to fresh volumes for the closing run (`phase-reports/S12_P14.md`) |
 | C4 | Additive Evidence Hub fields without blanking the consumer | DX-375 (QE-T093, F27) | OPTIONAL_ENHANCEMENT (compatibility) | Research contract owner via codex | none now; a later additive Research release would blank AI Native's evidence reads until a rebuild | `QE-P15-additive` `e31e7b0ba59847fd` | fail closed: READ_UNAVAILABLE, typed; pacing keeps an unknown status's slot held |
 | C5 | A page that says a module failed | DX-391 (F30) | OPTIONAL_ENHANCEMENT (resilience) | Portal shell owner, Research frontend | none now; a person on a brief network change sees a blank page |
+| C6 | Field rows for `read_alpha` and `read_run_spec` | DX-441, F71 | OPTIONAL_ENHANCEMENT (coverage) | Research contract owner via codex | none now; runtime field counts of two groups | `RAG_COVERAGE_REPORT.md` §10.3 | the tools still answer, the counts read 0 and the report says why |
 
 Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and stays with thanhvuong until the actor-resolver decision; the formula.v1 function list (`S12_P7_P8.md` §6, optional, impact none) is a codex question, not a protected-producer request.
 
@@ -365,3 +366,13 @@ Backend request (Research contract, outside this branch's scope guard) — @code
 | Cause | `apps/portal/frontend/src` has no `ErrorBoundary` and no route `errorElement`; a static import that fails stops the entry script before React mounts |
 | Minimum change | a boundary around the routes of `app/PortalRoutes.tsx` for lazy chunks; a small inline fallback in `index.html` for the entry script. Both sit outside AI Native scope, so nothing was changed here |
 | Expected | the page says a module could not be loaded and offers a reload |
+
+## C6 · Research contract: field rows for `research.read_alpha` and `research.read_run_spec` (DX-441, F71)
+
+| Field | Content |
+|---|---|
+| Category · owner | OPTIONAL_ENHANCEMENT (coverage) · Research contract owner via codex |
+| Evidence | `RAG_COVERAGE_REPORT.md` §10.3: `research.read_alpha` 0 manifest paths, 127 returned; `research.read_run_spec` 11 manifest paths, 66 returned |
+| Cause | `quantbt_rag_field_manifest.json` holds only error rows and `$` for `researchAlphaRegistryListV1`, and no rows under `$.requested_spec.*`, because the published schema leaves them opaque |
+| Minimum change | publish the response fields of the alpha registry and the requested spec in the contract, then regenerate the manifest |
+| Expected | runtime field counts for `alpha_source_version` and `data_requested_spec` read what the tools return |

@@ -419,8 +419,17 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-126 | `3d130e7c` | `fix(ai-native): S12-P30 — a stream event no longer replaces the snapshot read` (DX-437, F72) |
 | S12-127 | `a203d82649713d42655eecf328ef4d327594dd28` | `test(ai-native): S12-P30 — the closing evidence the independent grade asked for` (F68) |
 | S12-128 | `5fa6f496fdfff2c6b42e128bbf30a37f5efb01e9` | `test(ai-native): S12-P30 — the decisions spec reads the status line that stays` (F74) |
-| S12-129 | this commit (P30 docs) | `docs(ai-native): S12-P30 registers re-graded on the a203d826 receipts (DX-427…438)` |
+| S12-129 | `2733b66f134397f528bc6b9c5fc7f62b08c5bfd0` | `docs(ai-native): S12-P30 registers re-graded on the a203d826 receipts (DX-427…438)` |
+| S12-130 | `bdf02173` | `fix(ai-native): S12-130 an analyses list read is not replaced by a burst (F73); 02 scope line follows the budget row (F71)` (F73 corrected by DX-439) |
+| S12-131 | `0d07db7e` | `test(ai-native): S12-131 two receipt records corrected (F71)` |
+| S12-132 | `02cf4128` | `test(ai-native): S12-132 the burst spec reads the analyses list and the last event (F72, F73)` |
+| S12-133 | `6f305579860456161c0745c9e6de17281622f01e` | `test(ai-native): S12-133 the burst spec reads the head through context.request` |
+| S12-134 | `61ba9a48` | `test(ai-native): S12-134 the burst spec counts a read as aborted only when it has no answer (F75)` |
+| S12-135 | `9b39bf31` | `test(ai-native): S12-135 the burst spec's assertion line parses` |
+| S12-136 | `9605f857` | `test(ai-native): S12-136 the burst spec compares the page's own snapshot read with the server's` |
+| S12-137 | `4d133dc8` | `docs(ai-native): S12-137 comments no longer state F73 as a defect` |
+| S12-138 | this commit (P31 docs) | `docs(ai-native): S12-P31 registers on the 6f305579 receipts (DX-439…442)` |
 
-Code head of the tested cell: `a203d82649713d42655eecf328ef4d327594dd28` (S12-127). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-128 changes one spec, rerun on the same images, and S12-129 is documentation.
+Code head of the tested cell: `6f305579860456161c0745c9e6de17281622f01e` (S12-133). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-134…136 change one spec, rerun on the same images, S12-137 changes comments only, and S12-138 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

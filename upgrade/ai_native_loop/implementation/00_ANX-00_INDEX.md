@@ -215,6 +215,7 @@ Decisions: DX-01…DX-138 plus the package rows. Gaps: BR-00…BR-62.
 | `phase-reports/S12_P28.md` | P28 (DX-415…418): AI Native Loop as its own sidebar entry, the links to QuantBT, the requests that close them, 195 / 236 real PASS, closing run on `42a02433` |
 | `phase-reports/S12_P29.md` | P29 (DX-419…426): links from Research into AI Native, Send after a receipt, the last wording, 197 / 236 real PASS, closing run on `f4f7414c` |
 | `phase-reports/S12_P30.md` | P30 (DX-427…438): agent readers as the session owner, budget defaults applied, walk-through, cell measures, the snapshot read under a burst, 198 / 236 real PASS, closing run on `a203d826` |
-| `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b in the A2 §5.2 form (QE-T107) |
+| `phase-reports/S12_P31.md` | P31 (DX-439…442): F73 re-read as a browser artefact (F75), F71 items, A 1.7, 198 / 236 real PASS, closing run on `6f305579` |
+| `UPSTREAM_REQUESTS_A2_5_2.md` | the open upstream requests R1–R7, F12, F10a / F10b, C1–C6 in the A2 §5.2 form (QE-T107) |
 | `REAL_BROWSER_E2E_REPORT.md` | running register of real-lane receipts (commit, images, sha256-16), the A2 Pass line per journey, findings F1–F12, fault matrix, walk-through |
 

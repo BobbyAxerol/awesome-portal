@@ -580,7 +580,7 @@ Kept as written at P1. The S12 cell (`CELL/README.md`, DX-319, DX-328) followed 
 | id | class | note |
 |---|---|---|
 | BR-10, BR-82, BR-88, BR-95, BR-96, BR-98, BR-99, BR-102, BR-103, BR-117, BR-118; F11-06, F15-16, F15-68; residual egress rule for a real profile (BR-97) | provider-native (§2.2 exclusion) | They stay with Bobby. They do not block manual, session, source, read, analysis or experiment actions (`NATIVE_PROVIDER_NOT_CONNECTED` rule) |
-| A 2.3 Draft PR URL, A 1.7 npx cache entry, optional A 6.3 / 4.2 / CA-18 | T housekeeping | thanhvuong; not gaps |
+| A 2.3 Draft PR URL, optional A 6.3 / 4.2 / CA-18 (A 1.7 done, S12-P31) | T housekeeping | thanhvuong; not gaps |
 
 ## Counts per category
 
