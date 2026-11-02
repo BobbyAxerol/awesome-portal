@@ -131,10 +131,21 @@ export interface AiNativeAuthoringTx {
   registrationByAlphaVersion(workspaceId: string, alphaVersionId: string): Promise<RegistrationRow | null>;
   /** S12-P19 (F20, DX-388): the first registration of this alpha in this workspace. */
   registrationOfAlpha(workspaceId: string, alphaId: string): Promise<RegistrationRow | null>;
+  /** S12-P30 (BR-11): this alpha's registrations in this workspace, newest first, at most `REGISTRATIONS_OF_ALPHA_LIMIT`, each with its stored revision's identity (no bytes). */
+  registrationsOfAlpha(workspaceId: string, alphaId: string): Promise<RegistrationSourceRow[]>;
 
   findCommandReceipt(workspaceId: string, idempotencyKey: string): Promise<AuthoringCommandReceiptRow | null>;
   insertCommandReceipt(row: AuthoringCommandReceiptRow): Promise<void>;
   insertAudit(row: AuditRow): Promise<void>;
+}
+
+/** S12-P30 (BR-11): the row cap of `registrationsOfAlpha`. */
+export const REGISTRATIONS_OF_ALPHA_LIMIT = 200;
+
+/** A registration with what its revision row holds; both null when that revision is gone. */
+export interface RegistrationSourceRow extends RegistrationRow {
+  revision_draft_id: string | null;
+  revision_source_digest: string | null;
 }
 
 export interface AiNativeAuthoringStore {
@@ -266,6 +277,13 @@ export class AiNativeAuthoringMemoryStore implements AiNativeAuthoringStore {
         clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.alpha_version_id === versionId) ?? null),
       registrationOfAlpha: async (workspaceId, alphaId) =>
         clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId) ?? null),
+      registrationsOfAlpha: async (workspaceId, alphaId) => {
+        const rows = byTime(s.registrations.filter((row) => row.workspace_id === workspaceId && row.alpha_id === alphaId)).slice(0, REGISTRATIONS_OF_ALPHA_LIMIT);
+        return clone(await Promise.all(rows.map(async (row) => {
+          const revision = await draftsTx.getRevision(row.revision_id);
+          return { ...row, revision_draft_id: revision?.draft_id ?? null, revision_source_digest: revision?.source_digest ?? null };
+        })));
+      },
       findCommandReceipt: (workspaceId, key) => atx.findCommandReceipt(workspaceId, key),
       insertCommandReceipt: async (row) => {
         try {

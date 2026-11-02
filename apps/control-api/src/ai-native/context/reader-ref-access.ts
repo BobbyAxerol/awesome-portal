@@ -6,11 +6,10 @@
  * in-process, scope-only readers the agent tools use: a RUN through the
  * `research.read_evidence` reader (`AI_NATIVE_EVIDENCE_READER`) or, when the
  * Hub does not answer it, through the Run Library reader with `ids`
- * (`research.list_runs`); an ALPHA through the alpha registry reader
- * (`AI_NATIVE_ALPHA_READER`) or, when the registry is not read in process
- * (BR-20) or lists no version of it, through the Run Library reader with an
- * `alpha` filter, or, with no run yet, through this workspace's own AI Native
- * registration of it (S12-P19, F20); a DRAFT through the drafts store, the read the drafts
+ * (`research.list_runs`); an ALPHA through this workspace's own AI Native
+ * registration of it (S12-P19, F20), the Run Library reader with an `alpha`
+ * filter, or the alpha registry reader (`AI_NATIVE_ALPHA_READER`; S12-P30, BR-20),
+ * cheapest first; a DRAFT through the drafts store, the read the drafts
  * service answers with (S12-P17, DX-369 a). Unknown, unreadable, another
  * workspace's, or not confirmable → denied, and every caller keeps its existing neutral answer
  * (404 `AI_NATIVE_NOT_READABLE` on a read, 422 `PROFILE_REF_NOT_RESOLVABLE`
@@ -21,8 +20,8 @@
  * (`refAccessFor`); off, `AdmitAllRefAccess` stays bound, so a flag-off
  * deployment behaves byte for byte as S8 (DX-271).
  *
- * What it never does: hold or fabricate a PortalUser (the readers are
- * scope-only), tell a denied ref from a missing one, read another workspace,
+ * What it never does: hold or fabricate a PortalUser (a reader that needs one
+ * re-reads it per call), tell a denied ref from a missing one, read another workspace,
  * write, retry, start a timer or an executor, or cache across calls.
  */
 
@@ -92,21 +91,24 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     return this.listed(scope, { ids: [runId], limit: 1 }, (item) => item.run_id === runId);
   }
 
-  /** A registry version of this alpha; otherwise a Run Library row of this alpha. */
+  /**
+   * S12-P30: any one of three confirms the alpha, so the order changes no answer, only the cost: one indexed row, then one Run Library row,
+   * and the registry page (a person read, up to 200 rows) only for what neither knows. A ref is judged per pin, and `research.read_alpha`
+   * judges before it reads, so with the registry first one call read it twice and 32 pins 32 times. Membership was re-checked by `deniedRefs`.
+   */
   private async alphaReadable(scope: Scope, alphaId: string): Promise<boolean> {
-    if (this.alphas) {
-      try {
-        const read = await this.alphas.read({ ...scope, alphaId, nowUtcMs: this.clock.now() });
-        if (read.data.registry?.entries.some((entry) => entry.alpha_id === alphaId)) return true;
-      } catch (error) {
-        if (error instanceof AiNativeReadError && error.reason === "NOT_READABLE") return false;
-      }
-    }
     // The upstream applies the alpha filter; any row of the page is a run of this alpha in this workspace.
-    return await this.listed(scope, { alpha: [alphaId], limit: 1 }, () => true) || await this.registeredHere(scope, alphaId);
+    if (await this.registeredHere(scope, alphaId) || await this.listed(scope, { alpha: [alphaId], limit: 1 }, () => true)) return true;
+    if (!this.alphas) return false;
+    try {
+      const read = await this.alphas.read({ ...scope, alphaId, nowUtcMs: this.clock.now(), existenceOnly: true });
+      return read.data.registry?.entries.some((entry) => entry.alpha_id === alphaId) ?? false;
+    } catch {
+      return false;
+    }
   }
 
-  /** This workspace's own registration of the alpha (F20): the registry is not read in process (BR-20) and a new alpha has no run. */
+  /** This workspace's own registration of the alpha (F20): the registry may not have been read (BR-20) and a new alpha has no run. */
   private async registeredHere(scope: Scope, alphaId: string): Promise<boolean> {
     if (!this.authoring) return false;
     try {

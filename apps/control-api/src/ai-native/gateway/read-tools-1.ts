@@ -146,11 +146,18 @@ async function readAlpha(args: Record<string, unknown>, context: ToolExecutionCo
     { operation_id: "researchAlphaRegistryListV1", group: "alpha_source_version", source_kind: "REAL", ref: { alpha_id } },
     (reader) => reader.read({ actorUserId: context.actorUserId, workspaceId: context.workspaceId, nowUtcMs: context.nowUtcMs, signal: context.signal, alphaId: alpha_id }),
   );
-  const head = { ...receiptHead(read.receipt), alpha_id, source: read.data.source };
-  const sections: Array<[string, unknown]> = read.data.registry ? [["registry", read.data.registry]] : [];
-  const versions = read.data.registry ? `${read.data.registry.entries.length} version rows` : "registry not read";
-  return output(writeBoundedSections(head, sections), read.receipt,
-    `Read ${read.receipt.source_kind} alpha ${alpha_id}: ${versions}; source text not published${absenceNote(read.receipt)}`);
+  const head = { ...receiptHead(read.receipt), alpha_id, source: read.data.source, draft_sources: read.data.draft_sources, draft_sources_cut: read.data.draft_sources_cut };
+  const registry = read.data.registry;
+  if (!registry) {
+    return output(writeBoundedSections(head, []), read.receipt,
+      `Read ${read.receipt.source_kind} alpha ${alpha_id}: registry not read; source text not published${absenceNote(read.receipt)}`);
+  }
+  /* S12-P30: rows, not a section: one version is some 1.5 kB of declaration, so a whole section would vanish at the sixth; newest are kept. */
+  const { entries, ...page } = registry;
+  const written = writeBoundedRows({ ...head, registry: page }, "registry_entries", entries);
+  const readable = read.data.draft_sources?.length ? `, ${read.data.draft_sources_cut ? "at least " : ""}${read.data.draft_sources.length} readable as a draft revision (pin the draft, then draft.read)` : "";
+  return output({ content: written.content, truncated: written.truncated || read.receipt.truncated }, read.receipt,
+    `Read ${read.receipt.source_kind} alpha ${alpha_id}: ${entries.length} version rows${readable}; source text not published${absenceNote(read.receipt)}`);
 }
 
 async function readCapabilities(_args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
@@ -168,8 +175,9 @@ async function readCapabilities(_args: Record<string, unknown>, context: ToolExe
     ["phases", phases],
     ["mapping", mapping],
   ]);
+  const atlas = read.data.engine_atlas;
   return output(written, read.receipt,
-    `Read ${read.receipt.source_kind} journey r${journey.descriptor.revision} (${phases.length} phases); engine atlas not read`);
+    `Read ${read.receipt.source_kind} journey r${journey.descriptor.revision} (${phases.length} phases); ${atlas.state === "SUMMARY" ? `engine atlas ${atlas.selected_release_id}, summary` : atlas.state === "UNAVAILABLE" ? "engine atlas unavailable" : "engine atlas not read"}`);
 }
 
 async function readRunSpec(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {

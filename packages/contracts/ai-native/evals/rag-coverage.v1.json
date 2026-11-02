@@ -460,13 +460,9 @@
     ]
   },
   "operation_states": {
-    "researchAlphaRegistryListV1": {
-      "state": "PROTECTED_PRODUCER",
-      "basis": "BR-20: the registry list needs a Portal user; research.read_alpha answers NOT_AVAILABLE_IN_PROCESS"
-    },
     "researchEngineAtlasGetV1": {
       "state": "PROTECTED_PRODUCER",
-      "basis": "BR-20: foundation.atlas needs a Portal user (the journey half is read)"
+      "basis": "BR-20: research.read_capabilities reads foundation.atlas as the person and hands a summary; route, mode and claim facts are not handed"
     },
     "researchProgressGetV1": {
       "state": "PROTECTED_PRODUCER",
@@ -606,14 +602,14 @@
     "retrieval": {
       "per_group": {
         "alpha_source_version": {
-          "READ_IN_PROCESS": 0,
-          "NOT_UNDERSTOOD": 0,
+          "READ_IN_PROCESS": 4,
+          "NOT_UNDERSTOOD": 1,
           "NOT_PUBLISHED": 1,
-          "PROTECTED_PRODUCER": 7,
+          "PROTECTED_PRODUCER": 2,
           "COMMAND_NOT_A_READ": 4,
           "DEPRECATED": 0,
           "UNCLASSIFIED": 0,
-          "reachable_share": "0/12"
+          "reachable_share": "5/12"
         },
         "runtime_capabilities": {
           "READ_IN_PROCESS": 35,

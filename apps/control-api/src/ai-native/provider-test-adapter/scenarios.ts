@@ -256,6 +256,24 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
     },
   },
   {
+    // S12-P30 (BR-11): the read names the draft revision of a version registered here; the bytes come only from draft.read, and only with the draft pinned.
+    name: "alpha_source", group: "READ_CONTEXT",
+    summary: "research.read_alpha of `alpha=` or the pinned alpha, then draft.read of the first draft revision it names; closes on what the gateway answered.",
+    step: (input) => {
+      const alpha = input.args.alpha ?? pinned(input, "ALPHA");
+      if (!alpha) return close(input, "No alpha is pinned.");
+      if (input.step === 0) return sequence(input, [["research.read_alpha", { alpha_id: alpha }]], () => "");
+      if (input.step === 1) {
+        const draft = idFromLastResult(input, "draft_id", "dft_[a-z2-7]{20}");
+        const revision = idFromLastResult(input, "revision_id", "dr_[a-z2-7]{20}");
+        if (!draft || !revision) return close(input, `No draft revision holds this alpha's source. ${outcomeLine(input)}`);
+        const id = callId(input);
+        return [started(), tool(id, "draft.read", { draft_id: draft, revision_id: revision }), awaitTools([id])];
+      }
+      return close(input, `The source read is done. ${outcomeLine(input)}`);
+    },
+  },
+  {
     // S12-P22 (QF-GW-37): one flagged read after one that always runs, so a flag-off refusal is the turn's own second call.
     name: "read_progress", group: "READ_CONTEXT",
     summary: "research.read_capabilities, then research.read_run_progress of `run=` or the pinned run.",

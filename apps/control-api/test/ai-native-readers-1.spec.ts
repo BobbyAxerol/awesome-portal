@@ -22,6 +22,7 @@ import { DEFAULT_FIXTURE_DIR, FixtureBridge } from "../src/ai-native/bridge/fixt
 import { AiNativeClock } from "../src/ai-native/clock";
 import { FixtureEvidenceReader, ResearchEvidenceReader } from "../src/ai-native/context/evidence-reader";
 import { buildManifest, refKey } from "../src/ai-native/context/manifest";
+import { ReaderRefAccess } from "../src/ai-native/context/reader-ref-access";
 import { AI_NATIVE_REF_ACCESS } from "../src/ai-native/context/ref-access";
 import { AI_NATIVE_ALPHA_READER, FixtureAlphaReader, ResearchAlphaReader } from "../src/ai-native/context/readers/alpha";
 import { AI_NATIVE_CAPABILITIES_READER, FixtureCapabilitiesReader, ResearchCapabilitiesReader } from "../src/ai-native/context/readers/capabilities";
@@ -60,9 +61,11 @@ import {
 } from "../src/ai-native/session.contract";
 import { AiNativeMemoryStore } from "../src/ai-native/session.memory-store";
 import { AiNativeSessionService } from "../src/ai-native/session.service";
+import { ResearchAlphaImportError } from "../src/research/alpha-import.error";
 import { ResearchCurrentSourceError } from "../src/research/current-source.error";
 import { ResearchEvidenceHubResponseSchema, type ResearchEvidenceHubResponse } from "../src/research/evidence.contract";
 import { ResearchEvidenceError } from "../src/research/evidence.error";
+import { ResearchFoundationError } from "../src/research/foundation.error";
 import { ResearchRunLibraryResponseSchema } from "../src/research/run-library.contract";
 import { ResearchRunLibraryError } from "../src/research/run-library.error";
 import { ResearchSplitResponseSchema } from "../src/research/split.contract";
@@ -335,6 +338,251 @@ describe("S12-P20 · research.read_alpha asks the ref judge before it answers", 
   });
 });
 
+describe("S12-P30 (BR-20, BR-11) · the alpha and capabilities readers answer for the person of the turn", () => {
+  const PERSON = { userId: "usr_a", username: "person-a", role: "USER", status: "ACTIVE", mustChangePassword: false, archivedAt: null } as never;
+  const actors = (person: unknown) => ({ resolve: vi.fn(async () => person as never) });
+  const REGISTRY = fixture("research-alpha-import.registry.valid.json") as { entries: Array<Record<string, unknown>>; total: number; next_cursor: string | null };
+  const ENTRY = REGISTRY.entries[0]!;
+  const page = (over: Record<string, unknown> = {}) => ({ ...REGISTRY, entries: [ENTRY], total: 1, next_cursor: null, ...over });
+  const listing = (body: unknown = page()) => ({ listPage: vi.fn(async () => body as never) });
+  const SOURCE_DIGEST = `sha256:${String(ENTRY.source_digest)}`;
+  const registration = (over: Record<string, unknown> = {}) => ({ alpha_id: ENTRY.alpha_id, alpha_version_id: ENTRY.alpha_version_id, draft_id: `dft_${"a".repeat(20)}`, revision_id: `dr_${"b".repeat(20)}`, source_digest: SOURCE_DIGEST,
+    revision_draft_id: `dft_${"a".repeat(20)}`, revision_source_digest: SOURCE_DIGEST, ...over });
+  const authoring = (rows: Array<ReturnType<typeof registration>>) => ({
+    withActor: vi.fn(async (_scope: unknown, _mode: unknown, work: (tx: never) => Promise<unknown>) =>
+      work({ registrationsOfAlpha: async () => rows, registrationOfAlpha: async () => rows[0] ?? null } as never)),
+  });
+  const alphaOf = (imports: unknown, resolver: unknown = actors(PERSON), store: unknown = null) => new ResearchAlphaReader(MEMBER, imports as never, resolver as never, store as never);
+  const readAlpha = (reader: ResearchAlphaReader) => executor([[AI_NATIVE_ALPHA_READER, reader]]).execute("research.read_alpha", { alpha_id: ALPHA }, context());
+
+  it("read_alpha: reads the person's registry page with the session scope, re-reading the person each time and keeping nothing", async () => {
+    const imports = listing();
+    const resolver = actors(PERSON);
+    const reader = alphaOf(imports, resolver);
+    const out = await readAlpha(reader);
+    await readAlpha(reader);
+    expect(resolver.resolve).toHaveBeenCalledTimes(2);
+    expect(resolver.resolve).toHaveBeenCalledWith("usr_a");
+    expect(imports.listPage).toHaveBeenCalledWith(PERSON, SCOPE, ALPHA);
+    expect(receiptOf(out)).toMatchObject({ operation_id: "researchAlphaRegistryListV1", source_kind: "REAL", complete: true, row_count: 1, ref: { alpha_id: ALPHA, revision: String(ENTRY.alpha_revision) } });
+    expect(receiptOf(out).absence).toBeUndefined();
+    const content = JSON.parse(out.content);
+    expect(content.registry_entries[0]).toMatchObject({ alpha_id: ENTRY.alpha_id, alpha_version_id: ENTRY.alpha_version_id, source_digest: ENTRY.source_digest });
+    expect(content.registry).toMatchObject({ total: 1, next_cursor: null });
+    expect(content.source).toMatchObject({ state: "NOT_PUBLISHED" });
+    expect(out.summary).toContain("1 version rows");
+    expect(Object.values(reader).filter((value) => value === PERSON)).toHaveLength(0);
+  });
+
+  it.each([
+    ["gone", null],
+    ["disabled", { ...(PERSON as object), status: "DISABLED" }],
+    ["archived", { ...(PERSON as object), archivedAt: new Date(0) }],
+    ["pending a password change", { ...(PERSON as object), mustChangePassword: true }],
+  ])("read_alpha: a person %s reads nothing and the absence stays typed", async (_label, person) => {
+    const imports = listing();
+    const out = await readAlpha(alphaOf(imports, actors(person)));
+    expect(imports.listPage).not.toHaveBeenCalled();
+    expect(receiptOf(out)).toMatchObject({ complete: false, absence: { code: "NOT_AVAILABLE_IN_PROCESS" } });
+    expect(JSON.parse(out.content).registry_entries).toBeUndefined();
+  });
+
+  it("read_alpha: a revoked member is NOT_READABLE before the person or the registry is read", async () => {
+    const imports = listing();
+    const resolver = actors(PERSON);
+    await expect(new ResearchAlphaReader(NOT_MEMBER, imports as never, resolver as never, null).read({ ...SCOPE, alphaId: ALPHA, nowUtcMs: NOW })).rejects.toMatchObject({ reason: "NOT_READABLE" });
+    expect(resolver.resolve).not.toHaveBeenCalled();
+    expect(imports.listPage).not.toHaveBeenCalled();
+  });
+
+  it("read_alpha: another page says so, and rows that do not fit are cut whole, newest kept, never the section dropped", async () => {
+    const more = await readAlpha(alphaOf(listing(page({ next_cursor: "anc1.more", total: 201 }))));
+    expect(receiptOf(more)).toMatchObject({ complete: false });
+    expect(more.summary).toContain("not complete");
+
+    const wide = Array.from({ length: 40 }, (_, index) => ({ ...ENTRY, alpha_version_id: `av_alpha_demo_0_3_${index}` }));
+    const out = await readAlpha(alphaOf(listing(page({ entries: wide, total: 40 }))));
+    const content = JSON.parse(out.content);
+    expect(out.content.length).toBeLessThanOrEqual(MAXIMUM_INLINE_TOOL_OUTPUT_CHARS);
+    expect(out.truncated).toBe(true);
+    expect(content.registry_entries.length).toBeGreaterThan(0);
+    expect(content.registry_entries[0].alpha_version_id).toBe("av_alpha_demo_0_3_0");
+    expect(content.rows_total).toBe(40);
+    expect(receiptOf(out)).toMatchObject({ truncated: true, complete: false });
+  });
+
+  it("read_alpha: a refused upstream read fails typed, an incompatible body is unavailable", async () => {
+    const refused = { listPage: vi.fn(async () => { throw new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_ANALYSIS_REJECTED", "no", 502); }) };
+    await expect(readAlpha(alphaOf(refused))).rejects.toMatchObject({ failureCode: "READ_UNAVAILABLE" });
+    await expect(readAlpha(alphaOf(listing({ schema_version: "other" })))).rejects.toMatchObject({ failureCode: "READ_UNAVAILABLE" });
+  });
+
+  it("BR-11: a version registered here is named with its draft revision only while the digests agree; no source text leaves this tool", async () => {
+    const out = await readAlpha(alphaOf(listing(), actors(PERSON), authoring([registration()])));
+    const content = JSON.parse(out.content);
+    expect(content.draft_sources).toEqual([{ alpha_version_id: ENTRY.alpha_version_id, draft_id: `dft_${"a".repeat(20)}`, revision_id: `dr_${"b".repeat(20)}`, source_digest: SOURCE_DIGEST }]);
+    expect(content.source).toMatchObject({ state: "NOT_PUBLISHED" });
+    expect(out.content).not.toContain("source_text");
+    expect(out.summary).toContain("1 readable as a draft revision");
+
+    for (const store of [
+      authoring([registration({ source_digest: `sha256:${"f".repeat(64)}` })]), // the registry holds other bytes
+      authoring([registration({ alpha_version_id: "av_other" })]), // not a version of this page
+      authoring([registration({ revision_draft_id: `dft_${"c".repeat(20)}` })]), // the revision is another draft's
+      authoring([registration({ revision_source_digest: `sha256:${"f".repeat(64)}` })]), // the revision holds other bytes
+      authoring([registration({ revision_draft_id: null, revision_source_digest: null })]), // the revision is gone
+      authoring([]), // imported outside AI Native
+    ]) {
+      expect(JSON.parse((await readAlpha(alphaOf(listing(), actors(PERSON), store))).content).draft_sources).toEqual([]);
+    }
+  });
+
+  it("BR-11: a registration read that fails leaves the registry read and says the sources were not looked up, never an empty list", async () => {
+    const broken = { withActor: vi.fn(async () => { throw new Error("read failed"); }) };
+    const out = await readAlpha(alphaOf(listing(), actors(PERSON), broken));
+    const content = JSON.parse(out.content);
+    expect(content.draft_sources).toBeNull();
+    expect(content.registry_entries).toHaveLength(1);
+    expect(out.summary).not.toContain("readable as a draft revision");
+    expect(receiptOf(out)).toMatchObject({ complete: false, absence: { code: "DRAFT_SOURCES_NOT_READ" } });
+  });
+
+  it("BR-11: a list cut at 12 says so and is never complete, so a 13th version does not read as having no draft; exactly 12, or a 13th that does not match, is whole", async () => {
+    const versions = Array.from({ length: 13 }, (_, index) => `av_alpha_demo_1_0_${index}`);
+    const entries = versions.map((alpha_version_id) => ({ ...ENTRY, alpha_version_id }));
+    const rows = versions.map((alpha_version_id) => registration({ alpha_version_id, revision_id: `dr_${"b".repeat(20)}` }));
+    const cut = await readAlpha(alphaOf(listing(page({ entries, total: 13 })), actors(PERSON), authoring(rows)));
+    const content = JSON.parse(cut.content);
+    expect(content.draft_sources).toHaveLength(12);
+    expect(content.draft_sources_cut).toBe(true);
+    expect(receiptOf(cut)).toMatchObject({ complete: false, truncated: true, absence: { code: "DRAFT_SOURCES_CUT" } });
+    expect(cut.truncated).toBe(true);
+    expect(cut.summary).toContain("not complete");
+
+    const twelve = await readAlpha(alphaOf(listing(page({ entries: entries.slice(0, 12), total: 12 })), actors(PERSON), authoring(rows.slice(0, 12))));
+    expect(JSON.parse(twelve.content)).toMatchObject({ draft_sources_cut: false });
+    expect(JSON.parse(twelve.content).draft_sources).toHaveLength(12);
+    expect(receiptOf(twelve).absence).toBeUndefined();
+
+    const stale = [...rows.slice(0, 12), registration({ alpha_version_id: versions[12]!, source_digest: `sha256:${"f".repeat(64)}` })];
+    const otherBytes = await readAlpha(alphaOf(listing(page({ entries, total: 13 })), actors(PERSON), authoring(stale)));
+    expect(JSON.parse(otherBytes.content)).toMatchObject({ draft_sources_cut: false });
+    expect(receiptOf(otherBytes).absence).toBeUndefined();
+  });
+
+  it("read_alpha: a person who cannot be read just now is a typed READ_UNAVAILABLE, not an untyped failure, and nothing is read", async () => {
+    const imports = listing();
+    const broken = { resolve: vi.fn(async () => { throw new Error("pool timeout"); }) };
+    await expect(readAlpha(alphaOf(imports, broken))).rejects.toMatchObject({ outcome: "FAILED", failureCode: "READ_UNAVAILABLE" });
+    expect(imports.listPage).not.toHaveBeenCalled();
+  });
+
+  describe("the existence judge in front of research.read_alpha", () => {
+    const pins = (count: number) => Array.from({ length: count }, (_, index): AiNativeContextRef => ({ ref_kind: "ALPHA", ref: index === 0 ? ALPHA : `alpha-pin-${index}` }));
+    const library = (items: unknown[] = []) => ({ read: vi.fn(async () => ({ receipt: {} as never, data: { items } })) });
+    const judgeOver = (reader: ResearchAlphaReader, runs: { read: unknown }, store: unknown) =>
+      new ReaderRefAccess(MEMBER, { now: () => NOW } as never, null, runs as never, reader, null, store as never);
+    const tool = (reader: ResearchAlphaReader, judge: ReaderRefAccess) => executor([[AI_NATIVE_ALPHA_READER, reader], [AI_NATIVE_REF_ACCESS, judge]]).execute("research.read_alpha", { alpha_id: ALPHA }, context());
+
+    it("an alpha registered here reads the registry once for one call, and 32 such pins read it not at all", async () => {
+      const imports = listing();
+      const store = authoring([registration()]);
+      const reader = alphaOf(imports, actors(PERSON), store);
+      const runs = library();
+      await tool(reader, judgeOver(reader, runs, store));
+      expect(imports.listPage).toHaveBeenCalledTimes(1);
+      expect(runs.read).not.toHaveBeenCalled();
+
+      imports.listPage.mockClear();
+      const denied = await judgeOver(reader, runs, store).deniedRefs({ ...SCOPE, refs: pins(32) });
+      expect(denied.size).toBe(0);
+      expect(imports.listPage).not.toHaveBeenCalled();
+    });
+
+    it("an alpha with a run reads the registry once for one call; the Run Library confirms it", async () => {
+      const imports = listing();
+      const reader = alphaOf(imports, actors(PERSON), null);
+      const runs = library([{ run_id: RUN }]);
+      await tool(reader, judgeOver(reader, runs, authoring([])));
+      expect(imports.listPage).toHaveBeenCalledTimes(1);
+      expect(runs.read).toHaveBeenCalledTimes(1);
+    });
+
+    it("the registry still decides last: an alpha imported in Research with no run is admitted without the draft lookup, one the workspace does not hold is denied", async () => {
+      const store = authoring([]);
+      const imports = listing();
+      const reader = alphaOf(imports, actors(PERSON), store);
+      const lookups = vi.spyOn(reader as unknown as { draftSources: () => unknown }, "draftSources");
+      const judge = judgeOver(reader, library(), store);
+      expect((await judge.deniedRefs({ ...SCOPE, refs: pins(1) })).size).toBe(0);
+      expect(imports.listPage).toHaveBeenCalledTimes(1);
+      expect(lookups).not.toHaveBeenCalled();
+
+      const empty = alphaOf(listing(page({ entries: [], total: 0 })), actors(PERSON), store);
+      expect((await judgeOver(empty, library(), store).deniedRefs({ ...SCOPE, refs: pins(1) })).size).toBe(1);
+    });
+
+    it("a revoked member is denied every pin with nothing read, whatever a registration says", async () => {
+      const imports = listing();
+      const store = authoring([registration()]);
+      const runs = library();
+      const reader = alphaOf(imports, actors(PERSON), store);
+      const judge = new ReaderRefAccess(NOT_MEMBER, { now: () => NOW } as never, null, runs as never, reader, null, store as never);
+      expect((await judge.deniedRefs({ ...SCOPE, refs: pins(2) })).size).toBe(2);
+      expect(store.withActor).not.toHaveBeenCalled();
+      expect(imports.listPage).not.toHaveBeenCalled();
+    });
+  });
+
+  const ATLAS = fixture("research-foundation.atlas-presented-current.valid.json") as { atlas: { routes: unknown[]; modes: unknown[]; current_release: { release_id: string } }; etag: string; portal_admission: { profiles: unknown[] } };
+  const JOURNEY = fixture("research-foundation.journey-v5.valid.json");
+  const capabilities = (foundation: unknown, resolver: unknown = actors(PERSON)) => executor([[AI_NATIVE_CAPABILITIES_READER, new ResearchCapabilitiesReader(foundation as never, MEMBER, resolver as never)]])
+    .execute("research.read_capabilities", {}, context([]));
+
+  it("read_capabilities: the engine atlas is read as the person and handed as a bounded summary that says it is one", async () => {
+    const foundation = { journey: vi.fn(async () => JOURNEY), atlas: vi.fn(async () => ATLAS) };
+    const out = await capabilities(foundation);
+    expect(foundation.atlas).toHaveBeenCalledWith(PERSON, {});
+    const content = JSON.parse(out.content);
+    expect(content.engine_atlas).toMatchObject({ state: "SUMMARY", selected_release_id: ATLAS.atlas.current_release.release_id, etag: ATLAS.etag });
+    expect(content.engine_atlas.routes).toHaveLength(ATLAS.atlas.routes.length);
+    expect(content.engine_atlas.routes[0]).toEqual({ route_id: expect.any(String), family: expect.any(String), execution_contract: expect.any(String), status_word: expect.any(String), default_for_new_runs: expect.any(Boolean) });
+    expect(content.engine_atlas.modes).toHaveLength(ATLAS.atlas.modes.length);
+    expect(content.engine_atlas.admission_profiles).toHaveLength(ATLAS.portal_admission.profiles.length);
+    expect(content.engine_atlas.not_handed).toContain("modes[].facts");
+    expect(out.content.length).toBeLessThanOrEqual(MAXIMUM_INLINE_TOOL_OUTPUT_CHARS);
+    expect(receiptOf(out)).toMatchObject({ complete: false, absence: { code: "ENGINE_ATLAS_SUMMARY" } });
+    expect(out.summary).toContain(`engine atlas ${ATLAS.atlas.current_release.release_id}`);
+  });
+
+  it("read_capabilities: a person who cannot be read just now leaves the journey in hand and says the atlas is unavailable", async () => {
+    const foundation = { journey: vi.fn(async () => JOURNEY), atlas: vi.fn(async () => ATLAS) };
+    const out = await capabilities(foundation, { resolve: vi.fn(async () => { throw new Error("pool timeout"); }) });
+    expect(foundation.atlas).not.toHaveBeenCalled();
+    expect(JSON.parse(out.content).engine_atlas.state).toBe("UNAVAILABLE");
+    expect(receiptOf(out)).toMatchObject({ operation_id: "researchJourneyGetV1", complete: false, absence: { code: "ENGINE_ATLAS_UNAVAILABLE" } });
+    expect(out.summary).toContain("engine atlas unavailable");
+  });
+
+  it("read_capabilities: no person means the atlas is not asked; a failed or incompatible atlas leaves the journey and says so", async () => {
+    const asked = { journey: vi.fn(async () => JOURNEY), atlas: vi.fn(async () => ATLAS) };
+    const absent = await capabilities(asked, actors({ ...(PERSON as object), status: "DISABLED" }));
+    expect(asked.atlas).not.toHaveBeenCalled();
+    expect(JSON.parse(absent.content).engine_atlas.state).toBe("NOT_AVAILABLE_IN_PROCESS");
+
+    const unbound = { journey: vi.fn(async () => JOURNEY), atlas: vi.fn(async () => ATLAS) };
+    expect(JSON.parse((await capabilities(unbound, null)).content).engine_atlas.state).toBe("NOT_AVAILABLE_IN_PROCESS");
+    expect(unbound.atlas).not.toHaveBeenCalled();
+
+    for (const atlas of [vi.fn(async () => { throw new ResearchFoundationError("RESEARCH_FOUNDATION_UNAVAILABLE", "down", 503); }), vi.fn(async () => ({ schema_version: "other" }))]) {
+      const out = await capabilities({ journey: vi.fn(async () => JOURNEY), atlas });
+      expect(JSON.parse(out.content).engine_atlas.state).toBe("UNAVAILABLE");
+      expect(receiptOf(out)).toMatchObject({ complete: false, absence: { code: "ENGINE_ATLAS_UNAVAILABLE" } });
+      expect(out.summary).toContain("engine atlas unavailable");
+    }
+  });
+});
+
 describe("S2-B1 · REAL readers over stubbed upstream services", () => {
   it("read_alpha: re-checks membership and answers NOT_AVAILABLE_IN_PROCESS without fabricating a user (BR-20); source never published", async () => {
     const member = { isMember: vi.fn(async () => true) };
@@ -503,7 +751,7 @@ describe("S2-B1 · FIXTURE readers (DX-72, DX-75)", () => {
     ]);
     const alpha = await tools.execute("research.read_alpha", { alpha_id: ALPHA }, context());
     expect(receiptOf(alpha)).toMatchObject({ source_kind: "FIXTURE", complete: true, row_count: 1 });
-    expect(JSON.parse(alpha.content).registry.entries[0]).toMatchObject({ alpha_id: ALPHA, alpha_version_id: "av_alpha_demo_0_3_0" });
+    expect(JSON.parse(alpha.content).registry_entries[0]).toMatchObject({ alpha_id: ALPHA, alpha_version_id: "av_alpha_demo_0_3_0" });
 
     const capabilities = await tools.execute("research.read_capabilities", {}, context([]));
     expect(receiptOf(capabilities)).toMatchObject({ source_kind: "FIXTURE", complete: false });

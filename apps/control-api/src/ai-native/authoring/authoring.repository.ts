@@ -36,6 +36,7 @@ import type { AiNativePreviewSpec } from "./authoring.contract";
 import {
   AiNativeAuthoringConcurrentWrite,
   authoringNotReadable,
+  REGISTRATIONS_OF_ALPHA_LIMIT,
   type AiNativeAuthoringStore,
   type AiNativeAuthoringTx,
   type PreviewRow,
@@ -55,7 +56,7 @@ export const AI_NATIVE_AUTHORING_DB_BUDGET = Object.freeze({
   idleTransactionTimeoutMs: 5_000,
 });
 
-const T = { previews: "ai_native.previews", validations: "ai_native.validations", registrations: "ai_native.registrations" } as const;
+const T = { previews: "ai_native.previews", validations: "ai_native.validations", registrations: "ai_native.registrations", revisions: "ai_native.draft_revisions" } as const;
 
 function pgCode(error: unknown): string {
   return typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
@@ -299,6 +300,16 @@ export class AiNativeAuthoringRepository implements AiNativeAuthoringStore {
         const [row] = await many(`SELECT * FROM ${T.registrations} WHERE workspace_id = $1 AND alpha_id = $2 ORDER BY created_at_utc_ms LIMIT 1`,
           [workspaceId, alphaId]);
         return row ? registrationFromDb(row) : null;
+      },
+
+      registrationsOfAlpha: async (workspaceId, alphaId) => {
+        const rows = await many(`SELECT r.*, v.draft_id AS revision_draft_id, v.source_digest AS revision_source_digest FROM ${T.registrations} r
+            LEFT JOIN ${T.revisions} v ON v.revision_id = r.revision_id AND v.workspace_id = r.workspace_id
+            WHERE r.workspace_id = $1 AND r.alpha_id = $2 ORDER BY r.created_at_utc_ms DESC, r.registration_id DESC LIMIT $3`,
+          [workspaceId, alphaId, REGISTRATIONS_OF_ALPHA_LIMIT]);
+        return rows.map((row) => ({ ...registrationFromDb(row),
+          revision_draft_id: row.revision_draft_id === null ? null : String(row.revision_draft_id),
+          revision_source_digest: row.revision_source_digest === null ? null : String(row.revision_source_digest) }));
       },
 
       findCommandReceipt: (workspaceId, key) => analysis.findCommandReceipt(workspaceId, key),

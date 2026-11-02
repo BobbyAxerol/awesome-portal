@@ -65,11 +65,10 @@ export const RAG_TOOL_OPERATIONS: Readonly<Record<string, readonly string[]>> = 
 
 /**
  * Operations of the manifest a tool does not read in-process, each with its typed state and basis. A tool may name an
- * operation that is still PROTECTED_PRODUCER (its executor answers `NOT_AVAILABLE_IN_PROCESS`, BR-20).
+ * operation that is still PROTECTED_PRODUCER (its executor answers `NOT_AVAILABLE_IN_PROCESS` or a bounded summary, BR-20).
  */
 export const RAG_OPERATION_STATES: Readonly<Record<string, { state: RagTypedState; basis: string }>> = Object.freeze({
-  researchAlphaRegistryListV1: { state: "PROTECTED_PRODUCER", basis: "BR-20: the registry list needs a Portal user; research.read_alpha answers NOT_AVAILABLE_IN_PROCESS" },
-  researchEngineAtlasGetV1: { state: "PROTECTED_PRODUCER", basis: "BR-20: foundation.atlas needs a Portal user (the journey half is read)" },
+  researchEngineAtlasGetV1: { state: "PROTECTED_PRODUCER", basis: "BR-20: research.read_capabilities reads foundation.atlas as the person and hands a summary; route, mode and claim facts are not handed" },
   researchProgressGetV1: { state: "PROTECTED_PRODUCER", basis: "BR-20: progress.read needs a Portal user; the console and sparkline are read" },
   researchProgressStreamV1: { state: "PROTECTED_PRODUCER", basis: "SSE of progress.service (Portal user); no in-process stream entry" },
   researchLinkedFinalAuditGetV1: { state: "PROTECTED_PRODUCER", basis: "BR-20: final_audit.read needs a Portal user" },
