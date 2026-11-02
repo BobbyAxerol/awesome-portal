@@ -44,6 +44,8 @@ export interface WorkspaceValue {
   snapshotState: ResearchState;
   snapshotRefusal: AiNativeRefusal | null;
   refetchSnapshot: () => Promise<unknown>;
+  /** S12-P30 (F72): what a stream event asks: one read, never replacing the one in flight. */
+  readAfterEvent: () => void;
   /** S12-P29: when the snapshot last answered (a read that changed nothing moves it too); 0 before the first answer. */
   snapshotReadAt: number;
   /** A lost compare-and-set, waiting for the reader to reload (01-A08, HF-V1-08). */
@@ -249,6 +251,24 @@ export function WorkspaceProvider({
     while (client.getQueryState(snapshotKey)?.fetchStatus === "fetching") read = await snapshotQuery.refetch({ cancelRefetch: false });
     return read;
   }, [client, sessionId, snapshotKey, snapshotQuery]);
+  /* S12-P30 (F72): a stream event never replaces a read: under a burst each event cancelled the read before it could answer, and the screen stood still for the whole burst (809 reads
+     aborted in 42 s, no answer). An event during a read asks for one read after it, so the last event is still read, and a burst costs one read at a time. A write's re-read above still replaces. */
+  const readAfterRead = useRef(false);
+  const readAfterEvent = useCallback(() => {
+    if (sessionId === null) return;
+    if (client.getQueryState(snapshotKey)?.fetchStatus === "fetching") readAfterRead.current = true;
+    else void snapshotQuery.refetch();
+  }, [client, sessionId, snapshotKey, snapshotQuery]);
+  const { isFetching: snapshotFetching, dataUpdatedAt: snapshotAnsweredAt, errorUpdatedAt: snapshotRefusedAt } = snapshotQuery;
+  useEffect(() => {
+    if (!readAfterRead.current || client.getQueryState(snapshotKey)?.fetchStatus === "fetching") return;
+    readAfterRead.current = false;
+    void snapshotQuery.refetch();
+  }, [client, snapshotKey, snapshotQuery, snapshotFetching, snapshotAnsweredAt, snapshotRefusedAt]);
+  useEffect(() => {
+    readAfterRead.current = false;
+  }, [snapshotKey]);
+
   const [conflictReloads, setConflictReloads] = useState(0);
   const reloadAfterConflict = useCallback(() => {
     setConflict(null);
@@ -266,6 +286,7 @@ export function WorkspaceProvider({
     snapshotState,
     snapshotRefusal,
     refetchSnapshot,
+    readAfterEvent,
     snapshotReadAt: snapshotQuery.dataUpdatedAt,
     conflict,
     reportConflict: setConflict,

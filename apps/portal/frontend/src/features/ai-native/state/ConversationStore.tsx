@@ -310,6 +310,8 @@ export function ConversationProvider({
 
   const refetchRef = useRef(workspace.refetchSnapshot);
   refetchRef.current = workspace.refetchSnapshot;
+  const readAfterEventRef = useRef(workspace.readAfterEvent);
+  readAfterEventRef.current = workspace.readAfterEvent;
   /* S12-P29H: the first Send's receipt can come before the render that carries the new session, and a cold view reads nothing. Set in an effect, not
      in the render: `refetch` reads the query's options, and those move in the WorkspaceProvider's effect of that same commit. */
   const sessionSettled = useRef(sessionId !== null);
@@ -389,7 +391,7 @@ export function ConversationProvider({
     {
       onEvent: (event) => {
         setProjection((current) => applyEvent(current, event));
-        if (SNAPSHOT_EVENTS.has(event.type)) void refetchRef.current();
+        if (SNAPSHOT_EVENTS.has(event.type)) readAfterEventRef.current();
         if (sessionId !== null) applyLiveEvent(queryClient, actor, workspaceKey, sessionId, event, { reread: true }); // S10-A1
       },
       onUnknown: (sequence, type) => setProjection((current) => applyUnknown(current, sequence, type)),
