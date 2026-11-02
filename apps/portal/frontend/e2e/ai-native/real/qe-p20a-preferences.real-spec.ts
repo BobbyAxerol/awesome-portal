@@ -268,7 +268,7 @@ test("QE-P20A-preferences: Settings reads and saves every group of the reader's 
   assertions.push(`cleanup (API, not under test): revision ${last.seq} holds the values this test found`);
 
   writeReceipt({ test_id: "QE-P20A-preferences", mapped_requirement_ids: ["QF-BE-12"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
-    actors: [actor, "cell-admin"], actor_roles: ["USER", "ADMIN"], provider_mode: "OFF", assertions, network: [...network.entries, ...staleEntries], canonical_run_refs: [],
+    actors: [actor, "cell-admin"], actor_roles: ["USER", "ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...staleEntries], canonical_run_refs: [],
     persistence_assertion_refs: ["page.reload(): Settings reads the saved revision from the server", "GET preferences after each Save, after the 409 and after the 422"],
     expected_source_refs: ["GET preferences (values, seq, budget_limits, budget_effective, model_profile)", "POST preferences/revisions responses"],
     blocked_by: "R5 · chart_view price scale and default range change the chart's initial display: no chart without bars, so only their saved value is proven",

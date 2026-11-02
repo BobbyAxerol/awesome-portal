@@ -289,7 +289,7 @@ test("QE-P30e-draft-read-failed: a draft read that fails keeps its own state on 
   const extra: ReturnType<typeof observe>[] = [];
   const assertions: string[] = [];
 
-  /* This session's own draft, the one request failed in the browser. The server has no route that refuses it on this cell. */
+  /* This session's own draft failed in the browser: the `?*` pattern also matches its `/previews` and `/revisions` reads, so three reads fail here. The server has no route that refuses them on this cell. */
   const mine = await firstSend(page, context, `QE-P30e ${NONCE}: my draft, its read failing.`, "write", true);
   const { draftId } = await draftOf(context, mine, "failing");
   for (const [screen, path] of [["03", "refine"], ["02", "write"]] as const) {
@@ -316,7 +316,7 @@ test("QE-P30e-draft-read-failed: a draft read that fails keeps its own state on 
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...extra.flatMap((more) => more.entries)],
     persistence_assertion_refs: [`GET sessions/{id}/snapshot of ${mine} names the draft whose read failed`],
     expected_source_refs: ["GET sessions/{id}/snapshot"],
-    limitation: "The failing read is Network.setBlockedURLs, a labelled browser-side fault, not a server answer: `every request reaches the BFF` does not hold for that one request. A server refusal of a draft read on these screens (NOT_PERMITTED, a 503) is unit only: no screen names a draft this person cannot read, and DX-P30E-2 refused writing one into history",
+    limitation: "The failing reads are Network.setBlockedURLs, a labelled browser-side fault, not a server answer, and the pattern takes the draft read with its `/previews` and `/revisions` reads: `every request reaches the BFF` does not hold for those three. A server refusal of a draft read on these screens (NOT_PERMITTED, a 503) is unit only: no screen names a draft this person cannot read, and DX-P30E-2 refused writing one into history",
   });
   await context.close();
 });
