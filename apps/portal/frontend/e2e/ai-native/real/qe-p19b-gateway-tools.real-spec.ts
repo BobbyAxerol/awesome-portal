@@ -130,7 +130,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const alphaBody = JSON.parse(alphaContent);
   const registry = await getJson(context, `/api/v1/research/alphas?workspace_id=${workspaceOf("cell-admin")}&alpha_id=${encodeURIComponent(alpha)}`);
   const registryRows = (registry.entries ?? registry.items ?? []) as { alpha_id: string }[];
-  expect(registryRows.length, "the person's registry holds the alpha the agent could not read").toBeGreaterThan(0);
+  expect(registryRows.length, "the person's registry holds the alpha the agent read").toBeGreaterThan(0);
   assertions.push(`research.read_alpha handed the model ${alphaContent.length} chars: ${alphaContent.slice(0, 420)}; summary "${alphaCall.summary}"; the card's ref ${JSON.stringify(alphaCall.card?.ref)}, absence ${JSON.stringify(alphaCall.card?.absence ?? null)}; the person's GET /research/alphas answers ${registryRows.length} rows of this alpha`);
   expect(alphaBody.alpha_id).toBe(alpha);
   expect(alphaCall.card?.ref?.alpha_id).toBe(alpha);

@@ -5,7 +5,9 @@
  * three new nodes; a reuse on a node whose spec differs is refused; the
  * person approves the batch, runs the rest one node per click (a double click
  * dispatches once), pauses and resumes dispatch, and an approval that expires
- * blocks the rest until the remaining work is reviewed. Lane
+ * blocks the rest until the remaining work is reviewed, on both branches of
+ * the approve route: first node admitted (slot free) and nothing admitted (the
+ * actor's pacing slot held by a long probe of another session). Lane
  * BROWSER_QUANTBT_REAL.
  *
  * Setup through the API (not under test, A2 §11.3): the registered source,
@@ -49,6 +51,9 @@ function sourceBytes(): string {
 const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" };
 const W1 = { is: { start: "2026-05-01T00:00:00Z", end_exclusive: "2026-06-01T00:00:00Z" }, oos: { start: "2026-06-01T00:00:00Z", end_exclusive: "2026-07-01T00:00:00Z" }, holdout: { start: "2026-07-01T00:00:00Z", end_exclusive: "2026-07-15T00:00:00Z" } };
 const W2 = { is: { start: "2026-06-01T00:00:00Z", end_exclusive: "2026-07-01T00:00:00Z" }, oos: { start: "2026-07-01T00:00:00Z", end_exclusive: "2026-08-01T00:00:00Z" }, holdout: { start: "2026-08-01T00:00:00Z", end_exclusive: "2026-08-14T00:00:00Z" } };
+/* The long probe of QE-P20B-pacing-permit: still active when the next approval is read. */
+const LONG_WINDOWS = { is: { start: "2025-01-01T00:00:00Z", end_exclusive: "2025-10-01T00:00:00Z" }, oos: { start: "2025-10-01T00:00:00Z", end_exclusive: "2026-03-01T00:00:00Z" }, holdout: { start: "2026-03-01T00:00:00Z", end_exclusive: "2026-08-01T00:00:00Z" } };
+const TERMINAL = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
 const CONSENT = { execute_exact_plan: true, automatic_new_experiment: false, new_provider_egress: false };
 
 test.setTimeout(45 * 60_000);
@@ -260,58 +265,137 @@ test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2
     assertions.push(`Pause dispatch not offered once every node is admitted (${await pause.getAttribute("title").catch(() => "no reason")}): recorded`);
   }
 
-  /* 6 · Approval expiry: a fresh 2-node batch approved with a short validity; the rest is blocked and needs a remaining-plan review. */
-  const short = await (async () => {
-    const created = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: sessionId, question: "QE-J06 expiry", idempotency_key: `j06-x-exp-${NONCE}` } })).json();
+  /* 6 · Approval expiry: a fresh 2-node batch approved with a short validity; the rest is blocked and needs a remaining-plan review. The approve route sends the first node only if
+     the actor's pacing slot is free: any active AI run of the actor, in any session, defers it (READY, a DEFER receipt, nothing sent). Neither branch is left to the timing of the
+     batch's last run: the slot is seen free first, then held. The session's allowance decides rev 2's header, so the held branch has its own session. */
+  const seen = new Set<string>();
+  /** The run's status from Research; a read that fails is a failure here, never "not terminal" or "active". */
+  const runStatus = async (runId: string): Promise<string> => {
+    const progress = await context.request.get(`/api/v1/research/runs/${runId}/progress`);
+    expect(progress.status(), `progress of ${runId}`).toBe(200);
+    const status = (await progress.json()).current?.effective_status as string | undefined;
+    expect(typeof status, `progress of ${runId} names a status`).toBe("string");
+    return status!;
+  };
+  const slotFree = async () => {
+    await expect.poll(async () => {
+      for (const id of [batch.id, ...seen]) {
+        const read = await (await context.request.get(`${API}/experiments/${id}`, { headers: h })).json();
+        for (const command of (read.commands ?? []) as { run_id: string | null }[]) {
+          if (!command.run_id) continue;
+          if (!TERMINAL.has(await runStatus(command.run_id))) return command.run_id;
+        }
+      }
+      return null;
+    }, { timeout: 10 * 60_000, intervals: [3_000] }).toBeNull();
+  };
+  async function expiry(tag: string, session: string, holder: { commandId: string; runId: string } | null, replaces: string, alsoUnpin: boolean) {
+    const created = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: session, question: `QE-J06 expiry ${tag}`, idempotency_key: `j06-x-${tag}-${NONCE}` } })).json();
     const id = created.experiment.experiment_id as string;
+    seen.add(id);
     const spec = { ...batchSpec([]), window_sets: [{ window_key: "w2", windows: W2 }], configs: [{ config_key: "a", source, pins: pinsA, label: "a" }, { config_key: "c", source, pins: { fast: 12, slow: 40, gate: { decimal: "0.002" } }, label: "c" }] };
-    const plan = await (await context.request.post(`${API}/experiments/${id}/plans`, { headers: h, data: { expected_head_plan_revision_id: null, spec, idempotency_key: `j06-p-exp-${NONCE}` } })).json();
-    return { id, plan };
-  })();
-  expect(short.plan.compilation_status).toBe("READY_TO_APPROVE");
-  const validUntil = Date.now() + 20_000;
-  const shortApproval = await context.request.post(`${API}/experiments/${short.id}/approvals`, { headers: h, data: {
-    plan_revision_id: short.plan.plan_revision_id, execution_manifest_digest: short.plan.execution_manifest_digest,
-    node_ids: short.plan.nodes.map((node: { node_id: string }) => node.node_id), requested_valid_until_utc_ms: validUntil, consent: CONSENT, idempotency_key: `j06-a-exp-${NONCE}` } });
-  expect(shortApproval.status(), await shortApproval.text()).toBeLessThan(300);
-  await patchContext(context, sessionId, { unpin: [{ ref_kind: "EXPERIMENT", ref: batch.id }], pin: [{ ref_kind: "EXPERIMENT", ref: short.id }] });
-  await page.waitForTimeout(Math.max(0, validUntil - Date.now()) + 5_000);
-  await page.goto(`${ROOT}/verify/${sessionId}`);
-  await expect(page.locator("[data-result='approval']")).toContainText("EXPIRED", { timeout: 60_000 });
-  /* An expired approval replaces Run the rest by "Review remaining work"; the node admitted under it stays. */
-  await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
-  await expect(page.locator("[data-run-rest]")).toHaveCount(0);
-  const expiredRead = await (await context.request.get(`${API}/experiments/${short.id}`, { headers: h })).json();
-  const expiredApproval = (expiredRead.approvals as { effective: string; expires_at_utc_ms: number }[])[0]!;
-  expect(expiredApproval.effective, "the server's own reading of the approval").toBe("EXPIRED");
-  expect(expiredApproval.expires_at_utc_ms).toBeLessThan(Date.now());
-  const keptRuns = (expiredRead.commands as { run_id: string | null }[]).map((command) => command.run_id).filter((run): run is string => run !== null);
-  expect(keptRuns.length).toBeLessThan(2);
-  const keptRun = keptRuns[0] ?? null;
-  if (keptRun) await expect(page.locator("main")).toContainText(keptRun);
-  assertions.push(`approval with validity +20 s (API approve) → after it lapsed 04 shows approval EXPIRED = GET experiments/{id} approvals[0].effective EXPIRED, Run the rest is gone ("review remaining work first · a new revision asks a new approval"); the node admitted under it is kept, read from GET experiments/{id} commands: ${keptRun ?? "none admitted"}`);
-  await page.reload();
-  await expect(page.locator("[data-result='approval']")).toContainText("EXPIRED", { timeout: 60_000 });
-  await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
-  await expect(page.locator("[data-run-rest]")).toHaveCount(0);
-  assertions.push("after page.reload(): 04 still shows approval EXPIRED and no Run the rest");
-  const review = page.getByRole("button", { name: "Review remaining work" }).first();
-  if (await review.isEnabled().catch(() => false)) {
+    const plan = await (await context.request.post(`${API}/experiments/${id}/plans`, { headers: h, data: { expected_head_plan_revision_id: null, spec, idempotency_key: `j06-p-${tag}-${NONCE}` } })).json();
+    expect(plan.compilation_status).toBe("READY_TO_APPROVE");
+    const validUntil = Date.now() + 20_000;
+    const shortApproval = await context.request.post(`${API}/experiments/${id}/approvals`, { headers: h, data: {
+      plan_revision_id: plan.plan_revision_id, execution_manifest_digest: plan.execution_manifest_digest,
+      node_ids: plan.nodes.map((node: { node_id: string }) => node.node_id), requested_valid_until_utc_ms: validUntil, consent: CONSENT, idempotency_key: `j06-a-${tag}-${NONCE}` } });
+    const approvalBody = await shortApproval.text();
+    expect(shortApproval.status(), approvalBody).toBeLessThan(300);
+    const dispatch = JSON.parse(approvalBody).dispatch as { outcome: string; reason_code: string | null };
+    if (holder) expect(dispatch, "the approve route sent nothing: the slot was held").toEqual({ outcome: "NOT_STARTED", reason_code: "PACING_RUN_ACTIVE" });
+    else expect(dispatch.outcome, "the approve route sent the first node: the slot was free").not.toBe("NOT_STARTED");
+    await patchContext(context, session, { ...(alsoUnpin ? { unpin: [{ ref_kind: "EXPERIMENT", ref: replaces }] } : {}), pin: [{ ref_kind: "EXPERIMENT", ref: id }] });
+    await page.waitForTimeout(Math.max(0, validUntil - Date.now()) + 5_000);
+    await page.goto(`${ROOT}/verify/${session}`);
+    await expect(page.locator("[data-result='approval']")).toContainText("EXPIRED", { timeout: 60_000 });
+    /* An expired approval replaces Run the rest by "Review remaining work"; a node admitted under it stays. */
+    await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
+    await expect(page.locator("[data-run-rest]")).toHaveCount(0);
+    const expiredRead = await (await context.request.get(`${API}/experiments/${id}`, { headers: h })).json();
+    const expiredApproval = (expiredRead.approvals as { effective: string; expires_at_utc_ms: number }[])[0]!;
+    expect(expiredApproval.effective, "the server's own reading of the approval").toBe("EXPIRED");
+    expect(expiredApproval.expires_at_utc_ms).toBeLessThan(Date.now());
+    const keptRuns = (expiredRead.commands as { run_id: string | null }[]).map((command) => command.run_id).filter((run): run is string => run !== null);
+    expect(keptRuns).toHaveLength(holder ? 0 : 1);
+    const keptRun = keptRuns[0] ?? null;
+    if (keptRun) {
+      await expect(page.locator("main")).toContainText(keptRun);
+      runs.push(keptRun);
+    }
+    const defers = ((expiredRead.pacing ?? []) as { decision: string; reason_code: string | null; active: { run_id: string | null }[] }[]).filter((row) => row.decision === "DEFER");
+    if (holder) {
+      expect(defers.length, "one DEFER receipt on this experiment").toBe(1);
+      expect([defers[0]!.reason_code, defers[0]!.active.some((row) => row.run_id === holder.runId)]).toEqual(["PACING_RUN_ACTIVE", true]);
+      assertions.push(`slot held by ${holder.runId} (a long probe of another session, API): POST approvals answered dispatch NOT_STARTED PACING_RUN_ACTIVE; GET experiments/{id} holds the one DEFER receipt naming that run; no run under this approval`);
+    } else {
+      expect(defers, "no DEFER on the free slot").toEqual([]);
+    }
+    assertions.push(`approval with validity +20 s (API approve) → after it lapsed 04 shows approval EXPIRED = GET experiments/{id} approvals[0].effective EXPIRED, Run the rest is gone ("review remaining work first · a new revision asks a new approval"); ${keptRun ? `the node admitted under it is kept, read from GET experiments/{id} commands: ${keptRun}` : "no node was admitted under it, GET experiments/{id} commands carry no run"}`);
+    await page.reload();
+    await expect(page.locator("[data-result='approval']")).toContainText("EXPIRED", { timeout: 60_000 });
+    await expect(page.locator("main")).toContainText("review remaining work first", { timeout: 30_000 });
+    await expect(page.locator("[data-run-rest]")).toHaveCount(0);
+    assertions.push("after page.reload(): 04 still shows approval EXPIRED and no Run the rest");
+    const review = page.getByRole("button", { name: "Review remaining work" }).first();
+    await expect(review, "Review remaining work offered on the expired head").toBeEnabled({ timeout: 30_000 });
     const derived = page.waitForResponse((r) => r.request().method() === "POST" && /\/remaining-plan$/.test(new URL(r.url()).pathname));
     await review.click();
     expect((await derived).status()).toBeLessThan(300);
-    await expect(page.getByRole("status").filter({ hasText: "a new revision asks a new approval" })).toContainText("rev 2", { timeout: 30_000 });
-    /* The first node is admitted only if the actor's pacing slot was free before the approval lapsed (the batch above may still hold it). */
+    await expect(page.getByRole("status").filter({ hasText: "a new revision asks a new approval" })).toContainText("rev 2 · READY_TO_APPROVE", { timeout: 30_000 });
     await expect(page.locator("[data-result='counts'] .v")).toContainText(keptRun ? "admitted 1 · not started 1" : "admitted 0 · not started 2");
     /* The header follows the next snapshot read (until then the approve row of the old head reads "not offered"); then it carries the server's gate for rev 2. */
     const reason = page.locator("#an-verify-cta-reason");
-    /* With nothing admitted the allowance covers rev 2, so Approve batch is enabled and carries no reason at all. */
-    await expect.poll(async () => ((await reason.count()) === 0 ? "" : await reason.textContent()) ?? "", { timeout: 60_000 }).not.toContain("not offered");
+    /* With nothing admitted the allowance covers rev 2, so Approve batch is enabled and carries no reason at all; the node admitted under this approval used the session's last probe. The header moves in three reads: Review remaining work (enabled, no reason), Approve batch "not offered", Approve batch with the gate of rev 2; so the label comes first, or the first of them passes for the last. */
+    const header = page.locator("[data-header-cta] button").first();
+    await expect(header).toHaveText("Approve batch", { timeout: 60_000 });
+    if (keptRun) await expect(reason).toContainText("probe allowance used for this session", { timeout: 60_000 });
+    else {
+      await expect(header).toBeEnabled({ timeout: 60_000 });
+      await expect(reason).toHaveCount(0);
+    }
     const reasonNow = (await reason.count()) === 0 ? "no reason" : ((await reason.textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-    const gate = `${((await page.locator("[data-header-cta] button").first().textContent()) ?? "").trim()} · ${(await page.locator("[data-header-cta] button").first().isEnabled()) ? "enabled" : "disabled"} · ${reasonNow}`;
-    assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the ${keptRun ? "node not started (the admitted one is not rerun)" : "2 nodes not started (none was admitted before the approval lapsed)"}; it asks a new approval: header "${gate}"`);
+    const gate = `${((await header.textContent()) ?? "").trim()} · ${(await header.isEnabled()) ? "enabled" : "disabled"} · ${reasonNow}`;
+    assertions.push(`Review remaining work → rev 2 READY_TO_APPROVE for the ${keptRun ? "node not started (the admitted one is not rerun)" : "2 nodes not started (none was admitted before the approval lapsed)"}; counts "${((await page.locator("[data-result='counts'] .v").textContent()) ?? "").trim()}"; it asks a new approval: header "${gate}"`);
+    return id;
+  }
+
+  await slotFree();
+  const freeBranch = await expiry("free", sessionId, null, batch.id, true);
+
+  /* The held branch: another session's long probe is admitted, and the approval goes out while its run is active. */
+  await slotFree();
+  await page.goto(`${ROOT}/write`);
+  await page.getByRole("textbox", { name: "Message" }).fill(`QE-J06 ${NONCE}: a session of its own for the held slot.`);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.waitForURL(/\/write\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
+  const heldSession = /\/write\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  const longProbe = await (await context.request.post(`${API}/experiments`, { headers: h, data: { session_id: heldSession, question: "QE-J06 the run that holds the slot",
+    spec: { source, data: DATA, windows: LONG_WINDOWS, random_seed: 7, baseline_run_id: null, pins: pinsA }, idempotency_key: `j06-hold-${NONCE}` } })).json();
+  expect(longProbe.plan_revision?.compilation_status, JSON.stringify(longProbe).slice(0, 300)).toBe("READY_TO_APPROVE");
+  const holdApproval = await context.request.post(`${API}/experiments/${longProbe.experiment.experiment_id}/approvals`, { headers: h, data: {
+    plan_revision_id: longProbe.plan_revision.plan_revision_id, execution_manifest_digest: longProbe.plan_revision.execution_manifest_digest,
+    node_ids: longProbe.plan_revision.nodes.map((node: { node_id: string }) => node.node_id), consent: CONSENT, idempotency_key: `j06-hold-a-${NONCE}` } });
+  const holdBody = await holdApproval.text();
+  expect(holdApproval.status(), holdBody).toBeLessThan(300);
+  const holdCommand = JSON.parse(holdBody).command.command_id as string;
+  await expect.poll(async () => (await (await context.request.get(`${API}/commands/${holdCommand}`, { headers: h })).json()).state as string, { timeout: 120_000, intervals: [500] }).toBe("ADMITTED");
+  const held = { commandId: holdCommand, runId: (await (await context.request.get(`${API}/commands/${holdCommand}`, { headers: h })).json()).run_id as string };
+  runs.push(held.runId);
+  const heldStatus = await runStatus(held.runId);
+  expect(TERMINAL.has(heldStatus), `the long probe ${held.runId} is active (${heldStatus})`).toBe(false);
+  assertions.push(`setup (API): session ${heldSession}, long probe ${longProbe.experiment.experiment_id} admitted as ${held.runId}, ${heldStatus}`);
+  await expiry("held", heldSession, held, freeBranch, false);
+  const endOfHold = await runStatus(held.runId);
+  if (!TERMINAL.has(endOfHold)) {
+    /* The next spec needs this actor's slot: a refused cancel fails here unless the run ended by itself in between, and the slot is seen free before the spec ends. */
+    const cancelled = await context.request.post(`${API}/commands/${held.commandId}/cancel-run`, { headers: h, data: { idempotency_key: `j06-hold-end-${NONCE}` } });
+    const cancelText = await cancelled.text();
+    if (cancelled.status() >= 300) expect(TERMINAL.has(await runStatus(held.runId)), `cancel-run ${cancelled.status()} ${cancelText.slice(0, 200)}`).toBe(true);
+    await expect.poll(async () => TERMINAL.has(await runStatus(held.runId)), { timeout: 10 * 60_000, intervals: [3_000] }).toBe(true);
+    assertions.push(`cleanup (API, not under test): long probe ${held.runId} was ${endOfHold} at the end, cancel-run → ${cancelled.status()}, then ${await runStatus(held.runId)}`);
   } else {
-    assertions.push("Review remaining work not offered on the expired head: recorded");
+    assertions.push(`the long probe ${held.runId} was ${endOfHold} by the end of the held branch`);
   }
 
   writeReceipt({ test_id: "QE-J06-matched-batch",
@@ -320,6 +404,6 @@ test("QE-J06: probe baseline → reuse (not exact refused, exact verified) → 2
     expected_source_refs: ["GET /ai-native/experiments/{id} counts (admitted, reused, remaining)", "POST /ai-native/experiments/{id}/plans responses (compilation_status, budget)"],
     mapped_requirement_ids: ["QE-J06"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: runs,
-    limitation: "sent through the API, not the screen: the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), the expiry experiment and its +20 s approval (the UI never sends a validity), and the context pins; the 2×2 batch plan is typed in 04's batch composer; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here" });
+    limitation: "sent through the API, not the screen: the baseline experiment and plan, both reuse plans (their INCOMPLETE answers are read from the API, not shown on 04), both expiry experiments and their +20 s approvals (the UI never sends a validity), the long probe that holds the slot (a real active run of another session, its approval and its cancel), and the context pins; the 2×2 batch plan is typed in 04's batch composer; the person clicked Approve, Run the rest, Review remaining work and read 04; the background runner needs a consented continuation and was not exercised here; the held branch does not click Approve batch on rev 2, so what that approval does while the slot is held is not proved" });
   await context.close();
 });

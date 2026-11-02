@@ -54,10 +54,10 @@ test("QE-P19E-bars-tools: market.find_episodes and preview.request run through t
   expect(pinned.status(), await pinned.text()).toBeLessThan(300);
   assertions.push(`setup (API, not under test): session ${sessionId}, draft ${made.draft_id} head ${made.head.revision_id}, DATASET context ${binding}, both pinned`);
 
-  const turn = async (text: string, action: string): Promise<Call> => {
+  const turn = async (text: string, action: string, key: string = action): Promise<Call> => {
     const current = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
     const sent = await context.request.post(`${API}/sessions/${sessionId}/messages`, { headers: await headers(context),
-      data: { client_message_id: `p19e-${action}-${NONCE}`, idempotency_key: `p19e-send-${action}-${NONCE}`, text, mode: current.context.mode, context_revision: current.context.revision, action_id: action } });
+      data: { client_message_id: `p19e-${key}-${NONCE}`, idempotency_key: `p19e-send-${key}-${NONCE}`, text, mode: current.context.mode, context_revision: current.context.revision, action_id: action } });
     expect(sent.status(), await sent.text()).toBe(202);
     const taskId = (await sent.json()).task.task_id as string;
     await settled();
@@ -73,22 +73,23 @@ test("QE-P19E-bars-tools: market.find_episodes and preview.request run through t
   expect(episodes.failure_code).toBeTruthy();
   assertions.push(`analysis.request, scenario:bars_tools: market.find_episodes ${episodes.outcome} ${episodes.failure_code}, no bars card`);
 
-  /* preview.request is a BUILD tool: in ASK the mode gate answers before any market check. */
+  /* preview.request is a BUILD tool: in ASK the mode gate answers before any market check; in BUILD the server's binding check answers, and a DATASET context reads no bars (R5). */
+  const asked = await turn(`scenario:bars_tools only=preview rev=${made.head.revision_id}`, "authoring.request", "preview-ask");
+  expect([asked.name, asked.outcome, asked.failure_code]).toEqual(["preview.request", "DENIED", "BUILD_MODE_REQUIRED"]);
+  assertions.push(`ASK, authoring.request, scenario:bars_tools: preview.request ${asked.outcome} ${asked.failure_code}: the mode gate, before any market check`);
   const beforeBuild = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
   const built = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: beforeBuild.context.revision, mode: "BUILD" } });
   expect(built.status(), await built.text()).toBeLessThan(300);
   const preview = await turn(`scenario:bars_tools only=preview rev=${made.head.revision_id}`, "authoring.request");
   expect(preview.name).toBe("preview.request");
-  expect(preview.outcome).not.toBe("SUCCEEDED");
-  expect(preview.failure_code).toBeTruthy();
-  expect(preview.failure_code).not.toBe("BUILD_MODE_REQUIRED");
+  expect([preview.outcome, preview.failure_code]).toEqual(["FAILED", "PREVIEW_BINDING_REQUIRED"]);
   const previews = await getJson(context, `${API}/drafts/${made.draft_id}/previews`);
   expect(previews.items).toEqual([]);
-  assertions.push(`authoring.request, scenario:bars_tools: preview.request ${preview.outcome} ${preview.failure_code}; GET previews: no row`);
+  assertions.push(`BUILD, authoring.request, scenario:bars_tools: preview.request ${preview.outcome} ${preview.failure_code}; GET previews: no row`);
 
   await page.reload();
-  await expect(page.locator("[data-turn][data-role='AGENT']").filter({ hasText: "The bars decide this." })).toHaveCount(2, { timeout: 60_000 });
-  assertions.push("after page.reload(): both closing lines come back from the server");
+  await expect(page.locator("[data-turn][data-role='AGENT']").filter({ hasText: "The bars decide this." })).toHaveCount(3, { timeout: 60_000 });
+  assertions.push("after page.reload(): the three closing lines come back from the server");
 
   writeReceipt({
     test_id: "QE-P19E-bars-tools",

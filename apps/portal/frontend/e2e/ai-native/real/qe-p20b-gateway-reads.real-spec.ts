@@ -7,7 +7,9 @@
  *
  * read_alpha asks the ref judge first, so the owner's pinned call reads and the outsider's pinned call answers FAILED READ_NOT_READABLE; both are asserted.
  *
- * What stays open and why: read_alpha has no registry body to compare (BR-20, the reader has no Portal user, so it reads nothing for anyone); read_release_candidate has no candidate on this cell (FEATURE_RESEARCH_RELEASE_CANDIDATES is off,
+ * read_alpha reads the registry in the session owner's name (S12-P30, BR-20), so its rows are compared one by one with the person's own read. It needs a cell built with that reader; on an older cell it hands no row and the test fails there.
+ *
+ * What stays open and why: read_release_candidate has no candidate on this cell (FEATURE_RESEARCH_RELEASE_CANDIDATES is off,
  * a cell setting this pass may not change).
  */
 import { execFile } from "node:child_process";
@@ -24,6 +26,9 @@ const NONCE = `${Date.now().toString(36)}`;
 const CELL_SH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
 
 test.setTimeout(12 * 60_000);
+
+/** The facts of a registry row both the model and the person read. */
+type RegistryRow = { alpha_version_id: string; source_digest: string; lifecycle_state: string };
 
 type Ref = { ref_kind: string; ref: string };
 type Call = { tool_call_id: string; name: string; outcome: string; failure_code: string | null; summary?: string; card?: { ref?: Record<string, string>; absence?: { code: string } | null } };
@@ -121,17 +126,22 @@ test("QE-P20B-gateway-reads: read_alpha and read_release_candidate as the owner,
   const mine = await turn(page, owner, sessionId, "scenario:read_more");
   expect(mine.alpha?.outcome).toBe("SUCCEEDED");
   expect(mine.alphaHanded!.result.output!.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-  const alphaBody = JSON.parse(mine.alphaHanded!.result.output!.content) as { alpha_id: string; source_kind?: string; source: unknown; registry?: unknown };
+  const alphaBody = JSON.parse(mine.alphaHanded!.result.output!.content) as { alpha_id: string; source_kind?: string; source: unknown; registry?: { total: number }; rows_inline?: number; rows_total?: number; registry_entries?: RegistryRow[] };
   expect(alphaBody.alpha_id).toBe(alphaId);
   expect(mine.alpha?.card?.ref?.alpha_id).toBe(alphaId);
   expect(JSON.stringify(alphaBody.source)).toContain("NOT_PUBLISHED");
-  expect(alphaBody.registry ?? null, "BR-20: no registry section reaches the model").toBeNull();
-  expect(mine.alpha?.summary).toContain("registry not read");
   const registry = await getJson(owner, `/api/v1/research/alphas?workspace_id=${workspaceOf("cell-admin")}&alpha_id=${encodeURIComponent(alphaId)}`);
-  const rows = (registry.entries ?? registry.items ?? []) as { alpha_id: string }[];
+  const rows = (registry.entries ?? registry.items ?? []) as (RegistryRow & { alpha_id: string })[];
   expect(rows.length).toBeGreaterThan(0);
   expect(rows.every((row) => row.alpha_id === alphaId)).toBe(true);
-  assertions.push(`owner ${sessionId}: research.read_alpha ${line(mine.alpha)}, trust UNTRUSTED_TOOL_OUTPUT; handed alpha_id ${alphaBody.alpha_id} = the pin and the card's ref; source typed ${JSON.stringify(alphaBody.source).slice(0, 120)}; no registry section, summary "${mine.alpha?.summary}"; the person's GET /research/alphas holds ${rows.length} row(s) of that alpha, none of which reached the model (BR-20), so no registry value is compared`);
+  /* The model's rows against the person's, in order; newest are kept when the rows outgrow the inline bound, and `rows_total` says what was cut. */
+  const facts = ({ alpha_version_id, source_digest, lifecycle_state }: RegistryRow) => ({ alpha_version_id, source_digest, lifecycle_state });
+  const compared = (alphaBody.registry_entries ?? []).map(facts);
+  expect(compared.length, "registry rows reach the model").toBeGreaterThan(0);
+  expect([alphaBody.rows_inline, alphaBody.rows_total, alphaBody.registry?.total]).toEqual([compared.length, rows.length, registry.total]);
+  expect(compared).toEqual(rows.slice(0, compared.length).map(facts));
+  expect(mine.alpha?.summary).toContain(`${rows.length} version rows`);
+  assertions.push(`owner ${sessionId}: research.read_alpha ${line(mine.alpha)}, trust UNTRUSTED_TOOL_OUTPUT; handed alpha_id ${alphaBody.alpha_id} = the pin and the card's ref; source typed ${JSON.stringify(alphaBody.source).slice(0, 120)}; ${compared.length} of ${alphaBody.rows_total} registry row(s) handed, each equal to the person's GET /research/alphas on alpha_version_id, source_digest, lifecycle_state; summary "${mine.alpha?.summary}"`);
 
   expect([mine.candidate?.outcome, mine.candidate?.failure_code]).toEqual(["FAILED", "READ_UNAVAILABLE"]);
   expect(mine.candidateHanded!.result.failure?.code).toBe("READ_UNAVAILABLE");
@@ -180,7 +190,7 @@ test("QE-P20B-gateway-reads: read_alpha and read_release_candidate as the owner,
     actors: ["cell-admin", "cell-outsider"], actor_roles: ["ADMIN", "USER (non-member)"], provider_mode: "TEST_ADAPTER", assertions,
     network: [...network.entries, ...otherNetwork.entries], persistence_assertion_refs: persistence,
     expected_source_refs: ["GET /research/alphas (owner, outsider)", "GET /quantbt/runs/{id}/release-candidate (owner, outsider)", "GET /sessions/{id}/activity", "read-only SQL: ai_native.checkpoints TOOL_RESULT (the QE-P19B read)"],
-    limitation: "research.read_alpha hands no registry row (BR-20), so no registry value is compared; a foreign alpha is refused TOOL_REF_NOT_PINNED by argument and READ_NOT_READABLE when pinned, and the foreign pin is API setup; research.read_release_candidate reads no candidate because FEATURE_RESEARCH_RELEASE_CANDIDATES is off on this cell, a setting this pass may not change; pins through the API",
+    limitation: "research.read_alpha is compared on three facts of the rows it hands inline (alpha_version_id, source_digest, lifecycle_state), not on every field of a row; a foreign alpha is refused TOOL_REF_NOT_PINNED by argument and READ_NOT_READABLE when pinned, and the foreign pin is API setup; research.read_release_candidate reads no candidate because FEATURE_RESEARCH_RELEASE_CANDIDATES is off on this cell, a setting this pass may not change; pins through the API",
   });
   await Promise.all([owner.close(), outsider.close()]);
 });

@@ -100,15 +100,16 @@ async function deltaRun(context: BrowserContext): Promise<{ alpha: string; runId
 
 /** One order over every tab: `sentAt` and `answeredAt` compare across requests, so a read "started after the receipt" is a fact of the log. */
 interface Post { tab: string; text: string; sentAt: number; answeredAt: number; status: number; code: string | null }
-interface Read { tab: string; sentAt: number; answeredAt: number; status: number; task: string | null; send: Row | null }
+interface Read { tab: string; sentAt: number; answeredAt: number; status: number; etag: string | null; task: string | null; send: Row | null }
 interface Trail { clock: number; posts: Post[]; reads: Read[] }
 
 const MESSAGES = /\/ai-native\/sessions\/[^/]+\/messages$/;
 const SNAPSHOT = /\/ai-native\/sessions\/[^/]+\/snapshot$/;
 
-/** Records the message POSTs and snapshot GETs of a tab as they come and what they said; nothing is altered. */
+/** Records the message POSTs and snapshot GETs of a tab as they come and what they said; nothing is altered. A 304 says what the copy it names said (P30D: the tab asks with the ETag of its last read, and a 304 has no body). */
 function watch(page: Page, tab: string, trail: Trail): void {
   const sent = new WeakMap<Request, number>();
+  const parsed = new WeakMap<Read, Promise<void>>();
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
     if ((request.method() === "POST" && MESSAGES.test(path)) || (request.method() === "GET" && SNAPSHOT.test(path))) sent.set(request, (trail.clock += 1));
@@ -121,13 +122,16 @@ function watch(page: Page, tab: string, trail: Trail): void {
       trail.posts.push(row);
       if (response.status() >= 400) void response.json().then((body: { error?: { code?: string } }) => { row.code = body.error?.code ?? null; }, () => undefined);
     } else if (request.method() === "GET" && SNAPSHOT.test(path)) {
-      const row: Read = { tab, sentAt: sent.get(request) ?? 0, answeredAt: (trail.clock += 1), status: response.status(), task: null, send: null };
+      const row: Read = { tab, sentAt: sent.get(request) ?? 0, answeredAt: (trail.clock += 1), status: response.status(), etag: response.headers().etag ?? null, task: null, send: null };
       trail.reads.push(row);
       if (response.status() === 200) {
-        void response.json().then((body: { axes: { task: string }; available_actions: Row[] }) => {
+        parsed.set(row, response.json().then((body: { axes: { task: string }; available_actions: Row[] }) => {
           row.task = body.axes.task;
           row.send = body.available_actions.find((item) => item.action_id === "conversation.send") ?? null;
-        }, () => undefined);
+        }, () => undefined));
+      } else if (response.status() === 304) {
+        const held = trail.reads.filter((item) => item.tab === tab && item.status === 200 && item.etag !== null && item.etag === request.headers()["if-none-match"]).at(-1);
+        if (held) void parsed.get(held)?.then(() => { row.task = held.task; row.send = held.send; });
       }
     }
   });
@@ -184,7 +188,7 @@ test("QE-P29g-send-after-receipt: a read follows each accepted message, Send hol
   await expect(agentTurns(page).last()).toContainText("Reading", { timeout: 120_000 });
   await expect.poll(() => readAfter("one", secondPost).filter((row) => row.task === "RUNNING").length, { timeout: 60_000, intervals: [100] }).toBeGreaterThan(0);
   const busyRead = readAfter("one", secondPost).find((row) => row.task === "RUNNING")!;
-  expect(busyRead.status).toBe(200);
+  expect([200, 304]).toContain(busyRead.status);
   expect([busyRead.send?.enabled, busyRead.send?.reason_code]).toEqual([false, "AI_NATIVE_REASON_TASK_BUSY"]);
   await page.waitForTimeout(3_000);
   await expect(sendButton(page)).toBeDisabled();
@@ -200,7 +204,8 @@ test("QE-P29g-send-after-receipt: a read follows each accepted message, Send hol
   await armed;
   const thirdPost = await accepted(third);
   expect(thirdPost.sentAt, "the third message left after the release, not in the hold").toBeGreaterThan(beforeRelease);
-  await expect(agentTurns(page)).toHaveCount(3, { timeout: 120_000 });
+  /* Four rows for three agent turns: the held turn's step 1 is a continuation segment under its step 0 (conversation.ts `ensureSegment`). Three is only the moment before the third reply draws. */
+  await expect(agentTurns(page)).toHaveCount(4, { timeout: 120_000 });
   await expect(agentTurns(page).last()).toContainText("TEST_ADAPTER", { timeout: 120_000 });
   await expect(sendButton(page)).toBeEnabled({ timeout: 120_000 });
   expect(trail.posts.filter((row) => row.status >= 400), "no refused send in the flow").toEqual([]);
@@ -238,8 +243,9 @@ test("QE-P29g-send-after-receipt: a read follows each accepted message, Send hol
   await expect(refusalLine).toHaveText(`not sent · ${BUSY_LINE} · your text is kept`);
   await expect(composer(loser!.page)).toHaveValue(loser!.text);
   await expect.poll(() => readAfter(loser!.name, refused).filter((row) => row.task === "RUNNING").length, { timeout: 60_000, intervals: [100] }).toBeGreaterThan(0);
+  const readAfterRefusal = readAfter(loser!.name, refused).find((row) => row.task === "RUNNING")!;
   await expect(sendButton(loser!.page)).toBeDisabled();
-  assertions.push(`both tabs clicked Send at once: tab ${winner!.name} ${postOf(winner!.text)[0]!.status}, tab ${loser!.name} ${refused.status} ${refused.code}; tab ${loser!.name} reads "${(await refusalLine.textContent())?.trim()}", its text is in the composer, a snapshot GET after the 409 reads RUNNING and Send is disabled`);
+  assertions.push(`both tabs clicked Send at once: tab ${winner!.name} ${postOf(winner!.text)[0]!.status}, tab ${loser!.name} ${refused.status} ${refused.code}; tab ${loser!.name} reads "${(await refusalLine.textContent())?.trim()}", its text is in the composer, a snapshot GET after the 409 reads RUNNING (HTTP ${readAfterRefusal.status}${readAfterRefusal.status === 304 ? ", the tab's copy from a read that answered just before the 409" : ""}) and Send is disabled`);
 
   await release(winner!.key);
   await expect(refusalLine).toHaveCount(0, { timeout: 120_000 });
