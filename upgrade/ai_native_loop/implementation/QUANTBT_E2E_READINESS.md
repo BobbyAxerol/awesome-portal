@@ -733,4 +733,4 @@ Facts shared by every request:
 | Continues | Everything |
 | F7-16 | Ask the same reviewer for the scope-manifest approval to flip the ledger flags (non-blocking) |
 
-Not requested yet: BR-20 is UNVERIFIED. thanhvuong decides the agent-actor resolver first, and opens a producer request only if platform auth refuses it.
+S12-P30: thanhvuong took the agent-actor resolver for the alpha and atlas readers (DX-431, for Bobby's review with DX-S12-P2A-1). Progress, methodology claims and final audit stay open.

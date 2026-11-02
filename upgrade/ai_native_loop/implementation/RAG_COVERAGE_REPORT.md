@@ -9,7 +9,7 @@ schema_version:    ai_native.rag_field_manifest.v1
 manifest:          quantbt_rag_field_manifest.json · sha256-16 b433b431840dbc9c · 12651 lines
 manifest_by:       tmp/ai-native-impl/tools/build_manifest.py (python3 -I, stdlib only) at 0.2.0; 0.3.0 adds evaluation_cases (S2-D1, DX-73, 2026-10-22), re-emitted with --keep-evaluation-cases
 generator:         tools/gen_coverage_report.py (python3 -I, stdlib only, deterministic)
-registry:          rag-coverage.v1.json · sha256-16 7c288d54230b9cc7 · field_set_digest sha256:caed3d691dafc27dd166f3e4f6737f0380f56b3e27d529a5d295426f0bca2001 (S11-E1, F5-07: tool map, typed states and group tools from code)
+registry:          rag-coverage.v1.json · sha256-16 cd095a52afff5270 · field_set_digest sha256:caed3d691dafc27dd166f3e4f6737f0380f56b3e27d529a5d295426f0bca2001 (S11-E1, F5-07: tool map, typed states and group tools from code)
 authority:         V11 §12.6 · §12.7 · §12.8 · §12.12 · §17.6 ; S2_COMMON.md DX-69…DX-76 ; QUANTBT_RAG_DATA_COVERAGE.md §3 §4 §5
 runtime:           NOT_RUN · no tool was called and no runtime receipt exists; every count is a catalog count
 ```
@@ -97,7 +97,7 @@ Groups without any field reachable by a tool: none (a group whose operations are
 | `researchAlphaImportGatesV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list (BR-52)) |
 | `researchAlphaImportParseV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list (BR-52)) |
 | `researchAlphaImportRegisterV1` | 5 | alpha_source_version | COMMAND_NOT_A_READ (S2 never list) |
-| `researchAlphaRegistryListV1` | 5 | alpha_source_version | `research.read_alpha` · PROTECTED_PRODUCER (BR-20: the registry list needs a Portal user; research.read_alpha answers NOT_AVAILABLE_IN_PROCESS) |
+| `researchAlphaRegistryListV1` | 5 | alpha_source_version | `research.read_alpha` |
 | `researchAlphaVersionPublicationGetV1` | 101 | reports_artifacts_metadata | PROTECTED_PRODUCER (release-candidate-publication.service takes a Portal user) |
 | `researchAttemptLineageGetV1` | 299 | compare_lineage | `research.read_lineage` |
 | `researchChildAuditCompanionGetV1` | 69 | execution_replay_native | `research.read_replay` |
@@ -116,7 +116,7 @@ Groups without any field reachable by a tool: none (a group whose operations are
 | `researchDatasetCatalogGetV2` | 111 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
 | `researchDatasetSymbolsGetV1` | 83 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
 | `researchDeclarationEstimatePostV1` | 63 | data_requested_spec | PROTECTED_PRODUCER (dataset-index.client: an HTTP proxy, no in-process service (BR-64)) |
-| `researchEngineAtlasGetV1` | 366 | runtime_capabilities | `research.read_capabilities` · PROTECTED_PRODUCER (BR-20: foundation.atlas needs a Portal user (the journey half is read)) |
+| `researchEngineAtlasGetV1` | 366 | runtime_capabilities | `research.read_capabilities` · PROTECTED_PRODUCER (BR-20: research.read_capabilities reads foundation.atlas as the person and hands a summary; route, mode and claim facts are not handed) |
 | `researchEvidenceHubGetV1` | 1159 | evidence_claims | `research.read_evidence`, `research.read_evidence_bundle` |
 | `researchEvidenceSeriesGetV1` | 29 | evidence_claims, series_episodes | `research.read_series` |
 | `researchFixedReplayObservationsGetV1` | 59 | execution_replay_native | `research.read_replay` |
@@ -310,7 +310,7 @@ Owner T thanhvuong, Q Bobby QuantBT/platform, P Bobby provider bridge (no P row:
 
 | group | tool(s) | real READ_RECEIPT | retrieval coverage | prompt coverage | code-measured reachable fields |
 |---|---|---|---|---|---|
-| alpha_source_version | `research.read_alpha`, `draft.read` | NOT_RUN | NOT_RUN | NOT_RUN | 0/12 |
+| alpha_source_version | `research.read_alpha`, `draft.read` | NOT_RUN | NOT_RUN | NOT_RUN | 5/12 |
 | runtime_capabilities | `research.read_capabilities` | NOT_RUN | NOT_RUN | NOT_RUN | 53/1032 |
 | data_requested_spec | `research.read_run_spec` | NOT_RUN | NOT_RUN | NOT_RUN | 11/300 |
 | run_library_progress | `research.list_runs`, `research.read_run_progress`, `research.search_lexical` | NOT_RUN | NOT_RUN | NOT_RUN | 246/964 |
@@ -594,3 +594,46 @@ Receipts: J05 `QE-J05-agent-actions` `e036d67c14abd2f8`, J07 `QE-J07-protocol-re
 Runtime result (group level, 12 groups): 10 groups answered SUCCEEDED for their agent tool on real readers (in alpha_source_version the answer is a typed absence, not data); 2 did not (search_trials `FAILED READ_UNAVAILABLE`; reports_artifacts_metadata: release candidate `FAILED READ_UNAVAILABLE`, report `DENIED`). 12 distinct research operations wrote exposure rows (all named in J07; J05 and J11 add none). Field level: NOT_RUN (payloads not recorded). Section 6's "real READ_RECEIPT NOT_RUN" stays true at field level; at group level the receipts above are the first runtime evidence.
 
 What would close the runtime half: a receipt field that records, per agent read, the returned top-level field paths (or their digest against the manifest's `field_id` set) with typed absences, written by the cell's receipt writer; or a scripted read-only pass run by the cell owner with the identity credentials kept in the owner-only store.
+
+### 10.3 Runtime field counts on the cell, 2026-11-02 (hand-written, S12-P30)
+
+Read of `a203d826` by `QE-P30d-rag-runtime` `22f5395ce4b1b50c`, read-only SQL on `ai_native.checkpoints` and `ai_native.events`; rerun `qe-p30d-cell-counts`. Stored tool results of the manifest's tools: 599 of 905 TOOL_RESULT rows, each joined to its one tool.call.completed. Paths compare a tool's returned JSON with the manifest paths of its operations; `$` alone and Problem rows are left out.
+
+| tool | calls | succeeded | truncated | unparsed | manifest paths | present | missing | extra |
+|---|---|---|---|---|---|---|---|---|
+| research.list_runs | 47 | 45 | 41 | 0 | 225 | 149 | 76 | 12 |
+| research.read_alpha | 46 | 44 | 0 | 0 | 0 | 0 | 0 | 127 |
+| research.read_capabilities | 46 | 46 | 46 | 0 | 409 | 11 | 398 | 54 |
+| research.read_compare | 42 | 40 | 6 | 0 | 544 | 113 | 431 | 8 |
+| research.read_evidence | 22 | 16 | 0 | 0 | 1155 | 5 | 1150 | 65 |
+| research.read_evidence_bundle | 45 | 41 | 41 | 0 | 1492 | 169 | 1323 | 87 |
+| research.read_freeze | 21 | 18 | 18 | 0 | 673 | 158 | 515 | 17 |
+| research.read_lineage | 25 | 25 | 23 | 0 | 295 | 237 | 58 | 14 |
+| research.read_release_candidate | 41 | 0 | 0 | 0 | 225 | 0 | 225 | 0 |
+| research.read_replay | 41 | 39 | 0 | 0 | 1553 | 56 | 1497 | 15 |
+| research.read_report | 41 | 0 | 0 | 0 | 1346 | 0 | 1346 | 0 |
+| research.read_run_progress | 42 | 39 | 0 | 0 | 35 | 24 | 11 | 12 |
+| research.read_run_spec | 21 | 18 | 0 | 0 | 11 | 1 | 10 | 66 |
+| research.read_search | 36 | 12 | 8 | 0 | 1041 | 551 | 490 | 103 |
+| research.read_series | 42 | 40 | 0 | 0 | 216 | 17 | 199 | 16 |
+| research.read_split | 41 | 39 | 39 | 0 | 591 | 180 | 411 | 70 |
+
+| group | manifest rows | catalog READ_IN_PROCESS | rows seen at runtime |
+|---|---|---|---|
+| alpha_source_version | 12 | 4 | 0 |
+| runtime_capabilities | 1032 | 35 | 11 |
+| data_requested_spec | 300 | 11 | 1 |
+| run_library_progress | 964 | 200 | 151 |
+| evidence_claims | 2800 | 2260 | 216 |
+| split_folds | 647 | 506 | 218 |
+| search_trials | 1090 | 820 | 590 |
+| freeze_selection | 870 | 570 | 213 |
+| execution_replay_native | 1380 | 1008 | 95 |
+| series_episodes | 273 | 176 | 58 |
+| compare_lineage | 1159 | 987 | 352 |
+| reports_artifacts_metadata | 1851 | 199 | 0 |
+| all groups | 12378 | 6776 | 1905 |
+
+Tool outcomes, all tools (tool.call.completed): DENIED 80; FAILED 90; SUCCEEDED 735. Exposure_events by channel, policy: PROMPT EXPOSURE_REQUIRES_REVIEW 430 (complete 0, truncated 0); SUMMARY EXPOSURE_REQUIRES_REVIEW 73 (complete 73, truncated 0); TOOL EXPOSED 282 (complete 282, truncated 0); TOOL EXPOSURE_REQUIRES_REVIEW 403 (complete 1, truncated 223). Exposure_events source_kind: REAL 1188; 24 operations, 19 groups, 97 sessions. Lexical_index rows 927, builds 12, observed terms 8.
+
+Reading: 1905 of 12378 manifest rows have been seen in a real tool result, against 6776 the catalog counts READ_IN_PROCESS. The two sets are not nested: a seen row can sit in another typed state, such as NOT_UNDERSTOOD. This is what the specs on this cell asked, not a limit of the tools: a missing path can be an uncalled branch, an empty array, a null, or a reader's trim. A stored result is what the model was handed, not the upstream answer. `research.read_alpha` maps to no reader operation of the manifest, so `alpha_source_version` reads 0 whatever it returned. `read_report` succeeded on no call and `reports_artifacts_metadata` reads 0 (BR-21). Section 6's `real READ_RECEIPT NOT_RUN` and the header's `runtime: NOT_RUN` are out of date at field level for the catalog's read tools. No quality of retrieval or of an answer is measured.

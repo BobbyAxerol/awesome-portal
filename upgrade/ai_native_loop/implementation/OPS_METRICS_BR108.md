@@ -47,3 +47,25 @@ There is one process registry, `AI_NATIVE_OPS_METRICS`, bound as the `AiNativeOp
   - Every hook sits behind code its AI Native flag already gates, so a boot with `FEATURE_AI_NATIVE=false` records 0 observations across every mounted AI Native route (flag-off spec).
   - With the flag off, the provider is bound but stays empty.
 - **Lane.** Every number is `lane: IN_PROCESS`: one process, whatever runtime it serves, never a deployment SLA. Real-cell numbers need BR-04 / BR-66 (Q-ACCESS).
+
+## Cell read, 2026-11-02 (S12-P30)
+
+`QE-P30d-ops-read` `a98ba8f0da5a54f2`, `GET ops/metrics` as the Portal ADMIN on `a203d826`; rerun `qe-p30d-cell-counts`. Lane IN_PROCESS: one control-api process since its last start, not a deployment number. Registry: {"observations":5,"dropped_series":0}; 10 measures, 5 series, 4 counters.
+
+| measure | state | count | p50 | p95 | max |
+|---|---|---|---|---|---|
+| queue_wait_ms (TURN) | MEASURED | 1 | 109 | 109 | 109 |
+| model_latency_ms (COMPLETED AFTER_TOOLS) | MEASURED | 1 | 79 | 79 | 79 |
+| model_latency_ms (COMPLETED FIRST) | MEASURED | 1 | 126 | 126 | 126 |
+| ttft_ms (START) | MEASURED | 1 | 199 | 199 | 199 |
+| tool_latency_ms (SUCCEEDED research.read_session_context) | MEASURED | 1 | 1 | 1 | 1 |
+| preview_latency_ms | NOT_OBSERVED | null | | | |
+| sandbox_peak_rss_bytes | NOT_OBSERVED | null | | | |
+| db_write_rate | MEASURED | 63 writes | | | |
+| artifact_io_bytes | NOT_OBSERVED | null | | | |
+| run_admission_delay_ms | NOT_OBSERVED | null | | | |
+| review_delay_ms | NOT_OBSERVED | null | | | |
+
+A model latency here is the scripted adapter's, not a provider's. NOT_OBSERVED is this process since its start. The registry is empty after a restart, and the closing run restarts control-api just before this read, so the row counts are small (F68).
+
+The counts follow what the cell stored: `QE-P30d-ops-delta` `4e8c170efb8be43b` sends one turn and reads the registry before and after. queue_wait_ms: 0 → 1, delta 1 = one turn sent · ttft_ms: 0 → 1, delta 1 = one turn sent · tool_latency_ms: 0 → 1, delta 1 = 1 tool.call.completed events stored · model_latency_ms: 0 → 2, delta 2 = 2 turn.completed events stored. The database write counters are not compared.

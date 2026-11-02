@@ -409,8 +409,18 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 | S12-116 | `f4f7414c81c12a1ba889a336fc2509d03c01dd93` | `test(ai-native): S12-P29 — the lexical spec waits for the task's end` |
 | S12-117 | `d1feea4272ecd5282977970d1066783133b04eb6` | `test(ai-native): S12-P29 — two spec corrections from the closing run on f4f7414c` (DX-426) |
 | S12-118 | `37341e72aa9e237c52179490359508c974b4e03b` | `test(ai-native): S12-P29 — the modelled census pages through the run list` (DX-426) |
-| S12-119 | this commit (P29 docs) | `docs(ai-native): S12-P29 registers re-graded on the f4f7414c receipts (DX-419…426)` |
+| S12-119 | `df0060ab` | `docs(ai-native): S12-P29 registers re-graded on the f4f7414c receipts (DX-419…426)` |
+| S12-120 | `25e92f80` | `feat(ai-native): S12-P30 — the agent reads alpha and atlas as the session owner` (DX-431, DX-432) |
+| S12-121 | `84aa5067` | `feat(ai-native): S12-P30 — walk-through fixes and saved budget defaults applied` (DX-428…430) |
+| S12-122 | `26cf69df` | `test(ai-native): S12-P30 — real specs for the Library's next page, cell counts` (DX-434) |
+| S12-123 | `bb5fcde5` | `fix(ai-native): S12-P30 — a draft read that failed is typed UPSTREAM` (F66) |
+| S12-124 | `55df2b8f` | `test(ai-native): S12-P30 — real specs for what P30 changed` (DX-435) |
+| S12-125 | `97dc57aa` | `fix(contracts): S12-P30 — snapshot records the rag-coverage pack it tracks` (F67) |
+| S12-126 | `3d130e7c` | `fix(ai-native): S12-P30 — a stream event no longer replaces the snapshot read` (DX-437, F72) |
+| S12-127 | `a203d82649713d42655eecf328ef4d327594dd28` | `test(ai-native): S12-P30 — the closing evidence the independent grade asked for` (F68) |
+| S12-128 | `5fa6f496fdfff2c6b42e128bbf30a37f5efb01e9` | `test(ai-native): S12-P30 — the decisions spec reads the status line that stays` (F74) |
+| S12-129 | this commit (P30 docs) | `docs(ai-native): S12-P30 registers re-graded on the a203d826 receipts (DX-427…438)` |
 
-Code head of the tested cell: `f4f7414c81c12a1ba889a336fc2509d03c01dd93` (S12-116). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-117 and S12-118 change three specs, rerun on the same images, and S12-119 is documentation.
+Code head of the tested cell: `a203d82649713d42655eecf328ef4d327594dd28` (S12-127). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-128 changes one spec, rerun on the same images, and S12-129 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.

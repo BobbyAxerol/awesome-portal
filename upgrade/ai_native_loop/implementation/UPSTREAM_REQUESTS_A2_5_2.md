@@ -95,7 +95,7 @@ Not requested: BR-20 (agent-path reads that take a PortalUser) is UNVERIFIED and
 | Protected path | `CA/alpha-import.service.ts` (operations `parse` `:63`, `gates` `:109`, `register` `:150`, `activate` `:213`, `listPage` `:248`; none returns source text) |
 | Minimum hunk (where) | one server-only method in `CA/alpha-import.service.ts`; no browser route |
 | Expected | the server-side agent reads the source text of one registered version for a member actor, bounded in bytes |
-| Observed | no operation returns it; the REAL alpha reader reads nothing and answers `NOT_AVAILABLE_IN_PROCESS` with `source: NOT_PUBLISHED · SOURCE_READ_NOT_PUBLISHED` (`AN/context/readers/alpha.ts:80`, `:88-105`) |
+| Observed | no operation returns it for a version registered outside AI Native; since S12-P30 the REAL alpha reader reads the registry as the session owner and still answers `source: NOT_PUBLISHED · SOURCE_READ_NOT_PUBLISHED` for that text (DX-431, DX-432) |
 | Repro (redacted) | `cd apps/control-api && npx vitest run test/ai-native-readers-1.spec.ts -t "read_alpha"` (`:327`: membership re-checked, `NOT_AVAILABLE_IN_PROCESS`, source never published) |
 | Receipts / logs | J07 `a63375729c264f75`: the agent's alpha tool answered SUCCEEDED and wrote an exposure row `researchAlphaRegistryListV1`; the receipt does not carry the payload, so the typed absence is shown by code, not by the receipt |
 | Core action / test blocked | agent source read on 02 / 03 for versions registered outside AI Native |

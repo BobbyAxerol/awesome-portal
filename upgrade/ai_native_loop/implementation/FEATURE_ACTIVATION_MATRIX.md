@@ -183,21 +183,21 @@ Deltas vs DEV_CELL_MANIFEST (dev-cell.manifest.json `flags`):
 | R9 | Analysis cancel | `ANALYSIS_CANCEL_NOT_AVAILABLE` (FE/api/aiNativeRefusal.ts:238, :509) | analysis.service.ts:763-773 (no runner only) | — | config | both runners cancel (local-runner.ts:147, file-transport.ts:100) |
 | R10 | Draft from TEMPLATE | template copy / 503 | AN/drafts/templates.ts:26 (dir absent in the image) | **YES in a compose cell** (D3, BR-54) | — | checkout run OK |
 | R11 | Helper layers / "portal library" | "portal library NOT_AVAILABLE": StartResearch.tsx:308, WriteIndicator.tsx:522, VerifyProbe.tsx:1268, ReadResults.tsx:687, NextVersion.tsx:1060, RefineCandidate.tsx:716 | `BINDING_HELPER_NOT_SUPPORTED` (drafts.logic.ts:134-140) | — | **UPSTREAM** BR-51 (UNVERIFIED link) | |
-| R12 | Registered-version source text for the agent | `SOURCE_TEXT_ABSENT` (FE/state/readSurfaces.ts:25) | `SOURCE_READ_NOT_PUBLISHED` (context/readers/alpha.ts:72, :80) | — | **UPSTREAM** BR-11 | |
+| R12 | Registered-version source text for the agent | `SOURCE_TEXT_ABSENT` (FE/state/readSurfaces.ts:25) | versions registered through AI Native: a verified pointer, text through `draft.read` (DX-432); others `SOURCE_READ_NOT_PUBLISHED` | — | **UPSTREAM** BR-11 for versions registered elsewhere (R3) | S12-P30 |
 | R13 | Queue position | `NOT_PUBLISHED · BR-12` (FE/state/verify.ts:95; FE/state/verifyBatch.ts:93) | AI governor only | — | **UPSTREAM** BR-12 | |
 | R14 | Plan compile without a config digest | PLAN_INCOMPLETE (FE/state/axes.ts) | `CONFIG_DIGEST_NOT_PUBLISHED` (experiments/compiler.ts:362-363) | — | **UPSTREAM** | |
 | R15 | Dispatch with the research flags off | `AI_NATIVE_REASON_DEPENDENCY_REQUIRED` (FE/state/axes.ts) | 409 `DISPATCH_DEPENDENCY_REQUIRED` (experiments.errors.ts:31-34) | — | **config** (§3) | |
 | R16 | Plan / dispatch as a non-ADMIN | plan INCOMPLETE reason | compiler.ts:14; RS/run-admission.service.ts:161-163 `RESEARCH_RUN_CREATE_FORBIDDEN` | — | **PERMISSION** (protected upstream policy; must not be widened) | |
 | R17 | Workspace usage totals / ops metrics | `WORKSPACE_TOTALS_NOT_PERMITTED` / `NOT_PERMITTED` | usage.controller.ts:62; ops-metrics.controller.ts:28 (metrics/ops-metrics.read.ts:39) | — | **PERMISSION** | |
 | R18 | Capsule export to an external or provider target | `AI_NATIVE_REASON_CAPSULE_TARGET_NOT_ENABLED` (FE/state/axes.ts:282) | 409 `CAPSULE_TARGET_NOT_ENABLED` (capsules.service.ts:228); `PROVIDER_EXPORT_TRANSPORT_ABSENT` (BR-117) | — | **NOT_ENABLED_BY_CONTRACT** | future capability |
-| R19 | Shared-workspace analysis / drafts / capsules | 404 copy | D5 (drafts.controller.ts:253-254; analysis.service.ts:882-884) | **UNVERIFIED** (either a bug or by design) | — | decide before §7 |
-| R20 | Server-stored user preferences (layout, chart view, budget defaults) | localStorage only (FE/state/ViewStateStore.tsx:1-12, :59, :82); composer draft in sessionStorage (FE/state/ConversationStore.tsx:9, :102-111) | only the per-session provider preference (provider.controller.ts:67) | **UNVERIFIED** whether A2 §13.7 requires a server store | — | A2 §13.7 asks for per-user preferences |
+| R19 | Shared-workspace analysis / drafts / capsules | 404 copy | closed, by design: one workspace binding, the Portal session's (DX-P2B-06, DX-433) | — | — | S12-P30 |
+| R20 | Server-stored user preferences (layout, chart view, budget defaults) | Settings | delivered: `preferences/preferences.controller.ts` + migration 180 (S12-P2B); what is applied and what stays declined: DX-343, DX-430 | — | — | S12-P30 |
 | R21 | Every `*_NOT_ENABLED` family | FE/api/aiNativeRefusal.ts:62-266 | the guards in §2 | — | **flag-off by contract** | all have routes and FE consumers |
 
 Required-core actions disabled **only** because backend code is unwritten:
 - **R1** `tasks.control` RESUME / PAUSE / STEER (code stub).
 - **R7 / R10**, but only in a compose/container cell (deploy wiring D2 / D3).
-- **R19 / R20**, unless decided otherwise (UNVERIFIED).
+- On the cell this list is empty: R1 delivered (S12-P2A, §11), R7 / R10 solved by the overlay, R19 / R20 closed (S12-P30). It stays true only for a deployment without the overlay.
 
 No other action falls back to an `Unavailable*` / `NotStarted*` stub with its flags ON:
 - `NotStartedDispatcher` is rebound at module.ts:469.
@@ -301,3 +301,22 @@ Read from the owner-only cell env of the cell built from `247c5f18`; the env is 
 | Market candles | fixture bars and venue candles off; research datasets are metadata only | J02 CANDLE half BLOCKED (R5); the cutoff refusal needs no bar and is proven (QE-P16-causal-cutoff) |
 
 Flag-off was exercised by the runbook path (`FEATURE_AI_NATIVE=false` + recreate control-api): J01 OFF and J12 (module 404, manual Research unchanged, data intact after re-enable; F12 for a run executing at the toggle).
+
+## 12. Rows settled in S12-P30
+
+Settled from code and read-only looks; line numbers cite the tree at S12-P30. The `CFG:` lines above are stale since adaa3b42 (`:717` is now `config.ts:749`). This table supersedes the row it names.
+
+| Row | Corrected text |
+|---|---|
+| §1 D3, §10 "D3 runtime failure" | Settled by code: `deploy/images/control-api.Dockerfile` copies no `packages/`, and `fixture-bridge.ts:56`, `drafts/templates.ts:26` resolve into it. The failure in the plain image was never observed. Solved in the cell only (`cell/control-api-python.Containerfile`, DX-319); TEMPLATE drafts work there (QE-P19E setup) |
+| §10 ownership of D1–D3 | A2 §2.1 puts worker packaging and runtime with thanhvuong, so the cell overlay and worker are thanhvuong's and done (DX-319, DX-357). `compose.yaml`, `deploy/` and images are protected: the deployment hunk is a proposal Bobby applies (A2 §2.4) |
+| §4 `:131`, §10 profile id | `profile_test_adapter_a` (`provider-test-adapter/capabilities.ts:215`). The setting can stay `""`: the only admitted profile is chosen (`capability.service.ts:241`; `ai-native-s12-p3-groups.spec.ts` asserts `model_profile_ref`). `cell.sh` does not set it |
+| §4 `:120` `AI_NATIVE_PREVIEW_PYTHON` | Not needed: `""` gives DEFINITION_FILE (`preview.service.ts` `loaderPreferred`); `cell.sh` does not set it. RESEARCH_CHILD was never run on the cell |
+| §3 `:103`, `:106`, §10 J07 | Neither is needed by J07: `qe-j07-protocol-readout` makes no report or current-source call. Keep `CURRENT_SOURCE` ON for the lane specs (`scenario:read_lanes`, QE-T089). `read_report` stays refused (BR-21) |
+| §3 `:109` | `market-candles.spec.ts:76` "is typed unavailable when the flag is off, without calling the venue" |
+| §3 `:95` | No "research-p05 runbook" exists. The flag is set by `deploy/compose.research-progress.yaml:21`. Boot refusal `config.ts:749`: still no test of that message |
+| §6 R11 `:185` | Link confirmed: `drafts.logic.ts:138` `BINDING_HELPER_NOT_SUPPORTED`, `INTEGRATION_GAPS.md:58` BR-51 |
+| §7 `:224`, §10 session revoke | **No.** A Portal session revoke or expiry does not cancel a turn in flight. The gateway re-reads membership only (`agent-gateway.ts:834`, `:1173`, `gateway-hooks.ts:131-145`). The stream ends with `auth.expired` (`session.controller.ts:356`) and new routes answer 401. The turn runs to its end, and a disabled user's turn likewise. Compute still needs a person's click. A2 line 783 says new tool calls stop "per policy": this needs a ruling, DX-436 |
+| §7 `:234` | Confirmed: no read-only role. `workspace_members.role` is OWNER / MEMBER on the cell and no policy reads it. The third and fourth identities exist now (`cell-outsider`, `cell-revoked`) |
+
+A member can read a shared workspace in Research (`alpha-import.controller.ts:142-147`, `foundation.controller.ts:65-68`) and cannot open AI Native there (DX-433).
