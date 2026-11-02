@@ -26,7 +26,8 @@ const DIALOG = "Indicators, helpers and alphas";
 /** The server's page (research `listImportedAlphaVersions`). */
 const PAGE = 200;
 /** Two versions past the page: the second page is short, so the control goes away after one click. */
-const TARGET = PAGE + 2;
+/* A rerun on the same volumes sets P30D_TARGET above what the first run left, so the burst is driven again; it stays under two pages. */
+const TARGET = Number(process.env.P30D_TARGET ?? PAGE + 2);
 const MINUTES = 47;
 
 test.setTimeout((MINUTES + 3) * 60_000);
@@ -105,7 +106,10 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
   const listPath = `${API}/analyses`;
   const listReads = { answered: 0, aborted: 0 };
   let lastSnapshotEtag: string | null = null;
+  /* Chromium reports every fetch answered 304 as failed with net::ERR_ABORTED (F75): a read with an answer was not aborted. */
+  const withAnswer = new WeakSet<Request>();
   const answered = (response: Response) => {
+    withAnswer.add(response.request());
     if (![200, 304].includes(response.status())) return;
     const path = new URL(response.url()).pathname;
     if (path === snapshotPath) {
@@ -114,6 +118,7 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
     } else if (path === listPath && response.request().method() === "GET") listReads.answered += 1;
   };
   const aborted = (request: Request) => {
+    if (withAnswer.has(request)) return;
     const path = new URL(request.url()).pathname;
     if (path === snapshotPath) snapshotReads.aborted += 1;
     else if (path === listPath && request.method() === "GET") listReads.aborted += 1;
@@ -137,7 +142,7 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
     expect(listReads.aborted, "a revision never replaces the analyses list read in flight").toBeLessThanOrEqual(1);
     /* The last event of the burst: with the stream quiet, the page's newest snapshot answer is the server's head. */
     await expect.poll(async () => (await context.request.get(snapshotPath)).headers().etag === lastSnapshotEtag, { timeout: 20_000, message: "the page's last snapshot read carries the last event" }).toBe(true);
-    assertions.push(`while those ${made} writes reached the open page as events: ${snapshotReads.answered} snapshot reads answered, ${snapshotReads.aborted} aborted (F72: 809 aborted and none answered before the fix); ${listReads.answered} analyses list reads answered, ${listReads.aborted} aborted (F73: 154 aborted before the fix); after the burst the page's newest snapshot answer carries the server's ETag, so the last event was read`);
+    assertions.push(`while those ${made} writes reached the open page as events: ${snapshotReads.answered} snapshot reads answered, ${snapshotReads.aborted} aborted (F72: 809 aborted and none answered before the fix); ${listReads.answered} analyses list reads answered, ${listReads.aborted} aborted (F73 read 154 aborted on `a203d826`, and those were answered 304s, F75); after the burst the page's newest snapshot answer carries the server's ETag, so the last event was read`);
   } else assertions.push(`the burst was not driven: only ${made} versions were needed, so F72 and F73 are not read in this receipt`);
   page.off("response", answered);
   page.off("requestfailed", aborted);
