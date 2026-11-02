@@ -101,11 +101,22 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
   /* F72: the page stays open on the session while the versions are made, so every write is an event on its stream. */
   const snapshotPath = `${API}/sessions/${sessionId}/snapshot`;
   const snapshotReads = { answered: 0, aborted: 0 };
+  /* F73: 01's analyses list follows each revision the same way. */
+  const listPath = `${API}/analyses`;
+  const listReads = { answered: 0, aborted: 0 };
+  let lastSnapshotEtag: string | null = null;
   const answered = (response: Response) => {
-    if (new URL(response.url()).pathname === snapshotPath && [200, 304].includes(response.status())) snapshotReads.answered += 1;
+    if (![200, 304].includes(response.status())) return;
+    const path = new URL(response.url()).pathname;
+    if (path === snapshotPath) {
+      snapshotReads.answered += 1;
+      lastSnapshotEtag = response.headers().etag ?? lastSnapshotEtag;
+    } else if (path === listPath && response.request().method() === "GET") listReads.answered += 1;
   };
   const aborted = (request: Request) => {
-    if (new URL(request.url()).pathname === snapshotPath) snapshotReads.aborted += 1;
+    const path = new URL(request.url()).pathname;
+    if (path === snapshotPath) snapshotReads.aborted += 1;
+    else if (path === listPath && request.method() === "GET") listReads.aborted += 1;
   };
   page.on("response", answered);
   page.on("requestfailed", aborted);
@@ -116,8 +127,6 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
     }
   }));
   const setupSeconds = Math.round((Date.now() - setupAt) / 1000);
-  page.off("response", answered);
-  page.off("requestfailed", aborted);
   const cost = Object.entries(spent).map(([step, values]) => `${step} median ${median(values)} ms max ${Math.max(...values)} ms`).join(" · ");
   const made = spent.register?.length ?? 0;
   assertions.push(`setup (API, not under test): ${startTotal} versions listed at the start, ${made} registered in ${setupSeconds} s at ${parallel} at once${made > 0 ? ` (${(setupSeconds / made).toFixed(2)} s per version; ${cost})` : ""}`);
@@ -125,8 +134,13 @@ test("QE-P30d-library-next-page: more registered versions than one page; Next pa
   if (made >= 50) {
     expect(snapshotReads.aborted, "a stream event never replaces the snapshot read in flight").toBeLessThanOrEqual(1);
     expect(snapshotReads.answered, "the screen follows the burst: an answer at least every 2 s").toBeGreaterThanOrEqual(Math.floor(setupSeconds / 2));
-    assertions.push(`while those ${made} writes reached the open page as events: ${snapshotReads.answered} snapshot reads answered, ${snapshotReads.aborted} aborted (F72: 809 aborted and none answered before the fix)`);
-  } else assertions.push(`the burst was not driven: only ${made} versions were needed, so F72 is not read in this receipt`);
+    expect(listReads.aborted, "a revision never replaces the analyses list read in flight").toBeLessThanOrEqual(1);
+    /* The last event of the burst: with the stream quiet, the page's newest snapshot answer is the server's head. */
+    await expect.poll(async () => (await context.get(snapshotPath)).headers().etag === lastSnapshotEtag, { timeout: 20_000, message: "the page's last snapshot read carries the last event" }).toBe(true);
+    assertions.push(`while those ${made} writes reached the open page as events: ${snapshotReads.answered} snapshot reads answered, ${snapshotReads.aborted} aborted (F72: 809 aborted and none answered before the fix); ${listReads.answered} analyses list reads answered, ${listReads.aborted} aborted (F73: 154 aborted before the fix); after the burst the page's newest snapshot answer carries the server's ETag, so the last event was read`);
+  } else assertions.push(`the burst was not driven: only ${made} versions were needed, so F72 and F73 are not read in this receipt`);
+  page.off("response", answered);
+  page.off("requestfailed", aborted);
 
   /* The server's pages, read before the dialog. */
   const first = await registeredPage(context);
