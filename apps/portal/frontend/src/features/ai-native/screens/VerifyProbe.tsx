@@ -75,7 +75,9 @@ import type {
   AiNativeBatchSpec, // S11-A1
 } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
-import { buildScene, withCursor } from "../chart/scene";
+import { applyPresentation, buildScene, inspectAt, withCursor, withSelection } from "../chart/scene";
+import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
+import { selectedRangeChip, SelectedRangeLine, shownRange } from "../chart/selectedRange"; // W3A (QF-SH-26)
 import { NAVIGATION_TARGETS, type NewRunBinding, type RefineEntryState, type VerifyEntryState } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, reasonWords, type ActionState, type RowControl } from "../shell/ActionButton";
@@ -1094,10 +1096,14 @@ export function VerifyProbe() {
   const page = barsQuery.data?.body ?? null;
   const fixtureBars = binding?.source_kind === "FIXTURE";
   const [cursor, setCursor] = useState<number | null>(null);
-  const scene = useMemo(
-    () => withCursor(buildScene({ market: page && binding ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null, previews: [], binding: null, max_display_rows: 600 }), cursor),
-    [page, binding, cursor],
-  );
+  /* W3A (QF-SH-25, QF-SH-26): legend hide / show / remove are presentation patches and a brush is the reader's selection, as on 03 / 05 / 06; nothing is written. */
+  const [patches, setPatches] = useState<ChartPresentationPatch[]>([]);
+  const [brushed, setBrushed] = useState<ChartSelection | null>(null);
+  const scene = useMemo(() => {
+    const built = patches.reduce(applyPresentation, buildScene({ market: page && binding ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null, previews: [], binding: null, max_display_rows: 600 }));
+    const shown = shownRange(brushed, pins, binding)?.range ?? null;
+    return withCursor(shown ? withSelection(built, shown) : built, cursor);
+  }, [page, binding, cursor, patches, brushed, pins]);
 
   /* -------------------------------------------------------- cold picker */
   // S12-P10 (A2 §9.6, QE-J06): the batch composer opens on demand; its config sources come from the same sources read.
@@ -1551,9 +1557,18 @@ export function VerifyProbe() {
       <LayerRow none name="portal library" meta="NOT_AVAILABLE" />
     </LayerGroup>
   );
+  const inspectRows = inspectAt(scene, cursor); // W3A (QF-SH-25): the cursor a click or hover set, as on 03
   const inspector = (
     <>
-      <Kv k="bar" v="hover a bar" absent width={60} />
+      {inspectRows.length > 0 ? (
+        <div data-bar-inspector>
+          {inspectRows.map((row, index) => (
+            <Kv key={`${row.layer_id ?? "axis"}-${row.key}-${index}`} k={row.key} v={row.text} absent={row.absent} width={60} />
+          ))}
+        </div>
+      ) : (
+        <Kv k="bar" v="hover a bar" absent width={60} />
+      )}
       <Kv k="execution" v={runId ? `${runLabel(runId, runtime)} · ${status ?? "status NOT_PUBLISHED"}` : "UNBOUND"} absent={runId === null} title={runId ? "run named by the run authority receipt · a preview is not a fill" : "no run selected"} width={60} />
     </>
   );
@@ -1670,7 +1685,19 @@ export function VerifyProbe() {
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · no market context pinned · the probe reads its data from the plan</div>;
   else if (binding && !barsReadable(binding)) chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
-  else chartBody = <div className="an-chart" data-verify-chart>{svgChartAdapter.render(scene, { onCursor: (index: number | null) => setCursor(index), onBrush: () => undefined, onLegendAction: () => undefined })}</div>;
+  else
+    chartBody = (
+      <div className="an-chart" data-verify-chart>
+        {svgChartAdapter.render(scene, {
+          onCursor: (index: number | null) => setCursor(index),
+          onBrush: (range: ChartSelection) => setBrushed(range), // W3A (QF-SH-26): the composer's @selected-range; pinned only by a Send that names it
+          onLegendAction: (layerId: string, action: ChartLegendAction) => {
+            if (action === "inputs") return; // 04 has no Inputs tab: the plan's inputs live in the Experiment card
+            setPatches((prev) => [...prev, action === "remove" ? { op: "REMOVE_LAYER", layer_id: layerId } : { op: "SET_HIDDEN", layer_id: layerId, hidden: action === "hide" }]);
+          },
+        })}
+      </div>
+    );
 
   const centre = (
     <>
@@ -1678,6 +1705,7 @@ export function VerifyProbe() {
       <div className="an-chart-status mono" data-chart-status>
         {binding ? fixtureBars ? <span className="an-chip grey" data-fixture-badge>FIXTURE BARS · synthetic</span> : <span className="an-chip">{binding.source_kind}</span> : <span className="an-chip grey">data UNBOUND</span>}
         {runtime === "FIXTURE" ? <span className="an-chip grey" data-runtime-fixture>FIXTURE</span> : null}
+        <SelectedRangeLine brushed={brushed} pins={pins} binding={binding} onClear={() => setBrushed(null)} />
       </div>
       {/* S12-P7 (DX-335, walk-through #7): 04 compiles saved bytes only; an unsaved 02 buffer of the session's draft is said, never run. */}
       <UnsavedBufferNotice actor={actor} draftId={snapshot?.axes.draft?.draft_id ?? null} headRevisionId={snapshot?.axes.draft?.head_revision_id ?? null} reads="Check plan" sessionId={sessionId} />
@@ -2688,6 +2716,7 @@ export function VerifyProbe() {
     { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null,
       resolve: () => (binding ? [{ ref_kind: "MARKET", ref: binding.binding_ref }] : []) }, // S12-A3I (QF-SH-16)
     { label: "@source", title: () => (sourceLabel ? `@source → ${sourceLabel}` : "@source · UNBOUND · no source"), on: () => sourceLabel !== null },
+    selectedRangeChip(brushed, pins, binding), // W3A (QF-SH-26): hi-fi 04 composer chip
     { label: "@run", title: () => (runId ? `@run → ${runLabel(runId, runtime)}${selectedLabel ? ` · ${selectedLabel}` : ""} · ${selectedNode?.state === "REUSED" ? "REUSED" : status ?? "status NOT_PUBLISHED"}${evidence?.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}` : "@run · UNBOUND · no run selected"), on: () => runId !== null,
       resolve: () => (runId ? [{ ref_kind: "RUN", ref: runId }] : []) }, // S12-A3I (QF-SH-16): the run of the selected node, pinned on Send
     {

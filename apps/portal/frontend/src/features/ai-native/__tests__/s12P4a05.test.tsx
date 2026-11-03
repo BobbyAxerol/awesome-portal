@@ -187,6 +187,16 @@ describe("S12-P4A · 05 source context and return (QF-05-13, QF-05-14)", () => {
     expect((document.querySelector("[data-return-link]") as HTMLElement).textContent).toBe("Back to Run Library");
     expect((screen.getByRole("combobox", { name: "Evidence lane" }) as HTMLSelectElement).value).toBe("HISTORICAL");
   });
+
+  it("W3A: an entry from Attempt Lineage opens the session's 05 with its pins, offers the lineage's run (never pins it) and draws Back to Attempt Lineage", async () => {
+    serve(readFixture("available"));
+    renderAt(`/research/quantbt/ai-native/enter?target=ai_native_read&ref=${SID}&run=${RUN_B}&from=attempt_lineage&from_ref=alpha-w3a`);
+    await waitFor(() => expect(document.querySelector('[data-screen="05 Read Results"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector("[data-run-line]")?.textContent).toBe(RUN_A));
+    expect((document.querySelector("[data-return-link]") as HTMLElement).textContent).toBe("Back to Attempt Lineage");
+    expect(screen.getByRole("button", { name: `Pin ${RUN_B}` })).toBeTruthy();
+    expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
+  });
 });
 
 describe("S12-P4A · 05 Open in Compare (QF-05-05)", () => {

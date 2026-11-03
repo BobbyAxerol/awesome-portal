@@ -9,6 +9,9 @@
  *    created before the first Send), with the origin fact beside it when the
  *    run came from AI Native but its session is not the reader's.
  *  - AI Native off on this server: a word with the reason, never a link.
+ *  - W3A (QF-05-14) `target="read"` (Attempt Lineage): the reader's own session
+ *    opens on 05 Read Results instead, with the run offered there (05 pins it
+ *    only when the person says so); everything else is as above.
  *
  * Every id travels through `aiNativeEntryPath` (percent-encoded, allowlisted
  * target and origin); the server checks access when the screen opens. AI Native
@@ -33,12 +36,16 @@ export const RUN_ENTRY_COPY = {
   notOwner: "from AI Native · another member's session",
   noSession: "from AI Native · no session",
   openTitle: "opens 04 Verify on the AI Native session that ran this run · the server checks access then",
+  openRead: "Open in 05 Read",
+  openReadTitle: "opens 05 Read Results on the AI Native session that ran this run · its run and evidence lane are the session's · this run is offered to pin if the session pins another · the server checks access then",
   notOwnerTitle: "an AI Native command of this workspace admitted this run; its session belongs to another member, so it is not named here",
   noSessionTitle: "an AI Native command of this workspace admitted this run; its experiment has no session to open",
 } as const;
 
-export function RunEntryLink({ runId, availability, origins, from, fromRef }: {
+export function RunEntryLink({ runId, availability, origins, from, fromRef, target = "verify" }: {
   runId: string;
+  /** W3A (QF-05-14): where the reader's own session opens; `read` = 05 Read Results with the run offered (Attempt Lineage). */
+  target?: "verify" | "read";
   availability: AiNativeAvailabilityView;
   /** Absent: this screen reads no origins (a single-run screen), so only `Discuss this run` is offered. */
   origins?: RunOriginsView;
@@ -60,6 +67,14 @@ export function RunEntryLink({ runId, availability, origins, from, fromRef }: {
       {RUN_ENTRY_COPY.discuss}
     </Link>
   );
+  if (origin?.origin === "AI_NATIVE" && origin.session_access === "OWNER" && origin.session_id && target === "read") {
+    return (
+      <Link to={aiNativeEntryPath("ai_native_read", { ref: origin.session_id, run: runId, from, fromRef: fromRef ?? null })} data-ai-native-entry="session-read"
+        data-action="open-ai-native-read" data-experiment={origin.experiment_id ?? undefined} title={RUN_ENTRY_COPY.openReadTitle} style={LINK}>
+        {RUN_ENTRY_COPY.openRead}
+      </Link>
+    );
+  }
   if (origin?.origin === "AI_NATIVE" && origin.session_access === "OWNER" && origin.session_id) {
     return (
       <Link to={aiNativeEntryPath("ai_native_verify", { ref: origin.session_id, from, fromRef: fromRef ?? null })} data-ai-native-entry="session"

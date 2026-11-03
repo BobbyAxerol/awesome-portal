@@ -194,6 +194,7 @@ export type AiNativeProposalAxis = S["AiNativeProposalAxis"];
 export type AiNativeDraftAxis = S["AiNativeDraftAxis"];
 export type AiNativePreviewAxis = S["AiNativePreviewAxis"];
 export type AiNativePlotBinding = S["AiNativePlotBinding"];
+export type AiNativePlotBindingInput = S["AiNativePlotBindingInput"]; // W3A (QF-02-25): what a revision save may name
 export type AiNativePreview = S["AiNativePreview"];
 export type AiNativePreviewPoint = S["AiNativePreviewPoint"];
 export type AiNativePreviewPins = S["AiNativePreviewPins"];

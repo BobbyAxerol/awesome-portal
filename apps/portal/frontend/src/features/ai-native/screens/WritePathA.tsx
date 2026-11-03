@@ -37,6 +37,7 @@ import type {
   AiNativeDraftOriginRequest,
   AiNativeMarketBinding,
   AiNativePlotBinding,
+  AiNativePlotBindingInput,
   AiNativePreview,
   AiNativePreviewPins,
   AiNativePreviewReceiptCard,
@@ -46,6 +47,8 @@ import type {
   SessionSnapshot,
 } from "../api/types";
 import type { PreviewLayerInput } from "../chart/scene";
+import { PlotHelperForm } from "./PlotHelperForm"; // W3A (QF-02-25)
+import { PLOT_HELPER_COPY } from "../state/plotHelper"; // W3A (QF-02-25)
 import { findAffordance } from "../api/actionDispatcher";
 import { actionState, type ActionState, type RowControl } from "../shell/ActionButton";
 import type { ActivityRow } from "../state/axes";
@@ -588,6 +591,26 @@ export function usePathA(ctx: PathAContext): PathA {
     [draftId, invalidate, keys, refetchDraft],
   );
 
+  /* W3A (QF-02-25): Plot helper saves one revision with the head's bytes and the binding plus a HELPER layer (drafts.save_revision). */
+  const saveHelper = useCallback(
+    async (next: AiNativePlotBindingInput): Promise<string> => {
+      if (draftId === null || head === null) return "helper layer not saved · no draft";
+      const intent = `bind:${draftId}:${head.revision_id}:${JSON.stringify(next)}`;
+      try {
+        const written = await draftsApi.saveRevision(draftId, { expected_head_revision_id: head.revision_id, source_text: head.source_text, plot_binding: next, idempotency_key: keys.keyFor(intent) });
+        keys.settle(intent);
+        invalidate();
+        return `${written.body.revision.revision_id} saved · helper layer bound · the source bytes are unchanged · Update chart previews it`;
+      } catch (error) {
+        if (!isTransit(error)) keys.settle(intent);
+        const refusal = toAiNativeRefusal(error);
+        if (refusal.code === "DRAFT_HEAD_CONFLICT") void refetchDraft();
+        return refusalLine("helper layer not saved", refusal);
+      }
+    },
+    [draftId, head, invalidate, keys, refetchDraft],
+  );
+
   /* ---------------------------------------------------------- header CTA */
   // S12-P4A: the kind of the Apply reason (absent affordance → NOT_ENABLED; the server's code → its kind; a state of the draft → PRECONDITION).
   const applyKind: DisabledKind = view.apply.reason === NOT_OFFERED.apply ? "NOT_ENABLED" : applyAffordance && !applyAffordance.enabled ? reasonKindOf(applyAffordance.reason_code) : "PRECONDITION";
@@ -826,9 +849,21 @@ export function usePathA(ctx: PathAContext): PathA {
               ))
             : null}
           <Kv k="binding" v={digestHead(head.binding_digest)} title={`${head.binding_digest} · covers every field except presentation`} width={64} />
-          <div className="mono an-absent" data-helper-row>
-            helper plots · {HELPER_NOT_COMPUTED}
-          </div>
+          {plotBinding?.layers.some((layer) => layer.kind === "HELPER") ? (
+            <div className="mono an-console-line" data-helper-row>
+              helper plots · bound · drawn from the preview of these bytes · the worker proves each call
+            </div>
+          ) : (
+            <div className="mono an-absent" data-helper-row>
+              helper plots · {HELPER_NOT_COMPUTED}
+            </div>
+          )}
+          <PlotHelperForm
+            contract={headContract}
+            binding={plotBinding}
+            blocked={registered ? PLOT_HELPER_COPY.readOnly : writeState(saveAffordance, NOT_OFFERED.save, snapshotBehind(saveAffordance, draftId)).reason}
+            onSave={saveHelper}
+          />
         </>
       )}
     </div>

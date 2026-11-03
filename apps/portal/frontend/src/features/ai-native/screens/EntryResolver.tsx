@@ -21,6 +21,7 @@ export function EntryResolver() {
       ...(entry.returnContext ? { return_context: entry.returnContext } : {}),
       ...(entry.discussRun !== undefined ? { discuss_run_ref: entry.discussRun } : {}),
       ...(entry.entryAlpha !== undefined ? { entry_alpha_ref: entry.entryAlpha } : {}),
+      ...(entry.returnedRun !== undefined ? { returned_run_ref: entry.returnedRun } : {}), // W3A (QF-05-14)
     };
     return <Navigate to={entry.path} replace state={Object.keys(state).length > 0 ? state : null} />;
   }

@@ -816,3 +816,43 @@ describe("S10-A1 · F11-03: one consent card state for the inline and the expand
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
   });
 });
+
+// A3-W3B (QF-SH-33): the gateway sends EGRESS_CONSENT_REQUIRED with `retryable: false` (consumer_action WAIT_USER: the wait is the person's
+// consent). Once the consent is recorded and the server enables turns.retry, the consent card's Retry turn is enabled and sends the retry.
+describe("A3-W3B · QF-SH-33: Retry turn on the consent card once allowed", () => {
+  it("is enabled when the server's turns.retry row is, although the failure said retryable false, and posts the turn's retry once", async () => {
+    const gate = deferred<Response>();
+    let posted = false;
+    serve({
+      snapshot: () => (posted ? gate.promise : json(200, CONSENT_SNAPSHOT)),
+      createConsent: () => {
+        posted = true;
+        return json(201, sample<AiNativeEgressConsent>("consent-created", "aiNativeEgressConsentCreateV1"));
+      },
+    });
+    expect(JSON.stringify(server.activity)).toContain('"retryable":false');
+    await openSession(PSID);
+    const card = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(`[data-consent-card="${PROFILE_A}"]`);
+      if (!element) throw new Error("no consent card");
+      return element;
+    });
+    fireEvent.click(within(card).getByRole("button", { name: PROVIDER_TEXT.consentAllow }));
+    await waitFor(() => expect(posts("/provider/consents")).toHaveLength(1));
+    const allowed = withAction({
+      ...CONSENT_SNAPSHOT,
+      snapshot_revision: CONSENT_SNAPSHOT.snapshot_revision + 1,
+      pending_attention: [],
+      axes: { ...CONSENT_SNAPSHOT.axes, provider: { ...CONSENT_SNAPSHOT.axes.provider!, consent_missing_classes: [] } },
+    }, "turns.retry", { enabled: true, reason_code: "AI_NATIVE_REASON_NONE", reason_detail: undefined });
+    await act(async () => {
+      gate.resolve(json(200, allowed));
+    });
+    await waitFor(() => expect(document.querySelector("[data-consent-allowed]")).not.toBeNull());
+    const retry = within(document.querySelector("[data-consent-card]") as HTMLElement).getByRole("button", { name: PROVIDER_TEXT.retryLabel });
+    expect((retry as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(retry);
+    await waitFor(() => expect(posts("/retry")).toHaveLength(1));
+    expect(posts("/retry")[0]!.url).toContain("/turns/");
+  });
+});

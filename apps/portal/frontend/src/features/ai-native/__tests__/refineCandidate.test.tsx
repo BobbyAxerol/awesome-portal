@@ -911,6 +911,23 @@ describe("S11-B1 · BR-61 the latest validation after a reload, F7-18 gate lines
     expect(kv("checked")).toBe(`${foreign.validation_id} · same bytes checked in ${OTHER}`);
   });
 
+  // A3 closing (QE-W1-03-duplicate-bytes, DX-456): another draft registered these bytes, so the server turns Register off and its
+  // reason_detail names the version and the draft; the CTA reason carries it, never only "these bytes are registered".
+  it("Register off for bytes registered from another draft: the CTA reason names the version and the draft", async () => {
+    const OTHER = `dft_${"b".repeat(19)}q`;
+    const foreign = r3Validation("PASS", { draft_id: OTHER });
+    const state = baseServer("PASS");
+    state.validations[foreign.validation_id] = foreign;
+    const snap = r3Snapshot("PASS", { validationId: foreign.validation_id });
+    const detail = `already registered · ${R3_ALPHA_VERSION} · from draft ${OTHER}`;
+    state.snapshot = { ...snap, available_actions: snap.available_actions.map((row) => row.action_id === "alpha.register_draft"
+      ? { ...row, enabled: false, target_ref: null, reason_code: "AI_NATIVE_REASON_HEAD_REGISTERED", reason_detail: detail } : row) };
+    await openWith(state, latestDoc(foreign), contractDoc([]));
+    await waitFor(() => expect(gateLineText()).toContain(R3_GATE_RECEIPT));
+    await waitFor(() => expect(ctaReason()).toBe(`${reasonText("AI_NATIVE_REASON_HEAD_REGISTERED")} · ${detail}`));
+    expect(cta().disabled).toBe(true);
+  });
+
   it("draws Inputs from the head's contract read with fixed / default / user / agent kept apart", async () => {
     const contract = contractDoc([rangeParameter("fast", 5, 20, { user_selected: userSelected(9, 2), suggested: { value: 12, preview_id: R3_VT } }), NOTIONAL]);
     await openWith(baseServer("NOT_CHECKED"), latestDoc(null), contract);

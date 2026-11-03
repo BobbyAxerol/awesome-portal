@@ -24,7 +24,9 @@
  * Lineage, Alpha Import and Compare send it as `alpha`: opaque like `ref`,
  * carried as history state to a cold 06 or 05 and never part of a route. There
  * it is a selection the person acts on: 06 reads it against the picker's rows,
- * 05 against the run list. Only 01 takes a run.
+ * 05 against the run list. Only 01 takes a run, and (W3A, QF-05-14) 05 on a
+ * session: the run a Lineage attempt names travels as `returned_run_ref`,
+ * which 05 offers to pin and never pins.
  *
  * What this module never does: pin a run or an alpha, create a session or read
  * anything.
@@ -87,7 +89,7 @@ function isOrigin(value: unknown): value is ReturnOrigin {
 }
 
 export type EntryResolution =
-  | { kind: "open"; path: string; returnContext: ReturnContext | null; ignoredOrigin: string | null; discussRun?: string; entryAlpha?: string }
+  | { kind: "open"; path: string; returnContext: ReturnContext | null; ignoredOrigin: string | null; discussRun?: string; entryAlpha?: string; returnedRun?: string }
   | { kind: "refused"; reason: string };
 
 export const ENTRY_TARGET_REFUSED = "this entry names no AI Native screen · nothing was opened";
@@ -110,6 +112,8 @@ export function resolveEntry(query: URLSearchParams): EntryResolution {
   const carried = {
     ...(run !== null && target === "ai_native_start" ? { discussRun: run } : {}),
     ...(alpha !== null && ref === null && (target === "ai_native_next" || target === "ai_native_read") ? { entryAlpha: alpha } : {}),
+    /* W3A (QF-05-14): a session's 05 takes the run the origin named as an offer (A3 §7.6 `returned_run_ref`); the session's own pins stay. */
+    ...(run !== null && ref !== null && target === "ai_native_read" ? { returnedRun: run } : {}),
   };
   const path = resolveNavigationTarget(target, ref);
   if (path === null) return { kind: "refused", reason: ENTRY_REF_REQUIRED };
@@ -121,7 +125,7 @@ export function resolveEntry(query: URLSearchParams): EntryResolution {
     : { kind: "open", path, returnContext: { origin: from, ref: fromRef }, ignoredOrigin: null, ...carried };
 }
 
-/** The link a Research screen puts on a shared object: the query `resolveEntry` reads, every id percent-encoded. `run` opens 01 with that run on its first Send; `alpha` opens a cold 06 or 05 with that alpha selected. */
+/** The link a Research screen puts on a shared object: the query `resolveEntry` reads, every id percent-encoded. `run` opens 01 with that run on its first Send (or, with a session `ref`, is offered on 05); `alpha` opens a cold 06 or 05 with that alpha selected. */
 export function aiNativeEntryPath(target: EntryTarget, refs: { ref?: string | null; run?: string | null; alpha?: string | null; from?: ReturnOrigin; fromRef?: string | null } = {}): string {
   const query = new URLSearchParams({ target });
   if (refs.ref) query.set("ref", refs.ref);

@@ -748,7 +748,8 @@ function ProviderConversationBody({ snapshot, sessionId }: { snapshot: SessionSn
   // end S9-F12
   const failureLine = failure ? providerFailureLine(failure.payload) : null;
   // S12-P24 (F49): the provider said no retry. A row the session closed keeps the session's own reason (AUTH_REVOKED says reconnect).
-  const notRetryable = failure !== null && !failure.payload.retryable;
+  // A3-W3B (QF-SH-33): EGRESS_CONSENT_REQUIRED waits for the person (WAIT_USER), not the provider: once allowed, the server's turns.retry row decides.
+  const notRetryable = failure !== null && !failure.payload.retryable && failure.payload.code !== "EGRESS_CONSENT_REQUIRED";
   const retry = (
     <ActionButton
       affordance={conversation.retryAffordance}

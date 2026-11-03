@@ -40,7 +40,8 @@ import { aiNativeRefusalState, retryHint, toAiNativeRefusal } from "../api/aiNat
 import type { AiNativeDraft, AiNativePreview, AiNativeRegistrationReceipt, AiNativeValidation } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene";
-import { applyPresentation, buildScene, inspectAt, withCursor, type PreviewLayerInput } from "../chart/scene";
+import { applyPresentation, buildScene, inspectAt, withCursor, withSelection, type PreviewLayerInput } from "../chart/scene";
+import { selectedRangeChip, SelectedRangeLine, shownRange } from "../chart/selectedRange"; // W3A (QF-SH-26)
 import { ALPHA_IMPORT_PATH, type RefineEntryState } from "../routes";
 import { AiNativeShell } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
@@ -401,6 +402,7 @@ export function RefineCandidate() {
   const chartPreview = parityOnHead ?? target;
   const [patches, setPatches] = useState<ChartPresentationPatch[]>([]);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [brushed, setBrushed] = useState<ChartSelection | null>(null); // W3A (QF-SH-26): the reader's brush, pinned only by a Send that names @selected-range
   const scene = useMemo(() => {
     let built = buildScene({
       market: page && binding ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest ?? null } } : null,
@@ -411,8 +413,9 @@ export function RefineCandidate() {
       max_display_rows: 600,
     });
     for (const patch of patches) built = applyPresentation(built, patch);
-    return withCursor(built, cursor);
-  }, [page, binding, chartPreview, target, draft, head, patches, cursor]);
+    const shown = shownRange(brushed, pins, binding)?.range ?? null;
+    return withCursor(shown ? withSelection(built, shown) : built, cursor);
+  }, [page, binding, chartPreview, target, draft, head, patches, cursor, brushed, pins]);
 
   /* ----------------------------------------------------------- actions */
   const pushRefusal = (refusal: RefineRefusal) => setRefusals((prev) => [...prev.filter((item) => item.action !== refusal.action), refusal]);
@@ -769,7 +772,9 @@ export function RefineCandidate() {
     (view === "checked" || view === "registered_bytes") && registerAffordance === null && !authoringOff
       ? NOT_OFFERED.register // S12-P4A: an absent register affordance never reads as enabled
       : registerAffordance !== null && !registerAffordance.enabled && view === "checked" && registerAffordance.reason_code !== "AI_NATIVE_REASON_VALIDATION_REQUIRED"
-        ? reasonText(registerAffordance.reason_code)
+        ? registerAffordance.reason_code === "AI_NATIVE_REASON_HEAD_REGISTERED" && registerAffordance.reason_detail
+          ? `${reasonText(registerAffordance.reason_code)} · ${registerAffordance.reason_detail}` // A3 (DX-456): where these bytes are registered, as the server says
+          : reasonText(registerAffordance.reason_code)
         : null;
   // S12-P4A (QF-03-12): Fix problems needs a session draft and the server's Send.
   const fixBlocked = !sessionDraft || sessionId === null ? "fix requests go through the session's draft · open it from 02 on this session" : conversation.sendBlockedReason ?? (fixing ? "sent · waiting for the server's answer" : conversation.sending ? SEND_WAIT_REASON : null);
@@ -990,7 +995,7 @@ export function RefineCandidate() {
 
   const handlers = {
     onCursor: (index: number | null) => setCursor(index),
-    onBrush: (_range: ChartSelection) => undefined,
+    onBrush: (range: ChartSelection) => setBrushed(range), // W3A (QF-SH-26)
     onLegendAction: (layerId: string, action: ChartLegendAction) => {
       if (action === "inputs") {
         update({ dockTab: "inputs" });
@@ -1032,6 +1037,7 @@ export function RefineCandidate() {
             {chartPreview.preview_id} · {chartPreview.mode === "REFACTOR_PARITY" ? "baseline dotted · candidate dashed" : chartPreview.status}
           </span>
         ) : null}
+        <SelectedRangeLine brushed={brushed} pins={pins} binding={binding} onClear={() => setBrushed(null)} />
       </div>
       {/* S12-P7 (DX-335, walk-through #7): Check candidate reads the saved head; an unsaved 02 buffer of this draft is said, never checked. */}
       <UnsavedBufferNotice actor={actor} draftId={draft !== null && !registered ? draft.draft_id : null} headRevisionId={headId} reads="Check candidate" sessionId={sessionId} />
@@ -1774,6 +1780,7 @@ export function RefineCandidate() {
     { label: "@source", title: () => (draft ? `@source → ${dr} · ${digest8(draft.head.source_digest)}` : "@source · UNBOUND · no source"), on: () => draft !== null,
       resolve: () => (draft ? [{ ref_kind: "DRAFT", ref: draft.draft_id }] : []) }, // S12-A3I (QF-SH-16): the draft on screen becomes the session's on Send
     { label: "@indicator", title: () => `@indicator · ${HELPER_NOT_COMPUTED}`, on: () => false },
+    selectedRangeChip(brushed, pins, binding), // W3A (QF-SH-26): hi-fi 03 composer chip
     { label: "@run", title: () => "@run · UNBOUND · nothing selected", on: () => false },
     { label: "@window", title: () => "@window · UNBOUND · no run selected · no windows", on: () => false },
   ];

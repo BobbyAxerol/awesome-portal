@@ -144,9 +144,14 @@ export function useRunOrigins(runIds: readonly string[], availability: AiNativeA
       setView({ state: "not-read", words: RUN_ORIGINS_NOT_READ });
       return;
     }
+    if (key === "") {
+      /* W3A: no run on screen yet (a Lineage before its read answered): nothing to read, so no later update either. */
+      setView({ state: "read", byRun: new Map() });
+      return;
+    }
     const controller = new AbortController();
     setView({ state: "loading" });
-    void readRunOrigins(key === "" ? [] : key.split(","), controller.signal, workspaceId).then((next) => {
+    void readRunOrigins(key.split(","), controller.signal, workspaceId).then((next) => {
       if (!controller.signal.aborted) setView(next);
     });
     return () => controller.abort();

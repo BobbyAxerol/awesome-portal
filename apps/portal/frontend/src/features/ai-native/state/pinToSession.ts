@@ -15,7 +15,8 @@
  *
  * What this never does: pin a ref the screen did not read, keep two pins of
  * a kind the session holds one of (the per-kind pickers' rule: the new ref
- * replaces the pinned one), or send a message whose pin was refused.
+ * replaces the pinned one; W3A: an asked range likewise), or send a message
+ * whose pin was refused.
  */
 
 import type { ContextRef, SessionSnapshot } from "../api/types";
@@ -24,6 +25,8 @@ import type { ContextRef, SessionSnapshot } from "../api/types";
 const ONE_OF_KIND: ReadonlySet<ContextRef["ref_kind"]> = new Set(["DRAFT", "RUN", "MARKET", "DATASET", "SYMBOL", "CLOCK", "RANGE"]);
 
 const same = (a: ContextRef, b: ContextRef) => a.ref_kind === b.ref_kind && a.ref === b.ref;
+/* W3A (QF-SH-26): a session holds one asked range (02's `rangePinPatch` rule); a brushed @selected-range replaces it. */
+const isRange = (ref: ContextRef) => ref.ref_kind === "UI_SELECTION" && ref.ref.startsWith("range:");
 
 /** The patch that pins `refs` (refs already pinned dropped, a pin of a one-of kind replaced); null when nothing would change. */
 export function pinPatch(pins: readonly ContextRef[], refs: readonly ContextRef[]): { pin: ContextRef[]; unpin: ContextRef[] } | null {
@@ -31,7 +34,7 @@ export function pinPatch(pins: readonly ContextRef[], refs: readonly ContextRef[
   for (const ref of refs) if (!pins.some((held) => same(held, ref)) && !pin.some((item) => same(item, ref))) pin.push({ ref_kind: ref.ref_kind, ref: ref.ref });
   if (pin.length === 0) return null;
   const unpin = pins
-    .filter((held) => ONE_OF_KIND.has(held.ref_kind) && pin.some((item) => item.ref_kind === held.ref_kind) && !pin.some((item) => same(item, held)))
+    .filter((held) => ((ONE_OF_KIND.has(held.ref_kind) && pin.some((item) => item.ref_kind === held.ref_kind)) || (isRange(held) && pin.some(isRange))) && !pin.some((item) => same(item, held)))
     .map((held) => ({ ref_kind: held.ref_kind, ref: held.ref }));
   return { pin, unpin };
 }
