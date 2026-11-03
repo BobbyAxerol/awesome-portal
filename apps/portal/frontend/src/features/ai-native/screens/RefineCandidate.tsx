@@ -513,6 +513,7 @@ export function RefineCandidate() {
       keys.settle(intent);
       setBranched(written.body);
       clearRefusal("drafts.create");
+      await pinChosen(written.body.draft_id); // A3 (closing): the child is the session's draft, as 02's Branch and 03's open version
       if (sessionId) void workspace.refetchSnapshot();
     } catch (error) {
       if (!isTransit(error)) keys.settle(intent);
@@ -520,7 +521,7 @@ export function RefineCandidate() {
     } finally {
       inFlight.current.delete(intent);
     }
-  }, [draft, keys, receipt, sessionId, workspace]);
+  }, [draft, keys, pinChosen, receipt, sessionId, workspace]);
 
   const openRegistered = useCallback(
     async (versionId: string) => {

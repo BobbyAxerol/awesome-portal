@@ -463,6 +463,9 @@ describe("03 Refine candidate", () => {
     await waitFor(() => expect(posts("/drafts")).toHaveLength(1));
     expect(posts("/drafts")[0].body).toMatchObject({ origin: { kind: "PARENT_REVISION", parent_revision_id: DR(2) }, session_id: SID });
     await waitFor(() => expect(document.querySelector("[data-branched]")?.textContent).toContain("02 Write"));
+    // A3 (closing, QE-P19C-branch-check): the child becomes the session's draft, as 02's Branch and 03's open version do.
+    await waitFor(() => expect(calls.filter((call) => call.method === "PATCH" && call.url.endsWith(`/sessions/${SID}/context`)).map((call) => call.body?.pin))
+      .toContainEqual([{ ref_kind: "DRAFT", ref: CHILD }]));
   });
 
   it("FAIL at gate 2: chips, counts, Problems and the CTA read the receipt; five gates SKIPPED", async () => {
