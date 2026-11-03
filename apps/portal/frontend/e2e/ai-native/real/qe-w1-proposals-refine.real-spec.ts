@@ -651,7 +651,11 @@ test("QE-W1-03-duplicate-bytes: the registered bytes saved in another draft are 
 
   const line = page.locator("[data-gate-line]");
   await expect.soft(line, "w1-D2: 03 reads a receipt for the head bytes instead of waiting on 'reading the gate receipt'").toContainText(/rgate_|registry already contains these bytes/, { timeout: 30_000 });
-  await expect.soft(cta, "w1-D2: the CTA is pressable").toBeEnabled({ timeout: 5_000 });
+  /* A3 (DX-456): the bytes are already registered from another draft, so Register is off and its reason names the
+     version and the draft it came from; a CTA off without that reason would still be the w1-D2 dead end. */
+  if (await cta.isDisabled()) {
+    await expect.soft(page.locator("#an-refine-cta-reason"), "w1-D2: an off CTA names where these bytes are registered").toContainText(`already registered · ${alphaVersionId}`, { timeout: 5_000 });
+  }
   const lineText = ((await line.textContent()) ?? "").trim();
   const ctaText = ((await cta.textContent()) ?? "").trim();
   const ctaReason = ((await page.locator("#an-refine-cta-reason").textContent().catch(() => null)) ?? "").trim();
@@ -678,7 +682,7 @@ test("QE-W1-03-duplicate-bytes: the registered bytes saved in another draft are 
       assertions.push(`Register DRAFT on the duplicate bytes → HTTP ${response.status()} ${body.error?.code} shown as a REFUSED row`);
     }
   } else {
-    assertions.push("the person cannot Check or Review on 03 (dead end w1-D2); nothing was posted");
+    assertions.push(`Register is off on 03 with the reason "${ctaReason}"; nothing was posted`);
   }
   const registry = await (await context.request.get(`/api/v1/research/alphas?workspace_id=${workspaceOf("cell-admin")}&alpha_id=${encodeURIComponent(ALPHA_ID)}`)).json();
   const versions = ((registry.entries ?? []) as { alpha_version_id: string }[]).map((entry) => entry.alpha_version_id);

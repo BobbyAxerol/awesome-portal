@@ -126,11 +126,12 @@ test("QE-P20A-start-dock: the 01 dock tools open the cold entry of their screen 
   for (const row of ROWS) {
     await page.goto(`${ROOT}/start`);
     await expect(tools).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("[data-screen='01 Start Research']")).toContainText("no draft · nothing to check");
+    // A3-I (F63, DX-455): never "nothing to check" beside an enabled Check; before a session the dock says where the tools open from.
+    await expect(page.locator("[data-screen='01 Start Research']")).toContainText("no session yet · the tools open from a session");
     await tools.getByRole("button", { name: row.label, exact: true }).click();
     await page.waitForURL(new RegExp(`/${row.path}$`), { timeout: 30_000 });
     await expect(page.locator(`[data-screen='${row.screen}']`)).toBeVisible({ timeout: 30_000 });
-    assertions.push(`/start, no session: the dock says "no draft · nothing to check"; ${row.label} → the cold entry of ${row.screen} (/${row.path}, no session in the address)`);
+    assertions.push(`/start, no session: the dock says "no session yet · the tools open from a session"; ${row.label} → the cold entry of ${row.screen} (/${row.path}, no session in the address)`);
   }
 
   const sessionId = await newSession(page, context, `QE-P20A ${NONCE}: dock tools.`);

@@ -6,7 +6,9 @@
  * (WAITING_RESOURCE) comes from the preflight step (classify.ts:83), before the write the fault blocks, so the spec asserts the attempt carries a preflight token, no retry_after and never that state.
  *
  * How the lookup becomes unavailable: Reconcile looks up by intent (BR-14, not published), then replays the same intent if it may. The person's Pause dispatch closes the replay (reconcile.service.ts:347),
- * so the next Reconcile answers UNKNOWN `LOOKUP_UNAVAILABLE_BR14` and 04 draws `lookup unavailable · BR-14` with Open Run Library. A batch is used because Pause dispatch exists only there, and because
+ * so the next Reconcile asks the command lookup. A3-D (U-R1, DX-450): the cell binds the real lookup, so inside the preflight TTL it answers UNKNOWN
+ * `INTENT_OPEN_UNTIL_PREFLIGHT_EXPIRY` with the deadline, and 04 draws `lookup open · … until <time> · reconcile again after it` with Open Run Library;
+ * `LOOKUP_UNAVAILABLE_BR14` is left only to a deployment without a lookup (unit-tested, a3dReconcileRefusal.test.tsx). A batch is used because Pause dispatch exists only there, and because
  * Resume then lets the same Reconcile settle the command: an OUTCOME_UNKNOWN past the preflight TTL would count as the actor's active run for good (pacing.service.ts:129) and stop every later dispatch of
  * this shared cell actor. The `finally` block settles the command through the API if the spec fails on the way.
  *
@@ -38,7 +40,7 @@ test.setTimeout(22 * 60_000);
 
 type Outcome = { native_status: number | null; native_code: string | null; retry_after_seconds: number | null } | null;
 type Attempt = { ordinal: number; preflight_token: string | null; sent_at_utc_ms?: number | null; outcome: Outcome };
-type Reconcile = { method: string; answer: string; reason_code: string | null; run_id: string | null };
+type Reconcile = { method: string; answer: string; reason_code: string | null; run_id: string | null; next_check_not_before_utc_ms?: number | null };
 type Command = { command_id: string; state: string; reason_code: string | null; run_id: string | null; seq: number; retry_after_seconds?: number | null; attempts: Attempt[]; reconciles?: Reconcile[] };
 
 const headers = async (context: BrowserContext) => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
@@ -69,7 +71,7 @@ const runsOfAlpha = async () => Number(await psql(`SELECT count(*) FROM research
 const shortRun = (id: string) => id.slice(0, 13);
 const tab = (page: Page, name: string) => page.getByRole("complementary", { name: "Agent" }).getByRole("tab", { name, exact: true });
 
-test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNOWN; with the replay closed Reconcile answers the lookup unavailable and 04 draws Open Run Library; the fault never reaches the 503 retry_after state", async ({ browser }) => {
+test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNOWN; with the replay closed Reconcile answers the open lookup with its deadline (A3-D) and 04 draws Open Run Library; the fault never reaches the 503 retry_after state", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -160,21 +162,24 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
     const reconcileBody = await reconciled.json();
     expect(reconciled.status(), JSON.stringify(reconcileBody).slice(0, 300)).toBeLessThan(300);
     const receipt = reconcileBody.reconcile as Reconcile;
-    expect([receipt.method, receipt.answer, receipt.reason_code]).toEqual(["NONE", "UNKNOWN", "LOOKUP_UNAVAILABLE_BR14"]);
-    await expect(page.locator("[data-lookup-unavailable]")).toHaveText("lookup unavailable · BR-14", { timeout: 30_000 });
+    // A3-D U-R1 (DX-450): the bound command lookup answers an open intent with its deadline, not BR-14.
+    expect([receipt.method, receipt.answer, receipt.reason_code]).toEqual(["COMMAND_LOOKUP", "UNKNOWN", "INTENT_OPEN_UNTIL_PREFLIGHT_EXPIRY"]);
+    expect(typeof receipt.next_check_not_before_utc_ms).toBe("number");
+    const openLine = /^lookup open · a sent request may still be admitted until \S+ · reconcile again after it$/;
+    await expect(page.locator("[data-lookup-unavailable]")).toHaveText(openLine, { timeout: 30_000 });
     const openLibrary = page.getByRole("button", { name: "Open Run Library" }).or(page.getByRole("link", { name: "Open Run Library" })).first();
     await expect(openLibrary).toBeVisible();
     await expect(openLibrary).toHaveAttribute("title", /never linked by time/);
     command = await getJson<Command>(context, `${API}/commands/${commandId}`);
     expect(command.state).toBe("OUTCOME_UNKNOWN");
     expect(command.run_id).toBeNull();
-    assertions.push(`Activity › Pause dispatch (the person) → PAUSED; Reconcile → ${reconciled.status()} method ${receipt.method}, answer ${receipt.answer}, reason ${receipt.reason_code}; 04 says "lookup unavailable · BR-14" and draws Open Run Library; GET command still OUTCOME_UNKNOWN, run null`);
+    assertions.push(`Activity › Pause dispatch (the person) → PAUSED; Reconcile → ${reconciled.status()} method ${receipt.method}, answer ${receipt.answer}, reason ${receipt.reason_code}; 04 says "${((await page.locator("[data-lookup-unavailable]").textContent()) ?? "").trim()}" and draws Open Run Library; GET command still OUTCOME_UNKNOWN, run null`);
 
     /* Open Run Library: the control the row names. */
     await page.reload();
-    await expect(page.locator("[data-lookup-unavailable]")).toHaveText("lookup unavailable · BR-14", { timeout: 60_000 });
+    await expect(page.locator("[data-lookup-unavailable]")).toHaveText(openLine, { timeout: 60_000 });
     await expect(openLibrary).toBeVisible({ timeout: 30_000 });
-    persistence.push(`after page.reload() of 04 under the fault: lookup unavailable · BR-14 and Open Run Library are drawn again from the command's stored reconcile receipt; GET /commands/${commandId} agrees`);
+    persistence.push(`after page.reload() of 04 under the fault: the open-lookup line and Open Run Library are drawn again from the command's stored reconcile receipt; GET /commands/${commandId} agrees`);
     const library = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=5`);
     const newest = ((library.items ?? []) as { run_id: string }[]).map((item) => item.run_id);
     expect(newest.length).toBeGreaterThan(0);
@@ -184,7 +189,7 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
     expect((await page.locator("main").textContent()) ?? "").not.toContain(ALPHA_ID);
     assertions.push(`Open Run Library (the person) → ${new URL(page.url()).pathname}; the page lists ${newest[0]}, the newest row of GET /quantbt/runs; no row of ${ALPHA_ID}, as runs of the alpha 0 says; never linked by time`);
     await page.goBack();
-    await expect(page.locator("[data-lookup-unavailable]")).toHaveText("lookup unavailable · BR-14", { timeout: 60_000 });
+    await expect(page.locator("[data-lookup-unavailable]")).toHaveText(openLine, { timeout: 60_000 });
     assertions.push("browser Back → 04 with the same line");
   } finally {
     await release();
@@ -225,7 +230,7 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
       assertions, network: network.entries, canonical_run_refs: command.run_id ? [command.run_id] : [],
       persistence_assertion_refs: persistence,
       expected_source_refs: [`GET ${API}/commands/{id}`, "POST commands/{id}/reconcile answer", "GET /quantbt/runs (Run Library)", "research.run_library_rows_v1 count for the alpha (cell psql, read-only)"],
-      limitation: "labelled fault (table lock in the cell database, as QE-P15-dispatch-timeout) plus the person's Pause dispatch, which closes the replay: this is how the lookup-unavailable state was reached inside the preflight TTL, on a batch. It does not reach QF-04-17 / QF-04-20's 503 retry_after state (WAITING_RESOURCE), which needs a refused preflight. Setup through the API. Open › , Read past evidence and Review setup are in QE-P19C-open-progress and QE-P19C-dock-run-stop",
+      limitation: "labelled fault (table lock in the cell database, as QE-P15-dispatch-timeout) plus the person's Pause dispatch, which closes the replay: this is how an open lookup (A3-D) was reached inside the preflight TTL, on a batch; LOOKUP_UNAVAILABLE_BR14 needs a deployment without a lookup. It does not reach QF-04-17 / QF-04-20's 503 retry_after state (WAITING_RESOURCE), which needs a refused preflight. Setup through the API. Open › , Read past evidence and Review setup are in QE-P19C-open-progress and QE-P19C-dock-run-stop",
     });
   } finally {
     /* Whatever failed above: never leave an OUTCOME_UNKNOWN command behind on this shared actor (cleanup, API, not under test). */

@@ -134,7 +134,8 @@ test("QE-A3G-journey: the ai_native_* cards resolve cold and bound; Back to Jour
   assertions.push("GET /research/journey → descriptor revision 6 with the four ai-native-* cards");
 
   await page.goto(JOURNEY);
-  const loop = page.locator("[data-card='ai-native-loop'] a").first();
+  /* Closing 2026-11-03: the Journey card is itself the link (JourneyMap.tsx `<Link data-card=…>`), not a card holding one. */
+  const loop = page.locator("a[data-card='ai-native-loop']").first();
   await expect(loop).toBeVisible({ timeout: 60_000 });
   await loop.click();
   await page.waitForURL((url) => url.pathname.startsWith(ROOT), { timeout: 60_000 });
@@ -144,7 +145,7 @@ test("QE-A3G-journey: the ai_native_* cards resolve cold and bound; Back to Jour
   expect(items.length, "a completed run to bind the journey to").toBeGreaterThan(0);
   const runId = items[0]!.run_id;
   await page.goto(`${JOURNEY}?run_id=${encodeURIComponent(runId)}`);
-  const start = page.locator("[data-card='ai-native-start'] a").first();
+  const start = page.locator("a[data-card='ai-native-start']").first();
   await expect(start).toBeVisible({ timeout: 60_000 });
   await start.click();
   await at01Pending(page, runId);

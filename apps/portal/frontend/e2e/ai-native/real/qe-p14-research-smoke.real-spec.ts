@@ -41,7 +41,7 @@ const SCREENS: Screen[] = [
   { name: "Lineage", path: () => `/research/quantbt/alphas/${DELTA_ALPHA}/lineage`, root: "attempt-lineage", alpha: true },
 ];
 
-type Seen = { name: string; url: string; root_visible: boolean; reads: string[]; ai_native_calls: number; exact: string[]; page_errors: string[]; text_digest: string };
+type Seen = { name: string; url: string; root_visible: boolean; reads: string[]; ai_native_calls: number; availability_reads?: number; exact: string[]; page_errors: string[]; text_digest: string };
 type Observation = { flag: "ON" | "OFF"; reference_run: string; screens: Seen[]; alpha_runs?: number };
 
 const smokeDir = () => join(HOME, "receipts", cellIdentity().git_commit.slice(0, 12), "smoke");
@@ -56,10 +56,14 @@ async function deltaRuns(context: BrowserContext): Promise<string[]> {
 async function visit(page: Page, screen: Screen, run: string): Promise<Seen> {
   const reads = new Set<string>();
   let aiNative = 0;
+  let availability = 0;
   const errors: string[] = [];
   const onResponse = (response: { url(): string; status(): number; request(): { method(): string } }) => {
     const path = new URL(response.url()).pathname;
     if (!path.startsWith("/api/")) return;
+    /* A3-G (B1, B4; DX-453): the shell and the Research screens read availability to draw their AI Native word or link, with the flag
+       OFF too ("AI Native off"); it writes nothing and is counted apart. Any other AI Native request still counts. */
+    if (path === "/api/v1/quantbt/ai-native/availability" && response.request().method() === "GET") { availability += 1; return; }
     if (path.startsWith("/api/v1/quantbt/ai-native")) { aiNative += 1; return; }
     reads.add(`${response.request().method()} ${path.split(run).join(":run")} ${response.status()}`);
   };
@@ -75,7 +79,7 @@ async function visit(page: Page, screen: Screen, run: string): Promise<Seen> {
   const text = visible ? (await root.innerText()).replace(/\d{4}-\d{2}-\d{2}[T ][\d:.]+Z?/g, "<t>").replace(/\b\d+ (s|min|h|d) ago\b/g, "<ago>") : "";
   page.off("response", onResponse);
   page.off("pageerror", onError);
-  return { name: screen.name, url: screen.path(":run"), root_visible: visible, reads: [...reads].sort(), ai_native_calls: aiNative, exact: exact.sort(), page_errors: errors,
+  return { name: screen.name, url: screen.path(":run"), root_visible: visible, reads: [...reads].sort(), ai_native_calls: aiNative, availability_reads: availability, exact: exact.sort(), page_errors: errors,
     text_digest: createHash("sha256").update(text).digest("hex").slice(0, 16) };
 }
 
@@ -98,7 +102,7 @@ test(`QE-P14-research-smoke-${FLAG}: manual Research screens with the AI Native 
   for (const screen of SCREENS) {
     const seen = await visit(page, screen, run);
     screens.push(seen);
-    assertions.push(`${FLAG} · ${seen.name} ${seen.url}: root ${seen.root_visible ? "shown" : "MISSING"}; reads ${seen.reads.join(", ") || "none"}; AI Native calls ${seen.ai_native_calls}; exact strings ${seen.exact.length}; page errors ${seen.page_errors.length}; text ${seen.text_digest}`);
+    assertions.push(`${FLAG} · ${seen.name} ${seen.url}: root ${seen.root_visible ? "shown" : "MISSING"}; reads ${seen.reads.join(", ") || "none"}; AI Native calls ${seen.ai_native_calls} (+ ${seen.availability_reads ?? 0} GET availability); exact strings ${seen.exact.length}; page errors ${seen.page_errors.length}; text ${seen.text_digest}`);
     expect.soft(seen.root_visible, `${seen.name} renders its screen`).toBe(true);
     expect.soft(seen.page_errors, `${seen.name} page errors`).toEqual([]);
     expect.soft(seen.reads.filter((read) => / 5\d\d$/.test(read)), `${seen.name} server errors`).toEqual([]);

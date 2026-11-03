@@ -129,6 +129,11 @@ test("QE-A3B-registered-source: a version imported outside AI Native opens read-
   const refineUrl = sessionMatch ? `${ROOT}/refine/${sessionMatch[1]}` : `${ROOT}/refine`;
   await page.goto(refineUrl);
   await expect(page.locator("[data-screen='03 Refine Candidate']")).toBeVisible();
+  if (!sessionMatch) {
+    /* Closing 2026-11-03: without a session 03 holds no working draft ("no source · pick a draft"); the person opens the child from Pick a source. */
+    await page.locator(`[data-pick-draft='${child.draft_id}']`).getByRole("button", { name: "Open", exact: true }).click();
+    assertions.push(`03 without a session: Pick a source › Open ${child.draft_id}`);
+  }
   const cta = page.locator("[data-header-cta] button").first();
   await expect(cta).toHaveText("Check candidate", { timeout: 30_000 });
   await expect(cta).toBeEnabled({ timeout: 30_000 });

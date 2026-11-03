@@ -172,7 +172,8 @@ export interface Receipt {
   actor_roles: string[];
   /** The cell identities the test acts as; the first is the primary actor whose workspace is `workspace_ref`. */
   actors: Actor[];
-  provider_mode: "OFF" | "TEST_ADAPTER";
+  /** NATIVE: a provider Bobby binds (A3-W2E live qualification only; every other real spec runs OFF or TEST_ADAPTER). */
+  provider_mode: "OFF" | "TEST_ADAPTER" | "NATIVE";
   assertions: string[];
   network: NetworkLog["entries"];
   canonical_run_refs?: string[];

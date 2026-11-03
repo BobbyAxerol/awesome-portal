@@ -121,7 +121,7 @@ test("QE-P19B-fe-review-diff-dock: Review diff and Review changes bring the Sour
   await context.close();
 });
 
-test("QE-P19B-fe-preview-words: a preview refused for its binding says so in the preview's own words", async ({ browser }) => {
+test("QE-P19B-fe-preview-words: Apply change on a DATASET context with readable bars queues the preview (A3 U-R5; the refusal words stay in unit tests)", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -131,13 +131,16 @@ test("QE-P19B-fe-preview-words: a preview refused for its binding says so in the
   await expect(card.locator("[data-path-a-action='Apply change'] button")).toBeEnabled({ timeout: 30_000 });
   const preview = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/previews"));
   await card.locator("[data-path-a-action='Apply change'] button").click();
-  const refused = await preview;
-  expect(refused.status()).toBe(422);
-  expect(((await refused.json()) as { error: { code: string } }).error.code).toBe("PREVIEW_BINDING_REQUIRED");
-  const note = page.locator("[data-path-a-note='preview']");
-  await expect(note).toHaveText("Update chart · not requested · PREVIEW_BINDING_REQUIRED · a preview needs readable bars · pin a VENUE or FIXTURE context · nothing was queued", { timeout: 30_000 });
-  expect((await getJson(context, `${API}/drafts/${draftId}/previews`)).items).toEqual([]);
-  assertions.push(`in-card Apply change → POST previews 422 PREVIEW_BINDING_REQUIRED; the note speaks of the preview; GET previews holds none`);
+  /* A3 U-R5/U-R6 (DX-447, DX-456): a DATASET binding resolved with a pinned revision has readable bars, so the
+     preview is queued instead of the old PREVIEW_BINDING_REQUIRED refusal; the refusal words are unit-tested
+     (refusal.test.ts) for a binding bound before bars were readable. */
+  const queued = await preview;
+  const queuedBody = (await queued.json()) as { preview_id?: string };
+  expect([200, 202], JSON.stringify(queuedBody).slice(0, 300)).toContain(queued.status()); // 200 = a reuse of a succeeded preview
+  await expect(page.locator("[data-path-a-note='preview']")).not.toContainText("not requested", { timeout: 30_000 });
+  const listed = ((await getJson(context, `${API}/drafts/${draftId}/previews`)).items ?? []) as { preview_id: string }[];
+  expect(listed.map((item) => item.preview_id)).toContain(queuedBody.preview_id);
+  assertions.push(`in-card Apply change on a DATASET context → POST previews ${queued.status()} ${queuedBody.preview_id}; no "not requested" note; GET previews lists it`);
 
   writeReceipt({
     test_id: "QE-P19B-fe-preview-words",
@@ -145,15 +148,14 @@ test("QE-P19B-fe-preview-words: a preview refused for its binding says so in the
     lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
-    assertions, network: network.entries, persistence_assertion_refs: [`GET ${API}/drafts/{id}/previews: none`],
-    expected_source_refs: ["POST previews refusal body", `GET ${API}/drafts/{id}/previews`],
-    blocked_by: "R5 · no readable bars",
-    limitation: "the note is transient by design",
+    assertions, network: network.entries, persistence_assertion_refs: [`GET ${API}/drafts/{id}/previews: the queued preview`],
+    expected_source_refs: ["POST previews body", `GET ${API}/drafts/{id}/previews`],
+    limitation: "the refusal wording for a metadata-only DATASET binding is covered by refusal.test.ts, not on the cell",
   });
   await context.close();
 });
 
-test("QE-P19B-fe-formula-dataset: FORMULA runs with a DATASET context pinned, as its help promises: no input, no binding sent", async ({ browser }) => {
+test("QE-P19B-fe-formula-dataset: FORMULA runs with a DATASET context pinned, as its help promises: the readable bar columns, the binding sent (A3 U-R5)", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -165,7 +167,7 @@ test("QE-P19B-fe-formula-dataset: FORMULA runs with a DATASET context pinned, as
   const form = page.getByRole("form", { name: "Analyze this" });
   await form.getByRole("textbox", { name: "question" }).fill(`QE-P19B ${NONCE}: seven on a dataset context`);
   await form.locator("select").first().selectOption("FORMULA");
-  await expect(form).toContainText("declared inputs · none · numbers and functions only");
+  await expect(form).toContainText(/declared inputs · bar columns of mkt_[a-z0-9]+ · open high low close volume/); // A3 U-R5: dataset bars are readable
   await form.getByRole("textbox", { name: "formula" }).fill("2*3+1");
   await form.getByRole("textbox", { name: "output name" }).fill("seven");
   const created = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/analyses"));
@@ -173,13 +175,14 @@ test("QE-P19B-fe-formula-dataset: FORMULA runs with a DATASET context pinned, as
   const createdResponse = await created;
   const createdBody = await createdResponse.json();
   expect(createdResponse.status(), JSON.stringify(createdBody).slice(0, 300)).toBe(202);
-  expect((createdResponse.request().postDataJSON() as { spec: { inputs: { binding_ref: unknown } } }).spec.inputs.binding_ref).toBeNull();
+  const sentBinding = (createdResponse.request().postDataJSON() as { spec: { inputs: { binding_ref: unknown } } }).spec.inputs.binding_ref;
+  expect(sentBinding).toMatch(/^mkt_/);
   const analysisId = createdBody.analysis_id as string;
   await expect(page.locator(`[data-analysis-card='${analysisId}']`)).toHaveAttribute("data-analysis-status", "SUCCEEDED", { timeout: 180_000 });
   await page.reload();
   await expect(page.locator(`[data-analysis-card='${analysisId}']`)).toHaveAttribute("data-analysis-status", "SUCCEEDED", { timeout: 60_000 });
   expect((await getJson(context, `${API}/analyses/${analysisId}`)).status).toBe("SUCCEEDED");
-  assertions.push(`FORMULA with a DATASET context pinned → POST analyses 202 ${analysisId}, binding_ref null; the card reads SUCCEEDED, also after page.reload() = GET analyses`);
+  assertions.push(`FORMULA with a DATASET context pinned → POST analyses 202 ${analysisId}, binding_ref ${String(sentBinding)}; the card reads SUCCEEDED, also after page.reload() = GET analyses`);
 
   writeReceipt({
     test_id: "QE-P19B-fe-formula-dataset",

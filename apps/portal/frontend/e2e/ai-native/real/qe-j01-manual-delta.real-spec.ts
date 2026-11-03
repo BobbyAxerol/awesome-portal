@@ -133,9 +133,12 @@ test("QE-J01: Delta baseline from Research New Run → COMPLETED → Evidence Hu
   expect(moduleStatus).toBe(AI_NATIVE_FLAG === "OFF" ? 404 : 200);
   assertions.push(`AI Native flag ${AI_NATIVE_FLAG}: GET /api/v1/quantbt/ai-native/sessions ${moduleStatus} (context request, outside the page)`);
 
+  /* A3-G (B1, B4, U-R7; DX-453): the shell and the Research screens read AI Native availability to draw their links back,
+     a GET that writes nothing. Any other AI Native request, or any write, still breaks the manual path. */
   const aiNativeCalls = network.entries.filter((entry) => entry.path.startsWith("/api/v1/quantbt/ai-native/"));
-  expect(aiNativeCalls).toEqual([]);
-  assertions.push("no AI Native request was made on the manual path");
+  const availabilityReads = aiNativeCalls.filter((entry) => entry.method === "GET" && entry.path === "/api/v1/quantbt/ai-native/availability");
+  expect(aiNativeCalls.filter((entry) => !availabilityReads.includes(entry))).toEqual([]);
+  assertions.push(`no AI Native request was made on the manual path except ${availabilityReads.length} GET availability read(s) for the links back (A3-G)`);
 
   if (AI_NATIVE_FLAG === "OFF") {
     const probe = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === "/api/v1/quantbt/ai-native/sessions", { timeout: 60_000 });

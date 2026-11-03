@@ -124,6 +124,10 @@ test("QE-A3D-unknown-past-ttl: an OUTCOME_UNKNOWN past the preflight TTL settles
     await approve.click();
     const commandOf = async (): Promise<string> => (((await getJson(context, `${API}/experiments/${experimentId}`)).head_nodes as { command: { command_id: string } | null }[]).find((node) => node.command)?.command?.command_id ?? "");
     await expect.poll(async () => { commandId = await commandOf(); return commandId; }, { timeout: 120_000, intervals: [1_000] }).toMatch(/\S/);
+    /* Closing 2026-11-03: 04 reconciles an unknown by itself (2 s, 5 s, 15 s); under the lock those replays wait and commit
+       when it goes, so the run was made by a same-intent replay inside the TTL. The page leaves 04 before the command is
+       unknown and comes back only after the settlement; nothing on the page posts a reconcile. */
+    await page.goto(`${ROOT}/s/${sessionId}`);
     let command = await getJson<Command>(context, `${API}/commands/${commandId}`);
     await expect.poll(async () => { command = await getJson<Command>(context, `${API}/commands/${commandId}`); return command.state; }, { timeout: 150_000, intervals: [2_000] }).toBe("OUTCOME_UNKNOWN");
     const intent = command.client_intent_id;
@@ -133,15 +137,14 @@ test("QE-A3D-unknown-past-ttl: an OUTCOME_UNKNOWN past the preflight TTL settles
     reached = `command ${commandId} OUTCOME_UNKNOWN, intent ${intent}, ${sent.length} sent attempt(s)`;
     assertions.push(`04 Approve batch (the person) → ${reached}; run ${command.run_id ?? "null"}`);
 
-    /* The fault ends; the person closes the replay. From here nothing re-sends. */
+    /* The replay is closed while the lock still holds (route 13, harness: 04's own Pause would put the page back on 04, which reconciles by itself); then the fault ends. From here nothing re-sends. */
+    const held = await getJson(context, `${API}/experiments/${experimentId}`);
+    const paused = await context.request.post(`${API}/experiments/${experimentId}/controls`, { headers: await headers(context),
+      data: { control: "PAUSE_DISPATCH", expected_control_seq: held.dispatch_control?.seq ?? 0, reason: "QE-A3D: close the replay before the lock goes", idempotency_key: `a3d-t-pause-${NONCE}` } });
+    expect(paused.status(), await paused.text()).toBeLessThan(300);
+    await expect.poll(async () => (await getJson(context, `${API}/experiments/${experimentId}`)).dispatch_control?.state, { timeout: 30_000 }).toBe("PAUSED");
     await release();
-    await tab(page, "Activity").click();
-    const pause = page.locator("button[data-action-id='experiments.pause_dispatch']");
-    await expect(pause).toBeEnabled({ timeout: 60_000 });
-    await pause.click();
-    await expect(page.locator("[data-control-ack]")).toContainText("PAUSED", { timeout: 30_000 });
-    await tab(page, "Conversation").click();
-    assertions.push("the lock session ended; Activity › Pause dispatch (the person) → PAUSED: the replay is closed, nothing is re-sent by the reconcile path");
+    assertions.push("route 13 PAUSE_DISPATCH (harness, the page off 04) → PAUSED while the lock held, then the lock session ended: the replay is closed, nothing is re-sent by the reconcile path");
 
     /* Inside the TTL a read asks nothing that could settle it: the command stays OUTCOME_UNKNOWN. */
     command = await getJson<Command>(context, `${API}/commands/${commandId}`);
@@ -159,6 +162,8 @@ test("QE-A3D-unknown-past-ttl: an OUTCOME_UNKNOWN past the preflight TTL settles
     expect(command.client_intent_id, "the same intent, never a new key").toBe(intent);
     const lookup = (command.reconciles ?? []).filter((row) => row.method === "COMMAND_LOOKUP").at(-1);
     expect(lookup, JSON.stringify(command.reconciles ?? []).slice(0, 400)).toBeTruthy();
+    expect((command.reconciles ?? []).filter((row) => row.method === "SAME_INTENT_REPLAY"), "no replay re-sent the create").toEqual([]);
+    await page.goto(`${ROOT}/verify/${sessionId}`); // back on 04 once the command is settled
     const count = await runsOfAlpha();
     if (command.state === "ADMITTED") {
       expect(lookup!.answer).toBe("FOUND");
@@ -223,7 +228,7 @@ test("QE-A3D-unknown-past-ttl: an OUTCOME_UNKNOWN past the preflight TTL settles
       assertions: finished ? assertions : [...assertions, `not finished, last reached: ${reached}`],
       network: network.entries, canonical_run_refs: runs, persistence_assertion_refs: persistence,
       expected_source_refs: [`GET ${API}/commands/{id} (state, reason, intent, reconciles)`, "research.run_library_rows_v1 count for the alpha (cell psql, read-only)", `GET ${API}/experiments/{id}`],
-      limitation: "labelled fault (table lock in the cell database, as QE-P15-dispatch-timeout) plus the person's Pause dispatch so nothing re-sends. Which decisive answer is reached (FOUND or proven not admitted) depends on whether the blocked create committed after the lock went; the spec asserts the one reached against the canonical run count. Setup through the API",
+      limitation: "labelled fault (table lock in the cell database, as QE-P15-dispatch-timeout) plus Pause dispatch through route 13 while the page is off 04 (04 reconciles an unknown by itself), so nothing re-sends. Which decisive answer is reached (FOUND or proven not admitted) depends on whether the blocked create committed after the lock went; the spec asserts the one reached against the canonical run count. Setup through the API",
     });
     await context.close();
   }

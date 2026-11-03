@@ -147,7 +147,8 @@ test("QE-P20B-quota-retry: with the preflight quota full, Approve & run reaches 
     /* The quota view of 04, soft: the retry half must still run if one cell reads otherwise. */
     const quotaView = async () => {
       await expect.soft(chip).toHaveText("quota limited", { timeout: 60_000 });
-      await expect.soft(page.locator("[data-stage='preflight']")).toContainText("preflight refused", { timeout: 30_000 });
+      // A3-D F41 (DX-450): the stage reads the refusal receipt, so it names the native status ("preflight 503") instead of the generic "refused".
+      await expect.soft(page.locator("[data-stage='preflight']")).toContainText(`preflight ${refused!.status}`, { timeout: 30_000 });
       await expect.soft(page.locator("[data-stage='run']")).toContainText("run blocked", { timeout: 30_000 });
       await expect.soft(page.locator("[data-result='preflight'] .v")).toContainText("RESEARCH_PREFLIGHT_UNAVAILABLE", { timeout: 30_000 });
       await expect.soft(page.locator("[data-result='retry_after_seconds'] .v")).toHaveText(String(wait), { timeout: 30_000 });
@@ -160,7 +161,7 @@ test("QE-P20B-quota-retry: with the preflight quota full, Approve & run reaches 
     const retry = page.getByRole("button", { name: "Retry dispatch" });
     await expect.soft(retry).toBeDisabled({ timeout: 30_000 });
     await expect.soft(page.locator("main")).toContainText(RETRY_NOT_YET, { timeout: 30_000 });
-    assertions.push(`quota view on 04: chip "quota limited", stage chips "preflight refused" and "run blocked", result cells preflight RESEARCH_PREFLIGHT_UNAVAILABLE, retry_after_seconds ${wait} = GET command, run_id UNBOUND, details.gate preflight_manifest_quota from the refusal receipt (A3-D F41), next line "Next: retry after TTL → 04 Verify"; Retry dispatch disabled with "${RETRY_NOT_YET}"`);
+    assertions.push(`quota view on 04: chip "quota limited", stage chips "preflight ${refused!.status}" and "run blocked", result cells preflight RESEARCH_PREFLIGHT_UNAVAILABLE, retry_after_seconds ${wait} = GET command, run_id UNBOUND, details.gate preflight_manifest_quota from the refusal receipt (A3-D F41), next line "Next: retry after TTL → 04 Verify"; Retry dispatch disabled with "${RETRY_NOT_YET}"`);
 
     await page.reload();
     await quotaView();

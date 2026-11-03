@@ -19,7 +19,7 @@ import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
-const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
+const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_weight.py"), "utf8"); // A3-C (F10a, DX-449): the entries open sma-regime-example@1.1.0
 
 test.setTimeout(20 * 60_000);
 
@@ -173,7 +173,7 @@ test("QE-P22A-start-cold: with no session each entry creates the draft it names 
     test_id: "QE-P22A-start-cold", mapped_requirement_ids: ["QF-01-07"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: ["page.reload() on 02 after each create: the editor equals GET drafts/{id} head again", "GET drafts/{id} origin"],
-    expected_source_refs: ["the POST /drafts answer", "GET drafts/{id}", "GET drafts/{id}/revisions/{rev}", "GET authoring/sources", "packages/contracts/ai-native/templates/sma_regime_example.py"],
+    expected_source_refs: ["the POST /drafts answer", "GET drafts/{id}", "GET drafts/{id}/revisions/{rev}", "GET authoring/sources", "packages/contracts/ai-native/templates/sma_regime_weight.py"],
     limitation: "a cold 01 has no session, so a pick cannot be context.update: a draft opens on 02 by id in history state, a registered version opens a child draft (02's picker rule); ACTION_TRACEABILITY's context.update is the bound test",
   });
   await context.close();
@@ -189,19 +189,19 @@ test("QE-P22A-start-bound: with a session the create carries it, a pinned draft 
   const draftPins = async () => ((await snapshot()).context.pinned_refs as Ref[]).filter((ref) => ref.ref_kind === "DRAFT").map((ref) => ref.ref);
   const start = () => page.goto(`${ROOT}/s/${sessionId}`);
 
-  /* No pin: the session's newest draft is the axis. */
+  /* No pin yet: the new draft is the axis, and A3-I (DX-455) pins it as the session's DRAFT, a first draft included. */
   await start();
   const first = await clickCreates(page, context, await entry(page, "Start from template · SMA regime"));
   expect(first.body.session_id).toBe(sessionId);
   await page.waitForURL((url) => url.pathname === `${ROOT}/write/${sessionId}`, { timeout: 30_000 });
   await expect.poll(async () => (await snapshot()).axes.draft?.draft_id ?? null, { timeout: 30_000 }).toBe(first.draft.draft_id);
-  expect(await draftPins()).toEqual([]);
-  assertions.push(`session ${sessionId} · Start from template → POST /drafts with session_id, ${first.draft.draft_id}; GET snapshot axes.draft is that draft; no DRAFT pin needed`);
+  await expect.poll(draftPins, { timeout: 30_000 }).toEqual([first.draft.draft_id]);
+  assertions.push(`session ${sessionId} · Start from template → POST /drafts with session_id, ${first.draft.draft_id}; GET snapshot axes.draft is that draft and the session pins it alone (A3-I)`);
 
   /* A pinned draft (setup) would win: the new one takes the pin before 02 opens. */
   const older = await postJson(context, "/drafts", { origin: { kind: "BLANK" }, session_id: sessionId, idempotency_key: `p22a-older-${NONCE}` });
   const held = await snapshot();
-  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: held.context.revision, pin: [{ ref_kind: "DRAFT", ref: older.draft_id }] } });
+  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: held.context.revision, pin: [{ ref_kind: "DRAFT", ref: older.draft_id }], unpin: [{ ref_kind: "DRAFT", ref: first.draft.draft_id }] } }); // A3-I: the first draft is pinned now
   expect(pinned.status(), await pinned.text()).toBeLessThan(300);
   await start();
   await expect.poll(draftPins).toEqual([older.draft_id]);

@@ -149,7 +149,8 @@ test("QE-A3D-preflight-refusal: a refused JIT preflight is a command-stage recei
     /* The quota view of 04, soft: the retry half must still run if one cell reads otherwise. */
     const quotaView = async () => {
       await expect.soft(chip).toHaveText("quota limited", { timeout: 60_000 });
-      await expect.soft(page.locator("[data-stage='preflight']")).toContainText("preflight refused", { timeout: 30_000 });
+      // A3-D F41 (DX-450): the stage chip names the receipt's native status ("preflight 503"); the words "preflight refused · no run created" are the Results note and the Activity row.
+      await expect.soft(page.locator("[data-stage='preflight']")).toContainText(`preflight ${refused!.status}`, { timeout: 30_000 });
       await expect.soft(page.locator("[data-stage='run']")).toContainText("run blocked", { timeout: 30_000 });
       await expect.soft(page.locator("[data-result='preflight'] .v")).toContainText("RESEARCH_PREFLIGHT_UNAVAILABLE", { timeout: 30_000 });
       await expect.soft(page.locator("[data-result='retry_after_seconds'] .v")).toHaveText(String(wait), { timeout: 30_000 });
@@ -178,7 +179,7 @@ test("QE-A3D-preflight-refusal: a refused JIT preflight is a command-stage recei
     const retry = page.getByRole("button", { name: "Retry dispatch" });
     await expect.soft(retry).toBeDisabled({ timeout: 30_000 });
     await expect.soft(page.locator("main")).toContainText(RETRY_NOT_YET, { timeout: 30_000 });
-    assertions.push(`quota view on 04: chip "quota limited", stage chips "preflight refused" and "run blocked", result cells preflight RESEARCH_PREFLIGHT_UNAVAILABLE, retry_after_seconds ${wait} = GET command, run_id UNBOUND, next line "Next: retry after TTL → 04 Verify"; Retry dispatch disabled with "${RETRY_NOT_YET}"`);
+    assertions.push(`quota view on 04: chip "quota limited", stage chips "preflight ${refused!.status}" and "run blocked", result cells preflight RESEARCH_PREFLIGHT_UNAVAILABLE, retry_after_seconds ${wait} = GET command, run_id UNBOUND, next line "Next: retry after TTL → 04 Verify"; Retry dispatch disabled with "${RETRY_NOT_YET}"`);
 
     await page.reload();
     await quotaView();

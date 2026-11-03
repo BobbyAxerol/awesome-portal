@@ -6,7 +6,7 @@
  *      PATCH context { pin: [DRAFT <the draft the POST answered>] } before 02 opens; GET snapshot pins exactly that DRAFT; the next
  *      turn's stored research.read_session_context TOOL_RESULT (read-only SQL, as QE-P19B) names it, so the agent reads the draft
  *      the screen shows; after a reload of 02 the snapshot still pins it once.
- *  (c) refused call · `scenario:review_submit` sent as a chat turn in ASK: the stored tool.call.completed of reviews.submit is
+ *  (c) refused call · `scenario:review_submit alpha=…` sent as a chat turn in ASK: the stored tool.call.completed of reviews.submit is
  *      DENIED TOOL_NOT_IN_TASK_KIND (reviews.submit is a REVIEW-task tool, Ask and Build alike); the reply on the page carries the
  *      `[data-refused-call="reviews.submit"]` line with that code, and its words read "Review not submitted", never "Review submitted".
  *
@@ -124,7 +124,8 @@ test("QE-A3I-working-draft: a draft an entry creates is the session's pinned dra
   persistence.push(`after page.reload() of 02: GET snapshot still pins DRAFT ${draftId} once`);
 
   /* (c) review_submit as a chat turn (ASK): refused at the gateway, and the page says so beside the words. */
-  const review = await send(page, context, sessionId, "scenario:review_submit");
+  /* Closing 2026-11-03: the scripted review needs an alpha (no ALPHA pin here → "No alpha is pinned", no call); it is named in the text, as QE-P20B kit map does. */
+  const review = await send(page, context, sessionId, "scenario:review_submit alpha=delta-rsi-polynomial-alpha");
   const refused = (await activity(context, sessionId)).find((event) => event.task_id === review && event.type === "tool.call.completed" && event.payload.name === "reviews.submit");
   expect([refused?.payload.outcome, refused?.payload.failure_code]).toEqual(["DENIED", "TOOL_NOT_IN_TASK_KIND"]);
   const line = page.locator('[data-refused-call="reviews.submit"]').last();

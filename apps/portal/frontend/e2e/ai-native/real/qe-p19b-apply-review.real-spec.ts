@@ -162,13 +162,16 @@ test("QE-P19B-apply-review: Review diff, Review changes and Back to source show 
   await expect(liveCard(first.proposal_id)).toHaveAttribute("data-proposal-state", "APPLIED", { timeout: 30_000 });
   assertions.push(`header CTA Apply change → POST apply ${applyResponse.status()} → head ${headA}: GET revision kind ${revisionA.kind}, proposal ${revisionA.proposal_id}, bytes = the candidate; the editor shows them; the CTA reads "applied · next: check in 03"; the card APPLIED`);
 
-  /* POST previews after Apply: asked only with a market pin; on a DATASET binding the screen says why not. */
-  const previewNote = page.locator("[data-path-a-note='preview']");
-  await expect(previewNote).toContainText("Update chart · not requested · PREVIEW_BINDING_REQUIRED · ", { timeout: 30_000 }); // the sentence after the code is checked by QE-P19B-fe-preview-words
+  /* POST previews after Apply: asked only with a market pin. A3 U-R5/U-R6 (DX-447, DX-456): a DATASET binding with a
+     pinned revision has readable bars, so the preview is queued instead of the old PREVIEW_BINDING_REQUIRED refusal. */
+  await expect.poll(() => network.entries.filter((entry) => entry.method === "POST" && entry.path.endsWith("/ai-native/previews")).map((entry) => entry.status), { timeout: 30_000 })
+    .toEqual([expect.any(Number)]);
   const previewPosts = network.entries.filter((entry) => entry.method === "POST" && entry.path.endsWith("/ai-native/previews"));
-  expect(previewPosts.map((entry) => entry.status)).toEqual([422]);
-  expect((await getJson(context, `${API}/drafts/${draftId}/previews`)).items).toEqual([]);
-  assertions.push(`after Apply with a DATASET market pin: POST previews 422 once; the dock says "${(await previewNote.textContent())?.trim()}"; GET previews holds none (no readable bars, R5)`);
+  expect([200, 202]).toContain(previewPosts[0]!.status);
+  await expect(page.locator("[data-path-a-note='preview']")).not.toContainText("not requested");
+  const listedPreviews = ((await getJson(context, `${API}/drafts/${draftId}/previews`)).items ?? []) as unknown[];
+  expect(listedPreviews.length).toBeGreaterThan(0);
+  assertions.push(`after Apply with a DATASET market pin: POST previews ${previewPosts[0]!.status} once; no "not requested" note; GET previews lists ${listedPreviews.length} (dataset bars readable, A3 U-R5)`);
 
   await page.reload();
   await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible();
@@ -255,8 +258,7 @@ test("QE-P19B-apply-review: Review diff, Review changes and Back to source show 
     assertions, network: network.entries,
     persistence_assertion_refs: persistence,
     expected_source_refs: [`GET ${API}/drafts/{id}`, `GET ${API}/drafts/{id}/revisions`, `GET ${API}/drafts/{id}/revisions/{rid}`, `GET ${API}/proposals/{id}`, `GET ${API}/drafts/{id}/proposals`, `GET ${API}/drafts/{id}/previews`],
-    blocked_by: "R5 · no readable bars: POST previews after Apply has no positive path on the cell",
-    limitation: "the proposals come from the scripted adapter; a preview after Apply needs readable bars (R5); previous / next hunk are driven on 03's Source tab because a scripted proposal has one hunk",
+    limitation: "the proposals come from the scripted adapter; the preview after Apply is queued on a DATASET binding with readable bars (A3 U-R5); previous / next hunk are driven on 03's Source tab because a scripted proposal has one hunk",
   });
   await context.close();
 });

@@ -185,7 +185,7 @@ test("QE-P13a-T065-T066-packs: pack version / digest / runtime mapping per task 
   const analysisContext = lastContextOf(usageImported, analysisTask);
   const importedContext = lastContextOf(usageImported, authoringImported);
   expect(analysisContext.runtime_pack_ref).toBeNull();
-  expect(importedContext.runtime_pack_ref).toBe("runtime:imported_signal_notional_v1:1.1.0");
+  expect(importedContext.runtime_pack_ref).toBe("runtime:imported_signal_notional_v1:1.2.0"); // A3-C: runtime pack 1.2.0 (DX-449)
   expect(pack(importedContext.runtime_pack_ref!)?.applies_to.route).toBe("IMPORTED_SIGNAL_NOTIONAL_V1");
   for (const ref of [...analysisContext.skill_refs, ...importedContext.skill_refs]) {
     const entry = pack(ref);

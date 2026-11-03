@@ -65,7 +65,8 @@ test("QE-A3E-session-logout: logout ends new work of the session; a card answere
   await again.goto(`${ROOT}/s/${sessionId}`);
   const reopened = again.locator(`[data-interaction='${interactionId}']`);
   await expect(reopened.getByRole("button", { name: "Send answer" })).toBeVisible({ timeout: 60_000 });
-  await reopened.locator("input[type=radio], input[type=checkbox]").first().check();
+  /* Closing 2026-11-03: a choice is a button (InteractionCard.tsx: role="radio", or aria-pressed for multi_choice), not an input. */
+  await reopened.getByRole("radio").or(reopened.locator("button[aria-pressed]")).first().click();
   const replied = again.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${API}/interactions/${interactionId}/reply`);
   await reopened.getByRole("button", { name: "Send answer" }).click();
   expect((await replied).status()).toBe(200);

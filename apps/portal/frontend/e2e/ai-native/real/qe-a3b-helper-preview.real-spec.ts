@@ -106,8 +106,9 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
       .toMatch(/^(SUCCEEDED|PARTIAL|FAILED|TIMED_OUT|CANCELLED)$/);
     return last! as Preview;
   };
-  const first = await postJson<{ preview: Preview }>(context, `${API}/previews`, request(revision, "pv1"));
-  const preview = await done(first.body.preview.preview_id ?? (first.body as unknown as Preview).preview_id);
+  /* Closing 2026-11-03: POST previews answers the preview itself (authoring.controller.ts `sendWrite(reply, …, preview)`), not `{ preview }`. */
+  const first = await postJson<Preview>(context, `${API}/previews`, request(revision, "pv1"));
+  const preview = await done(first.body.preview_id);
   expect(preview.status, JSON.stringify(preview.failure)).toBe("SUCCEEDED");
   const series = preview.series.find((item) => item.role === "HELPER" && item.layer_id === "sma_fast")!;
   expect(series, "the HELPER series of the layer").toBeTruthy();
@@ -143,16 +144,16 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
   /* Styling only: the same binding digest → the succeeded preview is reused, no job. */
   const restyled = await postJson(context, `${API}/drafts/${draft.draft_id}/revisions`, { expected_head_revision_id: revision, source_text: text,
     plot_binding: binding(helper({ presentation: { stroke: "solid", label: "fast sma" } })), idempotency_key: key("style") });
-  const reused = await postJson<{ preview: Preview }>(context, `${API}/previews`, request(restyled.body.revision.revision_id, "pv2"));
-  expect(reused.body.preview.reused_from_preview_id, "styling is not an economic trial").toBe(preview.preview_id);
+  const reused = await postJson<Preview>(context, `${API}/previews`, request(restyled.body.revision.revision_id, "pv2"));
+  expect(reused.body.reused_from_preview_id, "styling is not an economic trial").toBe(preview.preview_id);
   assertions.push(`styling-only save ${restyled.body.revision.revision_id} → POST previews ${reused.status} reused_from ${preview.preview_id} (no new job)`);
 
   /* A lookalike: the same helper on `close` (current bar included) is another call → refused typed, no helper value. */
   const sliced = await postJson(context, `${API}/drafts/${draft.draft_id}/revisions`, { expected_head_revision_id: restyled.body.revision.revision_id, source_text: text,
     plot_binding: binding(helper({ helper_args: [{ ...KNOWN, stop: null }, FAST] })), idempotency_key: key("slice") });
-  const third = await postJson<{ preview: Preview }>(context, `${API}/previews`, request(sliced.body.revision.revision_id, "pv3"));
-  expect(third.body.preview.reused_from_preview_id).toBeNull();
-  const refused = await done(third.body.preview.preview_id);
+  const third = await postJson<Preview>(context, `${API}/previews`, request(sliced.body.revision.revision_id, "pv3"));
+  expect(third.body.reused_from_preview_id).toBeNull();
+  const refused = await done(third.body.preview_id);
   expect([refused.status, refused.failure?.code]).toEqual(["FAILED", "PREVIEW_HELPER_CALL_SITE_MISMATCH"]);
   expect(refused.series.filter((item) => item.role === "HELPER" && item.points_page.points.some((point) => point.value !== null))).toEqual([]);
   assertions.push(`helper bound to close[:] → preview ${refused.preview_id} FAILED ${refused.failure?.code}; no helper value`);

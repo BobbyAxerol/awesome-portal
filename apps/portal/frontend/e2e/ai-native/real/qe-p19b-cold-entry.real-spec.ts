@@ -79,7 +79,7 @@ test("QE-P19B-cold-create: Blank study and Start from template each make the dra
   const templateResponse = await templatePost;
   expect(templateResponse.status()).toBe(201);
   const template = (await templateResponse.json()) as Draft;
-  expect(template.origin).toMatchObject({ kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" });
+  expect(template.origin).toMatchObject({ kind: "TEMPLATE", template_id: "sma-regime-example@1.1.0" /* A3-C (F10a): the weight template is the default */ });
   const templateHead = await getJson<Revision>(context, `${API}/drafts/${template.draft_id}/revisions/${template.head.revision_id}`);
   await expect(editor).toHaveValue(templateHead.source_text, { timeout: 30_000 });
   await page.reload();
@@ -87,7 +87,7 @@ test("QE-P19B-cold-create: Blank study and Start from template each make the dra
   await expect(page.locator("[data-source-base]")).toContainText(template.head.revision_id);
   expect((await getJson(context, `${API}/sessions/${templateSession}/snapshot`)).axes.draft?.draft_id).toBe(template.draft_id);
   persistence.push(`page.reload() after Start from template: the editor holds the bytes of GET revision ${template.head.revision_id}`);
-  assertions.push(`Start from template → POST drafts 201 origin TEMPLATE sma-regime-example@1.0.0 → ${template.draft_id}; the editor equals GET revision`);
+  assertions.push(`Start from template → POST drafts 201 origin TEMPLATE sma-regime-example@1.1.0 → ${template.draft_id}; the editor equals GET revision`);
 
   /* Without a session: the draft is the server's, a reload returns to the cold entry and the picker finds it. */
   await page.goto(`${ROOT}/write`);

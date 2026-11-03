@@ -235,7 +235,7 @@ test("QE-P13c-T066-run-packs: the runtime pack an AUTHORING attempt gets follows
   await pin(s1, [{ ref_kind: "DRAFT", ref: draftId }]);
   const importedTask = await sendAndSettle(page, context, s1, "scenario:general");
   const imported = await contextOf(s1, importedTask);
-  expect(imported.runtime_pack_ref).toBe("runtime:imported_signal_notional_v1:1.1.0");
+  expect(imported.runtime_pack_ref).toBe("runtime:imported_signal_notional_v1:1.2.0"); // A3-C: runtime pack 1.2.0 (DX-449)
   expect(pack(imported.runtime_pack_ref!)?.applies_to.route).toBe("IMPORTED_SIGNAL_NOTIONAL_V1");
   const pinsNow = ((await snapshotOf(s1)).context.pinned_refs ?? []) as Ref[];
   expect(pinsNow.map((ref) => `${ref.ref_kind}:${ref.ref}`)).toEqual(expect.arrayContaining([`RUN:${newRun}`, `DRAFT:${draftId}`]));

@@ -99,12 +99,17 @@ test("QE-P20B-nav-lane: from 05 to the Run Library and Lineage and back, source,
   await kept("after Lineage");
   assertions.push(`toolbar Lineage → 06 on the lineage dock, ${(lineage.nodes as unknown[]).length} node(s) as GET profiles/${alphaId}/lineage; return link "05 Read" → 05 with run ${runId} and lane CURRENT_SOURCE, on the screen and in GET snapshot (lane re-checked after Lineage)`);
 
-  /* Open from the Run Library: no control exists; the link it would carry. */
+  /* Open from the Run Library. A3-G (B1, AP-03; DX-453) superseded BR-86: each row draws its AI Native entry (Open in AI Native
+     on the reader's own session, else Discuss this run), an /enter link from run_library; 05 itself is still reached by its /enter link. */
   await page.goto("/research/quantbt/runs");
   await expect(page.locator("main")).toContainText(shortRun, { timeout: 60_000 });
-  await expect(page.locator("main").getByRole("link", { name: /AI Native|Discuss this run|Open in 05/ })).toHaveCount(0);
-  await expect(page.locator("main").getByRole("button", { name: /AI Native|Discuss this run|Open in 05/ })).toHaveCount(0);
-  assertions.push("the Run Library page has no control that opens 05 (BR-86): asserted on the page; the next step therefore loads the /enter link such a control would carry, with page.goto, not a click");
+  const rowEntry = page.locator(`main article[data-run='${runId}'] a[data-ai-native-entry]`);
+  await expect(rowEntry).toHaveCount(1, { timeout: 60_000 });
+  const rowHref = (await rowEntry.getAttribute("href")) ?? "";
+  expect(rowHref).toMatch(/\/research\/quantbt\/ai-native\/enter\?target=ai_native_(verify|start)&/);
+  expect(new URL(rowHref, "http://x").searchParams.get("from")).toBe("run_library");
+  await expect(page.locator("main").getByRole("link", { name: /Open in 05/ })).toHaveCount(0);
+  assertions.push(`the Run Library row of ${shortRun} draws one AI Native entry "${((await rowEntry.textContent()) ?? "").trim()}" → ${rowHref} (A3-G B1); no control opens 05 directly, so the next step loads 05's /enter link with page.goto`);
   await page.goto(`${ROOT}/enter?target=ai_native_read&ref=${sessionId}&from=run_library`);
   await page.waitForURL(new RegExp(`/read-results/${sessionId}$`), { timeout: 30_000 });
   const source = page.locator("[data-return-link]");

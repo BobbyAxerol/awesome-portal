@@ -85,16 +85,22 @@ test("QE-P22A-read-verify: 05 Send to full verification opens New Run bound to t
   const query = new URL(page.url()).searchParams;
   expect(query.get("alpha")).toBe(alphaId);
   expect(query.get("av")).toBe(versionId);
+  /* A3-F (DX-452, DX-A3F-1): the copy of the run 05 reads opens on the Optimization step; the binding is on the Strategy step. */
+  expect([query.get("from"), query.get("step")]).toEqual([runId, "optimization"]);
   await expect(page.locator("[data-screen='new-run']")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByLabel("Alpha", { exact: true })).toHaveValue(alphaId, { timeout: 60_000 });
-  await expect(page.getByLabel("Alpha version", { exact: true })).toHaveValue(versionId, { timeout: 60_000 });
+  const bindingOnStrategy = async () => {
+    await expect(page.locator("[data-step-pill='optimization']")).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
+    await page.locator("[data-step-pill='strategy']").click();
+    await expect(page.getByLabel("Alpha", { exact: true })).toHaveValue(alphaId, { timeout: 60_000 });
+    await expect(page.getByLabel("Alpha version", { exact: true })).toHaveValue(versionId, { timeout: 60_000 });
+  };
+  await bindingOnStrategy();
   await page.reload();
-  await expect(page.getByLabel("Alpha", { exact: true })).toHaveValue(alphaId, { timeout: 60_000 });
-  await expect(page.getByLabel("Alpha version", { exact: true })).toHaveValue(versionId, { timeout: 60_000 });
+  await bindingOnStrategy();
   expect(noRunSubmitted(network.entries).length, "no POST to a run route").toBe(postsBefore);
   const runsAfter = await runTotal();
   expect(runsAfter, "no run was made").toBe(runsBefore);
-  assertions.push(`Actions › Send to full verification (title names ${versionId}) → New Run ?alpha=${alphaId}&av=${versionId}; the form's Alpha and Alpha version selected to GET evidence's binding, also after page.reload(); no POST to a run route; GET runs total ${runsBefore} before the click, ${runsAfter} after`);
+  assertions.push(`Actions › Send to full verification (title names ${versionId}) → New Run ?alpha=${alphaId}&av=${versionId}&from=${runId}&step=optimization (A3-F); on Strategy the form's Alpha and Alpha version selected to GET evidence's binding, also after page.reload(); no POST to a run route; GET runs total ${runsBefore} before the click, ${runsAfter} after`);
 
   writeReceipt({
     test_id: "QE-P22A-read-verify", mapped_requirement_ids: ["QF-05-16"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",

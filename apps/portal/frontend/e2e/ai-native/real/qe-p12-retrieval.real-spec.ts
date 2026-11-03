@@ -56,7 +56,7 @@ type Profile = {
   decisions: { record_id: string; decision: string; state: string; profile_revision: string | null }[];
   open_hypotheses?: { hypothesis_id: string; evidence_status: string; sources: { assessment_ids: string[]; observation_ids: string[] } }[];
 };
-type ActivityEvent = { sequence: number; type: string; payload: { name?: string; outcome?: string; summary?: string | null; failure_code?: string | null; card?: { kind: string; ref?: { alpha_id?: string; revision?: string } } } };
+type ActivityEvent = { sequence: number; type: string; payload: { name?: string; outcome?: string; summary?: string | null; failure_code?: string | null; card?: { kind: string; ref?: { alpha_id?: string; revision?: string }; record_refs?: { items?: unknown[] } } } }; // A3-H (C1): record_refs
 
 async function headers(context: BrowserContext) {
   return { Origin: ORIGIN, "x-portal-csrf": await csrf(context) };

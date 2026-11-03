@@ -1,7 +1,8 @@
 /**
  * The two bar tools through the gateway on the cell (S12-P19, QF-GW-22, QF-GW-26). Lane BROWSER_DOMAIN_REAL. The model is the scripted TEST_ADAPTER; the calls run through the real gateway.
  *
- * A DATASET context reads no bars on this cell (R5), so what is proven is the typed answer of each tool on a pinned binding: no card of bars, the turn closes, no row is written.
+ * A3 U-R5/U-R6 (DX-447): a DATASET context with a pinned revision reads bars, so market.find_episodes answers with an analysis receipt;
+ * preview.request reaches the server's pin check (the scripted call pins nothing on a template that declares ranges) and answers typed, no row written.
  * Setup through the API (not under test): the draft and the market context, the pins.
  */
 
@@ -25,7 +26,7 @@ async function getJson<T = any>(context: BrowserContext, path: string): Promise<
   return (await response.json()) as T;
 }
 
-test("QE-P19E-bars-tools: market.find_episodes and preview.request run through the gateway and answer typed on a context without readable bars", async ({ browser }) => {
+test("QE-P19E-bars-tools: market.find_episodes and preview.request run through the gateway on a DATASET context with readable bars (A3 U-R5)", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -69,11 +70,12 @@ test("QE-P19E-bars-tools: market.find_episodes and preview.request run through t
 
   const episodes = await turn("scenario:bars_tools only=episodes", "analysis.request");
   expect(episodes.name).toBe("market.find_episodes");
-  expect(episodes.outcome).not.toBe("SUCCEEDED");
-  expect(episodes.failure_code).toBeTruthy();
-  assertions.push(`analysis.request, scenario:bars_tools: market.find_episodes ${episodes.outcome} ${episodes.failure_code}, no bars card`);
+  // A3 U-R5 (DX-447): the dataset bars are read as the person, so the scan succeeds with its receipt card.
+  expect([episodes.outcome, episodes.failure_code ?? null, episodes.card?.kind]).toEqual(["SUCCEEDED", null, "ANALYSIS_RECEIPT"]);
+  assertions.push(`analysis.request, scenario:bars_tools: market.find_episodes ${episodes.outcome}, card ${episodes.card?.kind}`);
 
-  /* preview.request is a BUILD tool: in ASK the mode gate answers before any market check; in BUILD the server's binding check answers, and a DATASET context reads no bars (R5). */
+  /* preview.request is a BUILD tool: in ASK the mode gate answers before any market check; in BUILD the binding is readable (A3 U-R5), so the
+     server's pin check answers: the scripted call pins nothing and the template declares fast/slow/gate ranges (S11-B1). */
   const asked = await turn(`scenario:bars_tools only=preview rev=${made.head.revision_id}`, "authoring.request", "preview-ask");
   expect([asked.name, asked.outcome, asked.failure_code]).toEqual(["preview.request", "DENIED", "BUILD_MODE_REQUIRED"]);
   assertions.push(`ASK, authoring.request, scenario:bars_tools: preview.request ${asked.outcome} ${asked.failure_code}: the mode gate, before any market check`);
@@ -82,7 +84,7 @@ test("QE-P19E-bars-tools: market.find_episodes and preview.request run through t
   expect(built.status(), await built.text()).toBeLessThan(300);
   const preview = await turn(`scenario:bars_tools only=preview rev=${made.head.revision_id}`, "authoring.request");
   expect(preview.name).toBe("preview.request");
-  expect([preview.outcome, preview.failure_code]).toEqual(["FAILED", "PREVIEW_BINDING_REQUIRED"]);
+  expect([preview.outcome, preview.failure_code]).toEqual(["FAILED", "AI_NATIVE_PREVIEW_PINS_REQUIRED"]); // A3 U-R5: was PREVIEW_BINDING_REQUIRED on DATASET
   const previews = await getJson(context, `${API}/drafts/${made.draft_id}/previews`);
   expect(previews.items).toEqual([]);
   assertions.push(`BUILD, authoring.request, scenario:bars_tools: preview.request ${preview.outcome} ${preview.failure_code}; GET previews: no row`);
@@ -100,7 +102,7 @@ test("QE-P19E-bars-tools: market.find_episodes and preview.request run through t
     assertions, network: network.entries,
     persistence_assertion_refs: ["GET /sessions/{id}/activity", "GET /drafts/{id}/previews", "01 after page.reload()"],
     expected_source_refs: ["GET /sessions/{id}/activity", "GET /drafts/{id}/previews"],
-    limitation: "the typed refusal of each tool on a DATASET context; a positive episode scan or preview needs readable bars (R5); the sends go through the API, the composer sends each action from its own screen",
+    limitation: "a positive episode scan on a DATASET context; the preview stops at the pin check because the scripted call pins nothing; the sends go through the API, the composer sends each action from its own screen",
   });
   await context.close();
 });
