@@ -797,7 +797,8 @@ class DurableQuantWorker:
             if progress_journal is not None:
                 if progress_relay is not None:
                     try:
-                        await _flush_terminal_progress(progress_relay)
+                        await _flush_terminal_progress(progress_relay)  # then the flush below finds nothing left, or makes one last try
+                        await progress_relay.flush()
                     except ResearchProgressRelayError:
                         # The fsync'd journal is the recovery authority. A
                         # post-seal callback outage must never turn a sealed
@@ -867,7 +868,8 @@ class DurableQuantWorker:
             if progress_journal is not None and should_write_terminal_progress:
                 try:
                     if progress_relay is not None:
-                        await _flush_terminal_progress(progress_relay)
+                        await _flush_terminal_progress(progress_relay)  # then the flush below finds nothing left, or makes one last try
+                        await progress_relay.flush()
                 except (ResearchProgressError, ResearchProgressRelayError):
                     logger.warning("P11 terminal progress event was journalled but could not be relayed", exc_info=True)
             await self._publish_terminal_event("quant.run.failed", {
