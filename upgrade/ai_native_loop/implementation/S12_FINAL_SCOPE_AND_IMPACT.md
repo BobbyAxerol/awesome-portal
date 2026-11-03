@@ -93,10 +93,37 @@ entry per path with its A3 code; nothing is added as a wildcard (A3 §3.3, §17.
 | `scripts/research-loop-v11/p09-foundation.spec.ts`, `scripts/research-p23/w1-w2-read-receipt.mjs` (lead) | B2 | as above | the served Journey is revision 6 (`291b1e13…`); revision 5 stays immutable | journey v1 | p09 spec on the DB lane | pin 5 |
 
 | `apps/control-api/test/research-preview-upgrade.spec.ts` (+1/−1, lead) | B2 | A3 §3.2, DX-443 | the upgrade chain expects Journey revisions 1–6 | journey v1 | the spec on the DB lane | expect 1–5 |
+| `apps/control-api/src/research/compute-occupancy.ts` (+209/−0 vs 7818d563, W2A) | U-R4 | A3 §3.2, DX-457 | one compute occupancy for AI analysis and manual QuantBT (2 units per workspace, bounded place for a refused HEAVY create) | — | DB occupancy spec 6, AN 1 745 | drop the shared read; per-side limits as before |
+| `apps/control-api/src/research/evidence.contract.ts` (+52/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `apps/control-api/src/research/evidence.service.ts` (+23/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `apps/control-api/src/research/progress.contract.ts` (+3/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `apps/control-api/test/research-a3w2b-execution-refusals.spec.ts` (+123/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `apps/control-api/test/research-a3w2b-restart.db.spec.ts` (+333/−0 vs 7818d563, W2B) | F12 | A3 §3.2, DX-457 | receipt post and start acknowledgement retry within 45 s; no retry on an HTTP answer | — | Python 16, restart DB spec 2 | worker gives up as before |
+| `apps/control-api/test/research-w2c-library-read-agreement.db.spec.ts` (+143/−0 vs 7818d563, W2C) | F20 | A3 §3.2, DX-457 | DB spec of list/read agreement (no product change) | — | 5/5 | — |
+| `apps/portal/backend/src/portal_api/services/research_progress_relay.py` (+13/−2 vs 7818d563, W2B) | F12 | A3 §3.2, DX-457 | receipt post and start acknowledgement retry within 45 s; no retry on an HTTP answer | — | Python 16, restart DB spec 2 | worker gives up as before |
+| `apps/portal/backend/src/portal_api/services/research_retained_receipt.py` (+47/−1 vs 7818d563, W2B) | F12 | A3 §3.2, DX-457 | receipt post and start acknowledgement retry within 45 s; no retry on an HTTP answer | — | Python 16, restart DB spec 2 | worker gives up as before |
+| `apps/portal/backend/src/portal_api/workers/durable_worker.py` (+27/−4 vs 7818d563, W2B) | F12 | A3 §3.2, DX-457 | receipt post and start acknowledgement retry within 45 s; no retry on an HTTP answer | — | Python 16, restart DB spec 2 | worker gives up as before |
+| `apps/portal/backend/src/portal_api/workers/research_child.py` (+44/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `apps/portal/backend/tests/test_a3w2b_f10b_execution_refusals.py` (+134/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `apps/portal/backend/tests/test_a3w2b_f12_worker_retry.py` (+293/−0 vs 7818d563, W2B) | F12 | A3 §3.2, DX-457 | receipt post and start acknowledgement retry within 45 s; no retry on an HTTP answer | — | Python 16, restart DB spec 2 | worker gives up as before |
+| `apps/portal/frontend/src/research/EvidenceFlowRoute.tsx` (+52/−2 vs 7818d563, W2C) | F48 | A3 §3.2, DX-457 | cited metric line | — | FE tests | A3-G line |
+| `apps/portal/frontend/src/research/NewRunRoute.tsx` (+115/−22 vs 7818d563, W2D) | §7.1, §7.6 | A3 §3.2, DX-457 | one prefill order; protocol from 05; walk-forward span derived or asked | — | New Run 77/77 (Linux) | A3-F prefill |
+| `apps/portal/frontend/src/research/citedMetric.tsx` (+95/−0 vs 7818d563, W2C) | F48 | A3 §3.2, DX-457 | the Hub focuses the cited metric tile; typed fallback | — | FE tests | Hub opens at head |
+| `apps/portal/frontend/src/research/citedMetric.w2c.test.tsx` (+103/−0 vs 7818d563, W2C) | F48 | A3 §3.2, DX-457 | the Hub focuses the cited metric tile; typed fallback | — | FE tests | Hub opens at head |
+| `apps/portal/frontend/src/research/newRun.w2d.test.tsx` (+193/−0 vs 7818d563, W2D) | §7.1, §7.6 | A3 §3.2, DX-457 | one prefill order; protocol from 05; walk-forward span derived or asked | — | New Run 77/77 (Linux) | A3-F prefill |
+| `apps/portal/frontend/src/research/newRunPrefill.ts` (+118/−0 vs 7818d563, W2D) | §7.1, §7.6 | A3 §3.2, DX-457 | one prefill order; protocol from 05; walk-forward span derived or asked | — | New Run 77/77 (Linux) | A3-F prefill |
+| `packages/contracts/contracts-snapshot.json` (+181/−6 vs 7818d563, lead) | DX-298 | A3 §3.2, DX-457 | wave-2 contract digests; two TRACKED benchmark entries | — | snapshot --check 662 | — |
+| `packages/contracts/generated/research-evidence.d.ts` (+36/−0 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
+| `packages/contracts/openapi/research-evidence.openapi.json` (+2/−1 vs 7818d563, W2B) | F10b | A3 §3.2, DX-457 | `execution_refusals` published from the engine diagnostics; optional Hub `core.execution_refusals` | — | Python 3, control-api 18, FE 3 | field omitted; older Hub bodies unchanged |
 Scope manifest: every path above has one `additive_wiring` entry with its A3 code (approver BOBBY, approval
 `BOBBY-2026-11-03-A3`, the measured deletion count as cap); Vuong approved the manifest edit in chat on 2026-11-03 after the
 classifier stopped the lead's first attempt. No wildcard. Guard with `--patch` on the pushed head: 1 638 rows, 15 FAIL (the 14 of DX-446 and the one below). `1723680000198` also breaks `migration_rules` (an append-only INSERT into
 `research.journey_descriptor_registry`); it stays a named exception for Bobby, like Bobby's own v5 migration `1723680000092`.
+
+Wave 2 (DX-457…462): the rows above marked W2A…W2E and lead have one manifest entry each (19 new entries, approval
+BOBBY-2026-11-03-A3), and three caps were raised to the measured deletions: NewRunRoute 6→22, EvidenceFlowRoute 1→2,
+contracts-snapshot 4→6. Vuong approved this second manifest batch in chat on 2026-11-03 after the classifier stopped the
+first attempt. Guard on the wave-2 tree: 1 692 rows, 15 FAIL (the DX-446 fourteen plus migration 198).
 
 ## 3. Not changed, and why
 

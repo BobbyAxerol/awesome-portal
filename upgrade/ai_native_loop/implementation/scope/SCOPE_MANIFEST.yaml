@@ -450,6 +450,160 @@ additive_wiring:
       category: OPTIONAL_DISABLED
       locator: "V11 §4.2 [SUY RA]"
 
+    # A3 wave 2 (Bobby 2026-11-03, DX-443, DX-457…462; manifest edit approved by Vuong in chat 2026-11-03, second batch): one entry per path, never a wildcard.
+    - path: "apps/control-api/src/research/compute-occupancy.ts"
+      hunk_kind: A3_UR4
+      why: "U-R4, packet W2A. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/control-api/src/research/evidence.contract.ts"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/control-api/src/research/evidence.service.ts"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/control-api/src/research/progress.contract.ts"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/control-api/test/research-a3w2b-execution-refusals.spec.ts"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/control-api/test/research-a3w2b-restart.db.spec.ts"
+      hunk_kind: A3_F12
+      why: "F12, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/control-api/test/research-w2c-library-read-agreement.db.spec.ts"
+      hunk_kind: A3_F20
+      why: "F20, packet W2C. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/backend/src/portal_api/services/research_progress_relay.py"
+      hunk_kind: A3_F12
+      why: "F12, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/backend/src/portal_api/services/research_retained_receipt.py"
+      hunk_kind: A3_F12
+      why: "F12, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/backend/src/portal_api/workers/durable_worker.py"
+      hunk_kind: A3_F12
+      why: "F12, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/backend/src/portal_api/workers/research_child.py"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/backend/tests/test_a3w2b_f10b_execution_refusals.py"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/backend/tests/test_a3w2b_f12_worker_retry.py"
+      hunk_kind: A3_F12
+      why: "F12, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/frontend/src/research/citedMetric.tsx"
+      hunk_kind: A3_F48
+      why: "F48, packet W2C. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/frontend/src/research/citedMetric.w2c.test.tsx"
+      hunk_kind: A3_F48
+      why: "F48, packet W2C. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/frontend/src/research/newRun.w2d.test.tsx"
+      hunk_kind: A3_C3
+      why: "C3, §7.1, §7.6, packet W2D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "apps/portal/frontend/src/research/newRunPrefill.ts"
+      hunk_kind: A3_C3
+      why: "C3, §7.1, §7.6, packet W2D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "packages/contracts/generated/research-evidence.d.ts"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B (generated by openapi-typescript 7.13.0). Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+    - path: "packages/contracts/openapi/research-evidence.openapi.json"
+      hunk_kind: A3_F10B
+      why: "F10b, packet W2B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-2 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-457…462"
+
     # A3 closeout (Bobby 2026-11-03, DX-443; manifest edit approved by Vuong in chat 2026-11-03): one entry per path, never a wildcard (A3 §3.3, §17.3).
     - path: "apps/control-api/src/health/health.controller.ts"
       hunk_kind: A3_C2

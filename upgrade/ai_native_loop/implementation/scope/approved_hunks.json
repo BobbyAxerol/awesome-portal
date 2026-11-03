@@ -60,10 +60,10 @@
       "path": "packages/contracts/contracts-snapshot.json",
       "approval_ref": "BOBBY-2026-10-19-DELEGATION",
       "hunk_kind": "REGENERATED",
-      "max_deleted_lines": 4,
+      "max_deleted_lines": 6,
       "approved_by": "Q",
       "approved_at": "2026-10-19",
-      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation.",
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation. Cap raised 4→6 for wave-2 digests (DX-462); Vuong approved in chat 2026-11-03.",
       "a3_note": "A3 U-R1 (DX-443, Vuong chat 2026-11-03): the digests of research-run-create (openapi + d.ts) move with the intent conflict and refusal facts."
     },
     {
@@ -243,10 +243,10 @@
       "path": "apps/portal/frontend/src/research/EvidenceFlowRoute.tsx",
       "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
       "hunk_kind": "NAV_LINK",
-      "max_deleted_lines": 1,
+      "max_deleted_lines": 2,
       "approved_by": "VUONG",
       "approved_at": "2026-11-01",
-      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419). Cap raised 1→2 for W2C cited metric (A3 F48, DX-457…462); Vuong approved in chat 2026-11-03."
     },
     {
       "path": "apps/portal/frontend/src/research/EvidenceFlow.tsx",
@@ -675,10 +675,10 @@
       "path": "apps/portal/frontend/src/research/NewRunRoute.tsx",
       "approval_ref": "BOBBY-2026-11-03-A3",
       "hunk_kind": "A3_C3",
-      "max_deleted_lines": 6,
+      "max_deleted_lines": 22,
       "approved_by": "BOBBY",
       "approved_at": "2026-11-03",
-      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge. Cap raised 6→22 for W2D one prefill order (DX-457…462); Vuong approved in chat 2026-11-03."
     },
     {
       "path": "apps/portal/frontend/src/research/RunLibrary.tsx",
@@ -895,6 +895,177 @@
       "approved_by": "BOBBY",
       "approved_at": "2026-11-03",
       "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, the expected Journey revisions gain 6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/compute-occupancy.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_UR4",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R4, packet W2A. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/evidence.contract.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/evidence.service.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/progress.contract.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-a3w2b-execution-refusals.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-a3w2b-restart.db.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F12",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F12, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-w2c-library-read-agreement.db.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F20",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F20, packet W2C. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/src/portal_api/services/research_progress_relay.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F12",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F12, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/src/portal_api/services/research_retained_receipt.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F12",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F12, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/src/portal_api/workers/durable_worker.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F12",
+      "max_deleted_lines": 4,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F12, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/src/portal_api/workers/research_child.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_a3w2b_f10b_execution_refusals.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_a3w2b_f12_worker_retry.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F12",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F12, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/citedMetric.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F48",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F48, packet W2C. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/citedMetric.w2c.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F48",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F48, packet W2C. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/newRun.w2d.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.1, §7.6, packet W2D. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/newRunPrefill.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.1, §7.6, packet W2D. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "packages/contracts/generated/research-evidence.d.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B (generated by openapi-typescript 7.13.0). Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "packages/contracts/openapi/research-evidence.openapi.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F10B",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F10b, packet W2B. Wave-2 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
     }
   ]
 }
