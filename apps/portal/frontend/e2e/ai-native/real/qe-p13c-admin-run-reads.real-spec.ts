@@ -467,7 +467,7 @@ test("QE-P13c-T062-T070-run-reads: the agent's reads of a COMPLETED run name the
     await expect(shown).toBeVisible({ timeout: 60_000 });
     await expect(shown).toContainText(`readiness ${live.readiness}`);
     await expect(kv(shown, "revision")).toHaveText(live.revision);
-    await expect(kv(shown, "etag")).toHaveText(card.etag!);
+    await expect(kv(shown, "agent etag")).toHaveText(card.etag!); // A3 (79abbaec, DX-455): the agent's etag is labelled apart from the person's
     await expect(kv(shown, "as of")).toHaveText(new Date(card.as_of_utc_ms!).toISOString());
     await expect(kv(shown, "read at")).toHaveText(new Date(card.read_at_utc_ms!).toISOString());
     sources.push(`${tag}: live GET /quantbt/runs/${runId}/evidence right after: revision ${live.revision}, etag ${live.etag} (the agent's card: ${card.etag}${card.etag === live.etag ? ", equal" : ", DIFFERENT: the agent's read is the claims-free projection"}), readiness ${live.readiness}, as_of ${live.as_of_utc_ms}`);

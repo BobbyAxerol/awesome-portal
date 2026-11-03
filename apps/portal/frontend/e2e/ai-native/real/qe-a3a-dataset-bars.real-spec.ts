@@ -17,7 +17,12 @@
  * QE-P16 (which now also checks the read inside the cutoff returned bars).
  *
  * QE-A3A-chart-pan: pages read forward, back and overlapping hold the same values on the same timestamps; Next / First bars page on 02
- * reads those cursors and keeps the chart drawn; a re-read gives the same ETag.
+ * reads those cursors and keeps the chart drawn; a re-read gives the same ETag. A3-W3C (QF-SH-27): then the person's wheel zoom, Shift-drag
+ * pan, Go to date and % / log on the same chart, each checked by the bar inspector's printed OHLCV against GET bars at that timestamp, and
+ * Switch timeframe (resolve at 4h, the MARKET pin moved by context.update, the same source revision) with the 4h values against its GET bars.
+ *
+ * A3-W3C (QF-02-16): QE-A3A-region-counterexamples then clicks Find counterexamples on the region's analysis card and in 02's Actions; each
+ * scan the click posts is compared with GET analyses and with the same scan asked without a session (nothing persisted).
  */
 import { randomUUID } from "node:crypto";
 
@@ -183,11 +188,67 @@ test("QE-A3A-region-counterexamples: a region's episode scan offers counterexamp
   expect(counter.events.some((event: any) => firstTimes.has(event.t_utc_ms)), "a bar matches the predicate or its negation, never both").toBe(false);
   assertions.push(`snapshot offers analysis.find_counterexamples; POST episodes with counter_of_analysis_id ${first.analysis_id} and op "<" → ${counter.analysis_id}: same region ${JSON.stringify(counter.scanned_range)} and gaps, overlap NON_OVERLAPPING_FIRST_WINS, ${counter.counts.eligible} events, none shared with the first scan, horizons past the region end censored (counts ${JSON.stringify(counter.counts)})`);
 
+  /* A3-W3C (QF-02-16): the person's two controls on 02 — the region card's Find counterexamples, then Actions › Find counterexamples. */
+  const negated: Record<string, string> = { ">": "<=", "<": ">=", ">=": "<", "<=": ">" };
+  const clicked = async (what: string, of: { analysis_id: string; predicate: { op: string } }, click: () => Promise<void>) => {
+    const posted = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${API}/market-context/${binding}/episodes`, { timeout: 60_000 });
+    await click();
+    const response = await posted;
+    const set = await response.json();
+    expect(response.status(), JSON.stringify(set).slice(0, 300)).toBeLessThan(300);
+    const sent = response.request().postDataJSON() as Record<string, any>;
+    expect(sent).toMatchObject({ counter_of_analysis_id: of.analysis_id, session_id: sessionId, predicate: { ...predicate, op: negated[of.predicate.op] }, overlap_policy: "NON_OVERLAPPING_FIRST_WINS",
+      scan: { binding_ref: binding, ...region } });
+    expect(set.analysis_id).toMatch(/^an_/);
+    /* The server's own read of what it persisted. */
+    const read = await getJson(context, `${API}/analyses/${set.analysis_id}`);
+    expect(read.status).toBe("SUCCEEDED");
+    expect(read.episode_set.counts).toEqual(set.counts);
+    expect(read.episode_set.scanned_range).toEqual(set.scanned_range);
+    expect(read.episode_set.events.map((event: any) => event.t_utc_ms)).toEqual(set.events.map((event: any) => event.t_utc_ms));
+    /* The same scan asked without a session (not persisted, no counterexample gate): the same events on the same bars. */
+    const { session_id: _session, idempotency_key: _key, counter_of_analysis_id: _of, ...plain } = sent;
+    const again = await context.request.post(`${API}/market-context/${binding}/episodes`, { headers: h, data: plain });
+    expect(again.status(), await again.text()).toBeLessThan(300);
+    const independent = await again.json();
+    expect(independent.analysis_id ?? null).toBeNull();
+    expect(independent.scanned_range).toEqual(set.scanned_range);
+    expect(independent.counts).toEqual(set.counts);
+    expect(independent.events.map((event: any) => [event.t_utc_ms, event.feature_value])).toEqual(set.events.map((event: any) => [event.t_utc_ms, event.feature_value]));
+    assertions.push(`${what} → POST episodes counter_of ${of.analysis_id}, op "${sent.predicate.op}" on the region → ${set.analysis_id} ${response.status()}: GET analyses SUCCEEDED with the same counts ${JSON.stringify(set.counts)}, range and events; the same scan without a session answers the same ${set.events.length} events`);
+    return { analysis_id: set.analysis_id as string, predicate: sent.predicate as { op: string } };
+  };
+
+  await page.goto(`${ROOT}/write/${sessionId}`);
+  await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible({ timeout: 60_000 });
+  const firstCard = page.locator(`[data-analysis-card='${first.analysis_id}']`);
+  await expect(firstCard).toHaveAttribute("data-analysis-status", "SUCCEEDED", { timeout: 60_000 });
+  const cardButton = firstCard.getByRole("group", { name: `Actions of ${first.analysis_id}` }).getByRole("button", { name: "Find counterexamples", exact: true });
+  await expect(cardButton).toBeEnabled({ timeout: 30_000 });
+  const fromCard = await clicked(`the card of ${first.analysis_id} › Find counterexamples`, { analysis_id: first.analysis_id, predicate }, () => cardButton.click());
+
+  await page.reload();
+  await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible({ timeout: 60_000 });
+  const row = async () => ((await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).available_actions as any[]).find((item) => item.action_id === "analysis.find_counterexamples");
+  await expect.poll(async () => (await row())?.target_ref, { timeout: 30_000 }).toBe(fromCard.analysis_id);
+  expect((await row()).enabled).toBe(true);
+  await expect(page.locator(`[data-analysis-card='${fromCard.analysis_id}']`)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  const actionsRow = page.getByRole("group", { name: "Actions list" }).getByRole("button", { name: "Find counterexamples", exact: true });
+  await expect(actionsRow).toBeEnabled();
+  const fromActions = await clicked(`02 Actions › Find counterexamples (the snapshot row names ${fromCard.analysis_id}, the newest finished episode analysis)`, fromCard, () => actionsRow.click());
+
+  await page.reload();
+  for (const id of [fromCard.analysis_id, fromActions.analysis_id]) await expect(page.locator(`[data-analysis-card='${id}']`)).toHaveAttribute("data-analysis-status", "SUCCEEDED", { timeout: 60_000 });
+  const listed = ((await getJson(context, `${API}/analyses?session_id=${sessionId}`)).items as { analysis_id: string }[]).map((item) => item.analysis_id);
+  expect(listed).toEqual(expect.arrayContaining([first.analysis_id, counter.analysis_id, fromCard.analysis_id, fromActions.analysis_id]));
+  const persisted = `page.reload(): the cards of ${fromCard.analysis_id} and ${fromActions.analysis_id} read SUCCEEDED; GET analyses?session_id lists all four scans`;
+
   writeReceipt({ test_id: "QE-A3A-region-counterexamples", mapped_requirement_ids: ["QF-02-16"], lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL", actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
-    assertions, network: network.entries, persistence_assertion_refs: [`GET ${API}/sessions/{id}/snapshot (available_actions)`],
-    expected_source_refs: [`POST ${API}/market-context/{ref}/episodes`],
-    limitation: "the region is given as cursor + max_bars through the API; drawing it with Rectangle on 02 is not driven here" });
+    assertions, network: network.entries, persistence_assertion_refs: [`GET ${API}/sessions/{id}/snapshot (available_actions)`, persisted],
+    expected_source_refs: [`POST ${API}/market-context/{ref}/episodes`, `GET ${API}/analyses/{id} (episode_set)`, "the same scan without a session (POST episodes, not persisted)"],
+    limitation: "the region is given as cursor + max_bars through the API (setup of the first two scans); drawing a range with Rectangle on 02 is QE-W3C-preview-02" });
   await context.close();
 });
 
@@ -252,9 +313,155 @@ test("QE-A3A-chart-pan: forward, back and overlapping pages hold the same values
     assertions.push("02 shows no Next bars page: the first page holds the whole range (2 048 bars a page)");
   }
 
-  writeReceipt({ test_id: "QE-A3A-chart-pan", mapped_requirement_ids: ["QE-T045", "QF-02-11"], lane: "BROWSER_DOMAIN_REAL",
+  /* A3-W3C (QF-SH-27): the person's view gestures on the same chart; every printed value per timestamp stays the GET bars value. */
+  const reference = await barsByT(context, binding);
+  const allBars = page.getByRole("group", { name: "Chart view", exact: true }).getByRole("button", { name: "all bars", exact: true });
+  if (await allBars.isEnabled()) await allBars.click(); // a saved chart_view range (QF-BE-12) may open the chart zoomed
+  await expect.poll(async () => shownText(page)).toMatch(/^all \d+ bars$/);
+  const count = /^all (\d+) bars$/.exec(await shownText(page))![1]!;
+  expect(Number(count), "the chart draws every bar GET bars returned").toBe(reference.size);
+  const checked = async (what: string, position?: number) => {
+    if (position !== undefined) await priceHit(page, position).hover();
+    const seen = await inspected(page);
+    const bar = reference.get(seen.t);
+    expect(bar, `${what}: the bar under the cursor ${utc(seen.t)} is a GET bars timestamp`).toBeTruthy();
+    expect(seen.ohlc, `${what}: OHLC at ${utc(seen.t)}`).toBe(`${bar!.open} / ${bar!.high} / ${bar!.low} / ${bar!.close}`);
+    expect(seen.volume, `${what}: volume at ${utc(seen.t)}`).toBe(bar!.volume);
+    return seen.t;
+  };
+  const visibleHits = async () => (await page.locator("[data-chart-pane='price'] rect[data-hit]").evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute("data-hit"))))).sort((a, b) => a - b);
+
+  /* Wheel zoom: the plot keeps the plain wheel for scrolling when its panes scroll, so Ctrl+wheel zooms there (the gesture note says so). */
+  const box = (await plot(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + Math.min(80, box.height / 3));
+  const scrolls = (await plot(page).getAttribute("data-chart-fit")) === "scroll";
+  if (scrolls) await page.keyboard.down("Control");
+  for (let notch = 0; notch < 2; notch += 1) await page.mouse.wheel(0, -100);
+  if (scrolls) await page.keyboard.up("Control");
+  await expect.poll(async () => shownText(page)).toMatch(new RegExp(`^bars \\d+–\\d+ of ${count}$`));
+  const zoomed = /^bars (\d+)–(\d+)/.exec(await shownText(page))!;
+  const zoomWidth = Number(zoomed[2]) - Number(zoomed[1]);
+  expect(zoomWidth + 1).toBeLessThan(Number(count));
+  const hits = await visibleHits();
+  const zoomT = await checked("after wheel zoom", hits[Math.floor(hits.length / 2)]);
+  assertions.push(`wheel zoom (2 notches${scrolls ? " with Ctrl, the panes scroll" : ""}) → "${await shownText(page)}"; the bar under the cursor ${utc(zoomT)} prints the GET bars OHLCV`);
+
+  /* Shift-drag pan: dragging the grabbed bar right moves the window earlier, same width. */
+  const fromBefore = (await plot(page).getAttribute("data-visible-from"))!;
+  const grab = hits[Math.floor(hits.length / 2)]!;
+  const target = hits[Math.min(hits.length - 1, Math.floor(hits.length / 2) + 6)]!;
+  const a = (await priceHit(page, grab).boundingBox())!;
+  const b = (await priceHit(page, target).boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.keyboard.down("Shift");
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect(plot(page)).toHaveAttribute("data-chart-pan", "idle");
+  const fromAfter = (await plot(page).getAttribute("data-visible-from"))!;
+  expect(Date.parse(fromAfter), `Shift-drag right from ${fromBefore}`).toBeLessThan(Date.parse(fromBefore));
+  const panned = /^bars (\d+)–(\d+)/.exec(await shownText(page))!;
+  expect(Number(panned[2]) - Number(panned[1])).toBe(zoomWidth);
+  expect(await page.locator("[data-selected-range]").count(), "a Shift-drag pans, it selects no range").toBe(0);
+  const panT = await checked("after Shift-drag pan", (await visibleHits())[0]);
+  assertions.push(`Shift-drag on the price pane → visible from ${fromBefore} to ${fromAfter} ("${await shownText(page)}", same width, no range selected); the first visible bar ${utc(panT)} prints the GET bars OHLCV`);
+
+  /* Go to date (UTC): the cursor lands on that bar. */
+  const goal = [...reference.keys()].sort((x, y) => x - y)[40]!;
+  await page.getByRole("textbox", { name: "Go to date (UTC)" }).fill(utc(goal));
+  await page.getByRole("form", { name: "Go to date" }).getByRole("button", { name: "Go to date", exact: true }).click();
+  await expect.poll(async () => (await inspected(page)).t).toBe(goal);
+  await checked("after Go to date");
+  expect(Date.parse((await plot(page).getAttribute("data-visible-from"))!)).toBeLessThanOrEqual(goal);
+  expect(Date.parse((await plot(page).getAttribute("data-visible-to"))!)).toBeGreaterThan(goal);
+  assertions.push(`Go to date ${utc(goal)} → the cursor bar is ${utc(goal)}, inside the visible window, and prints the GET bars OHLCV`);
+
+  /* % and log re-place the market pane only: the printed values and the pane's high / low text stay the source's. */
+  const extremes = async () => ((await page.locator("[data-chart-pane='price'] .an-cs-extremes").textContent()) ?? "").trim();
+  const priceExtremes = await extremes();
+  const scaleButton = (name: string) => page.getByRole("group", { name: "Price scale", exact: true }).getByRole("button", { name, exact: true });
+  for (const mode of ["%", "log"]) {
+    if (await scaleButton(mode).isDisabled()) {
+      assertions.push(`${mode}: disabled (${await scaleButton(mode).getAttribute("title")})`);
+      continue;
+    }
+    await scaleButton(mode).click();
+    await expect(scaleButton(mode)).toHaveAttribute("aria-pressed", "true");
+    expect(await extremes()).toBe(priceExtremes);
+    expect((await inspected(page)).t).toBe(goal);
+    await checked(`on ${mode}`);
+    assertions.push(`${mode} pressed: the pane still prints "${priceExtremes}" and the cursor bar ${utc(goal)} the GET bars OHLCV`);
+  }
+  await scaleButton("price").click();
+  await expect(scaleButton("price")).toHaveAttribute("aria-pressed", "true");
+
+  /* Switch timeframe: market-context/resolve at 4h, then the MARKET pin moves to it (context.update). */
+  const old = await getJson(context, `${API}/market-context/${binding}`);
+  const timeframe = page.getByRole("group", { name: "Timeframe", exact: true });
+  await expect(timeframe).toHaveAttribute("data-chart-timeframe", "1h");
+  await timeframe.getByRole("combobox", { name: "Timeframe" }).selectOption("4h");
+  const resolve = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/market-context/resolve"));
+  const repin = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === `${API}/sessions/${sessionId}/context`);
+  await timeframe.getByRole("button", { name: "Switch timeframe", exact: true }).click();
+  const resolved = await resolve;
+  expect([200, 201], await resolved.text()).toContain(resolved.status());
+  const resolveBody = resolved.request().postDataJSON() as { source_kind: string; dataset_id: string; symbol: string; timeframe: string; range: unknown };
+  expect(resolveBody).toMatchObject({ source_kind: "DATASET", dataset_id: DATASET, symbol: SYMBOL, timeframe: "4h", range: { start_inclusive_utc_ms: START, end_exclusive_utc_ms: END } });
+  const fourHour = (await resolved.json()).binding_ref as string;
+  const pinned = await repin;
+  expect(pinned.status(), await pinned.text()).toBeLessThan(300);
+  expect(pinned.request().postDataJSON()).toMatchObject({ pin: [{ ref_kind: "MARKET", ref: fourHour }], unpin: expect.arrayContaining([{ ref_kind: "MARKET", ref: binding }]) });
+  const markets = ((await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).context.pinned_refs as { ref_kind: string; ref: string }[]).filter((ref) => ref.ref_kind === "MARKET");
+  expect(markets).toEqual([{ ref_kind: "MARKET", ref: fourHour }]);
+  const now4h = await getJson(context, `${API}/market-context/${fourHour}`);
+  expect(now4h.timeframe).toBe("4h");
+  expect(now4h.snapshot.digest, "the same pinned source revision").toBe(old.snapshot.digest);
+  await expect(page.getByRole("group", { name: "Timeframe", exact: true })).toHaveAttribute("data-chart-timeframe", "4h", { timeout: 60_000 });
+  const reference4h = await barsByT(context, fourHour);
+  expect([...reference4h.keys()].every((t) => t % (4 * HOUR) === 0)).toBe(true);
+  /* The chart redraws once the 4h page is read: hover until the cursor bar is one of the 4h binding's own bars. */
+  await expect.poll(async () => {
+    const hits4h = await visibleHits();
+    if (hits4h.length === 0 || hits4h.length > reference4h.size) return false;
+    await priceHit(page, hits4h[Math.floor(hits4h.length / 2)]!).hover();
+    return reference4h.has((await inspected(page)).t);
+  }, { timeout: 60_000 }).toBe(true);
+  const seen4h = await inspected(page);
+  const bar4h = reference4h.get(seen4h.t)!;
+  expect(seen4h.ohlc, `4h OHLC at ${utc(seen4h.t)}`).toBe(`${bar4h.open} / ${bar4h.high} / ${bar4h.low} / ${bar4h.close}`);
+  expect(seen4h.volume).toBe(bar4h.volume);
+  const fourT = seen4h.t;
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Timeframe", exact: true })).toHaveAttribute("data-chart-timeframe", "4h", { timeout: 60_000 });
+  assertions.push(`Switch timeframe 1h → 4h → POST resolve ${resolved.status()} ${fourHour} (same dataset, symbol and UTC range), PATCH context pins MARKET ${fourHour} and unpins ${binding}; snapshot pins only ${fourHour}; GET market-context/${fourHour}: 4h, source revision ${now4h.snapshot.digest} = the 1h binding's; the 4h bar ${utc(fourT)} prints the GET bars OHLCV of ${fourHour}; after page.reload() the chart is 4h`);
+
+  writeReceipt({ test_id: "QE-A3A-chart-pan", mapped_requirement_ids: ["QE-T045", "QF-02-11", "QF-SH-27"], lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL", actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
-    assertions, network: network.entries, persistence_assertion_refs: ["re-read ETag"], expected_source_refs: [`GET ${API}/market-context/{ref}/bars (three cursors)`],
-    limitation: "values are compared page against page (the same pinned revision); zoom and the timeframe switch are not driven here" });
+    assertions, network: network.entries,
+    persistence_assertion_refs: ["re-read ETag", `GET ${API}/sessions/{id}/snapshot: the MARKET pin after Switch timeframe`, "page.reload(): the chart reads the 4h pin"],
+    expected_source_refs: [`GET ${API}/market-context/{ref}/bars (three cursors; every page of the 1h and the 4h binding)`, `GET ${API}/market-context/{ref}`, "POST market-context/resolve and PATCH context bodies"],
+    limitation: "zoom, pan, Go to date and the price scale are display only (nothing is written); the 01 RANGE presets of QF-SH-27 are QE-P19D-chart-absence" });
   await context.close();
 });
+
+/* A3-W3C (QF-SH-27) · the chart's own words, read as a person reads them. */
+async function barsByT(context: BrowserContext, binding: string): Promise<Map<number, Bar>> {
+  const all = await walk(context, binding, 2048);
+  return new Map(all.bars.map((bar) => [bar.t_open_utc_ms, bar]));
+}
+const plot = (page: Page) => page.locator("[data-chart-plot]");
+const shownText = async (page: Page) => ((await page.locator("[data-view-shown]").textContent()) ?? "").trim();
+const priceHit = (page: Page, position: number) => page.locator(`[data-chart-pane='price'] rect[data-hit='${position}']`);
+
+/** The bar inspector under the chart: the cursor bar's open time and the market layer's OHLC / volume, as printed. */
+async function inspected(page: Page): Promise<{ t: number; ohlc: string | null; volume: string | null }> {
+  const rows = page.locator("[data-chart-inspector] .an-cs-inspector-row");
+  const value = async (key: string) => {
+    const row = rows.filter({ has: page.locator("dt", { hasText: new RegExp(`^${key}$`) }) }).first();
+    return (await row.count()) === 0 ? null : ((await row.locator("dd").textContent()) ?? "").trim();
+  };
+  const bar = (await value("bar")) ?? "";
+  const stamp = /· (\d{4}-\d{2}-\d{2}T\d{2}:\d{2})Z$/.exec(bar)?.[1];
+  return { t: stamp ? Date.parse(`${stamp}:00Z`) : Number.NaN, ohlc: await value("ohlc"), volume: await value("volume") };
+}

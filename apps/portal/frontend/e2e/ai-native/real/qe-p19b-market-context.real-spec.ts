@@ -178,9 +178,9 @@ test("QE-P19B-market-context: Resolve pins a DATASET context; Change data with a
 
 /*
  * A3 U-R5: the premise of this test (no readable bars on the cell) no longer holds: a DATASET context reads its closed bars. Its rows move to
- * positive specs: QF-02-11 bar pages and pan → QE-A3A-chart-pan; QF-02-12 candle analysis → QE-A3A-bars-analysis; QF-02-16 counterexamples →
- * QE-A3A-region-counterexamples; QF-02-05 / QF-02-06 preview and QF-02-08 Rectangle → A3-B (helper / preview on the same bars). Kept, skipped,
- * so its history stays readable; the lead retires it at integration.
+ * positive specs: QF-02-11 bar pages and pan → QE-A3A-chart-pan; QF-02-12 candle analysis → QE-A3A-bars-analysis and (the form's three
+ * candle kinds) QE-P19B-analysis-candle-kinds; QF-02-16 counterexamples → QE-A3A-region-counterexamples; QF-02-05 / QF-02-06 preview and
+ * QF-02-08 Rectangle → QE-W3C-preview-02 (A3-W3C). Kept, skipped, so its history stays readable; the lead retires it at integration.
  */
 test.skip("QE-P19B-r5-absence: where bars are needed the screen answers typed: Update chart refused by the server, no preview, Rectangle closed, no bar page, candle forms stopped, counterexamples closed", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");

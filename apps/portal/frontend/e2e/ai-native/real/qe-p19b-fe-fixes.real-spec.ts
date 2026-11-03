@@ -137,7 +137,7 @@ test("QE-P19B-fe-preview-words: Apply change on a DATASET context with readable 
   const queued = await preview;
   const queuedBody = (await queued.json()) as { preview_id?: string };
   expect([200, 202], JSON.stringify(queuedBody).slice(0, 300)).toContain(queued.status()); // 200 = a reuse of a succeeded preview
-  await expect(page.locator("[data-path-a-note='preview']")).not.toContainText("not requested", { timeout: 30_000 });
+  await expect(page.locator("[data-path-a-note='preview']").filter({ hasText: "not requested" })).toHaveCount(0); // the note is absent or says something else
   const listed = ((await getJson(context, `${API}/drafts/${draftId}/previews`)).items ?? []) as { preview_id: string }[];
   expect(listed.map((item) => item.preview_id)).toContain(queuedBody.preview_id);
   assertions.push(`in-card Apply change on a DATASET context → POST previews ${queued.status()} ${queuedBody.preview_id}; no "not requested" note; GET previews lists it`);

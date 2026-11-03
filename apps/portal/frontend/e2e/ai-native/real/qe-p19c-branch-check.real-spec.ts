@@ -1,7 +1,8 @@
 /**
  * S12-P19 · p19c · screen 03 on the cell, from a registered version (A2 §9.5). Lane BROWSER_DOMAIN_REAL (New Run is opened, nothing is submitted).
  *  - QF-03-18 Send to full verification opens New Run bound to the version, no submit.
- *  - QF-03-14 Test parity and QF-03-15 Find counterexamples: what the screen says with no bars on the cell (R5).
+ *  - QF-03-14 Test parity and QF-03-15 Find counterexamples: the typed disabled state before any market pin or episode analysis (A3-W3C: the
+ *    positive halves on a DATASET context are QE-W3C-parity-03 and QE-W3C-counterexamples-03).
  *  - QF-03-09 Branch to edit (card and read-only editor) and `opens a child draft` (picker).
  *  - QF-03-21 Check on 03 and on 06: one body, one record for a given head; each focus reads what the other wrote.
  * Setup through the API (not under test): the context pin that moves the session onto the child, as QE-J08 does.
@@ -81,7 +82,7 @@ test("QE-P19C-branch-check: from a registered version: Send to full verification
   await expect(cta).toHaveText("Check candidate", { timeout: 30_000 });
   await expect(cta).toBeEnabled({ timeout: 30_000 });
 
-  /* QF-03-14 / QF-03-15 before anything: what the screen says on a cell with no bars. */
+  /* QF-03-14 / QF-03-15 before anything: what the screen says with no market pin and no episode analysis. */
   const parity = page.locator("[data-refine-card='checkpoint']").getByRole("button", { name: "Test parity" });
   await expect(parity).toBeDisabled({ timeout: 30_000 });
   const parityReason = (await page.locator("[data-refine-card='checkpoint'] [data-reason]").filter({ hasText: "Test parity" }).first().textContent())?.trim() ?? "";
@@ -198,7 +199,10 @@ test("QE-P19C-branch-check: from a registered version: Send to full verification
   assertions.push(`Switch → picker row ${version} → opens a child draft → POST drafts origin REGISTERED_VERSION → ${picked.draft_id}; the picker closes on it; GET drafts/{id} holds the registered bytes`);
 
   /* The session moves to the card's child (setup, as QE-J08); the person edits it on 02. */
-  await patchContext(context, sessionId, { pin: [{ ref_kind: "DRAFT", ref: child.draft_id }] });
+  // A3-I and DX-463: Branch to edit and the picker each pinned the draft they opened; the setup puts the session back on the card's child alone.
+  const pinnedDrafts = (((await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).context.pinned_refs ?? []) as Ref[])
+    .filter((ref) => ref.ref_kind === "DRAFT" && ref.ref !== child.draft_id);
+  await patchContext(context, sessionId, { pin: [{ ref_kind: "DRAFT", ref: child.draft_id }], ...(pinnedDrafts.length > 0 ? { unpin: pinnedDrafts } : {}) });
   await page.goto(`${ROOT}/write/${sessionId}`);
   const editor = page.locator("textarea[name='Source']");
   await expect(editor).toBeVisible({ timeout: 30_000 });
@@ -312,7 +316,7 @@ test("QE-P19C-branch-check: from a registered version: Send to full verification
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
     assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: ["POST drafts request and answer (origin)", "GET drafts/{id}", "POST authoring/validations requests and answers on 03 and 06", "GET authoring/validations?draft_id&revision_id", "GET sessions/{id}/snapshot (analysis.find_counterexamples row)"],
-    limitation: "QF-03-14 and QF-03-15 only show the typed disabled state: R5, no readable bars, so no target preview and no finished episode analysis. The move of the session onto the child is an API context pin, as QE-J08. The server offers Check once per bytes, so 03 and 06 are compared on two heads of one draft; the same-bytes replay under a new key is an API call",
+    limitation: "QF-03-14 and QF-03-15 here are the typed disabled state with no market pin and no episode analysis; their positive halves are QE-W3C-parity-03 and QE-W3C-counterexamples-03. The move of the session onto the child is an API context pin, as QE-J08. The server offers Check once per bytes, so 03 and 06 are compared on two heads of one draft; the same-bytes replay under a new key is an API call",
   });
   await context.close();
 });

@@ -16,6 +16,11 @@
  * Fault half (lane F): `tests/ai_native/preview_worker/test_ai_native_preview_helpers.py` (parity, lookalike slice, cast, undeclared, arity,
  * unpinned, raising helper, pan / zoom parity, loader namespace), `ai-native-authoring.spec.ts` "A3 U-R6" (binding, job, read model,
  * staleness), FE `a3bHelperLayer.test.ts`.
+ *
+ * W3A (QF-02-25): the first binding is the person's, through 02 Plots › `Plot helper` (helper `Indicators.sma`, arguments `close[:-1]`
+ * and `int(fast)` picked from the revision contract's inputs, layer `sma_fast`, pane 1): one POST drafts/{id}/revisions from that form,
+ * and the server's revision read back holds exactly the HELPER layer the API setup used to write. The styling-only save and the
+ * lookalike stay API setup (they test reuse and the worker's refusal, not the control). FE unit `w3aPlotHelper.test.tsx`.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -91,12 +96,34 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
   const bindingRef = (resolved.binding_ref ?? resolved.binding?.binding_ref) as string;
   assertions.push(`setup (API, not under test): session ${sessionId}, template draft ${draft.draft_id}, DATASET context ${bindingRef} (${DATASET} BTCUSDT 1h)`);
 
-  /* The person's binding: a HELPER layer bound to the entrypoint's own call. */
-  const saved = await postJson(context, `${API}/drafts/${draft.draft_id}/revisions`, { expected_head_revision_id: draft.head.revision_id, source_text: text,
-    plot_binding: binding(helper()), idempotency_key: key("bind") });
-  const revision = saved.body.revision.revision_id as string;
+  /* W3A (QF-02-25): the person's binding, through 02 Plots › Plot helper: a HELPER layer bound to the entrypoint's own call. */
+  await page.goto(`${ROOT}/write/${sessionId}`);
+  await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible();
+  await page.getByRole("tab", { name: "Plots" }).click();
+  await page.getByRole("button", { name: "Plot helper" }).click();
+  const form = page.locator("[data-plot-helper]");
+  await expect(form).toBeVisible();
+  await form.getByRole("textbox", { name: "Helper" }).fill("Indicators.sma");
+  await expect(form.getByRole("button", { name: "Add argument" })).toBeEnabled({ timeout: 60_000 }); // the revision contract read
+  await form.getByRole("button", { name: "Add argument" }).click();
+  await form.getByRole("combobox", { name: "Argument 1" }).selectOption({ label: "close[:-1]" });
+  await form.getByRole("button", { name: "Add argument" }).click();
+  await form.getByRole("combobox", { name: "Argument 2" }).selectOption({ label: "int(fast)" });
+  await form.getByRole("combobox", { name: "Pane" }).selectOption("1");
+  await form.getByRole("textbox", { name: "Layer id" }).fill("sma_fast");
+  await form.getByRole("textbox", { name: "Label" }).fill("sma(close[:-1], fast)");
+  const bound = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${API}/drafts/${draft.draft_id}/revisions`);
+  await form.getByRole("button", { name: "Save helper layer" }).click();
+  const boundResponse = await bound;
+  expect(boundResponse.status(), await boundResponse.text()).toBeLessThan(300);
+  const sent = boundResponse.request().postDataJSON() as { expected_head_revision_id: string; source_text: string };
+  expect([sent.expected_head_revision_id, sent.source_text === text]).toEqual([draft.head.revision_id, true]);
+  const revision = ((await boundResponse.json()) as { revision: { revision_id: string } }).revision.revision_id;
+  await expect(form.locator("[data-plot-helper-note]")).toContainText(`${revision} saved`, { timeout: 30_000 });
   const head = await getJson(context, `${API}/drafts/${draft.draft_id}/revisions/${revision}`);
-  expect(head.plot_binding.layers[1]).toMatchObject({ kind: "HELPER", call_site: "Indicators.sma", helper_args: [KNOWN, FAST] });
+  expect(head.source_text, "the bytes are unchanged").toBe(text);
+  expect(head.plot_binding).toEqual(binding(helper()));
+  assertions.push(`02 Plots › Plot helper (helper Indicators.sma, arguments close[:-1] · int(fast) from the revision contract, layer sma_fast, pane 1) → one POST drafts/${draft.draft_id}/revisions ${boundResponse.status()} on head ${draft.head.revision_id} with the same bytes; GET revisions/${revision} holds exactly [target, HELPER sma_fast Indicators.sma(close[:-1], int(fast))]`);
   const window = { cursor_from: `t:${START + 72 * H}`, max_bars: 240, lead_in_bars: 72 };
   const request = (revisionId: string, label: string) => ({ draft_id: draft.draft_id, session_id: sessionId, target: { kind: "WORKSPACE_REVISION", revision_id: revisionId },
     mode: "TARGET", pins: PINS, binding_ref: bindingRef, window, idempotency_key: key(label) });
@@ -165,13 +192,13 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
 
   writeReceipt({
     test_id: "QE-A3B-helper-preview",
-    mapped_requirement_ids: ["BR-51", "F7-02"],
+    mapped_requirement_ids: ["BR-51", "F7-02", "QF-02-25"],
     lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
     assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: [`GET ${API}/market-context/{ref}/bars (the person's bars, the reference)`, `GET ${API}/previews/{id}`, `GET ${API}/drafts/{id}/revisions/{rid}`],
-    limitation: "needs U-R5 (A3-A) integrated with the preview read of DATASET bars and a rebuilt cell; the bindings are saved through the API (no binding editor UI for helper layers yet)",
+    limitation: "the first binding is the person's (02 Plots › Plot helper, W3A); the styling-only and lookalike bindings are saved through the API (setup for reuse and the worker's refusal); the helper symbol is typed, since the revision contract lists no helper calls",
   });
   await context.close();
 });

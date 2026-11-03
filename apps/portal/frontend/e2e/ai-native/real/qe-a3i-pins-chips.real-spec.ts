@@ -13,9 +13,14 @@
  *             make no PATCH.
  *
  * Setup through the API (not under test): one workspace draft of the session, created without a pin.
+ * A3-W3C · QE-A3I-pin-dataset (QF-01-05, a non-DRAFT kind): the data the person picked on 01 is pinned as DATASET; a second window
+ *             of the same session unpins it from its Context tab; the first window's `can pin` then lists that DATASET ("the data
+ *             picked in this view"), its Pin to session sends one PATCH { pin: [DATASET] } and the snapshot pins it again (read back
+ *             after a reload); its Unpin removes it, also after a reload.
+ *
  * Not proven here: a refused chip pin (the cell offers no ref the server refuses to a signed-in owner without a fault; UI_FIXTURE
- * `a3iPinsChips.test.tsx` holds it), and kinds other than DRAFT through the generic control on the cell (the control is one code
- * path for every kind; UI_FIXTURE covers RUN and the one-of-kind replace).
+ * `a3iPinsChips.test.tsx` holds it), and RUN through the generic control (a RUN is offered only from the run axis of an experiment
+ * run of the session; UI_FIXTURE covers RUN and the one-of-kind replace).
  */
 import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -217,6 +222,94 @@ test("QE-A3I-pins-chips: the generic Pin to session / Unpin on 01, and a chip's 
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: ["PATCH /sessions/{id}/context body and answer", "POST /sessions/{id}/messages body", "GET /sessions/{id}/snapshot pinned_refs and revision", "read-only SQL: ai_native.checkpoints TOOL_RESULT of research.read_session_context"],
     limitation: "setup: the draft through the API, unpinned; a refused chip pin and the generic control on kinds other than DRAFT are UI_FIXTURE only (a3iPinsChips.test.tsx); the request order is the browser's view of one page",
+  });
+  await context.close();
+});
+
+test("QE-A3I-pin-dataset: a DATASET the view picked and another window unpinned is offered under can pin; Pin to session pins it, Unpin removes it, both read back", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+  const persistence: string[] = [];
+  const DATASET = "crypto-binance-1m";
+  const dataCard = (p: Page) => p.locator(".an-card[data-choose-data]");
+  const datasetPins = async (sessionId: string) => (await pinsOf(context, sessionId)).filter((ref) => ref.ref_kind === "DATASET").map((ref) => ref.ref);
+
+  /* A session (first Send on 01), then the person's dataset pick, which pins DATASET (context.update). */
+  await page.goto(`${ROOT}/start`);
+  await expect(dataCard(page).getByRole("radio", { name: DATASET })).toBeVisible({ timeout: 60_000 });
+  const firstSnapshot = page.waitForResponse((r) => r.request().method() === "GET" && /\/sessions\/ses_[a-z2-7]{20}\/snapshot$/.test(pathOf(r.url())) && r.ok(), { timeout: 60_000 });
+  await expect(sendButton(page)).toBeEnabled({ timeout: 60_000 });
+  await composer(page).fill(`QE-A3I pin dataset ${NONCE}: a session.`);
+  await sendButton(page).click();
+  await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
+  const sessionId = /\/s\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  await firstSnapshot;
+  await settled(context, sessionId);
+  let answer = page.waitForResponse((r) => isPatch(sessionId)(r.request()));
+  await dataCard(page).getByRole("radio", { name: DATASET }).click();
+  let response = await answer;
+  expect(response.status(), await response.text()).toBeLessThan(300);
+  await expect.poll(async () => datasetPins(sessionId), { timeout: 30_000 }).toEqual([DATASET]);
+  assertions.push(`01 ${sessionId}: the dataset pick → PATCH context pin ${JSON.stringify(response.request().postDataJSON().pin)}; the snapshot pins DATASET ${DATASET}`);
+
+  /* A second window of the same session unpins it from its Context tab (the person's other tab). */
+  const other = await context.newPage();
+  observe(other);
+  await other.goto(`${ROOT}/s/${sessionId}`);
+  await agentTab(other, "Context").click();
+  const elsewhere = other.locator(`[data-pinned-ref='DATASET:${DATASET}']`);
+  await expect(elsewhere).toBeVisible({ timeout: 60_000 });
+  const otherAnswer = other.waitForResponse((r) => isPatch(sessionId)(r.request()));
+  await elsewhere.getByRole("button", { name: "Unpin" }).click();
+  expect((await otherAnswer).status()).toBeLessThan(300);
+  await expect.poll(async () => datasetPins(sessionId), { timeout: 30_000 }).toEqual([]);
+  await other.close();
+  assertions.push(`a second window's Context tab › Unpin DATASET ${DATASET} → PATCH unpin; the snapshot pins no DATASET`);
+
+  /* The first window still holds its pick: the Context tab offers it under can pin, with where it came from. */
+  await agentTab(page, "Context").click();
+  await expect(page.locator(`[data-pinned-ref='DATASET:${DATASET}']`)).toHaveCount(0, { timeout: 60_000 });
+  const candidate = page.locator(`[data-pin-candidate='DATASET:${DATASET}']`);
+  await expect(candidate).toBeVisible({ timeout: 60_000 });
+  await expect(candidate.locator(".v")).toHaveAttribute("title", "the data picked in this view");
+  const revision = (await snapshotOf(context, sessionId)).context.revision as number;
+  answer = page.waitForResponse((r) => isPatch(sessionId)(r.request()));
+  await candidate.getByRole("button", { name: "Pin to session" }).click();
+  response = await answer;
+  expect(response.status(), await response.text()).toBeLessThan(300);
+  expect(response.request().postDataJSON()).toEqual({ expected_revision: revision, pin: [{ ref_kind: "DATASET", ref: DATASET }] });
+  await expect.poll(async () => datasetPins(sessionId), { timeout: 30_000 }).toEqual([DATASET]);
+  await expect(page.locator(`[data-pinned-ref='DATASET:${DATASET}']`)).toBeVisible({ timeout: 30_000 });
+  await expect(candidate).toHaveCount(0);
+  assertions.push(`01 Context › can pin › DATASET ${DATASET} ("the data picked in this view") › Pin to session → PATCH { expected_revision ${revision}, pin [DATASET ${DATASET}] } ${response.status()}; the snapshot pins it; the row moves to pinned`);
+
+  await page.reload();
+  await agentTab(page, "Context").click();
+  await expect(page.locator(`[data-pinned-ref='DATASET:${DATASET}']`)).toBeVisible({ timeout: 60_000 });
+  persistence.push(`page.reload(): the Context tab lists DATASET ${DATASET} pinned = GET snapshot pinned_refs`);
+
+  answer = page.waitForResponse((r) => isPatch(sessionId)(r.request()));
+  await page.locator(`[data-pinned-ref='DATASET:${DATASET}']`).getByRole("button", { name: "Unpin" }).click();
+  response = await answer;
+  expect(response.status(), await response.text()).toBeLessThan(300);
+  expect(response.request().postDataJSON().unpin).toEqual([{ ref_kind: "DATASET", ref: DATASET }]);
+  await expect.poll(async () => datasetPins(sessionId), { timeout: 30_000 }).toEqual([]);
+  await expect(page.locator(`[data-pinned-ref='DATASET:${DATASET}']`)).toHaveCount(0, { timeout: 30_000 });
+  await page.reload();
+  await agentTab(page, "Context").click();
+  await expect(page.locator("[data-pinned-refs]")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(`[data-pinned-ref='DATASET:${DATASET}']`)).toHaveCount(0);
+  expect(await datasetPins(sessionId)).toEqual([]);
+  assertions.push(`Unpin DATASET ${DATASET} → PATCH unpin ${response.status()}; the snapshot pins no DATASET`);
+  persistence.push("page.reload() after Unpin: no DATASET pinned in the Context tab nor in GET snapshot pinned_refs");
+
+  writeReceipt({
+    test_id: "QE-A3I-pin-dataset", mapped_requirement_ids: ["QF-01-05"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, persistence_assertion_refs: persistence,
+    expected_source_refs: ["PATCH /sessions/{id}/context body and answer", "GET /sessions/{id}/snapshot pinned_refs and revision"],
+    limitation: "the DATASET reaches can pin because a second window of the same session unpinned it while the first kept its pick (the only way a data ref the view holds is not pinned in a session); RUN through can pin is UI_FIXTURE only",
   });
   await context.close();
 });

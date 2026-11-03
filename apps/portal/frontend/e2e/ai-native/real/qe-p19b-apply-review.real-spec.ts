@@ -168,7 +168,7 @@ test("QE-P19B-apply-review: Review diff, Review changes and Back to source show 
     .toEqual([expect.any(Number)]);
   const previewPosts = network.entries.filter((entry) => entry.method === "POST" && entry.path.endsWith("/ai-native/previews"));
   expect([200, 202]).toContain(previewPosts[0]!.status);
-  await expect(page.locator("[data-path-a-note='preview']")).not.toContainText("not requested");
+  await expect(page.locator("[data-path-a-note='preview']").filter({ hasText: "not requested" })).toHaveCount(0); // the note is absent or says something else
   const listedPreviews = ((await getJson(context, `${API}/drafts/${draftId}/previews`)).items ?? []) as unknown[];
   expect(listedPreviews.length).toBeGreaterThan(0);
   assertions.push(`after Apply with a DATASET market pin: POST previews ${previewPosts[0]!.status} once; no "not requested" note; GET previews lists ${listedPreviews.length} (dataset bars readable, A3 U-R5)`);

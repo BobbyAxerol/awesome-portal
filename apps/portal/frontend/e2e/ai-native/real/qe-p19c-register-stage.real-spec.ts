@@ -1,7 +1,8 @@
 /**
  * S12-P19 · p19c · screen 04 on the cell: the register stage of the stage strip on a plan of a workspace draft (QF-04-06, A2 §9.6, spec 04 §5).
  * Lane BROWSER_DOMAIN_REAL (no run). The draft and its context pin are setup through the API (not under test); the plan is the scripted agent's
- * (`scenario:experiment_prepare`, labelled TEST_ADAPTER). Registration itself lives on 03 by decision (DX-P4A-17): 04 opens 03 on the exact revision.
+ * (`scenario:experiment_prepare`, labelled TEST_ADAPTER). This spec drives the stage's `Register on 03` route (04 opens 03 on the exact revision, and
+ * the Register DRAFT click there); A3-W3C: the inline `register DRAFT` step on 04 (A3-I, reopening DX-P4A-17) is asserted by QE-A3I-stage-register.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -166,7 +167,7 @@ test("QE-P19C-register-stage: 04's register stage names the unregistered revisio
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
     assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: ["GET plans/{id} (spec.source)", "GET experiments/{id}", "POST authoring/validations and registrations requests and answers", "GET drafts/{id}"],
-    limitation: "the Register click is on 03 by decision (DX-P4A-17): 04 has no inline register button; setup through the API: draft, bytes, DRAFT pin",
+    limitation: "this path registers through Register on 03; the inline register DRAFT step on 04 is QE-A3I-stage-register; setup through the API: draft, bytes, DRAFT pin",
   });
 });
 

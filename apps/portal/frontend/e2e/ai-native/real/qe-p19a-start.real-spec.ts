@@ -1,6 +1,7 @@
 /**
  * The actions of 01 on the cell (S12-P19): the three ways to a draft and the brief's two (QF-01-07), Import from 01 (QF-01-08), Quick QuantBT probe (QF-01-10), Test this claim
  * (QF-01-11), Find counterexamples (QF-01-12) and the evidence card's link (QF-SH-38). Lane BROWSER_DOMAIN_REAL, scripted TEST_ADAPTER; every action is the person's click.
+ * A3-W3C: QF-01-12 runs its positive half on a DATASET context with readable bars (A3 U-R5, DX-447); the stale `blocked_by: R5` is gone.
  *
  * Setup through the API (not under test): the registered version and the first experiment Quick QuantBT probe reads its source from.
  */
@@ -69,6 +70,8 @@ const VERSION = `1.19.${Number.parseInt(NONCE, 36) % 100000}`;
 const ALPHA_ID = `qe-p19a-${NONCE}`;
 const SOURCE = unitWeight(TEMPLATE).replace('"version": "1.0.0"', `"version": "${VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-P19A ${NONCE} · minimal valid imported alpha`);
 const DATA = { dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" };
+/* A3-W3C (A3 U-R5): the bar window QE-P19A-counterexamples resolves on 02 (one week, as QE-A3A). */
+const BARS = { start: "2026-07-01T00:00Z", end: "2026-07-08T00:00Z" };
 const WINDOWS = { is: { start: "2026-05-01T00:00:00Z", end_exclusive: "2026-06-01T00:00:00Z" }, oos: { start: "2026-06-01T00:00:00Z", end_exclusive: "2026-07-01T00:00:00Z" }, holdout: { start: "2026-07-01T00:00:00Z", end_exclusive: "2026-07-15T00:00:00Z" } };
 
 const actions = async (page: Page) => {
@@ -245,11 +248,12 @@ test("QE-P19A-quick-probe: with a registered version on the plan axis, Quick Qua
   await context.close();
 });
 
-test("QE-P19A-counterexamples: Find counterexamples stays disabled with the server's reason; a formula analysis does not enable it", async ({ browser }) => {
+test("QE-P19A-counterexamples: Find counterexamples is closed with the server's reason until a finished episode analysis on the pinned DATASET context; then 01 Actions scans its negation, equal to GET analyses", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
   const assertions: string[] = [];
+  const persistence: string[] = [];
 
   await page.goto(`${ROOT}/start`);
   await expect(page.locator("[data-screen='01 Start Research']")).toBeVisible({ timeout: 60_000 });
@@ -284,13 +288,78 @@ test("QE-P19A-counterexamples: Find counterexamples stays disabled with the serv
   await expect(row()).toBeDisabled();
   assertions.push(`after scenario:analysis_formula on 02: snapshot row still disabled ${second.reason_code}; the row reads "${await reasonOf(page, row())}"`);
 
+  /* A3-W3C (A3 U-R5): the DATASET context resolved on 02's Data context card (the person's path) pins MARKET with a source revision. */
+  await page.goto(`${ROOT}/write/${sessionId}`);
+  const card = page.getByRole("form", { name: "Data context" });
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  await card.locator("select").first().selectOption(`DATASET:${DATA.dataset_id}`);
+  await card.getByLabel(/^start/).fill(BARS.start);
+  await card.getByLabel(/^end/).fill(BARS.end);
+  const resolved = page.waitForResponse((r) => r.request().method() === "POST" && pathOf(r.url()).endsWith("/market-context/resolve"));
+  await card.getByRole("button", { name: "Resolve", exact: true }).click();
+  expect((await resolved).status()).toBe(201);
+  await expect.poll(async () => ((await snapshotOf(context, sessionId)).context.pinned_refs as Ref[]).filter((ref) => ref.ref_kind === "MARKET").length, { timeout: 30_000 }).toBe(1);
+  const binding = ((await snapshotOf(context, sessionId)).context.pinned_refs as Ref[]).find((ref) => ref.ref_kind === "MARKET")!.ref;
+  expect((await getJson(context, `${API}/market-context/${binding}`)).snapshot.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+
+  /* Setup (API, not under test; 02's Analyze this form is QE-P19B-analysis-candle-kinds): one finished episode scan of the session on it. */
+  const predicate = { feature: "range_ratio", op: ">=", value: "0.01" };
+  const scanned = await context.request.post(`${API}/market-context/${binding}/episodes`, { headers: await headers(context),
+    data: { predicate, scan: { binding_ref: binding }, overlap_policy: "NON_OVERLAPPING_FIRST_WINS", horizon_bars: 4, labels_allowed: true, session_id: sessionId, idempotency_key: `p19a-cx-ep-${NONCE}` } });
+  expect(scanned.status(), await scanned.text()).toBeLessThan(300);
+  const episodes = await scanned.json();
+  assertions.push(`setup: 02 Data context › DATASET ${DATA.dataset_id} ${DATA.symbol} 1h [${BARS.start}, ${BARS.end}) → MARKET ${binding} (source revision pinned); API episode scan range_ratio >= 0.01 → ${episodes.analysis_id}, ${episodes.counts.eligible} events`);
+
+  /* The row opens from the server's affordance and its click posts the negation of exactly that analysis. */
+  await page.goto(`${ROOT}/s/${sessionId}`);
+  await expect(page.locator("[data-screen='01 Start Research']")).toBeVisible({ timeout: 60_000 });
+  await expect.poll(async () => (await serverRow()).enabled, { timeout: 30_000 }).toBe(true);
+  expect((await serverRow()).target_ref).toBe(episodes.analysis_id);
+  popover = await actions(page);
+  await expect(row()).toBeEnabled({ timeout: 30_000 });
+  const read = page.waitForResponse((r) => r.request().method() === "GET" && pathOf(r.url()) === `${API}/analyses/${episodes.analysis_id}`);
+  const posted = page.waitForResponse((r) => r.request().method() === "POST" && pathOf(r.url()) === `${API}/market-context/${binding}/episodes`);
+  await row().click();
+  expect((await read).status()).toBe(200);
+  const counterResponse = await posted;
+  const counter = await counterResponse.json();
+  expect(counterResponse.status(), JSON.stringify(counter).slice(0, 300)).toBeLessThan(300);
+  const sent = counterResponse.request().postDataJSON() as Record<string, any>;
+  expect(sent).toMatchObject({ predicate: { ...predicate, op: "<" }, scan: { binding_ref: binding }, overlap_policy: "NON_OVERLAPPING_FIRST_WINS", session_id: sessionId, counter_of_analysis_id: episodes.analysis_id });
+  const note = page.locator("[data-counter-note]");
+  await expect(note).toHaveText(`counterexamples of ${episodes.analysis_id} · ${counter.analysis_id} · matched ${counter.counts.matched} · eligible ${counter.counts.eligible} · read it on 02 Write`, { timeout: 30_000 });
+  await expect(note).toHaveAttribute("role", "status");
+
+  /* What the server holds, and the same scan asked without a session (nothing persisted). */
+  const stored = await getJson(context, `${API}/analyses/${counter.analysis_id}`);
+  expect(stored.status).toBe("SUCCEEDED");
+  expect(stored.kind ?? stored.spec.kind).toBe("EPISODES");
+  expect(stored.episode_set.counts).toEqual(counter.counts);
+  expect(stored.episode_set.scanned_range).toEqual(counter.scanned_range);
+  const { session_id: _session, idempotency_key: _key, counter_of_analysis_id: _of, ...plain } = sent;
+  const againResponse = await context.request.post(`${API}/market-context/${binding}/episodes`, { headers: await headers(context), data: plain });
+  expect(againResponse.status(), await againResponse.text()).toBeLessThan(300);
+  const again = await againResponse.json();
+  expect(again.analysis_id ?? null).toBeNull();
+  expect(again.counts).toEqual(counter.counts);
+  expect(again.events.map((event: { t_utc_ms: number; feature_value: string }) => [event.t_utc_ms, event.feature_value])).toEqual(counter.events.map((event: { t_utc_ms: number; feature_value: string }) => [event.t_utc_ms, event.feature_value]));
+  const original = new Set((episodes.events as { t_utc_ms: number }[]).map((event) => event.t_utc_ms));
+  expect((counter.events as { t_utc_ms: number }[]).some((event) => original.has(event.t_utc_ms)), "a bar matches the predicate or its negation, never both").toBe(false);
+  assertions.push(`01 Actions › Find counterexamples (row from the snapshot, target ${episodes.analysis_id}) → GET analyses/${episodes.analysis_id}, then POST episodes op "<" counter_of ${episodes.analysis_id} → ${counter.analysis_id}; the note reads the answer's id and counts; GET analyses/${counter.analysis_id} SUCCEEDED with the same counts ${JSON.stringify(counter.counts)} and range; the same scan without a session answers the same ${counter.events.length} events; none shared with ${episodes.analysis_id}`);
+
+  await page.reload();
+  await expect(page.locator("[data-screen='01 Start Research']")).toBeVisible({ timeout: 60_000 });
+  const listed = ((await getJson(context, `${API}/analyses?session_id=${sessionId}`)).items as { analysis_id: string }[]).map((item) => item.analysis_id);
+  expect(listed).toEqual(expect.arrayContaining([episodes.analysis_id, counter.analysis_id]));
+  expect((await serverRow()).target_ref, "the counterexample scan is now the newest finished episode analysis").toBe(counter.analysis_id);
+  persistence.push(`page.reload() of 01: GET analyses?session_id lists ${episodes.analysis_id} and ${counter.analysis_id}; the snapshot row now names ${counter.analysis_id}`);
+
   writeReceipt({
     test_id: "QE-P19A-counterexamples", mapped_requirement_ids: ["QF-01-12"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
-    persistence_assertion_refs: ["GET /sessions/{id}/snapshot after a page load of 01"],
-    expected_source_refs: ["GET /sessions/{id}/snapshot analysis.find_counterexamples row"],
-    limitation: "the positive scan needs a finished episode analysis on bars; the cell has no readable bars (R5), so the row never enables here",
-    blocked_by: "R5 · no readable market bars",
+    persistence_assertion_refs: persistence,
+    expected_source_refs: ["GET /sessions/{id}/snapshot analysis.find_counterexamples row", "GET /analyses/{id} (episode_set)", "the same scan without a session (POST episodes, not persisted)"],
+    limitation: "setup through the API: the first episode scan (02's form is QE-P19B-analysis-candle-kinds); the DATASET context is resolved by the person on 02",
   });
   await context.close();
 });

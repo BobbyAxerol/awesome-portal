@@ -5,6 +5,11 @@
  * On a fresh COMPLETED built-in Delta run: `read_more` covers research.read_alpha, read_report, read_release_candidate and search_lexical; `read_resolve_validation` market.resolve_context;
  * `causal_read` market.read_bars of a pinned DATASET context; `analysis_formula` from the 02 composer analysis.execute, whose rows are computed here on their own from the declared inputs.
  *
+ * A3-W3B (U-R5, U-R2): the person opens the run's Report before the reads, so research.read_report takes its STORED branch and the handed report
+ * is compared with the person's own GET report (QF-GW-15); market.resolve_context of the DATASET range SUCCEEDS and the binding it handed the model
+ * equals the person's own resolve of that range (QF-GW-20); market.read_bars SUCCEEDS with real bars equal to the person's GET bars, row_count > 0
+ * (QF-GW-21).
+ *
  * Setup through the API (not under test): the run (Research's own routes), the market context, the pins.
  */
 import { execFile } from "node:child_process";
@@ -87,6 +92,11 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const assertions: string[] = [];
 
   const { alpha, runId } = await deltaRun(context);
+  /* A3-W3B (QF-GW-15): the person opens the run's Report (Research's own read may store it, BR-21), so the agent's stored read has a report to hand. */
+  const personReport = await context.request.get(`/api/v1/quantbt/runs/${runId}/report?workspace_id=${workspaceOf("cell-admin")}`);
+  expect(personReport.status(), await personReport.text().catch(() => "")).toBe(200);
+  const personReportBody = await personReport.json();
+  assertions.push(`setup: the person's GET /quantbt/runs/{id}/report answers ${personReportBody.schema_version} revision ${personReportBody.report_revision ?? "none"}`);
   await page.goto(`${ROOT}/start`);
   await send(page, `QE-P19B ${NONCE}: tools.`);
   await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
@@ -138,12 +148,18 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   expect(alphaSource, "source bytes are never handed to the model").toContain("NOT_PUBLISHED");
 
   const report = byName.get("research.read_report")!;
-  // A3 U-R2 (DX-77): the stored report or its typed absence, never a build (was DENIED TOOL_NOT_IN_TASK_SUBSET before A3).
+  // A3 U-R2 (DX-77): the stored report, never a build (was DENIED TOOL_NOT_IN_TASK_SUBSET before A3).
   expect([report.outcome, report.failure_code ?? null]).toEqual(["SUCCEEDED", null]);
   const reportResult = await handed(report.tool_call_id);
   const reportBody = JSON.parse(reportResult.result.output!.content);
-  expect(reportBody.availability?.state === "NOT_STORED" ? reportBody.build_action?.operation_id ?? "AWAIT" : "STORED").toBeTruthy();
-  assertions.push(`research.read_report: SUCCEEDED, "${report.summary}", handed ${reportBody.availability?.state === "NOT_STORED" ? `NOT_STORED ${reportBody.availability.reason_code}` : "the stored report"} (A3 U-R2: readStored, no build)`);
+  // A3-W3B (QF-GW-15): the STORED branch, after the person opened the Report: the handed head equals the person's own read.
+  expect(personReportBody.schema_version, "the person's Report is a sealed report detail").toBe("research.report-detail.v1");
+  expect(reportBody.schema_version).toBe(personReportBody.schema_version);
+  expect(reportBody.availability?.state ?? "STORED").not.toBe("NOT_STORED");
+  expect([reportBody.run_id, reportBody.report_revision]).toEqual([runId, personReportBody.report_revision]);
+  expect(report.card?.ref?.revision ?? null).toBe(personReportBody.report_revision);
+  if (personReportBody.sealed_at_utc_ms !== undefined) expect(reportBody.sealed_at_utc_ms).toBe(personReportBody.sealed_at_utc_ms);
+  assertions.push(`research.read_report: SUCCEEDED, "${report.summary}", handed the STORED report ${reportBody.schema_version} revision ${reportBody.report_revision} of ${reportBody.run_id} = the person's GET report (A3 U-R2: readStored, no build)`);
 
   const candidate = byName.get("research.read_release_candidate")!;
   const candidateResult = await handed(candidate.tool_call_id);
@@ -178,9 +194,18 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   await ended(resolveTask);
   await settled();
   const resolveCall = (await callsOf(resolveTask))[0]!;
-  expect([resolveCall.name, resolveCall.outcome, resolveCall.failure_code]).toEqual(["market.resolve_context", "FAILED", "MARKET_BINDING_NOT_RESOLVABLE"]);
-  expect((await handed(resolveCall.tool_call_id)).result.failure?.message_safe).toContain("Dataset bindings are resolved from the data picker");
-  assertions.push(`market.resolve_context of a DATASET: FAILED MARKET_BINDING_NOT_RESOLVABLE, handed "${resolveCall.summary}"; the person's own resolve of the same range succeeded (${binding.binding_ref})`);
+  // A3 U-R5 (QF-GW-20): the agent path resolves a DATASET as the session owner; the binding it handed the model equals the person's own resolve.
+  expect([resolveCall.name, resolveCall.outcome, resolveCall.failure_code ?? null]).toEqual(["market.resolve_context", "SUCCEEDED", null]);
+  const resolvedBody = JSON.parse((await handed(resolveCall.tool_call_id)).result.output!.content);
+  const personBinding = binding as unknown as Record<string, unknown>;
+  const agentBinding = await getJson(context, `${API}/market-context/${resolvedBody.binding_ref}`);
+  expect(resolvedBody.binding_ref).toMatch(/^mkt_[a-z2-7]{20}$/);
+  expect(resolveCall.card?.ref?.binding_ref).toBe(resolvedBody.binding_ref);
+  for (const field of ["source_kind", "symbol", "timeframe", "range", "availability", "snapshot"] as const) {
+    expect(resolvedBody[field], `handed ${field} = the person's resolve`).toEqual(personBinding[field]);
+    expect(agentBinding[field], `GET market-context/{handed ref} ${field}`).toEqual(personBinding[field]);
+  }
+  assertions.push(`market.resolve_context of a DATASET: SUCCEEDED, "${resolveCall.summary}"; the handed binding ${resolvedBody.binding_ref} (source ${resolvedBody.source_kind}, range ${JSON.stringify(resolvedBody.range)}, snapshot ${JSON.stringify(resolvedBody.snapshot)}) = the person's own resolve ${binding.binding_ref} on source, symbol, timeframe, range, availability and snapshot, also as GET market-context/{ref} answers`);
 
   const barsTask = await send(page, "scenario:causal_read inside=24 past=96");
   await ended(barsTask);
@@ -190,12 +215,14 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const barsContent = (await handed(barsCalls[0]!.tool_call_id)).result.output!.content;
   const barsBody = JSON.parse(barsContent);
   const personBars = await getJson(context, `${API}/market-context/${binding.binding_ref}/bars?limit=24`);
+  // A3 U-R5 (QF-GW-21): real bars, the same as the person's GET bars of the same page.
   expect(barsBody.reason_code).toBe(personBars.reason_code);
-  expect(barsBody.reason_code).toBe("DATASET_BARS_NOT_READABLE_IN_CONTROL_API");
   expect(barsBody.coverage).toBe(personBars.coverage);
-  expect(barsBody.bars ?? []).toEqual(personBars.bars);
-  expect(barsCalls[0]!.card?.row_count ?? 0).toBe(0);
-  assertions.push(`market.read_bars of the pinned DATASET context: SUCCEEDED, handed ${barsContent.slice(0, 260)} = the person's GET bars: no bar, reason ${personBars.reason_code}, coverage ${personBars.coverage}`);
+  expect((personBars.bars as unknown[]).length, "the person's GET bars holds bars").toBeGreaterThan(0);
+  expect(barsBody.bars).toEqual(personBars.bars);
+  expect(barsCalls[0]!.card?.row_count ?? 0).toBe((personBars.bars as unknown[]).length);
+  expect(barsCalls[0]!.card?.row_count ?? 0).toBeGreaterThan(0);
+  assertions.push(`market.read_bars of the pinned DATASET context: SUCCEEDED, row_count ${barsCalls[0]!.card?.row_count}, handed ${barsContent.slice(0, 260)} = the person's GET bars: ${(personBars.bars as unknown[]).length} bars, first ${JSON.stringify((personBars.bars as unknown[])[0])}, reason ${personBars.reason_code}, coverage ${personBars.coverage}`);
 
   /* analysis.execute from the 02 composer: its rows against the computation from the declared inputs. */
   await page.goto(`${ROOT}/write/${sessionId}`);
@@ -235,9 +262,9 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER",
     assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["ai_native.checkpoints TOOL_RESULT rows (cell psql, read-only)", `GET ${API}/sessions/{id}/activity`, "02 after page.reload()"],
-    expected_source_refs: [`GET ${API}/market-context/{ref}/bars`, `GET ${API}/analyses/{id}`, "GET /quantbt/runs/{id}/release-candidate", "GET /quantbt/runs (Run Library)", "rolling_mean(a, 3) * k - b computed in this spec from the declared inputs"],
-    blocked_by: "R5 · no readable bars (market.resolve_context of a venue or fixture, a bar value)",
-    limitation: "research.read_report is the stored read (A3 U-R2); research.read_release_candidate is its typed failure on a fixed run; market.read_bars reads no bar on a DATASET context; the model is the scripted adapter",
+    expected_source_refs: [`GET ${API}/market-context/{ref}/bars`, `POST ${API}/market-context/resolve (the person's own) and GET ${API}/market-context/{ref}`, "GET /quantbt/runs/{id}/report (the person's Report)",
+      `GET ${API}/analyses/{id}`, "GET /quantbt/runs/{id}/release-candidate", "GET /quantbt/runs (Run Library)", "rolling_mean(a, 3) * k - b computed in this spec from the declared inputs"],
+    limitation: "research.read_report takes the STORED branch after the person opened the Report (A3 U-R2); research.read_release_candidate is its typed failure on a fixed run with FEATURE_RESEARCH_RELEASE_CANDIDATES off (its positive read is qe-w3b-release-candidate, own flag slot); the model is the scripted adapter",
   });
   await context.close();
 });
