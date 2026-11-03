@@ -11,6 +11,7 @@
  */
 
 import { toAiNativeRefusal } from "../api/aiNativeRefusal";
+import { aiNativeKeys } from "../api/queryKeys";
 import { OpenFocusButton } from "../shell/LibraryDialog";
 import { analysisListOf, useRereadOnRevision, useSessionAnalyses } from "../state/useAnalysis";
 
@@ -19,8 +20,7 @@ export const ANALYSES_OPEN_DOES = "opens 02 Write on this session · analysis ca
 
 export function SessionAnalyses({ actor, workspaceKey, sessionId, revision }: { actor: string; workspaceKey: string; sessionId: string | null; /** The snapshot revision: a new one may add a row. */ revision: number | null }) {
   const read = useSessionAnalyses(actor, workspaceKey, sessionId);
-  const { refetch, isFetching } = read;
-  useRereadOnRevision(sessionId, revision, refetch, isFetching);
+  useRereadOnRevision(sessionId, revision, aiNativeKeys.analyses(actor, workspaceKey, sessionId ?? "@none")); // S12-A3 W3E (F76)
   if (sessionId === null) return null;
   const refusal = read.error ? toAiNativeRefusal(read.error) : null;
   if (refusal?.code === "AI_NATIVE_ANALYSIS_NOT_ENABLED") return null;

@@ -345,7 +345,7 @@ export function ConversationProvider({
   const snapshotCursor = snapshot?.event_cursor ?? null;
   useEffect(() => {
     if (invalidatedAt === null || snapshotCursor === null || snapshotSession !== invalidatedAt.sessionId || snapshotCursor >= invalidatedAt.seq) return;
-    void refetchRef.current();
+    readAfterEventRef.current(); // S12-A3 W3E (F76): one read after the one in flight, never a cancel (was: refetchSnapshot)
   }, [invalidatedAt, snapshotCursor, snapshotSession]);
 
   /* A switch is settled once the snapshot carries it. */
@@ -384,7 +384,10 @@ export function ConversationProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
-  const recovering = useRef(false);
+  /* S12-A3 W3E (F76): the session being recovered after a gap, and the session shown now; a recovery answers into its own session only. */
+  const recovering = useRef<string | null>(null);
+  const shownSession = useRef(sessionId);
+  shownSession.current = sessionId;
   const stream = useEventStream(
     sessionId,
     cursor,
@@ -397,22 +400,26 @@ export function ConversationProvider({
       onUnknown: (sequence, type) => setProjection((current) => applyUnknown(current, sequence, type)),
       onGap: () => {
         /* Read, never replay: the snapshot and the Activity after our cursor. */
-        if (recovering.current || sessionId === null) return;
-        recovering.current = true;
-        void refetchRef.current();
+        if (sessionId === null || recovering.current === sessionId) return;
+        const recovered = sessionId;
+        recovering.current = recovered;
+        /* S12-A3 W3E (F76): a gap asks for the snapshot as an event does, one read after the one in flight (was: a cancelling re-read). */
+        readAfterEventRef.current();
         let reached = projectionRef.current.lastSeq;
-        readActivityAfter(sessionId, reached)
+        readActivityAfter(recovered, reached)
           .then(({ items, truncated }) => {
+            if (shownSession.current !== recovered) return; // S12-A3 W3E (F76): answered after a switch; the new session's Activity is not this one's
             setProjection((current) => items.reduce(applyActivityItem, current));
-            noteInvalidation(sessionId, items); // S12-P29A (F26)
+            noteInvalidation(recovered, items); // S12-P29A (F26)
             if (truncated) setActivityTruncated(true);
             /* S12-P19: the ref follows the render, so the cursor comes from the items just read. */
             if (items.length > 0) reached = items[items.length - 1].sequence;
           })
           .catch(() => undefined)
           .finally(() => {
-            recovering.current = false;
-            setCursorAt({ sessionId, seq: reached });
+            if (recovering.current === recovered) recovering.current = null;
+            if (shownSession.current !== recovered) return;
+            setCursorAt({ sessionId: recovered, seq: reached });
             stream.reconnect();
           });
       },

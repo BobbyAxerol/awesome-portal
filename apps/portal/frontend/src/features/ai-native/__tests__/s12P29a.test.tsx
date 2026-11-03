@@ -167,7 +167,10 @@ describe("S12-P29A F26 · Send follows the server after a send", () => {
     expect(of("/messages")).toHaveLength(1);
   });
 
-  it("an invalidation that replaces the post-receipt read does not free Send early", async () => {
+  /* S12-A3 W3E (F76): these two cases were "an invalidation replaces the post-receipt read". The event here lands as a client gap
+     (the stream opens at 0, the event is 7), and a gap's snapshot re-read cancelled the read in flight. A gap now asks for one read
+     after it, as an event does since F72, so nothing replaces the post-receipt read: Send waits for that read, and one read follows. */
+  it("an event during the post-receipt read leaves it to answer: Send waits for it, and one read follows for the event", async () => {
     const world = makeWorld();
     serve(world);
     open();
@@ -180,22 +183,21 @@ describe("S12-P29A F26 · Send follows the server after a send", () => {
     await waitFor(() => expect(of("/snapshot").length).toBe(reads + 1));
     await act(async () => {
       FakeEventSource.instances[FakeEventSource.instances.length - 1].emit(invalidated(7));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    await waitFor(() => expect(of("/snapshot").length).toBe(reads + 2));
-    await act(async () => {
-      world.holds.shift()?.(); /* the cancelled read answers into nothing */
-    });
+    expect(of("/snapshot").length, "the event never replaces the post-receipt read").toBe(reads + 1);
     expect(send().disabled).toBe(true);
     expect(send().getAttribute("aria-busy")).toBe("true");
     world.hold = false;
     await act(async () => {
       world.holds.splice(0).forEach((release) => release());
     });
+    await waitFor(() => expect(of("/snapshot").length).toBe(reads + 2));
     await waitFor(() => expect(reasonOf(send())).toContain(reasonText("AI_NATIVE_REASON_TASK_BUSY")));
     expect(send().getAttribute("aria-busy")).toBeNull();
   });
 
-  it("two invalidations in a row replace the post-receipt read twice: Send still waits for the last read to answer (a replaced read only follows the next one)", async () => {
+  it("two events in a row during the post-receipt read cost one read after it, and Send still waits for the post-receipt read", async () => {
     const world = makeWorld();
     serve(world);
     open();
@@ -206,15 +208,13 @@ describe("S12-P29A F26 · Send follows the server after a send", () => {
       fireEvent.click(send());
     });
     await waitFor(() => expect(of("/snapshot").length).toBe(reads + 1));
-    for (const [index, sequence] of [7, 8].entries()) {
+    for (const sequence of [7, 8]) {
       await act(async () => {
         FakeEventSource.instances[FakeEventSource.instances.length - 1].emit(invalidated(sequence));
+        await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      await waitFor(() => expect(of("/snapshot").length).toBe(reads + 2 + index));
     }
-    await act(async () => {
-      world.holds.splice(0, 2).forEach((release) => release()); /* the two replaced reads answer into nothing */
-    });
+    expect(of("/snapshot").length, "no event replaces the post-receipt read").toBe(reads + 1);
     expect(send().disabled).toBe(true);
     expect(send().getAttribute("aria-busy")).toBe("true");
     world.hold = false;
@@ -223,6 +223,10 @@ describe("S12-P29A F26 · Send follows the server after a send", () => {
     });
     await waitFor(() => expect(reasonOf(send())).toContain(reasonText("AI_NATIVE_REASON_TASK_BUSY")));
     expect(send().getAttribute("aria-busy")).toBeNull();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(of("/snapshot").length, "the two events cost one read after the post-receipt read").toBe(reads + 2);
   });
 
   it("a send refused 409 TASK_BUSY keeps the text, reads the snapshot so Send carries the server's state, and clears its line once Send is offered again", async () => {

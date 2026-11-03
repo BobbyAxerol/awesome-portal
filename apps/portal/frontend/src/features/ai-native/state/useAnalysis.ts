@@ -30,6 +30,7 @@ import { aiNativeApi, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/
 import { aiNativeKeys } from "../api/queryKeys";
 import type { AiNativeAnalysis, AiNativeAnalysisListPage, AiNativeBarsPage, AiNativeExposurePage, AiNativeMarketBinding } from "../api/types";
 import { liveCovers } from "./live"; // S10-A1
+import { readAfterRead } from "./readAfterRead"; // S12-A3 W3E (F76)
 import { barsReadable, isActive, pollDelay } from "./writeIndicator";
 
 /** A revalidated copy plus how many reads in a row returned it unchanged (the poll back-off). */
@@ -109,20 +110,21 @@ export function useSessionAnalyses(actor: string, workspaceKey: string, sessionI
 /**
  * S12-P30A (review 8, 11): reads again when a session's revision moves. Never on mount, and never for the revision
  * arriving after mount: that read is the mount's own, and a refetch would cancel and send it a second time.
- * S12-P31: a revision during a read is owed one read after it answers, as the snapshot does since F72. Hardening: no cell run has seen a revision land during a list read (F73, F75).
+ * S12-P31: a revision during a read is owed one read after it answers, as the snapshot does since F72.
+ * S12-A3 W3E (F76): the read goes through `readAfterRead`, which asks the cache whether a read is in flight when it is asked
+ * (was: the render's `isFetching` and a cancelling `refetch`, so a read an event started after the render was replaced).
  */
-export function useRereadOnRevision(sessionId: string | null, revision: number | null, reread: () => unknown, fetching: boolean): void {
+export function useRereadOnRevision(sessionId: string | null, revision: number | null, queryKey: readonly unknown[]): void {
+  const client = useQueryClient();
   const seen = useRef<{ sessionId: string | null; revision: number | null }>({ sessionId, revision });
-  const owed = useRef(false);
+  const keyRef = useRef(queryKey);
+  keyRef.current = queryKey;
   useEffect(() => {
     const before = seen.current;
     seen.current = { sessionId, revision };
-    if (before.sessionId !== sessionId) owed.current = false;
-    if (sessionId !== null && before.sessionId === sessionId && before.revision !== null && revision !== null && revision !== before.revision) owed.current = true;
-    if (!owed.current || fetching) return;
-    owed.current = false;
-    reread();
-  }, [fetching, reread, revision, sessionId]);
+    if (sessionId === null || before.sessionId !== sessionId || before.revision === null || revision === null || revision === before.revision) return;
+    readAfterRead(client, keyRef.current);
+  }, [client, revision, sessionId]);
 }
 
 /** S12-P30A: the list page of a `useSessionAnalyses` read, for a surface that draws its rows outside 02; any other body has no rows to draw. */

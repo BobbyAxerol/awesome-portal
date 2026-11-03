@@ -1107,7 +1107,7 @@ export function StartResearch() {
       {/* S10-A1 (F13-01, DX-296): the screen's one always-mounted region below says each new Activity row on every tab; the list itself is no region (was: PV12 r2 / S1). */}
       <div data-activity-list>
         {projection.activity.map((row) => (
-          <div key={row.sequence} className="an-activity-row">
+          <div key={row.sequence} className="an-activity-row" data-activity-seq={row.sequence} /* S12-A3 W3E (F76): the real burst spec compares these rows with the server's Activity */>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span className="mono an-note">{time(row.atUtcMs) ?? `seq ${row.sequence}`}</span>
               <span className={`an-chip ${row.tone}`} title={row.title}>

@@ -28,6 +28,7 @@ import { aiNativeKeys } from "../api/queryKeys";
 import type { AiNativeAnalysis, AiNativeEvent, InvalidationReason, InvalidationSubject, PendingAttention } from "../api/types";
 import type { TransportState } from "../api/eventStream";
 import { UNKNOWN_STATE } from "./axes";
+import { readAfterRead } from "./readAfterRead"; // S12-A3 W3E (F76)
 import { isActive } from "./writeIndicator";
 
 /** What one invalidation reason makes this client read again, beyond the snapshot every reason re-reads. */
@@ -200,17 +201,19 @@ export function noteLive(client: QueryClient, actor: string, workspaceKey: strin
  * One event of the stream (or of the Activity read): a known subject proves
  * the server announces its kind, and its reads are revalidated with ETag.
  * Returns the subject it acted on, or null.
+ * S12-A3 W3E (F76): an event's re-read never replaces the read in flight; one read follows it (`readAfterRead`, F72's rule for
+ * the snapshot). Under a burst each event cancelled the subject read before it could answer.
  */
 export function applyLiveEvent(client: QueryClient, actor: string, workspaceKey: string, sessionId: string, event: AiNativeEvent, options: { reread: boolean }): InvalidationSubject | null {
   const reason = reasonOf(event);
   if (reason === null) return null;
   const reads = readsOf(reason);
-  if (options.reread && reads.includes("provider")) void client.invalidateQueries({ queryKey: aiNativeKeys.provider(actor, workspaceKey), refetchType: "active" });
+  if (options.reread && reads.includes("provider")) readAfterRead(client, aiNativeKeys.provider(actor, workspaceKey), { exact: false });
   const subject = subjectOf(event);
   if (subject === null) return null;
   noteLive(client, actor, workspaceKey, sessionId, { subject: subject.kind });
   if (options.reread) {
-    for (const key of subjectKeys(actor, workspaceKey, sessionId, subject)) void client.invalidateQueries({ queryKey: key, exact: true, refetchType: "active" });
+    for (const key of subjectKeys(actor, workspaceKey, sessionId, subject)) readAfterRead(client, key);
   }
   return subject;
 }
