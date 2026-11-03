@@ -28,6 +28,7 @@ import { BATCH_COPY } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { AiNativeApproval, AiNativeCommandReconcileResult, AiNativeCommandRead, AiNativeCommandSummary, AiNativeControlReceipt, AiNativeExperimentDetail, AiNativePlanRevision, AiNativeRevokeReceipt, SessionSnapshot } from "../api/types";
 import { verifyPath } from "../routes";
+import { reasonText } from "../state/axes";
 import { CANCEL_LINE, REASON_INCOMPLETE, utcTime, VERIFY_TIMING } from "../state/verify";
 import {
   APPROVE_BATCH_TITLE,
@@ -509,6 +510,18 @@ describe("04 batch", () => {
     expect(cells("a.w2")[5]).toBe("rrun_22222222222222222222222222222222 · reused");
     expect(posts("/dispatch")).toHaveLength(0);
     expect(posts("/reconcile")).toHaveLength(2);
+  });
+
+  it("A3 closing (QE-P20B-unknown-lookup): the attention row's Reconcile follows the server affordance, as the dock's does", async () => {
+    const { detail, plan } = recoverBefore();
+    const state = makeServer(detail, plan, { patch: { "commands.reconcile": { enabled: false, reason_code: "AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE" } } });
+    await openVerify(state, () => expect(document.querySelector("[data-batch-attention] button")).not.toBeNull());
+    const attentionReconcile = within(document.querySelector("[data-batch-attention]") as HTMLElement).getByRole("button", { name: "Reconcile" }) as HTMLButtonElement;
+    expect(attentionReconcile.disabled).toBe(true);
+    expect(document.querySelector("[data-batch-attention]")?.textContent).toContain(reasonText("AI_NATIVE_REASON_RECONCILE_NOT_APPLICABLE"));
+    fireEvent.click(attentionReconcile);
+    await settle();
+    expect(posts("/reconcile")).toHaveLength(0);
   });
 
   it("S12-P29 (F34): a head nobody approved reads `not approved yet` wherever the row draws, never an expiry or a revocation", async () => {

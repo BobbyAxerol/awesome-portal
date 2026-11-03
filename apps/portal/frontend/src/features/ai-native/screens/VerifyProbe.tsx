@@ -1904,7 +1904,12 @@ export function VerifyProbe() {
       case "commands.reconcile": {
         const node = headNodes.find((item) => item.node_id === nodeId) ?? null;
         const target = node ? newer(node.command ? reads[node.command.command_id] : null, node.command) : null;
-        return target ? { label: "Reconcile", enabled: !reconciling, reason: reconciling ? "reconciling · one lookup per click" : null, onClick: () => void reconcile(`manual-${target.command_id}-${reconciles.length + 1}`, target) } : null;
+        if (!target) return null;
+        /* A3 closing (QE-P20B-unknown-lookup): the same server affordance as the dock's Reconcile, per command, so the two never disagree. */
+        const offered = affordanceFor(actions, "commands.reconcile", target.command_id);
+        const allowed = offered ? offered.enabled : target.next_action_ids.includes("commands.reconcile");
+        const reason = reconciling ? "reconciling · one lookup per click" : !allowed ? (offered ? reasonText(offered.reason_code) : "reconcile not offered for this command") : null;
+        return { label: "Reconcile", enabled: allowed && !reconciling, reason, onClick: () => void reconcile(`manual-${target.command_id}-${reconciles.length + 1}`, target) };
       }
       default:
         return null;
