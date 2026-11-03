@@ -171,6 +171,23 @@ async def _await_start_acknowledged(
         await sleep(retry_seconds)
 
 
+async def _flush_terminal_progress(
+    relay: Any,
+    *,
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
+) -> bool:
+    """A3 closing (F12, qe-a3w2b-restart-run): the terminal event waits out a Control API outage.
+
+    A run that ends while Control API restarts used to try one flush; the journalled
+    `run_completed` never reached Control API, its lease expired and the run ended
+    FAILED. The terminal flush now waits through an outage like the start
+    acknowledgement (bounded by the outage window); a refusal is an answer and is
+    not waited on.
+    """
+    return await _await_start_acknowledged(relay, window_seconds=0.0, monotonic=monotonic, sleep=sleep)
+
+
 class _ProgressJournalRecoveryRequired(DurableRunError):
     """Stop a reclaimed P11 attempt before it can execute ambiguously.
 
@@ -780,7 +797,7 @@ class DurableQuantWorker:
             if progress_journal is not None:
                 if progress_relay is not None:
                     try:
-                        await progress_relay.flush()
+                        await _flush_terminal_progress(progress_relay)
                     except ResearchProgressRelayError:
                         # The fsync'd journal is the recovery authority. A
                         # post-seal callback outage must never turn a sealed
@@ -850,7 +867,7 @@ class DurableQuantWorker:
             if progress_journal is not None and should_write_terminal_progress:
                 try:
                     if progress_relay is not None:
-                        await progress_relay.flush()
+                        await _flush_terminal_progress(progress_relay)
                 except (ResearchProgressError, ResearchProgressRelayError):
                     logger.warning("P11 terminal progress event was journalled but could not be relayed", exc_info=True)
             await self._publish_terminal_event("quant.run.failed", {

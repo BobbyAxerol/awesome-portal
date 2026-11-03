@@ -35,7 +35,7 @@ from portal_api.services.research_retained_receipt import (
     ResearchRetainedReceiptError,
 )
 from portal_api.workers import durable_worker as worker_module
-from portal_api.workers.durable_worker import _await_start_acknowledged
+from portal_api.workers.durable_worker import _await_start_acknowledged, _flush_terminal_progress
 
 
 class _Response:
@@ -291,3 +291,27 @@ def test_relay_tells_an_outage_from_a_refusal(tmp_path: Path, monkeypatch, failu
     assert relay.last_flush_unreachable is False
     assert asyncio.run(relay.flush()) is False
     assert relay.last_flush_unreachable is unreachable
+
+
+# ------------------------------------------------------------- A3 closing: the terminal event (qe-a3w2b-restart-run)
+
+
+def test_terminal_flush_waits_out_a_control_api_restart() -> None:
+    clock, timing = _virtual_asyncio_time()
+    relay = _OutageRelay(down=56)  # 56 × 0.25 s = 14 s: the cell's control-api restart that swallowed run_completed
+    assert asyncio.run(_flush_terminal_progress(relay, **timing)) is True
+    assert relay.calls == 57
+
+
+def test_terminal_flush_outage_is_bounded() -> None:
+    clock, timing = _virtual_asyncio_time()
+    relay = _OutageRelay(down=10_000)
+    assert asyncio.run(_flush_terminal_progress(relay, **timing)) is False
+    assert worker_module.START_ACK_OUTAGE_WINDOW_SECONDS <= clock.now - 1_000.0 <= worker_module.START_ACK_OUTAGE_WINDOW_SECONDS + 0.5
+
+
+def test_terminal_flush_does_not_wait_on_a_refusal() -> None:
+    clock, timing = _virtual_asyncio_time()
+    relay = _OutageRelay(refused=10_000)
+    assert asyncio.run(_flush_terminal_progress(relay, **timing)) is False
+    assert relay.calls == 1
